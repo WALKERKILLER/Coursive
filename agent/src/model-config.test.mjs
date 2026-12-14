@@ -10,7 +10,7 @@ process.env.AGENT_DATA_DIR = dir;
 const { ModelPipeline } = await import("./models.mjs");
 const prefsFile = join(dir, "assistant.json");
 beforeEach(async () => {
-	await Promise.all(["assistant.json", "model-choice.json", "models.json", "keys.json", "provider-links.json"].map(
+	await Promise.all(["provider-access.json", "assistant.json", "model-choice.json", "models.json", "keys.json", "provider-links.json"].map(
 		(name) => rm(join(dir, name), { recursive: true, force: true }),
 	));
 });
@@ -241,4 +241,20 @@ test("a saved custom provider retains special models and distinguishes unknown p
 	assert.equal(tested, provider.test_model);
 	await p.upsertProvider({ ...endpoint, models: [{ id: "solo" }] });
 	assert.equal((await p.describe()).providers.find(row => row.id === endpoint.id).test_model, "solo");
+});
+
+test("a dormant paid key survives account loss and restart until explicitly selected",async () => {
+ const p=new ModelPipeline();
+ await p.init();
+ await p.setKey("openai","synthetic-key");
+ await p.chooseOpenAI("oauth");
+ await assert.rejects(p.runtime.getAuth("openai"),{status:401});
+ await p.chooseOpenAI("signed_out");
+ const again=new ModelPipeline();
+ await again.init();
+ assert.equal(again.openaiMethod,"signed_out");
+ assert.equal((await again.runtime.getAvailable()).some(m=>m.provider==="openai"),false);
+ await again.chooseOpenAI("api_key");
+ assert.equal((await again.runtime.getAuth("openai")).auth.apiKey,"synthetic-key");
+ assert.equal(again.runtime.isUsingOAuth("openai"),false);
 });

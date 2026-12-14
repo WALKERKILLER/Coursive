@@ -2,6 +2,14 @@
   "spaceImportFailed": "无法导入资料，请检查文件是否可读和存储空间是否充足。",
   "spaceUnavailable": "暂时无法读取空间，请检查资料库连接后重试。",
   "spaceDamaged": "空间归属记录损坏。请从备份恢复资料库中的 spaces/ownership.json，然后重试。",
+  "accessConnected": "已连接",
+  "accessOffline": "未连接，请先选择连接方式。",
+  "accessSaved": "切换到已保存的 API Key",
+  "accessDisconnect": "退出账号",
+  "accessBilling": "额度未知。使用密钥时，服务商可能按用量单独计费。",
+  "accessQuota": "订阅额度未知。账号失效或限流时请重连，不会自动使用付费密钥。",
+  "accessKey": "使用 API Key",
+  "accessAccount": "账号订阅登录",
   "spaceCourses": "课程",
   "spaceOCR": "正在解析文档",
   "spaceJobs": "任务中心",
@@ -1608,12 +1616,12 @@
   "gptLoginFailed": "登录未完成，请检查网络后重试",
   "modelPrefsSaveFailed": "模型设置保存失败，请重新选择后再发送。",
   "modelPrefsRetry": "模型设置保存失败，请重试。",
-  "modelsImportPi": "导入 Pi CLI 配置",
+  "modelsImportPi": "导入本机模型配置",
   "modelsCatalogUpdated": "已更新 models.dev 目录",
   "modelsUpdateCatalog": "更新 models.dev 目录",
   "modelsAddProvider": "添加服务商",
   "modelsAssistantNotStarted": "助手还没启动",
-  "modelsAssistantNotStartedBody": "启动后才能读取 Pi SDK 的模型注册表",
+  "modelsAssistantNotStartedBody": "请先启动小 C，再查看模型列表。",
   "modelsConfigError": "配置文件有误：{value}",
   "@modelsConfigError": {
     "placeholders": {
@@ -1741,7 +1749,7 @@
       "name": {}
     }
   },
-  "providerBuiltIn": "Pi SDK 内置服务商",
+  "providerBuiltIn": "内置服务商",
   "commonConnect": "连接",
   "providerKeySaved": "已保存（{value}），输入新值以替换",
   "@providerKeySaved": {
@@ -1777,7 +1785,7 @@
     }
   },
   "providerSaveAndTest": "保存并测试",
-  "providerBuiltInHint": "Pi SDK 已内置这家的模型目录，填好密钥即可使用。点模型可设为助手默认。",
+  "providerBuiltInHint": "连接后，点选一个可用模型作为小 C 的默认模型。",
   "providerMoreModels": "还有 {value} 个，搜索以缩小范围",
   "@providerMoreModels": {
     "placeholders": {
@@ -1839,7 +1847,7 @@
     }
   },
   "addProviderCompatible": "兼容接口",
-  "addProviderBuiltInKeyOnly": "Pi SDK 内置，只需密钥",
+  "addProviderBuiltInKeyOnly": "内置服务商",
   "asrChannelSlots": "{value} {value2} 段",
   "@asrChannelSlots": {
     "placeholders": {

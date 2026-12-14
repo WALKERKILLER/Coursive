@@ -48,6 +48,7 @@ export function chatGPTLogin(pipeline, directory) {
 					});
 				}
 			}, { agentName: "Coursive", getDeviceId: () => id });
+			await pipeline.chooseOpenAI("oauth");
 			const available = (await pipeline.runtime.getAvailable()).filter((model) => model.provider === "openai");
 			const model = available.find((model) => model.id === pipeline.prefs.model) ?? available[0];
 			if (!model) throw new Error("登录后没有可用的 OpenAI 模型");

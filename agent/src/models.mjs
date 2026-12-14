@@ -5,6 +5,7 @@
 //   keys.json       API keys for built-in providers, applied with setRuntimeApiKey (0600)
 //   assistant.json  portable thinking, approval and prompt preferences
 //   model-choice.json  installation-local provider, model and vision preferences
+import { bindAccess } from "./provider-access.mjs";
 import { editProviderFiles, providerEntries } from "./provider-files.mjs";
 import { createSerialQueue } from "./serial-queue.mjs";
 import { readStoredJSON } from "./stored-json.mjs";
@@ -18,6 +19,7 @@ import { entryFrom } from "./usage.mjs";
 
 export const DATA_DIR = process.env.AGENT_DATA_DIR ?? join(homedir(), ".local/share/coursive/agent");
 const MODELS = join(DATA_DIR, "models.json");
+const ACCESS = join(DATA_DIR, "provider-access.json");
 const KEYS = join(DATA_DIR, "keys.json");
 const PREFS = join(DATA_DIR, "assistant.json");
 const DEVICE_CHOICE = join(DATA_DIR, "model-choice.json");
@@ -120,7 +122,10 @@ export class ModelPipeline {
 			refreshOnCreate: false,
 		});
 		const keys = await readJSON(KEYS, {});
+		const access = await readStoredJSON(ACCESS, {});
+		const method = access.openai ?? (runtime.isUsingOAuth("openai") ? "oauth" : "api_key");
 		for (const [provider, key] of Object.entries(keys)) {
+			if (provider === "openai" && method !== "api_key") continue;
 			if (key) await runtime.setRuntimeApiKey(provider, key).catch(() => {});
 		}
 		void registerAntigravityCliProvider(runtime, {
@@ -132,6 +137,8 @@ export class ModelPipeline {
 		const custom = (await readJSON(MODELS, {})).providers ?? {};
 		this.#customModels = new Map(Object.entries(custom).flatMap(([id, p]) =>
 			(p.models ?? []).map(m => [id + "/" + m.id, m])));
+		bindAccess(runtime, method);
+		this.openaiMethod = method;
 		this.runtime = runtime;
 		for (const fn of this.listeners) fn();
 	}
@@ -189,7 +196,9 @@ export class ModelPipeline {
 				api: c?.api ?? models[0]?.api ?? "",
 				custom: !!c,
 				catalog_id: links[p.id]?.catalogId ?? "",
-				configured: !!status?.configured,
+				configured: !!status?.configured && (p.id !== "openai" || this.openaiMethod !== "signed_out" &&
+					(this.openaiMethod === "oauth") === rt.isUsingOAuth("openai")),
+				access_method: p.id === "openai" ? this.openaiMethod : status?.source ?? "",
 				auth_source: status?.source ?? "",
 				key_hint: keyHint(keys[p.id] ?? (typeof c?.apiKey === "string" && !c.apiKey.startsWith("$") ? c.apiKey : "")),
 				models,
@@ -260,8 +269,18 @@ export class ModelPipeline {
 		});
 	}
 
+	async chooseOpenAI(method) {
+		if (!["oauth","api_key","signed_out"].includes(method)) throw new Error("Unknown access method");
+		await this.#updateProviders({access: ACCESS, keys: KEYS}, ({access, keys}) => {
+			if (method === "api_key" && !keys.openai) throw new Error("请先填写 API Key");
+			access.openai = method;
+		});
+		if (method === "signed_out") await this.runtime.logout("openai");
+	}
+
 	async setKey(provider, apiKey) {
-		await this.#updateProviders({ keys: KEYS }, ({ keys }) => {
+		await this.#updateProviders({ keys: KEYS, access: ACCESS }, ({ keys, access }) => {
+			if (provider === "openai") access.openai = apiKey ? "api_key" : "signed_out";
 			if (apiKey) keys[provider] = apiKey;
 			else delete keys[provider];
 		});

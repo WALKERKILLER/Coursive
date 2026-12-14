@@ -1,3 +1,4 @@
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -73,6 +74,68 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
   String? _test;
   // Null: saved without a test.
   bool? _testOk = false;
+
+  bool _loggingIn = false;
+  Future<void> _loginGPT() async {
+    if (_loggingIn) return;
+    setState(() => _loggingIn = true);
+    final assistant = context.read<AssistantController>();
+    try {
+      final started = await assistant.app.api.post('/agent/openai-login');
+      if (started['status'] == 'done') {
+        await assistant.loadModels();
+        if(mounted){_key.clear();setState(() => _isNew=false);}
+        if (mounted) showSnack(context, l10n.gptLoginDone);
+        return;
+      }
+      final url = Uri.parse(started['url'] as String);
+      if (url.scheme != 'https' || url.host != 'auth.openai.com' ||
+          !await launchUrl(url, mode: LaunchMode.externalApplication)) {
+        throw StateError(l10n.gptLoginFailed);
+      }
+      for (var i = 0; mounted && i < 155; i++) {
+        await Future<void>.delayed(const Duration(seconds: 2));
+        if (!mounted) return;
+        final status = await assistant.app.api.get('/agent/openai-login');
+        if (status['status'] == 'done') {
+          await assistant.loadModels();
+        if(mounted){_key.clear();setState(() => _isNew=false);}
+          if (mounted) showSnack(context, l10n.gptLoginDone);
+          return;
+        }
+        if (status['status'] == 'idle') {
+          if (mounted) showSnack(context, l10n.gptLoginRestarted);
+          return;
+        }
+        if (status['status'] == 'error') {
+          if (mounted) showSnack(context, status['phase'] == 'callback_busy' ? l10n.gptLoginPortBusy : l10n.gptLoginFailed);
+          return;
+        }
+      }
+      if (mounted) showSnack(context, l10n.gptLoginFailed);
+    } catch (error) {
+      if (mounted) showSnack(context, error.toString().contains('登录端口 1455') ? l10n.gptLoginPortBusy : l10n.gptLoginFailed);
+    } finally {
+      if (mounted) setState(() => _loggingIn = false);
+    }
+  }
+
+  bool get _accountCapable => _builtin && _id.text.trim()=='openai' && _registered?['custom']!=true;
+  bool get _account => _accountCapable && _registered?['access_method']=='oauth';
+
+  Future<void> _switchAccess(String method)async{
+    final assistant=_a;
+    setState(()=>_saving=true);
+    try{
+      await assistant.app.api.put('/agent/openai-login',{'method':method});
+      await assistant.loadModels();
+      if(mounted)_key.clear();
+    }catch(e){
+      if(mounted) showSnack(context,'$e');
+    }finally{
+      if(mounted)setState(()=>_saving=false);
+    }
+  }
 
   @override
   void initState() {
@@ -275,7 +338,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       });
     } catch (e) {
       if (!mounted) return;
-      final reason = switch (e is ApiError ? e.status : null) {
+      final reason = _account && e is ApiError && [401,403,429].contains(e.status) ? l10n.accessQuota : switch (e is ApiError ? e.status : null) {
         401 => l10n.providerTestAuthentication,
         403 => l10n.providerTestPermission,
         404 => l10n.providerTestMissing,
@@ -321,7 +384,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       appBar: AppBar(
         title: Text(_isNew ? l10n.providerAddTitle(_name) : _name),
         actions: [
-          if (!_isNew) IconButton(tooltip: l10n.commonDelete, onPressed: _remove, icon: const Icon(Icons.delete_outline_rounded)),
+          if (!_isNew && !_account) IconButton(tooltip: l10n.commonDelete, onPressed: _remove, icon: const Icon(Icons.delete_outline_rounded)),
           const SizedBox(width: Space.sm),
         ],
       ),
@@ -354,6 +417,24 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
               title: l10n.commonConnect,
               done: _configured,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if(_needsKey)...[
+                  Text(_configured ? '${l10n.accessConnected} · ${_account ? l10n.accessAccount : l10n.accessKey}' : l10n.accessOffline),
+                  if(_a.selected?['provider']==_id.text.trim())Text('${l10n.commonModel} · ${_a.selected?['model']}'),
+                  if(_accountCapable)...[
+                    Wrap(spacing:Space.sm, children:[
+                      FilledButton.tonalIcon(onPressed:_a.ready&&!_loggingIn&&!_saving?_loginGPT:null,
+                        icon:const Icon(Icons.login),label:Text(l10n.accessAccount)),
+                      if(_account)TextButton(onPressed:_loggingIn||_saving?null:()=>_switchAccess('signed_out'),child:Text(l10n.accessDisconnect)),
+                    ]),
+                    Text(l10n.accessQuota,style:tt.bodySmall),
+                    const Divider(),
+                  ],
+                  Text(l10n.accessKey,style:tt.titleSmall),
+                  Text(l10n.accessBilling,style:tt.bodySmall),
+                  if(_accountCapable && (_account||!_configured)&& '${_registered?['key_hint']??''}'.isNotEmpty)
+                    TextButton(onPressed:_loggingIn||_saving?null:()=>_switchAccess('api_key'),child:Text(l10n.accessSaved)),
+                  const SizedBox(height:Space.sm),
+                ],
                 if (_needsKey)
                   TextField(
                     controller: _key,
@@ -361,7 +442,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                     onChanged: (_) => _endpointChanged(),
                     decoration: InputDecoration(
                       labelText: 'API Key',
-                      hintText: _configured ? l10n.providerKeySaved(_registered?['key_hint'] ?? '') : l10n.providerKeyHint,
+                      hintText: '${_registered?['key_hint']??''}'.isNotEmpty ? l10n.providerKeySaved(_registered?['key_hint'] ?? '') : l10n.providerKeyHint,
                       prefixIcon: const Icon(Icons.key_outlined),
                       suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
                         IconButton(
@@ -475,7 +556,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
           ),
           const SizedBox(width: Space.md),
           FilledButton.icon(
-            onPressed: _saving ? null : _save,
+            onPressed: _saving || _loggingIn ? null : _save,
             icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check_rounded),
             label: Text(_isNew ? l10n.providerSaveAndTest : l10n.commonSave),
           ),

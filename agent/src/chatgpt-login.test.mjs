@@ -12,7 +12,7 @@ async function fixture(t, login) {
  const directory = await mkdtemp(join(tmpdir(), "coursive-login-test-"));
  t.after(() => rm(directory, { recursive: true, force: true }));
  const selected = [];
- const pipeline = { prefs: {model:"unavailable"}, runtime: {login, getAvailable: async () => [{provider:"other",id:"first"},{provider:"openai",id:"catalog-gpt"}]}, setPrefs: async p => selected.push(p) };
+ const pipeline = { chooseOpenAI: async mode => assert.equal(mode,"oauth"), prefs: {model:"unavailable"}, runtime: {login, getAvailable: async () => [{provider:"other",id:"first"},{provider:"openai",id:"catalog-gpt"}]}, setPrefs: async p => selected.push(p) };
  return {flow:chatGPTLogin(pipeline,directory),directory,selected};
 }
 async function done(flow, status) {
