@@ -4,24 +4,32 @@ export function conversationTree(manager) {
  const nearest=new Map(), turns=new Map(), groups=new Map(), runs=new Set();
  // The SDK can insert a system message between the run marker and its
  // first user message. Follow the parent chain, never the previous log line.
- const pendingFiles=new Map();
+ const pendingFiles=new Map(), removed=new Map();
+ for(const entry of manager.getEntries()){
+  if(entry.type!=="custom" || entry.customType!=="coursive.detach")continue;
+  const {runId,hash}=entry.data;
+  const refs=removed.get(runId)??new Set();
+  refs.add(hash);
+  removed.set(runId,refs);
+ }
  const current=manager.getBranch();
  const selected=new Set(current.map(e=>e.id));
  for (const entry of manager.getEntries()) {
   let owner=nearest.get(entry.parentId) ?? null;
-  let files=pendingFiles.get(entry.parentId);
+  let run=pendingFiles.get(entry.parentId);
   if (entry.type==="custom" && entry.customType==="coursive.run") {
    runs.add(entry.data.runId);
-   files=entry.data.files;
+   run=entry.data;
   }
   if (entry.type==="message" && entry.message.role==="user") {
    const siblings=groups.get(owner)??[];
    groups.set(owner,siblings);
-   const turn={id:entry.id,parentId:owner,leaf:entry.id,siblings,files};
+   const files=run?.files?.filter(f=>!removed.get(run.runId)?.has(f.sha256??f.materialId));
+   const turn={id:entry.id,parentId:owner,leaf:entry.id,siblings,files,runId:run?.runId};
    siblings.push(turn);
    turns.set(entry.id,turn);
    owner=entry.id;
-  }else if(files?.length)pendingFiles.set(entry.id,files);
+  }else if(run)pendingFiles.set(entry.id,run);
   if(owner) turns.get(owner).leaf=entry.id;
   nearest.set(entry.id,owner);
  }
@@ -40,7 +48,7 @@ export function conversationTree(manager) {
   // questions visible, but never advertise one as a selectable answer.
   const ready=turn.siblings.filter(s=>last.has(s.id));
   const versions=ready.map(s=>last.get(s.id));
-  path.push({id:turn.id,parentId:turn.parentId,versions,version:ready.indexOf(turn),...(turn.files?.length?{files:turn.files}:{})});
+  path.push({id:turn.id,runId:turn.runId,parentId:turn.parentId,versions,version:ready.indexOf(turn),...(turn.files?.length?{files:turn.files}:{})});
  }
  return {path,activeLeafId:manager.getLeafId(),runs};
 }
@@ -67,4 +75,30 @@ export async function beginTurn(session,{fork,runId,expected,files}) {
   if((await session.navigateTree(fork)).cancelled)throw conflict();
  }
  if(runId)manager.appendCustomEntry("coursive.run",{runId,fork,files});
+}
+
+// The log remains append-only. Each marker releases just one run's claim.
+export function detachFile(manager,{turnId,expected,hash}){
+ const tree=conversationTree(manager);
+ const turn=tree.path.find(t=>t.id===turnId);
+ if(expected!==tree.activeLeafId||!turn?.runId||!/^[a-f0-9]{64}$/.test(hash)||
+    !turn.files?.some(f=>(f.sha256??f.materialId)===hash))throw conflict();
+ manager.appendCustomEntry("coursive.detach",{runId:turn.runId,hash});
+}
+
+// Compaction may drop earlier messages. Match retained SDK entries by
+// identity, falling back to a unique timestamp/content pair for SDK copies.
+export function historyMessages(session,render){
+ const ids=new Map(), keys=new Map();
+ const key=m=>JSON.stringify([m.timestamp,m.content]);
+ for(const e of session.sessionManager.getBranch()){
+  if(e.type!=="message"||e.message.role!=="user")continue;
+  ids.set(e.message,e.id);
+  const k=key(e.message);
+  keys.set(k,keys.has(k)?null:e.id);
+ }
+ return session.messages.map(m=>{
+  const view=render(m);
+  return view?.role==="user"?{...view,turnId:ids.get(m)??keys.get(key(m))}:view;
+ }).filter(Boolean);
 }

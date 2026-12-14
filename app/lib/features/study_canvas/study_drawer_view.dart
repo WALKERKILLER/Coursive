@@ -1292,7 +1292,7 @@ extension _DrawerView on _CanvasDrawerState {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           KeyedSubtree(key: _turnKey(turnId), child: userBubble),
-          if(turn['files'] is List) AttachmentChips(api,turn['files'],canvas:canvas,place:owner._placeChatCards,contains:owner._hasChatCard),
+          if(turn['files'] is List) AttachmentChips(api,turn['files'],remove:busy?null:(file)=>detachFile(turn,file),canvas:canvas,place:owner._placeChatCards,contains:owner._hasChatCard),
           ConstrainedBox(
             constraints: BoxConstraints(minHeight: minAnswerHeight),
             child: Align(

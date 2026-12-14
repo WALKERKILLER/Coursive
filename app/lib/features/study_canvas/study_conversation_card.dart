@@ -17,6 +17,7 @@ class _ConversationCardView extends StatefulWidget {
     this.onStop,
     this.onRetry,
     this.branchActions,
+    this.detachFile,
     this.core,
     this.onRemoveSource,
     this.onPickSources,
@@ -56,6 +57,7 @@ class _ConversationCardView extends StatefulWidget {
   final ValueChanged<StudySnapshot>? onSnapshotRetry, onRemovePending;
   final ValueChanged<Map>? onRetry;
   final Widget Function(Map)? branchActions;
+  final Future<bool> Function(Map,Map)? detachFile;
   final ChatCoreController? core;
   final ValueChanged<Map>? onRemoveSource, onEditVideo;
 
@@ -231,7 +233,7 @@ class _ConversationCardViewState extends State<_ConversationCardView>
       itemBuilder: (context, i) =>
           Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             _turn(context, turns[i] as Map, newest: i == 0),
-            if(turns[i]['files'] is List)AttachmentChips(owner.widget.api,turns[i]['files'],canvas:owner._canvasId,place:owner._placeChatCards,contains:owner._hasChatCard),
+            if(turns[i]['files'] is List)AttachmentChips(owner.widget.api,turns[i]['files'],remove:widget.busy||widget.detachFile==null?null:(file)=>widget.detachFile!(turns[i],file),canvas:owner._canvasId,place:owner._placeChatCards,contains:owner._hasChatCard),
             if(widget.branchActions!=null)widget.branchActions!(turns[i] as Map),
           ]),
     );

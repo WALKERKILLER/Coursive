@@ -4,7 +4,7 @@ import {SessionManager,createAgentSession,ModelRuntime,SettingsManager} from "@e
 import {mkdtemp,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {conversationTree,beginTurn,selectBranch} from "./conversation-tree.mjs";
+import {detachFile,historyMessages,conversationTree,beginTurn,selectBranch} from "./conversation-tree.mjs";
 
 test("selecting an earlier version restores its descendants across log reload",async t=>{
  const dir=await mkdtemp(join(tmpdir(),"tree-"));
@@ -38,4 +38,24 @@ test("selecting an earlier version restores its descendants across log reload",a
  await selectBranch(session,back.path[0].versions[1],back.activeLeafId);
  assert.deepEqual(history(),["one","C"]);
  await assert.rejects(selectBranch(session,"invalid",back.activeLeafId),{status:409});
+});
+
+test("history and detach match a run even after compaction or a repeated question",async()=>{
+ const m=SessionManager.inMemory();
+ const hash="b".repeat(64);
+ const ask=async(runId,timestamp)=>{
+  await beginTurn({sessionManager:m},{runId,files:[{sha256:hash}]});
+  const id=m.appendMessage({role:"user",content:"same",timestamp});
+  m.appendMessage({role:"assistant",content:[],timestamp:timestamp+1});
+  return id;
+ };
+ const first=await ask("first",1),second=await ask("second",3);
+ const copy={...m.getEntry(second).message};
+ assert.equal(historyMessages({sessionManager:m,messages:[copy]},m=>m)[0].turnId,second);
+ const input={hash,turnId:first,expected:m.getLeafId()};
+ detachFile(m,input);
+ const tree=conversationTree(m);
+ assert.equal(tree.path[0].files,undefined);
+ assert.equal(tree.path[1].files[0].sha256,hash);
+ assert.throws(()=>detachFile(m,input),{status:409});
 });

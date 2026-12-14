@@ -1037,6 +1037,19 @@ class _ConversationBodyState extends State<_ConversationBody> {
       owner: owner,
       thread: widget.card,
       core:core,
+      detachFile:(turn,file)async{
+        if(busy||!turns.contains(turn))return false;
+        final previous=turn['files'] as List;
+        setState((){
+          busy=true;
+          turn['files']=List.of(previous)..remove(file);
+        });
+        try{
+          if(await save())return true;
+          turn['files']=previous;
+          return false;
+        }finally{if(mounted)setState(()=>busy=false);}
+      },
       input: input,
       attachments: ready ? attachments : const [],
       pendingSnapshots: pendingSnapshots,

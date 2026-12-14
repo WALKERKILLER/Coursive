@@ -200,6 +200,22 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
     }
   }
 
+  Future<bool> detachFile(Map turn,Map file)async{
+    if(busy||!turns.contains(turn))return false;
+    final previous=turn['files'] as List;
+    setState((){
+      busy=true;
+      turn['files']=List.of(previous)..remove(file);
+    });
+    try{
+      await _save(turns);
+      return true;
+    }catch(_){
+      turn['files']=previous;
+      rethrow;
+    }finally{if(mounted)setState(()=>busy=false);}
+  }
+
   Widget versionControls(ChatTurn turn){
     final store=core.store;
     final versions=store.versions(turns,turn);

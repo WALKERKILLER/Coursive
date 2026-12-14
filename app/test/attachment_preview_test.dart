@@ -11,7 +11,22 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class HugeFile extends XFile {
+  HugeFile() : super('too-large.pdf');
+  @override
+  Future<int> length() async => (300 << 20) + 1;
+}
+
 class FilesApi extends Api {
+  int promotions = 0;
+  String? deleted;
+  @override
+  Future<dynamic> delete(String path) async {
+    deleted = path;
+    expect(draft, hasLength(1));
+    return {};
+  }
+
   FilesApi() : super('http://127.0.0.1:0', '');
   bool missing = false;
   List draft = [];
@@ -39,6 +54,7 @@ class FilesApi extends Api {
   Future<dynamic> post(String path, [Object? body, Duration? timeout]) async {
     final req = body as Map;
     if (path.endsWith('draft')) return draft = req['files'];
+    if (path.endsWith('save') || path.endsWith('place')) promotions++;
     if (missing) throw StateError('not here yet');
     return {
       'image': 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -66,6 +82,7 @@ void main() {
                 canvas: canvas,
                 input: input,
                 clipboardFiles: () async => [
+                  HugeFile(),
                   for (final name in ['lesson.pdf', 'photo.png'])
                     XFile.fromData(utf8.encode(name), path: name),
                 ],
@@ -86,6 +103,18 @@ void main() {
         await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
         await t.pumpAndSettle();
         expect(api.data, ['lesson.pdf', 'photo.png']);
+        expect(find.text(l10n.attTooLarge), findsOneWidget);
+        expect(core.pendingFiles, 0);
+        await t.pump(const Duration(seconds: 5));
+        await t.pumpAndSettle();
+        await t.longPress(find.text('lesson.pdf'));
+        await t.pumpAndSettle();
+        await t.tap(find.text(l10n.attSave));
+        await t.pumpAndSettle();
+        expect(api.promotions, 0);
+        expect(find.byType(AttachmentPreview), findsOneWidget);
+        await t.tap(find.byType(CloseButton));
+        await t.pumpAndSettle();
         expect(core.files.first['source'], canvas == null ? 'chat' : 'canvas');
         final reopened = ChatCoreController();
         await reopened.bindFiles(api, 'chat');
@@ -106,6 +135,14 @@ void main() {
         expect(find.text('page 2'), findsOneWidget);
         expect(find.text(l10n.studyExcerpt), findsNothing);
         expect(find.text(l10n.studyHandoutAside), findsNothing);
+        await t.tap(find.byType(CloseButton));
+        await t.pumpAndSettle();
+        final chip = t.widget<InputChip>(find.byType(InputChip).first);
+        chip.onDeleted!();
+        await t.pumpAndSettle();
+        expect(api.draft, hasLength(1));
+        expect(api.deleted, startsWith('/api/attachments/'));
+        expect(api.deleted!.contains('?canvas='), canvas != null);
         await t.pumpWidget(const SizedBox());
         input.dispose();
       },

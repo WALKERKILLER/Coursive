@@ -617,10 +617,9 @@ class _AssistantPanelState extends State<AssistantPanel> {
           itemBuilder: (context, i) {
             final m = msgs[i];
             final isLast = i == 0;
-            if(m.role=='user')return Column(crossAxisAlignment:CrossAxisAlignment.end,children:[_UserBubble(text:m.text),if(m.files.isNotEmpty)AttachmentChips(a.app.api,m.files,space:_space(a))]);
+            if(m.role=='user')return Column(crossAxisAlignment:CrossAxisAlignment.end,children:[_UserBubble(text:m.text),if(m.files.isNotEmpty)AttachmentChips(a.app.api,m.files,space:_space(a),remove:a.busy||a.loadingSession?null:(f)=>a.detach(m,f))]);
             final user=msgs.skip(i+1).where((m)=>m.role=='user').firstOrNull;
-            final pos=user==null?-1:a.messages.takeWhile((m)=>m!=user).where((m)=>m.role=='user').length;
-            final branch=pos>=0&&pos<a.core.store.path.length?a.core.store.path[pos]:null;
+            final branch=user==null?null:a.branchOf(user);
             return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               _AssistantTurn(msg:m,last:isLast,onAction:runAction,onRetry:null),
               if(!m.streaming)_BatchActions(message:m),

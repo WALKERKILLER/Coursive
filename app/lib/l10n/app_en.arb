@@ -1,4 +1,7 @@
 {
+  "attReleaseError": "Attachment removed. Could not clean up the copy. Check the storage connection.",
+  "attDetachError": "Could not remove the attachment. Refresh the conversation and retry.",
+  "attTooLarge": "Attachments must be 300 MiB or smaller. Choose a smaller file.",
   "accessSwitchBilling": "Switching stops subscription use. Future requests will be billed to the API key.",
   "spaceImportFailed": "Could not import materials. Check file access and available storage.",
   "spaceUnavailable": "Could not load spaces. Check the library connection and retry.",
@@ -13,7 +16,7 @@
   "attLimit": "Up to 12 attachments per message",
   "attUnsupported": "Preview and chat are unavailable for this format. You can save it to materials.",
   "attMissing": "File unavailable or still syncing. Retry after syncing.",
-  "attLocal": "Over 20 MB. Kept on this device only. Import into materials to sync.",
+  "attLocal": "Over 20 MiB. Stored on this device and excluded from chat sync.",
   "attView": "View in library",
   "attLocate": "Locate on canvas",
   "attPlace": "Place on canvas",

@@ -1,9 +1,11 @@
 package library
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -133,6 +135,9 @@ func (l *Library) ReferenceMaterial(ctx context.Context, owner, rel string) (Att
 		return AttachmentRef{}, e
 	}
 	id, e := digestFile(f)
+	if e == nil {
+		l.attachmentPaths.Store([2]string{owner, id}, rel)
+	}
 	return AttachmentRef{Source: "library", Name: path.Base(rel), Size: st.Size(), Owner: owner, MaterialID: id}, e
 }
 func (l *Library) OpenAttachment(ctx context.Context, data string, r AttachmentRef) (*os.File, error) {
@@ -140,6 +145,18 @@ func (l *Library) OpenAttachment(ctx context.Context, data string, r AttachmentR
 		return nil, ErrStudyInvalid
 	}
 	if r.Source == "library" && attachmentHash.MatchString(r.MaterialID) {
+		key := [2]string{r.Owner, r.MaterialID}
+		// The cache is a hint, never authorization. Reopen under the owner's
+		// root and verify just that file. A move falls back to discovery.
+		if cached, ok := l.attachmentPaths.Load(key); ok {
+			if f, e := l.OpenFolderMaterial(ctx, r.Owner, cached.(string)); e == nil {
+				if hash, e := digestFile(f); e == nil && hash == r.MaterialID {
+					return f, nil
+				}
+				f.Close()
+			}
+			l.attachmentPaths.Delete(key)
+		}
 		dirs := []string{""}
 		for len(dirs) > 0 {
 			listing, e := l.CanvasFolder(ctx, r.Owner, dirs[0])
@@ -160,6 +177,7 @@ func (l *Library) OpenAttachment(ctx context.Context, data string, r AttachmentR
 					continue
 				}
 				if hash, e := digestFile(f); e == nil && hash == r.MaterialID {
+					l.attachmentPaths.Store(key, item.Path)
 					return f, nil
 				}
 				f.Close()
@@ -301,4 +319,54 @@ func (l *Library) AttachmentPage(ctx context.Context, f *os.File, page int) (Stu
 	b, e := os.ReadFile(path.Join(dir, v.File))
 	v.File = ""
 	return v, b, e
+}
+
+// DeleteCanvasAttachment only unlinks a private blob in the selected canvas.
+// Include inactive turns and archived sidecars. Never touch promoted assets.
+func (l *Library) DeleteCanvasAttachment(ctx context.Context, canvas, id string) error {
+	if !attachmentHash.MatchString(id) || canvas == "" {
+		return ErrStudyInvalid
+	}
+	l.studyMu.Lock()
+	defer l.studyMu.Unlock()
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	ref, err := l.canvasRefLocked(ctx, root, canvas)
+	if err != nil {
+		return err
+	}
+	if err = walkCanvasFiles(root, ref.dir+"/study-conversations", func(file string) error {
+		if path.Ext(file) != ".json" {
+			return nil
+		}
+		raw, e := readCanvasJSON(root, file, StudyDocumentLimit)
+		if e != nil {
+			return e
+		}
+		if !json.Valid(raw) {
+			return ErrStudyInvalid
+		}
+		if bytes.Contains(raw, []byte(id)) {
+			return ErrStudyConflict
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	dir := ref.dir + "/study-assets/chat-attachments/" + id[:2]
+	if err = checkedStudyDir(root, dir, false); err != nil {
+		return err
+	}
+	name := dir + "/" + id
+	st, err := root.Lstat(name)
+	if err != nil {
+		return err
+	}
+	if !st.Mode().IsRegular() {
+		return ErrStudyInvalid
+	}
+	return root.Remove(name)
 }

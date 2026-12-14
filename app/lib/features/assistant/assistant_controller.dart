@@ -43,6 +43,7 @@ class ChatMessage {
 
   final String role;
   final String text;
+  String? turnId, runId;
   List<Map> files=[];
   final List<ChatBlock> blocks = [];
   bool streaming = false;
@@ -75,6 +76,30 @@ class AssistantController extends ChangeNotifier {
     if(label==null){references.remove(key);}else{references[key]=label;}
     notifyListeners();
   }
+  ChatTurn? branchOf(ChatMessage user) => core.store.path.where((turn)=>
+    user.turnId!=null ? turn['id']==user.turnId : user.runId!=null && turn['runId']==user.runId).firstOrNull;
+
+  Future<bool> detach(ChatMessage user,Map file)async{
+    final id=sessionId;
+    final turn=branchOf(user);
+    if(id==null||turn==null||busy||loadingSession)return false;
+    loadingSession=true;
+    notifyListeners();
+    try{
+      final next=await app.api.post('/agent/sessions/$id/detach',{
+        'turnId':turn['id'],'expected':core.store.activeLeafId,
+        'hash':file['sha256']??file['materialId'],
+      });
+      if(id==sessionId && !_disposed){
+        core.store.restore(next as Map);
+        user.files=List<Map>.from(branchOf(user)?['files']??[]);
+      }
+      return true;
+    }finally{
+      if(id==sessionId && !_disposed){loadingSession=false;notifyListeners();}
+    }
+  }
+
   Future<void> switchBranch(String leaf)async{
     final id=sessionId;
     if(id==null||busy||loadingSession)return;
@@ -570,10 +595,6 @@ class AssistantController extends ChangeNotifier {
       if (selection != _selection || _disposed) return;
       core.store.restore(r);
       messages = _fromHistory(jsonList(r['messages']));
-      final users=messages.where((m)=>m.role=='user').toList();
-      for(int i=0;i<users.length&&i<core.store.path.length;i++){
-        users[i].files=List<Map>.from(core.store.path[i]['files']??[]);
-      }
       stats = (r['stats'] as Map?)?.cast<String, dynamic>();
       view = r['kind'] == 'bot' && id == bot['session_id'] ? 'bot' : 'sessions';
       final cid = '${r['course_id'] ?? ''}';
@@ -600,7 +621,9 @@ class AssistantController extends ChangeNotifier {
     for (final m in raw.whereType<Map>()) {
       switch (m['role']) {
         case 'user':
-          out.add(ChatMessage.user('${m['text'] ?? ''}'));
+          final user=ChatMessage.user('${m['text'] ?? ''}')..turnId=m['turnId'] as String?;
+          user.files=List<Map>.from(branchOf(user)?['files']??[]);
+          out.add(user);
         case 'assistant':
           // Consecutive assistant/tool messages render as one turn.
           final turn = out.isNotEmpty && out.last.role == 'assistant' ? out.last : (ChatMessage.assistant()..also(out.add));
@@ -660,9 +683,10 @@ class AssistantController extends ChangeNotifier {
     final reply = ChatMessage.assistant()..streaming = true;
     final i=replace==null?messages.length:messages.indexOf(replace);
     if(i<0)return;
-    final position=messages.take(i).where((m)=>m.role=='user').length;
-    final fork=replace!=null&&position<core.store.path.length?core.store.path[position]['id']:null;
+    final fork=replace==null?null:branchOf(replace)?['id'];
     final user=replace!=null&&replace.text==msg?replace:ChatMessage.user(msg);
+    user.turnId=null;
+    user.runId=ChatCoreController.runId();
     user.files=List.of(replace?.files??core.files);
     if(replace==null)core.sentFiles(app.api,thread);
     messages=[...messages.take(i),user,reply];
@@ -677,7 +701,7 @@ class AssistantController extends ChangeNotifier {
       'message': msg,
       if(user.files.isNotEmpty)'files':user.files,
       'context': {..._context(),if(references.isNotEmpty)'references':references.entries.map((e)=>'${e.key} ${e.value}').join('\n')},
-      'runId':ChatCoreController.runId(),
+      'runId':user.runId,
       if(fork!=null)...{'fork':fork,'expected':core.store.activeLeafId},
     }).listen(
       (e) => _onEvent(reply, e),

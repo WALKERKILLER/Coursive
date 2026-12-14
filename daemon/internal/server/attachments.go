@@ -2,16 +2,28 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
+	"io/fs"
 	"net/http"
 )
 
-func (s *Server) attach(_ http.ResponseWriter, r *http.Request) (any, error) {
+func (s *Server) attach(w http.ResponseWriter, r *http.Request) (any, error) {
 	if s.Data == nil {
 		return nil, apiError{503, "附件存储不可用"}
 	}
+	const limit = library.StudyAssetLimit
+	tooLarge := apiError{413, "附件不能超过 300 MiB"}
+	if r.ContentLength > limit {
+		return nil, tooLarge
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	q := r.URL.Query()
 	ref, err := s.Lib.Attach(r.Context(), s.Data.Roots.Data, q.Get("canvas"), q.Get("name"), r.Body)
+	var over *http.MaxBytesError
+	if errors.As(err, &over) {
+		return nil, tooLarge
+	}
 	return ref, materialError(err)
 }
 func (s *Server) attachment(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -40,7 +52,7 @@ func (s *Server) attachment(w http.ResponseWriter, r *http.Request) (any, error)
 			return nil, badRequest("附件过多")
 		}
 		b, _ := json.Marshal(req.Files)
-		return roots.AttachmentDraft(req.Target, b)
+		return s.Data.SaveAttachmentDraft(req.Target, b)
 	case "reference":
 		v, e := s.Lib.ReferenceMaterial(ctx, req.Target, req.Path)
 		return v, materialError(e)
@@ -67,4 +79,27 @@ func (s *Server) attachment(w http.ResponseWriter, r *http.Request) (any, error)
 		return map[string]any{"page": v, "image": b}, materialError(e)
 	}
 	return nil, badRequest("附件操作无效")
+}
+
+func (s *Server) deleteAttachment(_ http.ResponseWriter, r *http.Request) (any, error) {
+	if s.Data == nil {
+		return nil, apiError{503, "附件存储不可用"}
+	}
+	id := r.PathValue("id")
+	canvas := r.URL.Query().Get("canvas")
+	var remove func() error
+	if canvas != "" {
+		if _, _, err := library.SplitCanvasID(canvas); err != nil {
+			return nil, badRequest("画布标识无效")
+		}
+		remove = func() error { return s.Lib.DeleteCanvasAttachment(r.Context(), canvas, id) }
+	}
+	err := s.Data.DeleteAttachment(id, canvas, remove)
+	if errors.Is(err, fs.ErrExist) || errors.Is(err, library.ErrStudyConflict) {
+		return nil, apiError{409, "附件仍被其他消息或草稿引用"}
+	}
+	if errors.Is(err, fs.ErrInvalid) {
+		return nil, badRequest("附件标识或引用无效")
+	}
+	return map[string]bool{"deleted": err == nil}, materialError(err)
 }

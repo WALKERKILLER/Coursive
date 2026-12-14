@@ -10,6 +10,18 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get attReleaseError =>
+      'Attachment removed. Could not clean up the copy. Check the storage connection.';
+
+  @override
+  String get attDetachError =>
+      'Could not remove the attachment. Refresh the conversation and retry.';
+
+  @override
+  String get attTooLarge =>
+      'Attachments must be 300 MiB or smaller. Choose a smaller file.';
+
+  @override
   String get accessSwitchBilling =>
       'Switching stops subscription use. Future requests will be billed to the API key.';
 
@@ -57,7 +69,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get attLocal =>
-      'Over 20 MB. Kept on this device only. Import into materials to sync.';
+      'Over 20 MiB. Stored on this device and excluded from chat sync.';
 
   @override
   String get attView => 'View in library';

@@ -11,7 +11,7 @@ import {
 	SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 import { prepareFiles,withFileParts } from "./attachments.mjs";
-import { conversationTree, beginTurn, selectBranch } from "./conversation-tree.mjs";
+import { conversationTree, beginTurn, selectBranch, historyMessages, detachFile } from "./conversation-tree.mjs";
 import { chatGPTLogin } from "./chatgpt-login.mjs";
 import { DATA_DIR, ModelPipeline } from "./models.mjs";
 import { createTools, guard, TURN_TOOL_BUDGET } from "./tools.mjs";
@@ -636,6 +636,13 @@ function branchState(session){
  const {path,activeLeafId}=conversationTree(session.sessionManager);
  return {path,activeLeafId};
 }
+route("POST", "/sessions/([^/]+)/detach",async(req,[id])=>{
+ const input=await body(req);
+ const conv=await openConversation(id);
+ if(conv.busy)throw httpError(409,"正在回复");
+ detachFile(conv.session.sessionManager,input);
+ return branchState(conv.session);
+});
 route("POST", "/sessions/([^/]+)/branch", async (req,[id])=>{
  const {leaf,expected}=await body(req);
  const conv=await openConversation(id);
@@ -658,7 +665,7 @@ route("GET", "/sessions/([^/]+)", async (_req, [id]) => {
 		busy: conv.busy,
 		stats: sessionStats(s),
 		...branchState(s),
-		messages: s.messages.map(messageView).filter(Boolean).map(withProposalState),
+		messages: historyMessages(s,messageView).map(withProposalState),
 	};
 });
 route("POST", "/sessions/([^/]+)/compact", async (_req, [id]) => {

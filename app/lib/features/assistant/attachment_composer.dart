@@ -81,6 +81,20 @@ class _Composer extends State<AttachmentComposer> {
     }
   }
 
+  Future<bool> detach(Map f) async {
+    final thread = widget.thread;
+    final index = core.files.indexOf(f);
+    if (index < 0) return false;
+    setState(() => core.files.removeAt(index));
+    try {
+      await core.persistFiles(widget.api, thread);
+      return true;
+    } catch (_) {
+      if (mounted && widget.thread == thread) setState(() => core.files.add(f));
+      rethrow;
+    }
+  }
+
   Future<void> add(XFile f) async {
     if (!mounted) return;
     if (!pending.containsKey(f) && core.files.length + pending.length >= 12) {
@@ -96,6 +110,14 @@ class _Composer extends State<AttachmentComposer> {
     try {
       final length = await f.length();
       if (!current()) return;
+      if (length > 300 << 20) {
+        setState(() {
+          pending.remove(f);
+          core.pendingFiles = pending.length;
+        });
+        notice(l10n.attTooLarge);
+        return;
+      }
       if (length > 20 << 20) notice(l10n.attLocal);
       var sent = 0;
       final bytes = f.openRead().map((chunk) {
@@ -233,10 +255,7 @@ class AttachmentTray extends StatelessWidget {
               space: w.space,
               canvas: w.canvas,
               place: w.place,
-              remove: (f) {
-                s.core.files.remove(f);
-                s.save();
-              },
+              remove: s.detach,
             ),
             for (final entry in s.pending.entries)
               Row(

@@ -22,11 +22,11 @@ class AttachmentPreview extends StatefulWidget {
     this.canvas,
     this.place,
     this.contains,
-    this.actionOnOpen,
+    this.preferredAction,
   });
   final Api api;
   final Map file;
-  final bool? actionOnOpen;
+  final bool? preferredAction;
   final String? space, canvas;
   final PlaceCards? place;
   final bool Function(String)? contains;
@@ -49,10 +49,6 @@ class _PreviewState extends State<AttachmentPreview> {
     super.initState();
     if (file['source'] == 'library') material = file;
     load(1);
-    if (widget.actionOnOpen case final mode?)
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) action(mode);
-      });
   }
 
   Future<Map> render(int n) async =>
@@ -257,10 +253,12 @@ class _PreviewState extends State<AttachmentPreview> {
           alignment: WrapAlignment.center,
           children: [
             TextButton(
+              autofocus: widget.preferredAction == true,
               onPressed: busy ? null : () => action(true),
               child: Text(material == null ? l10n.attSave : l10n.attView),
             ),
             TextButton(
+              autofocus: widget.preferredAction == false,
               onPressed: busy ? null : () => action(false),
               child: Text(
                 placed
@@ -304,7 +302,35 @@ class AttachmentChips extends StatelessWidget {
   final String? space, canvas;
   final PlaceCards? place;
   final bool Function(String)? contains;
-  final ValueChanged<Map>? remove;
+  final Future<bool> Function(Map)? remove;
+
+  Future<void> detach(BuildContext context, Map f) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      if (!await remove!(f)) return;
+    } catch (_) {
+      messenger?.showSnackBar(SnackBar(content: Text(l10n.attDetachError)));
+      return;
+    }
+    // The stored reference must disappear before requesting collection.
+    // Library references never confer permission to delete an original.
+    if (f['source'] == 'library') return;
+    final id = f['sha256'];
+    if (id is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(id)) return;
+    final owner = f['source'] == 'canvas' ? canvas : null;
+    if (f['source'] == 'canvas' && owner == null) return;
+    final query = owner == null
+        ? ''
+        : '?canvas=${Uri.encodeQueryComponent(owner)}';
+    try {
+      await api.delete('/api/attachments/$id$query');
+    } catch (error) {
+      if (error is ApiError && (error.status == 409 || error.status == 404))
+        return;
+      messenger?.showSnackBar(SnackBar(content: Text(l10n.attReleaseError)));
+    }
+  }
+
   Future<void> open(BuildContext context, Map f, [bool? action]) =>
       showDialog<void>(
         context: context,
@@ -315,7 +341,7 @@ class AttachmentChips extends StatelessWidget {
           canvas: canvas,
           place: place,
           contains: contains,
-          actionOnOpen: action,
+          preferredAction: action,
         ),
       );
   Future<void> menu(BuildContext context, Map f) async {
@@ -369,7 +395,7 @@ class AttachmentChips extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
             onPressed: () => open(context, f),
-            onDeleted: remove == null ? null : () => remove!(f),
+            onDeleted: remove == null ? null : () => detach(context, f),
           ),
         ),
     ],

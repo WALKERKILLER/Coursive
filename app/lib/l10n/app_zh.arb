@@ -1,4 +1,7 @@
 {
+  "attReleaseError": "附件已移除，但未能清理副本。请检查存储连接。",
+  "attDetachError": "无法移除附件，请刷新会话后重试。",
+  "attTooLarge": "单个附件不能超过 300 MiB，请选择较小的文件。",
   "accessSwitchBilling": "切换后将停止使用账号订阅，后续请求按 API Key 计费。",
   "spaceImportFailed": "无法导入资料，请检查文件是否可读和存储空间是否充足。",
   "spaceUnavailable": "暂时无法读取空间，请检查资料库连接后重试。",
@@ -12,7 +15,7 @@
   "attLimit": "每次最多 12 份附件",
   "attUnsupported": "此格式暂不支持预览和发送，可先保存为资料。",
   "attMissing": "附件尚未同步、已失效或无法读取。同步后可重试。",
-  "attLocal": "超过 20 MB，仅本机保留。需要同步时请导入资料库。",
+  "attLocal": "超过 20 MiB，仅保存在此设备，不随聊天同步。",
   "attView": "在资料库中查看",
   "attLocate": "在画布中定位",
   "attPlace": "放进当前画布",

@@ -122,6 +122,7 @@ func (s *Server) Handler() http.Handler {
 	}
 	h("GET /api/health", s.health)
 	h("POST /api/attachments", s.attach)
+	h("DELETE /api/attachments/{id}", s.deleteAttachment)
 	h("POST /api/attachments/{action}", s.attachment)
 	h("GET /api/attachments/draft", s.attachment)
 	h("POST /api/speech/speak", s.speak)

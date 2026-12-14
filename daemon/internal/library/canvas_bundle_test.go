@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -143,3 +144,61 @@ func TestCanvasBundleRejectsTamperedPackagesWithoutTrace(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+func TestCanvasBundleOmitsPrivateChatFiles(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	const secret = "private-only-file-content"
+	ref, err := l.Attach(ctx, t.TempDir(), "lec:one", "sensitive.pdf", strings.NewReader(secret))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := StudyConversation{Version: 2, ID: "chat", Turns: []StudyTurn{{ID: "q", State: "done", RefFiles: []AttachmentRef{ref}}}}
+	if _, err = l.StudyConversation(ctx, "one", "chat", &c); err != nil {
+		t.Fatal(err)
+	}
+	if err = l.DeleteCanvasAttachment(ctx, "lec:one", ref.Hash); !errors.Is(err, ErrStudyConflict) {
+		t.Fatal("active reference", err)
+	}
+	for _, withMedia := range []bool{false, true} {
+		var buf bytes.Buffer
+		if _, err = l.ExportCanvasBundle(ctx, "lec:one", withMedia, &buf); err != nil {
+			t.Fatal(err)
+		}
+		z, err := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range z.File {
+			f, e := entry.Open()
+			if e != nil {
+				t.Fatal(e)
+			}
+			data, e := io.ReadAll(f)
+			f.Close()
+			if e != nil {
+				t.Fatal(e)
+			}
+			for _, match := range []string{"chat-attachments", secret, ref.Name, ref.Hash} {
+				if strings.Contains(entry.Name, match) || bytes.Contains(data, []byte(match)) {
+					t.Fatal("private attachment in", entry.Name)
+				}
+			}
+		}
+	}
+	c.Inactive = c.Turns
+	c.Turns = []StudyTurn{}
+	if _, err = l.StudyConversation(ctx, "one", "chat", &c); err != nil {
+		t.Fatal(err)
+	}
+	if err = l.DeleteCanvasAttachment(ctx, "lec:one", ref.Hash); !errors.Is(err, ErrStudyConflict) {
+		t.Fatal("inactive reference", err)
+	}
+	c.Inactive = nil
+	if _, err = l.StudyConversation(ctx, "one", "chat", &c); err != nil {
+		t.Fatal(err)
+	}
+	if err = l.DeleteCanvasAttachment(ctx, "lec:one", ref.Hash); err != nil {
+		t.Fatal(err)
+	}
+}

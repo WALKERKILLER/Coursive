@@ -98,6 +98,24 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @attReleaseError.
+  ///
+  /// In zh, this message translates to:
+  /// **'附件已移除，但未能清理副本。请检查存储连接。'**
+  String get attReleaseError;
+
+  /// No description provided for @attDetachError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法移除附件，请刷新会话后重试。'**
+  String get attDetachError;
+
+  /// No description provided for @attTooLarge.
+  ///
+  /// In zh, this message translates to:
+  /// **'单个附件不能超过 300 MiB，请选择较小的文件。'**
+  String get attTooLarge;
+
   /// No description provided for @accessSwitchBilling.
   ///
   /// In zh, this message translates to:
@@ -179,7 +197,7 @@ abstract class AppLocalizations {
   /// No description provided for @attLocal.
   ///
   /// In zh, this message translates to:
-  /// **'超过 20 MB，仅本机保留。需要同步时请导入资料库。'**
+  /// **'超过 20 MiB，仅保存在此设备，不随聊天同步。'**
   String get attLocal;
 
   /// No description provided for @attView.
