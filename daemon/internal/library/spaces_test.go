@@ -2,6 +2,8 @@ package library
 
 import (
 	"context"
+	"crypto/rand"
+	"errors"
 	"os"
 	"reflect"
 	"strings"
@@ -53,12 +55,15 @@ func TestSpaceProjectionSurvivesInterruptedMigration(t *testing.T) {
 	if len(first.References) != 1 || len(first.Materials) == 0 || len(first.Conversations) != 2 {
 		t.Fatal(first)
 	}
-	if err := os.WriteFile(l.Abs("spaces/ownership.json.tmp"), []byte("{"), 0600); err != nil {
+	if err := os.WriteFile(l.Abs("spaces/.publish-"+rand.Text()+".tmp"), []byte("{"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	l, err = Open(l.Root, l.Store)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if next := query(course, "", ""); !reflect.DeepEqual(first, next) {
+		t.Fatal(next)
 	}
 	if next := query(course, "moveCanvas", nb.ID); !reflect.DeepEqual(first, next) {
 		t.Fatal(next)
@@ -77,5 +82,27 @@ func TestSpaceProjectionSurvivesInterruptedMigration(t *testing.T) {
 	}
 	if _, err = l.CanvasSummaryOf(ctx, nb.ID); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestRejectUnknownCanvasAndDamagedOwnership(t *testing.T) {
+	l, _ := openLib(t)
+	if _, e := l.Spaces(t.Context(), nil, PersonalSpace, SpaceAction{Action: "moveCanvas", Canvas: "nb:absent"}); !errors.Is(e, ErrStudyInvalid) {
+		t.Fatal(e)
+	}
+	if e := os.Mkdir(l.Abs("spaces"), 0700); e != nil {
+		t.Fatal(e)
+	}
+	path := l.Abs("spaces/ownership.json")
+	for _, raw := range []string{"{", `{"states":{"course:foo":"oops"},"owners":{}}`} {
+		if e := os.WriteFile(path, []byte(raw), 0600); e != nil {
+			t.Fatal(e)
+		}
+		if _, e := l.Spaces(t.Context(), nil, "", SpaceAction{}); !errors.Is(e, ErrStudyInvalid) {
+			t.Fatal(e)
+		}
+		if b, e := os.ReadFile(path); e != nil || string(b) != raw {
+			t.Fatal("damaged record overwritten")
+		}
 	}
 }

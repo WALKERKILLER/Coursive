@@ -50,7 +50,10 @@ func (l *Library) spaceData() (*os.Root, ownership, error) {
 		return nil, data, err
 	}
 	defer root.Close()
-	dir, err := childMaterialDirectory(root, "spaces")
+	dir, err := openMaterialDirectory(root, "spaces")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, ownership{map[string]string{}, map[string]string{}}, nil
+	}
 	if err != nil {
 		return nil, data, err
 	}
@@ -80,7 +83,9 @@ func (l *Library) Spaces(ctx context.Context, sessions map[string]SessionOwner, 
 	if err != nil {
 		return nil, err
 	}
-	defer dir.Close()
+	if dir != nil {
+		defer dir.Close()
+	}
 	courses, err := l.Store.Courses(ctx)
 	if err != nil {
 		return nil, err
@@ -101,12 +106,12 @@ func (l *Library) Spaces(ctx context.Context, sessions map[string]SessionOwner, 
 	if a.Action != "" && a.Action != "impact" {
 		switch a.Action {
 		case "moveCanvas":
-			if d.States[id] != "" && d.States[id] != "active" || !strings.HasPrefix(a.Canvas, "nb:") || !slices.ContainsFunc(canvases, func(c CanvasSummary) bool { return c.ID == a.Canvas }) {
+			if (d.States[id] != "" && d.States[id] != "active") || !strings.HasPrefix(a.Canvas, "nb:") || !slices.ContainsFunc(canvases, func(c CanvasSummary) bool { return c.ID == a.Canvas }) {
 				return nil, ErrStudyInvalid
 			}
 			d.Owners[a.Canvas] = id
 		case "archive", "restore", "trash", "dissolve":
-			if id == PersonalSpace || (a.Action == "trash" || a.Action == "dissolve") && !a.Confirm {
+			if id == PersonalSpace || ((a.Action == "trash" || a.Action == "dissolve") && !a.Confirm) {
 				return nil, ErrStudyInvalid
 			}
 			next := map[string]string{"archive": "archived", "restore": "active", "trash": "trashed", "dissolve": "dissolved"}[a.Action]
@@ -191,6 +196,18 @@ func (l *Library) Spaces(ctx context.Context, sessions map[string]SessionOwner, 
 		b, err := json.Marshal(d)
 		if err != nil {
 			return nil, err
+		}
+		if dir == nil {
+			root, e := os.OpenRoot(l.Root)
+			if e != nil {
+				return nil, e
+			}
+			defer root.Close()
+			dir, err = childMaterialDirectory(root, "spaces")
+			if err != nil {
+				return nil, err
+			}
+			defer dir.Close()
 		}
 		if err = filecommit.PrivateBytes(dir, "ownership.json", b); err != nil {
 			return nil, err

@@ -1,8 +1,10 @@
 package server
 
 import (
-	"github.com/walkerkiller/coursive/daemon/internal/library"
+	"errors"
 	"net/http"
+
+	"github.com/walkerkiller/coursive/daemon/internal/library"
 )
 
 func (s *Server) spaces(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -29,6 +31,9 @@ func (s *Server) spaces(_ http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	out, err := s.Lib.Spaces(r.Context(), owners, r.PathValue("id"), action)
 	if err != nil {
+		if r.Method == http.MethodGet && errors.Is(err, library.ErrStudyInvalid) {
+			return nil, apiError{http.StatusUnprocessableEntity, "空间归属记录损坏，请从备份恢复 spaces/ownership.json 后重试"}
+		}
 		return nil, materialError(err)
 	}
 	return out, nil
