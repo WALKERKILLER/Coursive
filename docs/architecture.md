@@ -1,6 +1,6 @@
 # Architecture
 
-This is the module map for Coursive: the processes, their seams, and where each responsibility lives. Read it before changing structure. Feature behavior is described in [features.md](features.md); durable rationale lives in [decisions/](decisions/).
+Coursive organizes multimodal study around a local space. The [product principles](product-philosophy.md) explain the learner-facing boundaries. This reference maps storage, processes and extension points. See [features](features.md) for individual workflows and [decisions](decisions/README.md) for rationale.
 
 ## Composition
 
@@ -17,7 +17,7 @@ agent host (Node.js) ── HTTP with a per-run token ──▶ daemon (its only
 
 The external MCP client exchanges a local descriptor for a catalog session. A learner-authorized canvas and its focus acknowledgment establish a separate workspace grant. The daemon performs confined folder operations, persists undo receipts and verifies evidence. Flutter receives navigation and receipt events and merges receipts with its local edit history. The foreground app owns proposal acceptance and per-file cloud consent. [Bridge contract](specs/0041-external-mcp-canvas-and-material-bridge.md)
 
-The app starts the daemon and the daemon supervises everything else: the agent host when the assistant runtime is installed, and one process per enabled source provider. The app opens on the local library as soon as the daemon answers; no account, sign-in or provider is needed to start.
+The app starts the daemon and the daemon supervises everything else: the agent host when the assistant runtime is installed, and one process per enabled source provider. Home offers import and a blank canvas as soon as the local library opens. Sign-in and model access are optional. On iPadOS the embedded host and system picker replace desktop process launch and file drop. See the [IPA workflow](../.github/workflows/ios-ipa.yml).
 
 The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSIVE_NODE`, then next to its executable, then the development tree ([daemon_service.dart](../app/lib/core/daemon_service.dart)). On Android the same daemon and agent host run in an Ubuntu workspace started with proot from the APK's native library folder ([workspace.dart](../app/lib/core/workspace.dart), [decision 0013](decisions/0013-android-runs-coursive-daemon-in-a-proot-ubuntu-workspace.md), [draft spec](specs/draft-android-app.md)).
 
@@ -25,12 +25,26 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 
 | Module | Responsibility |
 |---|---|
-| `app/` | Flutter UI for Linux, Windows, macOS and Android: library, player, study canvas, assistant, plugin market and settings |
+| `app/` | Flutter UI for Linux, Windows, macOS, Android and experimental iPadOS, including library, player, study canvas, assistant, plugin market and settings |
 | `daemon/` | Local HTTP API and event stream, library and index, jobs, credential vault, plugin store and source-provider supervision, sync |
 | `agent/` | Assistant host: conversations, course-aware tools, scheduled tasks, and agent plugins loaded as Pi extensions |
 | `assets/brand/` | Logo master and every platform icon, produced by [export-brand-icons.sh](../scripts/export-brand-icons.sh) |
 | `site/` | Public website (Astro, static): an interactive replica of the app, the download page with mirror probing, three languages; deployed to GitHub Pages ([decision 0110](decisions/0110-static-website-with-a-live-app-replica.md)) |
 | `scripts/` | Governance gates and repository tooling |
+
+### Ownership and data flow
+
+| Boundary | Durable representation | Reader or writer |
+|---|---|---|
+| Space | `space:personal`, `course:<id>` and an ownership overlay under `spaces/` | [Space projection](../daemon/internal/library/spaces.go) resolves existing folders, notebook IDs and session metadata. [Decision 0117](decisions/0117-space-projection.md) covers recovery. |
+| Material | Original files in their owner roots and lecture timelines in existing course directories | Folder APIs validate paths and publish independent snapshots. A lecture retains its legacy ID, subtitles and default canvas. |
+| Canvas | Revisioned documents, study assets and conversation sidecars | A host-rendered card retains content and source anchors. Plugin renderers are optional. |
+| Conversation | Parent-linked session entries and a selected leaf, or active and inactive turns in a canvas sidecar | [Chat controls](../app/lib/core/chat_core.dart) share navigation. [Session projection](../agent/src/conversation-tree.mjs) selects the visible path. The run marker carries portable references. |
+| Attachment | Content-addressed chat blobs, canvas assets or a reference to a library original | [Attachment ownership](decisions/0118-chat-attachment-ownership.md) separates preview and promotion. Only temporary provider requests hydrate file contents. |
+| Schedule | Mirrored schedule rows and platform snapshots with local completion and note overrides | [Calendar parsing](../daemon/internal/calendar/calendar.go) and [assignment review](../daemon/internal/lms/assignment_review.go) generate revalidated previews. |
+| Discovery | Bundled examples, published signed metadata and installed manifests | [Offline discovery](specs/0048-plugin-discovery.md) describes a package. The existing platform-specific installer verifies and grants access. |
+
+The course capability adds teaching weeks, schedule links and optional platform bindings. The [ownership contract](specs/0043-space-ownership.md) keeps materials, canvases and conversations at the same level. The plugin adapter translates a legacy course grant to the corresponding space. Cross-space links carry no implicit rights.
 
 ### Module map
 
@@ -96,7 +110,7 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 - **`coursive://` links**: parsed by `CoursiveRef` in [coursive_markdown.dart](../app/lib/widgets/coursive_markdown.dart), produced by assistant tools, documented for AI tools in [readme.go](../daemon/internal/library/readme.go).
 - **Markdown rendering**: every Markdown surface uses `CoursiveMarkdown` in [coursive_markdown.dart](../app/lib/widgets/coursive_markdown.dart).
 - **Plugins**: a plugin is a package with a `coursive` manifest whose agent module is loaded as a Pi extension per conversation ([decision 0005](decisions/0005-plugins-as-pi-extensions-with-declarative-views.md), [spec 0004](specs/0004-plugin-platform.md)). Its tools reach the model through `find_tools` groups `plugin:<id>`; its results are data for views the app draws (`pluginViewBuilders` in [plugin_views.dart](../app/lib/features/plugins/plugin_views.dart)); its contributions appear through `PluginMenuButton` on the note toolbar, lecture side panel, course page and schedule items, and the composer's "+" menu.
-- **Plugin Fabric (approved extension)**: plugin pages, typed UI slots, service capabilities and optional executors follow [spec 0031](specs/0031-plugin-fabric-core.md) and [spec 0032](specs/0032-ui-extension-protocol.md); the design rationale is [plugin-fabric.md](plugin-fabric.md) and the decision is [0033](decisions/0033-plugin-fabric-and-ui-extension-protocol.md). The contract audit and migration map are [plugin-fabric-audit.md](plugin-fabric-audit.md), the manifest shape is [plugin-manifest.v3.schema.json](schemas/plugin-manifest.v3.schema.json), the service catalog and resolver live in `daemon/internal/pluginfabric`, and the agent reads capabilities through `agent/src/capabilities.mjs`. The Pi-based plugin path above remains the shipped baseline until the migration lands.
+- **Plugin Fabric (approved extension)**: plugin pages, typed UI slots, service capabilities and optional executors follow [spec 0031](specs/0031-plugin-fabric-core.md) and [spec 0032](specs/0032-ui-extension-protocol.md); the design rationale is [plugin-fabric.md](plugin-fabric.md) and the decision is [0033](decisions/0033-plugin-fabric-and-ui-extension-protocol.md). The contract audit and migration map are [plugin-fabric-audit.md](plugin-fabric-audit.md), the manifest shape is [plugin-manifest.v3.schema.json](schemas/plugin-manifest.v3.schema.json), the service catalog and resolver live in `daemon/internal/pluginfabric`, and the agent reads capabilities through `agent/src/capabilities.mjs`. The assistant host also supports the existing extension path.
 - **Bot and conversation kinds**: the agent host keeps one bot thread and course agents, told apart by `sessions-meta.json` ([decision 0006](decisions/0006-resident-bot-with-file-memory.md), [spec 0007](specs/0007-resident-bot-and-course-agents.md)). Bot memory lives in Markdown files the host injects into prompts; app operations come back as `details.app` (run by `BotOps` in [bot_ops.dart](../app/lib/features/assistant/bot_ops.dart)) or as proposals the host applies through `/agent/proposals/{id}/apply`.
 - **`coursive-app://` deep links**: produced by `daemon/internal/portable` for exported Markdown; received by the app over the `coursive/links` method channel (Linux runner, Android `MainActivity`).
 - **Release package**: [build.yml](../.github/workflows/build.yml) places `coursive-daemon` and `agent/` next to the app executable (in `Contents/MacOS` and `Contents/Resources` on macOS), matching the discovery order above.
@@ -106,6 +120,8 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 
 - Credentials never leave the daemon unsealed, and nothing logs or returns them.
 - The core contains no knowledge of a specific institution or course platform.
+- [Model access](specs/0044-provider-access.md) is device-specific. Subscription failures cannot fall through to a paid key.
+- [Branch changes](specs/0045-chat-branches.md) do not run tools. [Attachment collection](specs/0046-chat-attachments.md) excludes published originals and waits for a complete exchange.
 - Long-running daemon work takes a `context.Context` and stops on cancellation; asynchronous Flutter callbacks check `mounted` before touching `BuildContext`.
 
 ## Conventions

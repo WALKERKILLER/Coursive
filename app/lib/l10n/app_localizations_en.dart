@@ -10,6 +10,9 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get galleryAdded => 'User-added catalog';
+
+  @override
   String get scheduleStale => 'Obsolete (kept)';
 
   @override
@@ -39,6 +42,239 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get spaceDamaged =>
       'The space ownership record is damaged. Restore spaces/ownership.json from a library backup and retry.';
+
+  @override
+  String get exampleJAccess =>
+      'Read titles and send to an approved destination';
+
+  @override
+  String get exampleJAfter => 'Confirm sending titles to a connected list';
+
+  @override
+  String get exampleJBefore => 'Selected material titles';
+
+  @override
+  String get exampleJAt => 'Material share menu';
+
+  @override
+  String get exampleJName => 'Reading list sync connector';
+
+  @override
+  String get exampleIAccess => 'Read cards and show local notifications';
+
+  @override
+  String get exampleIAfter => 'List due cards at the selected time';
+
+  @override
+  String get exampleIBefore => 'Find pending cards manually';
+
+  @override
+  String get exampleIAt => 'Automation in Settings';
+
+  @override
+  String get exampleIName => 'Review reminder';
+
+  @override
+  String get exampleHAccess => 'Read chosen pages and run local computation';
+
+  @override
+  String get exampleHAfter => 'Create searchable text';
+
+  @override
+  String get exampleHBefore => 'An unsearchable scan';
+
+  @override
+  String get exampleHAt => 'OCR menu on a PDF page';
+
+  @override
+  String get exampleHName => 'Document OCR';
+
+  @override
+  String get exampleGAccess => 'Access the link and import after confirmation';
+
+  @override
+  String get exampleGAfter => 'Inspect available video and subtitles';
+
+  @override
+  String get exampleGBefore => 'A video link';
+
+  @override
+  String get exampleGAt => 'Link import in Materials';
+
+  @override
+  String get exampleGName => 'Online video and caption import';
+
+  @override
+  String get exampleFAccess => 'Network access and isolated source credentials';
+
+  @override
+  String get exampleFAfter =>
+      'Preview recordings and course materials after connecting';
+
+  @override
+  String get exampleFBefore => 'Disconnected course platform';
+
+  @override
+  String get exampleFAt => 'Sources and course import';
+
+  @override
+  String get exampleFName => 'Lecture recordings and course materials';
+
+  @override
+  String get exampleEAccess => 'Network access and isolated source credentials';
+
+  @override
+  String get exampleEAfter =>
+      'Review courses and assignment deadlines after authorization';
+
+  @override
+  String get exampleEBefore => 'Local course list';
+
+  @override
+  String get exampleEAt => 'Sources and course import';
+
+  @override
+  String get exampleEName => 'Campus courses and assignments';
+
+  @override
+  String get exampleDAccess => 'Read selected text';
+
+  @override
+  String get exampleDAfter => 'See a definition next to the original sentence';
+
+  @override
+  String get exampleDBefore => 'An unfamiliar word';
+
+  @override
+  String get exampleDAt => 'Text selection menu';
+
+  @override
+  String get exampleDName => 'Dictionary';
+
+  @override
+  String get exampleCAccess => 'Read current material';
+
+  @override
+  String get exampleCAfter => 'Jump from a chapter to its passage';
+
+  @override
+  String get exampleCBefore => 'Read page by page';
+
+  @override
+  String get exampleCAt => 'Reader view menu';
+
+  @override
+  String get exampleCName => 'Chapter map';
+
+  @override
+  String get exampleBAccess => 'Read selection and add a card after approval';
+
+  @override
+  String get exampleBAfter => 'Flip to test recall and keep the source';
+
+  @override
+  String get exampleBBefore => 'A definition';
+
+  @override
+  String get exampleBAt => 'Canvas card menu';
+
+  @override
+  String get exampleBName => 'Flashcards';
+
+  @override
+  String get exampleAAccess => 'No additional permissions';
+
+  @override
+  String get exampleAAfter => 'Work through hints, then restate the proof';
+
+  @override
+  String get exampleABefore => 'Ask for a proof';
+
+  @override
+  String get exampleAAt => 'Plus menu in chat';
+
+  @override
+  String get exampleAName => 'Guided questions';
+
+  @override
+  String get galleryConnector => 'Connectors';
+
+  @override
+  String get galleryAutomation => 'Automation';
+
+  @override
+  String get galleryCompute => 'Compute services';
+
+  @override
+  String get gallerySource => 'Sources';
+
+  @override
+  String get gallerySelection => 'Selection actions';
+
+  @override
+  String get galleryView => 'Views';
+
+  @override
+  String get galleryCard => 'Cards';
+
+  @override
+  String get gallerySkill => 'Assistant workflows (Skills)';
+
+  @override
+  String get galleryCompatible => 'Compatible with this runtime';
+
+  @override
+  String get galleryDesktop =>
+      'Desktop and Android availability depends on the local runtime. This native source is unavailable on iPad.';
+
+  @override
+  String get galleryUnknown => 'No verified compatible package yet';
+
+  @override
+  String get galleryPlatforms => 'Platform support';
+
+  @override
+  String get galleryVerified => 'Signed index';
+
+  @override
+  String get galleryBundle => 'Bundled with the app';
+
+  @override
+  String get galleryConfig => 'Example settings';
+
+  @override
+  String get galleryTree => 'Example package tree';
+
+  @override
+  String get galleryAfter => 'After';
+
+  @override
+  String get galleryBefore => 'Before';
+
+  @override
+  String get galleryEntry => 'Where to find it';
+
+  @override
+  String get galleryAvailable => 'Available to install';
+
+  @override
+  String get galleryUnsupported => 'Unsupported on this platform';
+
+  @override
+  String get galleryOnly => 'Preview only';
+
+  @override
+  String get galleryBoth => 'Include the signed index';
+
+  @override
+  String get galleryRefresh => 'Refresh signed index';
+
+  @override
+  String get galleryLocal =>
+      'Offline examples illustrate behavior. Installation uses the signed index, platform checks and a permission review.';
+
+  @override
+  String get galleryTitle => 'Explore plugin types';
 
   @override
   String get scheduleEmptyChanges => 'No events to import';

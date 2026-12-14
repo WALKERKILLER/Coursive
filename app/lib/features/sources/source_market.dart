@@ -14,7 +14,8 @@ import 'sources_page.dart';
 /// section works without the assistant.
 /// Contract: docs/specs/0025-plugin-marketplace.md
 class SourceMarketSection extends StatefulWidget {
-  const SourceMarketSection({super.key, this.query = '', this.category = ''});
+  const SourceMarketSection({super.key, this.query = '', this.category = '',this.onListings});
+  final ValueChanged<List<Map<String,dynamic>>>? onListings;
 
   /// The 发现 search and category filter.
   final String query, category;
@@ -47,6 +48,7 @@ class _SourceMarketSectionState extends State<SourceMarketSection> {
         _notice = '${r['notice'] ?? ''}';
         _error = null;
       });
+      widget.onListings?.call(_listings!);
     } catch (e) {
       if (mounted) setState(() => _error = e);
     } finally {
