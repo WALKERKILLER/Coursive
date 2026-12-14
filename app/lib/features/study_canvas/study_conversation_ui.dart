@@ -817,7 +817,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
         return;
       }
     }
-    if (turns.length >= 300) {
+    if (!core.store.canAppend(turns)) {
       setState(() {
         busy = false;
         error = l10n.studyConversationFull;
@@ -1060,8 +1060,22 @@ class _ConversationBodyState extends State<_ConversationBody> {
         final versions=core.store.versions(turns,turn);
         return SharedChatView(versions:versions,index:versions.indexOf(turn['id']),busy:busy,
           select:(id)async{
-            setState(()=>core.store.select(turns,turn,id));
-            await save();
+            if (busy || !turns.contains(turn)) return;
+            final old = List.of(turns);
+            final before = core.store.snapshot(old);
+            setState(() {
+              busy = true;
+              core.store.select(turns,turn,id);
+            });
+            try {
+              if (!await save()) {
+                core.store.restore(before);
+                data!.addAll(before);
+                _summarize();
+              }
+            } finally {
+              if (mounted) setState(() => busy = false);
+            }
           },
           retry:()=>start(retry:turn),
           edit:()async{

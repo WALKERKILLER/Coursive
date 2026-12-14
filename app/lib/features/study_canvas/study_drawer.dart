@@ -169,20 +169,34 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
       return;
     }
     if (!mounted || busy) return;
-    setState(() {
-      core.store.fork(turns,0);
-      turns = [];
+    // The drawer has a stable address. Move the previous tree to its own
+    // sidecar before reusing that address with a fresh root and order.
+    setState(() => busy = true);
+    final previous = List.of(turns);
+    final before = core.store.snapshot(previous);
+    try {
+      if (previous.isNotEmpty || core.store.inactive.isNotEmpty) {
+        final archive = 'drawer-${ChatCoreController.runId()}';
+        await api.saveStudyConversation(workspace, archive, {
+          'id': archive, 'revision': 0, 'version': 2,
+          'context_scope': 'selected', 'draft': input.text, ...before,
+        });
+      }
+      if (!mounted) return;
+      core.store.startThread(turns);
+      await _save(turns);
       copied.clear();
       _anchorTurnId = null;
       _turnKeys.clear();
       _thinkingExpanded.clear();
       _showScrollDown = false;
       problem = null;
-    });
-    try {
-      await _save(turns);
     } catch (error) {
-      if (mounted) setState(() => problem = '$error');
+      core.store.restore(before);
+      turns = previous;
+      problem = '$error';
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
   }
 
@@ -582,7 +596,10 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
     Map<String, dynamic>? pending;
     bool admitted = false;
     try {
-      if (retryTurn == null && turns.length + inheriting.length >= 300) {
+      final reuse=retryTurn!=null && identical(turns.lastOrNull,retryTurn) &&
+          question==retryTurn['question'] &&
+          (retryTurn['state']=='error'||retryTurn['result']?['recovery_action']!=null);
+      if (!reuse && !core.store.canAppend(turns, inheriting.length + 1)) {
         throw FormatException(l10n.drawerFull);
       }
       final doc = owner.document;
@@ -611,9 +628,6 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
       }
       final interrupted = !mounted || cancelling;
       if (interrupted && (retryTurn != null || attachments.isEmpty)) return;
-      final reuse=retryTurn!=null && identical(turns.lastOrNull,retryTurn) &&
-          question==retryTurn['question'] &&
-          (retryTurn['state']=='error'||retryTurn['result']?['recovery_action']!=null);
       final id = reuse ? retryTurn['id'] as String : studyId();
       final next = <String, dynamic>{
         'id': id,
@@ -645,8 +659,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
                   ...current,
                   'version': 2,
                   'context_scope': 'selected',
-                  'turns': updatedTurns,
-                  'activeLeafId':id,
+                  ...(ConversationStore()..restore(current)).snapshot(updatedTurns),
                 },
               );
               if (mounted) {

@@ -3,6 +3,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/core/chat_core.dart';
 
 void main() {
+  test(
+    'new thread has a single root, even after reopening and stale selection',
+    () {
+      final turns = <ChatTurn>[
+        {'id': 'a'},
+        {'id': 'b'},
+      ];
+      final store = ConversationStore();
+      store.fork(turns, 1);
+      store.startThread(turns);
+      turns.add({'id': 'c'});
+      final fresh = ConversationStore()..restore(store.snapshot(turns));
+      expect(fresh.versions(turns, turns.single), ['c']);
+      fresh.select(turns, turns.single, 'a');
+      expect(turns.single['id'], 'c');
+      expect(fresh.inactive, isEmpty);
+    },
+  );
+  test(
+    'forking never creates more capacity and a new thread gets a fresh budget',
+    () {
+      final turns = List<ChatTurn>.generate(299, (i) => {'id': 't$i'});
+      final store = ConversationStore();
+      store.fork(turns, 2);
+      expect(store.canAppend(turns), isTrue);
+      expect(store.canAppend(turns, 2), isFalse);
+      turns.add({'id': 'next'});
+      expect(store.canAppend(turns), isFalse);
+      store.startThread(turns);
+      expect(store.canAppend(turns, 300), isTrue);
+    },
+  );
   testWidgets('replacing the first answer restores its complete old path', (
     t,
   ) async {

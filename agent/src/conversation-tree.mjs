@@ -23,13 +23,17 @@ export function conversationTree(manager) {
  const entries=manager.getEntries();
  for(let i=entries.length-1;i>=0;i--){
   const e=entries[i], leaf=last.get(e.id)??e.id;
+  if(leaf===e.id && e.message?.role==="user")continue;
   if(!last.has(e.parentId))last.set(e.parentId,leaf);
  }
  const path=[];
  for(const turn of turns.values()){
   if(!selected.has(turn.id))continue;
-  const versions=turn.siblings.map(s=>last.get(s.id)??s.id);
-  path.push({id:turn.id,parentId:turn.parentId,versions,version:turn.siblings.indexOf(turn)});
+  // SDK navigation treats a bare user message as an edit. Keep pending
+  // questions visible, but never advertise one as a selectable answer.
+  const ready=turn.siblings.filter(s=>last.has(s.id));
+  const versions=ready.map(s=>last.get(s.id));
+  path.push({id:turn.id,parentId:turn.parentId,versions,version:ready.indexOf(turn)});
  }
  return {path,activeLeafId:manager.getLeafId(),runs};
 }
@@ -40,8 +44,7 @@ export async function selectBranch(session,leaf,expected) {
  const manager=session.sessionManager;
  const tree=conversationTree(manager);
  if(!leaf||expected!==tree.activeLeafId||!tree.path.some(t=>t.versions.includes(leaf)))throw conflict();
- // A last user entry has no response yet. A custom marker allows the SDK to
- // visit that exact entry without interpreting it as an edit request.
+ // Reject a stale client pointing directly at an unanswered question.
  const target=manager.getEntry(leaf);
  if(target?.message?.role==="user") throw conflict();
  if((await session.navigateTree(leaf)).cancelled)throw conflict();

@@ -10,7 +10,7 @@ Revisit a question without losing later answers or replaying changes.
 
 ## Contract
 
-The selected path supplies model history. Regeneration branches before the question, a switch selects the last descendant of a sibling and never runs a tool. Session logs retain parent links and a persisted leaf. Canvas sidecars send only active turns to the runner and retain inactive turns beside them. Unversioned linear histories infer parents in order. Closing preserves history. New chat starts a separate thread. Automatic writes are disabled on replay.
+The selected path supplies model history. Regeneration branches before the question, a switch selects the last descendant of a sibling and never runs a tool. Session logs retain parent links and a persisted leaf. Canvas sidecars send only active turns to the runner and retain inactive turns beside them. Unversioned linear histories infer parents in order. Closing preserves history. New chat archives the drawer tree under a fresh sidecar ID and resets the active drawer to an independent root. Each thread permits 300 turns across all branches. Unanswered questions are excluded from SDK switch targets. Automatic writes are disabled on replay.
 
 ## Plan
 

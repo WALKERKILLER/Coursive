@@ -33,7 +33,20 @@ class ConversationStore {
       ..addAll(List<String>.from(data['turnOrder'] ?? const []));
   }
 
+  // The daemon caps both the stored nodes and their order, including forks.
+  bool canAppend(List turns, [int count = 1]) =>
+      max(order.length, turns.length + inactive.length) + count <= 300;
+
+  void startThread(List turns) {
+    turns.clear();
+    restore(const {});
+  }
+
   void index(List turns) {
+    final ids = {
+      for (final turn in [...turns, ...inactive]) turn['id'],
+    };
+    order.removeWhere((id) => !ids.contains(id));
     String? parent;
     for (final turn in turns) {
       final id = turn['id'] as String;

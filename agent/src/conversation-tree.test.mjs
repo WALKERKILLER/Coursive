@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {SessionManager} from "@earendil-works/pi-coding-agent";
+import {SessionManager,createAgentSession,ModelRuntime,SettingsManager} from "@earendil-works/pi-coding-agent";
 import {mkdtemp,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -12,16 +12,19 @@ test("selecting an earlier version restores its descendants across log reload",a
  const m=SessionManager.create(dir,dir);
  const ask=text=>m.appendMessage({role:"user",content:text,timestamp:1});
  const answer=text=>m.appendMessage({role:"assistant",content:[{type:"text",text}],stopReason:"stop",timestamp:2});
- const first=ask("one");answer("A");ask("two");answer("B");
- const session={sessionManager:m,async navigateTree(id){
-  const e=m.getEntry(id);
-  const dest=e.message?.role==="user"?e.parentId:id;
-  if(dest)m.branch(dest);else m.resetLeaf();
-  return {cancelled:false};
- }};
+ const first=ask("one");answer("A");
+ const unanswered=ask("two");
+ assert.ok(conversationTree(m).path.every(t=>!t.versions.includes(unanswered)));
+ answer("B");
+ const modelRuntime=await ModelRuntime.create({authPath:join(dir,"auth.json"),modelsPath:null,allowModelNetwork:false});
+ const {session}=await createAgentSession({cwd:dir,agentDir:dir,modelRuntime,sessionManager:m,
+  settingsManager:SettingsManager.inMemory(),noTools:"builtin"});
+ t.after(()=>session.dispose());
  const replay={fork:first,expected:m.getLeafId(),runId:"r1"};
  await beginTurn(session,replay);
- ask("one");answer("C");
+ const pending=ask("one");
+ assert.ok(!conversationTree(m).path[0].versions.includes(pending));
+ answer("C");
  const history=()=>m.buildSessionContext().messages.map(x=>typeof x.content==="string"?x.content:x.content[0].text);
  assert.deepEqual(history(),["one","C"]);
  await assert.rejects(beginTurn(session,{runId:"r1"}),{status:409});

@@ -117,9 +117,17 @@ class _AssistantPanelState extends State<AssistantPanel> {
   bool _history = false;
   String? _thread;
   bool _restoring=false;
+  Timer? _draftTimer;
+  void Function()? _pendingDraft;
+  void _flushDraft() {
+    _draftTimer?.cancel();
+    _pendingDraft?.call();
+    _pendingDraft = null;
+  }
   void _bindDraft(AssistantController a){
     final key=a.thread;
     if(_thread==key)return;
+    _flushDraft();
     _thread=key;
     WidgetsBinding.instance.addPostFrameCallback((_)async{
       if(!mounted||_thread!=key)return;
@@ -141,7 +149,16 @@ class _AssistantPanelState extends State<AssistantPanel> {
     super.initState();
     final assistant = context.read<AssistantController>();
     _input.addListener((){
-      if(!_restoring && _thread!=null) unawaited(assistant.core.saveDraft(_thread!,_input.text));
+      final key = _thread;
+      if (_restoring || key == null) return;
+      final text = _input.text;
+      _draftTimer?.cancel();
+      _pendingDraft = () => unawaited(assistant.core.saveDraft(key,text));
+      if (text.isEmpty) {
+        _flushDraft();
+      } else {
+        _draftTimer = Timer(const Duration(milliseconds: 300), _flushDraft);
+      }
     });
     _focus.addListener(() => assistant.setComposerFocused(_focus.hasFocus));
     // A full-screen panel steps aside when the bot opens a tab behind it.
@@ -164,6 +181,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
 
   @override
   void dispose() {
+    _flushDraft();
     _ops?.cancel();
     _scroll.dispose();
     _input.dispose();
