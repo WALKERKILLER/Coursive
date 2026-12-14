@@ -10,6 +10,48 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get spaceImportFailed =>
+      'Could not import materials. Check file access and available storage.';
+
+  @override
+  String get spaceUnavailable =>
+      'Could not load spaces. Check the library connection and retry.';
+
+  @override
+  String get spaceDamaged =>
+      'The space ownership record is damaged. Restore spaces/ownership.json from a library backup and retry.';
+
+  @override
+  String get spaceCourses => 'Courses';
+
+  @override
+  String get spaceOCR => 'Parsing documents';
+
+  @override
+  String get spaceJobs => 'Task center';
+
+  @override
+  String get spaceAutomation => 'Automation';
+
+  @override
+  String get spaceLimit => 'Each video must be 4 GiB or smaller';
+
+  @override
+  String get spaceLessons => 'Create lessons from videos';
+
+  @override
+  String get spaceAdd => 'Add materials';
+
+  @override
+  String get spaceImport => 'Import materials';
+
+  @override
+  String get spaceAll => 'All spaces';
+
+  @override
+  String get spacePersonal => 'Personal space';
+
+  @override
   String get studyPasteLink => 'Paste a link to import';
 
   @override
@@ -688,7 +730,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeAllCourses => '全部课程';
 
   @override
-  String get homeFirstCourseTitle => '连上我的课程';
+  String get homeFirstCourseTitle => 'Start with a document';
 
   @override
   String get deskTrustTitle => '外部助手权限';
@@ -764,13 +806,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emptyCanvasHint => '拖入课程资料，或点「插入文字笔记」添加第一张卡片。';
 
   @override
-  String get homeFirstCourseBody => '从本机导入课堂录像，或连接学校的课程平台，就能开始看课、记笔记和复习。';
+  String get homeFirstCourseBody =>
+      'Import a handout, paper or recording, or start on a blank canvas.';
 
   @override
   String get homeFirstCourseConnect => '查找课程源插件';
 
   @override
-  String get homeFirstCourseLocal => '录像、转写和笔记都保存在本机';
+  String get homeFirstCourseLocal =>
+      'Materials, canvases and notes stay on this device';
 
   @override
   String get commonLibrary => '课程库';
@@ -6339,7 +6383,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get catalogEmpty => '没有符合筛选条件的资料。';
 
   @override
-  String get catalogSearchHint => '搜索文件名；同时检索文字稿与笔记正文';
+  String get catalogSearchHint => 'Search materials, courses or notes';
 
   @override
   String catalogTitle(int count) {
@@ -6709,7 +6753,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localCourseNameRequired => '请填写课程名称';
 
   @override
-  String get localCourseTeacher => '讲师或出处（选填）';
+  String get localCourseTeacher => 'Instructor (optional)';
 
   @override
   String get localVideosChoose => '选择视频';
@@ -6718,7 +6762,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localVideosAdd => '添加视频';
 
   @override
-  String get localVideosPartialSaved => '课程和已导入的课次都已保留。继续导入会从这个视频开始。';
+  String get localVideosPartialSaved =>
+      'The course and imported materials are saved. Resume from this file.';
 
   @override
   String get localVideoLimit => '超过 4 GiB，请移除后再导入';
@@ -7125,10 +7170,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get coursesEmptyTitle => '还没有课程';
+  String get coursesEmptyTitle => 'No study materials yet';
 
   @override
-  String get coursesEmptyBody => '新建一门课程，从本机导入课堂录像，就能开始看课、记笔记和复习。';
+  String get coursesEmptyBody =>
+      'Bring in handouts, PDFs, papers or recordings to organize and review on a canvas.';
 
   @override
   String get coursesAllHidden => '课程都已隐藏';
@@ -7137,7 +7183,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get coursesShowHidden => '显示已隐藏的课程';
 
   @override
-  String get localCourseCreateBody => '课程保存在本机。课堂录像可以现在导入，也可以稍后添加。';
+  String get localCourseCreateBody =>
+      'Enter a name. Add materials now or import them later.';
 
   @override
   String get localCourseNameHint => '例如：线性代数';
@@ -7147,12 +7194,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String localCourseSubmitWithVideos(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '创建并导入 $count 个视频',
-    );
-    return '$_temp0';
+    return 'Create and import $count file(s)';
   }
 
   @override
@@ -7164,14 +7206,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localVideosSection => '课堂录像';
 
   @override
-  String get localVideosSectionHint => '视频按文件名顺序导入，每个视频成为一个课次。单个视频不超过 4 GiB。';
+  String get localVideosSectionHint =>
+      'Add videos to create lessons in file name order.';
 
   @override
   String get localVideosRechoose => '重新选择';
 
   @override
   String localVideosSummary(Object count, Object size) {
-    return '$count 个视频 · 共 $size';
+    return '$count file(s) · $size';
   }
 
   @override
@@ -7197,7 +7240,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String localVideosPickFailed(Object error) {
-    return '无法选择视频：$error';
+    return 'Could not select materials. $error';
   }
 
   @override

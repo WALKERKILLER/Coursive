@@ -106,7 +106,9 @@ class _UnifiedResultsState extends State<UnifiedResults> {
       case 'note':
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => MarkdownMaterialPage.note(h['note_id'])),
+          MaterialPageRoute(
+            builder: (_) => MarkdownMaterialPage.note(h['note_id']),
+          ),
         );
       case 'transcript':
         seekOrOpen(
@@ -129,6 +131,8 @@ class _UnifiedResultsState extends State<UnifiedResults> {
       'note' => (Icons.edit_note, l10n.searchKindNote),
       _ => (Icons.description_outlined, l10n.searchKindCourseware),
     };
+    final path = (h['path'] as String? ?? '').replaceAll('\\', '/');
+    final filename = path.split('/').last;
     final snippet = (h['snippet'] as String? ?? '').trim();
     return ListTile(
       leading: Icon(icon),
@@ -137,10 +141,22 @@ class _UnifiedResultsState extends State<UnifiedResults> {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      subtitle: Text(
-        snippet.isEmpty ? kind : '$kind · $snippet',
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
+      subtitle: Wrap(
+        spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Chip(
+            label: Text(
+              h['kind'] == 'courseware' && filename.isNotEmpty
+                  ? filename
+                  : kind,
+              overflow: TextOverflow.ellipsis,
+            ),
+            visualDensity: VisualDensity.compact,
+          ),
+          if (snippet.isNotEmpty)
+            Text(snippet, maxLines: 2, overflow: TextOverflow.ellipsis),
+        ],
       ),
       onTap: () => open(h),
     );

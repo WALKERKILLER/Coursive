@@ -8,6 +8,8 @@ import '../../core/app_state.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/prefs.dart';
 import '../settings/models_page.dart';
+import '../materials/import_materials.dart';
+import '../library/notebooks.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/organic_shapes.dart';
 import '../courses/course_page.dart' show startLocalCourse;
@@ -132,17 +134,13 @@ class _FirstCoursePanelState extends State<FirstCoursePanel>
               runSpacing: Space.md,
               children: [
                 FilledButton.icon(
-                  onPressed: _assistantStep ? _finish : _market,
+                  onPressed: _assistantStep
+                      ? _finish
+                      : () => importMaterials(context),
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                  icon: Icon(
-                    _assistantStep
-                        ? Icons.arrow_forward
-                        : Icons.school_outlined,
-                  ),
+                  icon: Icon(_assistantStep ? Icons.arrow_forward : Icons.add),
                   label: Text(
-                    _assistantStep
-                        ? l10n.onboardStart
-                        : l10n.homeFirstCourseConnect,
+                    _assistantStep ? l10n.onboardStart : l10n.spaceImport,
                   ),
                 ),
                 OutlinedButton(
@@ -162,6 +160,16 @@ class _FirstCoursePanelState extends State<FirstCoursePanel>
                         : l10n.localCourseCreate,
                   ),
                 ),
+                if (!_assistantStep) ...[
+                  OutlinedButton(
+                    onPressed: () => startCanvas(context),
+                    child: Text(l10n.canvasStartNew),
+                  ),
+                  TextButton(
+                    onPressed: _market,
+                    child: Text(l10n.homeFirstCourseConnect),
+                  ),
+                ],
                 if (!_assistantStep)
                   TextButton(
                     onPressed: _finish,

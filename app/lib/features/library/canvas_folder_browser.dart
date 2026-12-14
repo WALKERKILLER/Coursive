@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import '../../core/platform_drop_target.dart';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -22,12 +23,16 @@ class CanvasFolderBrowser extends StatefulWidget {
     required this.api,
     required this.canvas,
     required this.libraryRoot,
+    this.initialQuery = '',
+    this.externalSearch = false,
     this.onPlace,
     this.onAddToCanvas,
     this.dragFile,
     this.legacy,
     this.active = true,
   });
+  final String initialQuery;
+  final bool externalSearch;
   final Api api;
   final String canvas;
   final String? libraryRoot;
@@ -61,6 +66,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _search.text = _query = widget.initialQuery;
     _listen();
   }
 
@@ -78,14 +84,15 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
   @override
   void didUpdateWidget(CanvasFolderBrowser old) {
     super.didUpdateWidget(old);
-    if (old.canvas != widget.canvas || old.api != widget.api) {
+    if (old.canvas != widget.canvas ||
+        old.api != widget.api ||
+        old.initialQuery != widget.initialQuery) {
       _request++;
       _stopWatching();
       _events?.cancel();
       _selected.clear();
       _dir = '';
-      _query = '';
-      _search.clear();
+      _search.text = _query = widget.initialQuery;
       _items = null;
       _error = null;
       _showLegacy = false;
@@ -471,21 +478,22 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
               ),
             ],
           ),
-          TextField(
-            key: const ValueKey('material-folder-search'),
-            controller: _search,
-            decoration: InputDecoration(
-              isDense: true,
-              prefixIcon: const Icon(Icons.search),
-              hintText: l10n.folderSearch,
+          if (!widget.externalSearch)
+            TextField(
+              key: const ValueKey('material-folder-search'),
+              controller: _search,
+              decoration: InputDecoration(
+                isDense: true,
+                prefixIcon: const Icon(Icons.search),
+                hintText: l10n.folderSearch,
+              ),
+              onChanged: (value) {
+                _request++;
+                _query = value.trim();
+                _typing?.cancel();
+                _typing = Timer(const Duration(milliseconds: 200), _load);
+              },
             ),
-            onChanged: (value) {
-              _request++;
-              _query = value.trim();
-              _typing?.cancel();
-              _typing = Timer(const Duration(milliseconds: 200), _load);
-            },
-          ),
           if (_busy) const LinearProgressIndicator(),
           if (widget.legacy != null)
             Align(

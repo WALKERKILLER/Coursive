@@ -10,6 +10,45 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get spaceImportFailed => '无法导入资料，请检查文件是否可读和存储空间是否充足。';
+
+  @override
+  String get spaceUnavailable => '暂时无法读取空间，请检查资料库连接后重试。';
+
+  @override
+  String get spaceDamaged => '空间归属记录损坏。请从备份恢复资料库中的 spaces/ownership.json，然后重试。';
+
+  @override
+  String get spaceCourses => '课程';
+
+  @override
+  String get spaceOCR => '正在解析文档';
+
+  @override
+  String get spaceJobs => '任务中心';
+
+  @override
+  String get spaceAutomation => '自动化';
+
+  @override
+  String get spaceLimit => '单个视频不超过 4 GiB';
+
+  @override
+  String get spaceLessons => '按视频生成课次';
+
+  @override
+  String get spaceAdd => '添加资料';
+
+  @override
+  String get spaceImport => '导入资料';
+
+  @override
+  String get spaceAll => '全部';
+
+  @override
+  String get spacePersonal => '个人空间';
+
+  @override
   String get studyPasteLink => '粘贴链接快速导入';
 
   @override
@@ -678,7 +717,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeAllCourses => '全部课程';
 
   @override
-  String get homeFirstCourseTitle => '连上我的课程';
+  String get homeFirstCourseTitle => '从一份资料开始';
 
   @override
   String get deskTrustTitle => '外部助手权限';
@@ -754,13 +793,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get emptyCanvasHint => '拖入课程资料，或点「插入文字笔记」添加第一张卡片。';
 
   @override
-  String get homeFirstCourseBody => '从本机导入课堂录像，或连接学校的课程平台，就能开始看课、记笔记和复习。';
+  String get homeFirstCourseBody => '导入讲义、论文或音视频，也可以直接在空白画布上写下想法。';
 
   @override
   String get homeFirstCourseConnect => '查找课程源插件';
 
   @override
-  String get homeFirstCourseLocal => '录像、转写和笔记都保存在本机';
+  String get homeFirstCourseLocal => '资料、画布和笔记都保存在本机';
 
   @override
   String get commonLibrary => '课程库';
@@ -6325,7 +6364,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get catalogEmpty => '没有符合筛选条件的资料。';
 
   @override
-  String get catalogSearchHint => '搜索文件名；同时检索文字稿与笔记正文';
+  String get catalogSearchHint => '搜索资料、课程或笔记';
 
   @override
   String catalogTitle(int count) {
@@ -6695,7 +6734,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localCourseNameRequired => '请填写课程名称';
 
   @override
-  String get localCourseTeacher => '讲师或出处（选填）';
+  String get localCourseTeacher => '任课教师（可选）';
 
   @override
   String get localVideosChoose => '选择视频';
@@ -6704,7 +6743,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localVideosAdd => '添加视频';
 
   @override
-  String get localVideosPartialSaved => '课程和已导入的课次都已保留。继续导入会从这个视频开始。';
+  String get localVideosPartialSaved => '课程和已导入的资料都已保留。继续时将从此文件开始。';
 
   @override
   String get localVideoLimit => '超过 4 GiB，请移除后再导入';
@@ -7111,10 +7150,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get coursesEmptyTitle => '还没有课程';
+  String get coursesEmptyTitle => '还没有学习资料';
 
   @override
-  String get coursesEmptyBody => '新建一门课程，从本机导入课堂录像，就能开始看课、记笔记和复习。';
+  String get coursesEmptyBody => '把讲义、PDF、论文或课堂录像放进来，随时在画布中整理与复习';
 
   @override
   String get coursesAllHidden => '课程都已隐藏';
@@ -7123,7 +7162,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get coursesShowHidden => '显示已隐藏的课程';
 
   @override
-  String get localCourseCreateBody => '课程保存在本机。课堂录像可以现在导入，也可以稍后添加。';
+  String get localCourseCreateBody => '只需填写名称。你可以现在添加资料，也可以稍后导入。';
 
   @override
   String get localCourseNameHint => '例如：线性代数';
@@ -7133,12 +7172,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String localCourseSubmitWithVideos(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '创建并导入 $count 个视频',
-    );
-    return '$_temp0';
+    return '创建并导入 $count 个文件';
   }
 
   @override
@@ -7150,14 +7184,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localVideosSection => '课堂录像';
 
   @override
-  String get localVideosSectionHint => '视频按文件名顺序导入，每个视频成为一个课次。单个视频不超过 4 GiB。';
+  String get localVideosSectionHint => '添加视频并按文件名顺序生成课次。';
 
   @override
   String get localVideosRechoose => '重新选择';
 
   @override
   String localVideosSummary(Object count, Object size) {
-    return '$count 个视频 · 共 $size';
+    return '$count 个文件 · 共 $size';
   }
 
   @override
@@ -7183,7 +7217,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String localVideosPickFailed(Object error) {
-    return '无法选择视频：$error';
+    return '无法选择资料：$error';
   }
 
   @override

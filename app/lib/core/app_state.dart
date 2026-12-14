@@ -53,6 +53,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver, WindowListene
   bool coursesLoading = false;
   Object? coursesError;
 
+  bool syncing = false;
+  int parsing = 0;
   final Map<String, Job> jobs = {};
 
   /// Unread items in daemon's notification feed (new replays, assignments …).
@@ -159,6 +161,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver, WindowListene
         unawaited(loadSources());
       case 'agent':
         agent = (data as Map).cast<String, dynamic>();
+        notifyListeners();
+      case 'sync_progress':
+      case 'sync_done':
+        final running=e['type']=='sync_progress';
+        if(syncing!=running){syncing=running;notifyListeners();}
+      case 'material_parse':
+        parsing=(parsing+(data['running']==true ? 1:-1)).clamp(0,1<<30);
         notifyListeners();
       case 'job':
         final j = Job((data as Map).cast<String, dynamic>());

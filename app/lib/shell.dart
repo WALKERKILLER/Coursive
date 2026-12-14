@@ -19,6 +19,7 @@ import 'features/assistant/task_inbox.dart';
 import 'features/assistant/tasks_page.dart';
 import 'features/materials/materials_page.dart';
 import 'features/downloads/downloads_page.dart';
+import 'features/settings/library_sync_page.dart';
 import 'features/home/home_page.dart';
 import 'features/home/external_action_inbox.dart';
 import 'features/library/notebooks.dart';
@@ -149,13 +150,18 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    return CallbackShortcuts(bindings:{
-      const SingleActivator(LogicalKeyboardKey.keyN,meta:true):()=>createDocument(context,''),
-      const SingleActivator(LogicalKeyboardKey.keyN,control:true):()=>createDocument(context,''),
-    },child:Focus(autofocus:true,child:_layout(context)));
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyN, meta: true): () =>
+            createDocument(context, ''),
+        const SingleActivator(LogicalKeyboardKey.keyN, control: true): () =>
+            createDocument(context, ''),
+      },
+      child: Focus(autofocus: true, child: _layout(context)),
+    );
   }
 
-  Widget _layout(BuildContext context){
+  Widget _layout(BuildContext context) {
     final sc = context.sizeClass;
     final app = context.watch<AppState>();
     final prefs = context.watch<UiPrefs>();
@@ -215,6 +221,31 @@ class _AppShellState extends State<AppShell> {
       children: [
         for (final s in app.sources.where((s) => s.expired))
           _ExpiredBanner(source: s),
+        if (downloads > 0 || app.syncing || app.parsing > 0)
+          Wrap(
+            spacing: Space.sm,
+            children: [
+              if (downloads > 0)
+                ActionChip(
+                  avatar: const Icon(Icons.downloading),
+                  label: Text(l10n.commonTasksCount(downloads)),
+                  onPressed: () => _select(Tabs.downloads),
+                ),
+              if (app.syncing)
+                ActionChip(
+                  avatar: const Icon(Icons.sync),
+                  label: Text(l10n.backgroundSyncing),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const LibrarySyncPage()),
+                  ),
+                ),
+              if (app.parsing > 0)
+                Chip(
+                  avatar: const Icon(Icons.document_scanner_outlined),
+                  label: Text(l10n.spaceOCR),
+                ),
+            ],
+          ),
         Expanded(child: stack),
       ],
     );
@@ -238,7 +269,9 @@ class _AppShellState extends State<AppShell> {
             final show = depth == 0 && !keyboard;
             final inset = mq.padding.bottom;
             // Pages scroll beneath the glass; their padding clears its top.
-            final clear = show ? inset + Space.sm + GlassNavDock.clearance : inset;
+            final clear = show
+                ? inset + Space.sm + GlassNavDock.clearance
+                : inset;
             return Stack(
               children: [
                 MediaQuery(
@@ -258,9 +291,19 @@ class _AppShellState extends State<AppShell> {
                     ),
                   ),
                 ),
-                if(show) Positioned(right:Space.md,bottom:clear+Space.sm,child:PageFabClearance(child:FloatingActionButton(
-                  heroTag:null,tooltip:l10n.canvasStartNew,onPressed:()=>createDocument(context,''),child:const Icon(Icons.add),
-                ))),
+                if (show)
+                  Positioned(
+                    right: Space.md,
+                    bottom: clear + Space.sm,
+                    child: PageFabClearance(
+                      child: FloatingActionButton(
+                        heroTag: null,
+                        tooltip: l10n.canvasStartNew,
+                        onPressed: () => createDocument(context, ''),
+                        child: const Icon(Icons.add),
+                      ),
+                    ),
+                  ),
                 Positioned(
                   left: Space.lg,
                   right: Space.lg,
@@ -320,40 +363,42 @@ class _AppShellState extends State<AppShell> {
               onSecondaryTap: () => showNavEditor(context, NavTarget.rail),
               onLongPress: () => showNavEditor(context, NavTarget.rail),
               child: GlassNavRail(
-              key: const ValueKey('shell-rail'),
-              selected: railMain.indexOf(_index),
-              onSelected: (i) => _select(railMain[i]),
-              brand: const _BrandMark(),
-              trailing: Column(
-                children: [
-                  for (final i in railOrder.skip(railMain.length))
-                    IconButton(
-                      isSelected: i == _index,
-                      tooltip: _dests[i].label,
-                      icon: icon(i, i == _index),
-                      onPressed: () => _select(i),
+                key: const ValueKey('shell-rail'),
+                selected: railMain.indexOf(_index),
+                onSelected: (i) => _select(railMain[i]),
+                brand: const _BrandMark(),
+                trailing: Column(
+                  children: [
+                    for (final i in railOrder.skip(railMain.length))
+                      IconButton(
+                        isSelected: i == _index,
+                        tooltip: _dests[i].label,
+                        icon: icon(i, i == _index),
+                        onPressed: () => _select(i),
+                      ),
+                    const NotificationBell(),
+                    const SizedBox(height: Space.sm),
+                    Tooltip(
+                      message: l10n.shellProfileTooltip(
+                        userDisplayName(context),
+                      ),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => showProfileDialog(context),
+                        child: const UserAvatar(size: 40),
+                      ),
                     ),
-                  const NotificationBell(),
-                  const SizedBox(height: Space.sm),
-                  Tooltip(
-                    message: l10n.shellProfileTooltip(userDisplayName(context)),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () => showProfileDialog(context),
-                      child: const UserAvatar(size: 40),
+                  ],
+                ),
+                items: [
+                  for (final i in railMain)
+                    GlassNavItem(
+                      icon: icon(i, false),
+                      selectedIcon: icon(i, true),
+                      label: _dests[i].label,
                     ),
-                  ),
                 ],
               ),
-              items: [
-                for (final i in railMain)
-                  GlassNavItem(
-                    icon: icon(i, false),
-                    selectedIcon: icon(i, true),
-                    label: _dests[i].label,
-                  ),
-              ],
-            ),
             ),
           ),
           Expanded(
@@ -602,7 +647,10 @@ class _DockedAssistant extends StatelessWidget {
       curve: Motion.emphasizedDecelerate,
       builder: (context, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(24 * (1 - t), 0), child: child),
+        child: Transform.translate(
+          offset: Offset(24 * (1 - t), 0),
+          child: child,
+        ),
       ),
       child: AuroraEdge(
         active: busy,
@@ -646,9 +694,8 @@ class _ExpiredBanner extends StatelessWidget {
               ),
               Text(
                 l10n.loginSignInAgain,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: cs.onErrorContainer,
-                ),
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(color: cs.onErrorContainer),
               ),
               Icon(Icons.chevron_right_rounded, color: cs.onErrorContainer),
             ],
