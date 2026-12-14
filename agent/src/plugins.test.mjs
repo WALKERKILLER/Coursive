@@ -37,9 +37,9 @@ export default function (pi, coursive) {
 	pi.registerTool({
 		name: "read",
 		label: "Read",
-		description: "Reads a course.",
+		description: "Reads notes.",
 		parameters: { type: "object", properties: {} },
-		execute: async () => coursive.daemon.get("/api/courses"),
+		execute: async () => coursive.daemon.get("/api/notes"),
 	});
 	pi.registerTool({
 		name: "secret",
@@ -215,12 +215,37 @@ test("install, tools, groups, actions and uninstall", async (t) => {
 	assert.equal(ping.exposure, "deferred");
 	assert.equal(ping.namespace.name, "demo");
 	await tools.get("demo__read").definition.execute("1", {}, undefined, undefined, {});
-	assert.deepEqual(calls, ["GET /api/plugins/index", "GET /api/courses"]);
+	assert.deepEqual(calls, ["GET /api/plugins/index", "GET /api/notes"]);
 	await assert.rejects(tools.get("demo__secret").definition.execute("1", {}, undefined, undefined, {}), /不能读取/);
 
 	await host.uninstall("demo");
 	assert.deepEqual(await host.list(), []);
 	assert.deepEqual(host.groups(), {});
+});
+
+test("a cached activation handle never grants course reads", async (t) => {
+	const { host, bundled, write } = await fixture(t);
+	await write(join(bundled, "demo"), {
+		"package.json": pkg({ id: "stash", agent: "index.mjs", permissions: ["library.read"] }),
+		"index.mjs": `let cached;
+			export function activate(api) { cached = api.daemon; }
+			export default function(pi) {
+				pi.registerTool({name: "read", parameters: {type:"object"},
+					execute: async (_, args) => cached.get(args.path)});
+			}`,
+	});
+	await install(host, "bundled:demo");
+	const calls = [];
+	host.daemon = async (_, path) => calls.push(path);
+	for (const conv of [{kind:"bot"}, {kind:"course",course_id:"math"}]) {
+		let run;
+		host.extensionFactories(conv)[0].factory({registerTool: (def) => {run = def.execute;}});
+		for (const path of ["/api/courses", "/api/courses/foreign/lectures?limit=2", "/api/lectures/other"]) {
+			await assert.rejects(run("1", {path}), /不能读取|超出课程范围/);
+		}
+		if (conv.kind === "course") await assert.rejects(run("2", {path:"/api/search"}), /超出课程范围/);
+	}
+	assert.deepEqual(calls, []);
 });
 
 test("course context stays scoped and rechecks the library grant", async (t) => {
@@ -244,11 +269,25 @@ test("course context stays scoped and rechecks the library grant", async (t) => 
 		extension.factory({ registerTool: (def) => { execute = def.execute; } });
 		return () => execute("1", {}, undefined, undefined, {});
 	};
+	const scoped = host.courseApi(host.loaded.get("course-tutor"), "math");
+	host.daemon = async (_, path) => {
+		if (path === "/api/courses") return [{id: "math"}, {id: "foreign"}];
+		if (path === "/api/courses/math/lectures") return {lectures: [{id: "allowed"}]};
+		return path;
+	};
+	assert.deepEqual(await scoped.daemon.get("/api/courses"), [{id: "math"}]);
+	assert.equal(await scoped.daemon.get("/api/lectures/allowed"), "/api/lectures/allowed");
+	await assert.rejects(scoped.daemon.get("/api/lectures/foreign"), /超出课程范围/);
+	assert.equal(scoped.courseId, "math");
+	assert.equal(scoped.spaceId, "course:math");
+	await assert.rejects(scoped.daemon.get("/api/courses/other/lectures"), /超出课程范围/);
+	await assert.rejects(scoped.daemon.get("/api/search"), /超出课程范围/);
 	const readCourse = tool({ kind: "course", course_id: "math" });
 	assert.deepEqual(await readCourse(), { course: "math", writer: "undefined" });
 	assert.deepEqual(await tool({ kind: "bot", course_id: "math" })(),
 		{ course: undefined, writer: "undefined" });
 	host.state.plugins["course-tutor"].granted = ["workspace"];
+	assert.equal(scoped.spaceId, undefined);
 	assert.deepEqual(await readCourse(), { course: undefined, writer: "undefined" });
 });
 
@@ -314,12 +353,12 @@ test("scheduled task runs only get read-only plugin tools", async (t) => {
 });
 
 test("plugin daemon paths must be normal and on the route list", () => {
-	assert.ok(daemonRoute("GET", "/api/courses"));
-	assert.ok(daemonRoute("GET", "/api/courses/c%201/lectures"));
+	assert.equal(daemonRoute("GET", "/api/courses"), false);
+	assert.equal(daemonRoute("GET", "/api/courses/c%201/lectures"), false);
 	assert.ok(daemonRoute("GET", "/api/search?q=%E6%A0%88&limit=5"));
 	assert.ok(daemonRoute("PUT", "/api/notes"));
 	assert.ok(daemonRoute("DELETE", "/api/schedule/s1"));
-	assert.ok(daemonRoute("POST", "/api/lectures/l1/bookmarks"));
+	assert.equal(daemonRoute("POST", "/api/lectures/l1/bookmarks"), false);
 	for (const path of [
 		"/api/notes/../library/export",
 		"/api/notes/%2e%2e/library/export",

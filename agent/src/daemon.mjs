@@ -244,3 +244,7 @@ export async function documentParseProgress(canvas, task) {
  const status = await get(`${canvasPath(canvas)}/media/${encodeURIComponent(task)}`);
  return {state: status.state, awaitingReview: Boolean(status.review)};
 }
+
+export const listSpaces = () => get("/api/spaces");
+export const changeSpace = (id, action, options = {}) =>
+ api("POST", `/api/spaces/${encodeURIComponent(id)}`, {action, canvasId: options.canvasId, confirm: options.confirm === true});

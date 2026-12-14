@@ -89,6 +89,14 @@ func openMaterialDirectory(root *os.Root, rel string) (*os.Root, error) {
 
 // The caller holds studyMu. Material operations never publish a canvas edit.
 func (l *Library) materialOwner(ctx context.Context, root *os.Root, id string) (canvasRef, error) {
+	if id == PersonalSpace {
+		dir, err := childMaterialDirectory(root, "personal")
+		if err != nil {
+			return canvasRef{}, err
+		}
+		dir.Close()
+		return canvasRef{id: id, dir: "personal"}, nil
+	}
 	if course, ok := strings.CutPrefix(id, "course:"); ok && course != "" {
 		c, err := l.Store.Course(ctx, course)
 		return canvasRef{id: id, course: c.ID, dir: c.Dir}, err

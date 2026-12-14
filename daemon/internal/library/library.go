@@ -55,6 +55,7 @@ type Library struct {
 
 	reviewMu        sync.Mutex
 	studyMu         sync.Mutex
+	spaceMu         sync.Mutex
 	materialMu      sync.Mutex
 	enrolledCourses map[string]bool
 	materialParses  sync.Map

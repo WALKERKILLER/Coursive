@@ -75,6 +75,7 @@ function checkNotTimedOut() {
 // Set while a plugin tool runs in a scheduled task (it follows awaits), so the
 // Coursive API refuses the plugin's own persistent writes there.
 const taskScope = new AsyncLocalStorage();
+const toolCourse = new AsyncLocalStorage();
 
 function checkNotInTask() {
 	if (taskScope.getStore()) throw new Error("定时任务里插件不能写入自己的存储");
@@ -118,7 +119,7 @@ const DAEMON_ROUTES = {
  * be in normal form (no dot segments, encoded slashes or dots, backslashes or
  * empty segments) so the route checked is the route daemon serves.
  */
-export function daemonRoute(method, path) {
+export function daemonRoute(method, path, course) {
 	if (typeof path !== "string" || path.length > 2048 || /[\\#\s\x00-\x1f\x7f]/.test(path)) return false;
 	const q = path.indexOf("?");
 	const pathname = q < 0 ? path : path.slice(0, q);
@@ -131,6 +132,7 @@ export function daemonRoute(method, path) {
 	}
 	if (url.origin !== "http://daemon" || url.pathname !== pathname) return false;
 	const segs = pathname.split("/");
+	if (!course && ["courses", "lectures"].includes(segs[2])) return false;
 	if (segs[0] !== "" || segs.slice(1).some((x) => !x || x === "." || x === "..")) return false;
 	return (DAEMON_ROUTES[method] ?? []).some((r) => {
 		const parts = r.split("/");
@@ -1079,24 +1081,47 @@ export class PluginHost {
 		for (const [id, rec] of this.loaded) {
 			if (rec.error || typeof rec.mod?.default !== "function") continue;
 			const scopedApi = conversation?.kind === "course" && conversation.course_id
-				? Object.freeze({
-					...rec.coursive,
-					get currentCourseId() {
-						const state = host.state.plugins[id];
-						if (state?.enabled &&
-							rec.manifest.permissions.includes("library.read") &&
-							state.granted.includes("library.read")) {
-							return conversation.course_id;
-						}
-					},
-				})
+				? this.courseApi(rec, conversation.course_id)
 				: rec.coursive;
-			out.push({ name: id, factory: (pi) => rec.mod.default(this.wrapPi(pi, rec, false), scopedApi) });
+			out.push({ name: id, factory: (pi) => rec.mod.default(this.wrapPi(pi, rec, false, conversation), scopedApi) });
 		}
 		return out;
 	}
 
-	wrapPi(pi, rec, record) {
+	// A course extension gets the original grant intersected with its course.
+	// Resolve lecture membership from the host, never from plugin arguments.
+	courseApi(rec, course) {
+		const installation = this.state.plugins[rec.manifest.id];
+		const allowed = () => this.loaded.get(rec.manifest.id) === rec && !rec.error &&
+			this.state.plugins[rec.manifest.id] === installation && installation?.enabled &&
+			rec.manifest.permissions.includes("library.read") && installation.granted.includes("library.read");
+		// Only the filtering closure receives this transport. Activation and
+		// registration retain a handle that cannot call course routes.
+		const daemon = this.coursiveApi(rec, course).daemon;
+		const lectures = `/api/courses/${encodeURIComponent(course)}/lectures`;
+		const scoped = (method) => async (path, body) => {
+			if (!allowed() || !daemonRoute(method, path, course)) throw bad("课程权限不足", 403);
+			const route = path.split("?")[0];
+			if (route === "/api/courses") {
+				const rows = await daemon.get(route);
+				return rows.filter(row => row.id === course);
+			}
+			if (route === lectures) return daemon.get(route);
+			const match = /^\/api\/lectures\/([^/]+)/.exec(route);
+			if (!match || !(await daemon.get(lectures)).lectures.some(row => row.id === decodeURIComponent(match[1])) ||
+				!allowed()) throw bad("超出课程范围", 403);
+			return daemon[method.toLowerCase()](path, body);
+		};
+		return Object.freeze({
+			...rec.coursive,
+			get currentCourseId() { if (allowed()) return course; },
+			get courseId() { if (allowed()) return course; },
+			get spaceId() { if (allowed()) return `course:${course}`; },
+			daemon: Object.freeze(Object.fromEntries(Object.keys(DAEMON_ROUTES).map(method => [method.toLowerCase(), scoped(method)]))),
+		});
+	}
+
+	wrapPi(pi, rec, record, conversation) {
 		const id = rec.manifest.id;
 		const host = this;
 		const blocked = new Set(["registerProvider", "unregisterProvider", "registerVirtualModel", "registerMcpServer", "unregisterMcpServer", "setModel", "setThinkingLevel", "setActiveTools"]);
@@ -1115,7 +1140,7 @@ export class PluginHost {
 							label,
 							exposure: "deferred",
 							namespace: { name: id, description: rec.manifest.title },
-							execute: host.guardedExecute(rec, name, def.execute),
+							execute: host.guardedExecute(rec, name, def.execute, conversation),
 						});
 					};
 				}
@@ -1135,23 +1160,30 @@ export class PluginHost {
 	 * Scheduled task runs (conv.writes set) only get plugins with read-only
 	 * permissions, and their tools cannot write the plugin's storage.
 	 */
-	guardedExecute(rec, name, execute) {
+	guardedExecute(rec, name, execute, conversation) {
 		return async (callId, params, signal, onUpdate, ctx) => {
 			const conv = this.convOf(ctx?.sessionManager?.getSessionId?.());
 			if (conv?.writes && rec.manifest.permissions.some((p) => !READ_ONLY.has(p))) {
 				throw new Error(`定时任务里不能使用会写入或连接外部的插件工具 ${name}。不要再尝试，把结果写在总结里。`);
 			}
 			const tool = { name, execute: conv?.writes ? (...a) => taskScope.run(true, () => execute(...a)) : execute };
-			return (conv ? this.guard(conv, tool) : tool).execute(callId, params, signal, onUpdate, ctx);
+			const active = conv ?? conversation;
+			const scope = active?.kind === "course" ? active.course_id : null;
+			return toolCourse.run(scope, () =>
+				(conv ? this.guard(conv, tool) : tool).execute(callId, params, signal, onUpdate, ctx));
 		};
 	}
 
-	coursiveApi(rec) {
+	coursiveApi(rec, course) {
 		const m = rec.manifest;
 		const id = m.id;
 		const host = this;
 		const granted = () => host.state.plugins[id]?.granted ?? [];
 		const need = (p) => {
+			if (p === "library.read" || p === "library.write") {
+				const active = toolCourse.getStore();
+				if (active !== undefined && (active ?? null) !== (course ?? null)) throw bad("超出课程范围", 403);
+			}
 			if (host.state.plugins[id] !== installation || !installation?.enabled || host.loaded.get(id) !== rec || rec.error || !m.permissions.includes(p) || !granted().includes(p)) throw new Error(`插件 ${m.title} 没有「${PERMISSIONS[p]}」权限`);
 		};
 		const settings = () => host.state.plugins[id]?.settings ?? {};
@@ -1175,7 +1207,7 @@ export class PluginHost {
 		const write = (method) => (path, body) => {
 			checkNotTimedOut();
 			need("library.write");
-			if (!daemonRoute(method, path)) throw new Error(`插件不能写入 ${method} ${path}`);
+			if (!daemonRoute(method, path, course)) throw new Error(`插件不能写入 ${method} ${path}`);
 			return host.daemon(method, path, body);
 		};
 		return Object.freeze({
@@ -1186,7 +1218,7 @@ export class PluginHost {
 				get: (path) => {
 					checkNotTimedOut();
 					need("library.read");
-					if (!daemonRoute("GET", path)) throw new Error(`插件不能读取 ${path}`);
+					if (!daemonRoute("GET", path, course)) throw new Error(`插件不能读取 ${path}`);
 					return host.daemon("GET", path);
 				},
 				post: write("POST"),
