@@ -34,5 +34,5 @@ func ConfirmUpload(ctx context.Context, destination string) error {
 		}
 		return v.authorize(ctx, destination)
 	}
-	return nil
+	return errors.New("缺少上传审批")
 }

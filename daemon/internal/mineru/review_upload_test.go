@@ -103,3 +103,18 @@ func (d denyProviderContact) RoundTrip(*http.Request) (*http.Response, error) {
 	d()
 	return nil, errors.New("unexpected contact")
 }
+
+func TestMissingUploadReviewDeniesTransfer(t *testing.T) {
+	if err := ConfirmUpload(t.Context(), "https://storage.example.test/page"); err == nil {
+		t.Fatal("missing approval allowed upload")
+	}
+	var contacted atomic.Bool
+	c := client{hc: &http.Client{Transport: denyProviderContact(func() { contacted.Store(true) })}}
+	file := filepath.Join(t.TempDir(), "page.png")
+	if err := os.WriteFile(file, []byte("page"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.putOnce(t.Context(), "https://storage.example.test/page", file); err == nil || contacted.Load() {
+		t.Fatal("unreviewed upload reached transport", err)
+	}
+}
