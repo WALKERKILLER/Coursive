@@ -34,6 +34,18 @@ var Permissions = []string{"library.read", "library.write", "views", "localhost"
 // ContributionGroups are the keys contributes may hold.
 var ContributionGroups = []string{"navigation", "pages", "slots", "tools", "views", "actions", "settings", "sources"}
 
+// SlotTargets defines installable targets. A declaration is dormant without an app outlet.
+var SlotTargets = map[string]string{
+	"course.detail.sections": "list",
+	"canvas.toolbar.tools":   "list",
+	"selection.actions":      "list",
+	"canvas.card.actions":    "list",
+	"canvas.card.renderer":   "keyed",
+	"canvas.overlay":         "list",
+}
+
+var SourceCapabilities = []string{"slides", "courseware", "lms", "url_import", "subtitles"}
+
 // Categories are the marketplace categories a manifest may name.
 var Categories = []string{"notes", "visualize", "review", "programming", "connector", "tutor", "assignment"}
 
@@ -46,6 +58,7 @@ var (
 	contributionRE    = regexp.MustCompile(`^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$`)
 
 	runtimeKindSet = setOf(RuntimeKinds)
+	capabilitySet  = setOf(SourceCapabilities)
 	permissionSet  = setOf(Permissions)
 	categorySet    = setOf(Categories)
 
@@ -206,17 +219,42 @@ type Provision struct {
 	Version string `json:"version"`
 }
 
-// ManifestContribution is one entry of a contribution group. Only the identity is
-// decoded: the group-specific fields belong to docs/specs/0032-ui-extension-protocol.md.
+// UnmarshalJSON expands a compact required service to the equivalent compatible range.
+func (r *ManifestRequirement) UnmarshalJSON(data []byte) error {
+	type full ManifestRequirement
+	if len(data) == 0 || data[0] != '"' {
+		return json.Unmarshal(data, (*full)(r))
+	}
+	var value string
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	name, major, ok := strings.Cut(value, "@")
+	*r = ManifestRequirement{}
+	if ok && major != "" && strings.Trim(major, "0123456789") == "" {
+		r.Service = name
+		r.Version = "^" + major
+	}
+	return nil
+}
+
+// ManifestContribution carries a stable identity within a contribution group.
 type ManifestContribution struct {
 	ID string `json:"id"`
+}
+
+// ManifestSlot adds the catalog target to a UI contribution.
+type ManifestSlot struct {
+	ManifestContribution
+	Target string          `json:"target"`
+	Mode   json.RawMessage `json:"mode,omitempty"`
 }
 
 // Contributes holds the contribution groups a manifest declares.
 type Contributes struct {
 	Navigation []ManifestContribution
 	Pages      []ManifestContribution
-	Slots      []ManifestContribution
+	Slots      []ManifestSlot
 	Tools      []string
 	Views      []ManifestContribution
 	Actions    []ManifestContribution
@@ -229,11 +267,12 @@ type Contributes struct {
 // Source declares a content source: the sign-in, course and media surface a
 // source-provider executable offers (docs/specs/0024-source-provider-plugins.md).
 type Source struct {
-	ID         string   `json:"id"`
-	Title      string   `json:"title"`
-	Protocol   string   `json:"protocol"`
-	Executable Entry    `json:"executable"`
-	Hosts      []string `json:"hosts"`
+	ID           string   `json:"id"`
+	Title        string   `json:"title"`
+	Protocol     string   `json:"protocol"`
+	Executable   Entry    `json:"executable"`
+	Hosts        []string `json:"hosts"`
+	Capabilities []string `json:"capabilities,omitempty"`
 }
 
 // UnmarshalJSON reads every known group and records the unknown ones.
@@ -410,6 +449,22 @@ func (m *Manifest) Validate() error {
 			seen[e.ID] = true
 		}
 	}
+	for i, slot := range c.Contributes.Slots {
+		at := fmt.Sprintf("coursive.contributes.slots[%d]", i)
+		mode, ok := SlotTargets[slot.Target]
+		var declaredMode string
+		if !ok {
+			p.add("slot-invalid", at+".target", "不支持插槽 %q", slot.Target)
+		} else if slot.Mode != nil && (json.Unmarshal(slot.Mode, &declaredMode) != nil || declaredMode != mode) {
+			p.add("slot-invalid", at+".mode", "插槽 %s 的模式是 %s", slot.Target, mode)
+		}
+		switch slot.Target {
+		case "selection.actions", "canvas.card.actions", "canvas.card.renderer":
+			if !declared["library.read"] {
+				p.add("slot-permission", at+".target", "插槽 %s 需要 library.read 权限", slot.Target)
+			}
+		}
+	}
 	seenSources := map[string]bool{}
 	for i, source := range c.Contributes.Sources {
 		at := fmt.Sprintf("coursive.contributes.sources[%d]", i)
@@ -424,6 +479,14 @@ func (m *Manifest) Validate() error {
 		}
 		if strings.TrimSpace(source.Protocol) == "" {
 			p.add("source-invalid", at+".protocol", "来源需要它实现的协议版本")
+		}
+		seenCaps := map[string]bool{}
+		for _, capability := range source.Capabilities {
+			if !capabilitySet[capability] || seenCaps[capability] {
+				p.add("capability-invalid", at+".capabilities", "未知或重复的来源能力 %q", capability)
+				break
+			}
+			seenCaps[capability] = true
 		}
 		if source.Executable.invalid || source.Executable.Path != "" || len(source.Executable.Platforms) == 0 {
 			p.add("source-invalid", at+".executable", "executable 应为按平台给出的程序路径表")
@@ -477,10 +540,14 @@ type entryGroup struct {
 }
 
 func (c *Contributes) entryGroups() []entryGroup {
+	slots := make([]ManifestContribution, len(c.Slots))
+	for i, s := range c.Slots {
+		slots[i] = s.ManifestContribution
+	}
 	return []entryGroup{
 		{"navigation", c.Navigation},
 		{"pages", c.Pages},
-		{"slots", c.Slots},
+		{"slots", slots},
 		{"views", c.Views},
 		{"actions", c.Actions},
 		{"settings", c.Settings},

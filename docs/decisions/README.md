@@ -77,3 +77,4 @@ A decision starts `Proposed`. Once implemented, its status becomes `Accepted` an
 - [0012](0012-webdav-sync-with-a-shared-manifest.md) — WebDAV sync keeps a shared manifest and a per-device base
 - [0013](0013-android-runs-coursive-daemon-in-a-proot-ubuntu-workspace.md) — Android runs coursive-daemon and the agent in a proot Ubuntu workspace
 - [0115](0115-pinch-reader-lifetime.md) — Keep mounted PDF readers through a transient overview
+- [0116](0116-selection-context.md) — Pass the active selection to plugin actions

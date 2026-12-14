@@ -11,12 +11,14 @@ import '../../theme/tokens.dart';
 import 'declarative_renderer.dart';
 import 'plugin_actions.dart';
 
-/// The slot targets this host renders and how contributions combine there. It
-/// matches `SLOT_TARGETS` in agent/src/plugins.mjs, which refuses any other
-/// target at install (docs/specs/0032-ui-extension-protocol.md).
+/// Installable slot targets and composition modes from the v3 manifest schema.
 const uiSlotCatalog = {
   'course.detail.sections': UiSlotMode.list,
   'canvas.toolbar.tools': UiSlotMode.list,
+  'selection.actions': UiSlotMode.list,
+  'canvas.card.actions': UiSlotMode.list,
+  'canvas.card.renderer': UiSlotMode.keyed,
+  'canvas.overlay': UiSlotMode.list,
 };
 
 /// A host surface that takes view patches from the plugin views inside it, such
@@ -112,6 +114,10 @@ class PluginContributionBinder {
 /// A slot entry the host can render: a declarative document on a catalog
 /// target, in the target's mode. Anything else is left out.
 UiSlotContribution? slotContribution(PluginEntry e) {
+  if (const {'selection.actions', 'canvas.card.actions', 'canvas.card.renderer'}.contains(e.target)) {
+    final permissions = e.plugin['permissions'];
+    if (permissions is! List || !permissions.any((p) => p is Map && p['id'] == 'library.read')) return null;
+  }
   final mode = uiSlotCatalog[e.target];
   final document = e.raw['document'];
   if (mode == null || mode.name != e.mode || document is! Map) return null;

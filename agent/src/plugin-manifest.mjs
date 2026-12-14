@@ -23,7 +23,24 @@ export const PERMISSIONS = ["library.read", "library.write", "views", "localhost
 /** Marketplace categories a manifest may name. */
 export const CATEGORIES = ["notes", "visualize", "review", "programming", "connector", "tutor", "assignment"];
 
-/** Contribution groups `contributes` may hold. */
+/** Slot targets and composition modes shared with the canvas host. */
+export const SLOT_TARGETS = Object.freeze({
+	"course.detail.sections": "list",
+	"canvas.toolbar.tools": "list",
+	"selection.actions": "list",
+	"canvas.card.actions": "list",
+	"canvas.card.renderer": "keyed",
+	"canvas.overlay": "list",
+});
+export const SOURCE_CAPABILITIES = ["slides", "courseware", "lms", "url_import", "subtitles"];
+
+export function requirement(value) {
+	if (typeof value !== "string") return value;
+	const parts = value.split("@");
+	if (parts.length !== 2 || !/^[0-9]+$/.test(parts[1])) return null;
+	return { service: parts[0], version: "^" + parts[1] };
+}
+
 export const GROUPS = ["navigation", "pages", "slots", "tools", "views", "actions", "settings", "sources"];
 
 /** Fields `coursive` may hold; anything else was written for another version. */
@@ -79,6 +96,11 @@ export function entryPaths(entry) {
 	return null;
 }
 
+/** The original 3.0.0 reader remains available throughout major version 3. */
+export function hostSupportsApi(range, host) {
+	return satisfiesApi(text(range).trim() === "3.0.0" ? "^3.0.0" : range, host);
+}
+
 /**
  * Reports whether a host version satisfies a manifest's api range: `^x.y.z`
  * is the same major at or above it, `>=x.y.z` is at or above it, and a bare
@@ -89,6 +111,7 @@ export function satisfiesApi(range, host) {
 	const want = /^(?:\^|>=)?(\d+)\.(\d+)\.(\d+)$/.exec(r);
 	const have = /^(\d+)\.(\d+)\.(\d+)$/.exec(text(host).trim());
 	if (!want || !have) return false;
+	if ([...want.slice(1), ...have.slice(1)].some(v => /^0\d/.test(v) || !Number.isSafeInteger(+v))) return false;
 	const w = [+want[1], +want[2], +want[3]];
 	const h = [+have[1], +have[2], +have[3]];
 	const cmp = h[0] - w[0] || h[1] - w[1] || h[2] - w[2];
@@ -120,6 +143,8 @@ const HINTS = {
 	"exec-undeclared": "List the commands the exec permission allows under coursive.exec.",
 	"hosts-undeclared": "List the host names the network permission allows under coursive.hosts.",
 	"contribution-unknown": `Move the entries into one of: ${GROUPS.join(", ")}.`,
+	"slot-invalid": "Use a supported slot target and its declared mode.",
+	"capability-invalid": "List unique optional source capabilities supported by protocol 1.",
 	"contribution-invalid": "Start the id with a lowercase letter and use only lowercase letters, digits and . _ - .",
 	"contribution-duplicate": "Give every contribution in a group its own id.",
 	"source-invalid": "A source needs id, title, protocol and an executable map keyed by platform.",
@@ -180,7 +205,7 @@ export function problems(pkg) {
 		for (const p of list(r?.skills)) if (!insidePackage(trimDotSlash(p))) add("runtime-path", `${at}.skills`, `path ${json(p)} leaves the plugin package`);
 	});
 
-	list(c.requires).forEach((r, i) => {
+	list(c.requires).map(requirement).forEach((r, i) => {
 		const at = `coursive.requires[${i}]`;
 		if (!SERVICE.test(text(r?.service))) add("requires-invalid", `${at}.service`, `service ${json(r?.service)} is not domain.verb`);
 		if (!SERVICE_RANGE.test(text(r?.version))) add("requires-invalid", `${at}.version`, `version ${json(r?.version)} is not a service range`);
@@ -217,6 +242,17 @@ export function problems(pkg) {
 			seen.add(e.id);
 		});
 	}
+	list(contributes.slots).forEach((slot, i) => {
+		const at = `coursive.contributes.slots[${i}]`;
+		const target = slot?.target;
+		if (typeof target !== "string" || !Object.hasOwn(SLOT_TARGETS, target)) {
+			add("slot-invalid", at + ".target", `unsupported slot target ${json(target)}`);
+		} else if (slot.mode !== undefined && slot.mode !== SLOT_TARGETS[target]) {
+			add("slot-invalid", at + ".mode", `插槽 ${target} 的模式是 ${SLOT_TARGETS[target]}`);
+		} else if (["selection.actions", "canvas.card.actions", "canvas.card.renderer"].includes(target) && !declared.has("library.read")) {
+			add("slot-permission", at + ".target", `插槽 ${target} 需要 library.read 权限`);
+		}
+	});
 	const seenSources = new Set();
 	list(contributes.sources).forEach((s, i) => {
 		const at = `coursive.contributes.sources[${i}]`;
@@ -225,6 +261,10 @@ export function problems(pkg) {
 		seenSources.add(s?.id);
 		if (!text(s?.title).trim()) add("source-invalid", `${at}.title`, "source title is missing");
 		if (!text(s?.protocol).trim()) add("source-invalid", `${at}.protocol`, "source protocol version is missing");
+		const caps = s?.capabilities;
+		if (caps !== undefined && (!Array.isArray(caps) || new Set(caps).size !== caps.length || caps.some((cap) => !SOURCE_CAPABILITIES.includes(cap)))) {
+			add("capability-invalid", at + ".capabilities", "expected unique source capabilities");
+		}
 		if (!s?.executable || typeof s.executable !== "object" || Array.isArray(s.executable) || !Object.keys(s.executable).length) {
 			add("source-invalid", `${at}.executable`, "executable is not a platform-keyed path map");
 		}

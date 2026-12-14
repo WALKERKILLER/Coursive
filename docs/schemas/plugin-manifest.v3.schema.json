@@ -134,6 +134,20 @@
         }
       }
     },
+    "slot": {
+      "allOf": [
+        { "$ref": "#/$defs/contribution" },
+        {
+          "required": ["target"],
+          "properties": {
+            "target": { "enum": ["course.detail.sections", "canvas.toolbar.tools", "selection.actions", "canvas.card.actions", "canvas.card.renderer", "canvas.overlay"] }
+          },
+          "if": { "properties": { "target": { "const": "canvas.card.renderer" } } },
+          "then": { "properties": { "mode": { "const": "keyed" } } },
+          "else": { "properties": { "mode": { "const": "list" } } }
+        }
+      ]
+    },
     "source": {
       "type": "object",
       "required": ["id", "title", "protocol", "executable"],
@@ -151,6 +165,11 @@
           "type": "string",
           "minLength": 1,
           "description": "Source-provider protocol version the executable speaks."
+        },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["slides", "courseware", "lms", "url_import", "subtitles"] }
         },
         "executable": {
           "type": "object",
@@ -192,7 +211,7 @@
           "type": "array",
           "description": "Entries for a typed UI slot; the target names the slot.",
           "items": {
-            "$ref": "#/$defs/contribution"
+            "$ref": "#/$defs/slot"
           }
         },
         "tools": {
@@ -279,7 +298,10 @@
         "requires": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/requirement"
+            "oneOf": [
+              { "$ref": "#/$defs/requirement" },
+              { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:\\.[a-z][a-z0-9]*)+@[0-9]+$" }
+            ]
           }
         },
         "provides": {

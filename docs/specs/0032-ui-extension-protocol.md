@@ -23,7 +23,7 @@ Non-goals: injecting third-party Flutter widgets or Dart source; replacing the a
 ### Typed UI slots
 
 - Slot modes are `list`, `single`, `keyed`, `chain` and `hoc/decorate`. `list` sorts by `order`, `priority` and `pluginId`; `single` resolves conflicts explicitly and keeps a host fallback; `keyed` rejects duplicate keys instead of silently overwriting; `chain` falls back to the original component on timeout.
-- The first slot catalog is `app.navigation.entries`, `app.main.pages`, `course.detail.sections`, `course.header.actions`, `player.controls.trailing`, `player.transcript.after`, `canvas.toolbar.tools`, `canvas.card.actions`, `canvas.card.renderer`, `canvas.overlay`, `assistant.message.after`, `assistant.tool.result`, `assistant.composer.actions` and `settings.sections`.
+- The [manifest schema](../schemas/plugin-manifest.v3.schema.json) owns the slot targets and modes. See the [guide](../plugin-v3-guide.md#3-pages-navigation-and-slots) for rendering and access requirements.
 - A slot scope is global, course, lecture, canvas document, conversation or selection. The host passes only the context that slot needs, such as `courseId`, `lectureId`, `objectIds`, `selectionRange` and `sourceRefs`; it never passes a database connection, credentials or the whole app state.
 - Every registration returns a `dispose()` handle. Disabling or upgrading a plugin revokes its slots, subscriptions, timers and in-flight work. All slot declarations from one activation commit atomically after schema, version, permission and resource checks.
 

@@ -1,0 +1,83 @@
+{
+  "name": "@example/minimal",
+  "version": "1.0.0",
+  "coursive": {
+    "id": "minimal",
+    "title": "最小插件",
+    "summary": "只声明身份和接口范围",
+    "api": "^3.1.0",
+    "permissions": ["library.read"],
+    "requires": [
+      "speech.speak@1",
+      {
+        "service": "document.parse",
+        "version": "^1",
+        "optional": true
+      }
+    ],
+    "provides": [
+      {
+        "service": "document.parse",
+        "version": "1.0.0"
+      }
+    ],
+    "runtime": [
+      {
+        "kind": "pi",
+        "entry": "agent.mjs"
+      }
+    ],
+    "contributes": {
+      "slots": [
+        {
+          "id": "actions0",
+          "target": "selection.actions",
+          "mode": "list",
+          "document": {
+            "schemaVersion": 1,
+            "body": {
+              "type": "text",
+              "text": "Preview"
+            }
+          }
+        },
+        {
+          "id": "actions1",
+          "target": "canvas.card.actions",
+          "mode": "list",
+          "document": {
+            "schemaVersion": 1,
+            "body": {
+              "type": "text",
+              "text": "Preview"
+            }
+          }
+        },
+        {
+          "id": "renderer2",
+          "target": "canvas.card.renderer",
+          "mode": "keyed",
+          "document": {
+            "schemaVersion": 1,
+            "body": {
+              "type": "text",
+              "text": "Preview"
+            }
+          }
+        },
+        {
+          "id": "overlay3",
+          "target": "canvas.overlay",
+          "mode": "list",
+          "document": {
+            "schemaVersion": 1,
+            "body": {
+              "type": "text",
+              "text": "Preview"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

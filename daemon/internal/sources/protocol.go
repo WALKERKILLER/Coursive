@@ -17,6 +17,8 @@ const (
 	CapSlides     = "slides"
 	CapCourseware = "courseware"
 	CapLMS        = "lms"
+	CapURLImport  = "url_import"
+	CapSubtitles  = "subtitles"
 )
 
 // Field is one input of a provider's sign-in form.
