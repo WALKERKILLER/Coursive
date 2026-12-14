@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/l10n.dart';
+import 'api.dart';
 
 typedef ChatTurn = Map<String, dynamic>;
 
@@ -104,6 +105,45 @@ class ConversationStore {
 
 class ChatCoreController {
   final store = ConversationStore();
+  final files = <Map>[];
+  int pendingFiles = 0;
+  Future<void> _writing = Future.value();
+  String? fileThread;
+  Future<void> bindFiles(Api api, String thread) async {
+    if (thread == fileThread) return;
+    fileThread = thread;
+    files.clear();
+    pendingFiles = 0;
+    await _writing;
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('chat.files.$thread') != true) return;
+    final saved = await api.get('/api/attachments/draft', {'thread': thread});
+    if (fileThread == thread && files.isEmpty && saved is List)
+      files.addAll(saved.whereType<Map>());
+  }
+
+  Future<void> persistFiles(Api api, String thread) {
+    final snapshot = List.of(files);
+    return _writing = _writing.catchError((Object _) {}).then((_) async {
+      final prefs = await SharedPreferences.getInstance();
+      await api.post('/api/attachments/draft', {
+        'target': thread,
+        'files': snapshot,
+      });
+      if (snapshot.isEmpty) {
+        await prefs.remove('chat.files.$thread');
+      } else {
+        await prefs.setBool('chat.files.$thread', true);
+      }
+    });
+  }
+
+  void sentFiles(Api api, String thread) {
+    if (files.isEmpty || thread != fileThread) return;
+    files.clear();
+    persistFiles(api, thread).catchError((Object _) {});
+  }
+
   static String runId() => List.generate(
     16,
     (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),

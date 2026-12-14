@@ -67,6 +67,7 @@ func validTurnFocus(chips []StudyFocusChip) bool {
 }
 
 type StudyTurn struct {
+	RefFiles     []AttachmentRef   `json:"files,omitempty"`
 	ParentID     string            `json:"parentId,omitempty"`
 	AmbientFocus *StudyFocusChip   `json:"ambient_focus,omitempty"`
 	Chips        []StudyFocusChip  `json:"chips,omitempty"`
@@ -406,6 +407,18 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 		}
 		if next.Version == 1 && (len(t.Attachments) > 0 || t.ContextScope == "course") {
 			return old, ErrStudyInvalid
+		}
+		if len(t.RefFiles) > 12 {
+			return old, ErrStudyInvalid
+		}
+		for _, ref := range t.RefFiles {
+			canvas := "lec:" + lecture
+			if InNotebook(ctx, lecture) {
+				canvas = "nb:" + lecture
+			}
+			if ref.Owner != canvas || ref.Source != "canvas" || ref.MaterialID != "" || !attachmentHash.MatchString(ref.Hash) || !validMaterialPath(ref.Name, false) || path.Base(ref.Name) != ref.Name || ref.Size < 1 || ref.Size > StudyAssetLimit {
+				return old, ErrStudyInvalid
+			}
 		}
 		if e = validateStudyAttachments(root, dir, t.Attachments); e != nil {
 			return old, e

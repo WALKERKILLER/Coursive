@@ -721,6 +721,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
     task ??= retry?['task'] as String?;
     question = (question ?? retry?['question'] as String? ?? input.text).trim();
     if (question.isEmpty || busy || loading || data == null) return;
+    if(core.pendingFiles>0){owner._toast(l10n.attUpload);return;}
     if (pendingSnapshots.isNotEmpty) return;
     final sentAttachments =
         jsonDecode(jsonEncode(retry?['attachments'] ?? attachments)) as List;
@@ -839,6 +840,8 @@ class _ConversationBodyState extends State<_ConversationBody> {
     turn.remove('error');
     turn['state'] = 'preparing';
     turn['attachments'] = sentAttachments;
+    final files=List.of(retry==null?core.files:(retry['files'] as List? ?? []));
+    if(files.isNotEmpty)turn['files']=files;
     turn['context_scope'] = sentScope;
     turns.add(turn);
     if (retry == null) {
@@ -855,6 +858,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       live = null;
     });
     final saved = await save();
+    if(saved&&retry==null)core.sentFiles(owner.widget.api,widget.card.conversationId);
     if (!mounted) return;
     if (!saved) {
       if (retry == null && input.text.isEmpty) {
@@ -1032,6 +1036,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
     return _ConversationCardView(
       owner: owner,
       thread: widget.card,
+      core:core,
       input: input,
       attachments: ready ? attachments : const [],
       pendingSnapshots: pendingSnapshots,

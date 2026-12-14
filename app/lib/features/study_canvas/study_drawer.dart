@@ -560,6 +560,8 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
     String? preset,
     Map<String, dynamic>? retryTurn,
   }) async {
+    if(core.pendingFiles>0){owner._toast(l10n.attUpload);return;}
+    final files=List.of(retryTurn==null?core.files:(retryTurn['files'] as List? ?? []));
     final question = (preset ?? input.text).trim();
     if (question.isEmpty || busy || binding > 0) return;
     try {
@@ -636,6 +638,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
         'state': interrupted ? 'cancelled' : 'preparing',
         'context_scope': 'selected',
         'chips': archived,
+        if(files.isNotEmpty)'files':files,
         if (ambient != null) 'ambient_focus': ambient,
         'attachments': attachments,
       };
@@ -686,6 +689,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
         rethrow;
       }
       if (!mounted) return;
+      if(retryTurn==null)core.sentFiles(api,session);
       pending = next;
       turns = updated;
       copied.removeWhere(inheriting.contains);
@@ -718,6 +722,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
             viewport.height,
           ],
           'chips': archived,
+        if(files.isNotEmpty)'files':files,
           if (ambient != null) 'ambient_focus': ambient,
           'allow_visuals': useVisuals,
           'auto_apply': apply,

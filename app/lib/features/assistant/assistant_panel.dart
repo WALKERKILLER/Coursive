@@ -1,3 +1,5 @@
+import 'attachment_preview.dart';
+import 'attachment_composer.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -207,7 +209,17 @@ class _AssistantPanelState extends State<AssistantPanel> {
               for(final root in space.roots)FutureBuilder<Map>(future:api.listCanvasFolder(root),builder:(_,result){
                 if(result.hasError)return Text('${result.error}');
                 return Column(children:[for(final f in (result.data?['items'] as List? ?? []).whereType<Map>())
-                  if(f['directory']!=true)ref("$root/${f['path']}",f['path'])]);
+                  if(f['directory']!=true)ListTile(title:Text(f['path']),onTap:()async{
+                    try{
+                      final file=await api.post('/api/attachments/reference',{'target':root,'path':f['path']}) as Map;
+                      if(!mounted||key!=a.thread)return;
+                      if(a.core.files.length>=12){if(c.mounted)showSnack(c,l10n.attLimit);return;}
+                      setState(()=>a.core.files.add(file));
+                      await a.core.persistFiles(api,key);
+                      if(c.mounted)Navigator.pop(c);
+                      if(mounted&&_input.text.endsWith('@'))_input.text=_input.text.substring(0,_input.text.length-1);
+                    }catch(e){if(c.mounted)showSnack(c,'$e');}
+                  })]);
               }),
             ],
           )
@@ -222,6 +234,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
 
   void _send() {
     final a = context.read<AssistantController>();
+    if(a.core.pendingFiles>0)return showSnack(context,l10n.attUpload);
     final t = _input.text;
     if (!a.core.canSend(_input.value) || a.busy || a.loadingSession) return;
     _input.clear();
@@ -329,7 +342,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
             ),
         ]),
       ),
-      if (a.ready) _composer(context, a),
+      if (a.ready) AttachmentComposer(api:a.app.api,thread:a.thread,core:a.core,input:_input,space:_space(a),child:_composer(context,a)),
     ]);
   }
 
@@ -604,7 +617,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
           itemBuilder: (context, i) {
             final m = msgs[i];
             final isLast = i == 0;
-            if(m.role=='user')return _UserBubble(text:m.text);
+            if(m.role=='user')return Column(crossAxisAlignment:CrossAxisAlignment.end,children:[_UserBubble(text:m.text),if(m.files.isNotEmpty)AttachmentChips(a.app.api,m.files,space:_space(a))]);
             final user=msgs.skip(i+1).where((m)=>m.role=='user').firstOrNull;
             final pos=user==null?-1:a.messages.takeWhile((m)=>m!=user).where((m)=>m.role=='user').length;
             final branch=pos>=0&&pos<a.core.store.path.length?a.core.store.path[pos]:null;
@@ -715,6 +728,10 @@ class _AssistantPanelState extends State<AssistantPanel> {
     ]);
   }
 
+  String _space(AssistantController a){
+    final id=a.course?.id??a.pendingCourse?.id;
+    return id==null?domain.Space.personal:'course:$id';
+  }
   Widget _composer(BuildContext context, AssistantController a) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
@@ -735,8 +752,10 @@ class _AssistantPanelState extends State<AssistantPanel> {
             const SizedBox(width: Space.sm),
             ApprovalModeChip(mode: a.approval, onChanged: (m) => _setApproval(context, a, m)),
           ]),
+          const AttachmentTray(),
           _ModeChips(context_: {'session_id': a.sessionId}),
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            const AttachmentButton(),
             _PlusMenu(
               context_: {'session_id': a.sessionId},
               onPrompt: (p) {

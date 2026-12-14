@@ -470,6 +470,12 @@ class Api {
       });
 
   /// Streams a file as the raw request body (courseware upload).
+  Future<Uint8List> attachmentBytes(Map ref) async {
+    final res = await _client.post(uri('/api/attachments/file'),headers:_headers,body:jsonEncode({'ref':ref})).timeout(const Duration(minutes:1));
+    if(res.statusCode!=200)throw ApiError(res.statusCode,l10n.attMissing);
+    return res.bodyBytes;
+  }
+
   Future<dynamic> upload(
     String path,
     Map<String, String> query,

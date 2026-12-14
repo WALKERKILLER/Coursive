@@ -10,7 +10,9 @@ export function conversationTree(manager) {
   if (entry.type==="message" && entry.message.role==="user") {
    const siblings=groups.get(owner)??[];
    groups.set(owner,siblings);
-   const turn={id:entry.id,parentId:owner,leaf:entry.id,siblings};
+   const marker=manager.getEntry(entry.parentId);
+   const files=marker?.customType==="coursive.run"?marker.data.files:undefined;
+   const turn={id:entry.id,parentId:owner,leaf:entry.id,siblings,files};
    siblings.push(turn);
    turns.set(entry.id,turn);
    owner=entry.id;
@@ -33,7 +35,7 @@ export function conversationTree(manager) {
   // questions visible, but never advertise one as a selectable answer.
   const ready=turn.siblings.filter(s=>last.has(s.id));
   const versions=ready.map(s=>last.get(s.id));
-  path.push({id:turn.id,parentId:turn.parentId,versions,version:ready.indexOf(turn)});
+  path.push({id:turn.id,parentId:turn.parentId,versions,version:ready.indexOf(turn),...(turn.files?.length?{files:turn.files}:{})});
  }
  return {path,activeLeafId:manager.getLeafId(),runs};
 }
@@ -51,7 +53,7 @@ export async function selectBranch(session,leaf,expected) {
  manager.appendCustomEntry("coursive.leaf",{activeLeafId:leaf});
 }
 
-export async function beginTurn(session,{fork,runId,expected}) {
+export async function beginTurn(session,{fork,runId,expected,files}) {
  const manager=session.sessionManager;
  const tree=conversationTree(manager);
  if(runId && (!/^[a-zA-Z0-9_-]{1,96}$/.test(runId)||tree.runs.has(runId)))throw conflict();
@@ -59,5 +61,5 @@ export async function beginTurn(session,{fork,runId,expected}) {
   if(!runId||expected!==tree.activeLeafId||!tree.path.some(t=>t.id===fork))throw conflict();
   if((await session.navigateTree(fork)).cancelled)throw conflict();
  }
- if(runId)manager.appendCustomEntry("coursive.run",{runId,fork});
+ if(runId)manager.appendCustomEntry("coursive.run",{runId,fork,files});
 }

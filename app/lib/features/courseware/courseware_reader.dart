@@ -255,3 +255,25 @@ class _CoursewareReaderPageState extends State<_CoursewareReaderPage> {
     );
   }
 }
+
+/// Text and Markdown attachments share the courseware reader's document,
+/// search and selection behavior, without bookmarks or remote resource loads.
+class CoursewarePreview extends StatefulWidget {
+  const CoursewarePreview(this.text,{super.key});
+  final String text;
+  @override
+  State<CoursewarePreview> createState()=>_CoursewarePreviewState();
+}
+class _CoursewarePreviewState extends State<CoursewarePreview>{
+  late final doc=MdDoc(widget.text);
+  final controller=MdReaderController();
+  bool search=false;
+  @override
+  void dispose(){controller.dispose();super.dispose();}
+  @override
+  Widget build(BuildContext context)=>Column(children:[
+    if(search)ReaderSearchBar(doc:doc,controller:controller,onClose:()=>setState(()=>search=false))
+    else Align(alignment:AlignmentDirectional.centerEnd,child:IconButton(tooltip:l10n.studySearchPaper,onPressed:()=>setState(()=>search=true),icon:const Icon(Icons.search))),
+    Expanded(child:MarkdownReader(doc:doc,controller:controller,allowRemoteImages:false)),
+  ]);
+}

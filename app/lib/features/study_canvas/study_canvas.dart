@@ -1,3 +1,5 @@
+import '../assistant/attachment_preview.dart';
+import '../assistant/attachment_composer.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

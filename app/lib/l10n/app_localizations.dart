@@ -122,6 +122,96 @@ abstract class AppLocalizations {
   /// **'空间归属记录损坏。请从备份恢复资料库中的 spaces/ownership.json，然后重试。'**
   String get spaceDamaged;
 
+  /// No description provided for @attSendHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'将发送给当前模型。部分模型不支持图片或扫描页。'**
+  String get attSendHint;
+
+  /// No description provided for @attNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一页'**
+  String get attNext;
+
+  /// No description provided for @attPrev.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一页'**
+  String get attPrev;
+
+  /// No description provided for @attPlaced.
+  ///
+  /// In zh, this message translates to:
+  /// **'已放进画布'**
+  String get attPlaced;
+
+  /// No description provided for @attSelect.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择目标画布'**
+  String get attSelect;
+
+  /// No description provided for @attUpload.
+  ///
+  /// In zh, this message translates to:
+  /// **'附件尚未上传完成，请重试或移除'**
+  String get attUpload;
+
+  /// No description provided for @attLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'每次最多 12 份附件'**
+  String get attLimit;
+
+  /// No description provided for @attUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'此格式暂不支持预览和发送，可先保存为资料。'**
+  String get attUnsupported;
+
+  /// No description provided for @attMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'附件尚未同步、已失效或无法读取。同步后可重试。'**
+  String get attMissing;
+
+  /// No description provided for @attLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'超过 20 MB，仅本机保留。需要同步时请导入资料库。'**
+  String get attLocal;
+
+  /// No description provided for @attView.
+  ///
+  /// In zh, this message translates to:
+  /// **'在资料库中查看'**
+  String get attView;
+
+  /// No description provided for @attLocate.
+  ///
+  /// In zh, this message translates to:
+  /// **'在画布中定位'**
+  String get attLocate;
+
+  /// No description provided for @attPlace.
+  ///
+  /// In zh, this message translates to:
+  /// **'放进当前画布'**
+  String get attPlace;
+
+  /// No description provided for @attSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存到当前空间资料'**
+  String get attSave;
+
+  /// No description provided for @attPick.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加附件'**
+  String get attPick;
+
   /// No description provided for @chatUndoBatch.
   ///
   /// In zh, this message translates to:

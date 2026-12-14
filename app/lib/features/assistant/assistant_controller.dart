@@ -43,6 +43,7 @@ class ChatMessage {
 
   final String role;
   final String text;
+  List<Map> files=[];
   final List<ChatBlock> blocks = [];
   bool streaming = false;
   String? error;
@@ -569,6 +570,10 @@ class AssistantController extends ChangeNotifier {
       if (selection != _selection || _disposed) return;
       core.store.restore(r);
       messages = _fromHistory(jsonList(r['messages']));
+      final users=messages.where((m)=>m.role=='user').toList();
+      for(int i=0;i<users.length&&i<core.store.path.length;i++){
+        users[i].files=List<Map>.from(core.store.path[i]['files']??[]);
+      }
       stats = (r['stats'] as Map?)?.cast<String, dynamic>();
       view = r['kind'] == 'bot' && id == bot['session_id'] ? 'bot' : 'sessions';
       final cid = '${r['course_id'] ?? ''}';
@@ -658,6 +663,8 @@ class AssistantController extends ChangeNotifier {
     final position=messages.take(i).where((m)=>m.role=='user').length;
     final fork=replace!=null&&position<core.store.path.length?core.store.path[position]['id']:null;
     final user=replace!=null&&replace.text==msg?replace:ChatMessage.user(msg);
+    user.files=List.of(replace?.files??core.files);
+    if(replace==null)core.sentFiles(app.api,thread);
     messages=[...messages.take(i),user,reply];
     notifyListeners();
 
@@ -668,6 +675,7 @@ class AssistantController extends ChangeNotifier {
       if (sessionId == null && view != 'bot') 'course_id': ?pendingCourse?.id,
       if (explicitModelChoice case final choice?) 'model_choice': {'provider':choice['provider'],'model':choice['model']},
       'message': msg,
+      if(user.files.isNotEmpty)'files':user.files,
       'context': {..._context(),if(references.isNotEmpty)'references':references.entries.map((e)=>'${e.key} ${e.value}').join('\n')},
       'runId':ChatCoreController.runId(),
       if(fork!=null)...{'fork':fork,'expected':core.store.activeLeafId},

@@ -26,6 +26,55 @@ class AppLocalizationsEn extends AppLocalizations {
       'The space ownership record is damaged. Restore spaces/ownership.json from a library backup and retry.';
 
   @override
+  String get attSendHint =>
+      'Sent to the current model. Some models cannot read images or scanned pages.';
+
+  @override
+  String get attNext => 'Next page';
+
+  @override
+  String get attPrev => 'Previous page';
+
+  @override
+  String get attPlaced => 'Added to canvas';
+
+  @override
+  String get attSelect => 'Choose a canvas';
+
+  @override
+  String get attUpload => 'Retry or remove pending attachments before sending';
+
+  @override
+  String get attLimit => 'Up to 12 attachments per message';
+
+  @override
+  String get attUnsupported =>
+      'Preview and chat are unavailable for this format. You can save it to materials.';
+
+  @override
+  String get attMissing =>
+      'File unavailable or still syncing. Retry after syncing.';
+
+  @override
+  String get attLocal =>
+      'Over 20 MB. Kept on this device only. Import into materials to sync.';
+
+  @override
+  String get attView => 'View in library';
+
+  @override
+  String get attLocate => 'Locate on canvas';
+
+  @override
+  String get attPlace => 'Place on canvas';
+
+  @override
+  String get attSave => 'Save to space';
+
+  @override
+  String get attPick => 'Attach files';
+
+  @override
   String get chatUndoBatch => 'Undo changes from this turn';
 
   @override

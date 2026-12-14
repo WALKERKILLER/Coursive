@@ -10,6 +10,7 @@ import {
 	SessionManager,
 	SettingsManager,
 } from "@earendil-works/pi-coding-agent";
+import { prepareFiles,withFileParts } from "./attachments.mjs";
 import { conversationTree, beginTurn, selectBranch } from "./conversation-tree.mjs";
 import { chatGPTLogin } from "./chatgpt-login.mjs";
 import { DATA_DIR, ModelPipeline } from "./models.mjs";
@@ -360,6 +361,11 @@ async function openConversation(id, init = { kind: "chat" }) {
 		customTools: createTools(conv, resources.groups, extraTools(conv)),
 	});
 	conv.session = session;
+ const transform=session.agent.transformContext;
+ session.agent.transformContext=async (messages,signal)=>{
+  const current=transform?await transform(messages,signal):messages;
+  return withFileParts(current,conv.fileParts??[]);
+ };
 	if (!id && conv.kind === "bot") await bot.setSession(session.sessionId);
 	else if (!id && conv.kind !== "chat") await bot.setKind(session.sessionId, { kind: conv.kind, course_id: conv.course_id });
 	if (resources.hasExtensions) {
@@ -684,7 +690,7 @@ route("POST", "/sessions/([^/]+)/abort", async (_req, [id]) => {
 
 // POST /chat streams Server-Sent Events for one prompt.
 route("POST", "/chat", async (req, _m, res) => {
-	const { session_id, message, context, agent, course_id, model_choice, fork, expected, runId } = await body(req);
+	const { session_id, message, context, agent, course_id, model_choice, fork, expected, runId, files=[] } = await body(req);
 	if (!message?.trim()) throw httpError(400, "消息为空");
 	let conv;
 	if (session_id) conv = await openConversation(session_id);
@@ -706,10 +712,13 @@ route("POST", "/chat", async (req, _m, res) => {
 			throw httpError(409, "模型选择已改变，请重新确认后发送。");
 		if (s.model?.provider !== selected.provider || s.model?.id !== selected.id)
 			await s.setModel(selected);
-		await beginTurn(s,{fork,expected,runId});
+		if(files.length&&!runId)throw httpError(400,"请重新发送附件。");
+  conv.fileParts=await prepareFiles(files,selected);
+  await beginTurn(s,{fork,expected,runId,files});
 		conv.replaying=!!fork;
 		await refreshPrompt(conv);
 	} catch (error) {
+  conv.fileParts=[];conv.replaying=false;
 		conv.busy = false;
 		throw error;
 	}
@@ -770,7 +779,8 @@ route("POST", "/chat", async (req, _m, res) => {
 		emit("error", { message: String(e?.message ?? e) });
 	} finally {
 		unsub();
-		conv.replaying=false;
+		conv.fileParts=[];
+  conv.replaying=false;
 		res.off("close", onClose);
 		conv.busy = false;
 		res.end();

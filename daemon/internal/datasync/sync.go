@@ -160,6 +160,14 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 		s.saveLocked()
 	}
 	s.mu.Unlock()
+	if err == nil && ctx.Err() == nil && !res.Partial && res.Error == "" && len(res.Errors) == 0 && res.ConflictDir == "" && checkRoots() == nil {
+		s.mu.Lock()
+		clean := generation == s.saveGeneration && !s.cfg.PendingSave
+		s.mu.Unlock()
+		if clean {
+			_ = s.Roots.collectAttachments(time.Now())
+		}
+	}
 	s.publish("sync_done", res)
 	return res, err
 }
