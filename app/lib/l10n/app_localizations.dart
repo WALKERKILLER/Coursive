@@ -10317,6 +10317,12 @@ abstract class AppLocalizations {
   /// **'它将可以'**
   String get pluginsWillBeAble;
 
+  /// No description provided for @pluginsReviewAdditionalPermissions.
+  ///
+  /// In zh, this message translates to:
+  /// **'请确认本次更新新增的权限'**
+  String get pluginsReviewAdditionalPermissions;
+
   /// No description provided for @pluginsNewPermissions.
   ///
   /// In zh, this message translates to:

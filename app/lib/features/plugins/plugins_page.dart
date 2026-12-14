@@ -1132,7 +1132,7 @@ Future<bool> installPlugin(BuildContext context, String source) async {
       builder: (dialog) => AlertDialog(
         title: Text(l10n.pluginsUpdateTitle('${(preview['manifest'] as Map)['title']}')),
         content: SingleChildScrollView(child: Text([
-          '${l10n.pluginsNewPermissions}${l10n.pluginsPermissions}',
+          l10n.pluginsReviewAdditionalPermissions,
           for (final p in permissions)
             if (added.contains(p['id'])) "${p['label']} ${p['detail'] ?? ''}".trim(),
         ].join('\n'))),

@@ -3568,6 +3568,7 @@
   },
   "pluginsNoPermissions": "不需要额外权限",
   "pluginsWillBeAble": "它将可以",
+  "pluginsReviewAdditionalPermissions": "请确认本次更新新增的权限",
   "pluginsNewPermissions": "新增",
   "pluginsContribAlternative": "笔记的「换种方式看」",
   "pluginsContribExport": "{value}导出菜单",
