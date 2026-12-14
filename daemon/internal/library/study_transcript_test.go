@@ -2,8 +2,10 @@ package library
 
 import (
 	"errors"
-	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
+	"strings"
 	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
 )
 
 func TestTranscriptCardReopensAndRejectsBadRanges(t *testing.T) {
@@ -24,5 +26,19 @@ func TestTranscriptCardReopensAndRejectsBadRanges(t *testing.T) {
 	d.Objects[1].Transcript.Cues[0].End = 258000
 	if _, e = l.SaveStudyCanvas(ctx, "one", d); !errors.Is(e, ErrStudyInvalid) {
 		t.Fatal("zero range", e)
+	}
+}
+
+func TestTranscriptUTF8Budget(t *testing.T) {
+	timeline := pluginfabric.Transcript{MediaRef: "fixture"}
+	for i := range 100 {
+		timeline.Cues = append(timeline.Cues, pluginfabric.Cue{Start: int64(i), End: int64(i + 1), Text: strings.Repeat("字", 2599) + "ab"})
+	}
+	if !timeline.Valid() {
+		t.Fatal("780000 bytes should fit")
+	}
+	timeline.Cues[0].Text += "x"
+	if timeline.Valid() {
+		t.Fatal("780001 bytes should fail")
 	}
 }

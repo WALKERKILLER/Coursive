@@ -336,7 +336,9 @@ class _SegmentDialogState extends State<_SegmentDialog> {
   @override
   void dispose() {
     widget.player?.position.removeListener(_position);
-    if (armed) unawaited(widget.player?.pause());
+    // The canvas owns the borrowed lecture player. Only _LocalVideo owns
+    // a session here, and closes it on disposal.
+    armed = false;
     super.dispose();
   }
 
@@ -344,23 +346,40 @@ class _SegmentDialogState extends State<_SegmentDialog> {
     if (!mounted) return;
     final p = player;
     if (p == null) return;
+    final duration = p.duration.inMilliseconds;
+    if (duration > 0 && widget.cue.start >= duration) {
+      armed = false;
+      setState(() => failed = true);
+      return;
+    }
     armed = true;
     try {
       await p.playFrom(widget.cue.start);
-      if (mounted && p.error != null) setState(() => failed = true);
+      if (!mounted) return;
+      if (p.error == null) {
+        _tick(p.position.value.inMilliseconds);
+        return;
+      }
     } catch (_) {
-      if (mounted) setState(() => failed = true);
+      if (!mounted) return;
     }
+    armed = false;
+    setState(() => failed = true);
   }
 
   void _position() => _tick(widget.player!.position.value.inMilliseconds);
   void _tick(int ms) {
-    if (!mounted || !armed || ms < widget.cue.end) return;
-    armed = false;
+    if (!mounted || !armed) return;
     final p = player;
     if (p == null) return;
+    final duration = p.duration.inMilliseconds;
+    final end = duration > 0
+        ? math.min(widget.cue.end, duration)
+        : widget.cue.end;
+    if (ms < end) return;
+    armed = false;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted || armed) return;
+      if (!mounted || armed || p.position.value.inMilliseconds < end) return;
       await p.pause();
       if (mounted && loop && !armed) await _play();
     });

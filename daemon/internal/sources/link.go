@@ -39,6 +39,9 @@ func (p *Provider) approvedHost(raw string) bool {
 		return false
 	}
 	host := strings.ToLower(u.Hostname())
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".") || strings.Contains(host, ":") {
+		return false
+	}
 	for _, h := range p.declaration.Hosts {
 		h = strings.ToLower(h)
 		if host == h || (strings.HasPrefix(h, "*.") && strings.HasSuffix(host, h[1:])) {

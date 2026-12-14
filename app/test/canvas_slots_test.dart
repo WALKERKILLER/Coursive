@@ -52,6 +52,50 @@ Widget _wrap(Widget app, UiSlotRegistry slots) {
 }
 
 void main() {
+  testWidgets('only a jump scoped to the current document can expand a card', (
+    t,
+  ) async {
+    late PluginViewPatchScope scope;
+    late String current;
+    final slots = UiSlotRegistry()
+      ..register(
+        UiSlotContribution(
+          target: 'canvas.toolbar.tools',
+          id: 'jump',
+          pluginId: owner,
+          builder: (context, data) {
+            scope = PluginViewPatchScope.maybeOf(context)!;
+            current = data['scope'];
+            return const Text('Jump');
+          },
+        ),
+      );
+    final state = await fixture.open(
+      t,
+      _Api(),
+      wrap: (app) => _wrap(app, slots),
+    );
+    final card = state.currentState!.document!.cardById('pdf')!
+      ..collapsed = true;
+    await t.tap(find.byKey(const ValueKey('study-plugins')));
+    await t.pumpAndSettle();
+    for (final value in [null, 'other', current]) {
+      await scope.onPatch(
+        owner,
+        PluginViewPatch(
+          viewId: 'jump',
+          revision: 0,
+          patch: {
+            'jump': {'card_id': card.id, 'scope': ?value},
+          },
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(card.collapsed, value != current);
+    }
+    await fixture.close(t);
+  });
+
   test(
     'edge batch validates the final graph and rechecks edits before one undo',
     () {

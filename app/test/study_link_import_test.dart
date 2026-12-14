@@ -1,12 +1,19 @@
 import 'dart:convert';
 
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/core/ui_slots.dart';
+import 'package:coursive/features/player/lecture_player.dart';
 import 'package:coursive/features/plugins/declarative_renderer.dart';
-import 'package:flutter/services.dart';
+import 'package:coursive/features/schedule/schedule_store.dart';
+import 'package:coursive/features/study_canvas/study_canvas.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/theme/prefs.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart';
@@ -43,7 +50,31 @@ class _Api extends fixture.FixtureApi {
   }
 }
 
+class _StreamPlayer extends LecturePlayer {
+  _StreamPlayer({
+    required super.api,
+    required super.lectureId,
+    required super.prefs,
+  });
+  int? start;
+  bool closed = false;
+  @override
+  Future<void> playFrom(int ms, {int? ticket}) async {
+    start = ms;
+    position.value = Duration(milliseconds: ms);
+  }
+
+  @override
+  Future<void> close() async {
+    closed = true;
+    await super.close();
+  }
+}
+
 class _Player extends fixture.FixturePlayer {
+  Duration length = Duration.zero;
+  @override
+  Duration get duration => length;
   @override
   String? get error => null;
   int plays = 0;
@@ -66,7 +97,190 @@ Future<void> submit(WidgetTester t) async {
   await t.pump();
 }
 
+Map<String, dynamic> noteDocument({
+  required bool blocks,
+  required Object? transcript,
+}) {
+  final d = sheet()
+    ..cards.add(
+      StudyCard(
+        id: 'clip',
+        type: 'note',
+        layer: 'main',
+        rect: const Rect.fromLTWH(380, 300, 520, 380),
+        blocks: [
+          if (blocks) StudyBlock(type: 'paragraph', text: 'Quoted excerpt'),
+        ],
+      ),
+    );
+  final doc = d.json();
+  if (transcript != null) doc['objects'].single['transcript'] = transcript;
+  return doc;
+}
+
 void main() {
+  test(
+    'the transcript budget counts UTF-8 bytes and one separator per cue',
+    () {
+      final cues = List.generate(
+        100,
+        (i) => StudyCue(i, i + 1, '字' * 2599 + 'ab'),
+      );
+      expect(StudyTranscript.recording('fixture', cues), isNotNull);
+      final raw = {
+        ...track,
+        'cues': [for (final c in cues) c.json()],
+      };
+      expect(StudyTranscript.read(raw), isNotNull);
+      (raw['cues'] as List).last['text'] += 'x';
+      expect(StudyTranscript.read(raw), isNull);
+      for (final bad in [
+        1,
+        {},
+        {...track, 'video_sha256': 123},
+        {
+          ...track,
+          'cues': [null],
+        },
+        {
+          ...track,
+          'cues': [
+            {'start_ms': -1, 'end_ms': 2, 'text': 'a'},
+          ],
+        },
+      ]) {
+        expect(StudyTranscript.read(bad), isNull);
+      }
+    },
+  );
+
+  final recording = {...track, 'provider': '', 'media_ref': 'fixture'};
+  for (final (name, blocks, raw, playable) in [
+    ('blocks only', true, null, false),
+    ('transcript only', false, recording, true),
+    ('blocks and transcript', true, recording, true),
+    (
+      'blocks and a damaged transcript',
+      true,
+      {
+        ...recording,
+        'cues': [
+          {'start_ms': 'bad', 'end_ms': 4, 'text': 42},
+        ],
+      },
+      false,
+    ),
+  ]) {
+    testWidgets('a saved canvas opens a note with $name', (t) async {
+      final api = fixture.FixtureApi(
+        noteDocument(blocks: blocks, transcript: raw),
+      );
+      final state = await fixture.open(t, api);
+      final d = state.currentState!.document!;
+      expect(d.cards.single.transcript != null, playable);
+      expect(
+        find.text('Quoted excerpt'),
+        blocks ? findsOneWidget : findsNothing,
+      );
+      expect(find.text(sentence), playable ? findsOneWidget : findsNothing);
+      expect(
+        find.byKey(const ValueKey('replay/clip/258000')),
+        playable ? findsOneWidget : findsNothing,
+      );
+      expect(
+        (d.json()['objects'].single as Map).containsKey('transcript'),
+        playable,
+      );
+      expect(t.takeException(), isNull);
+      await fixture.close(t);
+    });
+  }
+
+  testWidgets(
+    'a long cue stops at media duration and closing never pauses the borrowed session',
+    (t) async {
+      final player = _Player()..length = const Duration(milliseconds: 259000);
+      await fixture.open(
+        t,
+        fixture.FixtureApi(noteDocument(blocks: true, transcript: recording)),
+        player: player,
+      );
+      await t.tap(find.byKey(const ValueKey('replay/clip/258000')));
+      await t.pumpAndSettle();
+      player.seekTo(258999);
+      await t.pump();
+      expect(player.pausedAfterCitation, isFalse);
+      player.seekTo(259000);
+      await t.pumpAndSettle();
+      expect(player.pausedAfterCitation, isTrue);
+      player.pausedAfterCitation = false;
+      await t.tap(find.byKey(const ValueKey('replay-cue')));
+      await t.pumpAndSettle();
+      expect(player.plays, 2);
+      await t.tapAt(const Offset(10, 10));
+      await t.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(player.pausedAfterCitation, isFalse);
+      player.seekTo(259000);
+      await t.pumpAndSettle();
+      expect(player.pausedAfterCitation, isFalse);
+      await fixture.close(t);
+    },
+  );
+
+  testWidgets(
+    'imported replay opens the daemon stream and closes its own session',
+    (t) async {
+      final lecture = _Player();
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await UiPrefs.load();
+      late _StreamPlayer stream;
+      final key = await fixture.open(
+        t,
+        _Api(),
+        player: lecture,
+        wrap: (app) => Provider<CanvasVideoPlayerBuilder>.value(
+          value: ({required api, required lectureId, required prefs}) =>
+              stream = _StreamPlayer(
+                api: api,
+                lectureId: lectureId,
+                prefs: prefs,
+              ),
+          child: MultiProvider(
+            providers: [
+              ChangeNotifierProvider.value(value: preferences),
+              ChangeNotifierProvider(create: (_) => AppState(DaemonService())),
+              ChangeNotifierProvider(
+                create: (c) => ScheduleStore(c.read<AppState>()),
+              ),
+            ],
+            child: app,
+          ),
+        ),
+      );
+      await submit(t);
+      await t.pumpAndSettle();
+      final id = key.currentState!.document!.cards.single.id;
+      await t.tap(find.byKey(ValueKey('replay/$id/258000')));
+      await t.pumpAndSettle();
+      final uri = Uri.parse(stream.sources.single.uri);
+      expect(uri.host, '127.0.0.1');
+      expect(uri.path, '/api/sources/links/stream');
+      expect(uri.queryParameters, {
+        'media_ref': 'video.1',
+        'provider': 'demo/source',
+        'token': 'fixture',
+      });
+      expect(stream.start, 258000);
+      expect(lecture.plays, 0);
+      await t.tapAt(const Offset(10, 10));
+      await t.pumpAndSettle();
+      expect(stream.closed, isTrue);
+      expect(lecture.pausedAfterCitation, isFalse);
+      await fixture.close(t);
+    },
+  );
+
   testWidgets(
     'a review shortcut triggers its visible action and yields to text entry',
     (t) async {
@@ -183,11 +397,8 @@ void main() {
     }
     expect(cue.selection('card', timeline.ref, 9, 99), isNull);
     expect(
-      () => StudyTranscript.read({
-        ...track,
-        'media_ref': 'https://media.example',
-      }),
-      throwsFormatException,
+      StudyTranscript.read({...track, 'media_ref': 'https://media.example'}),
+      isNull,
     );
   });
   testWidgets(

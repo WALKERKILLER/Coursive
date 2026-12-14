@@ -451,7 +451,7 @@ extension _StudyPlugins on StudyCanvasState {
     if (!mounted || d == null || !_enabledPlugins.contains(pluginId)) return;
     try {
       if (patch.patch['jump'] case final Map jump) {
-        if (jump['scope'] != null && jump['scope'] != _studyScope) {
+        if (jump['scope'] != _studyScope) {
           _toast(l10n.studyEvidenceMissing);
           return;
         }
