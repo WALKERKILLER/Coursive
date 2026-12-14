@@ -64,7 +64,7 @@ A page is a declarative document the app renders natively; the plugin ships no U
 - Node types are the DSL v1 whitelist of spec 0032 (`column`, `row`, `card`, `text`, `button`, `input`, `list`, `table`, `tabs`, `timeline`, …). Limits: depth 24, 2000 nodes, 20 000 characters per text, 256 KB per document.
 - `"${path}"` binds a value of the view state (and, in a slot, `context.*`); a binding with no value renders empty.
 - Every `button.action` must name a declared action; the installer refuses one that does not.
-- The [manifest schema](schemas/plugin-manifest.v3.schema.json) defines installable slot targets and modes. The course detail outlet and the canvas toolbar render contributions. A recognized target without an outlet remains dormant. The materials surface `pack.sources` is outside this manifest catalog. Selection and card action slots and card renderers require `library.read`.
+- The [manifest schema](schemas/plugin-manifest.v3.schema.json) defines installable slot targets and modes. The app renders course detail, canvas toolbar and learning contributions on their respective surfaces. A recognized target without an active outlet remains dormant. The materials surface `pack.sources` is outside this manifest catalog. Selection and card action slots and card renderers require `library.read`.
 - A button binds a context value as an argument with `{"ref": "context.canvas_revision"}`.
 
 Disabling or uninstalling the plugin removes its pages, navigation and slots, and an open page closes itself.

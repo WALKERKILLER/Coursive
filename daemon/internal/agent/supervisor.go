@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -35,13 +36,14 @@ type Supervisor struct {
 	// daemon's own calls to the host send it.
 	Token string
 
-	mu       sync.Mutex
-	status   Status
-	proxy    *httputil.ReverseProxy
-	starting chan struct{}
-	logTail  []string
-	wake     chan struct{} // Restart signals the run loop
-	stopRun  context.CancelFunc
+	mu           sync.Mutex
+	inkObservers *atomic.Bool // scoped to one host process
+	status       Status
+	proxy        *httputil.ReverseProxy
+	starting     chan struct{}
+	logTail      []string
+	wake         chan struct{} // Restart signals the run loop
+	stopRun      context.CancelFunc
 }
 
 func (s *Supervisor) wakeCh() chan struct{} {
@@ -200,12 +202,21 @@ func (s *Supervisor) once(ctx context.Context, node, script string) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
+	var observers atomic.Bool
+	s.mu.Lock()
+	s.inkObservers = &observers
+	s.mu.Unlock()
+	defer func() { s.mu.Lock(); s.inkObservers = nil; s.mu.Unlock() }()
 	go s.drain(stderr)
 	ready := make(chan int, 1)
 	go func() {
 		sc := bufio.NewScanner(stdout)
 		for sc.Scan() {
 			line := sc.Text()
+			if line == "AGENT_INK 1" || line == "AGENT_INK 0" {
+				observers.Store(line == "AGENT_INK 1")
+				continue
+			}
 			var port int
 			if _, err := fmt.Sscanf(line, "AGENT_READY %d", &port); err == nil {
 				ready <- port

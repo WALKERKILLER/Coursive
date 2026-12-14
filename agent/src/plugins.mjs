@@ -527,9 +527,10 @@ export class PluginHost {
 	 * @param {(conv: any, tool: object) => object} [o.guard] wraps a tool with the turn budget
 	 * @param {(method: string, path: string, body?: any) => Promise<any>} [o.hostDaemon] daemon client for host-only routes (index installs)
 	 * @param {Function} [o.fetch] for user catalogs
+	 * @param {Function} [o.inkInterest] report whether any active observer can receive ink
 	 * @param {number} [o.actionTimeoutMs] how long an action may run
 	 */
-	constructor({ dataDir, libraryRoot, bundledDir, daemon, hostDaemon = daemon, notify = () => {}, convOf = () => null, guard = (_c, t) => t, fetch = globalThis.fetch, actionTimeoutMs = ACTION_TIMEOUT_MS }) {
+	constructor({ dataDir, libraryRoot, bundledDir, daemon, hostDaemon = daemon, notify = () => {}, inkInterest = () => {}, convOf = () => null, guard = (_c, t) => t, fetch = globalThis.fetch, actionTimeoutMs = ACTION_TIMEOUT_MS }) {
 		this.root = join(dataDir, "plugins");
 		this.stateFile = join(dataDir, "plugins.json");
 		this.libraryRoot = libraryRoot;
@@ -537,6 +538,7 @@ export class PluginHost {
 		this.daemon = daemon;
 		this.hostDaemon = hostDaemon;
 		this.notify = notify;
+		this.inkInterest = inkInterest;
 		this.convOf = convOf;
 		this.guard = guard;
 		this.fetch = fetch;
@@ -931,6 +933,7 @@ export class PluginHost {
 				rec.actions.clear();
 			}
 		}
+		this.inkInterest(this.inkHandlers().length > 0);
 	}
 
 	/** Pi inline extensions for a new conversation, one per loaded plugin. */
@@ -1185,6 +1188,37 @@ export class PluginHost {
 		return bridgeResult(await invoke(handler, object(args), extra, timeoutMs));
 	}
 
+	inkHandlers() {
+		const handlers = [];
+		for (const [id, rec] of this.loaded) {
+			const m = rec.manifest;
+			if (m?.schema !== 3 || !this.state.plugins[id]?.enabled || !this.state.plugins[id].granted.includes("library.read") || rec.error || !m.permissions.includes("library.read") ||
+					m.permissions.some(p => ["network", "exec"].includes(p))) continue;
+			const action = m.contributes.actions.find(a => a.id === "on_card_ink" && !a.write && a.permission === "library.read");
+			if (!action) continue;
+			const handler = rec.actions.get(action.action);
+			if (handler) handlers.push(handler);
+		}
+		return handlers;
+	}
+
+	async emitCardInk(event) {
+		const {schema, traceId, scope, timeout_ms, cards} = event;
+		if (schema !== "canvas.card.ink@1" || typeof traceId !== "string" || !/^[a-f0-9]{64}$/.test(scope) ||
+				!Array.isArray(cards) || cards.length > 4000 || !Number.isInteger(timeout_ms) || timeout_ms < 1 || timeout_ms > 3000) {
+			throw bad("无效的笔迹事件", 400);
+		}
+		const rows = cards.map(({card_id, added, erased, last_active_ms}) => {
+			if (typeof card_id !== "string" || !/^[a-zA-Z0-9._:-]{1,100}$/.test(card_id) ||
+					![added, erased, last_active_ms].every(n => Number.isSafeInteger(n) && n >= 0)) throw bad("笔迹摘要无效", 400);
+			return {card_id, added, erased, last_active_ms};
+		});
+		const calls = this.inkHandlers().map(handler =>
+			invoke(handler, {schema, traceId, scope, timeout_ms, cards: structuredClone(rows)}, {}, timeout_ms));
+		await Promise.allSettled(calls);
+		return {observers: calls.length};
+	}
+
 	async parsePage(id, {page, png, version}) {
 		const m = this.enabled(id).manifest;
 		if (m.schema !== 3 || m.permissions.length !== 1 || m.permissions[0] !== "library.read" ||
@@ -1237,6 +1271,7 @@ export class PluginHost {
 
 	/** Runs every loaded plugin's cleanup (on reload and when the agent exits). */
 	async close() {
+		this.inkInterest(false);
 		for (const l of this.loaded.values()) await runEffects(l);
 		this.loaded = new Map();
 	}

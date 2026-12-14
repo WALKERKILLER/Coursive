@@ -168,6 +168,7 @@ const plugins = new PluginHost({
 	bundledDir: bundledPluginsDir,
 	daemon: api,
 	hostDaemon: hostApi,
+	inkInterest: active => process.stdout.write(`AGENT_INK ${active ? 1 : 0}\n`),
 	notify: (data) => api("POST", "/api/agent/event", { type: "plugin_event", data }).catch(() => {}),
 	convOf: (id) => live.get(id),
 	guard,
@@ -767,6 +768,7 @@ route("PUT", "/plugins/third-party", async (req) => {
 route("POST", "/plugins/catalogs", async (req) => ({ catalogs: await plugins.addCatalog((await body(req)).url) }));
 route("POST", "/plugins/catalogs/remove", async (req) => ({ catalogs: await plugins.removeCatalog((await body(req)).url) }));
 route("POST", "/plugins/([a-z][a-z0-9-]+)/actions/([a-z][a-z0-9_]*)", async (req, [id, name]) => plugins.runAction(id, name, (await body(req)).context ?? {}));
+route("POST", "/events/card-ink", async req => plugins.emitCardInk(await body(req)));
 // Only the scoped OCR adapter accepts a base64-encoded 8 MiB page.
 route("POST", "/plugins/([a-z][a-z0-9-]+)/document-parse", async (req, [id]) => plugins.parsePage(id, await readJson(req, 12 << 20)));
 // The daemon's action bridge (POST /api/plugin-actions) calls this after its own

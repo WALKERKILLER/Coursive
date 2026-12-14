@@ -509,6 +509,18 @@ extension _CanvasScene on StudyCanvasState {
         fit: StackFit.expand,
         children: [
           _paperInput(d, _paperLayers(d, dense)),
+          if (!_snapshotting)
+            Positioned(
+              top: _topBarsBottom + Space.md,
+              right: Space.lg,
+              width: _canvasSlotWidth,
+              child: IgnorePointer(
+                child: UiSlotOutlet(
+                  target: 'canvas.overlay',
+                  context_: {'canvas_revision': d.pluginRevision},
+                ),
+              ),
+            ),
           if (widget.standalone)
             ValueListenableBuilder(
               valueListenable: _transform.controls,
