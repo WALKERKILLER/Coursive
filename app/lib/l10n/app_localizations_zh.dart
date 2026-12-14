@@ -10,6 +10,9 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get accessSwitchBilling => '切换后将停止使用账号订阅，后续请求按 API Key 计费。';
+
+  @override
   String get spaceImportFailed => '无法导入资料，请检查文件是否可读和存储空间是否充足。';
 
   @override
@@ -17,6 +20,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get spaceDamaged => '空间归属记录损坏。请从备份恢复资料库中的 spaces/ownership.json，然后重试。';
+
+  @override
+  String get accessConnected => '已连接';
+
+  @override
+  String get accessOffline => '未连接，请先选择连接方式。';
+
+  @override
+  String get accessSaved => '切换到已保存的 API Key';
+
+  @override
+  String get accessDisconnect => '退出账号';
+
+  @override
+  String get accessBilling => '额度未知。使用密钥时，服务商可能按用量单独计费。';
+
+  @override
+  String get accessQuota => '订阅额度未知。账号失效或限流时请重连，不会自动使用付费密钥。';
+
+  @override
+  String get accessKey => '使用 API Key';
+
+  @override
+  String get accessAccount => '账号订阅登录';
 
   @override
   String get spaceCourses => '课程';
@@ -2791,7 +2818,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelPrefsRetry => '模型设置保存失败，请重试。';
 
   @override
-  String get modelsImportPi => '导入 Pi CLI 配置';
+  String get modelsImportPi => '导入本机模型配置';
 
   @override
   String get modelsCatalogUpdated => '已更新 models.dev 目录';
@@ -2806,7 +2833,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelsAssistantNotStarted => '助手还没启动';
 
   @override
-  String get modelsAssistantNotStartedBody => '启动后才能读取 Pi SDK 的模型注册表';
+  String get modelsAssistantNotStartedBody => '请先启动小 C，再查看模型列表。';
 
   @override
   String modelsConfigError(Object value) {
@@ -3071,7 +3098,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get providerBuiltIn => 'Pi SDK 内置服务商';
+  String get providerBuiltIn => '内置服务商';
 
   @override
   String get commonConnect => '连接';
@@ -3127,7 +3154,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providerSaveAndTest => '保存并测试';
 
   @override
-  String get providerBuiltInHint => 'Pi SDK 已内置这家的模型目录，填好密钥即可使用。点模型可设为助手默认。';
+  String get providerBuiltInHint => '连接后，点选一个可用模型作为小 C 的默认模型。';
 
   @override
   String providerMoreModels(Object value) {
@@ -3219,7 +3246,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addProviderCompatible => '兼容接口';
 
   @override
-  String get addProviderBuiltInKeyOnly => 'Pi SDK 内置，只需密钥';
+  String get addProviderBuiltInKeyOnly => '内置服务商';
 
   @override
   String asrChannelSlots(Object value, Object value2) {

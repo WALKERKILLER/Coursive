@@ -98,6 +98,12 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @accessSwitchBilling.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换后将停止使用账号订阅，后续请求按 API Key 计费。'**
+  String get accessSwitchBilling;
+
   /// No description provided for @spaceImportFailed.
   ///
   /// In zh, this message translates to:
@@ -115,6 +121,54 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'空间归属记录损坏。请从备份恢复资料库中的 spaces/ownership.json，然后重试。'**
   String get spaceDamaged;
+
+  /// No description provided for @accessConnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已连接'**
+  String get accessConnected;
+
+  /// No description provided for @accessOffline.
+  ///
+  /// In zh, this message translates to:
+  /// **'未连接，请先选择连接方式。'**
+  String get accessOffline;
+
+  /// No description provided for @accessSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换到已保存的 API Key'**
+  String get accessSaved;
+
+  /// No description provided for @accessDisconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出账号'**
+  String get accessDisconnect;
+
+  /// No description provided for @accessBilling.
+  ///
+  /// In zh, this message translates to:
+  /// **'额度未知。使用密钥时，服务商可能按用量单独计费。'**
+  String get accessBilling;
+
+  /// No description provided for @accessQuota.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅额度未知。账号失效或限流时请重连，不会自动使用付费密钥。'**
+  String get accessQuota;
+
+  /// No description provided for @accessKey.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用 API Key'**
+  String get accessKey;
+
+  /// No description provided for @accessAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'账号订阅登录'**
+  String get accessAccount;
 
   /// No description provided for @spaceCourses.
   ///
@@ -5021,7 +5075,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelsImportPi.
   ///
   /// In zh, this message translates to:
-  /// **'导入 Pi CLI 配置'**
+  /// **'导入本机模型配置'**
   String get modelsImportPi;
 
   /// No description provided for @modelsCatalogUpdated.
@@ -5051,7 +5105,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelsAssistantNotStartedBody.
   ///
   /// In zh, this message translates to:
-  /// **'启动后才能读取 Pi SDK 的模型注册表'**
+  /// **'请先启动小 C，再查看模型列表。'**
   String get modelsAssistantNotStartedBody;
 
   /// No description provided for @modelsConfigError.
@@ -5543,7 +5597,7 @@ abstract class AppLocalizations {
   /// No description provided for @providerBuiltIn.
   ///
   /// In zh, this message translates to:
-  /// **'Pi SDK 内置服务商'**
+  /// **'内置服务商'**
   String get providerBuiltIn;
 
   /// No description provided for @commonConnect.
@@ -5639,7 +5693,7 @@ abstract class AppLocalizations {
   /// No description provided for @providerBuiltInHint.
   ///
   /// In zh, this message translates to:
-  /// **'Pi SDK 已内置这家的模型目录，填好密钥即可使用。点模型可设为助手默认。'**
+  /// **'连接后，点选一个可用模型作为小 C 的默认模型。'**
   String get providerBuiltInHint;
 
   /// No description provided for @providerMoreModels.
@@ -5789,7 +5843,7 @@ abstract class AppLocalizations {
   /// No description provided for @addProviderBuiltInKeyOnly.
   ///
   /// In zh, this message translates to:
-  /// **'Pi SDK 内置，只需密钥'**
+  /// **'内置服务商'**
   String get addProviderBuiltInKeyOnly;
 
   /// No description provided for @asrChannelSlots.

@@ -10,6 +10,10 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get accessSwitchBilling =>
+      'Switching stops subscription use. Future requests will be billed to the API key.';
+
+  @override
   String get spaceImportFailed =>
       'Could not import materials. Check file access and available storage.';
 
@@ -20,6 +24,32 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get spaceDamaged =>
       'The space ownership record is damaged. Restore spaces/ownership.json from a library backup and retry.';
+
+  @override
+  String get accessConnected => 'Connected';
+
+  @override
+  String get accessOffline => 'Disconnected. Choose how to connect.';
+
+  @override
+  String get accessSaved => 'Switch to the saved API key';
+
+  @override
+  String get accessDisconnect => 'Sign out';
+
+  @override
+  String get accessBilling =>
+      'Quota unknown. Your provider may charge separately for API usage.';
+
+  @override
+  String get accessQuota =>
+      'Subscription quota unknown. Reconnect if access expires or is rate limited. Paid keys are never used automatically.';
+
+  @override
+  String get accessKey => 'Use API key';
+
+  @override
+  String get accessAccount => 'Sign in with a subscription';
 
   @override
   String get spaceCourses => 'Courses';
@@ -2806,7 +2836,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelPrefsRetry => '模型设置保存失败，请重试。';
 
   @override
-  String get modelsImportPi => '导入 Pi CLI 配置';
+  String get modelsImportPi => 'Import local model settings';
 
   @override
   String get modelsCatalogUpdated => '已更新 models.dev 目录';
@@ -2821,7 +2851,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelsAssistantNotStarted => '助手还没启动';
 
   @override
-  String get modelsAssistantNotStartedBody => '启动后才能读取 Pi SDK 的模型注册表';
+  String get modelsAssistantNotStartedBody =>
+      'Start C to see available models.';
 
   @override
   String modelsConfigError(Object value) {
@@ -3086,7 +3117,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get providerBuiltIn => 'Pi SDK 内置服务商';
+  String get providerBuiltIn => 'Built-in provider';
 
   @override
   String get commonConnect => '连接';
@@ -3142,7 +3173,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providerSaveAndTest => '保存并测试';
 
   @override
-  String get providerBuiltInHint => 'Pi SDK 已内置这家的模型目录，填好密钥即可使用。点模型可设为助手默认。';
+  String get providerBuiltInHint =>
+      'Connect and choose an available model as the default for C.';
 
   @override
   String providerMoreModels(Object value) {
@@ -3234,7 +3266,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addProviderCompatible => '兼容接口';
 
   @override
-  String get addProviderBuiltInKeyOnly => 'Pi SDK 内置，只需密钥';
+  String get addProviderBuiltInKeyOnly => 'Built-in provider';
 
   @override
   String asrChannelSlots(Object value, Object value2) {

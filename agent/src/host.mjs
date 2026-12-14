@@ -483,6 +483,13 @@ route("GET", "/health", async () => ({ ok: true, sdk: "@earendil-works/pi-coding
 const openaiLogin = chatGPTLogin(pipeline, DATA_DIR);
 route("POST", "/openai-login", () => openaiLogin.start());
 route("GET", "/openai-login", () => openaiLogin.status());
+route("PUT", "/openai-login", async req => {
+	const method = (await body(req))?.method;
+	if (!["oauth", "api_key", "signed_out"].includes(method)) throw httpError(400, "认证方式无效");
+	if (openaiLogin.status().status === "waiting") throw Object.assign(new Error("登录仍在进行"),{status:409});
+	await pipeline.chooseOpenAI(method);
+	return {ok:true};
+});
 route("GET", "/models", async () => pipeline.describe());
 // The daemon's action bridge records the approval mode on each plugin write proposal.
 route("GET", "/prefs", async () => pipeline.prefs);

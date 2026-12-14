@@ -5,19 +5,27 @@
 //   keys.json       API keys for built-in providers, applied with setRuntimeApiKey (0600)
 //   assistant.json  portable thinking, approval and prompt preferences
 //   model-choice.json  installation-local provider, model and vision preferences
+import { bindAccess } from "./provider-access.mjs";
 import { editProviderFiles, providerEntries } from "./provider-files.mjs";
 import { createSerialQueue } from "./serial-queue.mjs";
 import { readStoredJSON } from "./stored-json.mjs";
 import { mkdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { ModelRuntime } from "@earendil-works/pi-coding-agent";
+import { InMemoryCredentialStore } from "@earendil-works/pi-ai";
+import { ModelRuntime, readStoredCredential } from "@earendil-works/pi-coding-agent";
 import { Catalog, familyVision } from "./catalog.mjs";
 import { AGY_PROVIDER_ID, registerAntigravityCliProvider } from "./antigravity-cli.mjs";
 import { entryFrom } from "./usage.mjs";
 
 export const DATA_DIR = process.env.AGENT_DATA_DIR ?? join(homedir(), ".local/share/coursive/agent");
 const MODELS = join(DATA_DIR, "models.json");
+const AUTH = join(DATA_DIR, "auth.json");
+const methods = new Set(["api_key", "oauth", "signed_out"]);
+const hasAccount = (credential) => credential?.type === "oauth" &&
+	typeof credential.access === "string" && !!credential.access &&
+	typeof credential.refresh === "string" && !!credential.refresh && Number.isFinite(credential.expires);
+const ACCESS = join(DATA_DIR, "provider-access.json");
 const KEYS = join(DATA_DIR, "keys.json");
 const PREFS = join(DATA_DIR, "assistant.json");
 const DEVICE_CHOICE = join(DATA_DIR, "model-choice.json");
@@ -86,6 +94,7 @@ export class ModelPipeline {
 	#customModels = new Map();
 	#queuePrefs = createSerialQueue();
 	#prefsError = null;
+	#accessError = null;
 	listeners = new Set();
 	catalog = new Catalog(DATA_DIR);
 
@@ -113,14 +122,29 @@ export class ModelPipeline {
 
 	async rebuild() {
 		const runtime = await ModelRuntime.create({
-			authPath: join(DATA_DIR, "auth.json"),
+			authPath: AUTH,
 			modelsPath: MODELS,
 			modelsStorePath: join(DATA_DIR, "models-store.json"),
 			allowModelNetwork: true,
 			refreshOnCreate: false,
 		});
 		const keys = await readJSON(KEYS, {});
+		// refreshOnCreate is false. The new runtime has no auth snapshot yet.
+		const previous = readStoredCredential("openai", AUTH);
+		let method;
+		this.#accessError = null;
+		try {
+			const access = await readStoredJSON(ACCESS, {});
+			if (Object.hasOwn(access, "openai") && !methods.has(access.openai)) throw new Error("invalid method");
+			method = access.openai ?? (previous?.type === "oauth" ? "oauth" : "api_key");
+		} catch {
+			// Never guess a paid billing method when the saved choice is unreadable.
+			method = "signed_out";
+			this.#accessError = "无法读取 provider-access.json，已暂停 OpenAI 连接。请修复本机的认证方式文件后重试。";
+			console.warn(this.#accessError);
+		}
 		for (const [provider, key] of Object.entries(keys)) {
+			if (provider === "openai" && method !== "api_key") continue;
 			if (key) await runtime.setRuntimeApiKey(provider, key).catch(() => {});
 		}
 		void registerAntigravityCliProvider(runtime, {
@@ -132,6 +156,9 @@ export class ModelPipeline {
 		const custom = (await readJSON(MODELS, {})).providers ?? {};
 		this.#customModels = new Map(Object.entries(custom).flatMap(([id, p]) =>
 			(p.models ?? []).map(m => [id + "/" + m.id, m])));
+		if (method === "oauth") await runtime.refresh({ allowNetwork: false, providers: ["openai"] });
+		bindAccess(runtime, method);
+		this.openaiMethod = method;
 		this.runtime = runtime;
 		for (const fn of this.listeners) fn();
 	}
@@ -189,7 +216,9 @@ export class ModelPipeline {
 				api: c?.api ?? models[0]?.api ?? "",
 				custom: !!c,
 				catalog_id: links[p.id]?.catalogId ?? "",
-				configured: !!status?.configured,
+				configured: !!status?.configured && (p.id !== "openai" || this.openaiMethod !== "signed_out" &&
+					(this.openaiMethod === "oauth") === rt.isUsingOAuth("openai")),
+				access_method: p.id === "openai" ? this.openaiMethod : status?.source ?? "",
 				auth_source: status?.source ?? "",
 				key_hint: keyHint(keys[p.id] ?? (typeof c?.apiKey === "string" && !c.apiKey.startsWith("$") ? c.apiKey : "")),
 				models,
@@ -205,7 +234,7 @@ export class ModelPipeline {
 			prefs: this.prefs,
 			catalog_updated: this.catalog.fetchedAt || null,
 			pi_cli_available: !!(await readJSON(join(this.#piDir, "models.json"), null)),
-			error: this.#prefsError ?? rt.getError() ?? null,
+			error: this.#prefsError ?? this.#accessError ?? rt.getError() ?? null,
 		};
 	}
 
@@ -260,8 +289,43 @@ export class ModelPipeline {
 		});
 	}
 
+	// A login attempt must not replace live credentials or consult the old
+	// billing filter while checking the new account's catalog.
+	loginRuntime() {
+		return ModelRuntime.create({
+			credentials: new InMemoryCredentialStore(), modelsPath: null,
+			allowModelNetwork: false, refreshOnCreate: false,
+		});
+	}
+
+	async chooseOpenAI(method, account) {
+		if (!methods.has(method)) throw Object.assign(new Error("认证方式无效"), {status: 400});
+		if (method === "signed_out") return this.#disconnect(false);
+		const files = {access: ACCESS, keys: KEYS};
+		if (method === "oauth") files.auth = AUTH;
+		await this.#updateProviders(files, ({access, keys, auth}) => {
+			if (method === "api_key" && !keys.openai) throw Object.assign(new Error("请先填写 API Key"), {status: 400});
+			if (method === "oauth") {
+				if (!hasAccount(account ?? auth.openai)) throw Object.assign(new Error("请先登录 ChatGPT 账号"), {status: 401});
+				if (account) auth.openai = account;
+			}
+			access.openai = method;
+		});
+	}
+
+	#disconnect(forgetKey) {
+		return this.#updateProviders({access: ACCESS, keys: KEYS}, ({access, keys}) => {
+			access.openai = "signed_out";
+			if (forgetKey) delete keys.openai;
+		}, () => this.runtime.logout("openai"));
+	}
+
 	async setKey(provider, apiKey) {
-		await this.#updateProviders({ keys: KEYS }, ({ keys }) => {
+		if (provider === "openai" && !apiKey) return this.#disconnect(true);
+		const paths = {keys: KEYS};
+		if (provider === "openai") paths.access = ACCESS;
+		await this.#updateProviders(paths, ({ keys, access }) => {
+			if (provider === "openai") access.openai = "api_key";
 			if (apiKey) keys[provider] = apiKey;
 			else delete keys[provider];
 		});

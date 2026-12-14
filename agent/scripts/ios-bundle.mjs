@@ -18,6 +18,7 @@ const sdk = {
 	SessionManager: "core/session-manager.js",
 	SettingsManager: "core/settings-manager.js",
 	ModelRuntime: "core/model-runtime.js",
+	readStoredCredential: "core/auth-storage.js",
 };
 const shims = {
 	fs: "fs",
