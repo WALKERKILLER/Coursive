@@ -45,8 +45,8 @@ import (
 var Version = "0.1.0"
 
 type Server struct {
-	// Returns currently enabled and granted local OCR bindings and user preference.
-	DocumentParsers func(context.Context) ([]pluginfabric.LocalDocumentParser, string)
+	// Returns currently enabled and granted local OCR bindings.
+	DocumentParsers func(context.Context) []pluginfabric.LocalDocumentParser
 	Token           string
 	// HostKey is private to the supervised assistant process; see hostOnly.
 	HostKey        string

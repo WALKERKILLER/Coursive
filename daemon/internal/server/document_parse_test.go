@@ -18,6 +18,7 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/agent"
 	"github.com/walkerkiller/coursive/daemon/internal/events"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
+	"github.com/walkerkiller/coursive/daemon/internal/mineru"
 	"github.com/walkerkiller/coursive/daemon/internal/pdftest"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -101,7 +102,7 @@ func TestParseNotebookPagesAndReviewFallback(t *testing.T) {
 	cloud.mode.Store("flash")
 	s.bridge.parser = cloud
 	var count atomic.Int32
-	s.DocumentParsers = func(context.Context) ([]pluginfabric.LocalDocumentParser, string) {
+	s.DocumentParsers = func(context.Context) []pluginfabric.LocalDocumentParser {
 		p := pluginfabric.MinerUProvider(pluginfabric.Availability{State: pluginfabric.StateReady})
 		p.ID, p.Service.Owner, p.Service.Boundary, p.Service.Permissions = "local/ocr", "local", pluginfabric.BoundaryLocal, []string{"library.read"}
 		return []pluginfabric.LocalDocumentParser{{Provider: p, Parse: func(_ context.Context, page int, data []byte) (string, error) {
@@ -113,7 +114,7 @@ func TestParseNotebookPagesAndReviewFallback(t *testing.T) {
 				return "", errors.New("local model unavailable")
 			}
 			return "first page", nil
-		}}}, ""
+		}}}
 	}
 	handler := s.Handler()
 	base := "/api/canvases/nb%3A" + book.ID
@@ -176,4 +177,96 @@ func TestParseNotebookPagesAndReviewFallback(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("task timed out")
+}
+
+func TestDocumentRangeBeforeUpload(t *testing.T) {
+	for _, mode := range []string{"precise", "flash"} {
+		limit := mineru.MaxPages
+		if mode == "flash" {
+			limit = mineru.FlashMaxPages
+		}
+		for _, tc := range []struct {
+			first, last int
+			want        error
+		}{
+			{501, 500 + limit, nil}, {501, 501 + limit, library.ErrStudyLimit}, {0, 1, library.ErrStudyInvalid}, {4, 3, library.ErrStudyInvalid}, {5001, 5001, library.ErrStudyInvalid},
+		} {
+			a := library.PDFOrigin{ObjectID: "pdf", Source: "book/source.pdf", First: tc.first, Last: tc.last}
+			if err := a.CheckParseRange(mode); !errors.Is(err, tc.want) {
+				t.Fatalf("%s %v: %v", mode, a, err)
+			}
+			if tc.want == nil {
+				continue
+			}
+			cloud := &recordingCloud{}
+			cloud.mode.Store(mode)
+			s := &Server{}
+			s.bridge.parser = cloud
+			data, _ := json.Marshal(a)
+			if _, err := s.startDocumentParse(httptest.NewRecorder(), httptest.NewRequest("POST", "/", bytes.NewReader(data))); err == nil {
+				t.Fatal("invalid range started a job")
+			}
+			job := &studyMediaTask{}
+			if _, err := s.parseDocument(t.Context(), job, a); !errors.Is(err, tc.want) || job.review != nil || cloud.bytes.Load() != 0 {
+				t.Fatal("invalid range reached upload", err)
+			}
+		}
+	}
+}
+
+type cleanupParser struct {
+	recordingCloud
+	dir     string
+	outcome string
+	cancel  context.CancelFunc
+}
+
+func (p *cleanupParser) Parse(ctx context.Context, file, out string, progress mineru.Progress) (int, string, error) {
+	p.dir = filepath.Dir(file)
+	switch p.outcome {
+	case "failure":
+		return 0, "", errors.New("provider failed")
+	case "cancel":
+		p.cancel()
+	}
+	return p.recordingCloud.Parse(ctx, file, out, progress)
+}
+
+func TestCloudSnapshotCleanup(t *testing.T) {
+	for _, outcome := range []string{"success", "failure", "cancel"} {
+		t.Run(outcome, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			p := &cleanupParser{outcome: outcome, cancel: cancel}
+			p.mode.Store("flash")
+			job := &studyMediaTask{}
+			if outcome == "success" {
+				go func() {
+					for ctx.Err() == nil {
+						studyMediaTasks.Lock()
+						permit := job.permit
+						studyMediaTasks.Unlock()
+						if permit != nil {
+							close(permit)
+							return
+						}
+						time.Sleep(time.Millisecond)
+					}
+				}()
+			}
+			md, err := parseCloudPage(ctx, job, p, p.Status(), 1, []byte("page"), func(string, float64) {})
+			if (err == nil) != (outcome == "success") || (err == nil && md != "verified preparation") {
+				t.Fatal(md, err)
+			}
+			if outcome == "cancel" && !errors.Is(ctx.Err(), context.Canceled) {
+				t.Fatal("did not cancel")
+			}
+			if p.dir == "" {
+				t.Fatal("no snapshot")
+			}
+			if _, err := os.Stat(p.dir); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("snapshot leaked", err)
+			}
+		})
+	}
 }

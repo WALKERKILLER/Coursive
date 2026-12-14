@@ -35,7 +35,17 @@ type parsedPage struct {
 
 func (s *Server) startDocumentParse(w http.ResponseWriter, r *http.Request) (any, error) {
 	var origin library.PDFOrigin
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&origin); err != nil || origin.ObjectID == "" || origin.First < 1 || origin.Last < origin.First || origin.Last > 5000 {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&origin); err != nil {
+		return nil, badRequest("请选择有效的页码范围")
+	}
+	mode := ""
+	if parser := s.deskParser(); parser != nil {
+		mode = parser.Status().Mode
+	}
+	if err := origin.CheckParseRange(mode); err != nil {
+		if errors.Is(err, library.ErrStudyLimit) {
+			return nil, badRequest("超过单次解析页数上限，请缩小范围")
+		}
 		return nil, badRequest("请选择有效的页码范围")
 	}
 	studyMediaTasks.Lock()
@@ -116,7 +126,7 @@ func (s *Server) parseDocument(ctx context.Context, j *studyMediaTask, a library
 	if parser != nil {
 		status = parser.Status()
 		cloud.State = pluginfabric.StateReady
-		if status.Mode == "precise" && status.DailyPages > 0 && status.TodayPages+a.Last-a.First+1 > status.DailyPages {
+		if status.Mode == "precise" && status.DailyPages > 0 && status.TodayPages+(a.Last-a.First+1) > status.DailyPages {
 			cloud.State = pluginfabric.StateDisabled
 			cloud.Reason = "超出今日解析页数"
 		}
@@ -125,7 +135,7 @@ func (s *Server) parseDocument(ctx context.Context, j *studyMediaTask, a library
 	total := 0
 	approved := false
 	failed := map[string]bool{}
-	err := s.Lib.WithPDFPages(ctx, j.lecture, a, func(page int, data []byte) error {
+	err := s.Lib.WithPDFPages(ctx, j.lecture, a, status.Mode, func(page int, data []byte) error {
 		progress := func(stage string, _ float64) {
 			studyMediaTasks.Lock()
 			j.message = fmt.Sprintf("%d / %d · %s", page-a.First+1, a.Last-a.First+1, stage)
@@ -137,9 +147,8 @@ func (s *Server) parseDocument(ctx context.Context, j *studyMediaTask, a library
 				return ctx.Err()
 			}
 			var locals []pluginfabric.LocalDocumentParser
-			var preference string
 			if s.DocumentParsers != nil {
-				locals, preference = s.DocumentParsers(ctx)
+				locals = s.DocumentParsers(ctx)
 			}
 			eligible := make([]pluginfabric.LocalDocumentParser, 0, len(locals))
 			for _, l := range locals {
@@ -147,7 +156,7 @@ func (s *Server) parseDocument(ctx context.Context, j *studyMediaTask, a library
 					eligible = append(eligible, l)
 				}
 			}
-			res, local, e := pluginfabric.ResolveDocumentParser(eligible, cloud, preference)
+			res, local, e := pluginfabric.New().ResolveDocumentParser(eligible, cloud)
 			if e != nil {
 				return e
 			}

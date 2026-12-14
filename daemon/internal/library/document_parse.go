@@ -7,6 +7,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/mineru"
 )
 
 // PDFOrigin describes a range on the original, independent of the editable
@@ -24,11 +26,31 @@ func (a PDFOrigin) valid() bool {
 		a.First > 0 && a.Last >= a.First && a.Last <= 5000
 }
 
-// Render from the checked original handle. The PDF cache, working copy,
-// neighboring pages and handwritten overlays never become upload candidates.
-func (l *Library) WithPDFPages(ctx context.Context, id string, a PDFOrigin, consume func(int, []byte) error) error {
+// CheckParseRange bounds a conversion job, independent of the page index
+// stored on a saved card. A local-only job uses the standard limit.
+func (a PDFOrigin) CheckParseRange(mode string) error {
 	if !a.valid() {
 		return ErrStudyInvalid
+	}
+	limit := mineru.MaxPages
+	switch mode {
+	case "flash":
+		limit = mineru.FlashMaxPages
+	case "precise", "":
+	default:
+		return ErrStudyInvalid
+	}
+	if a.Last-a.First+1 > limit {
+		return ErrStudyLimit
+	}
+	return nil
+}
+
+// Render from the checked original handle. The PDF cache, working copy,
+// neighboring pages and handwritten overlays never become upload candidates.
+func (l *Library) WithPDFPages(ctx context.Context, id string, a PDFOrigin, mode string, consume func(int, []byte) error) error {
+	if err := a.CheckParseRange(mode); err != nil {
+		return err
 	}
 	doc, e := l.StudyCanvas(ctx, id)
 	if e != nil {
