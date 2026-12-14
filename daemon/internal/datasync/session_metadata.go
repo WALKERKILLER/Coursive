@@ -122,3 +122,21 @@ func (s *Service) removeSessionLog(id, name string) error {
 	}
 	return os.Remove(path)
 }
+
+// SessionOwners also indexes legacy global conversations without metadata.
+func (s *Service) SessionOwners(ctx context.Context) (map[string]map[string]any, error) {
+	meta, _, err := s.readSessionIndex()
+	if err != nil {
+		return nil, err
+	}
+	logs, _, err := s.folderSessionHeaders(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range logs {
+		if meta[id] == nil {
+			meta[id] = map[string]any{"kind": "chat"}
+		}
+	}
+	return meta, nil
+}

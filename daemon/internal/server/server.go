@@ -153,6 +153,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/sources/links/stream", s.linkStream)
 	s.lmsRoutes(h)
 
+	h("GET /api/spaces", s.spaces)
+	h("POST /api/spaces/{id}", s.spaces)
 	h("GET /api/courses", s.courses)
 	h("POST /api/local-courses", s.createLocalCourse)
 	h("POST /api/courses/{id}/local-videos", s.importLocalVideo)

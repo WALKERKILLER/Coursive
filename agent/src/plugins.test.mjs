@@ -244,11 +244,25 @@ test("course context stays scoped and rechecks the library grant", async (t) => 
 		extension.factory({ registerTool: (def) => { execute = def.execute; } });
 		return () => execute("1", {}, undefined, undefined, {});
 	};
+	const scoped = host.courseApi(host.loaded.get("course-tutor"), "math");
+	host.daemon = async (_, path) => {
+		if (path === "/api/courses") return [{id: "math"}, {id: "foreign"}];
+		if (path === "/api/courses/math/lectures") return {lectures: [{id: "allowed"}]};
+		return path;
+	};
+	assert.deepEqual(await scoped.daemon.get("/api/courses"), [{id: "math"}]);
+	assert.equal(await scoped.daemon.get("/api/lectures/allowed"), "/api/lectures/allowed");
+	await assert.rejects(scoped.daemon.get("/api/lectures/foreign"), /超出课程范围/);
+	assert.equal(scoped.courseId, "math");
+	assert.equal(scoped.spaceId, "course:math");
+	await assert.rejects(scoped.daemon.get("/api/courses/other/lectures"), /超出课程范围/);
+	await assert.rejects(scoped.daemon.get("/api/search"), /超出课程范围/);
 	const readCourse = tool({ kind: "course", course_id: "math" });
 	assert.deepEqual(await readCourse(), { course: "math", writer: "undefined" });
 	assert.deepEqual(await tool({ kind: "bot", course_id: "math" })(),
 		{ course: undefined, writer: "undefined" });
 	host.state.plugins["course-tutor"].granted = ["workspace"];
+	assert.equal(scoped.spaceId, undefined);
 	assert.deepEqual(await readCourse(), { course: undefined, writer: "undefined" });
 });
 

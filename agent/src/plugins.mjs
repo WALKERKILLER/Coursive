@@ -1079,21 +1079,42 @@ export class PluginHost {
 		for (const [id, rec] of this.loaded) {
 			if (rec.error || typeof rec.mod?.default !== "function") continue;
 			const scopedApi = conversation?.kind === "course" && conversation.course_id
-				? Object.freeze({
-					...rec.coursive,
-					get currentCourseId() {
-						const state = host.state.plugins[id];
-						if (state?.enabled &&
-							rec.manifest.permissions.includes("library.read") &&
-							state.granted.includes("library.read")) {
-							return conversation.course_id;
-						}
-					},
-				})
+				? this.courseApi(rec, conversation.course_id)
 				: rec.coursive;
 			out.push({ name: id, factory: (pi) => rec.mod.default(this.wrapPi(pi, rec, false), scopedApi) });
 		}
 		return out;
+	}
+
+	// A course extension gets the original grant intersected with its course.
+	// Resolve lecture membership from the host, never from plugin arguments.
+	courseApi(rec, course) {
+		const installation = this.state.plugins[rec.manifest.id];
+		const allowed = () => this.loaded.get(rec.manifest.id) === rec && !rec.error &&
+			this.state.plugins[rec.manifest.id] === installation && installation?.enabled &&
+			rec.manifest.permissions.includes("library.read") && installation.granted.includes("library.read");
+		const lectures = `/api/courses/${encodeURIComponent(course)}/lectures`;
+		const scoped = (method) => async (path, body) => {
+			if (!allowed() || !daemonRoute(method, path)) throw bad("课程权限不足", 403);
+			const route = path.split("?")[0];
+			const daemon = rec.coursive.daemon;
+			if (route === "/api/courses") {
+				const rows = await daemon.get(route);
+				return rows.filter(row => row.id === course);
+			}
+			if (route === lectures) return daemon.get(route);
+			const match = /^\/api\/lectures\/([^/]+)/.exec(route);
+			if (!match || !(await daemon.get(lectures)).lectures.some(row => row.id === decodeURIComponent(match[1])) ||
+				!allowed()) throw bad("超出课程范围", 403);
+			return daemon[method.toLowerCase()](path, body);
+		};
+		return Object.freeze({
+			...rec.coursive,
+			get currentCourseId() { if (allowed()) return course; },
+			get courseId() { if (allowed()) return course; },
+			get spaceId() { if (allowed()) return `course:${course}`; },
+			daemon: Object.freeze(Object.fromEntries(Object.keys(DAEMON_ROUTES).map(method => [method.toLowerCase(), scoped(method)]))),
+		});
 	}
 
 	wrapPi(pi, rec, record) {
