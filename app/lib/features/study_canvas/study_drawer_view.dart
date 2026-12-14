@@ -1206,6 +1206,7 @@ extension _DrawerView on _CanvasDrawerState {
             ],
           ),
         ),
+      if(!pending && turns.contains(turn))versionControls(turn),
       if (!pending && (answer.isNotEmpty || state == 'error' || state == 'cancelled'))
         Row(
           children: [

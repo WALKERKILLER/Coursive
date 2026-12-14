@@ -7,6 +7,8 @@ import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api.dart';
+import '../../core/chat_core.dart';
+import '../../core/space.dart' as domain;
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/plugins.dart';
@@ -113,6 +115,24 @@ class _AssistantPanelState extends State<AssistantPanel> {
   final _input = TextEditingController();
   final _focus = FocusNode();
   bool _history = false;
+  String? _thread;
+  bool _restoring=false;
+  void _bindDraft(AssistantController a){
+    final key=a.thread;
+    if(_thread==key)return;
+    _thread=key;
+    WidgetsBinding.instance.addPostFrameCallback((_)async{
+      if(!mounted||_thread!=key)return;
+      _restoring=true;
+      _input.clear();
+      _restoring=false;
+      final text=await a.core.draft(key);
+      if(!mounted||_thread!=key||_input.text.isNotEmpty)return;
+      _restoring=true;
+      _input.text=text;
+      _restoring=false;
+    });
+  }
   bool _atBottom = true;
   StreamSubscription? _ops;
 
@@ -120,6 +140,9 @@ class _AssistantPanelState extends State<AssistantPanel> {
   void initState() {
     super.initState();
     final assistant = context.read<AssistantController>();
+    _input.addListener((){
+      if(!_restoring && _thread!=null) unawaited(assistant.core.saveDraft(_thread!,_input.text));
+    });
     _focus.addListener(() => assistant.setComposerFocused(_focus.hasFocus));
     // A full-screen panel steps aside when the bot opens a tab behind it.
     if (widget.placement == AssistantPlacement.fullscreen) {
@@ -148,10 +171,41 @@ class _AssistantPanelState extends State<AssistantPanel> {
     super.dispose();
   }
 
+  Future<void> _reference(AssistantController a)async{
+    final key=a.thread;
+    try{
+      final api=a.app.api;
+      final spaces=await api.spaces();
+      final canvases=(await api.listCanvases() as List).whereType<Map>();
+      if(!mounted||key!=a.thread)return;
+      final choice=await showModalBottomSheet<MapEntry<String,String>>(context:context,builder:(c){
+        Widget ref(String id,String title)=>ListTile(title:Text(title),onTap:()=>Navigator.pop(c,MapEntry(id,title)));
+        return SafeArea(child:ListView(children:[
+          for(final space in spaces.where((s)=>s.state=='active'))ExpansionTile(
+            title:Text(space.id==domain.Space.personal?l10n.spacePersonal:space.title),
+            children:[
+              for(final m in space.timelines)ref(m['id'],m['title']),
+              for(final row in canvases.where((m)=>space.canvases.contains(m['id'])))ref(row['id'],row['title']),
+              for(final root in space.roots)FutureBuilder<Map>(future:api.listCanvasFolder(root),builder:(_,result){
+                if(result.hasError)return Text('${result.error}');
+                return Column(children:[for(final f in (result.data?['items'] as List? ?? []).whereType<Map>())
+                  if(f['directory']!=true)ref("$root/${f['path']}",f['path'])]);
+              }),
+            ],
+          )
+        ]));
+      });
+      if(mounted&&choice!=null&&key==a.thread){
+        a.reference(choice.key,choice.value);
+        if(_input.text.endsWith('@'))_input.text=_input.text.substring(0,_input.text.length-1);
+      }
+    }catch(e){if(mounted)showSnack(context,'$e');}
+  }
+
   void _send() {
     final a = context.read<AssistantController>();
     final t = _input.text;
-    if (t.trim().isEmpty || a.busy || a.loadingSession) return;
+    if (!a.core.canSend(_input.value) || a.busy || a.loadingSession) return;
     _input.clear();
     a.send(t);
     _toBottom();
@@ -226,9 +280,11 @@ class _AssistantPanelState extends State<AssistantPanel> {
   @override
   Widget build(BuildContext context) {
     final a = context.watch<AssistantController>();
+    _bindDraft(a);
     final cs = Theme.of(context).colorScheme;
     return Column(children: [
       _header(context, a),
+      if(a.references.isNotEmpty) Wrap(children:[for(final ref in a.references.entries)InputChip(label:Text(ref.value),onDeleted:()=>a.reference(ref.key,null))]),
       Expanded(
         child: Stack(children: [
           Positioned.fill(child: _body(context, a)),
@@ -337,6 +393,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
               ),
             ),
           ),
+          if(a.sessionId!=null) IconButton(tooltip:l10n.chatRefresh,onPressed:a.busy||a.loadingSession?null:()=>a.openSession(a.sessionId!),icon:const Icon(Icons.refresh)),
           IconButton(
             tooltip: l10n.chatAllSessions,
             isSelected: _history,
@@ -529,9 +586,24 @@ class _AssistantPanelState extends State<AssistantPanel> {
           itemBuilder: (context, i) {
             final m = msgs[i];
             final isLast = i == 0;
-            return m.role == 'user'
-                ? _UserBubble(text: m.text)
-                : _AssistantTurn(msg: m, last: isLast, onAction: runAction, onRetry: isLast && !m.streaming ? a.retryLast : null);
+            if(m.role=='user')return _UserBubble(text:m.text);
+            final user=msgs.skip(i+1).where((m)=>m.role=='user').firstOrNull;
+            final pos=user==null?-1:a.messages.takeWhile((m)=>m!=user).where((m)=>m.role=='user').length;
+            final branch=pos>=0&&pos<a.core.store.path.length?a.core.store.path[pos]:null;
+            return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              _AssistantTurn(msg:m,last:isLast,onAction:runAction,onRetry:null),
+              if(!m.streaming)_BatchActions(message:m),
+              if(!m.streaming && user!=null)SharedChatView(
+                busy:a.busy,
+                versions:List<String>.from(branch?['versions']??const []),index:branch?['version']??0,
+                select:(leaf)async{try{await a.switchBranch(leaf);}catch(e){if(context.mounted)showSnack(context,'$e');}},
+                retry:()=>a.submitTurn(user.text,replace:user),
+                edit:()async{
+                  final text=await editChatQuestion(context,user.text);
+                  if(text!=null&&context.mounted)await a.submitTurn(text,replace:user);
+                },
+              ),
+            ]);
           },
         ),
       ),
@@ -663,6 +735,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
                 },
                 child: TextField(
                   controller: _input,
+                  onChanged:(v){if(v.endsWith('@')&&_input.value.composing.isCollapsed)_reference(a);},
                   focusNode: _focus,
                   minLines: 1,
                   maxLines: 6,
@@ -1580,5 +1653,50 @@ class _CodeBlock extends StatelessWidget {
         )),
       ]),
     );
+  }
+}
+
+class _BatchActions extends StatefulWidget{
+  const _BatchActions({required this.message});
+  final ChatMessage message;
+  @override
+  State<_BatchActions> createState()=>_BatchActionsState();
+}
+class _BatchActionsState extends State<_BatchActions>{
+  bool working=false;
+  Future<void> _run(List<ChatBlock> blocks,bool undo)async{
+    final a=context.read<AssistantController>();
+    final selected=blocks.toSet();
+    setState(()=>working=true);
+    try{
+      if(!undo){
+        final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,update)=>AlertDialog(
+          title:Text(l10n.chatBatch),
+          content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+            for(final b in blocks) CheckboxListTile(value:selected.contains(b),title:Text('${b.proposal?['title']??b.name}'),
+              onChanged:(v)=>update((){if(v==true){selected.add(b);}else{selected.remove(b);}})),
+          ])),
+          actions:[TextButton(onPressed:()=>Navigator.pop(c),child:Text(l10n.commonCancel)),
+            FilledButton(onPressed:selected.isEmpty?null:()=>Navigator.pop(c,true),child:Text(l10n.chatBatch))],
+        )));
+        if(ok!=true||!mounted)return;
+      }
+      for(final b in undo?blocks.reversed:blocks){
+        if(!selected.contains(b))continue;
+        if(undo){if(b.proposal!=null){await a.undoProposal(b);}else{await a.undoApplied(b);}}
+        else{await a.applyProposal(b);}
+      }
+    }catch(e){if(mounted)showSnack(context,'$e');}finally{if(mounted)setState(()=>working=false);}
+  }
+  @override
+  Widget build(BuildContext context){
+    final blocks=widget.message.blocks;
+    final pending=blocks.where((b)=>b.proposal?['state']=='pending' && b.proposal?['undoable']==true).toList();
+    final applied=blocks.where((b)=>b.proposal?['state']=='applied'&&b.proposal?['undoable']==true ||
+      b.proposal==null&&b.appOp?['proposal_id']!=null && b.appOp?['undone']!=true).toList();
+    return Wrap(children:[
+      if(pending.length>1)TextButton(onPressed:working?null:()=>_run(pending,false),child:Text(l10n.chatBatch)),
+      if(applied.length>1)TextButton(onPressed:working?null:()=>_run(applied,true),child:Text(l10n.chatUndoBatch)),
+    ]);
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/activity_tracker.dart';
 import '../../core/api.dart';
+import '../../core/chat_core.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import 'bot_avatar.dart';
@@ -66,6 +67,24 @@ class ChatSession {
 
 /// Talks to the embedded Pi agent host (proxied by daemon under /agent).
 class AssistantController extends ChangeNotifier {
+  final core=ChatCoreController();
+  final references=<String,String>{};
+  String get thread=>sessionId??'new-$view-${pendingCourse?.id??""}';
+  void reference(String key,String? label){
+    if(label==null){references.remove(key);}else{references[key]=label;}
+    notifyListeners();
+  }
+  Future<void> switchBranch(String leaf)async{
+    final id=sessionId;
+    if(id==null||busy||loadingSession)return;
+    loadingSession=true;
+    notifyListeners();
+    try{
+      await app.api.post('/agent/sessions/$id/branch',{'leaf':leaf,'expected':core.store.activeLeafId});
+    }finally{
+      if(id==sessionId&&!_disposed){loadingSession=false;await openSession(id);}
+    }
+  }
   AssistantController(this.app, this.screen, this.players) {
     app.addListener(_onApp);
     screen.addListener(_followScreen);
@@ -460,6 +479,8 @@ class AssistantController extends ChangeNotifier {
     _selection++;
     loadingSession = false;
     sessionId = null;
+    core.store.restore({});
+    references.clear();
     messages = [];
     stats = null;
     course = null;
@@ -536,7 +557,8 @@ class AssistantController extends ChangeNotifier {
   }
 
   Future<void> openSession(String id) async {
-    if (busy || id == sessionId) return;
+    if (busy) return;
+    if(id!=sessionId)references.clear();
     final selection = ++_selection;
     sessionId = id;
     loadingSession = true;
@@ -545,6 +567,7 @@ class AssistantController extends ChangeNotifier {
     try {
       final r = (await app.api.get('/agent/sessions/$id') as Map).cast<String, dynamic>();
       if (selection != _selection || _disposed) return;
+      core.store.restore(r);
       messages = _fromHistory(jsonList(r['messages']));
       stats = (r['stats'] as Map?)?.cast<String, dynamic>();
       view = r['kind'] == 'bot' && id == bot['session_id'] ? 'bot' : 'sessions';
@@ -616,10 +639,12 @@ class AssistantController extends ChangeNotifier {
     return c;
   }
 
-  Future<void> send(String text) async {
+  Future<void> send(String text)=>submitTurn(text);
+  Future<void> submitTurn(String text,{ChatMessage? replace}) async {
+    final selection=_selection;
     final msg = text.trim();
     await _preferenceWrite;
-    if (msg.isEmpty || busy || loadingSession || !ready) return;
+    if (msg.isEmpty || selection!=_selection || busy || loadingSession || !ready) return;
     if (_preferenceError != null) {
       final reply = ChatMessage.assistant()..error = l10n.modelPrefsSaveFailed;
       messages = [...messages, reply];
@@ -628,7 +653,12 @@ class AssistantController extends ChangeNotifier {
     }
     ActivityTracker.instance?.count('ask', lectureId: players.value?.lectureId ?? '');
     final reply = ChatMessage.assistant()..streaming = true;
-    messages = [...messages, ChatMessage.user(msg), reply];
+    final i=replace==null?messages.length:messages.indexOf(replace);
+    if(i<0)return;
+    final position=messages.take(i).where((m)=>m.role=='user').length;
+    final fork=replace!=null&&position<core.store.path.length?core.store.path[position]['id']:null;
+    final user=replace!=null&&replace.text==msg?replace:ChatMessage.user(msg);
+    messages=[...messages.take(i),user,reply];
     notifyListeners();
 
     final done = Completer<void>();
@@ -638,7 +668,9 @@ class AssistantController extends ChangeNotifier {
       if (sessionId == null && view != 'bot') 'course_id': ?pendingCourse?.id,
       if (explicitModelChoice case final choice?) 'model_choice': {'provider':choice['provider'],'model':choice['model']},
       'message': msg,
-      'context': _context(),
+      'context': {..._context(),if(references.isNotEmpty)'references':references.entries.map((e)=>'${e.key} ${e.value}').join('\n')},
+      'runId':ChatCoreController.runId(),
+      if(fork!=null)...{'fork':fork,'expected':core.store.activeLeafId},
     }).listen(
       (e) => _onEvent(reply, e),
       onError: (Object e) {
@@ -712,6 +744,7 @@ class AssistantController extends ChangeNotifier {
       case 'error':
         r.error = '${e['message']}';
       case 'done':
+        if(e['path']!=null)core.store.restore(e);
         if (e['stats'] is Map) stats = (e['stats'] as Map).cast<String, dynamic>();
     }
     notifyListeners();
@@ -761,11 +794,11 @@ class AssistantController extends ChangeNotifier {
     }
   }
 
-  /// Regenerate: resend the last user message in a fresh turn.
+  /// Replay from the last question, preserving older paths.
   Future<void> retryLast() async {
     final last = messages.lastWhere((m) => m.role == 'user', orElse: () => ChatMessage.user(''));
     if (last.text.isEmpty) return;
-    await send(last.text);
+    await submitTurn(last.text,replace:last);
   }
 
   @override

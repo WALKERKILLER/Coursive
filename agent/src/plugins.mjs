@@ -1163,7 +1163,7 @@ export class PluginHost {
 	guardedExecute(rec, name, execute, conversation) {
 		return async (callId, params, signal, onUpdate, ctx) => {
 			const conv = this.convOf(ctx?.sessionManager?.getSessionId?.());
-			if (conv?.writes && rec.manifest.permissions.some((p) => !READ_ONLY.has(p))) {
+			if ((conv?.writes || conv?.replaying) && rec.manifest.permissions.some((p) => !READ_ONLY.has(p))) {
 				throw new Error(`定时任务里不能使用会写入或连接外部的插件工具 ${name}。不要再尝试，把结果写在总结里。`);
 			}
 			const tool = { name, execute: conv?.writes ? (...a) => taskScope.run(true, () => execute(...a)) : execute };

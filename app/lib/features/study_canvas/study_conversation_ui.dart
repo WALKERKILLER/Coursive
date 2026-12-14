@@ -334,6 +334,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
   Future<void> saving = Future.value();
   Map<String, dynamic> get query =>
       jsonDecode(jsonEncode(data!['query'])) as Map<String, dynamic>;
+  final core=ChatCoreController();
   List get turns => data!['turns'] as List;
   StudyAnchor? get _asideAnchor =>
       widget.card.passageAside ? widget.card.sources.firstOrNull : null;
@@ -359,6 +360,8 @@ class _ConversationBodyState extends State<_ConversationBody> {
       );
       if (!mounted) return;
       data = Map<String, dynamic>.from(value as Map);
+      core.store.restore(data!);
+      core.store.index(turns);
       data!['draft_attachments'] ??= <dynamic>[];
       data!['context_scope'] ??= _asideAnchor != null && !owner.widget.standalone && (data!['revision'] ?? 0) == 0 ? 'course' : 'selected';
       final draft = '${data!['draft'] ?? ''}', passage = _asideAnchor;
@@ -445,6 +448,8 @@ class _ConversationBodyState extends State<_ConversationBody> {
     if (data == null) return false;
     _summarize();
     bool ok = true;
+    data!.remove('activeLeafId');
+    data!.addAll(core.store.snapshot(turns));
     final snapshot = jsonDecode(jsonEncode(data!)) as Map;
     snapshot['draft'] = input.text;
     snapshot['version'] = 2;
@@ -714,7 +719,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
   /// turn; [task] `propose_outline` drafts a review outline instead.
   Future<void> start({Map? retry, String? question, String? task}) async {
     task ??= retry?['task'] as String?;
-    question = (retry?['question'] as String? ?? question ?? input.text).trim();
+    question = (question ?? retry?['question'] as String? ?? input.text).trim();
     if (question.isEmpty || busy || loading || data == null) return;
     if (pendingSnapshots.isNotEmpty) return;
     final sentAttachments =
@@ -819,9 +824,11 @@ class _ConversationBodyState extends State<_ConversationBody> {
       });
       return;
     }
-    final turn =
-        retry ??
-        <String, dynamic>{
+    if(retry!=null){
+      if(!turns.contains(retry))return;
+      core.store.fork(turns,turns.indexOf(retry));
+    }
+    final turn = <String, dynamic>{
           'id': studyId(),
           'task': ?task,
           'question': question,
@@ -833,8 +840,8 @@ class _ConversationBodyState extends State<_ConversationBody> {
     turn['state'] = 'preparing';
     turn['attachments'] = sentAttachments;
     turn['context_scope'] = sentScope;
+    turns.add(turn);
     if (retry == null) {
-      turns.add(turn);
       attachments.removeWhere(
         (a) => sentAttachments.any((v) => v['id'] == a['id']),
       );
@@ -1049,6 +1056,19 @@ class _ConversationBodyState extends State<_ConversationBody> {
       onSend: (_) => start(),
       onStop: stop,
       onRetry: (turn) => start(retry: turn),
+      branchActions:(turn){
+        final versions=core.store.versions(turns,turn);
+        return SharedChatView(versions:versions,index:versions.indexOf(turn['id']),busy:busy,
+          select:(id)async{
+            setState(()=>core.store.select(turns,turn,id));
+            await save();
+          },
+          retry:()=>start(retry:turn),
+          edit:()async{
+            final value=await editChatQuestion(context,turn['question']);
+            if(mounted&&value!=null)await start(retry:turn,question:value);
+          });
+      },
       onRemoveSource: removeSource,
       onEditVideo: editVideo,
       onPickSources: ready ? pickSources : load,

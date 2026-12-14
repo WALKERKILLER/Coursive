@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import '../../core/platform_drop_target.dart';
+import '../../core/chat_core.dart';
 import '../../core/mobile_platform.dart';
 import '../../core/stylus_contact.dart';
 import 'package:record/record.dart';

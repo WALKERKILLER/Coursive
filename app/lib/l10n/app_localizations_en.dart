@@ -26,6 +26,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'The space ownership record is damaged. Restore spaces/ownership.json from a library backup and retry.';
 
   @override
+  String get chatUndoBatch => 'Undo changes from this turn';
+
+  @override
+  String get chatBatch => 'Review and apply selected changes';
+
+  @override
+  String get chatReference => 'Reference materials or canvases';
+
+  @override
+  String get chatRefresh => 'Refresh conversation';
+
+  @override
+  String get chatEdit => 'Edit question';
+
+  @override
+  String get chatNext => 'Next version';
+
+  @override
+  String get chatPrevious => 'Previous version';
+
+  @override
   String get accessConnected => 'Connected';
 
   @override
@@ -2067,7 +2088,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runtimeIntro =>
-      '助手运行在 Node.js 上，并使用 Pi SDK。缺少的部分会安装到 Coursive 的数据目录，不改动系统；安装包会按官方发布的 SHA-256 校验。';
+      'Missing assistant components are verified and installed in the app data directory.';
 
   @override
   String runtimeReadFailed(Object error) {
@@ -2084,7 +2105,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runtimeNodeMissing => '未找到可用的 Node.js 22+';
 
   @override
-  String get runtimeDeps => '助手依赖（Pi SDK）';
+  String get runtimeDeps => 'Assistant components';
 
   @override
   String get commonInstalled => '已安装';
@@ -2586,7 +2607,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantSetupModelBody =>
-      '助手通过 Pi SDK 调用你自己的模型服务。填入 API Key，或导入 Pi CLI 的配置。';
+      'Connect a model to explain materials, organize notes or create practice questions.';
 
   @override
   String get assistantSetupModelAction => '配置模型';
@@ -4726,10 +4747,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsRuntime => '运行环境';
 
   @override
-  String get settingsRuntimeReady => 'Node.js 与 Pi SDK 已就绪';
+  String get settingsRuntimeReady => 'C is ready';
 
   @override
-  String get settingsRuntimeMissing => '助手未运行 · 检查或安装 Node.js 与 Pi SDK';
+  String get settingsRuntimeMissing => 'Check or install assistant components';
 
   @override
   String get settingsUsageHint => '按模型、用途和对话查看 token 与估算费用';
@@ -8822,7 +8843,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get drawerNewChatConfirmTitle => '开启新对话？';
 
   @override
-  String get drawerNewChatConfirmBody => '将清空当前画布的对话记录（已贴到画布的卡片与原讲义不受影响）。';
+  String get drawerNewChatConfirmBody =>
+      'The current conversation and saved changes stay available. The new chat starts with empty context.';
 
   @override
   String get drawerResize => '拖动调整宽度';

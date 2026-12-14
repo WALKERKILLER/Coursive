@@ -22,6 +22,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get spaceDamaged => '空间归属记录损坏。请从备份恢复资料库中的 spaces/ownership.json，然后重试。';
 
   @override
+  String get chatUndoBatch => '撤销本轮更改';
+
+  @override
+  String get chatBatch => '检查并应用所选更改';
+
+  @override
+  String get chatReference => '引用资料或画布';
+
+  @override
+  String get chatRefresh => '刷新当前对话';
+
+  @override
+  String get chatEdit => '编辑问题';
+
+  @override
+  String get chatNext => '下个版本';
+
+  @override
+  String get chatPrevious => '上个版本';
+
+  @override
   String get accessConnected => '已连接';
 
   @override
@@ -2048,8 +2069,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get runtimeInstallTitle => '安装助手运行环境';
 
   @override
-  String get runtimeIntro =>
-      '助手运行在 Node.js 上，并使用 Pi SDK。缺少的部分会安装到 Coursive 的数据目录，不改动系统；安装包会按官方发布的 SHA-256 校验。';
+  String get runtimeIntro => '缺少的助手组件会安装到应用数据目录，安装前会核对文件完整性。';
 
   @override
   String runtimeReadFailed(Object error) {
@@ -2066,7 +2086,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get runtimeNodeMissing => '未找到可用的 Node.js 22+';
 
   @override
-  String get runtimeDeps => '助手依赖（Pi SDK）';
+  String get runtimeDeps => '助手组件';
 
   @override
   String get commonInstalled => '已安装';
@@ -2567,8 +2587,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assistantSetupModel => '先配置一个模型';
 
   @override
-  String get assistantSetupModelBody =>
-      '助手通过 Pi SDK 调用你自己的模型服务。填入 API Key，或导入 Pi CLI 的配置。';
+  String get assistantSetupModelBody => '连接模型后，就能请小 C 解释资料、梳理笔记或出题复习。';
 
   @override
   String get assistantSetupModelAction => '配置模型';
@@ -4704,10 +4723,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsRuntime => '运行环境';
 
   @override
-  String get settingsRuntimeReady => 'Node.js 与 Pi SDK 已就绪';
+  String get settingsRuntimeReady => '小 C 已就绪';
 
   @override
-  String get settingsRuntimeMissing => '助手未运行 · 检查或安装 Node.js 与 Pi SDK';
+  String get settingsRuntimeMissing => '检查或安装小 C 所需组件';
 
   @override
   String get settingsUsageHint => '按模型、用途和对话查看 token 与估算费用';
@@ -8793,7 +8812,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get drawerNewChatConfirmTitle => '开启新对话？';
 
   @override
-  String get drawerNewChatConfirmBody => '将清空当前画布的对话记录（已贴到画布的卡片与原讲义不受影响）。';
+  String get drawerNewChatConfirmBody => '当前对话会保留。新对话不会带入这段历史，已保存的改动也会保留。';
 
   @override
   String get drawerResize => '拖动调整宽度';
