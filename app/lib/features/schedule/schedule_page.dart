@@ -9,6 +9,7 @@ import '../../widgets/page_fab.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
 import 'schedule_store.dart';
+import 'schedule_import.dart';
 import 'schedule_kind.dart';
 import 'schedule_widgets.dart';
 import '../../l10n/l10n.dart';
@@ -87,6 +88,7 @@ class _SchedulePageState extends State<SchedulePage> {
             ),
           ]),
         ),
+        ScheduleImportMenu(store:store),
         SegmentedButton<bool>(
           showSelectedIcon: false,
           segments: [ButtonSegment(value: false, label: Text(l10n.scheduleTodos)), ButtonSegment(value: true, label: Text(l10n.commonAll))],
@@ -113,11 +115,7 @@ class _SchedulePageState extends State<SchedulePage> {
                 icon: Icons.event_available_outlined,
                 title: l10n.scheduleEmpty,
                 body: l10n.scheduleEmptyBody,
-                action: FilledButton.tonalIcon(
-                  onPressed: () => showScheduleEditor(context, day: _selected),
-                  icon: const Icon(Icons.add_rounded),
-                  label: Text(l10n.scheduleAdd),
-                ),
+
               )
             : _Agenda(items: store.items, all: _all, selected: _selected, keys: _keys, onSelect: _select);
 

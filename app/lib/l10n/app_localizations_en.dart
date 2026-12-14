@@ -38,6 +38,49 @@ class AppLocalizationsEn extends AppLocalizations {
       'The space ownership record is damaged. Restore spaces/ownership.json from a library backup and retry.';
 
   @override
+  String get scheduleEmptyChanges => 'No events to import';
+
+  @override
+  String get scheduleWindow =>
+      'Repeating events without an end date cover two years from the first occurrence.';
+
+  @override
+  String get scheduleFileLimit => 'Choose a calendar up to 2 MB';
+
+  @override
+  String get scheduleConflict => 'Local edits kept';
+
+  @override
+  String get scheduleCancelled => 'Cancelled';
+
+  @override
+  String get scheduleSkipped => 'Skipped';
+
+  @override
+  String get scheduleAdded => 'Added';
+
+  @override
+  String get scheduleUpdates => 'Updated';
+
+  @override
+  String get scheduleApply => 'Apply changes';
+
+  @override
+  String get scheduleReview => 'Review schedule changes';
+
+  @override
+  String get scheduleTarget => 'Choose a space';
+
+  @override
+  String get scheduleLMS => 'Sync assignments';
+
+  @override
+  String get scheduleICS => 'Import an .ics calendar';
+
+  @override
+  String get scheduleImport => 'Import and sync';
+
+  @override
   String get attSendHint =>
       'Sent to the current model. Some models cannot read images or scanned pages.';
 
@@ -5004,11 +5047,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scheduleTodos => '待办';
 
   @override
-  String get scheduleEmpty => '还没有日程';
+  String get scheduleEmpty => 'No schedule yet';
 
   @override
   String get scheduleEmptyBody =>
-      '老师在课上说到带日期的作业、考试或活动时，助手可以把它标记进来，并附上原话和录像时间点。也可以自己添加。';
+      'Add an event, import an .ics calendar or sync assignments. Review dates suggested by your assistant before adding them.';
 
   @override
   String get scheduleAdd => '添加日程';
@@ -5120,7 +5163,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scheduleNoCourse => '不关联课程';
 
   @override
-  String get scheduleNote => '备注';
+  String get scheduleNote => 'Local note';
 
   @override
   String get scheduleNoteHint => '要求、提交方式…';

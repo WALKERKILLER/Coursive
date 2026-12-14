@@ -215,7 +215,7 @@ func (s *Server) lmsItems(ctx context.Context, q store.ScheduleQuery) []store.Sc
 // lmsScheduleEntry maps a learning-platform item onto the schedule shape the
 // clients already read.
 func lmsScheduleEntry(it lms.Item, courseTitle string) store.ScheduleItem {
-	return store.ScheduleItem{ID: it.ID, Kind: "homework", Title: it.Title, Detail: it.Detail, DueDate: it.DueDate,
+	return store.ScheduleItem{LocalNote: it.Note, ID: it.ID, Kind: "homework", Title: it.Title, Detail: it.Detail, DueDate: it.DueDate,
 		DueTime: it.DueTime, CourseID: it.CourseID, TMs: -1, Source: "lms", Done: it.Done, CreatedAt: it.UpdatedAt,
 		UpdatedAt: it.UpdatedAt, CourseTitle: courseTitle, URL: it.URL}
 }
@@ -261,6 +261,12 @@ func (s *Server) patchLMSItem(r *http.Request, id string) (any, error) {
 	rawBase, hasBase := p["base"]
 	var err error
 	switch {
+	case len(p) == 1 && p["local_note"] != nil:
+		note, ok := p["local_note"].(string)
+		if !ok || len(note) > 8000 {
+			return nil, badRequest("本地备注无效")
+		}
+		err = s.LMS.SetNote(id, note)
 	case isDone && (len(p) == 1 || (len(p) == 2 && hasBase)):
 		var base *lms.CompletionBase
 		if hasBase {

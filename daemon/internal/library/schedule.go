@@ -110,3 +110,21 @@ func (l *Library) reindexSchedule(ctx context.Context) int {
 	}
 	return n
 }
+
+func (l *Library) ImportCalendar(ctx context.Context, rows []store.ScheduleItem, expected string) (store.CalendarReview, error) {
+	review, e := l.Store.CalendarPreview(ctx, rows)
+	if e != nil || expected == "" {
+		return review, e
+	}
+	if expected != review.Token {
+		return review, store.ErrScheduleChanged
+	}
+	for _, change := range review.Changes {
+		if change.Action == "add" || change.Action == "update" {
+			return review, l.changeSchedule(ctx, func(token string, publish func([]store.ScheduleItem) error) error {
+				return l.Store.ApplyCalendar(ctx, token, rows, expected, publish)
+			})
+		}
+	}
+	return review, nil
+}

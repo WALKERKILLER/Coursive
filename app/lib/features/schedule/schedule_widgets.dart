@@ -207,6 +207,7 @@ class ScheduleTile extends StatelessWidget {
                       if (meta.isNotEmpty) Text(meta.join(' · '), style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                       if (item.overdue) Text(fmtCountdown(item), style: tt.labelSmall?.copyWith(color: cs.error)),
                     ]),
+                    if (item.isLms && (item.j['local_note']??'').isNotEmpty)Text(item.j['local_note'],style:tt.bodySmall),
                     if (item.quote.isNotEmpty) ...[
                       const SizedBox(height: Space.sm),
                       _Mention(item: item),
@@ -222,6 +223,15 @@ class ScheduleTile extends StatelessWidget {
                 tooltip: l10n.commonMore,
                 icon: Icon(Icons.more_vert_rounded, color: cs.onSurfaceVariant),
                 onSelected: (v) async {
+                  if(v=='note'){
+                    String value=item.j['local_note']??'';
+                    final result=await showDialog<String>(context:context,builder:(c)=>AlertDialog(
+                      title:Text(l10n.scheduleNote),content:TextFormField(initialValue:value,maxLines:4,maxLength:1800,onChanged:(v)=>value=v),
+                      actions:[TextButton(onPressed:()=>Navigator.pop(c),child:Text(l10n.commonCancel)),
+                        FilledButton(onPressed:()=>Navigator.pop(c,value),child:Text(l10n.commonSave))]));
+                    if(result!=null)try{await store.patch(item,{'local_note':result});}catch(e){if(context.mounted)showSnack(context,l10n.commonUpdateFailed(e));}
+                    return;
+                  }
                   if (v == 'edit') showScheduleEditor(context, item: item);
                   if (v == 'open') openPlainLink(context, item.url);
                   if (v == 'delete') {
@@ -233,6 +243,7 @@ class ScheduleTile extends StatelessWidget {
                 },
                 itemBuilder: (_) => item.isLms
                     ? [
+                        PopupMenuItem(value:'note',child:ListTile(leading:const Icon(Icons.note_alt_outlined),title:Text(l10n.scheduleNote),contentPadding:EdgeInsets.zero)),
                         if (item.url.isNotEmpty)
                           PopupMenuItem(value: 'open', child: ListTile(leading: Icon(Icons.open_in_new_rounded), title: Text(l10n.scheduleOpenOnPlatform), contentPadding: EdgeInsets.zero)),
                         PopupMenuItem(value: 'delete', child: ListTile(leading: Icon(Icons.visibility_off_outlined), title: Text(l10n.scheduleHide), contentPadding: EdgeInsets.zero)),
