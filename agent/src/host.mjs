@@ -10,6 +10,7 @@ import {
 	SessionManager,
 	SettingsManager,
 } from "@earendil-works/pi-coding-agent";
+import { conversationTree, beginTurn, selectBranch } from "./conversation-tree.mjs";
 import { chatGPTLogin } from "./chatgpt-login.mjs";
 import { DATA_DIR, ModelPipeline } from "./models.mjs";
 import { createTools, guard, TURN_TOOL_BUDGET } from "./tools.mjs";
@@ -625,6 +626,20 @@ function withProposalState(view) {
 	}
 }
 
+function branchState(session){
+ const {path,activeLeafId}=conversationTree(session.sessionManager);
+ return {path,activeLeafId};
+}
+route("POST", "/sessions/([^/]+)/branch", async (req,[id])=>{
+ const {leaf,expected}=await body(req);
+ const conv=await openConversation(id);
+ if(conv.busy)throw httpError(409,"正在回复");
+ conv.busy=true;
+ try{
+  await selectBranch(conv.session,leaf,expected);
+  return branchState(conv.session);
+ }finally{conv.busy=false;}
+});
 route("GET", "/sessions/([^/]+)", async (_req, [id]) => {
 	const conv = await openConversation(id);
 	const s = conv.session;
@@ -636,6 +651,7 @@ route("GET", "/sessions/([^/]+)", async (_req, [id]) => {
 		model: s.model ? `${s.model.provider}/${s.model.id}` : null,
 		busy: conv.busy,
 		stats: sessionStats(s),
+		...branchState(s),
 		messages: s.messages.map(messageView).filter(Boolean).map(withProposalState),
 	};
 });
@@ -668,7 +684,7 @@ route("POST", "/sessions/([^/]+)/abort", async (_req, [id]) => {
 
 // POST /chat streams Server-Sent Events for one prompt.
 route("POST", "/chat", async (req, _m, res) => {
-	const { session_id, message, context, agent, course_id, model_choice } = await body(req);
+	const { session_id, message, context, agent, course_id, model_choice, fork, expected, runId } = await body(req);
 	if (!message?.trim()) throw httpError(400, "消息为空");
 	let conv;
 	if (session_id) conv = await openConversation(session_id);
@@ -690,6 +706,8 @@ route("POST", "/chat", async (req, _m, res) => {
 			throw httpError(409, "模型选择已改变，请重新确认后发送。");
 		if (s.model?.provider !== selected.provider || s.model?.id !== selected.id)
 			await s.setModel(selected);
+		await beginTurn(s,{fork,expected,runId});
+		conv.replaying=!!fork;
 		await refreshPrompt(conv);
 	} catch (error) {
 		conv.busy = false;
@@ -746,12 +764,13 @@ route("POST", "/chat", async (req, _m, res) => {
 		if (pipeline.prefs.autoTitle && !s.sessionManager?.getSessionName?.() && s.messages.length <= 4) {
 			s.setSessionName(message.trim().replace(/\s+/g, " ").slice(0, 40));
 		}
-		emit("done", { stats: sessionStats(s) });
+		emit("done", { stats: sessionStats(s),...branchState(s) });
 		if (conv.kind === "bot" || bot.state.memory.learn_from_courses) consolidator.touch().catch(() => {});
 	} catch (e) {
 		emit("error", { message: String(e?.message ?? e) });
 	} finally {
 		unsub();
+		conv.replaying=false;
 		res.off("close", onClose);
 		conv.busy = false;
 		res.end();

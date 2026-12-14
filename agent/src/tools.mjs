@@ -911,6 +911,7 @@ export function guard(conv, tool) {
 		...tool,
 		execute: async (id, params, signal, ...rest) => {
 			const kind = WRITE_TOOLS[tool.name];
+			if (conv.replaying && kind) throw new Error("重新生成时仅可读取，请在新消息中确认写入。");
 			const scheduled = conv.kind === "task" || Boolean(conv.writes);
 			if (scheduled && kind) {
 				throw new Error(`这个定时任务没有被允许「${TASK_WRITES[kind]}」，${tool.name} 已拒绝。不要再尝试写入，把结果写在总结里。`);

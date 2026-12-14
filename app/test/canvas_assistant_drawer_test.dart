@@ -1148,6 +1148,14 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(find.textContaining('重新生成后的精简回答', findRichText: true), findsNothing);
+      await query(t, 'fresh independent question');
+      await t.pumpAndSettle();
+      final fresh = api.conversations[api.request!['conversation_id']]!;
+      expect(fresh['turns'].single['question'],'fresh independent question');
+      expect(fresh['inactiveTurns']??[],isEmpty);
+      expect(fresh['turnOrder'],hasLength(1));
+      expect(find.text('2/2'),findsNothing);
+      expect(api.conversations.values.any((c)=>c['turns'].any((v)=>v['id']==firstTurnId) || (c['inactiveTurns']??[]).any((v)=>v['id']==firstTurnId)),isTrue);
       await fixture.close(t);
     },
   );

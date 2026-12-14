@@ -12,6 +12,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
   late final Api api;
   late final String canvas, workspace;
   late final String session = 'drawer-${_drawerHash(canvas)}';
+  final core=ChatCoreController();
   final input = TextEditingController();
   final scroll = ScrollController();
   final chips = <Map<String, dynamic>>[];
@@ -168,20 +169,56 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
       return;
     }
     if (!mounted || busy) return;
-    setState(() {
-      turns = [];
+    // The drawer has a stable address. Move the previous tree to its own
+    // sidecar before reusing that address with a fresh root and order.
+    setState(() => busy = true);
+    final previous = List.of(turns);
+    final before = core.store.snapshot(previous);
+    try {
+      if (previous.isNotEmpty || core.store.inactive.isNotEmpty) {
+        final archive = 'drawer-${ChatCoreController.runId()}';
+        await api.saveStudyConversation(workspace, archive, {
+          'id': archive, 'revision': 0, 'version': 2,
+          'context_scope': 'selected', 'draft': input.text, ...before,
+        });
+      }
+      if (!mounted) return;
+      core.store.startThread(turns);
+      await _save(turns);
       copied.clear();
       _anchorTurnId = null;
       _turnKeys.clear();
       _thinkingExpanded.clear();
       _showScrollDown = false;
       problem = null;
-    });
-    try {
-      await _save(turns);
     } catch (error) {
-      if (mounted) setState(() => problem = '$error');
+      core.store.restore(before);
+      turns = previous;
+      problem = '$error';
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
+  }
+
+  Widget versionControls(ChatTurn turn){
+    final store=core.store;
+    final versions=store.versions(turns,turn);
+    return SharedChatView(
+      versions:versions,index:versions.indexOf(turn['id']),busy:busy||binding>0,
+      select:(id)async{
+        if(busy||!turns.contains(turn))return;
+        final old=List.of(turns);
+        final before=store.snapshot(turns);
+        setState((){busy=true;store.select(turns,turn,id);});
+        try{await _save(turns);}catch(e){
+          store.restore(before);turns=old;problem='$e';
+        }finally{if(mounted)setState(()=>busy=false);}
+      },
+      edit:()async{
+        final value=await editChatQuestion(context,turn['question']);
+        if(mounted&&value!=null)await send(preset:value,retryTurn:turn);
+      },
+    );
   }
 
   Future<void> regenerate(Map<String, dynamic> turn) async {
@@ -326,6 +363,8 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
         .toList();
     setState(() {
       revision = data['revision'] as int? ?? 0;
+      core.store.restore(data);
+      core.store.index(saved);
       turns = saved;
       if (input.text.isEmpty && pendingDraft == null) {
         restoringDraft = true;
@@ -503,7 +542,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
     draftTimer?.cancel();
     pendingDraft = null;
     final draft = input.text;
-    final history = jsonDecode(jsonEncode(next)) as List;
+    final history = jsonDecode(jsonEncode(core.store.snapshot(next))) as Map<String,dynamic>;
     return _enqueue(() async {
       final result = await api.saveStudyConversation(workspace, session, {
         'version': 2,
@@ -511,7 +550,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
         'revision': revision,
         'context_scope': 'selected',
         'draft': draft,
-        'turns': history,
+        ...history,
       });
       revision = result['revision'] as int;
     });
@@ -539,7 +578,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
     ];
     final ambient = retryTurn == null ? ambientFocus : retryTurn['ambient_focus'];
     final useVisuals = visuals;
-    final apply = autoApply;
+    final apply = autoApply && retryTurn==null;
     final inheriting = retryTurn == null ? List.of(copied) : <Map<String, dynamic>>[];
     final receiptTurn = retryTurn ?? turns.lastOrNull;
     final receipts = {
@@ -557,7 +596,10 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
     Map<String, dynamic>? pending;
     bool admitted = false;
     try {
-      if (retryTurn == null && turns.length + inheriting.length >= 300) {
+      final reuse=retryTurn!=null && identical(turns.lastOrNull,retryTurn) &&
+          question==retryTurn['question'] &&
+          (retryTurn['state']=='error'||retryTurn['result']?['recovery_action']!=null);
+      if (!reuse && !core.store.canAppend(turns, inheriting.length + 1)) {
         throw FormatException(l10n.drawerFull);
       }
       final doc = owner.document;
@@ -586,7 +628,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
       }
       final interrupted = !mounted || cancelling;
       if (interrupted && (retryTurn != null || attachments.isEmpty)) return;
-      final id = retryTurn?['id'] as String? ?? studyId();
+      final id = reuse ? retryTurn['id'] as String : studyId();
       final next = <String, dynamic>{
         'id': id,
         'question': question,
@@ -617,7 +659,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
                   ...current,
                   'version': 2,
                   'context_scope': 'selected',
-                  'turns': updatedTurns,
+                  ...(ConversationStore()..restore(current)).snapshot(updatedTurns),
                 },
               );
               if (mounted) {
@@ -632,12 +674,17 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
         });
         return;
       }
-      final updated = [
-        for (final t in turns) if (identical(t, retryTurn)) next else t,
-        ...inheriting,
-        if (retryTurn == null) next,
-      ];
-      await _save(updated);
+      final previous=List.of(turns);
+      final before=core.store.snapshot(turns);
+      if(reuse){turns.removeLast();}else if(retryTurn!=null){core.store.fork(turns,turns.indexOf(retryTurn));}
+      final updated=[...turns,...inheriting,next];
+      try{
+        await _save(updated);
+      }catch(_){
+        core.store.restore(before);
+        turns=previous;
+        rethrow;
+      }
       if (!mounted) return;
       pending = next;
       turns = updated;

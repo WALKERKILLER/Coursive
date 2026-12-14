@@ -320,3 +320,49 @@ func TestStudyConversationValidatesOutlineProposals(t *testing.T) {
 		t.Fatal("outline with 30 citations rejected", e)
 	}
 }
+
+func TestConversationTreeContract(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	c := StudyConversation{ID: "tree", Version: 2, ActiveLeafID: "b",
+		Turns:     []StudyTurn{{ID: "a", State: "done"}, {ID: "b", ParentID: "a", State: "done"}},
+		Inactive:  []StudyTurn{{ID: "c", ParentID: "a", State: "done"}, {ID: "d", ParentID: "c", State: "done"}},
+		TurnOrder: []string{"a", "b", "c", "d"}}
+	if _, err := l.StudyConversation(ctx, "one", c.ID, &c); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := l.StudyConversation(ctx, "one", c.ID, nil)
+	if err != nil || stored.ActiveLeafID != "b" || stored.Inactive[1].ParentID != "c" || stored.Turns[1].ParentID != "a" || !reflect.DeepEqual(stored.TurnOrder, c.TurnOrder) {
+		t.Fatal("tree roundtrip", stored, err)
+	}
+	for name, mutate := range map[string]func(*StudyConversation){
+		"wrong parent":   func(n *StudyConversation) { n.Turns[1].ParentID = "c" },
+		"missing parent": func(n *StudyConversation) { n.Inactive[1].ParentID = "absent" },
+		"wrong leaf":     func(n *StudyConversation) { n.ActiveLeafID = "c" },
+		"duplicate":      func(n *StudyConversation) { n.Inactive[1].ID = "b" },
+		"order limit":    func(n *StudyConversation) { n.TurnOrder = make([]string, 301) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			next, err := l.StudyConversation(ctx, "one", c.ID, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mutate(&next)
+			if _, err = l.StudyConversation(ctx, "one", c.ID, &next); !errors.Is(err, ErrStudyInvalid) {
+				t.Fatalf("got %v", err)
+			}
+		})
+	}
+	for i := 4; i < 300; i++ {
+		id := fmt.Sprintf("turn%d", i)
+		stored.Inactive = append(stored.Inactive, StudyTurn{ID: id, ParentID: "a", State: "done"})
+		stored.TurnOrder = append(stored.TurnOrder, id)
+	}
+	if _, err = l.StudyConversation(ctx, "one", c.ID, &stored); err != nil {
+		t.Fatal("rejected 300", err)
+	}
+	stored.Inactive = append(stored.Inactive, StudyTurn{ID: "extra", State: "done"})
+	if _, err = l.StudyConversation(ctx, "one", c.ID, &stored); !errors.Is(err, ErrStudyInvalid) {
+		t.Fatal("accepted 301", err)
+	}
+}

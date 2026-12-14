@@ -16,6 +16,7 @@ class _ConversationCardView extends StatefulWidget {
     this.error,
     this.onStop,
     this.onRetry,
+    this.branchActions,
     this.onRemoveSource,
     this.onPickSources,
     this.onInspectSources,
@@ -53,6 +54,7 @@ class _ConversationCardView extends StatefulWidget {
   final ValueChanged<Map>? onRemoveAttachment;
   final ValueChanged<StudySnapshot>? onSnapshotRetry, onRemovePending;
   final ValueChanged<Map>? onRetry;
+  final Widget Function(Map)? branchActions;
   final ValueChanged<Map>? onRemoveSource, onEditVideo;
 
   /// Null hides the vision switch (no visual selection is bound).
@@ -225,7 +227,10 @@ class _ConversationCardViewState extends State<_ConversationCardView>
       padding: EdgeInsets.only(top: Space.sm),
       itemCount: turns.length,
       itemBuilder: (context, i) =>
-          _turn(context, turns[i] as Map, newest: i == 0),
+          Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            _turn(context, turns[i] as Map, newest: i == 0),
+            if(widget.branchActions!=null)widget.branchActions!(turns[i] as Map),
+          ]),
     );
   }
 

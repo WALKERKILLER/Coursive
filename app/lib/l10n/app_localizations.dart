@@ -122,6 +122,48 @@ abstract class AppLocalizations {
   /// **'空间归属记录损坏。请从备份恢复资料库中的 spaces/ownership.json，然后重试。'**
   String get spaceDamaged;
 
+  /// No description provided for @chatUndoBatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销本轮更改'**
+  String get chatUndoBatch;
+
+  /// No description provided for @chatBatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查并应用所选更改'**
+  String get chatBatch;
+
+  /// No description provided for @chatReference.
+  ///
+  /// In zh, this message translates to:
+  /// **'引用资料或画布'**
+  String get chatReference;
+
+  /// No description provided for @chatRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新当前对话'**
+  String get chatRefresh;
+
+  /// No description provided for @chatEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑问题'**
+  String get chatEdit;
+
+  /// No description provided for @chatNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下个版本'**
+  String get chatNext;
+
+  /// No description provided for @chatPrevious.
+  ///
+  /// In zh, this message translates to:
+  /// **'上个版本'**
+  String get chatPrevious;
+
   /// No description provided for @accessConnected.
   ///
   /// In zh, this message translates to:
@@ -3665,7 +3707,7 @@ abstract class AppLocalizations {
   /// No description provided for @runtimeIntro.
   ///
   /// In zh, this message translates to:
-  /// **'助手运行在 Node.js 上，并使用 Pi SDK。缺少的部分会安装到 Coursive 的数据目录，不改动系统；安装包会按官方发布的 SHA-256 校验。'**
+  /// **'缺少的助手组件会安装到应用数据目录，安装前会核对文件完整性。'**
   String get runtimeIntro;
 
   /// No description provided for @runtimeReadFailed.
@@ -3695,7 +3737,7 @@ abstract class AppLocalizations {
   /// No description provided for @runtimeDeps.
   ///
   /// In zh, this message translates to:
-  /// **'助手依赖（Pi SDK）'**
+  /// **'助手组件'**
   String get runtimeDeps;
 
   /// No description provided for @commonInstalled.
@@ -4625,7 +4667,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantSetupModelBody.
   ///
   /// In zh, this message translates to:
-  /// **'助手通过 Pi SDK 调用你自己的模型服务。填入 API Key，或导入 Pi CLI 的配置。'**
+  /// **'连接模型后，就能请小 C 解释资料、梳理笔记或出题复习。'**
   String get assistantSetupModelBody;
 
   /// No description provided for @assistantSetupModelAction.
@@ -8363,13 +8405,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRuntimeReady.
   ///
   /// In zh, this message translates to:
-  /// **'Node.js 与 Pi SDK 已就绪'**
+  /// **'小 C 已就绪'**
   String get settingsRuntimeReady;
 
   /// No description provided for @settingsRuntimeMissing.
   ///
   /// In zh, this message translates to:
-  /// **'助手未运行 · 检查或安装 Node.js 与 Pi SDK'**
+  /// **'检查或安装小 C 所需组件'**
   String get settingsRuntimeMissing;
 
   /// No description provided for @settingsUsageHint.
@@ -15532,7 +15574,7 @@ abstract class AppLocalizations {
   /// No description provided for @drawerNewChatConfirmBody.
   ///
   /// In zh, this message translates to:
-  /// **'将清空当前画布的对话记录（已贴到画布的卡片与原讲义不受影响）。'**
+  /// **'当前对话会保留。新对话不会带入这段历史，已保存的改动也会保留。'**
   String get drawerNewChatConfirmBody;
 
   /// No description provided for @drawerResize.
