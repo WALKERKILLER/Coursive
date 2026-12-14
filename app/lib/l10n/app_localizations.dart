@@ -98,6 +98,12 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @galleryAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'用户添加的目录'**
+  String get galleryAdded;
+
   /// No description provided for @scheduleStale.
   ///
   /// In zh, this message translates to:
@@ -173,7 +179,7 @@ abstract class AppLocalizations {
   /// No description provided for @exampleJName.
   ///
   /// In zh, this message translates to:
-  /// **'阅读清单'**
+  /// **'阅读清单同步连接器'**
   String get exampleJName;
 
   /// No description provided for @exampleIAccess.
@@ -263,7 +269,7 @@ abstract class AppLocalizations {
   /// No description provided for @exampleGName.
   ///
   /// In zh, this message translates to:
-  /// **'哔哩哔哩（B 站）'**
+  /// **'在线视频字幕导入源'**
   String get exampleGName;
 
   /// No description provided for @exampleFAccess.
@@ -275,7 +281,7 @@ abstract class AppLocalizations {
   /// No description provided for @exampleFAfter.
   ///
   /// In zh, this message translates to:
-  /// **'登录后预览课程资源'**
+  /// **'连接后预览录播和课件'**
   String get exampleFAfter;
 
   /// No description provided for @exampleFBefore.
@@ -293,7 +299,7 @@ abstract class AppLocalizations {
   /// No description provided for @exampleFName.
   ///
   /// In zh, this message translates to:
-  /// **'同济大学'**
+  /// **'教学录播与课件源'**
   String get exampleFName;
 
   /// No description provided for @exampleEAccess.
@@ -305,7 +311,7 @@ abstract class AppLocalizations {
   /// No description provided for @exampleEAfter.
   ///
   /// In zh, this message translates to:
-  /// **'授权后选择课程和资料'**
+  /// **'授权后预览课程和作业截止日期'**
   String get exampleEAfter;
 
   /// No description provided for @exampleEBefore.
@@ -323,7 +329,7 @@ abstract class AppLocalizations {
   /// No description provided for @exampleEName.
   ///
   /// In zh, this message translates to:
-  /// **'复旦大学'**
+  /// **'高校课程与作业源'**
   String get exampleEName;
 
   /// No description provided for @exampleDAccess.
@@ -503,7 +509,7 @@ abstract class AppLocalizations {
   /// No description provided for @galleryDesktop.
   ///
   /// In zh, this message translates to:
-  /// **'已发布桌面包。Android 以本地运行环境检测为准，iPad 暂不支持此原生来源。'**
+  /// **'桌面和 Android 以本地运行环境检测为准。iPad 暂不支持此原生来源。'**
   String get galleryDesktop;
 
   /// No description provided for @galleryUnknown.

@@ -101,6 +101,7 @@ class PluginGallery extends StatefulWidget {
   const PluginGallery({
     super.key,
     required this.query,
+    this.loadExamples = loadPluginExamples,
     required this.installed,
     required this.verified,
     required this.refresh,
@@ -108,6 +109,7 @@ class PluginGallery extends StatefulWidget {
     required this.onIndex,
     required this.install,
   });
+  final Future<List<Map>> Function() loadExamples;
   final String query;
   final Set<String> installed;
   final Map<String, Map> verified;
@@ -120,7 +122,7 @@ class PluginGallery extends StatefulWidget {
 }
 
 class _Gallery extends State<PluginGallery> {
-  late final examples = loadPluginExamples();
+  late final examples = widget.loadExamples();
   String category = '';
   bool loading = false;
   Future<void> refresh() async {
@@ -144,11 +146,9 @@ class _Gallery extends State<PluginGallery> {
         listing?['available'] == false ||
         listing == null &&
             item['native'] == true &&
-            {
-              TargetPlatform.iOS,
-              TargetPlatform.android,
-            }.contains(Theme.of(context).platform);
-    final available = listing != null && !blocked;
+            Theme.of(context).platform == TargetPlatform.iOS;
+    final available =
+        listing != null && !blocked && listing["installedOnly"] != true;
     final status = installed
         ? l10n.commonInstalled
         : blocked
@@ -157,13 +157,15 @@ class _Gallery extends State<PluginGallery> {
         ? l10n.galleryAvailable
         : l10n.galleryOnly;
     final origin = listing == null
-        ? l10n.galleryOnly
+        ? (installed ? l10n.commonInstalled : l10n.galleryOnly)
+        : listing['installedOnly'] == true
+        ? l10n.galleryAdded
         : ('${listing['source']}'.startsWith('bundled:')
               ? l10n.galleryBundle
               : l10n.galleryVerified);
     final platform = blocked
         ? l10n.galleryUnsupported
-        : available
+        : available || installed
         ? l10n.galleryCompatible
         : item['native'] == true
         ? l10n.galleryDesktop
@@ -259,7 +261,11 @@ class _Gallery extends State<PluginGallery> {
       final entries = snapshot.requireData;
       final titles = galleryCategories;
       final labels = _copy;
-      final copy = [for (final item in entries) labels[item['copyKey']]!];
+      final copy = [
+        for (final item in entries)
+          labels[item['copyKey']] ??
+              ['${item['id']}', ...List.filled(4, l10n.galleryUnknown)],
+      ];
       final query = widget.query.trim().toLowerCase();
       final groups = <String, List<int>>{};
       for (final kind in titles.keys) {

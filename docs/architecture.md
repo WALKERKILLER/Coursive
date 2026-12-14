@@ -119,7 +119,7 @@ The course capability adds teaching weeks, schedule links and optional platform 
 ## Invariants
 
 - Credentials never leave the daemon unsealed, and nothing logs or returns them.
-- External platform logic stays in source plugins. Names and examples in inert preview metadata confer no runtime behavior or authority.
+- The core contains no knowledge of a specific institution or course platform.
 - [Model access](specs/0044-provider-access.md) is device-specific. Subscription failures cannot fall through to a paid key.
 - [Branch changes](specs/0045-chat-branches.md) do not run tools. [Attachment collection](specs/0046-chat-attachments.md) excludes published originals and waits for a complete exchange.
 - Long-running daemon work takes a `context.Context` and stops on cancellation; asynchronous Flutter callbacks check `mounted` before touching `BuildContext`.

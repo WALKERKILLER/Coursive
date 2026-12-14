@@ -10,7 +10,7 @@ Explain eight types of extensions before the learner has an account, a network c
 
 ## Contract
 
-The [gallery](../../app/assets/plugin_previews/index.json) holds inert example data. Its detail pages explain placement, behavior, permissions and illustrative package shapes. An example has no download address or authority. Installation is available only through a matching bundled or verified listing. Native sources and host plugins occupy independent namespaces. The platform result and permission review are authoritative. A missing renderer leaves summary, payload and anchors available for export.
+The [gallery](../../app/assets/plugin_previews/index.json) holds inert example data. Its detail pages explain placement, behavior, permissions and illustrative package shapes. An example has no download address or authority. Installation is available only through a matching bundled or verified listing. Native sources and host plugins occupy independent namespaces. The platform result and permission review are authoritative. A missing renderer leaves summary, payload and anchors available for export. Core examples are institution and platform neutral. A matching installed third-party package can show its catalog origin without granting install authority. Android native compatibility depends on the local runtime.
 
 ## Plan
 

@@ -10,6 +10,9 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get galleryAdded => 'User-added catalog';
+
+  @override
   String get scheduleStale => 'Obsolete (kept)';
 
   @override
@@ -54,7 +57,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exampleJAt => 'Material share menu';
 
   @override
-  String get exampleJName => 'Reading list';
+  String get exampleJName => 'Reading list sync connector';
 
   @override
   String get exampleIAccess => 'Read cards and show local notifications';
@@ -99,13 +102,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exampleGAt => 'Link import in Materials';
 
   @override
-  String get exampleGName => 'Bilibili';
+  String get exampleGName => 'Online video and caption import';
 
   @override
   String get exampleFAccess => 'Network access and isolated source credentials';
 
   @override
-  String get exampleFAfter => 'Preview course resources after signing in';
+  String get exampleFAfter =>
+      'Preview recordings and course materials after connecting';
 
   @override
   String get exampleFBefore => 'Disconnected course platform';
@@ -114,14 +118,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exampleFAt => 'Sources and course import';
 
   @override
-  String get exampleFName => 'Tongji University';
+  String get exampleFName => 'Lecture recordings and course materials';
 
   @override
   String get exampleEAccess => 'Network access and isolated source credentials';
 
   @override
   String get exampleEAfter =>
-      'Choose courses and materials after authorization';
+      'Review courses and assignment deadlines after authorization';
 
   @override
   String get exampleEBefore => 'Local course list';
@@ -130,7 +134,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exampleEAt => 'Sources and course import';
 
   @override
-  String get exampleEName => 'Fudan University';
+  String get exampleEName => 'Campus courses and assignments';
 
   @override
   String get exampleDAccess => 'Read selected text';
@@ -221,7 +225,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get galleryDesktop =>
-      'Desktop packages published. Android depends on the local runtime. This native source is unavailable on iPad.';
+      'Desktop and Android availability depends on the local runtime. This native source is unavailable on iPad.';
 
   @override
   String get galleryUnknown => 'No verified compatible package yet';

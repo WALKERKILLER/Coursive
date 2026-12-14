@@ -55,6 +55,8 @@ func TestCourseScheduleHTTP(t *testing.T) {
 		}
 		in["token"] = view.Token
 		call("POST", "/api/schedule/import", in, &view)
+		// Retry the exact request after auto-linking has run.
+		call("POST", "/api/schedule/import", in, &view)
 	}
 	check := func(n int) {
 		t.Helper()

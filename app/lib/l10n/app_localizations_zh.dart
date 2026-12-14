@@ -10,6 +10,9 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get galleryAdded => '用户添加的目录';
+
+  @override
   String get scheduleStale => '已过期（保留）';
 
   @override
@@ -46,7 +49,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exampleJAt => '资料的分享菜单';
 
   @override
-  String get exampleJName => '阅读清单';
+  String get exampleJName => '阅读清单同步连接器';
 
   @override
   String get exampleIAccess => '读取卡片，发送本地通知';
@@ -91,13 +94,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exampleGAt => '导入资料中的链接入口';
 
   @override
-  String get exampleGName => '哔哩哔哩（B 站）';
+  String get exampleGName => '在线视频字幕导入源';
 
   @override
   String get exampleFAccess => '网络访问，使用独立的来源凭据';
 
   @override
-  String get exampleFAfter => '登录后预览课程资源';
+  String get exampleFAfter => '连接后预览录播和课件';
 
   @override
   String get exampleFBefore => '未连接课程平台';
@@ -106,13 +109,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exampleFAt => '资料源与课程导入';
 
   @override
-  String get exampleFName => '同济大学';
+  String get exampleFName => '教学录播与课件源';
 
   @override
   String get exampleEAccess => '网络访问，使用独立的来源凭据';
 
   @override
-  String get exampleEAfter => '授权后选择课程和资料';
+  String get exampleEAfter => '授权后预览课程和作业截止日期';
 
   @override
   String get exampleEBefore => '本地课程列表';
@@ -121,7 +124,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exampleEAt => '资料源与课程导入';
 
   @override
-  String get exampleEName => '复旦大学';
+  String get exampleEName => '高校课程与作业源';
 
   @override
   String get exampleDAccess => '读取已选文字';
@@ -211,7 +214,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get galleryCompatible => '当前运行环境兼容';
 
   @override
-  String get galleryDesktop => '已发布桌面包。Android 以本地运行环境检测为准，iPad 暂不支持此原生来源。';
+  String get galleryDesktop => '桌面和 Android 以本地运行环境检测为准。iPad 暂不支持此原生来源。';
 
   @override
   String get galleryUnknown => '尚无已验证的兼容包';

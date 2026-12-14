@@ -300,6 +300,21 @@ try {
     await a.request("POST", "/api/attachments/place", { ref, target: board.id });
     saved = await a.request("POST", "/api/attachments/save", { ref, target: personal });
   }
+  assert.deepEqual(restored.messages.filter(m => m.role === "user").map(m => m.turnId),restored.path.map(t=>t.id));
+  const removePhoto = "/api/attachments/" + photo.sha256;
+  await assert.rejects(a.request("DELETE", removePhoto), /409/);
+  const detached = await a.request("POST", session + "/detach", {
+    turnId: restored.path[1].id, expected: restored.activeLeafId, hash: photo.sha256,
+  });
+  assert.equal(detached.path[1].files, undefined);
+  assert.equal(detached.path[0].files[0].sha256, ref.sha256);
+  await a.request("DELETE", removePhoto);
+  await a.sync();
+  const peer = await boot("second", false);
+  await peer.sync();
+  await assert.rejects(peer.request("POST", "/api/attachments/file", { ref: photo }, "bytes"), /404/);
+  await peer.close();
+  console.log("✓ authenticated detach, reference guard and synchronized deletion");
   await a.request("DELETE", session);
   const doc = await a.request("GET", "/api/notebooks/" + board.id.slice(3) + "/canvas");
   assert.equal(doc.objects.length, 1);
