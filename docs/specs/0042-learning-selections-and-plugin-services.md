@@ -1,18 +1,18 @@
 # Learning selections and plugin services
 
 Artifact-Version: 1
-Status: Approved
-Approved-By: local deployment owner, explicit implementation request of 2026-12-13. Upstream review pending.
+Status: Implemented
+Review: Upstream approval pending for the selection contract and [decision 0116](../decisions/0116-selection-context.md).
 
 ## Intent
 
-Share a single, bounded selection with the action the learner chooses. Manifest API 3.1.0 also supports the exact 3.0.0 reader. Keep the [plugin fabric](0031-plugin-fabric-core.md), [UI extensions](0032-ui-extension-protocol.md) and [source provider](0024-source-provider-plugins.md) wire versions. Declaring a capability neither grants access nor initiates a transfer.
+Share a single, bounded selection with the action the learner chooses. Manifest API 3.x treats the legacy 3.0.0 declaration as ^3.0.0. Keep the [plugin fabric](0031-plugin-fabric-core.md), [UI extensions](0032-ui-extension-protocol.md) and [source provider](0024-source-provider-plugins.md) wire versions. Declaring a capability neither grants access nor initiates a transfer.
 
 ## Contract
 
 ### SelectionContext
 
-The host constructs a closed object with a nonempty opaque `card_id`, a `kind`, a nonblank `quote` (at most 8192 UTF-16 units) and exactly the fields below. References are local IDs of at most 256 ASCII letters, digits, dots, underscores, colons or hyphens. No file path, credential, stream URL, surrounding document, image or ambient conversation crosses the slot boundary. Integers are nonnegative and JavaScript-safe.
+The host constructs a closed object with a nonempty opaque `card_id`, a `kind`, a nonblank `quote` (at most 8192 UTF-16 units) and exactly the fields below. References are local IDs of at most 256 ASCII letters, digits, dots, underscores, colons or hyphens. No file path, credential, stream URL, surrounding document, image or ambient conversation crosses the slot boundary. Integers are nonnegative, JavaScript-safe numbers with no fractional part. This includes JSON `1.0`.
 
 | kind | Additional fields |
 |---|---|
