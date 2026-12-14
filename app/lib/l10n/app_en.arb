@@ -1,4 +1,5 @@
 {
+  "pluginsReviewAdditionalPermissions": "Review the additional permissions for this update",
   "studyConvertMarkdown": "Convert to Markdown card",
   "studyParseRange": "Page or range, e.g. 2 or 2-5",
   "studyParseFailed": "Could not parse these pages. Check the range and parser settings.",

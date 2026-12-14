@@ -5910,6 +5910,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsWillBeAble => '它将可以';
 
   @override
+  String get pluginsReviewAdditionalPermissions =>
+      'Review the additional permissions for this update';
+
+  @override
   String get pluginsNewPermissions => '新增';
 
   @override

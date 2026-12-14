@@ -5901,6 +5901,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginsWillBeAble => '它将可以';
 
   @override
+  String get pluginsReviewAdditionalPermissions => '请确认本次更新新增的权限';
+
+  @override
   String get pluginsNewPermissions => '新增';
 
   @override

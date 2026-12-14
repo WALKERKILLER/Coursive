@@ -120,6 +120,12 @@ The links are listed under Sources.
 
 Updates show the new version and any added permissions, and wait for the user. Uninstall removes the package, its storage and its vault entries.
 
+### Installation and runtime identity
+
+A failed remote signature check blocks v3 staging even if a cached catalog remains visible. The daemon supplies the signed package file hashes. The host verifies the full regular-file set at preview and confirmation, records the installed hashes and checks them before loading code. A changed executable or missing record requires reinstallation. Only a verified copy matching the saved installation can restore an interrupted replacement.
+
+For every supported manifest version, expanding a permission, host or command list requires separate confirmation. The runtime checks both the declaration and the approved scope. Installation refuses downgrades. Activation failure during an upgrade restores the previous files, grants and settings. External side effects of trusted code can persist.
+
 ## Plan
 
 1. Daemon:
