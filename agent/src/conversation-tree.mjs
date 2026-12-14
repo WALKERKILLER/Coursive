@@ -2,21 +2,26 @@
 // entries up to the next question. The SDK remains the sole log writer.
 export function conversationTree(manager) {
  const nearest=new Map(), turns=new Map(), groups=new Map(), runs=new Set();
+ // The SDK can insert a system message between the run marker and its
+ // first user message. Follow the parent chain, never the previous log line.
+ const pendingFiles=new Map();
  const current=manager.getBranch();
  const selected=new Set(current.map(e=>e.id));
  for (const entry of manager.getEntries()) {
   let owner=nearest.get(entry.parentId) ?? null;
-  if (entry.type==="custom" && entry.customType==="coursive.run") runs.add(entry.data.runId);
+  let files=pendingFiles.get(entry.parentId);
+  if (entry.type==="custom" && entry.customType==="coursive.run") {
+   runs.add(entry.data.runId);
+   files=entry.data.files;
+  }
   if (entry.type==="message" && entry.message.role==="user") {
    const siblings=groups.get(owner)??[];
    groups.set(owner,siblings);
-   const marker=manager.getEntry(entry.parentId);
-   const files=marker?.customType==="coursive.run"?marker.data.files:undefined;
    const turn={id:entry.id,parentId:owner,leaf:entry.id,siblings,files};
    siblings.push(turn);
    turns.set(entry.id,turn);
    owner=entry.id;
-  }
+  }else if(files?.length)pendingFiles.set(entry.id,files);
   if(owner) turns.get(owner).leaf=entry.id;
   nearest.set(entry.id,owner);
  }

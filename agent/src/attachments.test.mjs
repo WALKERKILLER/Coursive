@@ -9,11 +9,12 @@ test("attachment bytes only reach a temporary provider context",async()=>{
  const m=SessionManager.inMemory();
  const parts=await prepareFiles([ref],{input:["image"]},{load:async()=>({bytes:Buffer.from("pixels")})});
  await beginTurn({sessionManager:m},{runId:"file",files:[ref]});
+ m.appendMessage({role:"system",content:"system",timestamp:0});
  m.appendMessage({role:"user",content:"why",timestamp:1});
  const messages=m.buildSessionContext().messages;
  const hydrated=withFileParts(messages,parts);
- assert.equal(hydrated[0].content.at(-1).data,"cGl4ZWxz");
- assert.equal(messages[0].content,"why");
+ assert.equal(hydrated.at(-1).content.at(-1).data,"cGl4ZWxz");
+ assert.equal(messages.at(-1).content,"why");
  assert.doesNotMatch(JSON.stringify(m.getEntries()),/cGl4ZWxz/);
  assert.deepEqual(conversationTree(m).path[0].files,[ref]);
  await assert.rejects(prepareFiles([ref],{}),/模型/);
