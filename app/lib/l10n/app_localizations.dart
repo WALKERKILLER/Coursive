@@ -98,6 +98,12 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @scheduleStale.
+  ///
+  /// In zh, this message translates to:
+  /// **'已过期（保留）'**
+  String get scheduleStale;
+
   /// No description provided for @attReleaseError.
   ///
   /// In zh, this message translates to:
@@ -139,6 +145,90 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'空间归属记录损坏。请从备份恢复资料库中的 spaces/ownership.json，然后重试。'**
   String get spaceDamaged;
+
+  /// No description provided for @scheduleEmptyChanges.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有可导入的日程'**
+  String get scheduleEmptyChanges;
+
+  /// No description provided for @scheduleWindow.
+  ///
+  /// In zh, this message translates to:
+  /// **'未指定结束日期的重复日程只导入从首次发生起的两年。'**
+  String get scheduleWindow;
+
+  /// No description provided for @scheduleFileLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'日历文件不能超过 2 MB'**
+  String get scheduleFileLimit;
+
+  /// No description provided for @scheduleConflict.
+  ///
+  /// In zh, this message translates to:
+  /// **'保留本地修改'**
+  String get scheduleConflict;
+
+  /// No description provided for @scheduleCancelled.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get scheduleCancelled;
+
+  /// No description provided for @scheduleSkipped.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过'**
+  String get scheduleSkipped;
+
+  /// No description provided for @scheduleAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'新增'**
+  String get scheduleAdded;
+
+  /// No description provided for @scheduleUpdates.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新'**
+  String get scheduleUpdates;
+
+  /// No description provided for @scheduleApply.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用变更'**
+  String get scheduleApply;
+
+  /// No description provided for @scheduleReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认日程变更'**
+  String get scheduleReview;
+
+  /// No description provided for @scheduleTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择所属空间'**
+  String get scheduleTarget;
+
+  /// No description provided for @scheduleLMS.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步课程作业'**
+  String get scheduleLMS;
+
+  /// No description provided for @scheduleICS.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入 .ics 日历'**
+  String get scheduleICS;
+
+  /// No description provided for @scheduleImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入与同步'**
+  String get scheduleImport;
 
   /// No description provided for @attSendHint.
   ///
@@ -8873,7 +8963,7 @@ abstract class AppLocalizations {
   /// No description provided for @scheduleEmptyBody.
   ///
   /// In zh, this message translates to:
-  /// **'老师在课上说到带日期的作业、考试或活动时，助手可以把它标记进来，并附上原话和录像时间点。也可以自己添加。'**
+  /// **'手动新建日程、导入 .ics 日历，或同步课程作业。小 C 提取的日期会先请你确认。'**
   String get scheduleEmptyBody;
 
   /// No description provided for @scheduleAdd.
@@ -9064,7 +9154,7 @@ abstract class AppLocalizations {
   /// No description provided for @scheduleNote.
   ///
   /// In zh, this message translates to:
-  /// **'备注'**
+  /// **'本地备注'**
   String get scheduleNote;
 
   /// No description provided for @scheduleNoteHint.

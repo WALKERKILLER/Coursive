@@ -215,7 +215,7 @@ func (s *Server) lmsItems(ctx context.Context, q store.ScheduleQuery) []store.Sc
 // lmsScheduleEntry maps a learning-platform item onto the schedule shape the
 // clients already read.
 func lmsScheduleEntry(it lms.Item, courseTitle string) store.ScheduleItem {
-	return store.ScheduleItem{ID: it.ID, Kind: "homework", Title: it.Title, Detail: it.Detail, DueDate: it.DueDate,
+	return store.ScheduleItem{LocalNote: it.Note, ID: it.ID, Kind: "homework", Title: it.Title, Detail: it.Detail, DueDate: it.DueDate,
 		DueTime: it.DueTime, CourseID: it.CourseID, TMs: -1, Source: "lms", Done: it.Done, CreatedAt: it.UpdatedAt,
 		UpdatedAt: it.UpdatedAt, CourseTitle: courseTitle, URL: it.URL}
 }
@@ -261,6 +261,21 @@ func (s *Server) patchLMSItem(r *http.Request, id string) (any, error) {
 	rawBase, hasBase := p["base"]
 	var err error
 	switch {
+	case (len(p) == 1 || len(p) == 2 && hasBase) && p["local_note"] != nil:
+		note, ok := p["local_note"].(string)
+		if !ok || len(note) > 8000 {
+			return nil, badRequest("本地备注无效")
+		}
+		var base *string
+		if hasBase {
+			snapshot, _ := rawBase.(map[string]any)
+			previous, ok := snapshot["local_note"].(string)
+			if !ok || len(snapshot) != 1 {
+				return nil, badRequest("本地备注确认记录无效")
+			}
+			base = &previous
+		}
+		err = s.LMS.SetNoteIfCurrent(id, note, base)
 	case isDone && (len(p) == 1 || (len(p) == 2 && hasBase)):
 		var base *lms.CompletionBase
 		if hasBase {
@@ -280,7 +295,7 @@ func (s *Server) patchLMSItem(r *http.Request, id string) (any, error) {
 	case len(p) == 1 && isHidden && !hidden:
 		err = s.LMS.Unhide(id)
 	default:
-		return nil, badRequest("学习平台的作业只能标记完成；其他内容请在学习平台中修改")
+		return nil, badRequest("学习平台的作业只能标记完成或修改本地备注；其他内容请在学习平台中修改")
 	}
 	if err != nil {
 		return nil, lmsErr(err)

@@ -10,6 +10,9 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get scheduleStale => '已过期（保留）';
+
+  @override
   String get attReleaseError => '附件已移除，但未能清理副本。请检查存储连接。';
 
   @override
@@ -29,6 +32,48 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get spaceDamaged => '空间归属记录损坏。请从备份恢复资料库中的 spaces/ownership.json，然后重试。';
+
+  @override
+  String get scheduleEmptyChanges => '没有可导入的日程';
+
+  @override
+  String get scheduleWindow => '未指定结束日期的重复日程只导入从首次发生起的两年。';
+
+  @override
+  String get scheduleFileLimit => '日历文件不能超过 2 MB';
+
+  @override
+  String get scheduleConflict => '保留本地修改';
+
+  @override
+  String get scheduleCancelled => '取消';
+
+  @override
+  String get scheduleSkipped => '跳过';
+
+  @override
+  String get scheduleAdded => '新增';
+
+  @override
+  String get scheduleUpdates => '更新';
+
+  @override
+  String get scheduleApply => '应用变更';
+
+  @override
+  String get scheduleReview => '确认日程变更';
+
+  @override
+  String get scheduleTarget => '选择所属空间';
+
+  @override
+  String get scheduleLMS => '同步课程作业';
+
+  @override
+  String get scheduleICS => '导入 .ics 日历';
+
+  @override
+  String get scheduleImport => '导入与同步';
 
   @override
   String get attSendHint => '将发送给当前模型。部分模型不支持图片或扫描页。';
@@ -4975,8 +5020,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scheduleEmpty => '还没有日程';
 
   @override
-  String get scheduleEmptyBody =>
-      '老师在课上说到带日期的作业、考试或活动时，助手可以把它标记进来，并附上原话和录像时间点。也可以自己添加。';
+  String get scheduleEmptyBody => '手动新建日程、导入 .ics 日历，或同步课程作业。小 C 提取的日期会先请你确认。';
 
   @override
   String get scheduleAdd => '添加日程';
@@ -5088,7 +5132,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scheduleNoCourse => '不关联课程';
 
   @override
-  String get scheduleNote => '备注';
+  String get scheduleNote => '本地备注';
 
   @override
   String get scheduleNoteHint => '要求、提交方式…';

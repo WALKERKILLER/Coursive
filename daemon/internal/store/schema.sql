@@ -162,6 +162,7 @@ CREATE TABLE IF NOT EXISTS settings (
 -- assistant. quote keeps the words that mention the date; t_ms points at
 -- them in the lecture recording (-1 when they came from elsewhere).
 CREATE TABLE IF NOT EXISTS schedule (
+  import_hash TEXT NOT NULL DEFAULT '',
   id         TEXT PRIMARY KEY,
   kind       TEXT NOT NULL DEFAULT 'task' CHECK (kind IN ('homework','exam','activity','deadline','task')),
   title      TEXT NOT NULL,

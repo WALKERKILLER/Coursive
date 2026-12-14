@@ -59,6 +59,7 @@ type Link struct {
 }
 
 type platformState struct {
+	Notes         map[string]string               `json:"notes,omitempty"`
 	Title         string                          `json:"title"`
 	Courses       []sources.LMSCourse             `json:"courses"`
 	Assignments   map[string][]sources.Assignment `json:"assignments"`
@@ -71,8 +72,10 @@ type platformState struct {
 }
 
 type stateFile struct {
-	Version int                       `json:"version"`
-	Sources map[string]*platformState `json:"sources"`
+	LastReview   string                    `json:"last_review,omitempty"`
+	ReviewResult string                    `json:"review_result,omitempty"`
+	Version      int                       `json:"version"`
+	Sources      map[string]*platformState `json:"sources"`
 }
 
 // Service is the learning-platform layer.
@@ -249,7 +252,7 @@ func (s *Service) syncOne(ctx context.Context, src Source, before uint64) error 
 				}
 				continue // a course can hide its assignments from students
 			}
-			as[co.ID] = a
+			as[co.ID] = append([]sources.Assignment(nil), a...)
 			ids = append(ids, co.ID)
 		}
 		anns, err := src.Platform.Announcements(ctx, ids, time.Now().Add(-annWindow))
@@ -262,6 +265,7 @@ func (s *Service) syncOne(ctx context.Context, src Source, before uint64) error 
 			return nil
 		}
 		ps := s.platformLocked(src.ID)
+		_, cs = reviewSource(src.ID, ps, append([]sources.LMSCourse(nil), cs...), as)
 		changed := assignmentsChanged(ps.Assignments, as)
 		ps.Title, ps.Courses, ps.Assignments = src.Title, cs, as
 		if err == nil {
@@ -460,6 +464,7 @@ func courseViewLocked(source string, ps *platformState, course sources.LMSCourse
 
 // Item is an assignment as a schedule entry.
 type Item struct {
+	Note       string
 	ID         string
 	Title      string
 	Detail     string
@@ -479,7 +484,7 @@ func itemLocked(source string, ps *platformState, co sources.LMSCourse, a source
 	if a.Points != nil && *a.Points > 0 {
 		detail += fmt.Sprintf(" · %g 分", *a.Points)
 	}
-	it := Item{ID: itemID(source, a.ID), Title: a.Title, Detail: detail, CourseID: ps.Links[co.ID].Course,
+	it := Item{Note: ps.Notes[itemID(source, a.ID)], ID: itemID(source, a.ID), Title: a.Title, Detail: detail, CourseID: ps.Links[co.ID].Course,
 		CourseName: co.Title, Done: doneLocked(ps, source, a), URL: a.URL, UpdatedAt: ps.SyncedAt}
 	if a.DueAt != nil {
 		d := a.DueAt.In(time.Local)

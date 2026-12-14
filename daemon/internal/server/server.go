@@ -378,7 +378,15 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/schedule", s.schedule)
 	h("GET /api/schedule/{id}", s.scheduleItem)
 	h("POST /api/schedule", s.addSchedule)
+	h("POST /api/schedule/import", s.importSchedule)
 	h("PATCH /api/schedule/{id}", s.patchSchedule)
+	h("PATCH /api/lms/items/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		id := r.PathValue("id")
+		if s.LMS == nil || !lms.IsItem(id) {
+			return nil, badRequest("学习平台作业无效")
+		}
+		return s.patchLMSItem(r, id)
+	})
 	h("DELETE /api/schedule/{id}", s.deleteSchedule)
 	h("POST /api/schedule/{id}/confirmed-delete", s.deleteConfirmedSchedule)
 
