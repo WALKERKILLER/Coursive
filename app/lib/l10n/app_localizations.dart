@@ -98,6 +98,12 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @accessSwitchBilling.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换后将停止使用账号订阅，后续请求按 API Key 计费。'**
+  String get accessSwitchBilling;
+
   /// No description provided for @spaceImportFailed.
   ///
   /// In zh, this message translates to:

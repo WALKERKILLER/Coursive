@@ -10,7 +10,7 @@ process.env.AGENT_DATA_DIR = dir;
 const { ModelPipeline } = await import("./models.mjs");
 const prefsFile = join(dir, "assistant.json");
 beforeEach(async () => {
-	await Promise.all(["provider-access.json", "assistant.json", "model-choice.json", "models.json", "keys.json", "provider-links.json"].map(
+	await Promise.all(["auth.json", "provider-access.json", "assistant.json", "model-choice.json", "models.json", "keys.json", "provider-links.json"].map(
 		(name) => rm(join(dir, name), { recursive: true, force: true }),
 	));
 });
@@ -247,7 +247,11 @@ test("a dormant paid key survives account loss and restart until explicitly sele
  const p=new ModelPipeline();
  await p.init();
  await p.setKey("openai","synthetic-key");
- await p.chooseOpenAI("oauth");
+ await assert.rejects(p.chooseOpenAI("oauth"),{status:401});
+ assert.equal(p.openaiMethod,"api_key");
+ await assert.rejects(p.chooseOpenAI("invalid"),{status:400});
+ await p.chooseOpenAI("oauth",account());
+ await p.runtime.logout("openai");
  await assert.rejects(p.runtime.getAuth("openai"),{status:401});
  await p.chooseOpenAI("signed_out");
  const again=new ModelPipeline();
@@ -257,4 +261,35 @@ test("a dormant paid key survives account loss and restart until explicitly sele
  await again.chooseOpenAI("api_key");
  assert.equal((await again.runtime.getAuth("openai")).auth.apiKey,"synthetic-key");
  assert.equal(again.runtime.isUsingOAuth("openai"),false);
+});
+
+const account = () => ({type:"oauth",access:"test-access",refresh:"test-refresh",expires:Date.now()+3600000,accountId:"fixture"});
+test("a real cold SDK discovers a legacy subscription before applying saved keys",async()=>{
+ const auth=join(dir,"auth.json");
+ await writeFile(auth,JSON.stringify({openai:account()}));
+ await writeFile(join(dir,"keys.json"),JSON.stringify({openai:"synthetic-paid"}));
+ const p=new ModelPipeline();
+ await p.init();
+ assert.equal(p.openaiMethod,"oauth");
+ assert.equal(p.runtime.isUsingOAuth("openai"),true);
+ assert.ok((await p.runtime.getAvailable()).some(m=>m.provider==="openai"));
+ assert.equal((await p.runtime.getAuth("openai")).source,"OAuth");
+ for(const disconnect of [()=>p.setKey("openai",""),()=>p.chooseOpenAI("signed_out")]){
+   await disconnect();
+   assert.equal(p.openaiMethod,"signed_out");
+   assert.equal(JSON.parse(await readFile(auth,"utf8")).openai,undefined);
+   await assert.rejects(p.chooseOpenAI("oauth"),{status:401});
+   await p.chooseOpenAI("oauth",account());
+ }
+});
+test("damaged provider choice diagnoses locally without activating a saved paid key",async()=>{
+ const path=join(dir,"provider-access.json");
+ await writeFile(path,"{");
+ await writeFile(join(dir,"keys.json"),JSON.stringify({openai:"synthetic-paid"}));
+ const p=new ModelPipeline();
+ await p.init();
+ assert.equal(p.openaiMethod,"signed_out");
+ assert.match((await p.describe()).error,/provider-access.json/);
+ await assert.rejects(p.runtime.getAuth("openai"),{status:401});
+ assert.equal(await readFile(path,"utf8"),"{");
 });

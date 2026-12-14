@@ -1,4 +1,5 @@
 {
+  "accessSwitchBilling": "Switching stops subscription use. Future requests will be billed to the API key.",
   "spaceImportFailed": "Could not import materials. Check file access and available storage.",
   "spaceUnavailable": "Could not load spaces. Check the library connection and retry.",
   "spaceDamaged": "The space ownership record is damaged. Restore spaces/ownership.json from a library backup and retry.",

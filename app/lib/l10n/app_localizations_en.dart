@@ -10,6 +10,10 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get accessSwitchBilling =>
+      'Switching stops subscription use. Future requests will be billed to the API key.';
+
+  @override
   String get spaceImportFailed =>
       'Could not import materials. Check file access and available storage.';
 

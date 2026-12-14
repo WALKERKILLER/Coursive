@@ -10,6 +10,9 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get accessSwitchBilling => '切换后将停止使用账号订阅，后续请求按 API Key 计费。';
+
+  @override
   String get spaceImportFailed => '无法导入资料，请检查文件是否可读和存储空间是否充足。';
 
   @override

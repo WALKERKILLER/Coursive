@@ -66,6 +66,19 @@ function signalGroup(pid, signal) {
 	}
 }
 
+// Darwin can briefly report EPERM for a process group whose leader is
+// being reaped. Retry after the kernel finishes the exit. A real permission
+// failure must still propagate and a surviving group still needs cleanup.
+async function signalGroupAfterExit(pid, signal) {
+	try {
+		return signalGroup(pid, signal);
+	} catch (error) {
+		if (process.platform !== "darwin" || error.code !== "EPERM") throw error;
+		await delay(25);
+		return signalGroup(pid, signal);
+	}
+}
+
 async function stopTree(child) {
 	if (!child.pid) return;
 	if (windows) {
@@ -75,15 +88,15 @@ async function stopTree(child) {
 		);
 		return;
 	}
-	if (!signalGroup(child.pid, "SIGTERM")) return;
+	if (!await signalGroupAfterExit(child.pid, "SIGTERM")) return;
 	for (let i = 0; i < 10; i++) {
 		await delay(25);
-		if (!signalGroup(child.pid, 0)) return;
+		if (!await signalGroupAfterExit(child.pid, 0)) return;
 	}
-	if (!signalGroup(child.pid, "SIGKILL")) return;
+	if (!await signalGroupAfterExit(child.pid, "SIGKILL")) return;
 	// The group can outlive a leader whose stdio has already closed.
 	for (let i = 0; i < 80; i++) {
-		if (!signalGroup(child.pid, 0)) return;
+		if (!await signalGroupAfterExit(child.pid, 0)) return;
 		await delay(25);
 	}
 	throw new Error("CLI_CLEANUP");
