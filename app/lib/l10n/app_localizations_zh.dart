@@ -34,6 +34,234 @@ class AppLocalizationsZh extends AppLocalizations {
   String get spaceDamaged => '空间归属记录损坏。请从备份恢复资料库中的 spaces/ownership.json，然后重试。';
 
   @override
+  String get exampleJAccess => '读取标题，向授权目标发送数据';
+
+  @override
+  String get exampleJAfter => '确认后把标题发往已连接的清单';
+
+  @override
+  String get exampleJBefore => '选中的资料标题';
+
+  @override
+  String get exampleJAt => '资料的分享菜单';
+
+  @override
+  String get exampleJName => '阅读清单';
+
+  @override
+  String get exampleIAccess => '读取卡片，发送本地通知';
+
+  @override
+  String get exampleIAfter => '定时列出到期卡片';
+
+  @override
+  String get exampleIBefore => '手动查找待复习卡片';
+
+  @override
+  String get exampleIAt => '设置中的自动化';
+
+  @override
+  String get exampleIName => '复习提醒';
+
+  @override
+  String get exampleHAccess => '读取所选页面，运行本地计算';
+
+  @override
+  String get exampleHAfter => '生成可搜索的文字层';
+
+  @override
+  String get exampleHBefore => '不可搜索的扫描页';
+
+  @override
+  String get exampleHAt => 'PDF 页面的文字识别菜单';
+
+  @override
+  String get exampleHName => '文档识字';
+
+  @override
+  String get exampleGAccess => '访问所选链接，确认后写入资料';
+
+  @override
+  String get exampleGAfter => '查看可导入的视频与字幕';
+
+  @override
+  String get exampleGBefore => '一个视频链接';
+
+  @override
+  String get exampleGAt => '导入资料中的链接入口';
+
+  @override
+  String get exampleGName => '哔哩哔哩（B 站）';
+
+  @override
+  String get exampleFAccess => '网络访问，使用独立的来源凭据';
+
+  @override
+  String get exampleFAfter => '登录后预览课程资源';
+
+  @override
+  String get exampleFBefore => '未连接课程平台';
+
+  @override
+  String get exampleFAt => '资料源与课程导入';
+
+  @override
+  String get exampleFName => '同济大学';
+
+  @override
+  String get exampleEAccess => '网络访问，使用独立的来源凭据';
+
+  @override
+  String get exampleEAfter => '授权后选择课程和资料';
+
+  @override
+  String get exampleEBefore => '本地课程列表';
+
+  @override
+  String get exampleEAt => '资料源与课程导入';
+
+  @override
+  String get exampleEName => '复旦大学';
+
+  @override
+  String get exampleDAccess => '读取已选文字';
+
+  @override
+  String get exampleDAfter => '查看释义并保留例句';
+
+  @override
+  String get exampleDBefore => '原文中的生词';
+
+  @override
+  String get exampleDAt => '选中文字后的操作菜单';
+
+  @override
+  String get exampleDName => '划词词典';
+
+  @override
+  String get exampleCAccess => '只读当前资料';
+
+  @override
+  String get exampleCAfter => '点击章节跳至关联段落';
+
+  @override
+  String get exampleCBefore => '按页阅读';
+
+  @override
+  String get exampleCAt => '资料阅读器的视图菜单';
+
+  @override
+  String get exampleCName => '章节地图';
+
+  @override
+  String get exampleBAccess => '读取选区，确认后写入卡片';
+
+  @override
+  String get exampleBAfter => '翻转卡片自测，保留出处';
+
+  @override
+  String get exampleBBefore => '一段定义';
+
+  @override
+  String get exampleBAt => '画布卡片菜单';
+
+  @override
+  String get exampleBName => '复习闪卡';
+
+  @override
+  String get exampleAAccess => '无需额外权限';
+
+  @override
+  String get exampleAAfter => '逐步回答提示问题，再复述证明';
+
+  @override
+  String get exampleABefore => '直接询问一道证明题';
+
+  @override
+  String get exampleAAt => '小 C 输入框的加号菜单';
+
+  @override
+  String get exampleAName => '引导式提问';
+
+  @override
+  String get galleryConnector => '连接器';
+
+  @override
+  String get galleryAutomation => '自动化';
+
+  @override
+  String get galleryCompute => '计算服务';
+
+  @override
+  String get gallerySource => '资料源';
+
+  @override
+  String get gallerySelection => '选区动作';
+
+  @override
+  String get galleryView => '视图';
+
+  @override
+  String get galleryCard => '卡片';
+
+  @override
+  String get gallerySkill => '小 C 工作流（Skill）';
+
+  @override
+  String get galleryCompatible => '当前运行环境兼容';
+
+  @override
+  String get galleryDesktop => '已发布桌面包。Android 以本地运行环境检测为准，iPad 暂不支持此原生来源。';
+
+  @override
+  String get galleryUnknown => '尚无已验证的兼容包';
+
+  @override
+  String get galleryPlatforms => '平台兼容性';
+
+  @override
+  String get galleryVerified => '签名索引';
+
+  @override
+  String get galleryBundle => '随应用提供';
+
+  @override
+  String get galleryConfig => '示例配置';
+
+  @override
+  String get galleryTree => '示例包文件树';
+
+  @override
+  String get galleryAfter => '使用后';
+
+  @override
+  String get galleryBefore => '使用前';
+
+  @override
+  String get galleryEntry => '安装后的位置';
+
+  @override
+  String get galleryAvailable => '可安装';
+
+  @override
+  String get galleryUnsupported => '当前平台暂不支持';
+
+  @override
+  String get galleryOnly => '仅预览';
+
+  @override
+  String get galleryBoth => '合并显示签名索引';
+
+  @override
+  String get galleryRefresh => '刷新完整签名索引';
+
+  @override
+  String get galleryLocal => '离线预览仅展示示例。安装时以签名索引、平台检查和权限确认页为准。';
+
+  @override
+  String get galleryTitle => '插件形态预览';
+
+  @override
   String get scheduleEmptyChanges => '没有可导入的日程';
 
   @override

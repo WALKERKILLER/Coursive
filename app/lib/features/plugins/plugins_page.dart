@@ -19,6 +19,7 @@ import '../sources/source_market.dart';
 import '../sources/source_mirrors.dart';
 import '../sources/sources_page.dart';
 import 'plugin_views.dart';
+import 'plugin_gallery.dart';
 import '../../l10n/l10n.dart';
 
 // The 插件 tab: discover, install and manage plugins
@@ -188,6 +189,39 @@ class _PluginsPageState extends State<PluginsPage> {
   Map<String, dynamic>? _catalog;
   Object? _catalogError;
   bool _fetching = false;
+  bool _merged=true;
+  int _marketRevision=0;
+  Map<String,Map> _sourceListings={};
+  void _sourcesChanged(List<Map<String,dynamic>> listings){
+    if(mounted)setState(()=>_sourceListings={for(final p in listings)'source/${p['id']}':p});
+  }
+
+  Widget _examples(PluginStore store)=>PluginGallery(
+    query:_query,includeIndex:_merged,
+    onIndex:(value)=>setState(()=>_merged=value),
+    refresh:()async{
+      setState((){_marketRevision++;_sourceListings={};});
+      await _refresh();
+    },
+    installed:{
+      for(final p in store.installed)'host/${p['id']}',
+      for(final p in context.watch<AppState>().plugins)'source/${p.id}',
+    },
+    verified:{
+      ..._sourceListings,
+      for(final row in _listings)
+        if(('${row['source']}'.startsWith('bundled:')&&row['official']==true)||'${row['source']}'.startsWith('index:')&& (row['official']==true||row['community']==true))
+          'host/${row['id']}':row
+    },
+    install:(id,source)async{
+      if(source){
+        if(_sourceListings['source/$id']?['available']==true)await installListedSource(context,id);
+      }else{
+        final row=_listing(id);
+        if(row!=null&&(row['official']==true||row['community']==true))await _install(row);
+      }
+    }
+  );
   String _query = '';
   String get _category => _marketCategory.value;
   String? _picked; // 发现: the plugin in the side pane
@@ -280,7 +314,8 @@ class _PluginsPageState extends State<PluginsPage> {
           body = ContentWidth(
             max: kMaxContentWidth + 200,
             child: ListView(padding: EdgeInsets.fromLTRB(pad, 0, pad, Space.huge + MediaQuery.paddingOf(context).bottom), children: [
-              const SourceMarketSection(),
+              _examples(store),
+              if(_merged)SourceMarketSection(key:ValueKey(_marketRevision),onListings:_sourcesChanged),
               const SizedBox(height: Space.xxl),
               EmptyState(icon: Icons.extension_outlined, title: l10n.pluginsAfterAssistant, body: l10n.pluginsNeedAssistant),
             ]),
@@ -378,13 +413,13 @@ class _PluginsPageState extends State<PluginsPage> {
   Widget _discover(PluginStore store, double pad, double width, bool wide) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    if (_catalog == null) return _catalogError == null ? const CenteredLoader() : ErrorState(error: _catalogError!, onRetry: _loadCatalog);
+
     final all = _listings;
     final filtering = _query.trim().isNotEmpty || _category.isNotEmpty;
     final shown = all.where(_matches).toList();
     final featured = filtering ? const <Map<String, dynamic>>[] : all.where((p) => p['featured'] == true).toList();
     final cats = {'source', for (final p in all) ...jsonList(p['categories']).map((c) => '$c')}.where(pluginCategories.containsKey).toList();
-    final errors = jsonList(_catalog!['errors']);
+    final errors = jsonList(_catalog?['errors']);
     // Official plugins first, then one section per added catalog.
     final groups = <String, List<Map<String, dynamic>>>{};
     for (final p in shown) {
@@ -424,6 +459,7 @@ class _PluginsPageState extends State<PluginsPage> {
     final list = RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(padding: EdgeInsets.fromLTRB(pad, 0, pad, Space.huge + MediaQuery.paddingOf(context).bottom), children: [
+        _examples(store),
         SearchBar(
           hintText: l10n.pluginsSearch,
           constraints: const BoxConstraints(minHeight: 52, maxWidth: 640),
@@ -433,6 +469,8 @@ class _PluginsPageState extends State<PluginsPage> {
           onChanged: (v) => setState(() => _query = v),
         ),
         const SizedBox(height: Space.md),
+        if(_merged)...[
+        if(_catalogError!=null)_Banner(icon:Icons.cloud_off_outlined,text:_err(_catalogError!),action:TextButton(onPressed:_loadCatalog,child:Text(l10n.commonRetry)),error:true),
         Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
           FilterChip(label: Text(l10n.commonAll), selected: _category.isEmpty, onSelected: (_) => _marketCategory.value = ''),
           for (final c in cats) FilterChip(label: Text(pluginCategories[c]!), selected: _category == c, onSelected: (on) => _marketCategory.value = on ? c : ''),
@@ -450,8 +488,8 @@ class _PluginsPageState extends State<PluginsPage> {
           const SizedBox(height: Space.xl),
           _Featured(plugins: featured, onOpen: open),
         ],
-        SourceMarketSection(query: _query, category: _category),
-        if (shown.isEmpty)
+        SourceMarketSection(key:ValueKey(_marketRevision),query: _query, category: _category,onListings:_sourcesChanged),
+        if (shown.isEmpty && _catalog!=null && filtering)
           Padding(
             padding: EdgeInsets.only(top: Space.xxl),
             child: EmptyState(icon: Icons.search_off_rounded, title: l10n.pluginsNoMatch, body: l10n.pluginsNoMatchBody),
@@ -476,6 +514,7 @@ class _PluginsPageState extends State<PluginsPage> {
             text: l10n.pluginsMoreHint,
             action: TextButton(onPressed: () => _setThirdParty(context, true).then((_) => _loadCatalog()), child: Text(l10n.commonAllow)),
           ),
+        ],
         ],
       ]),
     );

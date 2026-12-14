@@ -146,6 +146,462 @@ abstract class AppLocalizations {
   /// **'空间归属记录损坏。请从备份恢复资料库中的 spaces/ownership.json，然后重试。'**
   String get spaceDamaged;
 
+  /// No description provided for @exampleJAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取标题，向授权目标发送数据'**
+  String get exampleJAccess;
+
+  /// No description provided for @exampleJAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认后把标题发往已连接的清单'**
+  String get exampleJAfter;
+
+  /// No description provided for @exampleJBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'选中的资料标题'**
+  String get exampleJBefore;
+
+  /// No description provided for @exampleJAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料的分享菜单'**
+  String get exampleJAt;
+
+  /// No description provided for @exampleJName.
+  ///
+  /// In zh, this message translates to:
+  /// **'阅读清单'**
+  String get exampleJName;
+
+  /// No description provided for @exampleIAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取卡片，发送本地通知'**
+  String get exampleIAccess;
+
+  /// No description provided for @exampleIAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'定时列出到期卡片'**
+  String get exampleIAfter;
+
+  /// No description provided for @exampleIBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动查找待复习卡片'**
+  String get exampleIBefore;
+
+  /// No description provided for @exampleIAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置中的自动化'**
+  String get exampleIAt;
+
+  /// No description provided for @exampleIName.
+  ///
+  /// In zh, this message translates to:
+  /// **'复习提醒'**
+  String get exampleIName;
+
+  /// No description provided for @exampleHAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取所选页面，运行本地计算'**
+  String get exampleHAccess;
+
+  /// No description provided for @exampleHAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成可搜索的文字层'**
+  String get exampleHAfter;
+
+  /// No description provided for @exampleHBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'不可搜索的扫描页'**
+  String get exampleHBefore;
+
+  /// No description provided for @exampleHAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'PDF 页面的文字识别菜单'**
+  String get exampleHAt;
+
+  /// No description provided for @exampleHName.
+  ///
+  /// In zh, this message translates to:
+  /// **'文档识字'**
+  String get exampleHName;
+
+  /// No description provided for @exampleGAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'访问所选链接，确认后写入资料'**
+  String get exampleGAccess;
+
+  /// No description provided for @exampleGAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看可导入的视频与字幕'**
+  String get exampleGAfter;
+
+  /// No description provided for @exampleGBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'一个视频链接'**
+  String get exampleGBefore;
+
+  /// No description provided for @exampleGAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入资料中的链接入口'**
+  String get exampleGAt;
+
+  /// No description provided for @exampleGName.
+  ///
+  /// In zh, this message translates to:
+  /// **'哔哩哔哩（B 站）'**
+  String get exampleGName;
+
+  /// No description provided for @exampleFAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'网络访问，使用独立的来源凭据'**
+  String get exampleFAccess;
+
+  /// No description provided for @exampleFAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录后预览课程资源'**
+  String get exampleFAfter;
+
+  /// No description provided for @exampleFBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'未连接课程平台'**
+  String get exampleFBefore;
+
+  /// No description provided for @exampleFAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料源与课程导入'**
+  String get exampleFAt;
+
+  /// No description provided for @exampleFName.
+  ///
+  /// In zh, this message translates to:
+  /// **'同济大学'**
+  String get exampleFName;
+
+  /// No description provided for @exampleEAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'网络访问，使用独立的来源凭据'**
+  String get exampleEAccess;
+
+  /// No description provided for @exampleEAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'授权后选择课程和资料'**
+  String get exampleEAfter;
+
+  /// No description provided for @exampleEBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地课程列表'**
+  String get exampleEBefore;
+
+  /// No description provided for @exampleEAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料源与课程导入'**
+  String get exampleEAt;
+
+  /// No description provided for @exampleEName.
+  ///
+  /// In zh, this message translates to:
+  /// **'复旦大学'**
+  String get exampleEName;
+
+  /// No description provided for @exampleDAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取已选文字'**
+  String get exampleDAccess;
+
+  /// No description provided for @exampleDAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看释义并保留例句'**
+  String get exampleDAfter;
+
+  /// No description provided for @exampleDBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'原文中的生词'**
+  String get exampleDBefore;
+
+  /// No description provided for @exampleDAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'选中文字后的操作菜单'**
+  String get exampleDAt;
+
+  /// No description provided for @exampleDName.
+  ///
+  /// In zh, this message translates to:
+  /// **'划词词典'**
+  String get exampleDName;
+
+  /// No description provided for @exampleCAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'只读当前资料'**
+  String get exampleCAccess;
+
+  /// No description provided for @exampleCAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击章节跳至关联段落'**
+  String get exampleCAfter;
+
+  /// No description provided for @exampleCBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'按页阅读'**
+  String get exampleCBefore;
+
+  /// No description provided for @exampleCAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料阅读器的视图菜单'**
+  String get exampleCAt;
+
+  /// No description provided for @exampleCName.
+  ///
+  /// In zh, this message translates to:
+  /// **'章节地图'**
+  String get exampleCName;
+
+  /// No description provided for @exampleBAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取选区，确认后写入卡片'**
+  String get exampleBAccess;
+
+  /// No description provided for @exampleBAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'翻转卡片自测，保留出处'**
+  String get exampleBAfter;
+
+  /// No description provided for @exampleBBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'一段定义'**
+  String get exampleBBefore;
+
+  /// No description provided for @exampleBAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布卡片菜单'**
+  String get exampleBAt;
+
+  /// No description provided for @exampleBName.
+  ///
+  /// In zh, this message translates to:
+  /// **'复习闪卡'**
+  String get exampleBName;
+
+  /// No description provided for @exampleAAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'无需额外权限'**
+  String get exampleAAccess;
+
+  /// No description provided for @exampleAAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'逐步回答提示问题，再复述证明'**
+  String get exampleAAfter;
+
+  /// No description provided for @exampleABefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'直接询问一道证明题'**
+  String get exampleABefore;
+
+  /// No description provided for @exampleAAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'小 C 输入框的加号菜单'**
+  String get exampleAAt;
+
+  /// No description provided for @exampleAName.
+  ///
+  /// In zh, this message translates to:
+  /// **'引导式提问'**
+  String get exampleAName;
+
+  /// No description provided for @galleryConnector.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接器'**
+  String get galleryConnector;
+
+  /// No description provided for @galleryAutomation.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动化'**
+  String get galleryAutomation;
+
+  /// No description provided for @galleryCompute.
+  ///
+  /// In zh, this message translates to:
+  /// **'计算服务'**
+  String get galleryCompute;
+
+  /// No description provided for @gallerySource.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料源'**
+  String get gallerySource;
+
+  /// No description provided for @gallerySelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'选区动作'**
+  String get gallerySelection;
+
+  /// No description provided for @galleryView.
+  ///
+  /// In zh, this message translates to:
+  /// **'视图'**
+  String get galleryView;
+
+  /// No description provided for @galleryCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'卡片'**
+  String get galleryCard;
+
+  /// No description provided for @gallerySkill.
+  ///
+  /// In zh, this message translates to:
+  /// **'小 C 工作流（Skill）'**
+  String get gallerySkill;
+
+  /// No description provided for @galleryCompatible.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前运行环境兼容'**
+  String get galleryCompatible;
+
+  /// No description provided for @galleryDesktop.
+  ///
+  /// In zh, this message translates to:
+  /// **'已发布桌面包。Android 以本地运行环境检测为准，iPad 暂不支持此原生来源。'**
+  String get galleryDesktop;
+
+  /// No description provided for @galleryUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'尚无已验证的兼容包'**
+  String get galleryUnknown;
+
+  /// No description provided for @galleryPlatforms.
+  ///
+  /// In zh, this message translates to:
+  /// **'平台兼容性'**
+  String get galleryPlatforms;
+
+  /// No description provided for @galleryVerified.
+  ///
+  /// In zh, this message translates to:
+  /// **'签名索引'**
+  String get galleryVerified;
+
+  /// No description provided for @galleryBundle.
+  ///
+  /// In zh, this message translates to:
+  /// **'随应用提供'**
+  String get galleryBundle;
+
+  /// No description provided for @galleryConfig.
+  ///
+  /// In zh, this message translates to:
+  /// **'示例配置'**
+  String get galleryConfig;
+
+  /// No description provided for @galleryTree.
+  ///
+  /// In zh, this message translates to:
+  /// **'示例包文件树'**
+  String get galleryTree;
+
+  /// No description provided for @galleryAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用后'**
+  String get galleryAfter;
+
+  /// No description provided for @galleryBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用前'**
+  String get galleryBefore;
+
+  /// No description provided for @galleryEntry.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装后的位置'**
+  String get galleryEntry;
+
+  /// No description provided for @galleryAvailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'可安装'**
+  String get galleryAvailable;
+
+  /// No description provided for @galleryUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前平台暂不支持'**
+  String get galleryUnsupported;
+
+  /// No description provided for @galleryOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅预览'**
+  String get galleryOnly;
+
+  /// No description provided for @galleryBoth.
+  ///
+  /// In zh, this message translates to:
+  /// **'合并显示签名索引'**
+  String get galleryBoth;
+
+  /// No description provided for @galleryRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新完整签名索引'**
+  String get galleryRefresh;
+
+  /// No description provided for @galleryLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'离线预览仅展示示例。安装时以签名索引、平台检查和权限确认页为准。'**
+  String get galleryLocal;
+
+  /// No description provided for @galleryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'插件形态预览'**
+  String get galleryTitle;
+
   /// No description provided for @scheduleEmptyChanges.
   ///
   /// In zh, this message translates to:
