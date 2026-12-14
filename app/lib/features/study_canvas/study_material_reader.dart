@@ -1,7 +1,19 @@
 part of 'study_canvas.dart';
 
 extension _StudyMaterialReader on StudyCanvasState {
-  Widget _cardBody(StudyDocument d, StudyCard c) => switch (c.type) {
+  Widget _cardBody(StudyDocument d, StudyCard c) {
+    if (c.transcript == null) return _cardContent(d, c);
+    if (c.blocks.isEmpty) return _transcriptBody(c);
+    return Column(
+      children: [
+        Expanded(child: _cardContent(d, c)),
+        const Divider(height: 1),
+        Expanded(child: _transcriptBody(c)),
+      ],
+    );
+  }
+
+  Widget _cardContent(StudyDocument d, StudyCard c) => switch (c.type) {
     _ when _textCard == c && _focusedMaterial != c => _textEditor(c),
     'lecture' || 'video' || 'pdfdoc' => _cardMaterial(c),
     _ when _readerHostsAside(c) => const SizedBox.shrink(),
@@ -265,7 +277,10 @@ extension _StudyMaterialReader on StudyCanvasState {
         ],
         title: Text(_cardHeader(card), maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
-      body: card.type == 'pdfdoc' || card.type == 'pdf' ? _paperReader(d, card, body) : body,
+      body: card.type == 'pdfdoc' || card.type == 'pdf' ? _paperReader(d, card, body)
+          : player != null && player.segments.isNotEmpty
+              ? Column(children: [Expanded(child: body), _liveCaption(card, player)])
+              : body,
     );
   }
 
