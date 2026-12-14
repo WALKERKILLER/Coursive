@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"golang.org/x/text/unicode/norm"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -160,6 +161,16 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 		s.saveLocked()
 	}
 	s.mu.Unlock()
+	if err == nil && ctx.Err() == nil && !res.Partial && res.Error == "" && len(res.Errors) == 0 && res.ConflictDir == "" && checkRoots() == nil {
+		s.mu.Lock()
+		clean := generation == s.saveGeneration && !s.cfg.PendingSave
+		s.mu.Unlock()
+		if clean {
+			if e := s.sweepAttachments(time.Now()); e != nil {
+				slog.Warn("attachment collection deferred", "error", e)
+			}
+		}
+	}
 	s.publish("sync_done", res)
 	return res, err
 }

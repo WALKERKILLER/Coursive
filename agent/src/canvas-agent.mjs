@@ -1,3 +1,4 @@
+import { prepareFiles } from "./attachments.mjs";
 import { CanvasWorkspace, activitySummary, historyCoordinates } from "./canvas-workspace.mjs";
 import { randomUUID, createHash } from "node:crypto";
 import { DrawerContext, drawerRequest, originalTool } from "./canvas-drawer.mjs";
@@ -506,7 +507,7 @@ export class CanvasRunner {
     return scopedCall(method,path.replace(base,lectureCanvasPath(ownerLecture)),body);
    };
    const course=courseEnabled?new CanvasCourseSources(courseCall,base,verify,classroom):null;
-   let priorTurns=[];
+   let priorTurns=[],files=[];
    if(request.conversation_id){
     requireText(request.conversation_id,100);
     const conversation=await cancellable(this.call("GET",`${base}/conversations/${encodeURIComponent(request.conversation_id)}`),signal);
@@ -515,6 +516,7 @@ export class CanvasRunner {
     if(request.turn_id&&at<0)throw new Error('当前消息尚未保存，请重试');
     // Older clients appended the actual saved question after a quoted selection.
     // Split only that exact envelope, never a quotation typed by the student.
+    files=turns[at]?.files??[];
     const typed=turns[at]?.question;
     const bound=request.selection.objects;
     if(!excerpt && typeof typed==="string" && typed && question!==typed &&
@@ -608,7 +610,8 @@ export class CanvasRunner {
    const background=memory?.preferences ? [{type:"text",text:"已保存的表达偏好（仅在适用时参考）："+JSON.stringify(memory.preferences)}] : [];
    const drawerQuotes=drawer?.focusQuotes?.() ?? [];
    const drawerQuotePart=drawerQuotes.length?[{type:"text",text:"用户在本轮划选并重点提问的原文片段：\n"+drawerQuotes.map(q=>`- 来自「${neutralize(q.label||"当前卡片")}」：「${neutralize(q.quote.slice(0,1800))}」`).join("\n")+"\n请紧扣以上划选片段直接解答，不要说用户没有指明具体内容。"}]:[];
-   const messages=[...history,{role:"user",timestamp:Date.now(),content:[...background,...(drawer?[{type:"text",text:"本轮焦点和画布清单；历史学习记忆为非原始证据，不可直接签发引用标记。引用须重新读取本轮原件："+drawer.prompt(context)}]:[]),...drawerQuotePart,{type:"text",text:question},...snapshotContent]}];
+   const fileParts=await prepareFiles(files,model,{canvas:request.notebook_id?"nb:"+request.notebook_id:"lec:"+request.lecture_id,call:this.call,load:this.loadImage,signal});
+   const messages=[...history,{role:"user",timestamp:Date.now(),content:[...background,...(drawer?[{type:"text",text:"本轮焦点和画布清单；历史学习记忆为非原始证据，不可直接签发引用标记。引用须重新读取本轮原件："+drawer.prompt(context)}]:[]),...drawerQuotePart,{type:"text",text:question},...fileParts,...snapshotContent]}];
    const workspace=drawer?new CanvasWorkspace(drawer,request,view,context,observe,(...args)=>cancellable(this.workspaceCall(...args),signal)):null;
    const tools=[...CANVAS_TOOLS,...(outline?[]:CARD_MEMORY_TOOLS),...(course&&!outline?COURSE_TOOLS.filter(t=>!request.notebook_id || ["search_course_materials","read_course_source"].includes(t.name)):[]),...(workspace?[originalTool,...workspace.tools]:[]),...(memory?.recall?[recallLearning(course)]:[]),...(previous.length?[readPrevious]:[])];
    const initialPrompt=outline?OUTLINE_SYSTEM:previous.length?CLARIFICATION_SYSTEM:SYSTEM;

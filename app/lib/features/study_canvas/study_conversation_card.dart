@@ -17,6 +17,8 @@ class _ConversationCardView extends StatefulWidget {
     this.onStop,
     this.onRetry,
     this.branchActions,
+    this.detachFile,
+    this.core,
     this.onRemoveSource,
     this.onPickSources,
     this.onInspectSources,
@@ -55,6 +57,8 @@ class _ConversationCardView extends StatefulWidget {
   final ValueChanged<StudySnapshot>? onSnapshotRetry, onRemovePending;
   final ValueChanged<Map>? onRetry;
   final Widget Function(Map)? branchActions;
+  final Future<bool> Function(Map,Map)? detachFile;
+  final ChatCoreController? core;
   final ValueChanged<Map>? onRemoveSource, onEditVideo;
 
   /// Null hides the vision switch (no visual selection is bound).
@@ -207,7 +211,7 @@ class _ConversationCardViewState extends State<_ConversationCardView>
                         ),
                         child: SingleChildScrollView(
                           primary: false,
-                          child: _composerPane(context),
+                          child:widget.core==null?_composerPane(context):AttachmentComposer(api:owner.widget.api,thread:widget.thread!.conversationId,canvas:owner._canvasId,place:owner._placeChatCards,core:widget.core!,input:widget.input,child:_composerPane(context)),
                         ),
                       ),
                     ],
@@ -229,6 +233,7 @@ class _ConversationCardViewState extends State<_ConversationCardView>
       itemBuilder: (context, i) =>
           Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             _turn(context, turns[i] as Map, newest: i == 0),
+            if(turns[i]['files'] is List)AttachmentChips(owner.widget.api,turns[i]['files'],remove:widget.busy||widget.detachFile==null?null:(file)=>widget.detachFile!(turns[i],file),canvas:owner._canvasId,place:owner._placeChatCards,contains:owner._hasChatCard),
             if(widget.branchActions!=null)widget.branchActions!(turns[i] as Map),
           ]),
     );
@@ -661,9 +666,11 @@ class _ConversationCardViewState extends State<_ConversationCardView>
                     ),
                 ],
               ),
+            const AttachmentTray(),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
+                const AttachmentButton(),
                 if (passage == null)
                   IconButton(
                     tooltip: l10n.studyPickSources,

@@ -55,6 +55,12 @@ func validateFolderTransfer(entries map[string]folderEntry, local map[string]str
 	for p, v := range entries {
 		limit := folderObjectLimit
 		name := filepath.Base(p)
+		if strings.HasPrefix(p, "data/"+blobs) || strings.Contains(p, "/study-assets/chat-attachments/") {
+			limit = 20 << 20
+			if v.Deleted == 0 && name != v.Hash {
+				return errors.New("附件内容与标识不一致")
+			}
+		}
 		if strings.HasPrefix(p, "data/profile/") {
 			limit = dp.Limit(name)
 			if name != dp.Document && v.Deleted == 0 && !strings.HasPrefix(name, "avatar-"+v.Hash+".") {

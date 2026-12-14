@@ -10,6 +10,15 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get attReleaseError => '附件已移除，但未能清理副本。请检查存储连接。';
+
+  @override
+  String get attDetachError => '无法移除附件，请刷新会话后重试。';
+
+  @override
+  String get attTooLarge => '单个附件不能超过 300 MiB，请选择较小的文件。';
+
+  @override
   String get accessSwitchBilling => '切换后将停止使用账号订阅，后续请求按 API Key 计费。';
 
   @override
@@ -20,6 +29,51 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get spaceDamaged => '空间归属记录损坏。请从备份恢复资料库中的 spaces/ownership.json，然后重试。';
+
+  @override
+  String get attSendHint => '将发送给当前模型。部分模型不支持图片或扫描页。';
+
+  @override
+  String get attNext => '下一页';
+
+  @override
+  String get attPrev => '上一页';
+
+  @override
+  String get attPlaced => '已放进画布';
+
+  @override
+  String get attSelect => '选择目标画布';
+
+  @override
+  String get attUpload => '附件尚未上传完成，请重试或移除';
+
+  @override
+  String get attLimit => '每次最多 12 份附件';
+
+  @override
+  String get attUnsupported => '此格式暂不支持预览和发送，可先保存为资料。';
+
+  @override
+  String get attMissing => '附件尚未同步、已失效或无法读取。同步后可重试。';
+
+  @override
+  String get attLocal => '超过 20 MiB，仅保存在此设备，不随聊天同步。';
+
+  @override
+  String get attView => '在资料库中查看';
+
+  @override
+  String get attLocate => '在画布中定位';
+
+  @override
+  String get attPlace => '放进当前画布';
+
+  @override
+  String get attSave => '保存到当前空间资料';
+
+  @override
+  String get attPick => '添加附件';
 
   @override
   String get chatUndoBatch => '撤销本轮更改';

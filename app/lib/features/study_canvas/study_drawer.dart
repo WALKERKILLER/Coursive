@@ -200,6 +200,22 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
     }
   }
 
+  Future<bool> detachFile(Map turn,Map file)async{
+    if(busy||!turns.contains(turn))return false;
+    final previous=turn['files'] as List;
+    setState((){
+      busy=true;
+      turn['files']=List.of(previous)..remove(file);
+    });
+    try{
+      await _save(turns);
+      return true;
+    }catch(_){
+      turn['files']=previous;
+      rethrow;
+    }finally{if(mounted)setState(()=>busy=false);}
+  }
+
   Widget versionControls(ChatTurn turn){
     final store=core.store;
     final versions=store.versions(turns,turn);
@@ -560,6 +576,8 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
     String? preset,
     Map<String, dynamic>? retryTurn,
   }) async {
+    if(core.pendingFiles>0){owner._toast(l10n.attUpload);return;}
+    final files=List.of(retryTurn==null?core.files:(retryTurn['files'] as List? ?? []));
     final question = (preset ?? input.text).trim();
     if (question.isEmpty || busy || binding > 0) return;
     try {
@@ -636,6 +654,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
         'state': interrupted ? 'cancelled' : 'preparing',
         'context_scope': 'selected',
         'chips': archived,
+        if(files.isNotEmpty)'files':files,
         if (ambient != null) 'ambient_focus': ambient,
         'attachments': attachments,
       };
@@ -686,6 +705,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
         rethrow;
       }
       if (!mounted) return;
+      if(retryTurn==null)core.sentFiles(api,session);
       pending = next;
       turns = updated;
       copied.removeWhere(inheriting.contains);
@@ -718,6 +738,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
             viewport.height,
           ],
           'chips': archived,
+        if(files.isNotEmpty)'files':files,
           if (ambient != null) 'ambient_focus': ambient,
           'allow_visuals': useVisuals,
           'auto_apply': apply,

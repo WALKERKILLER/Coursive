@@ -37,13 +37,14 @@ type Templates struct {
 var DefaultTemplates = Templates{Course: "{title}", Lecture: "{date} {title}"}
 
 type Library struct {
-	PublishInk func(string, []pluginfabric.InkSummary)
-	Media      media.MediaProvider
-	PDF        PDFProvider
-	Root       string
-	Store      *store.Store
-	mu         sync.Mutex
-	tpl        Templates
+	attachmentPaths sync.Map // (canvas, digest) -> last verified relative material path
+	PublishInk      func(string, []pluginfabric.InkSummary)
+	Media           media.MediaProvider
+	PDF             PDFProvider
+	Root            string
+	Store           *store.Store
+	mu              sync.Mutex
+	tpl             Templates
 
 	// mirrorMu serializes mirrored writes, recovery and Reindex (mirror.go).
 	mirrorMu             sync.Mutex

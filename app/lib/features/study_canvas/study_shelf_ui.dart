@@ -1362,3 +1362,25 @@ class _Sheet extends CustomPainter {
   bool shouldRepaint(_Sheet o) =>
       o.paper != paper || o.edge != edge || o.fold != fold || o.dark != dark;
 }
+
+extension _PlaceChatCards on StudyCanvasState {
+  bool _hasChatCard(String id)=>document?.cards.any((c)=>c.id==id)??false;
+  void _placeChatCards(List rows) {
+    final d=document;
+    if(!mounted||d==null||!d.editable(d.activeLayer)||rows.isEmpty)throw StateError(l10n.attMissing);
+    final existing=d.cards.where((c)=>c.id==rows.first['id']).firstOrNull;
+    if(existing!=null){_revealCard(existing);return;}
+    final cards=[for(final r in rows)StudyCard.fromJson(r as Map)];
+    if(d.cards.length+cards.length>2000)throw FormatException(l10n.studyCardLimit);
+    d.checkpoint();
+    var at=_world(_viewport.center(Offset.zero));
+    for(final card in cards){
+      card.layer=d.activeLayer;
+      card.rect=Rect.fromCenter(center:at,width:card.rect.width,height:card.rect.height);
+      d.cards.add(card);
+      at+=Offset(0,card.rect.height+32);
+    }
+    d.changed();
+    _revealCard(cards.first);
+  }
+}

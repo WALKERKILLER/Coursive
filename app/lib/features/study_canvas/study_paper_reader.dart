@@ -17,14 +17,14 @@ class StudyPaperReader extends StatefulWidget {
     required this.navigation,
     required this.read,
     required this.jump,
-    required this.useSelection,
+    this.useSelection,
   });
   final Widget body;
   final int page, count;
   final Future<Map> Function(String query, int first) navigation;
   final Future<String> Function(int page) read;
   final Future<void> Function(int page) jump;
-  final Future<void> Function(int page, TextRange range, String quote, bool ask)
+  final Future<void> Function(int page, TextRange range, String quote, bool ask)?
   useSelection;
   @override
   State<StudyPaperReader> createState() => _StudyPaperReaderState();
@@ -120,7 +120,7 @@ class _StudyPaperReaderState extends State<StudyPaperReader> {
     final request = _request;
     setState(() => _busy = true);
     try {
-      await widget.useSelection(
+      await widget.useSelection!(
         widget.page,
         range,
         range.textInside(_text),
@@ -236,7 +236,7 @@ class _StudyPaperReaderState extends State<StudyPaperReader> {
                                   ),
                                   if (!_busy && _error == null && _text.isEmpty)
                                     Text(l10n.studyPaperNoText),
-                                  Row(
+                                  if(widget.useSelection!=null) Row(
                                     mainAxisAlignment: MainAxisAlignment.end,
                                     children: [
                                       TextButton(

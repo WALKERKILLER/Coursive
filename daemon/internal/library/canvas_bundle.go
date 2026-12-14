@@ -260,7 +260,25 @@ func (l *Library) snapshotBundle(ctx context.Context, id string, withMedia bool)
 		}
 		raw, err := readCanvasJSON(root, file, StudyDocumentLimit)
 		if err == nil {
-			snap.json["conversations/"+name], err = remapJSON(raw, rewrite)
+			// Exclude names and digests too, including inactive versions.
+			var conversation map[string]any
+			dec := json.NewDecoder(bytes.NewReader(raw))
+			dec.UseNumber()
+			if dec.Decode(&conversation) != nil || dec.Decode(new(any)) != io.EOF {
+				return ErrStudyInvalid
+			}
+			for _, key := range []string{"turns", "inactiveTurns"} {
+				turns, _ := conversation[key].([]any)
+				for _, v := range turns {
+					turn, _ := v.(map[string]any)
+					delete(turn, "files")
+				}
+			}
+			clean, e := json.Marshal(conversation)
+			if e != nil {
+				return e
+			}
+			snap.json["conversations/"+name], err = remapJSON(clean, rewrite)
 		}
 		return err
 	})
@@ -281,6 +299,12 @@ func walkCanvasFiles(root *os.Root, rel string, visit func(string) error) error 
 	return fs.WalkDir(root.FS(), rel, func(file string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
+		}
+		if file == rel+"/chat-attachments" && path.Base(rel) == "study-assets" {
+			if entry.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
 		}
 		if strings.HasPrefix(entry.Name(), ".") {
 			if entry.IsDir() {

@@ -312,7 +312,10 @@ extension _DrawerView on _CanvasDrawerState {
     );
   }
 
-  Widget _composer(BuildContext context, BoxConstraints box) {
+  Widget _composer(BuildContext context, BoxConstraints box) => AttachmentComposer(
+    api:api,thread:session,canvas:canvas,core:core,input:input,place:owner._placeChatCards,
+    child:_chatInput(context,box));
+  Widget _chatInput(BuildContext context, BoxConstraints box) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     return ConstrainedBox(
@@ -524,12 +527,14 @@ extension _DrawerView on _CanvasDrawerState {
                         ],
                       ),
                     ),
+                  const AttachmentTray(),
                   if (matches.isNotEmpty || cardMatches.isNotEmpty || lessonMatches.isNotEmpty)
                     _resourceMenu(),
                   const SizedBox(height: Space.xs),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
+                      const AttachmentButton(),
                       Expanded(
                         child: CallbackShortcuts(
                           bindings: {
@@ -1287,6 +1292,7 @@ extension _DrawerView on _CanvasDrawerState {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           KeyedSubtree(key: _turnKey(turnId), child: userBubble),
+          if(turn['files'] is List) AttachmentChips(api,turn['files'],remove:busy?null:(file)=>detachFile(turn,file),canvas:canvas,place:owner._placeChatCards,contains:owner._hasChatCard),
           ConstrainedBox(
             constraints: BoxConstraints(minHeight: minAnswerHeight),
             child: Align(

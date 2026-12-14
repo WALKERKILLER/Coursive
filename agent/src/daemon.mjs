@@ -107,8 +107,8 @@ export function commitTaskIndex(revision, content) {
 }
 
 /** Fetch binary content (an image) from daemon. */
-export async function fetchBytes(path, { maxBytes = Infinity, signal } = {}) {
-	const res = await fetch(BASE + path, { headers: { Authorization: `Bearer ${requestToken()}` }, signal: AbortSignal.any([signal ?? new AbortController().signal, AbortSignal.timeout(60_000)]) });
+export async function fetchBytes(path, { maxBytes = Infinity, signal, post } = {}) {
+	const res = await fetch(BASE + path, { ...(post?{method:"POST",body:JSON.stringify(post)}:{}), headers: { Authorization: `Bearer ${requestToken()}` }, signal: AbortSignal.any([signal ?? new AbortController().signal, AbortSignal.timeout(60_000)]) });
 	await requireSuccess(res);
 	const chunks = [];
 	let size = 0;
