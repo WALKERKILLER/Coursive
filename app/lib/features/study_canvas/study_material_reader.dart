@@ -607,30 +607,22 @@ extension _StudyMaterialReader on StudyCanvasState {
           if (_activeLocalVideo == card.id) _publishPosition(card.sourceLectureId, ms);
         },
       ),
-      'pdfdoc' when _inlinePDF => _CanvasPdf(
-        key: _pdfBodies.putIfAbsent(
-          card.id,
-          () => GlobalKey<_CanvasPdfState>(),
-        ),
-        owner: this,
-        card: card,
-      ),
+      'pdfdoc' when _inlinePDF => _inlinePaper(card),
       'pdfdoc' => _PDFBody(owner: this, card: card),
-      'pdf' when _pdfPageCard(card) => _CanvasPdf(
-        key: _pdfBodies.putIfAbsent(
-          card.id,
-          () => GlobalKey<_CanvasPdfState>(),
-        ),
-        owner: this,
-        card: card,
-        root: document!.cards.firstWhere((p) => p.id == card.pdfColumn),
-      ),
+      'pdf' when _pdfPageCard(card) => _inlinePaper(card, root: document!.cardById(card.pdfColumn)),
       'pdf' => Image.network(
         widget.api.fileUrl(card.path),
         fit: BoxFit.contain,
       ),
       _ => _textReadingBody(card),
     },
+  );
+
+  Widget _inlinePaper(StudyCard card, {StudyCard? root}) => _CanvasPdf(
+    key: _pdfBodies.putIfAbsent(card.id, GlobalKey<_CanvasPdfState>.new),
+    owner: this,
+    card: card,
+    root: root,
   );
 
   Widget _textReadingBody(StudyCard card, {bool sidebar = false}) {

@@ -219,11 +219,11 @@ extension _CanvasScene on StudyCanvasState {
     // Hardware video stays on its own texture while playing.
     final cachedInkScene = denseScene && d.inkPointCount >= 200000;
     // Overview thumbnails are already lighter than an additional stage bitmap.
-    final freezeWorld =
+    final worldPreview =
         denseScene &&
-        !_visibility.overview &&
         widget._player?.playing != true &&
         !_localVideoKeys.values.any((k) => k.currentState?.isPlaying == true);
+    final freezeWorld = worldPreview && !_visibility.overview;
     final previewRatio = budget.previewRatio(stage.size, _visibility.stageZoom);
     return _cameraTransform(
       d,
@@ -238,20 +238,14 @@ extension _CanvasScene on StudyCanvasState {
           children: [
             ..._worldLinks(d, stage),
             for (final c in mounted)
-              if (!_visibility.showCard(c) &&
-                  !_runningAside(c) &&
-                  c.id != _activeLocalVideo &&
-                  c != _textCard)
-                _placedCard(c, stage, overviewCard(c), overview: true)
-              else
-                _placedCard(
-                  c,
-                  stage,
-                  freezeWorld || cachedInkScene
-                      ? richCard(c)
-                      : _cardPreview(c, richCard(c), budget),
-                  overview: false,
-                ),
+              _placedCard(
+                c,
+                stage,
+                overviewCard,
+                richCard,
+                freezeWorld || cachedInkScene ? null : budget,
+                retainReader: !worldPreview,
+              ),
             for (final o in d.pluginsIn(stage))
               _pluginObject(o, stage, _enabledPlugins.contains(o.pluginId)),
             for (final preview in [false, true]) _worldInk(d, stage, budget, preview: preview),
@@ -302,7 +296,9 @@ extension _CanvasScene on StudyCanvasState {
     // raster scale for the gesture so each pointer sample can reuse it.
     final ratio =
         budget.pixelRatio * math.min(1.0, (_contacts.pinchZoom ?? document!.zoom) * c.contentScale);
-    final capture = c.visualBounds.overlaps(_visibleWorld) && budget.reserveCard(size, ratio);
+    final capture = _visibility.showsDetail(c) &&
+        c.visualBounds.overlaps(_visibleWorld) &&
+        budget.reserveCard(size, ratio);
     return ValueListenableBuilder<bool>(
       valueListenable: _pinching,
       child: child,
@@ -311,7 +307,45 @@ extension _CanvasScene on StudyCanvasState {
     );
   }
 
-  Widget _placedCard(StudyCard c, Rect stage, Widget child, {required bool overview}) {
+  Widget _placedCard(
+    StudyCard c,
+    Rect stage,
+    Widget Function(StudyCard) overviewCard,
+    Widget Function(StudyCard) richCard,
+    CanvasRasterBudget? budget, {
+    required bool retainReader,
+  }) {
+    final overview = !_visibility.showCard(c) &&
+        !_runningAside(c) && c.id != _activeLocalVideo && c != _textCard;
+    // Whole-world previews change parents at the overview boundary.
+    // Moving live readers through that transition stalls dense scenes.
+    final paper = retainReader && (c.type == 'pdfdoc' ? _inlinePDF : _pdfPageCard(c));
+    // Only keep readers already open on this stage. Crossing back during
+    // the same gesture should not reopen each file or reset its scroll.
+    final retain = overview && paper && _pdfPinching && _pdfBodies[c.id]?.currentState != null;
+    Widget child;
+    if (overview && !retain) {
+      child = overviewCard(c);
+    } else {
+      final body = richCard(c);
+      child = _rotatedCard(c, budget == null ? body : _cardPreview(c, body, budget));
+      if (paper) {
+        child = Stack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.none,
+          children: [
+            Offstage(
+              offstage: overview,
+              child: ExcludeFocus(
+                excluding: overview,
+                child: TickerMode(enabled: !overview, child: child),
+              ),
+            ),
+            if (overview) overviewCard(c),
+          ],
+        );
+      }
+    }
     final session = _transformSession;
     final frame = overview ? c.rect : c.visualBounds;
     return Positioned.fromRect(
@@ -323,7 +357,7 @@ extension _CanvasScene on StudyCanvasState {
         card: true,
         child: KeyedSubtree(
           key: ValueKey('study-card/${c.id}'),
-          child: overview ? child : _rotatedCard(c, child),
+          child: child,
         ),
       ),
     );

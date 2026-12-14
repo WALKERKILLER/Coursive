@@ -19,12 +19,19 @@ extension _CanvasInput on StudyCanvasState {
     );
   }
 
-  bool _onPdf(Offset global) => _pdfBodies.values.any((key) {
+  Iterable<GlobalKey<_CanvasPdfState>> get _visiblePdfs =>
+      _pdfBodies.values.where((key) {
+        final card = key.currentState?.widget.card;
+        return card != null && _visibility.showsDetail(card);
+      });
+
+  bool _hit(GlobalKey key, Offset global) {
     final box = key.currentContext?.findRenderObject() as RenderBox?;
-    return box != null &&
-        box.hasSize &&
-        box.size.contains(box.globalToLocal(global));
-  });
+    return box != null && box.hasSize && box.size.contains(box.globalToLocal(global));
+  }
+
+  bool _onPdf(Offset global) => _visiblePdfs.any((key) => _hit(key, global));
+
   void _clearPaperCursor() {
     if (_eraserCursor != null) {
       _eraserCursor = null;
@@ -55,17 +62,12 @@ extension _CanvasInput on StudyCanvasState {
       _topBarKey,
       _shelfKey,
       if (includePdf)
-        for (final entry in _pdfBodies.entries)
-          if (!_selectsPdf(entry.key) &&
-              (entry.value.currentState?.widget.root == null || expandedInk))
-            entry.value,
+        for (final key in _visiblePdfs)
+          if (!_selectsPdf(key.currentState!.widget.card.id) &&
+              (key.currentState!.widget.root == null || expandedInk))
+            key,
     ]) {
-      final box = key.currentContext?.findRenderObject() as RenderBox?;
-      if (box != null &&
-          box.hasSize &&
-          box.size.contains(box.globalToLocal(global))) {
-        return true;
-      }
+      if (_hit(key, global)) return true;
     }
     return false;
   }
