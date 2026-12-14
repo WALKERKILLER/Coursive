@@ -128,19 +128,7 @@ class PluginContributionBinder {
 /// The live binder additionally requires the host's granted permissions.
 /// Raw manifest validation alone cannot establish runtime consent.
 UiSlotContribution? grantedSlotContribution(PluginEntry e) {
-  if (const {
-    'canvas.card.renderer',
-    'canvas.card.actions',
-    'selection.actions',
-  }.contains(e.target)) {
-    final grants = jsonList(e.plugin['permissions'])
-        .whereType<Map>()
-        .map((p) => p['id']);
-    if (!grants.contains('library.read') ||
-        jsonList(e.plugin['needs_permissions']).isNotEmpty) {
-      return null;
-    }
-  }
+  if (jsonList(e.plugin['needs_permissions']).isNotEmpty) return null;
   return slotContribution(e);
 }
 

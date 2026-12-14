@@ -2,6 +2,8 @@ part of 'study_canvas.dart';
 
 /// The slot target plugin canvas tools render in (`uiSlotCatalog`).
 const _canvasTools = 'canvas.toolbar.tools';
+const _canvasSlotWidth = 240.0;
+const _pluginActionExtent = 40.0;
 
 // Plugin controls are live only under the selection tool. A drag has a
 // transient preview and commits once on release.
@@ -46,7 +48,7 @@ extension _StudyPlugins on StudyCanvasState {
       yield PluginViewPatchScope(
         onPatch: _pluginPatch,
         child: SizedBox(
-          width: 240,
+          width: _canvasSlotWidth,
           child: _CanvasSlot(c, {
             'card_id': card.id,
             'type': card.type,
@@ -80,6 +82,7 @@ extension _StudyPlugins on StudyCanvasState {
                 enabled: enabled,
                 document: document!,
                 open: () => _openPluginReader(o.id),
+                onRejected: (message) => _toast(l10n.studyPluginBatchFailed(message)),
                 child: child!,
               ),
             );
@@ -94,7 +97,7 @@ extension _StudyPlugins on StudyCanvasState {
                   if (o.mode != 'fixed') ...[
                     Positioned(
                       top: 0,
-                      right: 40,
+                      right: _pluginActionExtent,
                       child: IconButton(
                         tooltip: l10n.studyOpenMaterial,
                         icon: const Icon(Icons.open_in_full_rounded, size: 16),
@@ -167,7 +170,7 @@ extension _StudyPlugins on StudyCanvasState {
       child: PluginRenderFallback(
         fallback: fallback,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(12, 40, 12, 12),
+          padding: const EdgeInsets.fromLTRB(Space.md, _pluginActionExtent, Space.md, Space.md),
           child: PluginViewPatchScope(
             onPatch: (id, patch) async {
               if (id != object.pluginId ||
@@ -500,12 +503,14 @@ class _PluginGesture extends StatefulWidget {
     required this.document,
     required this.enabled,
     required this.open,
+    required this.onRejected,
     required this.child,
   });
   final StudyPluginObject object;
   final StudyDocument document;
   final bool enabled;
   final VoidCallback open;
+  final ValueChanged<String> onRejected;
   final Widget child;
   @override
   State<_PluginGesture> createState() => _PluginGestureState();
@@ -549,10 +554,14 @@ class _PluginGestureState extends State<_PluginGesture> {
       onPanCancel: reset,
       onPanEnd: canMove
           ? (_) {
-              if (moving) {
+              if (!moving) return;
+              try {
                 widget.document.movePluginObject(widget.object, delta);
+              } on FormatException catch (e) {
+                if (mounted) widget.onRejected(e.message);
+              } finally {
+                if (mounted) reset();
               }
-              reset();
             }
           : null,
       child: Transform.translate(offset: delta, child: widget.child),

@@ -168,6 +168,7 @@ const plugins = new PluginHost({
 	bundledDir: bundledPluginsDir,
 	daemon: api,
 	hostDaemon: hostApi,
+	inkInterest: active => process.stdout.write(`AGENT_INK ${active ? 1 : 0}\n`),
 	notify: (data) => api("POST", "/api/agent/event", { type: "plugin_event", data }).catch(() => {}),
 	convOf: (id) => live.get(id),
 	guard,

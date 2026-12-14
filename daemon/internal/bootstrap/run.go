@@ -217,9 +217,10 @@ func Run(ctx context.Context, opts Options, ready func(Ready)) error {
 	srv.PluginActions = &pluginbridge.Bridge{Registry: hostPlugins, Executor: hostPlugins, Approvals: hostPlugins}
 	srv.PluginWebPages = hostPlugins
 	srv.DocumentParsers = hostPlugins.DocumentParsers
-	lib.PublishInk = pluginfabric.InkBus(ctx, func(ctx context.Context, event pluginfabric.InkEvent) {
-		_ = sup.Call(ctx, "POST", "/events/card-ink", event, nil)
-	})
+	// Only the Node host loads local ink observers.
+	if nodeHost, ok := sup.(*agent.Supervisor); ok {
+		lib.PublishInk = pluginfabric.InkBus(ctx, nodeHost.PublishInk)
+	}
 	srv.PluginWebPreview = os.Getenv("COURSIVE_WEBUI_PREVIEW") == "1"
 	srv.Notes = notify.Open(filepath.Join(dataDir, "notifications.json"), func(it notify.Item) { bus.Publish("notification", it) })
 	srv.ApplySettings(ctx)

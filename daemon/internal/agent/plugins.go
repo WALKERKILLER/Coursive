@@ -241,3 +241,15 @@ func hostActionErr(call pluginbridge.Call, he *HostError) *pluginbridge.Error {
 	}
 	return e
 }
+
+// PublishInk uses the active process's subscription hint only to suppress
+// traffic. The host rechecks the grants and handlers at delivery.
+func (s *Supervisor) PublishInk(ctx context.Context, event pluginfabric.InkEvent) {
+	s.mu.Lock()
+	observers, st := s.inkObservers, s.status
+	s.mu.Unlock()
+	if observers == nil || !observers.Load() || st.State != "ready" || st.Port == 0 {
+		return
+	}
+	_ = callHost(ctx, http.DefaultClient.Do, fmt.Sprintf("http://127.0.0.1:%d", st.Port), s.Token, http.MethodPost, "/events/card-ink", event, nil)
+}

@@ -511,9 +511,9 @@ extension _CanvasScene on StudyCanvasState {
           _paperInput(d, _paperLayers(d, dense)),
           if (!_snapshotting)
             Positioned(
-              top: 86,
-              right: 16,
-              width: 240,
+              top: _topBarsBottom + Space.md,
+              right: Space.lg,
+              width: _canvasSlotWidth,
               child: IgnorePointer(
                 child: UiSlotOutlet(
                   target: 'canvas.overlay',

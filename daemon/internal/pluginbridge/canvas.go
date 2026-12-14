@@ -32,7 +32,7 @@ func validateSlot(plugin Plugin, req Request) *Error {
 }
 
 func validateCanvasPatch(plugin Plugin, req Request, result Result) *Error {
-	if result.ViewPatch != nil && result.ViewPatch.Patch["canvas"] != nil && plugin.Slots[req.ViewID] != "" && plugin.Slots[req.ViewID] != "canvas.toolbar.tools" && !granted(plugin.Permissions, "library.write") {
+	if result.ViewPatch != nil && result.ViewPatch.Patch["canvas"] != nil && plugin.Slots[req.ViewID] != "canvas.toolbar.tools" && !granted(plugin.Permissions, "library.write") {
 		return &Error{Code: CodePermissionDenied, Message: "画布写入需要 library.write"}
 	}
 	return nil

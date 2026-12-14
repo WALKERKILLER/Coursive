@@ -36,3 +36,19 @@ func TestSelectionSlotClosedContextAndPermission(t *testing.T) {
 		t.Fatal("ungranted canvas patch")
 	}
 }
+
+func TestCanvasPatchRequiresToolOrWriteGrant(t *testing.T) {
+	p := Plugin{Slots: map[string]string{"tool": "canvas.toolbar.tools", "item": "canvas.card.actions"}}
+	patch := Result{ViewPatch: &ViewPatch{Patch: map[string]any{"canvas": map[string]any{}}}}
+	for _, view := range []string{"", "unknown", "item", "tool"} {
+		p.Permissions = nil
+		err := validateCanvasPatch(p, Request{ViewID: view}, patch)
+		if view == "tool" && err != nil || view != "tool" && (err == nil || err.Code != CodePermissionDenied) {
+			t.Fatalf("view %q: %v", view, err)
+		}
+		p.Permissions = []string{"library.write"}
+		if err := validateCanvasPatch(p, Request{ViewID: view}, patch); err != nil {
+			t.Fatal(view, err)
+		}
+	}
+}

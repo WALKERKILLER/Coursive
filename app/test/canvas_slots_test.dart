@@ -278,6 +278,52 @@ void main() {
     expect(key.currentState!.document!.pluginObjects.single.title, '复习卡');
     await fixture.close(t);
   });
+  testWidgets('saved renderer remounts after close and reopen', (t) async {
+    final api = _Api();
+    UiSlotRegistry registry() => UiSlotRegistry()..register(UiSlotContribution(
+      target: 'canvas.card.renderer',
+      mode: UiSlotMode.keyed,
+      key: '$owner/word',
+      id: 'word',
+      pluginId: owner,
+      builder: (_, data) => Text('mounted ${data['object']['content']['title']}'),
+    ));
+    final first = registry();
+    final key = await fixture.open(t, api, wrap: (app) => _wrap(app, first));
+    final d = key.currentState!.document!;
+    d.renamePluginObject(d.pluginObjects.single, 'persisted');
+    await t.pumpAndSettle();
+    expect(find.text('mounted persisted'), findsOneWidget);
+    await key.currentState!.flush();
+    await fixture.close(t);
+    first.removePlugin(owner);
+    final second = UiSlotRegistry();
+    await fixture.open(t, api, wrap: (app) => _wrap(app, second));
+    expect(find.byType(CanvasFallback), findsOneWidget);
+    second.replaceAll(registry().contributions('canvas.card.renderer').toList());
+    await t.pumpAndSettle();
+    expect(find.text('mounted persisted'), findsOneWidget);
+    expect(find.byType(CanvasFallback), findsNothing);
+    await fixture.close(t);
+  });
+
+  testWidgets('refused object drag restores position and reports the failure', (t) async {
+    final key = await fixture.open(t, _Api());
+    final d = key.currentState!.document!;
+    final before = d.pluginObjects.single;
+    final target = find.byKey(const ValueKey('study-plugin/word'));
+    final origin = t.getTopLeft(target);
+    final g = await t.startGesture(origin + const Offset(14, 16), kind: PointerDeviceKind.mouse);
+    await g.moveBy(const Offset(60, 0));
+    await g.moveBy(const Offset(2e9, 0));
+    await g.up();
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(d.pluginObjects.single, same(before));
+    expect(t.getTopLeft(target), origin);
+    expect(find.textContaining(l10n.studyPluginBatchFailed('')), findsWidgets);
+    await fixture.close(t);
+  });
   testWidgets(
     'pointer drag commits once while pen input writes on the canvas',
     (t) async {
