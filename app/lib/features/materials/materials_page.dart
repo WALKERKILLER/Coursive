@@ -189,7 +189,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
               ),
               if (labels.length > 1)
                 PopupMenuButton<String>(
-                  tooltip: l10n.screenLibrary,
+                  tooltip: l10n.spaceCourses,
                   onSelected: (key) => setState(() => selected = key),
                   itemBuilder: (_) => [
                     for (final entry in labels.entries)
