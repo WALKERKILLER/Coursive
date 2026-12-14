@@ -272,6 +272,11 @@ extension _StudyEvidence on StudyCanvasState {
       )
       .firstOrNull;
 
+  bool _samePdfSource(StudyCard card, StudyAnchor a) =>
+      (card.pageCount <= 0 || a.page <= card.pageCount) &&
+      (a.documentId.isEmpty ||
+          a.documentId == (card.documentId.isEmpty ? card.source : card.documentId));
+
   /// Validates [evidence] against the canvas as it is now.
   _EvidenceView _evidenceView(Map evidence) {
     final d = document!;
@@ -319,6 +324,9 @@ extension _StudyEvidence on StudyCanvasState {
       }
     }
     final upright = card.rotation == 0 && card.quarterTurns % 4 == 0;
+    if (card.type == 'pdfdoc' && a.page > 0 && !_samePdfSource(card, a)) {
+      return _EvidenceView.invalid(l10n.studyEvidenceStale);
+    }
     if (card.type == 'pdfdoc' && a.page > 0 &&
         (card.page != a.page || (a.end > a.start && (card.textBoxes.isEmpty ||
             a.end > card.text.length || a.start < 0 ||
@@ -444,6 +452,10 @@ extension _StudyEvidence on StudyCanvasState {
       d.changed();
     }
     Map? page;
+    // The displayed text can outlive a replacement or a page move.
+    if (card != null && card.type == 'pdfdoc' && a.page > 0 && a.end > a.start) {
+      view = _EvidenceView(card, const [], page: a.page);
+    }
     if (view.page > 0 && card != null) {
       try {
         page = await _loadPDFPage(card, view.page) as Map;
@@ -453,7 +465,13 @@ extension _StudyEvidence on StudyCanvasState {
       }
       if (!mounted || document != d || !d.cards.contains(card)) return;
       final text = '${page['text']}';
-      if (a.start < 0 || a.end > text.length ||
+      final count = page['count'];
+      if (!_samePdfSource(card, a) ||
+          (count is int && count > 0 && (a.page > count ||
+              (card.pageCount > 0 && count != card.pageCount))) ||
+          (a.end > a.start && a.fingerprint.isNotEmpty &&
+              sha256.convert(utf8.encode(text)).toString() != a.fingerprint) ||
+          a.start < 0 || a.end < a.start || a.end > text.length ||
           (a.quote.isNotEmpty && text.substring(a.start, a.end) != a.quote)) {
         _toast(l10n.studyEvidenceStale);
         return;
