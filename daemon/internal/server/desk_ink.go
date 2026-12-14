@@ -104,7 +104,7 @@ func deskAnnotations(d library.StudyDocument) []map[string]any {
 		}
 		kind := ""
 		switch {
-		case c.Type == "text" && c.Generation == "markdown-annotation":
+		case c.Type == "text" && (c.Generation == "markdown-annotation" || c.Generation == "pdf-annotation"):
 			kind = "passageNote"
 		case c.Type == "text" && strings.HasPrefix(c.Generation, "canvas-turn:"), c.Type == "conversation" && (c.Generation == "markdown-aside" || c.Generation == "selection-aside"):
 			kind = "derivedAsideCard"

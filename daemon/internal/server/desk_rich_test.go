@@ -304,3 +304,22 @@ func TestSplitAnswerPreviewMatchesAcceptedBounds(t *testing.T) {
 		}
 	}
 }
+
+func TestDeskPDFAnnotationIsAPassageNote(t *testing.T) {
+	doc := library.StudyDocument{
+		Layers: []library.StudyLayer{{ID: "main", Visible: true}},
+		Objects: []library.StudyObject{
+			{ID: "pdf", Layer: "main", Type: "pdfdoc", Page: 2, Text: "Page 2"},
+			{ID: "aside", Layer: "main", Type: "text", Text: "My note", Generation: "pdf-annotation", Sources: []library.StudyAnchor{{ObjectID: "pdf", Page: 2, Quote: "Page 2"}}},
+			{ID: "other", Layer: "main", Type: "conversation", Generation: "pdf-annotation"},
+		},
+	}
+	notes := deskAnnotations(doc)
+	if len(notes) != 1 || notes[0]["kind"] != "passageNote" || notes[0]["highlight"] != true || notes[0]["card_id"] != "aside" {
+		t.Fatalf("unexpected PDF notes: %v", notes)
+	}
+	anchors := notes[0]["anchors"].([]map[string]any)
+	if len(anchors) != 1 || anchors[0]["page"] != 2 || anchors[0]["status"] != "linked" {
+		t.Fatalf("unexpected anchors: %v", anchors)
+	}
+}
