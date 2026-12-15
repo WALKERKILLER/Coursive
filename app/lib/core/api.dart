@@ -79,7 +79,10 @@ class Api {
     bool adopt = false,
   }) async {
     final response = await _profileImageRequest(
-      image, profile: profile, expected: expected, adopt: adopt,
+      image,
+      profile: profile,
+      expected: expected,
+      adopt: adopt,
     );
     return jsonDecode(utf8.decode(response)) as Map;
   }
@@ -90,27 +93,37 @@ class Api {
     int? expected,
     bool adopt = false,
   }) async {
-    final request = http.Request(image == null ? 'GET' : 'PUT',
-        uri('/api/profile/avatar', {
-          if (expected != null) 'expected_updated_at': '$expected',
-          if (adopt) 'adopt': '1',
-        }))
-      ..followRedirects = false
-      ..headers['Authorization'] = 'Bearer $token';
+    final request =
+        http.Request(
+            image == null ? 'GET' : 'PUT',
+            uri('/api/profile/avatar', {
+              if (expected != null) 'expected_updated_at': '$expected',
+              if (adopt) 'adopt': '1',
+            }),
+          )
+          ..followRedirects = false
+          ..headers['Authorization'] = 'Bearer $token';
     if (image != null) {
       request.headers['Content-Type'] = 'application/octet-stream';
-      request.headers['X-Coursive-Profile'] = base64Encode(utf8.encode(jsonEncode(profile)));
+      request.headers['X-Coursive-Profile'] = base64Encode(
+        utf8.encode(jsonEncode(profile)),
+      );
       request.bodyBytes = image;
     }
-    final response = await _client.send(request).timeout(const Duration(seconds: 30));
+    final response = await _client
+        .send(request)
+        .timeout(const Duration(seconds: 30));
     if (response.statusCode != 200) {
       await response.stream.listen(null).cancel();
       throw ApiError(response.statusCode, l10n.studyVisualReadFailed);
     }
     final bytes = BytesBuilder(copy: false);
     final limit = image == null ? 4 << 20 : 16 << 10;
-    await for (final chunk in response.stream.timeout(const Duration(seconds: 30))) {
-      if (bytes.length + chunk.length > limit) throw FormatException(l10n.studyVisualFileTooLarge);
+    await for (final chunk in response.stream.timeout(
+      const Duration(seconds: 30),
+    )) {
+      if (bytes.length + chunk.length > limit)
+        throw FormatException(l10n.studyVisualFileTooLarge);
       bytes.add(chunk);
     }
     return bytes.takeBytes();
@@ -145,14 +158,18 @@ class Api {
     bool providerSettings = false,
     Future<void>? abort,
   }) async {
-    final req = http.AbortableRequest(method, uri(path, query), abortTrigger: abort)
-      ..headers.addAll(_headers);
+    final req = http.AbortableRequest(
+      method,
+      uri(path, query),
+      abortTrigger: abort,
+    )..headers.addAll(_headers);
     if (providerSettings && providerSettingsKey != null) {
       req.headers['X-Coursive-Settings'] = providerSettingsKey!;
       req.followRedirects = false;
     }
     if (body != null) {
-      if (method == 'PUT' && path.startsWith('/api/canvases/') &&
+      if (method == 'PUT' &&
+          path.startsWith('/api/canvases/') &&
           path.endsWith('/document')) {
         req.bodyBytes = await _canvasBytes(body);
       } else {
@@ -184,18 +201,33 @@ class Api {
   }
 
   /// Only the native settings form may authorize a model credential or destination.
-  Future<dynamic> saveProvider(String id, Object body, {bool keyOnly = false}) =>
-      _send('PUT', '/agent/providers/${Uri.encodeComponent(id)}${keyOnly ? '/key' : ''}', body: body, providerSettings: true);
-  Future<dynamic> removeProvider(String id) =>
-      _send('DELETE', '/agent/providers/${Uri.encodeComponent(id)}', providerSettings: true);
+  Future<dynamic> saveProvider(
+    String id,
+    Object body, {
+    bool keyOnly = false,
+  }) => _send(
+    'PUT',
+    '/agent/providers/${Uri.encodeComponent(id)}${keyOnly ? '/key' : ''}',
+    body: body,
+    providerSettings: true,
+  );
+  Future<dynamic> removeProvider(String id) => _send(
+    'DELETE',
+    '/agent/providers/${Uri.encodeComponent(id)}',
+    providerSettings: true,
+  );
   Future<dynamic> discoverProvider(Object body) =>
       _send('POST', '/agent/discover', body: body, providerSettings: true);
 
   Future<dynamic> get(String path, [Map<String, String>? query]) =>
       _send('GET', path, query: query);
-  Future<dynamic> importLink(Map data, Future<void> abort) =>
-      _send('POST', '/api/sources/links', body: data, abort: abort,
-          timeout: const Duration(minutes: 30));
+  Future<dynamic> importLink(Map data, Future<void> abort) => _send(
+    'POST',
+    '/api/sources/links',
+    body: data,
+    abort: abort,
+    timeout: const Duration(minutes: 30),
+  );
 
   Future<dynamic> post(String path, [Object? body, Duration? timeout]) =>
       _send('POST', path, body: body ?? const {}, timeout: timeout);
@@ -209,8 +241,14 @@ class Api {
   String lectureCanvasPath(String id) => canvasPath('lec:$id');
   String notebookCanvasPath(String id) => canvasPath('nb:$id');
   String canvasPath(String id) => '/api/canvases/${Uri.encodeComponent(id)}';
-  Future<Map> listCanvasFolder(String id, [String path = '', String query = '']) async =>
-      await get('${canvasPath(id)}/folder', {'path': path, if (query.isNotEmpty) 'q': query}) as Map;
+  Future<Map> listCanvasFolder(
+    String id, [
+    String path = '',
+    String query = '',
+  ]) async => await get('${canvasPath(id)}/folder', {
+    'path': path,
+    if (query.isNotEmpty) 'q': query,
+  }) as Map;
 
   Future<Map> createCanvasFolder(String id, String path) async =>
       await post('${canvasPath(id)}/folder', {'path': path}) as Map;
@@ -218,17 +256,32 @@ class Api {
   Future<Map> moveCanvasFile(String id, String path, String to) async =>
       await patch('${canvasPath(id)}/folder', {'path': path, 'to': to}) as Map;
 
-  Future<dynamic> uploadCanvasFile(String id, String path, Stream<List<int>> bytes, int length) =>
-      upload('${canvasPath(id)}/folder/file', {'path': path}, bytes, length);
+  Future<dynamic> uploadCanvasFile(
+    String id,
+    String path,
+    Stream<List<int>> bytes,
+    int length,
+  ) => upload('${canvasPath(id)}/folder/file', {'path': path}, bytes, length);
 
-  Future<Map> parseFolderPDF(String id, String path) async =>
-      await post('${canvasPath(id)}/folder/parse', {'path': path}, const Duration(minutes: 20)) as Map;
+  Future<Map> parseFolderPDF(String id, String path) async => await post(
+    '${canvasPath(id)}/folder/parse',
+    {'path': path},
+    const Duration(minutes: 20),
+  ) as Map;
 
   Future<Map> placeCanvasFile(String id, String path) async =>
       await post('${canvasPath(id)}/folder/place', {'path': path}) as Map;
 
-  Future<Map> placeCourseItems(String id, String courseId, List<String> lectures, List<String> files) async =>
-      await post('${canvasPath(id)}/course-items', {'course_id': courseId, 'lecture_ids': lectures, 'files': files}, const Duration(minutes: 10)) as Map;
+  Future<Map> placeCourseItems(
+    String id,
+    String courseId,
+    List<String> lectures,
+    List<String> files,
+  ) async => await post('${canvasPath(id)}/course-items', {
+    'course_id': courseId,
+    'lecture_ids': lectures,
+    'files': files,
+  }, const Duration(minutes: 10)) as Map;
 
   Future<dynamic> listCanvases({String? packId, String? query, int? limit}) =>
       get('/api/canvases', {
@@ -259,26 +312,53 @@ class Api {
     'source_card_id': sourceCardId,
   });
 
-  Future<Map> materialPassage(String id, String path, {int offset = 0, int limit = 2000}) async =>
-      await get('${canvasPath(id)}/folder/passage', {'path': path, 'offset': '$offset', 'limit': '$limit'}) as Map;
+  Future<Map> materialPassage(
+    String id,
+    String path, {
+    int offset = 0,
+    int limit = 2000,
+  }) async => await get('${canvasPath(id)}/folder/passage', {
+    'path': path,
+    'offset': '$offset',
+    'limit': '$limit',
+  }) as Map;
 
-  Future<Map> verifyMaterialPassage(String id, String path, {required int offset, required int end, required String fingerprint}) async =>
-      await get('${canvasPath(id)}/folder/passage', {'path': path,'offset':'$offset','limit':'${end-offset}','fingerprint':fingerprint}) as Map;
+  Future<Map> verifyMaterialPassage(
+    String id,
+    String path, {
+    required int offset,
+    required int end,
+    required String fingerprint,
+  }) async => await get('${canvasPath(id)}/folder/passage', {
+    'path': path,
+    'offset': '$offset',
+    'limit': '${end - offset}',
+    'fingerprint': fingerprint,
+  }) as Map;
 
   /// Card, connection and file inventory, optionally ranked by viewport.
-  Future<Map> canvasManifest(String id, {List<double>? viewport, int? maxBytes}) async =>
-      await get('${canvasPath(id)}/manifest', {
-        if (viewport != null && viewport.length == 4 && viewport.every((n) => n.isFinite))
-          for (final (i, key) in ['x', 'y', 'w', 'h'].indexed) key: '${viewport[i]}',
-        if (maxBytes != null) 'max_bytes': '$maxBytes',
-      }) as Map;
+  Future<Map> canvasManifest(
+    String id, {
+    List<double>? viewport,
+    int? maxBytes,
+  }) async => await get('${canvasPath(id)}/manifest', {
+    if (viewport != null &&
+        viewport.length == 4 &&
+        viewport.every((n) => n.isFinite))
+      for (final (i, key) in ['x', 'y', 'w', 'h'].indexed)
+        key: '${viewport[i]}',
+    if (maxBytes != null) 'max_bytes': '$maxBytes',
+  }) as Map;
   Future<Map> canvasSignal(String id, Map<String, dynamic> event) async =>
-      await post('${canvasPath(id)}/signals', {...event, 'canvas_id': id}) as Map;
+      await post('${canvasPath(id)}/signals', {...event, 'canvas_id': id})
+          as Map;
   Future<Map> canvasSignalStatus(String id, String receipt) async =>
-      await get('${canvasPath(id)}/signals/${Uri.encodeComponent(receipt)}') as Map;
+      await get('${canvasPath(id)}/signals/${Uri.encodeComponent(receipt)}')
+          as Map;
 
-  Future<List<String>> canvasSessions(String id) async =>
-      List<String>.from((await get('${canvasPath(id)}/sessions'))['sessions'] as List);
+  Future<List<String>> canvasSessions(String id) async => List<String>.from(
+    (await get('${canvasPath(id)}/sessions'))['sessions'] as List,
+  );
 
   /// Card notes kept with a canvas: summary, mastery and open questions.
   Future<dynamic> canvasMemory(String id) => get('${canvasPath(id)}/memory');
@@ -296,6 +376,7 @@ class Api {
     String? packId,
     int limit = 40,
   }) => get('/api/unified-search', {
+    if (canvasId == null && packId == null) 'folders': '1',
     'q': q,
     'canvas_id': ?canvasId,
     'pack_id': ?packId,
@@ -303,10 +384,13 @@ class Api {
   });
 
   Future<void> flushSync() async {
-    try { await post('/api/sync/flush'); } on Exception {
+    try {
+      await post('/api/sync/flush');
+    } on Exception {
       // A save also schedules a durable daemon-side retry.
     }
   }
+
   Future<dynamic> syncNow() => post('/api/sync/run');
   Future<dynamic> libraryCatalog({String? courseId}) => get(
     '/api/library/catalog${courseId == null ? '' : '?course_id=${Uri.encodeComponent(courseId)}'}',
@@ -354,23 +438,20 @@ class Api {
     '${_boardApi(lecture)}/attachments/${Uri.encodeComponent(id)}/image',
     {'token': token},
   ).toString();
-  Future<dynamic> searchStudySources(String lecture, String query) => post(
-    '${lectureCanvasPath(lecture)}/sources/search',
-    {'query': query},
-  );
+  Future<dynamic> searchStudySources(String lecture, String query) =>
+      post('${lectureCanvasPath(lecture)}/sources/search', {'query': query});
   Future<dynamic> readStudySource(
     String lecture,
     Map source, {
     int offset = 0,
     int limit = 12000,
-  }) => post(
-    '${lectureCanvasPath(lecture)}/sources/read',
-    {'source': source, 'offset': offset, 'limit': limit},
-  );
-  Future<dynamic> resolveStudySource(String lecture, Map source) => post(
-    '${lectureCanvasPath(lecture)}/sources/resolve',
-    {'source': source},
-  );
+  }) => post('${lectureCanvasPath(lecture)}/sources/read', {
+    'source': source,
+    'offset': offset,
+    'limit': limit,
+  });
+  Future<dynamic> resolveStudySource(String lecture, Map source) =>
+      post('${lectureCanvasPath(lecture)}/sources/resolve', {'source': source});
   // Only the app's notebook route constructs this typed namespace.
   String _boardApi(String key) => key.startsWith('notebook:')
       ? notebookCanvasPath(key.substring(9))
@@ -412,10 +493,8 @@ class Api {
         '${_boardApi(lecture)}/conversations/${Uri.encodeComponent(id)}',
         data,
       );
-  Future<dynamic> importStudyMaterial(String lecture, String path) => post(
-    '${lectureCanvasPath(lecture)}/material',
-    {'path': path},
-  );
+  Future<dynamic> importStudyMaterial(String lecture, String path) =>
+      post('${lectureCanvasPath(lecture)}/material', {'path': path});
   String studyMediaUrl(String id, String object) => uri(
     '${_boardApi(id)}/media-file/${Uri.encodeComponent(object)}',
     {'token': token},
@@ -448,15 +527,9 @@ class Api {
     String name,
     Stream<List<int>> data,
     int length,
-  ) => upload(
-    '${lectureCanvasPath(id)}/assets',
-    {'name': name},
-    data,
-    length,
-  );
-  Future<dynamic> importStudyCourseware(String id, String path) => post(
-    '${lectureCanvasPath(id)}/assets?path=${Uri.encodeComponent(path)}',
-  );
+  ) => upload('${lectureCanvasPath(id)}/assets', {'name': name}, data, length);
+  Future<dynamic> importStudyCourseware(String id, String path) =>
+      post('${lectureCanvasPath(id)}/assets?path=${Uri.encodeComponent(path)}');
 
   Future<dynamic> transcriptReview(String id) =>
       get('/agent/transcript-review/${Uri.encodeComponent(id)}');
@@ -471,8 +544,14 @@ class Api {
 
   /// Streams a file as the raw request body (courseware upload).
   Future<Uint8List> attachmentBytes(Map ref) async {
-    final res = await _client.post(uri('/api/attachments/file'),headers:_headers,body:jsonEncode({'ref':ref})).timeout(const Duration(minutes:1));
-    if(res.statusCode!=200)throw ApiError(res.statusCode,l10n.attMissing);
+    final res = await _client
+        .post(
+          uri('/api/attachments/file'),
+          headers: _headers,
+          body: jsonEncode({'ref': ref}),
+        )
+        .timeout(const Duration(minutes: 1));
+    if (res.statusCode != 200) throw ApiError(res.statusCode, l10n.attMissing);
     return res.bodyBytes;
   }
 

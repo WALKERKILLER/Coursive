@@ -1,5 +1,7 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
 import 'package:file_selector/file_selector.dart' show XFile;
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api.dart';
@@ -7,19 +9,22 @@ import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/open_path.dart';
+import '../../core/shell_navigation.dart';
+import '../../core/space.dart' as domain;
 import '../../core/ui_slots.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/states.dart';
 import '../courses/course_collection.dart';
 import '../courses/course_page.dart';
-import 'unified_search.dart';
-import 'import_materials.dart';
-import '../assistant/tasks_page.dart';
+import '../courses/local_course_dialog.dart';
 import '../library/canvas_folder_browser.dart';
-import '../../core/space.dart' as domain;
+import '../library/canvas_navigation.dart';
+import 'import_materials.dart';
+import 'unified_search.dart';
 
-import 'dart:async';
+part 'materials_shelf.dart';
 
 class MaterialsPage extends StatefulWidget {
   const MaterialsPage({super.key, this.pickFiles});
@@ -29,47 +34,54 @@ class MaterialsPage extends StatefulWidget {
 }
 
 class _MaterialsPageState extends State<MaterialsPage> {
+  static const personal = domain.Space.personal;
   String query = '';
-  bool connected = false;
+  Api? session;
+  bool get connected => session != null;
   String? loadError;
-  String? get selected => context.read<UiPrefs>().materialSpace;
-  void select(String? id) =>
-      context.read<UiPrefs>().update((p) => p.materialSpace = id);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final online = Provider.of<AppState>(context).connected;
-    if (connected == online) return;
-    connected = online;
-    if (online) {
-      _refresh();
-    } else {
-      version++;
-    }
-  }
-
-  List<domain.Space>? spaces;
-  bool hasPersonal = false;
-  StreamSubscription? events;
+  Set<String>? activeCourses;
+  List<Map> files = const [], notebooks = const [];
+  String directory = '';
+  late final StreamSubscription events;
   int version = 0;
+  bool moving = false;
+
   @override
   void initState() {
     super.initState();
     events = context.read<AppState>().events.listen((event) {
-      if ([
+      if (const {
         'sync_done',
         'courses_changed',
         'canvas_folder_changed',
+        'canvas_changed',
         'library_changed',
-      ].contains(event['type']))
+      }.contains(event['type'])) {
         _refresh();
+      }
     });
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final app = Provider.of<AppState>(context);
+    final next = app.connected ? app.api : null;
+    if (identical(session, next)) return;
+    session = next;
+    if (connected) {
+      _refresh();
+    } else {
+      version++;
+      activeCourses = null;
+      files = notebooks = const [];
+      loadError = l10n.spaceUnavailable;
+    }
+  }
+
+  @override
   void dispose() {
-    events?.cancel();
+    events.cancel();
     super.dispose();
   }
 
@@ -77,29 +89,41 @@ class _MaterialsPageState extends State<MaterialsPage> {
     final app = context.read<AppState>();
     final request = ++version;
     if (!app.connected) return;
+    final api = app.api;
     try {
       List<domain.Space> catalog;
       try {
-        catalog = await app.api.spaces();
+        catalog = await api.spaces();
       } on ApiError catch (error) {
         if (error.status != 404) rethrow;
         if (!mounted || request != version) return;
         setState(() {
-          spaces = null;
-          hasPersonal = false;
+          activeCourses = null;
+          files = notebooks = const [];
           loadError = null;
         });
         return;
       }
-      final personal = await app.api.listCanvasFolder(domain.Space.personal);
+      final active = catalog.where((s) => s.state == 'active');
+      final owner = active.singleWhere((s) => s.id == personal);
+      final folder = await api.listCanvasFolder(personal);
+      final ids = owner.canvases.where((id) => id.startsWith('nb:')).toSet();
+      final rows = ids.isEmpty
+          ? const <Map>[]
+          : (await api.listCanvases() as List).cast<Map>();
       if (!mounted || request != version) return;
+      final originals = List<Map>.from(folder['items']);
+      final loose = rows.where((row) => ids.contains(row['id'])).toList();
       setState(() {
-        spaces = catalog.where((s) => s.state == 'active').toList();
-        hasPersonal = (personal['items'] as List).isNotEmpty;
+        activeCourses = active
+            .map((s) => s.courseId)
+            .whereType<String>()
+            .toSet();
+        files = originals;
+        directory = folder['library_dir'] as String? ?? '';
+        notebooks = loose;
         loadError = null;
       });
-      if (selected != null && !spaces!.any((s) => s.roots.contains(selected)))
-        select(null);
     } catch (error) {
       if (!mounted || request != version) return;
       setState(
@@ -110,14 +134,97 @@ class _MaterialsPageState extends State<MaterialsPage> {
     }
   }
 
+  List<Course> _courses(AppState app, UiPrefs prefs) => sortCourses(
+    app.courses.where(
+      (c) =>
+          (activeCourses?.contains(c.id) ?? true) &&
+          (!c.hidden || prefs.courseShowHidden),
+    ),
+    prefs,
+  );
+
+  Future<String?> _destination({required bool importing}) async {
+    final app = context.read<AppState>();
+    final courses = _courses(app, context.read<UiPrefs>());
+    if (courses.isEmpty) {
+      if (importing) return personal;
+      final id = await openLocalCourseDialog(context, app.api);
+      if (id == null) return null;
+      await app.loadCourses();
+      return 'course:$id';
+    }
+    return showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (sheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+              child: Text(
+                importing ? l10n.shelfImportDestination : l10n.shelfMove,
+                style: Theme.of(sheet).textTheme.titleLarge,
+              ),
+            ),
+            if (importing)
+              ListTile(
+                minTileHeight: 52,
+                leading: const Icon(Icons.inbox_outlined),
+                title: Text(l10n.shelfUnfiledDefault),
+                onTap: () => Navigator.pop(sheet, personal),
+              ),
+            for (final course in courses)
+              ListTile(
+                minTileHeight: 52,
+                leading: const Icon(Icons.school_outlined),
+                title: Text(course.title),
+                subtitle: course.term.isEmpty ? null : Text(course.term),
+                onTap: () => Navigator.pop(sheet, 'course:${course.id}'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _import() async {
-    final owner = spaces == null
-        ? domain.Space.personal
-        : selected ?? domain.Space.personal;
-    if (await importMaterials(context, owner: owner, pick: widget.pickFiles) &&
+    final target = await _destination(importing: true);
+    if (!mounted || target == null || !connected) return;
+    if (await importMaterials(context, owner: target, pick: widget.pickFiles) &&
         mounted) {
-      select(owner);
-      _refresh();
+      await _refresh();
+    }
+  }
+
+  Future<void> _move({String? path, String? canvas}) async {
+    if (moving || !connected) return;
+    final app = context.read<AppState>();
+    try {
+      final target = await _destination(importing: false);
+      if (target == null || !mounted || !connected || moving) return;
+      moving = true;
+      final course = await app.api.changeSpace(
+        target,
+        canvas == null ? 'moveMaterial' : 'moveCanvas',
+        path: path,
+        canvasId: canvas,
+      );
+      if (!mounted) return;
+      showSnack(context, l10n.shelfMoved(course.title));
+      await _refresh();
+    } catch (error) {
+      if (mounted) {
+        showSnack(
+          context,
+          error is ApiError && error.status == 409
+              ? l10n.shelfMoveConflict
+              : l10n.shelfMoveFailed,
+        );
+      }
+    } finally {
+      moving = false;
     }
   }
 
@@ -127,220 +234,229 @@ class _MaterialsPageState extends State<MaterialsPage> {
     );
   }
 
+  Future<void> _openFolder([String initial = '']) async {
+    final app = context.read<AppState>();
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text(l10n.shelfUnfiled)),
+          body: CanvasFolderBrowser(
+            api: app.api,
+            canvas: personal,
+            libraryRoot: app.daemon.libraryRoot,
+            initialDirectory: initial,
+            moveToCourse: (path) => _move(path: path),
+          ),
+        ),
+      ),
+    );
+    if (mounted) await _refresh();
+  }
+
+  Future<void> _openFile(String path) async {
+    final app = context.read<AppState>();
+    try {
+      await openFolderOriginal(
+        app.api,
+        personal,
+        path,
+        app.daemon.libraryRoot,
+        directory,
+        currentOwner: () => mounted && connected,
+      );
+    } catch (_) {
+      if (mounted) showSnack(context, l10n.studyOriginalUnavailable);
+    }
+  }
+
+  Widget _search(AppState app, List<Course> courses) {
+    final q = query.toLowerCase();
+    final matches = courses
+        .where(
+          (c) => [
+            c.title,
+            c.rawTitle,
+            c.teacher,
+            ...c.teachers,
+          ].any((v) => v.toLowerCase().contains(q)),
+        )
+        .toList();
+    return Column(
+      children: [
+        if (matches.isNotEmpty)
+          SizedBox(
+            height: 80,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: Space.md),
+              itemCount: matches.length,
+              separatorBuilder: (_, _) => const SizedBox(width: Space.sm),
+              itemBuilder: (_, i) => SizedBox(
+                width: 280,
+                child: CourseRow(
+                  course: matches[i],
+                  onTap: () => _openCourse(matches[i]),
+                ),
+              ),
+            ),
+          ),
+        Expanded(
+          child: UnifiedResults(
+            api: app.api,
+            query: query,
+            hasCourseMatches: matches.isNotEmpty,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final q = query.toLowerCase();
-    final all = spaces;
-    final ids = all?.map((s) => s.courseId).whereType<String>().toSet();
-    final saved = context.watch<UiPrefs>().materialSpace;
-    final owner = app.connected && spaces != null ? saved : null;
-    if (loadError != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(Space.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(loadError!, textAlign: TextAlign.center),
-              TextButton(onPressed: _refresh, child: Text(l10n.commonRetry)),
-            ],
-          ),
-        ),
-      );
-    }
-    final labels = <String, String>{
-      domain.Space.personal: l10n.spacePersonal,
-      if (all == null)
-        for (final c in app.courses) 'course:${c.id}': c.title,
-      if (all != null)
-        for (final space in all)
-          for (final root in space.roots)
-            if (root != domain.Space.personal)
-              root: space.courseId == null
-                  ? '${l10n.spacePersonal} · ${app.courses.where((c) => "course:${c.id}" == root).firstOrNull?.title ?? l10n.spacePersonal}'
-                  : space.title,
-    };
-
-    final matches = q.isEmpty
-        ? const <Course>[]
-        : sortCourses(
-            context.watch<AppState>().courses.where(
-              (c) =>
-                  (ids == null || ids.contains(c.id)) &&
-                  !c.hidden &&
-                  '${c.title} ${c.teacher}'.toLowerCase().contains(q),
-            ),
-            context.watch<UiPrefs>(),
-          );
-    return Column(
-      children: [
-        const UiSlotOutlet(target: 'pack.sources'),
-        Padding(
-          // On wide windows the shell's assistant pill sits top right.
-          padding: EdgeInsets.fromLTRB(
-            Space.md,
-            Space.md,
-            context.isCompact ? Space.md : 104,
-            Space.md,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: SearchBar(
-                  leading: const Icon(Icons.search),
-                  hintText: l10n.catalogSearchHint,
-                  onChanged: (v) => setState(() => query = v.trim()),
-                ),
+    final prefs = context.watch<UiPrefs>();
+    final courses = _courses(app, prefs);
+    final count = files.length + notebooks.length;
+    final showCourses = app.courses.any(
+      (c) => activeCourses?.contains(c.id) ?? true,
+    );
+    final empty = !showCourses && count == 0;
+    final theme = Theme.of(context);
+    final pad = context.isCompact ? Space.md : Space.lg;
+    final actions = _ShelfActions(
+      onImport: connected ? _import : null,
+      onCreate: connected
+          ? () => startLocalCourse(context, onCreated: (_) => _refresh())
+          : null,
+      showMore: !empty,
+    );
+    final error =
+        loadError ?? (app.coursesError == null ? null : l10n.spaceUnavailable);
+    return Theme(
+      data: theme.copyWith(
+        visualDensity: VisualDensity.standard,
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+      ),
+      child: Column(
+        children: [
+          ContentWidth(
+            max: 1280,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                pad,
+                Space.md,
+                context.isCompact ? pad : 104,
+                Space.md,
               ),
-              IconButton(
-                tooltip: l10n.screenLibrary,
-                icon: const Icon(Icons.storage_rounded),
-                onPressed: () {
-                  final api = context.read<AppState>().api;
-                  showDialog<void>(
-                    context: context,
-                    builder: (_) => _LibraryIndex(api: api),
-                  );
-                },
+              child: SearchBar(
+                constraints: const BoxConstraints(minHeight: 52),
+                leading: const Icon(Icons.search),
+                hintText: l10n.catalogSearchHint,
+                onChanged: (value) => setState(() => query = value.trim()),
               ),
-            ],
-          ),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: Space.md),
-          child: Theme(
-            data: Theme.of(context).copyWith(
-              visualDensity: VisualDensity.standard,
-              materialTapTargetSize: MaterialTapTargetSize.padded,
             ),
-            child: Row(
-              children: [
-                if (app.courses.isNotEmpty || hasPersonal || owner != null)
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      visualDensity: VisualDensity.standard,
+          ),
+          Expanded(
+            child: error != null
+                ? ErrorState(
+                    error: error,
+                    onRetry: () {
+                      if (app.coursesError != null) app.loadCourses();
+                      _refresh();
+                    },
+                  )
+                : query.isNotEmpty
+                ? _search(app, courses)
+                : ListView(
+                    padding: EdgeInsets.only(
+                      bottom: Space.huge + MediaQuery.paddingOf(context).bottom,
                     ),
-                    onPressed: app.connected ? _import : null,
-                    icon: const Icon(Icons.add),
-                    label: Text(l10n.spaceImport),
-                  ),
-                if (owner != null && labels.containsKey(owner))
-                  IconButton(
-                    tooltip: l10n.spaceAutomation,
-                    icon: const Icon(Icons.schedule),
-                    onPressed: () => showTaskEditor(
-                      context,
-                      api: app.api.call,
-                      template: {
-                        'name': '${labels[owner]} · ${l10n.spaceAutomation}',
-                        'prompt': '${labels[owner]} ',
-                      },
-                    ),
-                  ),
-                ChoiceChip(
-                  label: Text(l10n.spaceAll),
-                  selected: owner == null,
-                  onSelected: (_) => select(null),
-                ),
-                const SizedBox(width: Space.sm),
-                ChoiceChip(
-                  label: Text(l10n.spacePersonal),
-                  selected: owner == domain.Space.personal,
-                  onSelected: (v) => select(v ? domain.Space.personal : null),
-                ),
-                if (labels.length > 1)
-                  PopupMenuButton<String>(
-                    tooltip: l10n.spaceCourses,
-                    onSelected: (key) => select(key),
-                    itemBuilder: (_) => [
-                      for (final entry in labels.entries)
-                        if (entry.key != domain.Space.personal)
-                          PopupMenuItem(
-                            value: entry.key,
-                            child: Text(entry.value),
+                    children: [
+                      ContentWidth(
+                        max: 1280,
+                        child: Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.symmetric(horizontal: pad),
+                          child: _ShelfHeader(
+                            summary: empty
+                                ? l10n.shelfStart
+                                : [
+                                    if (showCourses)
+                                      l10n.coursesCount(courses.length),
+                                    if (count > 0)
+                                      l10n.shelfUnfiledCount(count),
+                                  ].join(' · '),
+                            actions: empty ? null : actions,
                           ),
-                    ],
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
-                      ),
-                      child: Chip(
-                        avatar: const Icon(Icons.school_outlined),
-                        label: Text(
-                          owner != null && owner != domain.Space.personal
-                              ? labels[owner] ?? l10n.spaceCourses
-                              : l10n.spaceCourses,
                         ),
                       ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        if (owner == null &&
-            hasPersonal &&
-            app.courses.isNotEmpty &&
-            query.isEmpty)
-          ListTile(
-            leading: const Icon(Icons.folder_outlined),
-            title: Text(l10n.spacePersonal),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => select(domain.Space.personal),
-          ),
-        Expanded(
-          child:
-              owner != null ||
-                  (app.courses.isEmpty && hasPersonal && query.isEmpty)
-              ? CanvasFolderBrowser(
-                  api: app.api,
-                  canvas: owner ?? domain.Space.personal,
-                  libraryRoot: app.health['library'] as String?,
-                  initialQuery: query,
-                  externalSearch: true,
-                )
-              : query.isNotEmpty
-              ? Column(
-                  children: [
-                    if (matches.isNotEmpty)
-                      SizedBox(
-                        height: 72,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: Space.md,
+                      const UiSlotOutlet(target: 'pack.sources'),
+                      if (empty) _EmptyShelf(actions: actions),
+                      if (showCourses)
+                        ContentWidth(
+                          max: 1280,
+                          child: CourseCollection(
+                            embedded: true,
+                            onOpen: _openCourse,
+                            visibleIds: activeCourses,
                           ),
-                          itemCount: matches.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(width: Space.sm),
-                          itemBuilder: (context, i) => SizedBox(
-                            width: 280,
-                            child: CourseRow(
-                              course: matches[i],
-                              onTap: () => _openCourse(matches[i]),
+                        ),
+                      if (count > 0) ...[
+                        ContentWidth(
+                          max: 1280,
+                          child: Container(
+                            width: double.infinity,
+                            padding: EdgeInsets.symmetric(horizontal: pad),
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  l10n.shelfUnfiled,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    minimumSize: const Size(48, 48),
+                                  ),
+                                  onPressed: () => _openFolder(),
+                                  icon: const Icon(Icons.folder_open_outlined),
+                                  label: Text(l10n.shelfOpenFolder),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                      ),
-                    Expanded(
-                      child: UnifiedResults(
-                        api: context.read<AppState>().api,
-                        query: query,
-                      ),
-                    ),
-                  ],
-                )
-              : CourseCollection(
-                  onOpen: _openCourse,
-                  visibleIds: ids,
-                  onImport: _import,
-                ),
-        ),
-      ],
+                        for (final item in files)
+                          _UnfiledItem(
+                            title: item['path'],
+                            icon: item['directory'] == true
+                                ? Icons.folder_outlined
+                                : Icons.description_outlined,
+                            onOpen: () => item['directory'] == true
+                                ? _openFolder(item['path'])
+                                : _openFile(item['path']),
+                            onMove: item['directory'] == true
+                                ? null
+                                : () => _move(path: item['path']),
+                          ),
+                        for (final item in notebooks)
+                          _UnfiledItem(
+                            title:
+                                item['title'] as String? ?? l10n.canvasUntitled,
+                            icon: Icons.gesture,
+                            onOpen: () => openCanvasSummary(context, item),
+                            onMove: () => _move(canvas: item['id']),
+                          ),
+                      ],
+                    ],
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -372,7 +488,7 @@ class _LibraryIndexState extends State<_LibraryIndex> {
         library = widget.api.get('/api/library');
       });
     } catch (error) {
-      if (mounted) setState(() => result = l10n.libraryReindexFailed(error));
+      if (mounted) setState(() => result = l10n.shelfReindexFailed);
     } finally {
       if (mounted) setState(() => rebuilding = false);
     }
@@ -390,7 +506,17 @@ class _LibraryIndexState extends State<_LibraryIndex> {
             future: library,
             builder: (_, snapshot) {
               if (snapshot.hasError) {
-                return Text(l10n.catalogLoadFailed(snapshot.error.toString()));
+                return Column(
+                  children: [
+                    Text(l10n.shelfIndexFailed),
+                    TextButton(
+                      onPressed: () => setState(
+                        () => library = widget.api.get('/api/library'),
+                      ),
+                      child: Text(l10n.commonRetry),
+                    ),
+                  ],
+                );
               }
               if (!snapshot.hasData) return const LinearProgressIndicator();
               final data = snapshot.data as Map;

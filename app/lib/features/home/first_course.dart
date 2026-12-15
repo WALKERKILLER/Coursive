@@ -129,6 +129,7 @@ class _FirstCoursePanelState extends State<FirstCoursePanel>
             ),
             const SizedBox(height: Space.xl),
             Wrap(
+              key: const ValueKey('onboarding-actions'),
               alignment: wide ? WrapAlignment.start : WrapAlignment.center,
               spacing: Space.md,
               runSpacing: Space.md,
@@ -150,33 +151,36 @@ class _FirstCoursePanelState extends State<FirstCoursePanel>
                             builder: (_) => const ModelsPage(),
                           ),
                         )
-                      : () => startLocalCourse(
-                          context,
-                          onCreated: (_) => _next(),
-                        ),
+                      : () => startCanvas(context),
                   child: Text(
-                    _assistantStep
-                        ? l10n.settingsModels
-                        : l10n.localCourseCreate,
+                    _assistantStep ? l10n.settingsModels : l10n.canvasStartNew,
                   ),
                 ),
-                if (!_assistantStep) ...[
-                  OutlinedButton(
-                    onPressed: () => startCanvas(context),
-                    child: Text(l10n.canvasStartNew),
-                  ),
-                  TextButton(
-                    onPressed: _market,
-                    child: Text(l10n.homeFirstCourseConnect),
-                  ),
-                ],
-                if (!_assistantStep)
-                  TextButton(
-                    onPressed: _finish,
-                    child: Text(l10n.onboardExplore),
-                  ),
               ],
             ),
+            if (!_assistantStep)
+              Padding(
+                padding: const EdgeInsets.only(top: Space.sm),
+                child: Wrap(
+                  alignment: wide ? WrapAlignment.start : WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    TextButton(
+                      onPressed: () =>
+                          startLocalCourse(context, onCreated: (_) => _next()),
+                      child: Text(l10n.localCourseCreate),
+                    ),
+                    TextButton(
+                      onPressed: _market,
+                      child: Text(l10n.homeFirstCourseConnect),
+                    ),
+                    TextButton(
+                      onPressed: _finish,
+                      child: Text(l10n.onboardExplore),
+                    ),
+                  ],
+                ),
+              ),
             const SizedBox(height: Space.lg),
             Row(
               mainAxisSize: MainAxisSize.min,

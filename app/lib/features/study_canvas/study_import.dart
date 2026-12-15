@@ -19,8 +19,10 @@ String? _clipboardImageExtension(Uint8List bytes) {
       listEquals(bytes.sublist(at, at + signature.length), signature);
   if (matches([137, 80, 78, 71, 13, 10, 26, 10])) return 'png';
   if (matches([255, 216, 255])) return 'jpg';
-  if (matches(ascii.encode('GIF87a')) || matches(ascii.encode('GIF89a'))) return 'gif';
-  if (matches(ascii.encode('RIFF')) && matches(ascii.encode('WEBP'), 8)) return 'webp';
+  if (matches(ascii.encode('GIF87a')) || matches(ascii.encode('GIF89a')))
+    return 'gif';
+  if (matches(ascii.encode('RIFF')) && matches(ascii.encode('WEBP'), 8))
+    return 'webp';
   return null;
 }
 
@@ -67,7 +69,8 @@ extension _StudyImport on StudyCanvasState {
             // Some hosts provide only Flutter's text clipboard.
           }
           if (bytes != null && bytes.isNotEmpty) {
-            if (bytes.length > 300 << 20) throw FormatException(l10n.studyImportSizeLimit(300));
+            if (bytes.length > 300 << 20)
+              throw _ImportIssue(l10n.studyImportSizeLimit(300));
             var ext = _clipboardImageExtension(bytes);
             if (ext == null) {
               // Windows clipboard bitmaps and platform-specific image encodings.
@@ -75,9 +78,15 @@ extension _StudyImport on StudyCanvasState {
               try {
                 final frame = await codec.getNextFrame();
                 try {
-                  final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
-                  if (png == null) throw FormatException(l10n.studyShelfUnsupported);
-                  bytes = png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes);
+                  final png = await frame.image.toByteData(
+                    format: ui.ImageByteFormat.png,
+                  );
+                  if (png == null)
+                    throw _ImportIssue(l10n.studyShelfUnsupported);
+                  bytes = png.buffer.asUint8List(
+                    png.offsetInBytes,
+                    png.lengthInBytes,
+                  );
                 } finally {
                   frame.image.dispose();
                 }
@@ -87,11 +96,18 @@ extension _StudyImport on StudyCanvasState {
               ext = 'png';
             }
             final image = bytes;
-            files.add(_StudyImportFile('${l10n.commonImage}-${studyId()}.$ext',
-                () async => image.length, () => Stream.value(image)));
+            files.add(
+              _StudyImportFile(
+                '${l10n.commonImage}-${studyId()}.$ext',
+                () async => image.length,
+                () => Stream.value(image),
+              ),
+            );
           } else {
             final data = await Clipboard.getData(Clipboard.kTextPlain);
-            if (mounted && document == d) await _pasteLink(d, data?.text, at);
+            final uri = _webAddress(data?.text);
+            if (mounted && document == d && uri != null)
+              await _importMediaLink(pasted: uri, at: at);
             return;
           }
         }
@@ -111,10 +127,7 @@ extension _StudyImport on StudyCanvasState {
             ),
           );
         } else if (retry == null) {
-          files.addAll(
-            (await openFiles())
-                .map(_StudyImportFile.local),
-          );
+          files.addAll((await openFiles()).map(_StudyImportFile.local));
         } else {
           final file = await openFile();
           if (file != null) files.add(_StudyImportFile.local(file));
@@ -176,15 +189,19 @@ extension _StudyImport on StudyCanvasState {
         await _fillImport(d, pending[i], inputs[i], courseware, wholeCourse);
       }
     } catch (e) {
-      if (mounted) _toast(l10n.studyImportError('$e'));
+      if (mounted)
+        _toast(
+          l10n.studyImportError(
+            e is _ImportIssue ? e.message : l10n.studyCheckFile,
+          ),
+        );
     } finally {
       if (picked.isNotEmpty) await AndroidBridge.releaseCanvasMaterials(picked);
     }
   }
 
-  Future<void> _pasteLink(StudyDocument d, String? raw, Offset? at) async {
-    final uri = _webAddress(raw);
-    if (uri == null || !d.editable(d.activeLayer)) return;
+  Future<void> _insertPlainLink(StudyDocument d, Uri uri, Offset? at) async {
+    if (!d.editable(d.activeLayer)) return;
     if (d.cards.length >= 2000) {
       _toast(l10n.studyCardLimit);
       return;
@@ -233,14 +250,14 @@ extension _StudyImport on StudyCanvasState {
             .replaceFirst('.', '');
         final limit = _recordingExtensions.contains(ext) ? 8 << 30 : 300 << 20;
         if (length > limit) {
-          throw FormatException(l10n.studyImportSizeLimit(limit >> 20));
+          throw _ImportIssue(l10n.studyImportSizeLimit(limit >> 20));
         }
         var sent = 0;
         final body = file.openRead().map((chunk) {
           if (!current()) throw StateError(l10n.commonCancel);
           sent += chunk.length;
           if (sent > limit) {
-            throw FormatException(l10n.studyImportSizeLimit(limit >> 20));
+            throw _ImportIssue(l10n.studyImportSizeLimit(limit >> 20));
           }
           if (length > 0) {
             final fraction = (sent / length).clamp(0.0, 1.0);
@@ -277,9 +294,9 @@ extension _StudyImport on StudyCanvasState {
       if (!current()) return;
       if (!d.editable(placeholder.layer)) throw StateError(l10n.studyPickLayer);
       final data = result['objects'] as List;
-      if (data.isEmpty) throw FormatException(l10n.studyShelfUnsupported);
+      if (data.isEmpty) throw _ImportIssue(l10n.studyShelfUnsupported);
       if (d.cards.length - 1 + data.length > 2000) {
-        throw FormatException(l10n.studyCardLimit);
+        throw _ImportIssue(l10n.studyCardLimit);
       }
       final cards = <StudyCard>[];
       var top = placeholder.rect.top;
@@ -309,7 +326,12 @@ extension _StudyImport on StudyCanvasState {
       d.changed();
       await flush(commitEditor: false);
     } catch (e) {
-      if (current()) _toast(l10n.studyImportError('$e'));
+      if (current())
+        _toast(
+          l10n.studyImportError(
+            e is _ImportIssue ? e.message : l10n.studyCheckFile,
+          ),
+        );
     } finally {
       _importProgress.remove(placeholder.id);
       if (mounted) _update(() {});
@@ -346,12 +368,13 @@ extension _StudyImport on StudyCanvasState {
     final base = widget.pdfLibraryRoot;
     if (base == null ||
         card.source.isEmpty ||
-        (card.generation != 'file-original' && !_officeExtensions.contains(
-          file_path.posix
-              .extension(card.source)
-              .toLowerCase()
-              .replaceFirst('.', ''),
-        ))) {
+        (card.generation != 'file-original' &&
+            !_officeExtensions.contains(
+              file_path.posix
+                  .extension(card.source)
+                  .toLowerCase()
+                  .replaceFirst('.', ''),
+            ))) {
       return;
     }
     final scope = widget.standalone
@@ -362,11 +385,18 @@ extension _StudyImport on StudyCanvasState {
     final path = file_path.normalize(file_path.join(base, card.source));
     try {
       final local = await File(path).resolveSymbolicLinks();
-      if (file_path.isWithin(await Directory(folder).resolveSymbolicLinks(), local) &&
-          (card.generation == 'file-original' && !Platform.isAndroid ? await revealPath(local) : await openStudyOriginal(local))) {
+      if (file_path.isWithin(
+            await Directory(folder).resolveSymbolicLinks(),
+            local,
+          ) &&
+          (card.generation == 'file-original' && !Platform.isAndroid
+              ? await revealPath(local)
+              : await openStudyOriginal(local))) {
         return;
       }
-    } on FileSystemException { /* An externally moved original may be unavailable. */ }
+    } on FileSystemException {
+      /* An externally moved original may be unavailable. */
+    }
     if (mounted) _toast(l10n.studyOriginalUnavailable);
   }
 }
@@ -380,4 +410,9 @@ Uri? _webAddress(String? raw) {
           uri.userInfo.isEmpty
       ? uri
       : null;
+}
+
+class _ImportIssue implements Exception {
+  const _ImportIssue(this.message);
+  final String message;
 }

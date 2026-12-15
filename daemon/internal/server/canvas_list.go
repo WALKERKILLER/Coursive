@@ -89,6 +89,10 @@ func (s *Server) unifiedSearch(w http.ResponseWriter, r *http.Request) (any, err
 		return nil, err
 	}
 	q := r.URL.Query()
+	if q.Get("folders") == "1" && q.Get("canvas_id") == "" && q.Get("pack_id") == "" {
+		hits, err := s.Lib.ShelfSearch(r.Context(), q.Get("q"), limit)
+		return hits, studyError(err)
+	}
 	hits, err := s.Lib.UnifiedSearch(r.Context(), q.Get("q"), q.Get("canvas_id"), q.Get("pack_id"), limit)
 	return hits, studyError(err)
 }

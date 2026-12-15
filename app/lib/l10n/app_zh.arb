@@ -1,4 +1,29 @@
 {
+  "shelfUnfiled": "未归类资料",
+  "shelfUnfiledDefault": "未归类资料（默认）",
+  "shelfImportDestination": "将资料导入到",
+  "@shelfUnfiledCount": {"placeholders":{"count":{"type":"int"}}},
+  "shelfUnfiledCount": "{count} 份未归类资料",
+  "shelfOpenFolder": "打开文件夹视图",
+  "shelfMove": "移入课程",
+  "shelfMoved": "已移入「{title}」",
+  "shelfMoveFailed": "移动失败，请刷新资料后重试。",
+  "shelfMoveConflict": "课程中已有同名文件，请先重命名再移动。",
+  "shelfAutomation": "管理自动化任务",
+  "shelfStart": "从一份资料或一门课程开始",
+  "shelfIndexFailed": "暂时无法读取资料库索引，请重试。",
+  "shelfReindexFailed": "无法重建索引，请检查资料库访问权限后重试。",
+  "shelfSearchFailed": "搜索暂时不可用，请重试。",
+  "commonTryAgain": "操作未完成，请稍后重试。",
+  "studyCheckFile": "请检查文件格式与读取权限后重试。",
+  "studyCheckDestination": "请检查保存位置与写入权限后重试。",
+  "spaceStorageIndex": "资料库存储与索引",
+  "studyInsertMedia": "插入或导入",
+  "studyLocalMedia": "本地文件、图片或 PDF",
+  "studyOverlay": "显示 {name} 浮层",
+  "studyPlainLink": "仅插入链接",
+  "studyMediaFailed": "无法导入链接，请检查链接和来源后重试。",
+  "pluginCatalogFailed": "暂时无法加载插件目录，请稍后重试。",
   "galleryAdded": "用户添加的目录",
   "scheduleStale": "已过期（保留）",
   "attReleaseError": "附件已移除，但未能清理副本。请检查存储连接。",
@@ -6,8 +31,8 @@
   "attTooLarge": "单个附件不能超过 300 MiB，请选择较小的文件。",
   "accessSwitchBilling": "切换后将停止使用账号订阅，后续请求按 API Key 计费。",
   "spaceImportFailed": "无法导入资料，请检查文件是否可读和存储空间是否充足。",
-  "spaceUnavailable": "暂时无法读取空间，请检查资料库连接后重试。",
-  "spaceDamaged": "空间归属记录损坏。请从备份恢复资料库中的 spaces/ownership.json，然后重试。",
+  "spaceUnavailable": "暂时无法读取资料，请检查资料库连接后重试。",
+  "spaceDamaged": "空间数据异常，请尝试从备份恢复后重试。",
   "exampleJAccess": "读取标题，向授权目标发送数据",
   "exampleJAfter": "确认后把标题发往已连接的清单",
   "exampleJBefore": "选中的资料标题",
@@ -70,7 +95,7 @@
   "galleryDesktop": "桌面和 Android 以本地运行环境检测为准。iPad 暂不支持此原生来源。",
   "galleryUnknown": "尚无已验证的兼容包",
   "galleryPlatforms": "平台兼容性",
-  "galleryVerified": "签名索引",
+  "galleryVerified": "已验证的目录",
   "galleryBundle": "随应用提供",
   "galleryConfig": "示例配置",
   "galleryTree": "示例包文件树",
@@ -80,10 +105,9 @@
   "galleryAvailable": "可安装",
   "galleryUnsupported": "当前平台暂不支持",
   "galleryOnly": "仅预览",
-  "galleryBoth": "合并显示签名索引",
-  "galleryRefresh": "刷新完整签名索引",
-  "galleryLocal": "离线预览仅展示示例。安装时以签名索引、平台检查和权限确认页为准。",
-  "galleryTitle": "插件形态预览",
+  "galleryBoth": "对照可安装的插件",
+  "galleryLocal": "示例介绍插件的用法。安装前仍需核实来源、设备兼容性和权限。",
+  "galleryTitle": "插件示例",
   "scheduleEmptyChanges": "没有可导入的日程",
   "scheduleWindow": "未指定结束日期的重复日程只导入从首次发生起的两年。",
   "scheduleFileLimit": "日历文件不能超过 2 MB",
@@ -128,17 +152,15 @@
   "accessQuota": "订阅额度未知。账号失效或限流时请重连，不会自动使用付费密钥。",
   "accessKey": "使用 API Key",
   "accessAccount": "账号订阅登录",
-  "spaceCourses": "课程",
   "spaceOCR": "正在解析文档",
   "spaceJobs": "任务中心",
-  "spaceAutomation": "自动化",
+  "spaceAutomation": "空间自动化",
   "spaceLimit": "单个视频不超过 4 GiB",
   "spaceLessons": "按视频生成课次",
   "spaceAdd": "添加资料",
   "spaceImport": "导入资料",
-  "spaceAll": "全部",
   "spacePersonal": "个人空间",
-  "studyPasteLink": "粘贴链接快速导入",
+  "studyPasteLink": "粘贴媒体链接",
   "studyNoLinkSource": "请先在插件中启用支持链接导入的来源。",
   "studyLinkInput": "视频链接或编号",
   "studyLinkCloud": "没有字幕时允许使用已配置的云端转写",
@@ -557,13 +579,13 @@
   "onboardAssistant": "接通 AI 助手（可选）",
   "onboardAssistantBody": "使用外部模型时，相关转写、笔记和选中内容会发送给你选择的服务商。跳过这一步，学习资料将保留在本机。",
   "onboardStart": "跳过，直接开始学习",
-  "onboardExplore": "先逛逛",
+  "onboardExplore": "先随便逛逛",
   "onboardReopen": "重新打开新手引导",
   "onboardVideoHint": "有在线播放源的录播可以按需播放。跨设备默认不同步视频文件，需要离线观看时可在课程同步设置中开启。",
   "emptyCanvasMobileHint": "点「插入文字笔记」添加第一张卡片，也可以从资料夹导入文件。",
   "emptyCanvasHint": "拖入课程资料，或点「插入文字笔记」添加第一张卡片。",
   "homeFirstCourseBody": "导入讲义、论文或音视频，也可以直接在空白画布上写下想法。",
-  "homeFirstCourseConnect": "查找课程源插件",
+  "homeFirstCourseConnect": "连接外部来源",
   "homeFirstCourseLocal": "资料、画布和笔记都保存在本机",
   "commonLibrary": "课程库",
   "homeGreeting": "{greeting}，",
@@ -1083,12 +1105,6 @@
   "@libraryReindexed": {
     "placeholders": {
       "value": {}
-    }
-  },
-  "libraryReindexFailed": "重建失败：{e}",
-  "@libraryReindexFailed": {
-    "placeholders": {
-      "e": {}
     }
   },
   "libraryReindex": "从文件重建索引",
@@ -3527,7 +3543,7 @@
   "pluginCanvasFallbackEmpty": "这个对象没有可显示的文字",
   "pluginCanvasFallbackUnreadable": "无法显示这个插件对象，内容可能已损坏",
   "pluginCanvasFallbackExport": "导出数据",
-  "studyPlugins": "插件",
+  "studyPlugins": "插件与扩展",
   "studyPluginsNoTools": "已启用的插件没有画布工具",
   "studyPluginObjects": "画布上的插件对象",
   "studyPluginObjectExport": "导出对象",
@@ -3631,12 +3647,6 @@
   },
   "pluginsOtherSource": "其他来源",
   "pluginsSearch": "搜索插件",
-  "pluginsCatalogErrors": "有 {length} 个插件目录无法加载",
-  "@pluginsCatalogErrors": {
-    "placeholders": {
-      "length": {}
-    }
-  },
   "pluginsNoMatch": "没有找到插件",
   "pluginsNoMatchBody": "换个关键词，或在「来源」里添加更多插件目录",
   "pluginsOfficial": "Coursive 官方",
@@ -3974,20 +3984,12 @@
   "catalogAllTypes": "全部文件类型",
   "catalogClassificationHint": "依据文件名与目录自动分类；原文件保留原位。展开类别查看资料。",
   "catalogEmpty": "没有符合筛选条件的资料。",
-  "catalogSearchHint": "搜索资料、课程或笔记",
+  "catalogSearchHint": "搜索课程、资料、文字稿或笔记…",
   "catalogTitle": "资料 · {count} 项",
   "@catalogTitle": {
     "placeholders": {
       "count": {
         "type": "int"
-      }
-    }
-  },
-  "catalogLoadFailed": "无法读取资料列表：{error}",
-  "@catalogLoadFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
       }
     }
   },
@@ -4441,7 +4443,7 @@
     }
   },
   "coursesEmptyTitle": "还没有学习资料",
-  "coursesEmptyBody": "把讲义、PDF、论文或课堂录像放进来，随时在画布中整理与复习",
+  "coursesEmptyBody": "不用先建课，直接导入 PDF、讲义、论文或视频。以后随时可以把它们移入课程。",
   "coursesAllHidden": "课程都已隐藏",
   "coursesShowHidden": "显示已隐藏的课程",
   "localCourseCreateBody": "只需填写名称。你可以现在添加资料，也可以稍后导入。",

@@ -31,11 +31,13 @@ extension SpaceApi on Api {
     String id,
     String action, {
     String? canvasId,
+    String? path,
     bool confirm = false,
   }) async {
     final result = await post('/api/spaces/${Uri.encodeComponent(id)}', {
       'action': action,
       'canvasId': ?canvasId,
+      'path': ?path,
       'confirm': confirm,
     }) as List;
     return Space(result.single as Map);

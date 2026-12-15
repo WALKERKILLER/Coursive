@@ -41,6 +41,10 @@ An unassigned notebook belongs to Personal Space. Moving ownership keeps its ide
 
 These are discovery categories. One package can contribute several capabilities. The [gallery contract](specs/0048-plugin-discovery.md) distinguishes examples from available packages.
 
+## Host × Plugin
+
+Adding extensions keeps the canvas toolbar the same size. Learners find actions where they start a task, through **+**, a selection, a context menu or the command panel. They choose when to show and dismiss an overlay.
+
 ## Five non-goals
 
 1. Requiring a hosted account or a connected campus platform to read local files.

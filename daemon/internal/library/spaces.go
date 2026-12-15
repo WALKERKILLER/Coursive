@@ -35,6 +35,7 @@ type Space struct {
 type SpaceAction struct {
 	Action  string `json:"action"`
 	Canvas  string `json:"canvasId,omitempty"`
+	Path    string `json:"path,omitempty"`
 	Confirm bool   `json:"confirm,omitempty"`
 }
 type SessionOwner struct{ Course, Canvas string }
@@ -105,6 +106,10 @@ func (l *Library) Spaces(ctx context.Context, sessions map[string]SessionOwner, 
 	}
 	if a.Action != "" && a.Action != "impact" {
 		switch a.Action {
+		case "moveMaterial":
+			if id == PersonalSpace || (d.States[id] != "" && d.States[id] != "active") || !validMaterialPath(a.Path, false) {
+				return nil, ErrStudyInvalid
+			}
 		case "moveCanvas":
 			if (d.States[id] != "" && d.States[id] != "active") || !strings.HasPrefix(a.Canvas, "nb:") || !slices.ContainsFunc(canvases, func(c CanvasSummary) bool { return c.ID == a.Canvas }) {
 				return nil, ErrStudyInvalid
@@ -189,7 +194,12 @@ func (l *Library) Spaces(ctx context.Context, sessions map[string]SessionOwner, 
 	for _, s := range out {
 		slices.Sort(s.Conversations)
 	}
-	if a.Action != "" && a.Action != "impact" {
+	if a.Action == "moveMaterial" {
+		// The rename is the only commit. No owner record is needed for a file.
+		if err := l.movePersonalMaterial(ctx, id, a.Path); err != nil {
+			return nil, err
+		}
+	} else if a.Action != "" && a.Action != "impact" {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}

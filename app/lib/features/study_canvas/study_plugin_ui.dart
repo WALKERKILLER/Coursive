@@ -19,19 +19,53 @@ extension _StudyPlugins on StudyCanvasState {
     }
   }
 
-  /// The canvas tools of enabled plugins, or none outside the app shell.
-  List<UiSlotContribution> _canvasToolContributions(BuildContext context) {
-    try {
-      return context.watch<UiSlotRegistry>().contributions(_canvasTools);
-    } catch (_) {
-      return const [];
-    }
+  Widget _overlayPanel(StudyDocument d, UiSlotContribution overlay) {
+    final active = context.watch<UiSlotRegistry?>()?.contributions(
+      'canvas.overlay',
+    );
+    if (active == null || !active.contains(overlay))
+      return const SizedBox.shrink();
+    final top = _topBarsBottom + Space.md;
+    return Positioned(
+      top: top,
+      right: Space.md,
+      width: math.min(
+        _canvasSlotWidth,
+        math.max(0, _viewport.width - 2 * Space.md),
+      ),
+      child: Material(
+        elevation: 4,
+        borderRadius: Corners.all(Corners.md),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: math.max(0, _viewport.height - top - Space.md),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: IconButton(
+                    key: const ValueKey('study-overlay-close'),
+                    tooltip: l10n.commonClose,
+                    icon: const Icon(Icons.close),
+                    onPressed: () => _update(() => _openOverlay = null),
+                  ),
+                ),
+                IgnorePointer(
+                  child: _CanvasSlot(overlay, {
+                    'canvas_revision': d.pluginRevision,
+                  }),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
-
-  /// The plugin sheet is offered when a plugin contributes a canvas tool or
-  /// the canvas holds plugin objects.
-  bool get _pluginsOffered =>
-      document!.pluginObjects.isNotEmpty || _hasCanvasTools;
 
   String _pluginTitle(String id) {
     try {
@@ -169,7 +203,8 @@ extension _StudyPlugins on StudyCanvasState {
                 enabled: enabled,
                 document: document!,
                 open: () => _openPluginReader(o.id),
-                onRejected: (message) => _toast(l10n.studyPluginBatchFailed(message)),
+                onRejected: (message) =>
+                    _toast(l10n.studyPluginBatchFailed(message)),
                 child: child!,
               ),
             );
@@ -259,7 +294,12 @@ extension _StudyPlugins on StudyCanvasState {
       child: PluginRenderFallback(
         fallback: fallback,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Space.md, _pluginActionExtent, Space.md, Space.md),
+          padding: const EdgeInsets.fromLTRB(
+            Space.md,
+            _pluginActionExtent,
+            Space.md,
+            Space.md,
+          ),
           child: PluginViewPatchScope(
             inkPreview: () => _inkPreview(object.rect),
             onPatch: (id, patch) async {
@@ -372,7 +412,13 @@ extension _StudyPlugins on StudyCanvasState {
         child: ListenableBuilder(
           listenable: d,
           builder: (sheet, _) {
-            final tools = _canvasToolContributions(sheet);
+            final slots = sheet.watch<UiSlotRegistry?>();
+            final tools =
+                slots?.contributions(_canvasTools) ??
+                const <UiSlotContribution>[];
+            final overlays =
+                slots?.contributions('canvas.overlay') ??
+                const <UiSlotContribution>[];
             return SafeArea(
               child: ConstrainedBox(
                 constraints: BoxConstraints(
@@ -382,7 +428,27 @@ extension _StudyPlugins on StudyCanvasState {
                   shrinkWrap: true,
                   padding: const EdgeInsets.only(bottom: Space.md),
                   children: [
-                    ListTile(title: Text(l10n.studyPlugins)),
+                    ListTile(
+                      title: Text(l10n.studyPlugins),
+                      trailing: CloseButton(
+                        onPressed: () => Navigator.pop(sheet),
+                      ),
+                    ),
+                    for (final overlay in overlays)
+                      ListTile(
+                        key: ValueKey(
+                          'study-overlay/${overlay.registrationKey}',
+                        ),
+                        leading: const Icon(Icons.picture_in_picture_alt),
+                        title: Text(
+                          l10n.studyOverlay(_pluginTitle(overlay.pluginId)),
+                        ),
+                        subtitle: Text(overlay.id),
+                        onTap: () {
+                          Navigator.pop(sheet);
+                          _update(() => _openOverlay = overlay);
+                        },
+                      ),
                     for (final c in tools)
                       Padding(
                         padding: const EdgeInsets.symmetric(
@@ -391,7 +457,7 @@ extension _StudyPlugins on StudyCanvasState {
                         ),
                         child: c.builder(sheet, _pluginContext(c.pluginId)),
                       ),
-                    if (tools.isEmpty)
+                    if (tools.isEmpty && overlays.isEmpty)
                       ListTile(
                         dense: true,
                         title: Text(l10n.studyPluginsNoTools),
@@ -643,7 +709,7 @@ extension _StudyPlugins on StudyCanvasState {
       );
       if (saved && mounted) _toast(l10n.studyPluginObjectExported(o.title));
     } catch (e) {
-      if (mounted) _toast(l10n.studyExportError('$e'));
+      if (mounted) _toast(l10n.studyExportError(l10n.studyCheckDestination));
     }
   }
 }

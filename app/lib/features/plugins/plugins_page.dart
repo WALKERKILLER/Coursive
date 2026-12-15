@@ -99,7 +99,7 @@ final _scopeLabels = {
   'schedule': l10n.commonSchedule,
 };
 
-String _err(Object e) => e is ApiError ? e.message : '$e';
+String _err(Object e) => e is ApiError ? e.message : l10n.commonTryAgain;
 
 /// The view of the 插件 tab: 0 发现, 1 已安装. Links elsewhere set it before
 /// switching to the tab.
@@ -238,9 +238,8 @@ class _PluginsPageState extends State<PluginsPage> {
   Map<String, dynamic>? _catalog;
   Object? _catalogError;
   bool _fetching = false;
-  bool _merged = true;
   int _marketRevision = 0;
-  Map<String, Map> _sourceListings = {};
+  Map<String, Map<String, dynamic>> _sourceListings = {};
   void _sourcesChanged(List<Map<String, dynamic>> listings) {
     if (mounted)
       setState(
@@ -250,39 +249,54 @@ class _PluginsPageState extends State<PluginsPage> {
       );
   }
 
-  Widget _examples(PluginStore store) => PluginGallery(
-    query: _query,
-    includeIndex: _merged,
-    onIndex: (value) => setState(() => _merged = value),
-    refresh: () async {
-      setState(() {
-        _marketRevision++;
-        _sourceListings = {};
-      });
-      await _refresh();
-    },
-    installed: {
-      for (final p in store.installed) 'host/${p['id']}',
-      for (final p in context.watch<AppState>().plugins) 'source/${p.id}',
-    },
-    verified: {
-      ..._sourceListings,
-      for (final row in _listings)
-        if (galleryHostListing(row, store.byId(row['id'])) case final listing?)
-          'host/${row['id']}': listing,
-    },
-    install: (id, source) async {
-      if (source) {
-        if (_sourceListings['source/$id']?['available'] == true)
-          await installListedSource(context, id);
-      } else {
-        final row = _listing(id);
-        if (row != null &&
-            (row['official'] == true || row['community'] == true))
-          await _install(row);
-      }
-    },
-  );
+  void _examples() {
+    final store = context.read<PluginStore>();
+    final sources = context.read<AppState>().plugins;
+    showDialog<void>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(l10n.galleryTitle),
+        content: SizedBox(
+          width: 520,
+          child: SingleChildScrollView(
+            child: PluginGallery(
+              installed: {
+                for (final p in store.installed) 'host/${p['id']}',
+                for (final p in sources) 'source/${p.id}',
+              },
+              verified: {
+                ..._sourceListings,
+                for (final row in _listings)
+                  if (galleryHostListing(row, store.byId(row['id']))
+                      case final listing?)
+                    'host/${row['id']}': listing,
+              },
+              install: (id, source) async {
+                Navigator.pop(dialog);
+                if (!mounted) return;
+                if (source) {
+                  if (_sourceListings['source/$id']?['available'] == true)
+                    await installListedSource(context, id);
+                } else {
+                  final row = _listing(id);
+                  if (row != null &&
+                      (row['official'] == true || row['community'] == true))
+                    await _install(row);
+                }
+              },
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: Text(l10n.commonClose),
+          ),
+        ],
+      ),
+    );
+  }
+
   String _query = '';
   String get _category => _marketCategory.value;
   String? _picked; // 发现: the plugin in the side pane
@@ -332,6 +346,11 @@ class _PluginsPageState extends State<PluginsPage> {
   }
 
   Future<void> _refresh() {
+    if (!mounted) return Future.value();
+    setState(() {
+      _marketRevision++;
+      _sourceListings = {};
+    });
     final store = context.read<PluginStore>();
     return Future.wait([
       context.read<AppState>().loadSources(),
@@ -394,41 +413,14 @@ class _PluginsPageState extends State<PluginsPage> {
           final pad = compact ? Space.lg : Space.xl;
           final view = pluginsView.value;
           final Widget body;
-          if (!store.ready && view == 0) {
-            // Source plugins run in the daemon, so they install without the assistant.
-            body = ContentWidth(
-              max: kMaxContentWidth + 200,
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(
-                  pad,
-                  0,
-                  pad,
-                  Space.huge + MediaQuery.paddingOf(context).bottom,
-                ),
-                children: [
-                  _examples(store),
-                  if (_merged)
-                    SourceMarketSection(
-                      key: ValueKey(_marketRevision),
-                      onListings: _sourcesChanged,
-                    ),
-                  const SizedBox(height: Space.xxl),
-                  EmptyState(
-                    icon: Icons.extension_outlined,
-                    title: l10n.pluginsAfterAssistant,
-                    body: l10n.pluginsNeedAssistant,
-                  ),
-                ],
-              ),
-            );
+          if (view == 0) {
+            body = _discover(store, pad, box.maxWidth, wide);
           } else if (!store.ready && sources.isEmpty) {
             body = EmptyState(
               icon: Icons.extension_outlined,
               title: l10n.pluginsAfterAssistant,
               body: l10n.pluginsNeedAssistant,
             );
-          } else if (view == 0) {
-            body = _discover(store, pad, box.maxWidth, wide);
           } else {
             body = _installed(store, sources, pad, box.maxWidth, wide);
           }
@@ -521,7 +513,11 @@ class _PluginsPageState extends State<PluginsPage> {
                   onSelectionChanged: (v) => pluginsView.value = v.first,
                 ),
                 const Spacer(),
-                _SourcesMenu(compact: compact, onChanged: _refresh),
+                _SourcesMenu(
+                  compact: compact,
+                  onChanged: _refresh,
+                  examples: _examples,
+                ),
               ],
             ),
           ],
@@ -567,7 +563,7 @@ class _PluginsPageState extends State<PluginsPage> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
 
-    final all = _listings;
+    final all = store.ready ? _listings : <Map<String, dynamic>>[];
     final filtering = _query.trim().isNotEmpty || _category.isNotEmpty;
     final shown = all.where(_matches).toList();
     final featured = filtering
@@ -637,15 +633,7 @@ class _PluginsPageState extends State<PluginsPage> {
           else if (_catalogError != null ||
               indexProblem.isNotEmpty ||
               errors.isNotEmpty)
-            ErrorState(
-              error:
-                  _catalogError ??
-                  (indexProblem.isNotEmpty
-                      ? indexProblem
-                      : l10n.pluginsCatalogErrors(errors.length)),
-              onRetry: _loadCatalog,
-            ),
-          _examples(store),
+            ErrorState(error: l10n.pluginCatalogFailed, onRetry: _refresh),
           SearchBar(
             hintText: l10n.pluginsSearch,
             constraints: const BoxConstraints(minHeight: 52, maxWidth: 640),
@@ -658,110 +646,89 @@ class _PluginsPageState extends State<PluginsPage> {
             onChanged: (v) => setState(() => _query = v),
           ),
           const SizedBox(height: Space.md),
-          if (_merged) ...[
-            Wrap(
-              spacing: Space.sm,
-              runSpacing: Space.sm,
-              children: [
+
+          Wrap(
+            spacing: Space.sm,
+            runSpacing: Space.sm,
+            children: [
+              FilterChip(
+                label: Text(l10n.commonAll),
+                selected: _category.isEmpty,
+                onSelected: (_) => _marketCategory.value = '',
+              ),
+              for (final c in cats)
                 FilterChip(
-                  label: Text(l10n.commonAll),
-                  selected: _category.isEmpty,
-                  onSelected: (_) => _marketCategory.value = '',
+                  label: Text(pluginCategories[c]!),
+                  selected: _category == c,
+                  onSelected: (on) => _marketCategory.value = on ? c : '',
                 ),
-                for (final c in cats)
-                  FilterChip(
-                    label: Text(pluginCategories[c]!),
-                    selected: _category == c,
-                    onSelected: (on) => _marketCategory.value = on ? c : '',
-                  ),
-              ],
-            ),
-            if (errors.isNotEmpty) ...[
-              const SizedBox(height: Space.lg),
-              _Banner(
-                icon: Icons.cloud_off_rounded,
-                text: l10n.pluginsCatalogErrors(errors.length),
-                action: TextButton(
-                  onPressed: () => showDialog(
-                    context: context,
-                    builder: (_) => const _CatalogsDialog(),
-                  ).then((_) => _loadCatalog()),
-                  child: Text(l10n.commonView),
-                ),
-                error: true,
-              ),
             ],
-            if (featured.isNotEmpty) ...[
-              const SizedBox(height: Space.xl),
-              _Featured(plugins: featured, onOpen: open),
-            ],
-            SourceMarketSection(
-              key: ValueKey(_marketRevision),
-              query: _query,
-              category: _category,
-              onListings: _sourcesChanged,
-            ),
-            if (shown.isEmpty && _catalog != null && filtering)
-              Padding(
-                padding: EdgeInsets.only(top: Space.xxl),
-                child: EmptyState(
-                  icon: Icons.search_off_rounded,
-                  title: l10n.pluginsNoMatch,
-                  body: l10n.pluginsNoMatchBody,
-                ),
-              ),
-            for (final MapEntry(key: name, value: plugins)
-                in groups.entries) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  Space.xs,
-                  Space.xl,
-                  0,
-                  Space.md,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      name.isEmpty
-                          ? Icons.verified_rounded
-                          : Icons.public_rounded,
-                      size: 20,
-                      color: name.isEmpty ? cs.primary : cs.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: Space.sm),
-                    Flexible(
-                      child: Text(
-                        name.isEmpty ? l10n.pluginsOfficial : name,
-                        style: tt.titleMedium,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: Space.sm),
-                    Text(
-                      '${plugins.length}',
-                      style: tt.titleMedium?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              grid(plugins),
-            ],
-            if (!store.allowThirdParty && !filtering) ...[
-              const SizedBox(height: Space.xxl),
-              _Banner(
-                icon: Icons.add_link_rounded,
-                text: l10n.pluginsMoreHint,
-                action: TextButton(
-                  onPressed: () =>
-                      _setThirdParty(context, true).then((_) => _loadCatalog()),
-                  child: Text(l10n.commonAllow),
-                ),
-              ),
-            ],
+          ),
+          if (featured.isNotEmpty) ...[
+            const SizedBox(height: Space.xl),
+            _Featured(plugins: featured, onOpen: open),
           ],
+          SourceMarketSection(
+            key: ValueKey(_marketRevision),
+            query: _query,
+            category: _category,
+            onListings: _sourcesChanged,
+          ),
+          if (shown.isEmpty &&
+              _catalog != null &&
+              filtering &&
+              _category != 'source' &&
+              !_sourceListings.values.any(_matches))
+            Padding(
+              padding: EdgeInsets.only(top: Space.xxl),
+              child: EmptyState(
+                icon: Icons.search_off_rounded,
+                title: l10n.pluginsNoMatch,
+                body: l10n.pluginsNoMatchBody,
+              ),
+            ),
+          for (final MapEntry(key: name, value: plugins) in groups.entries) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.xs,
+                Space.xl,
+                0,
+                Space.md,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    name.isEmpty
+                        ? Icons.verified_rounded
+                        : Icons.public_rounded,
+                    size: 20,
+                    color: name.isEmpty ? cs.primary : cs.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: Space.sm),
+                  Flexible(
+                    child: Text(
+                      name.isEmpty ? l10n.pluginsOfficial : name,
+                      style: tt.titleMedium,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: Space.sm),
+                  Text(
+                    '${plugins.length}',
+                    style: tt.titleMedium?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            grid(plugins),
+          ],
+          if (!store.ready)
+            EmptyState(
+              icon: Icons.extension_outlined,
+              title: l10n.pluginsAfterAssistant,
+              body: l10n.pluginsNeedAssistant,
+            ),
         ],
       ),
     );
@@ -811,7 +778,7 @@ class _PluginsPageState extends State<PluginsPage> {
     if (sources.isEmpty && store.installed.isEmpty) {
       if (!store.loaded) return const CenteredLoader();
       if (store.error != null)
-        return ErrorState(error: store.error!, onRetry: store.load);
+        return ErrorState(error: l10n.pluginCatalogFailed, onRetry: store.load);
       return EmptyState(
         icon: Icons.extension_outlined,
         title: l10n.pluginsNoneInstalled,
@@ -972,7 +939,12 @@ class _PluginsPageState extends State<PluginsPage> {
 /// Where plugins come from: the third-party switch, catalogs and other
 /// sources, as a menu beside the view switcher.
 class _SourcesMenu extends StatelessWidget {
-  const _SourcesMenu({required this.compact, required this.onChanged});
+  const _SourcesMenu({
+    required this.compact,
+    required this.onChanged,
+    required this.examples,
+  });
+  final VoidCallback examples;
   final bool compact;
   final Future<void> Function() onChanged;
 
@@ -983,6 +955,11 @@ class _SourcesMenu extends StatelessWidget {
     return MenuAnchor(
       alignmentOffset: const Offset(0, Space.xs),
       menuChildren: [
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.lightbulb_outline, size: 20),
+          onPressed: examples,
+          child: Text(l10n.galleryTitle),
+        ),
         CheckboxMenuButton(
           value: third,
           onChanged: store.ready
@@ -1022,7 +999,7 @@ class _SourcesMenu extends StatelessWidget {
         ),
         MenuItemButton(
           leadingIcon: const Icon(Icons.refresh_rounded, size: 20),
-          onPressed: store.ready ? onChanged : null,
+          onPressed: onChanged,
           child: Text(l10n.commonRefresh),
         ),
       ],
@@ -1040,52 +1017,6 @@ class _SourcesMenu extends StatelessWidget {
                 label: Text(l10n.pluginsSourcesTab),
               );
       },
-    );
-  }
-}
-
-/// A one-line note with an action, in a tonal container.
-class _Banner extends StatelessWidget {
-  const _Banner({
-    required this.icon,
-    required this.text,
-    required this.action,
-    this.error = false,
-  });
-  final IconData icon;
-  final String text;
-  final Widget action;
-  final bool error;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final (bg, fg) = error
-        ? (cs.errorContainer, cs.onErrorContainer)
-        : (cs.surfaceContainer, cs.onSurfaceVariant);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        Space.lg,
-        Space.sm,
-        Space.sm,
-        Space.sm,
-      ),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: Corners.all(Corners.lg),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: fg),
-          const SizedBox(width: Space.md),
-          Expanded(
-            child: Text(text, style: tt.bodyMedium?.copyWith(color: fg)),
-          ),
-          const SizedBox(width: Space.sm),
-          action,
-        ],
-      ),
     );
   }
 }

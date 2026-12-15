@@ -14,7 +14,7 @@ The [gallery](../../app/assets/plugin_previews/index.json) holds inert example d
 
 ## Plan
 
-Load the gallery independently of provider discovery. Offer a combined directory and refresh action. Resolve each action against the current source market or assistant catalog and invoke the existing installer. See the [marketplace](0025-plugin-marketplace.md) and [plugin architecture](../plugin-fabric.md).
+Load the gallery independently of provider discovery. Discover lists real packages. Sources groups refresh, catalog management and offline examples. In examples, learners can opt in to compare matching packages. Resolve each action against the current source market or assistant catalog and invoke the existing installer. See the [marketplace](0025-plugin-marketplace.md) and [plugin architecture](../plugin-fabric.md).
 
 ## Verification
 

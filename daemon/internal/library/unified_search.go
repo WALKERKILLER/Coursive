@@ -3,6 +3,10 @@ package library
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path"
 	"slices"
 	"sort"
 	"strings"
@@ -109,4 +113,85 @@ func (l *Library) search(ctx context.Context, q, canvas, pack string, limit int,
 	out = append(cards, out...)
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Tier < out[j].Tier })
 	return out[:min(limit, len(out))], nil
+}
+
+// ShelfSearch supplements the global index with names of originals imported
+// directly into folders. Scoped searches retain their existing grants.
+func (l *Library) ShelfSearch(ctx context.Context, q string, limit int) ([]store.UnifiedHit, error) {
+	hits, err := l.UnifiedSearch(ctx, q, "", "", limit)
+	q = strings.ToLower(strings.TrimSpace(q))
+	if err != nil || q == "" {
+		return hits, err
+	}
+	if limit == 0 {
+		limit = 40
+	}
+	courses, err := l.Store.Courses(ctx)
+	if err != nil {
+		return nil, err
+	}
+	dir, owners, err := l.spaceData()
+	if err != nil {
+		return nil, err
+	}
+	if dir != nil {
+		dir.Close()
+	}
+	library, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return nil, err
+	}
+	defer library.Close()
+	var files []store.UnifiedHit
+	scan := func(root, pack string) error {
+		folder, err := openMaterialDirectory(library, root)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		defer folder.Close()
+		return fs.WalkDir(folder.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if err = ctx.Err(); err != nil {
+				return err
+			}
+			if rel == "." {
+				return nil
+			}
+			if !validMaterialPath(rel, false) || d.Type()&os.ModeSymlink != 0 {
+				if d.IsDir() {
+					return fs.SkipDir
+				}
+				return nil
+			}
+			if d.Type().IsRegular() && strings.Contains(strings.ToLower(d.Name()), q) {
+				files = append(files, store.UnifiedHit{Kind: "courseware", Tier: 4, PackID: pack, Title: d.Name(), Path: path.Join(root, rel)})
+				if len(files) >= limit {
+					return fs.SkipAll
+				}
+			}
+			return nil
+		})
+	}
+	if err = scan("personal/materials", ""); err != nil {
+		return nil, err
+	}
+	for _, c := range courses {
+		if len(files) >= limit {
+			break
+		}
+		state := owners.States["course:"+c.ID]
+		if c.Hidden || (state != "" && state != "active" && state != "dissolved") || !strings.HasPrefix(c.Dir, "courses/") || !validMaterialPath(c.Dir, false) {
+			continue
+		}
+		if err = scan(path.Join(c.Dir, "materials"), c.ID); err != nil {
+			return nil, err
+		}
+	}
+	hits = append(files, hits...)
+	return hits[:min(limit, len(hits))], nil
 }

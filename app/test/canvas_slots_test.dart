@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/core/plugins.dart';
@@ -52,6 +55,85 @@ Widget _wrap(Widget app, UiSlotRegistry slots) {
 }
 
 void main() {
+  testWidgets(
+    'zero and 100 extensions share identical top bars and touch commands',
+    (t) async {
+      final slots = UiSlotRegistry();
+      final store = PluginStore(AppState(DaemonService()));
+      await fixture.open(
+        t,
+        _Api(),
+        wrap: (child) => MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: slots),
+            ChangeNotifierProvider.value(value: store),
+          ],
+          child: child,
+        ),
+      );
+      List<Object> bars() => [
+        for (final id in ['navigation', 'tools']) ...[
+          t.getRect(find.byKey(ValueKey('study-top-$id'))),
+          ...t
+              .widgetList<Tooltip>(
+                find.descendant(
+                  of: find.byKey(ValueKey('study-top-$id')),
+                  matching: find.byType(Tooltip),
+                ),
+              )
+              .map((e) => e.message ?? ''),
+          ...t
+              .widgetList<Icon>(
+                find.descendant(
+                  of: find.byKey(ValueKey('study-top-$id')),
+                  matching: find.byType(Icon),
+                ),
+              )
+              .map((v) => v.icon!),
+        ],
+      ];
+      final before = bars();
+      expect(before.length, greaterThan(10));
+      var hits = 0;
+      store.installed = [
+        for (int i = 0; i < 100; i++)
+          {'id': 'ext-$i', 'state': 'enabled', 'title': 'Extension $i'},
+      ];
+      slots.replaceAll([
+        for (int i = 0; i < 100; i++)
+          UiSlotContribution(
+            target: 'canvas.toolbar.tools',
+            id: 'tool',
+            pluginId: 'ext-$i',
+            builder: (_, data) =>
+                TextButton(onPressed: () => hits++, child: Text('command $i')),
+          ),
+      ]);
+      await t.pumpAndSettle();
+      expect(bars(), before);
+      for (final k in ['study-plugins', 'study-paste-link'])
+        expect(find.byKey(ValueKey(k)), findsNothing);
+      await t.tap(find.byKey(const ValueKey('study-menu')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('study-menu-plugins')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('command 0'));
+      expect(hits, 1);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      final mod = Platform.isMacOS
+          ? LogicalKeyboardKey.metaLeft
+          : LogicalKeyboardKey.controlLeft;
+      await t.sendKeyDownEvent(mod);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await t.sendKeyUpEvent(mod);
+      await t.pumpAndSettle();
+      expect(find.text('command 0'), findsOneWidget);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      await fixture.close(t);
+    },
+  );
   testWidgets('only a jump scoped to the current document can expand a card', (
     t,
   ) async {
@@ -77,7 +159,9 @@ void main() {
     );
     final card = state.currentState!.document!.cardById('pdf')!
       ..collapsed = true;
-    await t.tap(find.byKey(const ValueKey('study-plugins')));
+    await t.tap(find.byKey(const ValueKey('study-menu')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('study-menu-plugins')));
     await t.pumpAndSettle();
     for (final value in [null, 'other', current]) {
       await scope.onPatch(
@@ -240,7 +324,26 @@ void main() {
       );
       final d = key.currentState!.document!;
       expect(find.text('rendered'), findsOneWidget);
+      expect(find.text('passive'), findsNothing);
+      await t.tap(find.byKey(const ValueKey('study-menu')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('study-menu-plugins')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('study-overlay/$owner/status')));
+      await t.pumpAndSettle();
+      final close = find.byKey(const ValueKey('study-overlay-close'));
+      for (final bar in ['navigation', 'tools'])
+        expect(
+          t.getTopLeft(close).dy,
+          greaterThan(
+            t.getBottomLeft(find.byKey(ValueKey('study-top-$bar'))).dy,
+          ),
+        );
       await t.tapAt(t.getCenter(find.text('passive')));
+      await t.pumpAndSettle();
+      await t.tap(close);
+      await t.pumpAndSettle();
+      expect(find.text('passive'), findsNothing);
       await t.pumpAndSettle();
       expect(hits, 0);
       await t.tap(find.byTooltip(l10n.studyCardMore).first);
@@ -383,14 +486,18 @@ void main() {
   });
   testWidgets('saved renderer remounts after close and reopen', (t) async {
     final api = _Api();
-    UiSlotRegistry registry() => UiSlotRegistry()..register(UiSlotContribution(
-      target: 'canvas.card.renderer',
-      mode: UiSlotMode.keyed,
-      key: '$owner/word',
-      id: 'word',
-      pluginId: owner,
-      builder: (_, data) => Text('mounted ${data['object']['content']['title']}'),
-    ));
+    UiSlotRegistry registry() => UiSlotRegistry()
+      ..register(
+        UiSlotContribution(
+          target: 'canvas.card.renderer',
+          mode: UiSlotMode.keyed,
+          key: '$owner/word',
+          id: 'word',
+          pluginId: owner,
+          builder: (_, data) =>
+              Text('mounted ${data['object']['content']['title']}'),
+        ),
+      );
     final first = registry();
     final key = await fixture.open(t, api, wrap: (app) => _wrap(app, first));
     final d = key.currentState!.document!;
@@ -403,20 +510,27 @@ void main() {
     final second = UiSlotRegistry();
     await fixture.open(t, api, wrap: (app) => _wrap(app, second));
     expect(find.byType(CanvasFallback), findsOneWidget);
-    second.replaceAll(registry().contributions('canvas.card.renderer').toList());
+    second.replaceAll(
+      registry().contributions('canvas.card.renderer').toList(),
+    );
     await t.pumpAndSettle();
     expect(find.text('mounted persisted'), findsOneWidget);
     expect(find.byType(CanvasFallback), findsNothing);
     await fixture.close(t);
   });
 
-  testWidgets('refused object drag restores position and reports the failure', (t) async {
+  testWidgets('refused object drag restores position and reports the failure', (
+    t,
+  ) async {
     final key = await fixture.open(t, _Api());
     final d = key.currentState!.document!;
     final before = d.pluginObjects.single;
     final target = find.byKey(const ValueKey('study-plugin/word'));
     final origin = t.getTopLeft(target);
-    final g = await t.startGesture(origin + const Offset(14, 16), kind: PointerDeviceKind.mouse);
+    final g = await t.startGesture(
+      origin + const Offset(14, 16),
+      kind: PointerDeviceKind.mouse,
+    );
     await g.moveBy(const Offset(60, 0));
     await g.moveBy(const Offset(2e9, 0));
     await g.up();

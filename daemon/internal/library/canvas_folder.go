@@ -467,6 +467,39 @@ func (l *Library) MoveFolderMaterial(ctx context.Context, id, from, to string) (
 	return item, folderConflict(err)
 }
 
+// Caller holds spaceMu and has validated the active course and relative path.
+func (l *Library) movePersonalMaterial(ctx context.Context, course, rel string) error {
+	l.studyMu.Lock()
+	defer l.studyMu.Unlock()
+	root, _, err := l.openCanvasFolderRoot(ctx, PersonalSpace, false)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	src, err := openMaterialDirectory(root, path.Dir(rel))
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	name := path.Base(rel)
+	info, err := src.Lstat(name)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return ErrStudyInvalid
+	}
+	dst, _, err := l.canvasFolderRoot(ctx, course)
+	if err != nil {
+		return err
+	}
+	defer dst.Close()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return folderConflict(moveMaterialEntry(src, name, dst, name))
+}
+
 func moveMaterialEntry(src *os.Root, from string, dst *os.Root, to string) error {
 	a, err := src.Open(".")
 	if err != nil {

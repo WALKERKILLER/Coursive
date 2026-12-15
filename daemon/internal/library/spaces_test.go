@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"io"
 	"os"
 	"reflect"
 	"strings"
@@ -105,4 +106,83 @@ func TestRejectUnknownCanvasAndDamagedOwnership(t *testing.T) {
 			t.Fatal("damaged record overwritten")
 		}
 	}
+}
+
+func TestMovePersonalOriginalToActiveCourse(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	const course = "course:os"
+	move := func(dest, name string) error {
+		_, err := l.Spaces(ctx, nil, dest, SpaceAction{Action: "moveMaterial", Path: name})
+		return err
+	}
+	upload := func(root, name, body string) {
+		t.Helper()
+		if _, err := l.UploadFolderMaterial(ctx, root, name, strings.NewReader(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := l.CreateMaterialDirectory(ctx, PersonalSpace, "papers"); err != nil {
+		t.Fatal(err)
+	}
+	upload(PersonalSpace, "papers/one.pdf", "original")
+	for _, test := range [][2]string{{course, "../one.pdf"}, {course, "papers"}, {PersonalSpace, "papers/one.pdf"}, {"course:missing", "papers/one.pdf"}} {
+		if err := move(test[0], test[1]); err == nil {
+			t.Fatal("unexpected move", test)
+		}
+	}
+	if err := move(course, "papers/one.pdf"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.OpenFolderMaterial(ctx, PersonalSpace, "papers/one.pdf"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(l.Abs("spaces/ownership.json")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	upload(PersonalSpace, "one.pdf", "keep")
+	if err := move(course, "one.pdf"); !errors.Is(err, ErrStudyConflict) {
+		t.Fatal(err)
+	}
+	for root, want := range map[string]string{course: "original", PersonalSpace: "keep"} {
+		f, err := l.OpenFolderMaterial(ctx, root, "one.pdf")
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := io.ReadAll(f)
+		f.Close()
+		if err != nil || string(b) != want {
+			t.Fatal(root, string(b), err)
+		}
+	}
+	if _, err := l.Spaces(ctx, nil, course, SpaceAction{Action: "archive"}); err != nil {
+		t.Fatal(err)
+	}
+	upload(PersonalSpace, "two.pdf", "keep")
+	if err := move(course, "two.pdf"); !errors.Is(err, ErrStudyInvalid) {
+		t.Fatal(err)
+	}
+}
+
+func TestShelfSearchFollowsMovesWithoutExpandingScopedSearch(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	if _, err := l.UploadFolderMaterial(ctx, PersonalSpace, "Methods.pdf", strings.NewReader("a")); err != nil {
+		t.Fatal(err)
+	}
+	check := func(pack string) {
+		t.Helper()
+		hits, err := l.ShelfSearch(ctx, "method", 40)
+		if err != nil || len(hits) != 1 || hits[0].Title != "Methods.pdf" || hits[0].PackID != pack {
+			t.Fatal(hits, err)
+		}
+		if hits, err = l.UnifiedSearch(ctx, "method", "", "os", 40); err != nil || len(hits) != 0 {
+			t.Fatal(hits, err)
+		}
+	}
+	check("")
+	if _, err := l.Spaces(ctx, nil, "course:os", SpaceAction{Action: "moveMaterial", Path: "Methods.pdf"}); err != nil {
+		t.Fatal(err)
+	}
+	check("os")
 }

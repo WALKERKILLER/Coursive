@@ -3,19 +3,85 @@ part of 'study_canvas.dart';
 const _linksPath = '/api/sources/links';
 
 extension _LinkImport on StudyCanvasState {
-  Future<void> _importMediaLink() async {
+  Future<List<Map>> _linkSources() async =>
+      (await widget.api.get(_linksPath) as List).cast<Map>();
+
+  Future<void> _chooseImport() async {
+    final sources = _linkSources().catchError((Object _) => <Map>[]);
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.file_open_outlined),
+              title: Text(l10n.studyLocalMedia),
+              onTap: () => Navigator.pop(sheet, 'file'),
+            ),
+            ListTile(
+              key: const ValueKey('study-import-link'),
+              leading: const Icon(Icons.add_link),
+              title: Text(l10n.studyPasteLink),
+              onTap: () => Navigator.pop(sheet, 'link'),
+            ),
+            FutureBuilder<List<Map>>(
+              future: sources,
+              builder: (context, snapshot) => Column(
+                children: [
+                  for (final p in snapshot.data ?? const <Map>[])
+                    ListTile(
+                      leading: const Icon(Icons.extension_outlined),
+                      title: Text('${p['title']}'),
+                      onTap: () => Navigator.pop(sheet, 'provider/${p['id']}'),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'file') {
+      await _import();
+      return;
+    }
+    await _importMediaLink(selected: choice);
+  }
+
+  Future<void> _importMediaLink({
+    String? selected,
+    Uri? pasted,
+    Offset? at,
+  }) async {
     final d = document;
     if (d == null || !d.editable(d.activeLayer)) return;
     try {
-      final providers = (await widget.api.get(_linksPath) as List).cast<Map>();
+      List<Map> providers;
+      try {
+        providers = await _linkSources();
+      } catch (_) {
+        if (pasted == null) rethrow;
+        providers = [];
+      }
       if (!mounted || document != d) return;
+      if (pasted != null && providers.isEmpty) {
+        await _insertPlainLink(d, pasted, at);
+        return;
+      }
       if (providers.isEmpty) {
         _toast(l10n.studyNoLinkSource);
         return;
       }
       final result = await showDialog<Map>(
         context: context,
-        builder: (_) => _ImportLinkDialog(widget.api, providers),
+        builder: (_) => _ImportLinkDialog(
+          widget.api,
+          providers,
+          initial: pasted?.toString(),
+          selected: selected,
+        ),
         barrierDismissible: false,
       );
       if (!mounted ||
@@ -26,6 +92,10 @@ extension _LinkImport on StudyCanvasState {
       }
       if (d.cards.length >= 2000) {
         _toast(l10n.studyCardLimit);
+        return;
+      }
+      if (pasted != null && result['plain'] == true) {
+        await _insertPlainLink(d, pasted, at);
         return;
       }
       final timeline = StudyTranscript.read(result['transcript']);
@@ -51,8 +121,8 @@ extension _LinkImport on StudyCanvasState {
       d.cards.add(card);
       d.changed();
       _revealCard(card);
-    } catch (e) {
-      if (mounted) _toast(l10n.studyImportError('$e'));
+    } catch (_) {
+      if (mounted) _toast(l10n.studyMediaFailed);
     }
   }
 
@@ -162,7 +232,13 @@ extension _LinkImport on StudyCanvasState {
 }
 
 class _ImportLinkDialog extends StatefulWidget {
-  const _ImportLinkDialog(this.api, this.providers);
+  const _ImportLinkDialog(
+    this.api,
+    this.providers, {
+    this.initial,
+    this.selected,
+  });
+  final String? initial, selected;
   final Api api;
   final List<Map> providers;
   @override
@@ -170,8 +246,12 @@ class _ImportLinkDialog extends StatefulWidget {
 }
 
 class _ImportLinkDialogState extends State<_ImportLinkDialog> {
-  late String provider = widget.providers.first['id'];
-  final input = TextEditingController();
+  late String provider =
+      (widget.providers
+          .where((p) => 'provider/${p["id"]}' == widget.selected)
+          .firstOrNull ??
+      widget.providers.first)['id'];
+  late final input = TextEditingController(text: widget.initial);
   final cancel = Completer<void>();
   bool cloud = false, cache = false, busy = false;
   String? error;
@@ -200,7 +280,7 @@ class _ImportLinkDialogState extends State<_ImportLinkDialog> {
       if (mounted) {
         setState(() {
           busy = false;
-          error = '$e';
+          error = l10n.studyMediaFailed;
         });
       }
     }
@@ -273,6 +353,13 @@ class _ImportLinkDialogState extends State<_ImportLinkDialog> {
           },
           child: Text(l10n.commonCancel),
         ),
+        if (widget.initial != null)
+          TextButton(
+            onPressed: busy
+                ? null
+                : () => Navigator.pop(context, {'plain': true}),
+            child: Text(l10n.studyPlainLink),
+          ),
         FilledButton(
           key: const ValueKey('link-submit'),
           onPressed: busy ? null : _submit,
