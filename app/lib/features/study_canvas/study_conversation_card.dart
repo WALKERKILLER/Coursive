@@ -57,7 +57,7 @@ class _ConversationCardView extends StatefulWidget {
   final ValueChanged<StudySnapshot>? onSnapshotRetry, onRemovePending;
   final ValueChanged<Map>? onRetry;
   final Widget Function(Map)? branchActions;
-  final Future<bool> Function(Map,Map)? detachFile;
+  final Future<bool> Function(Map, Map)? detachFile;
   final ChatCoreController? core;
   final ValueChanged<Map>? onRemoveSource, onEditVideo;
 
@@ -70,8 +70,7 @@ class _ConversationCardView extends StatefulWidget {
   State<_ConversationCardView> createState() => _ConversationCardViewState();
 }
 
-class _ConversationCardViewState extends State<_ConversationCardView>
-{
+class _ConversationCardViewState extends State<_ConversationCardView> {
   final _composer = GlobalKey();
   final _asideContent = GlobalKey();
   final _latestAnswer = GlobalKey();
@@ -132,6 +131,7 @@ class _ConversationCardViewState extends State<_ConversationCardView>
       position.jumpTo(position.minScrollExtent);
     }
   }
+
   @override
   void dispose() {
     _focus.removeListener(_focusChanged);
@@ -165,61 +165,71 @@ class _ConversationCardViewState extends State<_ConversationCardView>
   @override
   Widget build(BuildContext context) {
     final card = widget.thread!;
-      final inReader = owner._readerHostsAside(card);
-      if (card.collapsed && !inReader) return const SizedBox.shrink();
-      final anchor = card.sources.firstOrNull;
-      if (card.fitsAsideHeight && !inReader) _measureAside();
-      return LayoutBuilder(
-        builder: (context, bounds) =>
-            NotificationListener<SizeChangedLayoutNotification>(
-              onNotification: (_) {
-                if (card.fitsAsideHeight && !inReader) _measureAside();
-                if (!inReader && _focus.hasFocus) owner._revealKeyboardComposer();
-                return false;
-              },
-              child: SizeChangedLayoutNotifier(
-                child: Padding(
-                  key: _asideContent,
-                  padding: const EdgeInsets.all(Space.sm),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Flexible(
-                        child: widget.turns.isEmpty
-                            ? SingleChildScrollView(
-                                primary: false,
-                                child: Text(
-                                  anchor?.quote ?? '',
-                                  maxLines: 4,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodyMedium,
-                                ),
-                              )
-                            : _conversation(context),
-                      ),
-                      const SizedBox(height: Space.xs),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxHeight: math.min(
-                            math.max(
-                              0.0,
-                              bounds.maxHeight - Space.sm * 2 - Space.xs,
-                            ),
-                            math.max(56, bounds.maxHeight * .56),
+    final inReader = owner._readerHostsAside(card);
+    if (card.collapsed && !inReader) return const SizedBox.shrink();
+    final anchor = card.sources.firstOrNull;
+    if (card.fitsAsideHeight && !inReader) _measureAside();
+    return LayoutBuilder(
+      builder: (context, bounds) =>
+          NotificationListener<SizeChangedLayoutNotification>(
+            onNotification: (_) {
+              if (card.fitsAsideHeight && !inReader) _measureAside();
+              if (!inReader && _focus.hasFocus) owner._revealKeyboardComposer();
+              return false;
+            },
+            child: SizeChangedLayoutNotifier(
+              child: Padding(
+                key: _asideContent,
+                padding: const EdgeInsets.all(Space.sm),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Flexible(
+                      child: widget.turns.isEmpty
+                          ? SingleChildScrollView(
+                              primary: false,
+                              child: Text(
+                                anchor?.quote ?? '',
+                                maxLines: 4,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                            )
+                          : _conversation(context),
+                    ),
+                    const SizedBox(height: Space.xs),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: math.min(
+                          math.max(
+                            0.0,
+                            bounds.maxHeight - Space.sm * 2 - Space.xs,
                           ),
-                        ),
-                        child: SingleChildScrollView(
-                          primary: false,
-                          child:widget.core==null?_composerPane(context):AttachmentComposer(api:owner.widget.api,thread:widget.thread!.conversationId,canvas:owner._canvasId,place:owner._placeChatCards,core:widget.core!,input:widget.input,child:_composerPane(context)),
+                          math.max(56, bounds.maxHeight * .56),
                         ),
                       ),
-                    ],
-                  ),
+                      child: SingleChildScrollView(
+                        primary: false,
+                        child: widget.core == null
+                            ? _composerPane(context)
+                            : AttachmentComposer(
+                                api: owner.widget.api,
+                                thread: widget.thread!.conversationId,
+                                canvas: owner._canvasId,
+                                place: owner._placeChatCards,
+                                core: widget.core!,
+                                input: widget.input,
+                                child: _composerPane(context),
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-      );
+          ),
+    );
   }
 
   Widget _conversation(BuildContext context) {
@@ -230,12 +240,25 @@ class _ConversationCardViewState extends State<_ConversationCardView>
       shrinkWrap: true,
       padding: EdgeInsets.only(top: Space.sm),
       itemCount: turns.length,
-      itemBuilder: (context, i) =>
-          Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            _turn(context, turns[i] as Map, newest: i == 0),
-            if(turns[i]['files'] is List)AttachmentChips(owner.widget.api,turns[i]['files'],remove:widget.busy||widget.detachFile==null?null:(file)=>widget.detachFile!(turns[i],file),canvas:owner._canvasId,place:owner._placeChatCards,contains:owner._hasChatCard),
-            if(widget.branchActions!=null)widget.branchActions!(turns[i] as Map),
-          ]),
+      itemBuilder: (context, i) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _turn(context, turns[i] as Map, newest: i == 0),
+          if (turns[i]['files'] is List)
+            AttachmentChips(
+              owner.widget.api,
+              turns[i]['files'],
+              remove: widget.busy || widget.detachFile == null
+                  ? null
+                  : (file) => widget.detachFile!(turns[i], file),
+              canvas: owner._canvasId,
+              place: owner._placeChatCards,
+              contains: owner._hasChatCard,
+            ),
+          if (widget.branchActions != null)
+            widget.branchActions!(turns[i] as Map),
+        ],
+      ),
     );
   }
 
@@ -310,7 +333,10 @@ class _ConversationCardViewState extends State<_ConversationCardView>
             ),
           const SizedBox(height: Space.sm),
           if (preview.isNotEmpty)
-            Padding(padding:const EdgeInsets.symmetric(horizontal:Space.sm),child:Text(preview,style:tt.bodyMedium))
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+              child: Text(preview, style: tt.bodyMedium),
+            )
           else if (working)
             Align(
               alignment: AlignmentDirectional.centerStart,
@@ -424,7 +450,10 @@ class _ConversationCardViewState extends State<_ConversationCardView>
                             ),
                             onExit: (_) => setState(() => _focusSource = null),
                             child: ActionChip(
-                              backgroundColor: _focusSource == source['object_id'] ? cs.secondaryContainer : null,
+                              backgroundColor:
+                                  _focusSource == source['object_id']
+                                  ? cs.secondaryContainer
+                                  : null,
                               avatar: const Icon(
                                 Icons.my_location_rounded,
                                 size: 16,
@@ -511,13 +540,16 @@ class _ConversationCardViewState extends State<_ConversationCardView>
           passage == null ||
           (s['anchor'] as Map?)?['object_id'] != passage.objectId,
     );
-    final showScope = passage == null &&
+    final showScope =
+        passage == null &&
         (widget.onContextScope != null || widget.contextScope == 'course');
     return DragTarget<Object>(
       onWillAcceptWithDetails: (details) {
         if (details.data is! String && details.data is! StudySelectionDrop)
           return false;
-        if (widget.loading || (details.data is StudySelectionDrop && (passage != null || widget.thread?.selectionAside == true)))
+        if (widget.loading ||
+            (details.data is StudySelectionDrop &&
+                (passage != null || widget.thread?.selectionAside == true)))
           return false;
         setState(() => _hover = true);
         return true;
@@ -526,7 +558,10 @@ class _ConversationCardViewState extends State<_ConversationCardView>
       onAcceptWithDetails: (v) {
         setState(() => _hover = false);
         if (v.data is StudySelectionDrop)
-          owner._acceptSnapshot(v.data as StudySelectionDrop, threadId: widget.thread?.id);
+          owner._acceptSnapshot(
+            v.data as StudySelectionDrop,
+            threadId: widget.thread?.id,
+          );
         else
           widget.onDrop(v.data as String);
       },

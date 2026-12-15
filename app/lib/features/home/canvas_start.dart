@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import '../../core/platform_drop_target.dart';
 import '../../core/mobile_platform.dart';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -110,7 +111,7 @@ class _CanvasGridState extends State<CanvasGrid> {
     try {
       await importCanvasFiles(context, files);
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showSnack(context, l10n.commonTryAgain);
     } finally {
       if (mounted) {
         setState(() => working = false);
@@ -124,7 +125,7 @@ class _CanvasGridState extends State<CanvasGrid> {
     try {
       file = await openFile(acceptedTypeGroups: [canvasBundleType]);
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showSnack(context, l10n.commonTryAgain);
       return;
     }
     if (file != null) await _importFiles([file]);
@@ -138,8 +139,12 @@ class _CanvasGridState extends State<CanvasGrid> {
     );
     final name = '$title.coursive';
     final android = !kIsWeb && Platform.isAndroid;
-    final staging = MobilePlatform.embedded ? await Directory.systemTemp.createTemp('coursive-bundle-') : null;
-    final target = staging != null ? path.join(staging.path, name) : android
+    final staging = MobilePlatform.embedded
+        ? await Directory.systemTemp.createTemp('coursive-bundle-')
+        : null;
+    final target = staging != null
+        ? path.join(staging.path, name)
+        : android
         ? '${(await AndroidBridge.info())['cacheDir']}/$name'
         : await pickSavePath(
             context,
@@ -158,11 +163,13 @@ class _CanvasGridState extends State<CanvasGrid> {
       }, File(target));
       if (!mounted) return;
       if (staging != null || android) {
-        final saved = staging != null ? await MobilePlatform.share(target) : await AndroidBridge.saveAs(
-          target,
-          name: name,
-          mime: 'application/zip',
-        );
+        final saved = staging != null
+            ? await MobilePlatform.share(target)
+            : await AndroidBridge.saveAs(
+                target,
+                name: name,
+                mime: 'application/zip',
+              );
         await File(target).delete().catchError((_) => File(target));
         if (mounted) {
           showSnack(
@@ -179,7 +186,7 @@ class _CanvasGridState extends State<CanvasGrid> {
         onAction: () => revealPath(target),
       );
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showSnack(context, l10n.commonTryAgain);
     } finally {
       if (staging != null) await staging.delete(recursive: true);
       if (mounted) setState(() => working = false);
@@ -193,7 +200,7 @@ class _CanvasGridState extends State<CanvasGrid> {
       await context.read<AppState>().api.patchCanvas(id, {'pinned': !pinned});
       refresh();
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showSnack(context, l10n.commonTryAgain);
     }
   }
 
@@ -230,7 +237,7 @@ class _CanvasGridState extends State<CanvasGrid> {
       await context.read<AppState>().api.patchCanvas(id, {'title': next});
       refresh();
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showSnack(context, l10n.commonTryAgain);
     }
   }
 
@@ -268,7 +275,7 @@ class _CanvasGridState extends State<CanvasGrid> {
       await context.read<AppState>().api.deleteCanvas(id);
       refresh();
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showSnack(context, l10n.commonTryAgain);
     }
   }
 

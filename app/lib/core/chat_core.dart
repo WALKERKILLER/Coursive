@@ -169,6 +169,8 @@ class SharedChatView extends StatelessWidget {
     required this.versions,
     required this.index,
     required this.select,
+    this.copy,
+    this.trailing = const [],
     this.edit,
     this.retry,
     this.busy = false,
@@ -176,7 +178,8 @@ class SharedChatView extends StatelessWidget {
   final List<String> versions;
   final int index;
   final ValueChanged<String> select;
-  final VoidCallback? edit, retry;
+  final VoidCallback? copy, edit, retry;
+  final List<Widget> trailing;
   final bool busy;
   @override
   Widget build(BuildContext context) {
@@ -187,27 +190,40 @@ class SharedChatView extends StatelessWidget {
       onPressed: busy ? null : fn,
       icon: Icon(icon),
     );
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        if (versions.length > 1 && index >= 0) ...[
-          action(
-            Icons.chevron_left,
-            l10n.chatPrevious,
-            index == 0 ? null : () => select(versions[index - 1]),
-          ),
-          Text('${index + 1}/${versions.length}'),
-          action(
-            Icons.chevron_right,
-            l10n.chatNext,
-            index + 1 >= versions.length
-                ? null
-                : () => select(versions[index + 1]),
-          ),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (copy != null)
+            IconButton(
+              tooltip: l10n.commonCopy,
+              onPressed: copy,
+              visualDensity: VisualDensity.compact,
+              iconSize: 17,
+              icon: const Icon(Icons.copy_rounded),
+            ),
+          if (edit != null) action(Icons.edit_outlined, l10n.chatEdit, edit),
+          if (retry != null)
+            action(Icons.refresh, l10n.commonRegenerate, retry),
+          if (versions.length > 1 && index >= 0 && index < versions.length) ...[
+            action(
+              Icons.chevron_left,
+              l10n.chatPrevious,
+              index == 0 ? null : () => select(versions[index - 1]),
+            ),
+            Text('${index + 1}/${versions.length}'),
+            action(
+              Icons.chevron_right,
+              l10n.chatNext,
+              index + 1 >= versions.length
+                  ? null
+                  : () => select(versions[index + 1]),
+            ),
+          ],
+          ...trailing,
         ],
-        if (edit != null) action(Icons.edit_outlined, l10n.chatEdit, edit),
-        if (retry != null) action(Icons.refresh, l10n.commonRegenerate, retry),
-      ],
+      ),
     );
   }
 }

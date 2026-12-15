@@ -65,6 +65,46 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shelfSearchFailed => 'Search is unavailable. Please try again.';
 
   @override
+  String get chatReadFailure =>
+      'Could not open this conversation. Please try again later.';
+
+  @override
+  String get studyUndoFailure =>
+      'Could not undo the change. Check the connection and try again.';
+
+  @override
+  String get activityDownloading => 'Downloading';
+
+  @override
+  String get activityRunning => 'Tasks in progress';
+
+  @override
+  String get scheduleImportFailed =>
+      'Could not import the schedule. Check the file or source and try again.';
+
+  @override
+  String get chatBranchFailed =>
+      'Could not switch versions. Please try again later.';
+
+  @override
+  String get chatReferenceFailed =>
+      'Could not read the material. Check access and try again.';
+
+  @override
+  String get chatBatchFailed =>
+      'Some changes could not be completed. Check their status before retrying.';
+
+  @override
+  String get suggestMaterialSummary => 'Summarize the key points in a document';
+
+  @override
+  String get suggestCanvasQuiz => 'Make a short quiz from this canvas';
+
+  @override
+  String get suggestStudyPlan =>
+      'Plan my tasks and review sessions for this week';
+
+  @override
   String get commonTryAgain =>
       'Could not complete this action. Please try again later.';
 
@@ -957,11 +997,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get backgroundSyncing => '正在同步数据';
+  String get backgroundSyncing => 'Syncing';
 
   @override
   String get daemonNotFound =>
-      '找不到后台服务 coursive-daemon。开发环境请先构建：cd daemon && go build -o bin/coursive-daemon ./cmd/coursive-daemon';
+      'The background service is missing. Try reinstalling the app.';
 
   @override
   String daemonCannotReadAppDir(Object e) {
@@ -1681,13 +1721,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get commonRegenerate => '重新生成';
+  String get commonRegenerate => 'Regenerate';
 
   @override
   String get outlineCopied => '已复制大纲';
 
   @override
-  String get commonCopy => '复制';
+  String get commonCopy => 'Copy';
 
   @override
   String get outlineDeleted => '已删除大纲';
@@ -2109,7 +2149,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryLayoutHint =>
-      '每节课一个文件夹：video.mp4、slides/、courseware/、transcript.md/.srt、lecture.json。根目录的 README.md 说明了结构，方便 AI 工具直接阅读；library.db 是可重建的索引。';
+      'Each lesson keeps its recordings, slides and transcripts in one folder. You can rebuild the library index at any time.';
 
   @override
   String get commonOpenFolder => '打开文件夹';
@@ -2230,11 +2270,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get botDefaultName => '小 C';
-
-  @override
-  String chatOpenFailed(Object e) {
-    return '无法打开对话：$e';
-  }
 
   @override
   String scheduleDaily(Object value) {
@@ -3053,9 +3088,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get suggestRemember => '记住：我更喜欢先给结论的简短回答';
 
   @override
-  String get suggestWeeklyReview => '每周日晚上帮我复习本周的课';
-
-  @override
   String get suggestPauseDownloads => '暂停所有下载';
 
   @override
@@ -3092,7 +3124,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get botIntroBody =>
-      '我会记住你告诉我的事，也能替你在应用里动手：下载、调设置、整理课程、安排定时任务，做完都可以撤销。想先过目，就在输入框旁切到「询问」；删除文件总会先问你。';
+      'I can organize materials, plan reviews and remember your preferences. Choose Ask to review changes first. I always ask before deleting files.';
 
   @override
   String courseAssistantTitle(Object value) {
@@ -3113,7 +3145,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatWelcomeTitle => '有什么可以帮你？';
 
   @override
-  String get chatWelcomeBody => '我能读取课表、文字稿和笔记，帮你整理内容、定位知识点。下载由你点按钮决定。';
+  String get chatWelcomeBody =>
+      'I can organize materials, find key concepts and make quizzes from your notes.';
 
   @override
   String chatSwitchCourse(Object value) {
@@ -6411,8 +6444,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsCatalogHint =>
-      'owner/repo 或 https://…/coursive-catalog.json';
+  String get pluginsCatalogHint => 'Enter a repository name or catalog URL';
 
   @override
   String get pluginsFetching => '正在获取插件…';

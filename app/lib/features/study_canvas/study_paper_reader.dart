@@ -24,7 +24,12 @@ class StudyPaperReader extends StatefulWidget {
   final Future<Map> Function(String query, int first) navigation;
   final Future<String> Function(int page) read;
   final Future<void> Function(int page) jump;
-  final Future<void> Function(int page, TextRange range, String quote, bool ask)?
+  final Future<void> Function(
+    int page,
+    TextRange range,
+    String quote,
+    bool ask,
+  )?
   useSelection;
   @override
   State<StudyPaperReader> createState() => _StudyPaperReaderState();
@@ -236,23 +241,24 @@ class _StudyPaperReaderState extends State<StudyPaperReader> {
                                   ),
                                   if (!_busy && _error == null && _text.isEmpty)
                                     Text(l10n.studyPaperNoText),
-                                  if(widget.useSelection!=null) Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      TextButton(
-                                        onPressed: _range == null || _busy
-                                            ? null
-                                            : () => _use(false),
-                                        child: Text(l10n.studyExcerpt),
-                                      ),
-                                      TextButton(
-                                        onPressed: _range == null || _busy
-                                            ? null
-                                            : () => _use(true),
-                                        child: Text(l10n.studyHandoutAside),
-                                      ),
-                                    ],
-                                  ),
+                                  if (widget.useSelection != null)
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [
+                                        TextButton(
+                                          onPressed: _range == null || _busy
+                                              ? null
+                                              : () => _use(false),
+                                          child: Text(l10n.studyExcerpt),
+                                        ),
+                                        TextButton(
+                                          onPressed: _range == null || _busy
+                                              ? null
+                                              : () => _use(true),
+                                          child: Text(l10n.studyHandoutAside),
+                                        ),
+                                      ],
+                                    ),
                                 ] else
                                   Expanded(
                                     child: ListView.builder(

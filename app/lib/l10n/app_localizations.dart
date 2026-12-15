@@ -182,6 +182,72 @@ abstract class AppLocalizations {
   /// **'搜索暂时不可用，请重试。'**
   String get shelfSearchFailed;
 
+  /// No description provided for @chatReadFailure.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法打开对话，请稍后重试。'**
+  String get chatReadFailure;
+
+  /// No description provided for @studyUndoFailure.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销失败，请检查连接后重试。'**
+  String get studyUndoFailure;
+
+  /// No description provided for @activityDownloading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在下载'**
+  String get activityDownloading;
+
+  /// No description provided for @activityRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'后台任务进行中'**
+  String get activityRunning;
+
+  /// No description provided for @scheduleImportFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'日程导入失败，请检查文件或来源后重试。'**
+  String get scheduleImportFailed;
+
+  /// No description provided for @chatBranchFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法切换回复版本，请稍后重试。'**
+  String get chatBranchFailed;
+
+  /// No description provided for @chatReferenceFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法读取资料，请检查访问权限后重试。'**
+  String get chatReferenceFailed;
+
+  /// No description provided for @chatBatchFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'部分操作未完成，请检查各项状态后重试。'**
+  String get chatBatchFailed;
+
+  /// No description provided for @suggestMaterialSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'总结一份资料的要点'**
+  String get suggestMaterialSummary;
+
+  /// No description provided for @suggestCanvasQuiz.
+  ///
+  /// In zh, this message translates to:
+  /// **'根据当前画布出几道练习题'**
+  String get suggestCanvasQuiz;
+
+  /// No description provided for @suggestStudyPlan.
+  ///
+  /// In zh, this message translates to:
+  /// **'整理本周待办与复习计划'**
+  String get suggestStudyPlan;
+
   /// No description provided for @commonTryAgain.
   ///
   /// In zh, this message translates to:
@@ -1805,7 +1871,7 @@ abstract class AppLocalizations {
   /// No description provided for @daemonNotFound.
   ///
   /// In zh, this message translates to:
-  /// **'找不到后台服务 coursive-daemon。开发环境请先构建：cd daemon && go build -o bin/coursive-daemon ./cmd/coursive-daemon'**
+  /// **'找不到后台服务，请尝试重新安装应用。'**
   String get daemonNotFound;
 
   /// No description provided for @daemonCannotReadAppDir.
@@ -3803,7 +3869,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryLayoutHint.
   ///
   /// In zh, this message translates to:
-  /// **'每节课一个文件夹：video.mp4、slides/、courseware/、transcript.md/.srt、lecture.json。根目录的 README.md 说明了结构，方便 AI 工具直接阅读；library.db 是可重建的索引。'**
+  /// **'每节课的录像、课件和文字稿保存在同一个文件夹。资料库索引可以随时重建。'**
   String get libraryLayoutHint;
 
   /// No description provided for @commonOpenFolder.
@@ -3997,12 +4063,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'小 C'**
   String get botDefaultName;
-
-  /// No description provided for @chatOpenFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'无法打开对话：{e}'**
-  String chatOpenFailed(Object e);
 
   /// No description provided for @scheduleDaily.
   ///
@@ -5492,12 +5552,6 @@ abstract class AppLocalizations {
   /// **'记住：我更喜欢先给结论的简短回答'**
   String get suggestRemember;
 
-  /// No description provided for @suggestWeeklyReview.
-  ///
-  /// In zh, this message translates to:
-  /// **'每周日晚上帮我复习本周的课'**
-  String get suggestWeeklyReview;
-
   /// No description provided for @suggestPauseDownloads.
   ///
   /// In zh, this message translates to:
@@ -5567,7 +5621,7 @@ abstract class AppLocalizations {
   /// No description provided for @botIntroBody.
   ///
   /// In zh, this message translates to:
-  /// **'我会记住你告诉我的事，也能替你在应用里动手：下载、调设置、整理课程、安排定时任务，做完都可以撤销。想先过目，就在输入框旁切到「询问」；删除文件总会先问你。'**
+  /// **'我能帮你整理资料、安排复习，也会记住你的偏好。想先过目，可以切换到「询问」模式。删除文件前我会先问你。'**
   String get botIntroBody;
 
   /// No description provided for @courseAssistantTitle.
@@ -5597,7 +5651,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatWelcomeBody.
   ///
   /// In zh, this message translates to:
-  /// **'我能读取课表、文字稿和笔记，帮你整理内容、定位知识点。下载由你点按钮决定。'**
+  /// **'我可以帮你梳理资料、定位知识点，也可以根据笔记出题。'**
   String get chatWelcomeBody;
 
   /// No description provided for @chatSwitchCourse.
@@ -11268,7 +11322,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsCatalogHint.
   ///
   /// In zh, this message translates to:
-  /// **'owner/repo 或 https://…/coursive-catalog.json'**
+  /// **'输入仓库名称或目录网址'**
   String get pluginsCatalogHint;
 
   /// No description provided for @pluginsFetching.

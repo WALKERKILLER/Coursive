@@ -14,8 +14,13 @@ import 'sources_page.dart';
 /// section works without the assistant.
 /// Contract: docs/specs/0025-plugin-marketplace.md
 class SourceMarketSection extends StatefulWidget {
-  const SourceMarketSection({super.key, this.query = '', this.category = '',this.onListings});
-  final ValueChanged<List<Map<String,dynamic>>>? onListings;
+  const SourceMarketSection({
+    super.key,
+    this.query = '',
+    this.category = '',
+    this.onListings,
+  });
+  final ValueChanged<List<Map<String, dynamic>>>? onListings;
 
   /// The 发现 search and category filter.
   final String query, category;
@@ -98,16 +103,16 @@ class _SourceMarketSectionState extends State<SourceMarketSection> {
     };
     // The index is on GitHub; another route may reach it.
     Widget retry({bool route = false}) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (route)
-              TextButton(
-                onPressed: () => openMirrors(context, changed: _load),
-                child: Text(l10n.sourcesMirrorsSwitch),
-              ),
-            TextButton(onPressed: _load, child: Text(l10n.commonRetry)),
-          ],
-        );
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (route)
+          TextButton(
+            onPressed: () => openMirrors(context, changed: _load),
+            child: Text(l10n.sourcesMirrorsSwitch),
+          ),
+        TextButton(onPressed: _load, child: Text(l10n.commonRetry)),
+      ],
+    );
     final Widget body;
     if (_error != null) {
       body = _Note(

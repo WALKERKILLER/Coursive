@@ -14,7 +14,9 @@ import '../../l10n/l10n.dart';
 class ChatBlock {
   ChatBlock.text([this.text = '']) : kind = 'text';
   ChatBlock.thinking([this.text = '']) : kind = 'thinking';
-  ChatBlock.tool({required this.id, required this.name, this.args}) : kind = 'tool', text = '';
+  ChatBlock.tool({required this.id, required this.name, this.args})
+    : kind = 'tool',
+      text = '';
 
   final String kind; // text | thinking | tool
   String text;
@@ -28,13 +30,18 @@ class ChatBlock {
   int ms = 0;
 
   List<Map<String, dynamic>> get actions =>
-      ((details?['actions'] as List?) ?? const []).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+      ((details?['actions'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => e.cast<String, dynamic>())
+          .toList();
 
   /// An app operation the bot ran (`details.app`): open, player, prefs or done.
-  Map<String, dynamic>? get appOp => (details?['app'] as Map?)?.cast<String, dynamic>();
+  Map<String, dynamic>? get appOp =>
+      (details?['app'] as Map?)?.cast<String, dynamic>();
 
   /// A change waiting on a card (`details.proposal`), with its current state.
-  Map<String, dynamic>? get proposal => (details?['proposal'] as Map?)?.cast<String, dynamic>();
+  Map<String, dynamic>? get proposal =>
+      (details?['proposal'] as Map?)?.cast<String, dynamic>();
 }
 
 class ChatMessage {
@@ -44,7 +51,7 @@ class ChatMessage {
   final String role;
   final String text;
   String? turnId, runId;
-  List<Map> files=[];
+  List<Map> files = [];
   final List<ChatBlock> blocks = [];
   bool streaming = false;
   String? error;
@@ -63,54 +70,77 @@ class ChatSession {
   String get kind => '${j['kind'] ?? 'chat'}';
   String get courseId => '${j['course_id'] ?? ''}';
   String get course => '${j['course'] ?? ''}';
-  DateTime get modified => DateTime.tryParse('${j['modified']}')?.toLocal() ?? DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime get modified =>
+      DateTime.tryParse('${j['modified']}')?.toLocal() ??
+      DateTime.fromMillisecondsSinceEpoch(0);
   int get messages => (j['messages'] as num?)?.toInt() ?? 0;
 }
 
 /// Talks to the embedded Pi agent host (proxied by daemon under /agent).
 class AssistantController extends ChangeNotifier {
-  final core=ChatCoreController();
-  final references=<String,String>{};
-  String get thread=>sessionId??'new-$view-${pendingCourse?.id??""}';
-  void reference(String key,String? label){
-    if(label==null){references.remove(key);}else{references[key]=label;}
+  final core = ChatCoreController();
+  final references = <String, String>{};
+  String get thread => sessionId ?? 'new-$view-${pendingCourse?.id ?? ""}';
+  void reference(String key, String? label) {
+    if (label == null) {
+      references.remove(key);
+    } else {
+      references[key] = label;
+    }
     notifyListeners();
   }
-  ChatTurn? branchOf(ChatMessage user) => core.store.path.where((turn)=>
-    user.turnId!=null ? turn['id']==user.turnId : user.runId!=null && turn['runId']==user.runId).firstOrNull;
 
-  Future<bool> detach(ChatMessage user,Map file)async{
-    final id=sessionId;
-    final turn=branchOf(user);
-    if(id==null||turn==null||busy||loadingSession)return false;
-    loadingSession=true;
+  ChatTurn? branchOf(ChatMessage user) => core.store.path
+      .where(
+        (turn) => user.turnId != null
+            ? turn['id'] == user.turnId
+            : user.runId != null && turn['runId'] == user.runId,
+      )
+      .firstOrNull;
+
+  Future<bool> detach(ChatMessage user, Map file) async {
+    final id = sessionId;
+    final turn = branchOf(user);
+    if (id == null || turn == null || busy || loadingSession) return false;
+    loadingSession = true;
     notifyListeners();
-    try{
-      final next=await app.api.post('/agent/sessions/$id/detach',{
-        'turnId':turn['id'],'expected':core.store.activeLeafId,
-        'hash':file['sha256']??file['materialId'],
+    try {
+      final next = await app.api.post('/agent/sessions/$id/detach', {
+        'turnId': turn['id'],
+        'expected': core.store.activeLeafId,
+        'hash': file['sha256'] ?? file['materialId'],
       });
-      if(id==sessionId && !_disposed){
+      if (id == sessionId && !_disposed) {
         core.store.restore(next as Map);
-        user.files=List<Map>.from(branchOf(user)?['files']??[]);
+        user.files = List<Map>.from(branchOf(user)?['files'] ?? []);
       }
       return true;
-    }finally{
-      if(id==sessionId && !_disposed){loadingSession=false;notifyListeners();}
+    } finally {
+      if (id == sessionId && !_disposed) {
+        loadingSession = false;
+        notifyListeners();
+      }
     }
   }
 
-  Future<void> switchBranch(String leaf)async{
-    final id=sessionId;
-    if(id==null||busy||loadingSession)return;
-    loadingSession=true;
+  Future<void> switchBranch(String leaf) async {
+    final id = sessionId;
+    if (id == null || busy || loadingSession) return;
+    loadingSession = true;
     notifyListeners();
-    try{
-      await app.api.post('/agent/sessions/$id/branch',{'leaf':leaf,'expected':core.store.activeLeafId});
-    }finally{
-      if(id==sessionId&&!_disposed){loadingSession=false;await openSession(id);}
+    try {
+      await app.api.post('/agent/sessions/$id/branch', {
+        'leaf': leaf,
+        'expected': core.store.activeLeafId,
+      });
+    } finally {
+      if (id == sessionId && !_disposed) {
+        loadingSession = false;
+        await openSession(id);
+      }
     }
   }
+
   AssistantController(this.app, this.screen, this.players) {
     app.addListener(_onApp);
     screen.addListener(_followScreen);
@@ -140,23 +170,27 @@ class AssistantController extends ChangeNotifier {
   String get agentState => '${app.agent['state'] ?? 'starting'}';
   String get agentError => '${app.agent['error'] ?? ''}';
 
-  List<Map<String, dynamic>> get providers => jsonList(models?['providers'])
-      .whereType<Map>()
-      .map((entry) => entry.cast<String, dynamic>())
-      .toList();
+  List<Map<String, dynamic>> get providers =>
+      jsonList(models?['providers'])
+          .whereType<Map>()
+          .map((entry) => entry.cast<String, dynamic>())
+          .toList();
 
-  Map<String, dynamic>? get selected => models?['selected'] as Map<String, dynamic>?;
+  Map<String, dynamic>? get selected =>
+      models?['selected'] as Map<String, dynamic>?;
   String get modelLabel {
     final s = selected;
     if (s == null) return l10n.modelNone;
     return '${s['model']}';
   }
 
-  String get thinking => '${(models?['prefs'] as Map?)?['thinking'] ?? 'medium'}';
+  String get thinking =>
+      '${(models?['prefs'] as Map?)?['thinking'] ?? 'medium'}';
 
   /// How the assistant's changes run: 'auto' at once with 撤销, 'ask' as
   /// cards the user applies (docs/specs/0016-agent-acts.md).
-  String get approval => (models?['prefs'] as Map?)?['approval'] == 'ask' ? 'ask' : 'auto';
+  String get approval =>
+      (models?['prefs'] as Map?)?['approval'] == 'ask' ? 'ask' : 'auto';
 
   /// Switches [approval], showing the new mode before the agent answers.
   Future<void> setApproval(String mode) async {
@@ -180,7 +214,15 @@ class AssistantController extends ChangeNotifier {
       _wasReady = true;
       unawaited(refreshSessions());
       unawaited(loadModels());
-      unawaited(loadBot(openThread: _selection == 0 && view == 'bot' && sessionId == null && messages.isEmpty));
+      unawaited(
+        loadBot(
+          openThread:
+              _selection == 0 &&
+              view == 'bot' &&
+              sessionId == null &&
+              messages.isEmpty,
+        ),
+      );
       if (_appState != null) unawaited(pushAppState(_appState!));
     } else if (!ready) {
       _wasReady = false;
@@ -202,7 +244,8 @@ class AssistantController extends ChangeNotifier {
     final generation = _prefsGeneration;
     await _preferenceWrite;
     try {
-      final result = (await app.api.get('/agent/models') as Map).cast<String, dynamic>();
+      final result = (await app.api.get('/agent/models') as Map)
+          .cast<String, dynamic>();
       if (generation != _prefsGeneration) return;
       models = result;
       modelsError = null;
@@ -218,10 +261,12 @@ class AssistantController extends ChangeNotifier {
   }
 
   Future<void> setPrefs(Map<String, dynamic> patch) {
-    final changesModel = patch.containsKey('provider') || patch.containsKey('model');
+    final changesModel =
+        patch.containsKey('provider') || patch.containsKey('model');
     ++_prefsGeneration;
     final write = _preferenceWrite.then((_) async {
-      models = (await app.api.put('/agent/prefs', patch) as Map).cast<String, dynamic>();
+      models = (await app.api.put('/agent/prefs', patch) as Map)
+          .cast<String, dynamic>();
       modelsError = null;
       if (changesModel) _preferenceError = null;
       notifyListeners();
@@ -235,12 +280,15 @@ class AssistantController extends ChangeNotifier {
   }
 
   Future<void> setKey(String provider, String key) async {
-    models = (await app.api.saveProvider(provider, {'api_key': key}, keyOnly: true) as Map).cast<String, dynamic>();
+    models = (await app.api.saveProvider(provider, {
+      'api_key': key,
+    }, keyOnly: true) as Map).cast<String, dynamic>();
     notifyListeners();
   }
 
   Future<void> upsertProvider(String id, Map<String, dynamic> body) async {
-    models = (await app.api.saveProvider(id, body) as Map).cast<String, dynamic>();
+    models = (await app.api.saveProvider(id, body) as Map)
+        .cast<String, dynamic>();
     notifyListeners();
   }
 
@@ -250,7 +298,13 @@ class AssistantController extends ChangeNotifier {
   }
 
   /// Model IDs offered by an endpoint, enriched with models.dev metadata.
-  Future<List<Map<String, dynamic>>> discover({String? provider, String? baseUrl, String? api, String? apiKey, String? catalogId}) async {
+  Future<List<Map<String, dynamic>>> discover({
+    String? provider,
+    String? baseUrl,
+    String? api,
+    String? apiKey,
+    String? catalogId,
+  }) async {
     final r = await app.api.discoverProvider({
       'provider': ?provider,
       'base_url': ?baseUrl,
@@ -258,21 +312,37 @@ class AssistantController extends ChangeNotifier {
       'api_key': ?apiKey,
       'catalog_id': ?catalogId,
     }) as Map;
-    return jsonList(r['models']).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+    return jsonList(r['models'])
+        .whereType<Map>()
+        .map((e) => e.cast<String, dynamic>())
+        .toList();
   }
 
   List<Map<String, dynamic>>? _catalog;
 
   /// models.dev provider directory (cached by the agent host for a day).
-  Future<List<Map<String, dynamic>>> catalogProviders({bool refresh = false}) async {
+  Future<List<Map<String, dynamic>>> catalogProviders({
+    bool refresh = false,
+  }) async {
     if (_catalog != null && !refresh) return _catalog!;
-    final r = await app.api.get('/agent/catalog/providers', refresh ? {'refresh': '1'} : null) as Map;
-    return _catalog = jsonList(r['providers']).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+    final r = await app.api.get(
+      '/agent/catalog/providers',
+      refresh ? {'refresh': '1'} : null,
+    ) as Map;
+    return _catalog = jsonList(r['providers'])
+        .whereType<Map>()
+        .map((e) => e.cast<String, dynamic>())
+        .toList();
   }
 
   Future<List<Map<String, dynamic>>> catalogModels(String id) async {
-    final r = await app.api.get('/agent/catalog/providers/${Uri.encodeComponent(id)}/models') as Map;
-    return jsonList(r['models']).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+    final r = await app.api.get(
+      '/agent/catalog/providers/${Uri.encodeComponent(id)}/models',
+    ) as Map;
+    return jsonList(r['models'])
+        .whereType<Map>()
+        .map((e) => e.cast<String, dynamic>())
+        .toList();
   }
 
   /// Metadata of the selected model from the provider registry.
@@ -280,7 +350,11 @@ class AssistantController extends ChangeNotifier {
     final prefs = models?['prefs'] as Map?;
     final provider = prefs?['provider'];
     final model = prefs?['model'];
-    if (provider is! String || provider.isEmpty || model is! String || model.isEmpty) return null;
+    if (provider is! String ||
+        provider.isEmpty ||
+        model is! String ||
+        model.isEmpty)
+      return null;
     return {'provider': provider, 'model': model};
   }
 
@@ -297,11 +371,14 @@ class AssistantController extends ChangeNotifier {
   }
 
   Future<Map<String, dynamic>> testProvider(String id, String model) async =>
-      (await app.api.post('/agent/providers/${Uri.encodeComponent(id)}/test', {'model': model}) as Map).cast<String, dynamic>();
+      (await app.api.post('/agent/providers/${Uri.encodeComponent(id)}/test', {
+        'model': model,
+      }) as Map).cast<String, dynamic>();
 
   /// Copies custom providers and API keys from the Pi CLI; returns a summary.
   Future<String> importPi() async {
-    final r = (await app.api.post('/agent/import/pi') as Map).cast<String, dynamic>();
+    final r = (await app.api.post('/agent/import/pi') as Map)
+        .cast<String, dynamic>();
     models = (r['models'] as Map).cast<String, dynamic>();
     notifyListeners();
     final imp = (r['imported'] as Map?) ?? const {};
@@ -346,12 +423,15 @@ class AssistantController extends ChangeNotifier {
     final now = DateTime.now();
     if (busy) {
       final r = messages.last;
-      if (r.blocks.any((b) => b.kind == 'tool' && b.running)) return BotMood.working;
+      if (r.blocks.any((b) => b.kind == 'tool' && b.running))
+        return BotMood.working;
       final b = r.lastBlock;
-      if (b != null && b.kind == 'text' && b.text.isNotEmpty) return BotMood.talking;
+      if (b != null && b.kind == 'text' && b.text.isNotEmpty)
+        return BotMood.talking;
       return BotMood.thinking;
     }
-    if (_confusedUntil != null && now.isBefore(_confusedUntil!)) return BotMood.confused;
+    if (_confusedUntil != null && now.isBefore(_confusedUntil!))
+      return BotMood.confused;
     if (_happyUntil != null && now.isBefore(_happyUntil!)) return BotMood.happy;
     if (consolidating) return BotMood.dreaming;
     if (pendingProposals > 0) return BotMood.notify;
@@ -407,46 +487,73 @@ class AssistantController extends ChangeNotifier {
       consolidating = bot['consolidating'] == true;
       notifyListeners();
       final id = bot['session_id'];
-      if (openThread && id is String && id.isNotEmpty && _selection == 0 && view == 'bot' && sessionId == null) await openSession(id);
+      if (openThread &&
+          id is String &&
+          id.isNotEmpty &&
+          _selection == 0 &&
+          view == 'bot' &&
+          sessionId == null)
+        await openSession(id);
     } catch (_) {}
   }
 
   Future<void> updateBot(Map<String, dynamic> patch) async {
-    bot = (await app.api.put('/agent/bot', patch) as Map).cast<String, dynamic>();
+    bot = (await app.api.put('/agent/bot', patch) as Map)
+        .cast<String, dynamic>();
     notifyListeners();
   }
 
   /// Starts a new bot thread; memory stays.
   Future<void> resetBot() async {
-    bot = (await app.api.post('/agent/bot/reset') as Map).cast<String, dynamic>();
+    bot = (await app.api.post('/agent/bot/reset') as Map)
+        .cast<String, dynamic>();
     if (view == 'bot') _clear();
     notifyListeners();
   }
 
   Future<void> consolidateNow() async {
-    bot = (await app.api.post('/agent/bot/memory/consolidate') as Map).cast<String, dynamic>();
+    bot = (await app.api.post('/agent/bot/memory/consolidate') as Map)
+        .cast<String, dynamic>();
     consolidating = bot['consolidating'] == true;
     notifyListeners();
   }
 
   Future<List<Map<String, dynamic>>> memoryFiles() async =>
-      jsonList(await app.api.get('/agent/bot/memory')).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+      jsonList(await app.api.get('/agent/bot/memory'))
+          .whereType<Map>()
+          .map((e) => e.cast<String, dynamic>())
+          .toList();
 
   Future<Map<String, dynamic>> readMemory(String path) async =>
-      (await app.api.get('/agent/bot/memory/file', {'path': path}) as Map).cast<String, dynamic>();
+      (await app.api.get('/agent/bot/memory/file', {'path': path}) as Map)
+          .cast<String, dynamic>();
 
-  Future<void> writeMemory(String path, String content, {String? baseHash}) async {
-    await app.api.put('/agent/bot/memory/file', {'path': path, 'content': content, 'base_hash': ?baseHash});
+  Future<void> writeMemory(
+    String path,
+    String content, {
+    String? baseHash,
+  }) async {
+    await app.api.put('/agent/bot/memory/file', {
+      'path': path,
+      'content': content,
+      'base_hash': ?baseHash,
+    });
     memoryChanged.value++;
   }
 
   Future<void> deleteMemory(String path) async {
-    await app.api.call('DELETE', '/agent/bot/memory/file?path=${Uri.encodeQueryComponent(path)}');
+    await app.api.call(
+      'DELETE',
+      '/agent/bot/memory/file?path=${Uri.encodeQueryComponent(path)}',
+    );
     memoryChanged.value++;
   }
 
   Future<List<Map<String, dynamic>>> memoryRuns() async =>
-      jsonList(await app.api.get('/agent/bot/memory/runs')).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+      jsonList(await app.api.get('/agent/bot/memory/runs'))
+          .whereType<Map>()
+          .map((e) => e.cast<String, dynamic>())
+          .toList();
 
   Map<String, dynamic>? _appState;
 
@@ -483,13 +590,21 @@ class AssistantController extends ChangeNotifier {
   }
 
   /// Opens the latest conversation of a course's agent, or prepares a new one.
-  Future<void> openCourseAgent(String courseId, String title, {bool fresh = false}) async {
+  Future<void> openCourseAgent(
+    String courseId,
+    String title, {
+    bool fresh = false,
+  }) async {
     if (busy) return;
     final selection = ++_selection;
     view = 'sessions';
     await refreshSessions();
     if (selection != _selection || _disposed) return;
-    final latest = fresh ? null : sessions.where((s) => s.kind == 'course' && s.courseId == courseId).firstOrNull;
+    final latest = fresh
+        ? null
+        : sessions
+              .where((s) => s.kind == 'course' && s.courseId == courseId)
+              .firstOrNull;
     if (latest != null) {
       pendingCourse = null;
       await openSession(latest.id);
@@ -514,7 +629,8 @@ class AssistantController extends ChangeNotifier {
 
   Future<Map<String, dynamic>> _proposal(ChatBlock b, String action) async {
     final id = '${b.proposal?['id']}';
-    final r = (await app.api.post('/agent/proposals/$id/$action') as Map).cast<String, dynamic>();
+    final r = (await app.api.post('/agent/proposals/$id/$action') as Map)
+        .cast<String, dynamic>();
     final p = {
       ...?b.proposal,
       'state': r['state'],
@@ -523,7 +639,8 @@ class AssistantController extends ChangeNotifier {
     final result = (r['result'] as Map?)?.cast<String, dynamic>();
     b.details = {...?b.details, 'proposal': p, 'result': ?result};
     notifyListeners();
-    if (result?['app'] is Map) _appOps.add({'op': 'prefs', 'set': result!['app'], 'silent': true});
+    if (result?['app'] is Map)
+      _appOps.add({'op': 'prefs', 'set': result!['app'], 'silent': true});
     if (result?['app_op'] is Map) {
       _appOps.add((result!['app_op'] as Map).cast<String, dynamic>());
     }
@@ -543,10 +660,15 @@ class AssistantController extends ChangeNotifier {
   Future<void> undoApplied(ChatBlock b) async {
     final id = '${b.appOp?['proposal_id'] ?? ''}';
     if (id.isEmpty) return;
-    final r = (await app.api.post('/agent/proposals/$id/undo') as Map).cast<String, dynamic>();
-    b.details = {...?b.details, 'app': {...?b.appOp, 'undone': true}};
+    final r = (await app.api.post('/agent/proposals/$id/undo') as Map)
+        .cast<String, dynamic>();
+    b.details = {
+      ...?b.details,
+      'app': {...?b.appOp, 'undone': true},
+    };
     final result = (r['result'] as Map?)?.cast<String, dynamic>();
-    if (result?['app'] is Map) _appOps.add({'op': 'prefs', 'set': result!['app'], 'silent': true});
+    if (result?['app'] is Map)
+      _appOps.add({'op': 'prefs', 'set': result!['app'], 'silent': true});
     if (result?['app_op'] is Map) {
       _appOps.add((result!['app_op'] as Map).cast<String, dynamic>());
     }
@@ -557,7 +679,9 @@ class AssistantController extends ChangeNotifier {
 
   Future<void> refreshSessions() async {
     try {
-      sessions = jsonList(await app.api.get('/agent/sessions')).map((e) => ChatSession((e as Map).cast<String, dynamic>())).toList();
+      sessions = jsonList(await app.api.get('/agent/sessions'))
+          .map((e) => ChatSession((e as Map).cast<String, dynamic>()))
+          .toList();
       notifyListeners();
     } catch (_) {}
   }
@@ -568,7 +692,9 @@ class AssistantController extends ChangeNotifier {
     _clear();
     final c = screen.value;
     // A new conversation on a course or lecture page starts as that course's agent.
-    pendingCourse = (c['course_id'] ?? '').isNotEmpty ? (id: c['course_id']!, title: c['course'] ?? '') : null;
+    pendingCourse = (c['course_id'] ?? '').isNotEmpty
+        ? (id: c['course_id']!, title: c['course'] ?? '')
+        : null;
     course = pendingCourse;
     notifyListeners();
   }
@@ -584,14 +710,15 @@ class AssistantController extends ChangeNotifier {
 
   Future<void> openSession(String id) async {
     if (busy) return;
-    if(id!=sessionId)references.clear();
+    if (id != sessionId) references.clear();
     final selection = ++_selection;
     sessionId = id;
     loadingSession = true;
     messages = [];
     notifyListeners();
     try {
-      final r = (await app.api.get('/agent/sessions/$id') as Map).cast<String, dynamic>();
+      final r = (await app.api.get('/agent/sessions/$id') as Map)
+          .cast<String, dynamic>();
       if (selection != _selection || _disposed) return;
       core.store.restore(r);
       messages = _fromHistory(jsonList(r['messages']));
@@ -602,7 +729,7 @@ class AssistantController extends ChangeNotifier {
       pendingCourse = null;
     } catch (e) {
       if (selection != _selection || _disposed) return;
-      messages = [ChatMessage.assistant()..error = l10n.chatOpenFailed(e)];
+      messages = [ChatMessage.assistant()..error = l10n.chatReadFailure];
     }
     loadingSession = false;
     notifyListeners();
@@ -621,33 +748,44 @@ class AssistantController extends ChangeNotifier {
     for (final m in raw.whereType<Map>()) {
       switch (m['role']) {
         case 'user':
-          final user=ChatMessage.user('${m['text'] ?? ''}')..turnId=m['turnId'] as String?;
-          user.files=List<Map>.from(branchOf(user)?['files']??[]);
+          final user = ChatMessage.user('${m['text'] ?? ''}')
+            ..turnId = m['turnId'] as String?;
+          user.files = List<Map>.from(branchOf(user)?['files'] ?? []);
           out.add(user);
         case 'assistant':
           // Consecutive assistant/tool messages render as one turn.
-          final turn = out.isNotEmpty && out.last.role == 'assistant' ? out.last : (ChatMessage.assistant()..also(out.add));
+          final turn = out.isNotEmpty && out.last.role == 'assistant'
+              ? out.last
+              : (ChatMessage.assistant()..also(out.add));
           for (final b in jsonList(m['blocks']).whereType<Map>()) {
             switch (b['type']) {
               case 'text':
-                if ('${b['text']}'.trim().isNotEmpty) turn.blocks.add(ChatBlock.text('${b['text']}'));
+                if ('${b['text']}'.trim().isNotEmpty)
+                  turn.blocks.add(ChatBlock.text('${b['text']}'));
               case 'thinking':
-                if ('${b['text']}'.trim().isNotEmpty) turn.blocks.add(ChatBlock.thinking('${b['text']}'));
+                if ('${b['text']}'.trim().isNotEmpty)
+                  turn.blocks.add(ChatBlock.thinking('${b['text']}'));
               case 'tool':
-                final tb = ChatBlock.tool(id: '${b['id']}', name: '${b['name']}', args: b['args']);
+                final tb = ChatBlock.tool(
+                  id: '${b['id']}',
+                  name: '${b['name']}',
+                  args: b['args'],
+                );
                 toolIndex[tb.id] = tb;
                 turn.blocks.add(tb);
             }
           }
           if (m['error'] != null) turn.error = '${m['error']}';
-          if (m['usage'] is Map) turn.usage = (m['usage'] as Map).cast<String, dynamic>();
+          if (m['usage'] is Map)
+            turn.usage = (m['usage'] as Map).cast<String, dynamic>();
           turn.model = m['model']?.toString();
         case 'tool':
           final tb = toolIndex['${m['id']}'];
           if (tb != null) {
             tb.result = '${m['text'] ?? ''}';
             tb.error = m['error'] == true;
-            if (m['details'] is Map) tb.details = (m['details'] as Map).cast<String, dynamic>();
+            if (m['details'] is Map)
+              tb.details = (m['details'] as Map).cast<String, dynamic>();
           }
       }
     }
@@ -661,60 +799,91 @@ class AssistantController extends ChangeNotifier {
     final p = players.value;
     if (p != null) {
       c['player_lecture_id'] = p.lectureId;
-      c['player_position'] = '${fmtClock(p.positionMs)} (${p.positionMs ~/ 1000}s)';
+      c['player_position'] =
+          '${fmtClock(p.positionMs)} (${p.positionMs ~/ 1000}s)';
     }
     c['now'] = DateTime.now().toIso8601String().substring(0, 16);
     return c;
   }
 
-  Future<void> send(String text)=>submitTurn(text);
-  Future<void> submitTurn(String text,{ChatMessage? replace}) async {
-    final selection=_selection;
+  Future<void> send(String text) => submitTurn(text);
+  Future<void> submitTurn(String text, {ChatMessage? replace}) async {
+    final selection = _selection;
     final msg = text.trim();
     await _preferenceWrite;
-    if (msg.isEmpty || selection!=_selection || busy || loadingSession || !ready) return;
+    if (msg.isEmpty ||
+        selection != _selection ||
+        busy ||
+        loadingSession ||
+        !ready)
+      return;
     if (_preferenceError != null) {
       final reply = ChatMessage.assistant()..error = l10n.modelPrefsSaveFailed;
       messages = [...messages, reply];
       notifyListeners();
       return;
     }
-    ActivityTracker.instance?.count('ask', lectureId: players.value?.lectureId ?? '');
+    ActivityTracker.instance?.count(
+      'ask',
+      lectureId: players.value?.lectureId ?? '',
+    );
     final reply = ChatMessage.assistant()..streaming = true;
-    final i=replace==null?messages.length:messages.indexOf(replace);
-    if(i<0)return;
-    final fork=replace==null?null:branchOf(replace)?['id'];
-    final user=replace!=null&&replace.text==msg?replace:ChatMessage.user(msg);
-    user.turnId=null;
-    user.runId=ChatCoreController.runId();
-    user.files=List.of(replace?.files??core.files);
-    if(replace==null)core.sentFiles(app.api,thread);
-    messages=[...messages.take(i),user,reply];
+    final i = replace == null ? messages.length : messages.indexOf(replace);
+    if (i < 0) return;
+    final fork = replace == null ? null : branchOf(replace)?['id'];
+    final user = replace != null && replace.text == msg
+        ? replace
+        : ChatMessage.user(msg);
+    user.turnId = null;
+    user.runId = ChatCoreController.runId();
+    user.files = List.of(replace?.files ?? core.files);
+    if (replace == null) core.sentFiles(app.api, thread);
+    messages = [...messages.take(i), user, reply];
     notifyListeners();
 
     final done = Completer<void>();
-    _stream = app.api.sse('/agent/chat', method: 'POST', body: {
-      'session_id': ?sessionId,
-      if (sessionId == null && view == 'bot') 'agent': 'bot',
-      if (sessionId == null && view != 'bot') 'course_id': ?pendingCourse?.id,
-      if (explicitModelChoice case final choice?) 'model_choice': {'provider':choice['provider'],'model':choice['model']},
-      'message': msg,
-      if(user.files.isNotEmpty)'files':user.files,
-      'context': {..._context(),if(references.isNotEmpty)'references':references.entries.map((e)=>'${e.key} ${e.value}').join('\n')},
-      'runId':user.runId,
-      if(fork!=null)...{'fork':fork,'expected':core.store.activeLeafId},
-    }).listen(
-      (e) => _onEvent(reply, e),
-      onError: (Object e) {
-        reply.error = e is ApiError ? e.message : '$e';
-        _finish(reply);
-        if (!done.isCompleted) done.complete();
-      },
-      onDone: () {
-        _finish(reply);
-        if (!done.isCompleted) done.complete();
-      },
-    );
+    _stream = app.api
+        .sse(
+          '/agent/chat',
+          method: 'POST',
+          body: {
+            'session_id': ?sessionId,
+            if (sessionId == null && view == 'bot') 'agent': 'bot',
+            if (sessionId == null && view != 'bot')
+              'course_id': ?pendingCourse?.id,
+            if (explicitModelChoice case final choice?)
+              'model_choice': {
+                'provider': choice['provider'],
+                'model': choice['model'],
+              },
+            'message': msg,
+            if (user.files.isNotEmpty) 'files': user.files,
+            'context': {
+              ..._context(),
+              if (references.isNotEmpty)
+                'references': references.entries
+                    .map((e) => '${e.key} ${e.value}')
+                    .join('\n'),
+            },
+            'runId': user.runId,
+            if (fork != null) ...{
+              'fork': fork,
+              'expected': core.store.activeLeafId,
+            },
+          },
+        )
+        .listen(
+          (e) => _onEvent(reply, e),
+          onError: (Object e) {
+            reply.error = e is ApiError ? e.message : l10n.commonTryAgain;
+            _finish(reply);
+            if (!done.isCompleted) done.complete();
+          },
+          onDone: () {
+            _finish(reply);
+            if (!done.isCompleted) done.complete();
+          },
+        );
     await done.future;
     unawaited(refreshSessions());
   }
@@ -731,7 +900,9 @@ class AssistantController extends ChangeNotifier {
         }
       case 'block':
         r.error = null;
-        r.blocks.add(e['kind'] == 'thinking' ? ChatBlock.thinking() : ChatBlock.text());
+        r.blocks.add(
+          e['kind'] == 'thinking' ? ChatBlock.thinking() : ChatBlock.text(),
+        );
         r.status = null;
       case 'text':
         final b = r.lastBlock;
@@ -739,12 +910,25 @@ class AssistantController extends ChangeNotifier {
         r.lastBlock!.text += '${e['delta']}';
       case 'thinking':
         final b = r.lastBlock;
-        if (b == null || b.kind != 'thinking') r.blocks.add(ChatBlock.thinking());
+        if (b == null || b.kind != 'thinking')
+          r.blocks.add(ChatBlock.thinking());
         r.lastBlock!.text += '${e['delta']}';
       case 'tool_call':
-        r.blocks.add(ChatBlock.tool(id: '${e['id']}', name: '${e['name']}', args: e['args']));
+        r.blocks.add(
+          ChatBlock.tool(
+            id: '${e['id']}',
+            name: '${e['name']}',
+            args: e['args'],
+          ),
+        );
       case 'tool_start':
-        final b = _tool(r, '${e['id']}') ?? (ChatBlock.tool(id: '${e['id']}', name: '${e['name']}', args: e['args'])..also(r.blocks.add));
+        final b =
+            _tool(r, '${e['id']}') ??
+            (ChatBlock.tool(
+              id: '${e['id']}',
+              name: '${e['name']}',
+              args: e['args'],
+            )..also(r.blocks.add));
         b.running = true;
       case 'tool_end':
         final b = _tool(r, '${e['id']}');
@@ -753,7 +937,8 @@ class AssistantController extends ChangeNotifier {
           b.error = e['error'] == true;
           b.result = '${e['text'] ?? ''}';
           b.ms = (e['ms'] as num?)?.toInt() ?? 0;
-          if (e['details'] is Map) b.details = (e['details'] as Map).cast<String, dynamic>();
+          if (e['details'] is Map)
+            b.details = (e['details'] as Map).cast<String, dynamic>();
           final op = b.appOp;
           if (op != null && !b.error) _appOps.add(op);
         }
@@ -764,9 +949,15 @@ class AssistantController extends ChangeNotifier {
           r.usage = prev == null
               ? u
               : {
-                  'input': ((prev['input'] as num?) ?? 0) + ((u['input'] as num?) ?? 0),
-                  'output': ((prev['output'] as num?) ?? 0) + ((u['output'] as num?) ?? 0),
-                  'cost': ((prev['cost'] as num?) ?? 0) + ((u['cost'] as num?) ?? 0),
+                  'input':
+                      ((prev['input'] as num?) ?? 0) +
+                      ((u['input'] as num?) ?? 0),
+                  'output':
+                      ((prev['output'] as num?) ?? 0) +
+                      ((u['output'] as num?) ?? 0),
+                  'cost':
+                      ((prev['cost'] as num?) ?? 0) +
+                      ((u['cost'] as num?) ?? 0),
                 };
         }
         r.error = e['error']?.toString();
@@ -776,8 +967,9 @@ class AssistantController extends ChangeNotifier {
       case 'error':
         r.error = '${e['message']}';
       case 'done':
-        if(e['path']!=null)core.store.restore(e);
-        if (e['stats'] is Map) stats = (e['stats'] as Map).cast<String, dynamic>();
+        if (e['path'] != null) core.store.restore(e);
+        if (e['stats'] is Map)
+          stats = (e['stats'] as Map).cast<String, dynamic>();
     }
     notifyListeners();
   }
@@ -790,7 +982,8 @@ class AssistantController extends ChangeNotifier {
   }
 
   void _finish(ChatMessage r) {
-    if (r.streaming) r.error == null ? _flash(happy: true) : _flash(confused: true);
+    if (r.streaming)
+      r.error == null ? _flash(happy: true) : _flash(confused: true);
     r.streaming = false;
     r.status = null;
     for (final b in r.blocks) {
@@ -828,9 +1021,12 @@ class AssistantController extends ChangeNotifier {
 
   /// Replay from the last question, preserving older paths.
   Future<void> retryLast() async {
-    final last = messages.lastWhere((m) => m.role == 'user', orElse: () => ChatMessage.user(''));
+    final last = messages.lastWhere(
+      (m) => m.role == 'user',
+      orElse: () => ChatMessage.user(''),
+    );
     if (last.text.isEmpty) return;
-    await submitTurn(last.text,replace:last);
+    await submitTurn(last.text, replace: last);
   }
 
   @override

@@ -35,8 +35,12 @@ class _ScheduleImportMenuState extends State<ScheduleImportMenu> {
           ],
         );
         if (file == null) return;
-        if (await file.length() > 2 << 20)
-          throw FormatException(l10n.scheduleFileLimit);
+        final size = await file.length();
+        if (!mounted) return;
+        if (size > 2 << 20) {
+          showSnack(context, l10n.scheduleFileLimit);
+          return;
+        }
         request['data'] = utf8.decode(await file.readAsBytes());
         final spaces = await api.spaces();
         if (!mounted) return;
@@ -78,7 +82,7 @@ class _ScheduleImportMenuState extends State<ScheduleImportMenu> {
       if (mounted) await widget.store.load();
       if (mounted) showSnack(context, l10n.commonSaved);
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showSnack(context, l10n.scheduleImportFailed);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -87,7 +91,7 @@ class _ScheduleImportMenuState extends State<ScheduleImportMenu> {
   @override
   Widget build(BuildContext context) => busy
       ? const Padding(
-          padding: EdgeInsets.all(10),
+          padding: EdgeInsets.all(14),
           child: SizedBox.square(
             dimension: 20,
             child: CircularProgressIndicator(),
@@ -95,6 +99,8 @@ class _ScheduleImportMenuState extends State<ScheduleImportMenu> {
         )
       : PopupMenuButton<String>(
           tooltip: l10n.scheduleImport,
+          iconSize: 22,
+          padding: const EdgeInsets.all(12),
           icon: const Icon(Icons.calendar_month_outlined),
           onSelected: review,
           itemBuilder: (_) => [

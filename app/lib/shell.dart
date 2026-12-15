@@ -221,35 +221,108 @@ class _AppShellState extends State<AppShell> {
       children: [
         for (final s in app.sources.where((s) => s.expired))
           _ExpiredBanner(source: s),
-        if (downloads > 0 || app.syncing || app.parsing > 0)
-          Wrap(
-            spacing: Space.sm,
-            children: [
-              if (downloads > 0)
-                ActionChip(
-                  avatar: const Icon(Icons.downloading),
-                  label: Text(l10n.commonTasksCount(downloads)),
-                  onPressed: () => _select(Tabs.downloads),
-                ),
-              if (app.syncing)
-                ActionChip(
-                  avatar: const Icon(Icons.sync),
-                  label: Text(l10n.backgroundSyncing),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const LibrarySyncPage()),
-                  ),
-                ),
-              if (app.parsing > 0)
-                Chip(
-                  avatar: const Icon(Icons.document_scanner_outlined),
-                  label: Text(l10n.spaceOCR),
-                ),
-            ],
-          ),
         Expanded(child: stack),
       ],
     );
 
+    final activities = <(IconData, String, int, VoidCallback)>[
+      if (downloads > 0)
+        (
+          Icons.downloading,
+          l10n.activityDownloading,
+          downloads,
+          () => _select(Tabs.downloads),
+        ),
+      if (app.syncing)
+        (
+          Icons.sync,
+          l10n.backgroundSyncing,
+          1,
+          () {
+            Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const LibrarySyncPage()));
+          },
+        ),
+      if (app.parsing > 0)
+        (
+          Icons.document_scanner_outlined,
+          l10n.spaceOCR,
+          app.parsing,
+          () => _select(Tabs.materials),
+        ),
+    ];
+    final count = activities.fold(0, (n, entry) => n + entry.$3);
+    Future<void> showActivity() async {
+      if (activities.length == 1) {
+        activities.single.$4();
+        return;
+      }
+      final open = await showModalBottomSheet<VoidCallback>(
+        context: context,
+        builder: (sheet) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (icon, title, n, go) in activities)
+                ListTile(
+                  leading: Icon(icon),
+                  title: Text(title),
+                  trailing: Text('$n'),
+                  onTap: () => Navigator.pop(sheet, go),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (mounted) open?.call();
+    }
+
+    Widget activity(double bottom) => Positioned(
+      left: Space.lg,
+      bottom: bottom,
+      child: AnimatedSwitcher(
+        duration: Motion.durationOf(context, Motion.medium2),
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, .2),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
+        child: count == 0
+            ? const SizedBox.shrink()
+            : ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: (MediaQuery.sizeOf(context).width - 120)
+                      .clamp(96, 248)
+                      .toDouble(),
+                ),
+                child: FilledButton.tonalIcon(
+                  key: const ValueKey('background-activity'),
+                  onPressed: showActivity,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    elevation: 2,
+                  ),
+                  icon: Icon(
+                    activities.length == 1
+                        ? activities.single.$1
+                        : Icons.pending_actions_rounded,
+                    size: 18,
+                  ),
+                  label: Text(
+                    '$count · ${activities.length == 1 ? activities.single.$2 : l10n.activityRunning}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+      ),
+    );
     final content = NavigatorPopHandler(
       onPopWithResult: (_) => _navKeys[_index].currentState?.maybePop(),
       child: ShellScope(goTo: _select, child: body),
@@ -291,6 +364,7 @@ class _AppShellState extends State<AppShell> {
                     ),
                   ),
                 ),
+                if (!keyboard) activity(clear + Space.md),
                 if (show)
                   Positioned(
                     right: Space.md,
@@ -415,6 +489,7 @@ class _AppShellState extends State<AppShell> {
                   child: Stack(
                     children: [
                       Positioned.fill(child: content),
+                      activity(Space.lg),
                       if (!docked)
                         const Positioned(
                           right: Space.lg,
