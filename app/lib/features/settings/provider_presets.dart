@@ -184,3 +184,16 @@ class ProviderLogo extends StatelessWidget {
     return Text(t, style: TextStyle(fontSize: size * 0.42, fontWeight: FontWeight.w700, color: cs.primary, height: 1));
   }
 }
+
+/// The identifier the assistant host accepts for a provider (models.mjs).
+final providerIdPattern = RegExp(r'^[a-z0-9][a-z0-9._-]{0,40}$');
+
+/// A local identifier for a blank compatible endpoint, taken from its host.
+/// Without one the save request has no route and the host answers "not found".
+String providerIdFromUrl(String base) {
+  final host = (Uri.tryParse(base.trim())?.host ?? '').toLowerCase();
+  final slug = host
+      .replaceAll(RegExp(r'[^a-z0-9._-]+'), '-')
+      .replaceAll(RegExp(r'^[-.]+|[-.]+$'), '');
+  return slug.length <= 41 ? slug : slug.substring(0, 41);
+}

@@ -309,11 +309,22 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
   }
 
   Future<void> _save({bool test = true}) async {
-    final id = _id.text.trim();
     final key = _key.text.trim();
     final previousSelection = _a.selected;
     if (!_builtin && _chosen.isEmpty) {
       showSnack(context, l10n.providerPickModel);
+      return;
+    }
+    // A blank endpoint still needs a local identifier. Derive one from the host
+    // instead of posting to `/providers/`, which matches no route and comes back
+    // as a bare "not found".
+    var id = _id.text.trim();
+    if (!_builtin && id.isEmpty) {
+      id = providerIdFromUrl(_base.text);
+      _id.text = id;
+    }
+    if (!_builtin && !providerIdPattern.hasMatch(id)) {
+      showSnack(context, l10n.providerIdInvalid);
       return;
     }
     if (_isNew && _needsKey && key.isEmpty && !_configured) {

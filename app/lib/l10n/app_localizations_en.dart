@@ -3526,6 +3526,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providerIdHelper => '本地标识，字母数字及 . _ -';
 
   @override
+  String get providerIdInvalid =>
+      'A provider ID may contain letters, digits and . _ - and must start with a letter or digit.';
+
+  @override
   String get providerTestsOnSave => '保存后会测试一次连接';
 
   @override

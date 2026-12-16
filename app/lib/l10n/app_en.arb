@@ -243,6 +243,7 @@
   "syncConfirmFullScope": "Automatic sync is paused. Review the full-library scope, then sync manually or enable automatic sync.",
   "syncRecoveryGuide": "Local versions displaced by a peer deletion or concurrent edit are in .sync-trash inside your library. Show hidden files in your file manager and copy the version you want back to its original relative path.",
   "providerSaved": "Saved {name}",
+  "providerIdInvalid": "A provider ID may contain letters, digits and . _ - and must start with a letter or digit.",
   "providerTestOk": "{value} responded in {value2} ms",
   "providerCredentialSaved": "API key saved",
   "providerNoTestModel": "No text model is suitable for an automatic test. Choose a model in settings.",

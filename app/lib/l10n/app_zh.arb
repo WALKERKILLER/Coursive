@@ -1895,6 +1895,7 @@
   "providerApi": "接口协议",
   "providerId": "服务 ID",
   "providerIdHelper": "本地标识，字母数字及 . _ -",
+  "providerIdInvalid": "服务 ID 只能包含字母、数字和 . _ -，并以字母或数字开头",
   "providerTestsOnSave": "保存后会测试一次连接",
   "providerChosenModels": "已选 {length} 个模型 · 保存后测试连接",
   "@providerChosenModels": {

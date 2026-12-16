@@ -504,12 +504,14 @@ route("PUT", "/prefs", async (req) => {
 	await pipeline.setPrefs(await body(req));
 	return pipeline.describe();
 });
-route("PUT", "/providers/([^/]+)/key", async (req, [id]) => {
+// `*` rather than `+`: an empty or slash-containing id must reach the pipeline's
+// own validation, which names the rule, instead of the catch-all "not found".
+route("PUT", "/providers/([^/]*)/key", async (req, [id]) => {
 	const { api_key } = await body(req);
 	await pipeline.setKey(decodeURIComponent(id), (api_key ?? "").trim());
 	return pipeline.describe();
 });
-route("PUT", "/providers/([^/]+)", async (req, [id]) => {
+route("PUT", "/providers/([^/]*)", async (req, [id]) => {
 	const b = await body(req);
 	await pipeline.upsertProvider({
 		id: decodeURIComponent(id),
@@ -522,7 +524,7 @@ route("PUT", "/providers/([^/]+)", async (req, [id]) => {
 	});
 	return pipeline.describe();
 });
-route("DELETE", "/providers/([^/]+)", async (_req, [id]) => {
+route("DELETE", "/providers/([^/]*)", async (_req, [id]) => {
 	await pipeline.removeProvider(decodeURIComponent(id));
 	return pipeline.describe();
 });
