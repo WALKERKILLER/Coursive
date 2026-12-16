@@ -49,7 +49,7 @@ void main() {
     },
   );
   testWidgets(
-    'catalog retry survives disabling merged results and clears after recovery',
+    'discovery has one search and category set, retry and separate examples',
     (t) async {
       final app = AppState(DaemonService());
       final store = CatalogStore(app);
@@ -68,21 +68,10 @@ void main() {
       store.requests.single.completeError(StateError('offline'));
       await t.pumpAndSettle();
       expect(find.byType(ErrorState), findsOneWidget);
-      await Scrollable.ensureVisible(
-        t.element(find.text(l10n.galleryBoth)),
-        alignment: 0.9,
-      );
-      await t.pumpAndSettle();
-      await t.tap(find.text(l10n.galleryBoth));
-      await t.pumpAndSettle();
-      expect(
-        t.widget<PluginGallery>(find.byType(PluginGallery)).includeIndex,
-        isFalse,
-      );
-      // Return to the catalog status above the offline preview controls.
-      Scrollable.of(t.element(find.byType(PluginGallery))).position.jumpTo(0);
-      await t.pumpAndSettle();
-      expect(find.byType(ErrorState), findsOneWidget);
+      expect(find.byType(PluginGallery), findsNothing);
+      expect(find.byType(SearchBar), findsOneWidget);
+      expect(find.widgetWithText(FilterChip, l10n.commonAll), findsOneWidget);
+      expect(find.byType(ChoiceChip), findsNothing);
       final retry = find.descendant(
         of: find.byType(ErrorState),
         matching: find.text(l10n.commonRetry),
@@ -97,6 +86,37 @@ void main() {
       });
       await t.pumpAndSettle();
       expect(find.byType(ErrorState), findsNothing);
+      await t.tap(find.text(l10n.pluginsSourcesTab));
+      await t.pumpAndSettle();
+      expect(find.text(l10n.pluginsCatalogs), findsOneWidget);
+      await t.tap(find.text(l10n.galleryTitle));
+      await t.pumpAndSettle();
+      await t.tap(find.text(l10n.galleryBoth));
+      await t.pumpAndSettle();
+      expect(
+        t.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        isFalse,
+      );
+      await t.tap(find.text(l10n.commonClose));
+      await t.pumpAndSettle();
+      await t.tap(find.text(l10n.pluginsSourcesTab));
+      await t.pumpAndSettle();
+      await t.tap(find.text(l10n.galleryTitle));
+      await t.pumpAndSettle();
+      expect(
+        t.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        isFalse,
+        reason: 'reopening the examples reset the comparison',
+      );
+      await t.tap(find.text(l10n.commonClose));
+      await t.pumpAndSettle();
+      await t.tap(find.text(l10n.pluginsSourcesTab));
+      await t.pumpAndSettle();
+      await t.tap(find.text(l10n.commonRefresh));
+      await t.pump();
+      expect(store.requests, hasLength(3));
+      store.requests.last.complete({'plugins': []});
+      await t.pumpAndSettle();
       await t.pumpWidget(const SizedBox());
       store.dispose();
       app.dispose();
@@ -111,10 +131,8 @@ void main() {
           home: Scaffold(
             body: SingleChildScrollView(
               child: PluginGallery(
-                query: 'sample',
                 installed: const {},
                 verified: const {},
-                includeIndex: true,
                 loadExamples: () async => [
                   {
                     'id': 'sample',
@@ -125,8 +143,6 @@ void main() {
                     'config': {},
                   },
                 ],
-                onIndex: (_) {},
-                refresh: () async {},
                 install: (_, _) async => fail('installation'),
               ),
             ),
@@ -167,12 +183,8 @@ void main() {
           home: Scaffold(
             body: SingleChildScrollView(
               child: PluginGallery(
-                query: '',
                 installed: const {},
                 verified: const {},
-                includeIndex: false,
-                onIndex: (_) {},
-                refresh: () async {},
                 install: (_, _) async => fail('preview installation'),
               ),
             ),
@@ -206,14 +218,10 @@ void main() {
           home: Scaffold(
             body: SingleChildScrollView(
               child: PluginGallery(
-                query: 'campus-lms-source',
                 installed: const {'host/campus-lms-source'},
                 verified: const {
                   'source/campus-lms-source': {'available': false},
                 },
-                includeIndex: true,
-                onIndex: (_) {},
-                refresh: () async {},
                 install: (_, _) async => fail('unsupported'),
               ),
             ),

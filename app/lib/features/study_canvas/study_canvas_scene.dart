@@ -24,7 +24,9 @@ extension _CanvasScene on StudyCanvasState {
       }
     }
     _enabledPlugins = _activePlugins();
-    _hasCanvasTools = _canvasToolContributions(context).isNotEmpty;
+    // Renderer availability changes independently of the installed plugin list.
+    context.watch<UiSlotRegistry?>();
+
     return LayoutBuilder(
       builder: (_, size) {
         final previousViewport = _viewport;
@@ -214,7 +216,12 @@ extension _CanvasScene on StudyCanvasState {
       MediaQuery.devicePixelRatioOf(context),
     );
     final denseScene = budget.enabled && dense;
-    final stage = _visibility.stageFor(view, d.zoom, dense: denseScene, pinching: _pdfPinching);
+    final stage = _visibility.stageFor(
+      view,
+      d.zoom,
+      dense: denseScene,
+      pinching: _pdfPinching,
+    );
 
     // Hardware video stays on its own texture while playing.
     final cachedInkScene = denseScene && d.inkPointCount >= 200000;
@@ -248,7 +255,8 @@ extension _CanvasScene on StudyCanvasState {
               ),
             for (final o in d.pluginsIn(stage))
               _pluginObject(o, stage, _enabledPlugins.contains(o.pluginId)),
-            for (final preview in [false, true]) _worldInk(d, stage, budget, preview: preview),
+            for (final preview in [false, true])
+              _worldInk(d, stage, budget, preview: preview),
           ],
         ),
       ),
@@ -288,22 +296,28 @@ extension _CanvasScene on StudyCanvasState {
   }
 
   Widget _cardPreview(StudyCard c, Widget child, CanvasRasterBudget budget) {
-    if (!budget.enabled || !(const {'text', 'pdf', 'pdfdoc', 'conversation'}.contains(c.type))) {
+    if (!budget.enabled ||
+        !(const {'text', 'pdf', 'pdfdoc', 'conversation'}.contains(c.type))) {
       return child;
     }
     final size = c.contentRect.size / c.contentScale;
     // A zoomed-out card needs only its on-screen resolution. Freeze the
     // raster scale for the gesture so each pointer sample can reuse it.
     final ratio =
-        budget.pixelRatio * math.min(1.0, (_contacts.pinchZoom ?? document!.zoom) * c.contentScale);
-    final capture = _visibility.showsDetail(c) &&
+        budget.pixelRatio *
+        math.min(1.0, (_contacts.pinchZoom ?? document!.zoom) * c.contentScale);
+    final capture =
+        _visibility.showsDetail(c) &&
         c.visualBounds.overlaps(_visibleWorld) &&
         budget.reserveCard(size, ratio);
     return ValueListenableBuilder<bool>(
       valueListenable: _pinching,
       child: child,
-      builder: (_, pinching, body) =>
-          _PinchCardPreview(active: capture && pinching, pixelRatio: ratio, child: body!),
+      builder: (_, pinching, body) => _PinchCardPreview(
+        active: capture && pinching,
+        pixelRatio: ratio,
+        child: body!,
+      ),
     );
   }
 
@@ -315,20 +329,31 @@ extension _CanvasScene on StudyCanvasState {
     CanvasRasterBudget? budget, {
     required bool retainReader,
   }) {
-    final overview = !_visibility.showCard(c) &&
-        !_runningAside(c) && c.id != _activeLocalVideo && c != _textCard;
+    final overview =
+        !_visibility.showCard(c) &&
+        !_runningAside(c) &&
+        c.id != _activeLocalVideo &&
+        c != _textCard;
     // Whole-world previews change parents at the overview boundary.
     // Moving live readers through that transition stalls dense scenes.
-    final paper = retainReader && (c.type == 'pdfdoc' ? _inlinePDF : _pdfPageCard(c));
+    final paper =
+        retainReader && (c.type == 'pdfdoc' ? _inlinePDF : _pdfPageCard(c));
     // Only keep readers already open on this stage. Crossing back during
     // the same gesture should not reopen each file or reset its scroll.
-    final retain = overview && paper && _pdfPinching && _pdfBodies[c.id]?.currentState != null;
+    final retain =
+        overview &&
+        paper &&
+        _pdfPinching &&
+        _pdfBodies[c.id]?.currentState != null;
     Widget child;
     if (overview && !retain) {
       child = overviewCard(c);
     } else {
       final body = richCard(c);
-      child = _rotatedCard(c, budget == null ? body : _cardPreview(c, body, budget));
+      child = _rotatedCard(
+        c,
+        budget == null ? body : _cardPreview(c, body, budget),
+      );
       if (paper) {
         child = Stack(
           fit: StackFit.expand,
@@ -355,10 +380,7 @@ extension _CanvasScene on StudyCanvasState {
         session: session?.cardIds.contains(c.id) == true ? session : null,
         origin: frame.topLeft,
         card: true,
-        child: KeyedSubtree(
-          key: ValueKey('study-card/${c.id}'),
-          child: child,
-        ),
+        child: KeyedSubtree(key: ValueKey('study-card/${c.id}'), child: child),
       ),
     );
   }
@@ -387,13 +409,16 @@ extension _CanvasScene on StudyCanvasState {
   );
 
   List<Widget> _worldLinks(StudyDocument d, Rect stage) {
-    final edges = _transform.drag?.operation == DragOperation.copy ? null : _transformSession;
+    final edges = _transform.drag?.operation == DragOperation.copy
+        ? null
+        : _transformSession;
     return [
       Positioned.fill(
         child: AnimatedBuilder(
           animation: _links,
           builder: (_, _) => _ConnectionSurface(
-            hoverEnabled: _tool == StudyTool.select && _links.draggingId == null,
+            hoverEnabled:
+                _tool == StudyTool.select && _links.draggingId == null,
             painter: _ConnectionPainter(
               d,
               stage,
@@ -432,9 +457,8 @@ extension _CanvasScene on StudyCanvasState {
   // A repaint boundary alone still lets descendant updates schedule layout
   // on the workspace's LayoutBuilder. Give each tightly sized layer its own
   // build scope so changing the readout or a stroke stays inside that layer.
-  Widget _isolateUpdates(Widget child) => RepaintBoundary(
-    child: LayoutBuilder(builder: (_, _) => child),
-  );
+  Widget _isolateUpdates(Widget child) =>
+      RepaintBoundary(child: LayoutBuilder(builder: (_, _) => child));
 
   Widget _worldInk(
     StudyDocument d,
@@ -443,25 +467,32 @@ extension _CanvasScene on StudyCanvasState {
     required bool preview,
   }) => Positioned.fill(
     child: IgnorePointer(
-      child: _isolateUpdates(ValueListenableBuilder<int>(
-        valueListenable: preview ? _inkGesture.prefixRevision : _scene,
-        builder: (_, _, _) {
-          final session = _transformSession;
-          final ink = _InkScene.visible(
-            d,
-            preview
-                ? _inkGesture.prefix.where((s) => s.bounds.overlaps(stage))
-                : d.inkIn(stage, include: session?.strokeIds ?? const []),
-            _inlinePDF,
-            _dark,
-          );
-          if (ink.isEmpty) return const SizedBox.shrink();
-          if (!preview && session != null && session.originalInk.isNotEmpty) {
-            return _InkScene.dragging(ink, stage, session, _visibility.pictures);
-          }
-          return _inkLayers(d, stage, ink, budget, preview: preview);
-        },
-      )),
+      child: _isolateUpdates(
+        ValueListenableBuilder<int>(
+          valueListenable: preview ? _inkGesture.prefixRevision : _scene,
+          builder: (_, _, _) {
+            final session = _transformSession;
+            final ink = _InkScene.visible(
+              d,
+              preview
+                  ? _inkGesture.prefix.where((s) => s.bounds.overlaps(stage))
+                  : d.inkIn(stage, include: session?.strokeIds ?? const []),
+              _inlinePDF,
+              _dark,
+            );
+            if (ink.isEmpty) return const SizedBox.shrink();
+            if (!preview && session != null && session.originalInk.isNotEmpty) {
+              return _InkScene.dragging(
+                ink,
+                stage,
+                session,
+                _visibility.pictures,
+              );
+            }
+            return _inkLayers(d, stage, ink, budget, preview: preview);
+          },
+        ),
+      ),
     ),
   );
 
@@ -477,7 +508,8 @@ extension _CanvasScene on StudyCanvasState {
     final history = ink.take(tail).toList();
     Rect? historyBounds;
     for (final (stroke, _) in history) {
-      historyBounds = historyBounds?.expandToInclude(stroke.bounds) ?? stroke.bounds;
+      historyBounds =
+          historyBounds?.expandToInclude(stroke.bounds) ?? stroke.bounds;
     }
     final area = historyBounds?.inflate(1).intersect(stage);
     return Stack(
@@ -490,13 +522,23 @@ extension _CanvasScene on StudyCanvasState {
               painter: _InkScene(history, area, _visibility.pictures),
               cache:
                   !_visibility.overview &&
-                  budget.fullResolutionInk(area.size, d.zoom, preview: preview) &&
-                  (preview ? history.length >= stride : d.inkPointCount >= 50000),
+                  budget.fullResolutionInk(
+                    area.size,
+                    d.zoom,
+                    preview: preview,
+                  ) &&
+                  (preview
+                      ? history.length >= stride
+                      : d.inkPointCount >= 50000),
               pixelRatio: budget.pixelRatio * d.zoom,
             ),
           ),
         CustomPaint(
-          painter: _InkScene(tail == 0 ? ink : ink.sublist(tail), stage, _visibility.pictures),
+          painter: _InkScene(
+            tail == 0 ? ink : ink.sublist(tail),
+            stage,
+            _visibility.pictures,
+          ),
         ),
       ],
     );
@@ -510,17 +552,7 @@ extension _CanvasScene on StudyCanvasState {
         children: [
           _paperInput(d, _paperLayers(d, dense)),
           if (!_snapshotting)
-            Positioned(
-              top: _topBarsBottom + Space.md,
-              right: Space.lg,
-              width: _canvasSlotWidth,
-              child: IgnorePointer(
-                child: UiSlotOutlet(
-                  target: 'canvas.overlay',
-                  context_: {'canvas_revision': d.pluginRevision},
-                ),
-              ),
-            ),
+            if (_openOverlay case final overlay?) _overlayPanel(d, overlay),
           if (widget.standalone)
             ValueListenableBuilder(
               valueListenable: _transform.controls,
@@ -534,17 +566,24 @@ extension _CanvasScene on StudyCanvasState {
                   ? Center(
                       child: IgnorePointer(
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: Space.xxl),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Space.xxl,
+                          ),
                           child: Text(
                             switch (defaultTargetPlatform) {
                               TargetPlatform.android ||
                               TargetPlatform.iOS ||
-                              TargetPlatform.fuchsia => l10n.emptyCanvasMobileHint,
+                              TargetPlatform.fuchsia =>
+                                l10n.emptyCanvasMobileHint,
                               _ => l10n.emptyCanvasHint,
                             },
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
                           ),
                         ),
                       ),
@@ -552,7 +591,13 @@ extension _CanvasScene on StudyCanvasState {
                   : const SizedBox.shrink(),
             ),
           if (Platform.isMacOS)
-            const Positioned(top: 0, left: 0, right: 0, height: 22, child: _MacWindowDragStrip()),
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 22,
+              child: _MacWindowDragStrip(),
+            ),
           if (!widget.standalone) _assetDropTarget(),
           _dropOutline(),
           if (_activeDeskDraft case final draft?) _deskOverlay(draft, d),
@@ -562,7 +607,9 @@ extension _CanvasScene on StudyCanvasState {
           if (!_selectionToolbarDocked) _selectionToolbar(),
           if (!widget.standalone) _shelf(),
           if (_showZoomControls)
-            _isolateUpdates(Stack(clipBehavior: Clip.none, children: [_zoomControls()])),
+            _isolateUpdates(
+              Stack(clipBehavior: Clip.none, children: [_zoomControls()]),
+            ),
         ],
       ),
     ),
@@ -571,7 +618,10 @@ extension _CanvasScene on StudyCanvasState {
   // Keep chrome in this build only. The workspace is rebuilt on theme, document
   // or settings changes. Moving the selection alone never alters tool buttons.
   Widget _editingControls(StudyDocument d) {
-    final palette = _DockGroup(topInset: _topBarsBottom + 8, children: [_penDock()]);
+    final palette = _DockGroup(
+      topInset: _topBarsBottom + 8,
+      children: [_penDock()],
+    );
     final bars = _fixedTopBars();
     StudyCard? selected;
     Widget? actions;
@@ -599,7 +649,8 @@ extension _CanvasScene on StudyCanvasState {
             if (_singleFrameCard case final target? when !_snapshotting)
               _overviewActions(d, target),
             _cardLinkPreview(d),
-            if (_editingConnectionId != null && _tool == StudyTool.select) _connectionControls(d),
+            if (_editingConnectionId != null && _tool == StudyTool.select)
+              _connectionControls(d),
             bars,
           ],
         );
@@ -620,7 +671,8 @@ extension _CanvasScene on StudyCanvasState {
               _clearPaperCursor();
               return;
             }
-            if (_tool == StudyTool.eraser || e.kind == PointerDeviceKind.invertedStylus) {
+            if (_tool == StudyTool.eraser ||
+                e.kind == PointerDeviceKind.invertedStylus) {
               _updateEraserCursor(e.localPosition);
             }
           },
@@ -641,7 +693,8 @@ extension _CanvasScene on StudyCanvasState {
           },
           onPointerPanZoomUpdate: (e) {
             final target = _contacts.updateTrackpad(e);
-            if (target != null) _motion.anchor(d, target.$1, target.$2, target.$3);
+            if (target != null)
+              _motion.anchor(d, target.$1, target.$2, target.$3);
           },
           onPointerPanZoomEnd: _contacts.endTrackpad,
           child: MouseRegion(
@@ -672,20 +725,27 @@ extension _CanvasScene on StudyCanvasState {
           final size = (14 / d.zoom).clamp(18.0, 100.0);
           final selected = _selection.contains(card.id);
           final key = (card, title, size, selected);
-          return faces[key] = previous[key] ?? _overviewCard(card, title, size, selected);
+          return faces[key] =
+              previous[key] ?? _overviewCard(card, title, size, selected);
         },
         (card) => readers[card] = previousReaders[card] ?? _card(card),
         dense,
       );
     }
 
-    return ValueListenableBuilder<int>(valueListenable: _visibility.revision, builder: buildWorld);
+    return ValueListenableBuilder<int>(
+      valueListenable: _visibility.revision,
+      builder: buildWorld,
+    );
   }
 
   Widget _paperLayers(StudyDocument d, bool dense) {
     Widget overlay(CustomPainter painter, [String? key]) => IgnorePointer(
       child: RepaintBoundary(
-        child: CustomPaint(key: key == null ? null : ValueKey(key), painter: painter),
+        child: CustomPaint(
+          key: key == null ? null : ValueKey(key),
+          painter: painter,
+        ),
       ),
     );
     return Stack(
@@ -723,7 +783,10 @@ extension _CanvasScene on StudyCanvasState {
           ),
         ),
         overlay(
-          _InteractionFeedback(this, Listenable.merge([_cursor, _scene, _camera])),
+          _InteractionFeedback(
+            this,
+            Listenable.merge([_cursor, _scene, _camera]),
+          ),
           'study-feedback',
         ),
         overlay(_EvidencePainter(this), 'study-evidence'),
@@ -755,8 +818,9 @@ extension _CanvasScene on StudyCanvasState {
               child: Text(
                 '$value%',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelMedium
-                    ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
           ),

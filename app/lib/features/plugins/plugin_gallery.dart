@@ -100,46 +100,34 @@ Future<List<Map>> loadPluginExamples() async {
 class PluginGallery extends StatefulWidget {
   const PluginGallery({
     super.key,
-    required this.query,
     this.loadExamples = loadPluginExamples,
     required this.installed,
     required this.verified,
-    required this.refresh,
-    required this.includeIndex,
-    required this.onIndex,
     required this.install,
+    this.compare,
   });
   final Future<List<Map>> Function() loadExamples;
-  final String query;
   final Set<String> installed;
   final Map<String, Map> verified;
-  final Future<void> Function() refresh;
-  final bool includeIndex;
-  final ValueChanged<bool> onIndex;
   final Future<void> Function(String id, bool source) install;
+
+  /// Whether examples show their matching catalog entries. The owner keeps
+  /// it so the choice survives reopening the dialog.
+  final ValueNotifier<bool>? compare;
   @override
   State<PluginGallery> createState() => _Gallery();
 }
 
 class _Gallery extends State<PluginGallery> {
   late final examples = widget.loadExamples();
-  String category = '';
-  bool loading = false;
-  Future<void> refresh() async {
-    setState(() => loading = true);
-    widget.onIndex(true);
-    try {
-      await widget.refresh();
-    } finally {
-      if (mounted) setState(() => loading = false);
-    }
-  }
+  late final _compare = widget.compare ?? ValueNotifier(true);
+  bool get compare => _compare.value;
 
   Widget tile(Map item, List<String> copy) {
     final id = item['id'] as String;
     final source = item['kind'] == 'source';
     final key = source ? 'source/$id' : 'host/$id';
-    final listing = widget.includeIndex ? widget.verified[key] : null;
+    final listing = compare ? widget.verified[key] : null;
     final installed = widget.installed.contains(key);
     final blocked =
         (source && listing != null && listing['available'] != true) ||
@@ -237,18 +225,14 @@ class _Gallery extends State<PluginGallery> {
         );
       },
     );
-    return Card.outlined(
-      child: ListTile(
-        key: ValueKey('example/$id'),
-        onTap: open,
-        title: Text(copy.first),
-        subtitle: Text(
-          '$id · $status',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: const Icon(Icons.chevron_right),
+    return ListTile(
+      key: ValueKey('example/$id'),
+      onTap: open,
+      title: Text(copy.first),
+      subtitle: Text(
+        '${galleryCategories[item["kind"]] ?? l10n.galleryUnknown} · $status',
       ),
+      trailing: const Icon(Icons.chevron_right),
     );
   }
 
@@ -259,108 +243,22 @@ class _Gallery extends State<PluginGallery> {
       if (snapshot.hasError) return Text(l10n.galleryUnknown);
       if (!snapshot.hasData) return const LinearProgressIndicator();
       final entries = snapshot.requireData;
-      final titles = galleryCategories;
       final labels = _copy;
-      final copy = [
-        for (final item in entries)
-          labels[item['copyKey']] ??
-              ['${item['id']}', ...List.filled(4, l10n.galleryUnknown)],
-      ];
-      final query = widget.query.trim().toLowerCase();
-      final groups = <String, List<int>>{};
-      for (final kind in titles.keys) {
-        if (category.isNotEmpty && category != kind) continue;
-        for (final (i, item) in entries.indexed) {
-          if (item['kind'] != kind) continue;
-          if (![
-            item['id'],
-            titles[kind],
-            ...copy[i],
-          ].join(' ').toLowerCase().contains(query)) {
-            continue;
-          }
-          (groups[kind] ??= []).add(i);
-        }
-      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            l10n.galleryTitle,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
           Text(l10n.galleryLocal, style: Theme.of(context).textTheme.bodySmall),
-          Wrap(
-            spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              FilterChip(
-                selected: widget.includeIndex,
-                label: Text(l10n.galleryBoth),
-                onSelected: widget.onIndex,
-              ),
-              TextButton.icon(
-                onPressed: loading ? null : refresh,
-                icon: const Icon(Icons.refresh),
-                label: Text(l10n.galleryRefresh),
-              ),
-            ],
+          SwitchListTile(
+            title: Text(l10n.galleryBoth),
+            value: compare,
+            onChanged: (v) => setState(() => _compare.value = v),
           ),
-          if (loading) const LinearProgressIndicator(),
-          Wrap(
-            spacing: 6,
-            children: [
-              for (final e in titles.entries)
-                ChoiceChip(
-                  key: ValueKey('type/${e.key}'),
-                  label: Text(e.value),
-                  selected: e.key == category,
-                  onSelected: (v) => setState(() => category = v ? e.key : ''),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          LayoutBuilder(
-            builder: (context, box) {
-              if (widget.includeIndex &&
-                  widget.verified.isNotEmpty &&
-                  category.isEmpty &&
-                  query.isEmpty) {
-                return SizedBox(
-                  height: 88,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      for (final i in [
-                        ...?groups['source'],
-                        for (final g in groups.entries)
-                          if (g.key != 'source') ...g.value,
-                      ])
-                        SizedBox(
-                          width: box.maxWidth.clamp(240, 340),
-                          child: tile(entries[i], copy[i]),
-                        ),
-                    ],
-                  ),
-                );
-              }
-              final columns = (box.maxWidth / 310).floor().clamp(1, 3);
-              return Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final group in groups.entries)
-                    for (final i in group.value)
-                      SizedBox(
-                        width: (box.maxWidth - (columns - 1) * 8) / columns,
-                        child: tile(entries[i], copy[i]),
-                      ),
-                ],
-              );
-            },
-          ),
-          if (groups.isEmpty) Text(l10n.pluginsNoMatch),
-          const SizedBox(height: 12),
+          for (final item in entries)
+            tile(
+              item,
+              labels[item['copyKey']] ??
+                  ['${item['id']}', ...List.filled(4, l10n.galleryUnknown)],
+            ),
         ],
       );
     },

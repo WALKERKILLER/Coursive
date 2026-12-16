@@ -46,6 +46,10 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 
 The course capability adds teaching weeks, schedule links and optional platform bindings. The [ownership contract](specs/0043-space-ownership.md) keeps materials, canvases and conversations at the same level. The plugin adapter translates a legacy course grant to the corresponding space. Cross-space links carry no implicit rights.
 
+### Host × Plugin
+
+The host owns the canvas toolbar and command panel; plugins contribute to them without adding permanent controls. [Decision 0119](decisions/0119-host-command-surfaces.md) places imports, actions, commands and overlays.
+
 ### Module map
 
 | Path | Owns |

@@ -98,6 +98,162 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @shelfUnfiled.
+  ///
+  /// In zh, this message translates to:
+  /// **'未归类资料'**
+  String get shelfUnfiled;
+
+  /// No description provided for @shelfUnfiledDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'未归类资料（默认）'**
+  String get shelfUnfiledDefault;
+
+  /// No description provided for @shelfImportDestination.
+  ///
+  /// In zh, this message translates to:
+  /// **'将资料导入到'**
+  String get shelfImportDestination;
+
+  /// No description provided for @shelfUnfiledCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 份未归类资料'**
+  String shelfUnfiledCount(int count);
+
+  /// No description provided for @shelfOpenFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开文件夹视图'**
+  String get shelfOpenFolder;
+
+  /// No description provided for @shelfMove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移入课程'**
+  String get shelfMove;
+
+  /// No description provided for @shelfMoved.
+  ///
+  /// In zh, this message translates to:
+  /// **'已移入「{title}」'**
+  String shelfMoved(Object title);
+
+  /// No description provided for @shelfMoveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动失败，请刷新资料后重试。'**
+  String get shelfMoveFailed;
+
+  /// No description provided for @shelfMoveConflict.
+  ///
+  /// In zh, this message translates to:
+  /// **'课程中已有同名文件，请先重命名再移动。'**
+  String get shelfMoveConflict;
+
+  /// No description provided for @shelfAutomation.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理自动化任务'**
+  String get shelfAutomation;
+
+  /// No description provided for @shelfStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'从一份资料或一门课程开始'**
+  String get shelfStart;
+
+  /// No description provided for @shelfIndexFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法读取资料库索引，请重试。'**
+  String get shelfIndexFailed;
+
+  /// No description provided for @shelfReindexFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法重建索引，请检查资料库访问权限后重试。'**
+  String get shelfReindexFailed;
+
+  /// No description provided for @shelfSearchFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索暂时不可用，请重试。'**
+  String get shelfSearchFailed;
+
+  /// No description provided for @commonTryAgain.
+  ///
+  /// In zh, this message translates to:
+  /// **'操作未完成，请稍后重试。'**
+  String get commonTryAgain;
+
+  /// No description provided for @commonTimedOut.
+  ///
+  /// In zh, this message translates to:
+  /// **'请求超时，请检查网络后重试。'**
+  String get commonTimedOut;
+
+  /// No description provided for @commonConnectionFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法连接后台服务，请确认 Coursive 正在运行后重试。'**
+  String get commonConnectionFailed;
+
+  /// No description provided for @studyCheckFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'请检查文件格式与读取权限后重试。'**
+  String get studyCheckFile;
+
+  /// No description provided for @studyCheckDestination.
+  ///
+  /// In zh, this message translates to:
+  /// **'请检查保存位置与写入权限后重试。'**
+  String get studyCheckDestination;
+
+  /// No description provided for @spaceStorageIndex.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料库存储与索引'**
+  String get spaceStorageIndex;
+
+  /// No description provided for @studyInsertMedia.
+  ///
+  /// In zh, this message translates to:
+  /// **'插入或导入'**
+  String get studyInsertMedia;
+
+  /// No description provided for @studyLocalMedia.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地文件、图片或 PDF'**
+  String get studyLocalMedia;
+
+  /// No description provided for @studyOverlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示 {name} 浮层'**
+  String studyOverlay(Object name);
+
+  /// No description provided for @studyPlainLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅插入链接'**
+  String get studyPlainLink;
+
+  /// No description provided for @studyMediaFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法导入链接，请检查链接和来源后重试。'**
+  String get studyMediaFailed;
+
+  /// No description provided for @pluginCatalogFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法加载插件目录，请稍后重试。'**
+  String get pluginCatalogFailed;
+
   /// No description provided for @galleryAdded.
   ///
   /// In zh, this message translates to:
@@ -143,13 +299,13 @@ abstract class AppLocalizations {
   /// No description provided for @spaceUnavailable.
   ///
   /// In zh, this message translates to:
-  /// **'暂时无法读取空间，请检查资料库连接后重试。'**
+  /// **'暂时无法读取资料，请检查资料库连接后重试。'**
   String get spaceUnavailable;
 
   /// No description provided for @spaceDamaged.
   ///
   /// In zh, this message translates to:
-  /// **'空间归属记录损坏。请从备份恢复资料库中的 spaces/ownership.json，然后重试。'**
+  /// **'空间数据异常，请尝试从备份恢复后重试。'**
   String get spaceDamaged;
 
   /// No description provided for @exampleJAccess.
@@ -527,7 +683,7 @@ abstract class AppLocalizations {
   /// No description provided for @galleryVerified.
   ///
   /// In zh, this message translates to:
-  /// **'签名索引'**
+  /// **'已验证的目录'**
   String get galleryVerified;
 
   /// No description provided for @galleryBundle.
@@ -587,25 +743,19 @@ abstract class AppLocalizations {
   /// No description provided for @galleryBoth.
   ///
   /// In zh, this message translates to:
-  /// **'合并显示签名索引'**
+  /// **'对照可安装的插件'**
   String get galleryBoth;
-
-  /// No description provided for @galleryRefresh.
-  ///
-  /// In zh, this message translates to:
-  /// **'刷新完整签名索引'**
-  String get galleryRefresh;
 
   /// No description provided for @galleryLocal.
   ///
   /// In zh, this message translates to:
-  /// **'离线预览仅展示示例。安装时以签名索引、平台检查和权限确认页为准。'**
+  /// **'示例介绍插件的用法。安装前仍需核实来源、设备兼容性和权限。'**
   String get galleryLocal;
 
   /// No description provided for @galleryTitle.
   ///
   /// In zh, this message translates to:
-  /// **'插件形态预览'**
+  /// **'插件示例'**
   String get galleryTitle;
 
   /// No description provided for @scheduleEmptyChanges.
@@ -872,12 +1022,6 @@ abstract class AppLocalizations {
   /// **'账号订阅登录'**
   String get accessAccount;
 
-  /// No description provided for @spaceCourses.
-  ///
-  /// In zh, this message translates to:
-  /// **'课程'**
-  String get spaceCourses;
-
   /// No description provided for @spaceOCR.
   ///
   /// In zh, this message translates to:
@@ -893,7 +1037,7 @@ abstract class AppLocalizations {
   /// No description provided for @spaceAutomation.
   ///
   /// In zh, this message translates to:
-  /// **'自动化'**
+  /// **'空间自动化'**
   String get spaceAutomation;
 
   /// No description provided for @spaceLimit.
@@ -920,12 +1064,6 @@ abstract class AppLocalizations {
   /// **'导入资料'**
   String get spaceImport;
 
-  /// No description provided for @spaceAll.
-  ///
-  /// In zh, this message translates to:
-  /// **'全部'**
-  String get spaceAll;
-
   /// No description provided for @spacePersonal.
   ///
   /// In zh, this message translates to:
@@ -935,7 +1073,7 @@ abstract class AppLocalizations {
   /// No description provided for @studyPasteLink.
   ///
   /// In zh, this message translates to:
-  /// **'粘贴链接快速导入'**
+  /// **'粘贴媒体链接'**
   String get studyPasteLink;
 
   /// No description provided for @studyNoLinkSource.
@@ -2225,7 +2363,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardExplore.
   ///
   /// In zh, this message translates to:
-  /// **'先逛逛'**
+  /// **'先随便逛逛'**
   String get onboardExplore;
 
   /// No description provided for @onboardReopen.
@@ -2261,7 +2399,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeFirstCourseConnect.
   ///
   /// In zh, this message translates to:
-  /// **'查找课程源插件'**
+  /// **'连接外部来源'**
   String get homeFirstCourseConnect;
 
   /// No description provided for @homeFirstCourseLocal.
@@ -3679,12 +3817,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已重建索引，{value} 节课'**
   String libraryReindexed(Object value);
-
-  /// No description provided for @libraryReindexFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'重建失败：{e}'**
-  String libraryReindexFailed(Object e);
 
   /// No description provided for @libraryReindex.
   ///
@@ -10770,7 +10902,7 @@ abstract class AppLocalizations {
   /// No description provided for @studyPlugins.
   ///
   /// In zh, this message translates to:
-  /// **'插件'**
+  /// **'插件与扩展'**
   String get studyPlugins;
 
   /// No description provided for @studyPluginsNoTools.
@@ -10994,12 +11126,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'搜索插件'**
   String get pluginsSearch;
-
-  /// No description provided for @pluginsCatalogErrors.
-  ///
-  /// In zh, this message translates to:
-  /// **'有 {length} 个插件目录无法加载'**
-  String pluginsCatalogErrors(Object length);
 
   /// No description provided for @pluginsNoMatch.
   ///
@@ -11891,7 +12017,7 @@ abstract class AppLocalizations {
   /// No description provided for @catalogSearchHint.
   ///
   /// In zh, this message translates to:
-  /// **'搜索资料、课程或笔记'**
+  /// **'搜索课程、资料、文字稿或笔记…'**
   String get catalogSearchHint;
 
   /// No description provided for @catalogTitle.
@@ -11899,12 +12025,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'资料 · {count} 项'**
   String catalogTitle(int count);
-
-  /// No description provided for @catalogLoadFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'无法读取资料列表：{error}'**
-  String catalogLoadFailed(String error);
 
   /// No description provided for @reviewStart.
   ///
@@ -13294,7 +13414,7 @@ abstract class AppLocalizations {
   /// No description provided for @coursesEmptyBody.
   ///
   /// In zh, this message translates to:
-  /// **'把讲义、PDF、论文或课堂录像放进来，随时在画布中整理与复习'**
+  /// **'不用先建课，直接导入 PDF、讲义、论文或视频。以后随时可以把它们移入课程。'**
   String get coursesEmptyBody;
 
   /// No description provided for @coursesAllHidden.

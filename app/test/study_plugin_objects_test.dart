@@ -364,7 +364,9 @@ void main() {
       );
       final d = key.currentState!.document!;
 
-      await t.tap(find.byKey(const ValueKey('study-plugins')));
+      await t.tap(find.byKey(const ValueKey('study-menu')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('study-menu-plugins')));
       await t.pumpAndSettle();
       await t.tap(find.text('钉到画布 fixture'));
       await t.pumpAndSettle();

@@ -24,7 +24,7 @@ A range spans exactly the UTF-16 length of its quotation. Each box has positive 
 
 ### Slots and services
 
-`selection.actions`, `canvas.card.actions` and `canvas.overlay` combine as lists. `canvas.card.renderer` is keyed by plugin and renderer ID. Only the owning plugin may render its object. Overlay input remains passive outside an explicitly selected tool. A missing renderer leaves the stored fallback available. Actions can propose writes through existing approval and undo only.
+`selection.actions`, `canvas.card.actions` and `canvas.overlay` combine as lists. `canvas.card.renderer` is keyed by plugin and renderer ID. Only the owning plugin may render its object. Overlay input remains passive outside an explicitly selected tool. The host lists overlays in the canvas command panel and shows one only after the learner opens it ([decision 0119](../decisions/0119-host-command-surfaces.md)). A missing renderer leaves the stored fallback available. Actions can propose writes through existing approval and undo only.
 
 Service requirements retain the object form. A required string such as `speech.speak@1` expands to service `speech.speak` and compatible range `^1`. Providers declare exact semantic versions. Resolution, grants and local-to-cloud consent follow the fabric resolver.
 

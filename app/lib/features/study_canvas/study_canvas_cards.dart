@@ -132,6 +132,21 @@ extension _CanvasCards on StudyCanvasState {
     }
   }
 
+  void _clearAsideOverlap(StudyCard card) {
+    if (card.positionLocked || card.settledPlacement || card.collapsed) return;
+    final bounds = card.visualBounds;
+    final anchor = card.sources.firstOrNull;
+    final source = anchor == null ? null : document!.cardById(anchor.objectId);
+    final next = _placeNear(
+      source?.visualBounds,
+      bounds.size,
+      except: card,
+      preferred: bounds,
+    );
+    if (next != bounds)
+      card.rect = card.rect.shift(next.topLeft - bounds.topLeft);
+  }
+
   void _setCardCollapsed(StudyCard card, bool collapsed) {
     if (card.derivedAsideCard) {
       if (collapsed && _editingPassage == card.id) {
@@ -150,7 +165,11 @@ extension _CanvasCards on StudyCanvasState {
             : card.expandedLayoutHeight,
       );
       card.collapsed = collapsed;
-      if (collapsed) _fitFoldedAside(card);
+      if (collapsed) {
+        _fitFoldedAside(card);
+      } else {
+        _clearAsideOverlap(card);
+      }
       return;
     }
     if (collapsed) card.expandedH = card.rect.height;
@@ -189,6 +208,7 @@ extension _CanvasCards on StudyCanvasState {
     }
     _update(() {
       card.rect = rect;
+      _clearAsideOverlap(card);
       if (_selection.contains(card.id)) {
         _selectionBounds = _boundsOfSelection();
         if (_selectionReady) _regionSelection = _selectionBounds;
@@ -308,7 +328,9 @@ extension _CanvasCards on StudyCanvasState {
               source.page > 0 ? '${source.kind} · ${source.page}' : source.kind,
             ),
             Icons.link,
-            () => c.originAnchor == null ? _focusSource(source) : _returnToPDF(c, source),
+            () => c.originAnchor == null
+                ? _focusSource(source)
+                : _returnToPDF(c, source),
           ),
       if (c.derivedAsideCard &&
           !c.fitsAsideHeight &&
@@ -427,18 +449,23 @@ extension _CanvasCards on StudyCanvasState {
               shape: RoundedSuperellipseBorder(
                 borderRadius: BorderRadius.circular(Corners.lg),
                 side: BorderSide(
-                  color: selected ? chrome.accent :
-                      cs.onSurface.withValues(alpha: _dark ? .12 : .08),
+                  color: selected
+                      ? chrome.accent
+                      : cs.onSurface.withValues(alpha: _dark ? .12 : .08),
                   width: selected ? 2 : 1,
                 ),
               ),
-              shadows: _dark ? null : [
-                BoxShadow(
-                  color: chrome.shadow.withValues(alpha: selected ? .045 : .08),
-                  blurRadius: selected ? 8 : 14,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+              shadows: _dark
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: chrome.shadow.withValues(
+                          alpha: selected ? .045 : .08,
+                        ),
+                        blurRadius: selected ? 8 : 14,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
             ),
             clipBehavior: Clip.antiAlias,
             child: body,
@@ -559,8 +586,7 @@ extension _CanvasCards on StudyCanvasState {
                                   Icons.open_in_full_rounded,
                                   () => _openMaterialReader(c),
                                 ),
-                                if (c.originAnchor != null)
-                                  _pageLinks(c),
+                                if (c.originAnchor != null) _pageLinks(c),
 
                                 if (_inlinePDF && c.type == 'pdfdoc')
                                   PopupMenuButton<String>(

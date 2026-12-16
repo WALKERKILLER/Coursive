@@ -10,6 +10,90 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get shelfUnfiled => '未归类资料';
+
+  @override
+  String get shelfUnfiledDefault => '未归类资料（默认）';
+
+  @override
+  String get shelfImportDestination => '将资料导入到';
+
+  @override
+  String shelfUnfiledCount(int count) {
+    return '$count 份未归类资料';
+  }
+
+  @override
+  String get shelfOpenFolder => '打开文件夹视图';
+
+  @override
+  String get shelfMove => '移入课程';
+
+  @override
+  String shelfMoved(Object title) {
+    return '已移入「$title」';
+  }
+
+  @override
+  String get shelfMoveFailed => '移动失败，请刷新资料后重试。';
+
+  @override
+  String get shelfMoveConflict => '课程中已有同名文件，请先重命名再移动。';
+
+  @override
+  String get shelfAutomation => '管理自动化任务';
+
+  @override
+  String get shelfStart => '从一份资料或一门课程开始';
+
+  @override
+  String get shelfIndexFailed => '暂时无法读取资料库索引，请重试。';
+
+  @override
+  String get shelfReindexFailed => '无法重建索引，请检查资料库访问权限后重试。';
+
+  @override
+  String get shelfSearchFailed => '搜索暂时不可用，请重试。';
+
+  @override
+  String get commonTryAgain => '操作未完成，请稍后重试。';
+
+  @override
+  String get commonTimedOut => '请求超时，请检查网络后重试。';
+
+  @override
+  String get commonConnectionFailed => '无法连接后台服务，请确认 Coursive 正在运行后重试。';
+
+  @override
+  String get studyCheckFile => '请检查文件格式与读取权限后重试。';
+
+  @override
+  String get studyCheckDestination => '请检查保存位置与写入权限后重试。';
+
+  @override
+  String get spaceStorageIndex => '资料库存储与索引';
+
+  @override
+  String get studyInsertMedia => '插入或导入';
+
+  @override
+  String get studyLocalMedia => '本地文件、图片或 PDF';
+
+  @override
+  String studyOverlay(Object name) {
+    return '显示 $name 浮层';
+  }
+
+  @override
+  String get studyPlainLink => '仅插入链接';
+
+  @override
+  String get studyMediaFailed => '无法导入链接，请检查链接和来源后重试。';
+
+  @override
+  String get pluginCatalogFailed => '暂时无法加载插件目录，请稍后重试。';
+
+  @override
   String get galleryAdded => '用户添加的目录';
 
   @override
@@ -31,10 +115,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get spaceImportFailed => '无法导入资料，请检查文件是否可读和存储空间是否充足。';
 
   @override
-  String get spaceUnavailable => '暂时无法读取空间，请检查资料库连接后重试。';
+  String get spaceUnavailable => '暂时无法读取资料，请检查资料库连接后重试。';
 
   @override
-  String get spaceDamaged => '空间归属记录损坏。请从备份恢复资料库中的 spaces/ownership.json，然后重试。';
+  String get spaceDamaged => '空间数据异常，请尝试从备份恢复后重试。';
 
   @override
   String get exampleJAccess => '读取标题，向授权目标发送数据';
@@ -223,7 +307,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get galleryPlatforms => '平台兼容性';
 
   @override
-  String get galleryVerified => '签名索引';
+  String get galleryVerified => '已验证的目录';
 
   @override
   String get galleryBundle => '随应用提供';
@@ -253,16 +337,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get galleryOnly => '仅预览';
 
   @override
-  String get galleryBoth => '合并显示签名索引';
+  String get galleryBoth => '对照可安装的插件';
 
   @override
-  String get galleryRefresh => '刷新完整签名索引';
+  String get galleryLocal => '示例介绍插件的用法。安装前仍需核实来源、设备兼容性和权限。';
 
   @override
-  String get galleryLocal => '离线预览仅展示示例。安装时以签名索引、平台检查和权限确认页为准。';
-
-  @override
-  String get galleryTitle => '插件形态预览';
+  String get galleryTitle => '插件示例';
 
   @override
   String get scheduleEmptyChanges => '没有可导入的日程';
@@ -397,16 +478,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accessAccount => '账号订阅登录';
 
   @override
-  String get spaceCourses => '课程';
-
-  @override
   String get spaceOCR => '正在解析文档';
 
   @override
   String get spaceJobs => '任务中心';
 
   @override
-  String get spaceAutomation => '自动化';
+  String get spaceAutomation => '空间自动化';
 
   @override
   String get spaceLimit => '单个视频不超过 4 GiB';
@@ -421,13 +499,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get spaceImport => '导入资料';
 
   @override
-  String get spaceAll => '全部';
-
-  @override
   String get spacePersonal => '个人空间';
 
   @override
-  String get studyPasteLink => '粘贴链接快速导入';
+  String get studyPasteLink => '粘贴媒体链接';
 
   @override
   String get studyNoLinkSource => '请先在插件中启用支持链接导入的来源。';
@@ -1155,7 +1230,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboardStart => '跳过，直接开始学习';
 
   @override
-  String get onboardExplore => '先逛逛';
+  String get onboardExplore => '先随便逛逛';
 
   @override
   String get onboardReopen => '重新打开新手引导';
@@ -1174,7 +1249,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeFirstCourseBody => '导入讲义、论文或音视频，也可以直接在空白画布上写下想法。';
 
   @override
-  String get homeFirstCourseConnect => '查找课程源插件';
+  String get homeFirstCourseConnect => '连接外部来源';
 
   @override
   String get homeFirstCourseLocal => '资料、画布和笔记都保存在本机';
@@ -1996,11 +2071,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String libraryReindexed(Object value) {
     return '已重建索引，$value 节课';
-  }
-
-  @override
-  String libraryReindexFailed(Object e) {
-    return '重建失败：$e';
   }
 
   @override
@@ -6073,7 +6143,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginCanvasFallbackExport => '导出数据';
 
   @override
-  String get studyPlugins => '插件';
+  String get studyPlugins => '插件与扩展';
 
   @override
   String get studyPluginsNoTools => '已启用的插件没有画布工具';
@@ -6212,11 +6282,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pluginsSearch => '搜索插件';
-
-  @override
-  String pluginsCatalogErrors(Object length) {
-    return '有 $length 个插件目录无法加载';
-  }
 
   @override
   String get pluginsNoMatch => '没有找到插件';
@@ -6742,16 +6807,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get catalogEmpty => '没有符合筛选条件的资料。';
 
   @override
-  String get catalogSearchHint => '搜索资料、课程或笔记';
+  String get catalogSearchHint => '搜索课程、资料、文字稿或笔记…';
 
   @override
   String catalogTitle(int count) {
     return '资料 · $count 项';
-  }
-
-  @override
-  String catalogLoadFailed(String error) {
-    return '无法读取资料列表：$error';
   }
 
   @override
@@ -7531,7 +7591,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get coursesEmptyTitle => '还没有学习资料';
 
   @override
-  String get coursesEmptyBody => '把讲义、PDF、论文或课堂录像放进来，随时在画布中整理与复习';
+  String get coursesEmptyBody => '不用先建课，直接导入 PDF、讲义、论文或视频。以后随时可以把它们移入课程。';
 
   @override
   String get coursesAllHidden => '课程都已隐藏';

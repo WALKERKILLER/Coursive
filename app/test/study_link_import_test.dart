@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:convert';
 
 import 'package:coursive/core/app_state.dart';
@@ -87,7 +88,10 @@ class _Player extends fixture.FixturePlayer {
 }
 
 Future<void> submit(WidgetTester t) async {
-  await t.tap(find.byKey(const ValueKey('study-paste-link')));
+  await t.tap(find.byKey(const ValueKey('study-insert')));
+  await t.pumpAndSettle();
+  expect(find.text('Demo'), findsOneWidget);
+  await t.tap(find.byKey(const ValueKey('study-import-link')));
   await t.pumpAndSettle();
   await t.enterText(
     find.byKey(const ValueKey('link-input')),
@@ -119,6 +123,39 @@ Map<String, dynamic> noteDocument({
 }
 
 void main() {
+  testWidgets(
+    'paste offers media import without sending the URL until confirmation',
+    (t) async {
+      final api = _Api();
+      await fixture.open(t, api);
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async => call.method == 'Clipboard.getData'
+            ? {'text': 'https://media.example/demo'}
+            : null,
+      );
+      final mod = Platform.isMacOS
+          ? LogicalKeyboardKey.metaLeft
+          : LogicalKeyboardKey.controlLeft;
+      await t.sendKeyDownEvent(mod);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyV);
+      await t.sendKeyUpEvent(mod);
+      await t.pumpAndSettle();
+      expect(
+        t
+            .widget<TextField>(find.byKey(const ValueKey('link-input')))
+            .controller!
+            .text,
+        'https://media.example/demo',
+      );
+      expect(api.data, isNull);
+      await t.tap(find.byKey(const ValueKey('link-submit')));
+      await t.pumpAndSettle();
+      expect(api.data?['url'], 'https://media.example/demo');
+      await fixture.close(t);
+    },
+  );
+
   test(
     'the transcript budget counts UTF-8 bytes and one separator per cue',
     () {
@@ -361,7 +398,9 @@ void main() {
         wrap: (app) =>
             ChangeNotifierProvider.value(value: registry, child: app),
       );
-      await t.tap(find.byKey(const ValueKey('study-plugins')));
+      await t.tap(find.byKey(const ValueKey('study-menu')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('study-menu-plugins')));
       await t.pumpAndSettle();
       expect(find.text('Review'), findsOneWidget);
       expect(data!['lecture_id'], '');

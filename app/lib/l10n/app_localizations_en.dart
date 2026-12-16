@@ -10,6 +10,105 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get shelfUnfiled => 'Unfiled materials';
+
+  @override
+  String get shelfUnfiledDefault => 'Unfiled materials (default)';
+
+  @override
+  String get shelfImportDestination => 'Import materials into';
+
+  @override
+  String shelfUnfiledCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unfiled items',
+      one: '1 unfiled item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shelfOpenFolder => 'Open folder view';
+
+  @override
+  String get shelfMove => 'Move to course';
+
+  @override
+  String shelfMoved(Object title) {
+    return 'Moved to “$title”';
+  }
+
+  @override
+  String get shelfMoveFailed =>
+      'Could not move this item. Refresh your materials and try again.';
+
+  @override
+  String get shelfMoveConflict =>
+      'A file with this name already exists in the course. Rename the file and try again.';
+
+  @override
+  String get shelfAutomation => 'Manage automations';
+
+  @override
+  String get shelfStart => 'Start with a file or a course';
+
+  @override
+  String get shelfIndexFailed => 'Could not read the library index. Try again.';
+
+  @override
+  String get shelfReindexFailed =>
+      'Could not rebuild the index. Check access to the library and try again.';
+
+  @override
+  String get shelfSearchFailed => 'Search is unavailable. Please try again.';
+
+  @override
+  String get commonTryAgain =>
+      'Could not complete this action. Please try again later.';
+
+  @override
+  String get commonTimedOut =>
+      'The request timed out. Check your connection and try again.';
+
+  @override
+  String get commonConnectionFailed =>
+      'Could not reach the background service. Make sure Coursive is running and try again.';
+
+  @override
+  String get studyCheckFile =>
+      'Check the file format and read permission and try again.';
+
+  @override
+  String get studyCheckDestination =>
+      'Check the destination and write permission and try again.';
+
+  @override
+  String get spaceStorageIndex => 'Library storage and index';
+
+  @override
+  String get studyInsertMedia => 'Insert or import';
+
+  @override
+  String get studyLocalMedia => 'Local files, images or PDFs';
+
+  @override
+  String studyOverlay(Object name) {
+    return 'Show $name overlay';
+  }
+
+  @override
+  String get studyPlainLink => 'Insert link only';
+
+  @override
+  String get studyMediaFailed =>
+      'Could not import this link. Check the link and source, then try again.';
+
+  @override
+  String get pluginCatalogFailed => 'Could not load plugins. Please try again.';
+
+  @override
   String get galleryAdded => 'User-added catalog';
 
   @override
@@ -37,11 +136,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get spaceUnavailable =>
-      'Could not load spaces. Check the library connection and retry.';
+      'Could not load materials. Check the library connection and try again.';
 
   @override
   String get spaceDamaged =>
-      'The space ownership record is damaged. Restore spaces/ownership.json from a library backup and retry.';
+      'The space data is damaged. Try restoring it from a backup and try again.';
 
   @override
   String get exampleJAccess =>
@@ -234,7 +333,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get galleryPlatforms => 'Platform support';
 
   @override
-  String get galleryVerified => 'Signed index';
+  String get galleryVerified => 'Verified catalog';
 
   @override
   String get galleryBundle => 'Bundled with the app';
@@ -264,17 +363,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get galleryOnly => 'Preview only';
 
   @override
-  String get galleryBoth => 'Include the signed index';
-
-  @override
-  String get galleryRefresh => 'Refresh signed index';
+  String get galleryBoth => 'Show matching catalog entries';
 
   @override
   String get galleryLocal =>
-      'Offline examples illustrate behavior. Installation uses the signed index, platform checks and a permission review.';
+      'Examples explain how plugins work. Installation requires a verified source, a compatible device and permission review.';
 
   @override
-  String get galleryTitle => 'Explore plugin types';
+  String get galleryTitle => 'Plugin examples';
 
   @override
   String get scheduleEmptyChanges => 'No events to import';
@@ -416,16 +512,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accessAccount => 'Sign in with a subscription';
 
   @override
-  String get spaceCourses => 'Courses';
-
-  @override
   String get spaceOCR => 'Parsing documents';
 
   @override
   String get spaceJobs => 'Task center';
 
   @override
-  String get spaceAutomation => 'Automation';
+  String get spaceAutomation => 'Space automations';
 
   @override
   String get spaceLimit => 'Each video must be 4 GiB or smaller';
@@ -440,13 +533,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get spaceImport => 'Import materials';
 
   @override
-  String get spaceAll => 'All spaces';
-
-  @override
   String get spacePersonal => 'Personal space';
 
   @override
-  String get studyPasteLink => 'Paste a link to import';
+  String get studyPasteLink => 'Paste media link';
 
   @override
   String get studyNoLinkSource =>
@@ -1115,7 +1205,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonAll => '全部';
 
   @override
-  String get commonCourses => '课程';
+  String get commonCourses => 'Courses';
 
   @override
   String get homeThisTermCourses => '本学期课程';
@@ -1184,7 +1274,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboardStart => '跳过，直接开始学习';
 
   @override
-  String get onboardExplore => '先逛逛';
+  String get onboardExplore => 'Explore first';
 
   @override
   String get onboardReopen => '重新打开新手引导';
@@ -1204,7 +1294,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Import a handout, paper or recording, or start on a blank canvas.';
 
   @override
-  String get homeFirstCourseConnect => '查找课程源插件';
+  String get homeFirstCourseConnect => 'Connect a source';
 
   @override
   String get homeFirstCourseLocal =>
@@ -1633,7 +1723,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonTranscript => '文字稿';
 
   @override
-  String get panelMaterials => '资料';
+  String get panelMaterials => 'Materials';
 
   @override
   String get commonAssistant => '助手';
@@ -2027,11 +2117,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String libraryReindexed(Object value) {
     return '已重建索引，$value 节课';
-  }
-
-  @override
-  String libraryReindexFailed(Object e) {
-    return '重建失败：$e';
   }
 
   @override
@@ -6113,7 +6198,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginCanvasFallbackExport => '导出数据';
 
   @override
-  String get studyPlugins => '插件';
+  String get studyPlugins => 'Plugins and extensions';
 
   @override
   String get studyPluginsNoTools => '已启用的插件没有画布工具';
@@ -6252,11 +6337,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsSearch => '搜索插件';
-
-  @override
-  String pluginsCatalogErrors(Object length) {
-    return '有 $length 个插件目录无法加载';
-  }
 
   @override
   String get pluginsNoMatch => '没有找到插件';
@@ -6783,16 +6863,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get catalogEmpty => '没有符合筛选条件的资料。';
 
   @override
-  String get catalogSearchHint => 'Search materials, courses or notes';
+  String get catalogSearchHint =>
+      'Search courses, materials, transcripts or notes…';
 
   @override
   String catalogTitle(int count) {
     return '资料 · $count 项';
-  }
-
-  @override
-  String catalogLoadFailed(String error) {
-    return '无法读取资料列表：$error';
   }
 
   @override
@@ -7144,7 +7220,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localCourse => '本地课程';
 
   @override
-  String get localCourseCreate => '新建课程';
+  String get localCourseCreate => 'New course';
 
   @override
   String get localCourseName => '课程名称';
@@ -7574,7 +7650,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get coursesEmptyBody =>
-      'Bring in handouts, PDFs, papers or recordings to organize and review on a canvas.';
+      'Import PDFs, handouts, papers or videos without creating a course. You can move them into a course later.';
 
   @override
   String get coursesAllHidden => '课程都已隐藏';
@@ -8681,7 +8757,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String coursesCount(int count) {
-    return '$count 门课程';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count courses',
+      one: '1 course',
+    );
+    return '$_temp0';
   }
 
   @override

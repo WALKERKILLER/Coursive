@@ -2,16 +2,17 @@ part of 'study_canvas.dart';
 
 extension _CanvasConversations on StudyCanvasState {
   List<StudyCard> get _threads =>
-      document?.cards
-          .where((c) => c.type == 'conversation')
-          .toList() ??
-      [];
+      document?.cards.where((c) => c.type == 'conversation').toList() ?? [];
 
   /// Retain conversation identities and histories without moving saved objects.
   void _adoptThreads(StudyDocument d) {
     if (!d.cards.any((c) => c.id == _activeConversation)) {
       _activeConversation = d.cards
-          .where((c) => c.type == 'conversation' && (!c.canvasAside || c.sources.isEmpty))
+          .where(
+            (c) =>
+                c.type == 'conversation' &&
+                (!c.canvasAside || c.sources.isEmpty),
+          )
           .lastOrNull
           ?.id;
     }
@@ -24,13 +25,11 @@ extension _CanvasConversations on StudyCanvasState {
     bool allowImages = false,
     bool captureRegion = true,
 
-
     StudySnapshot? snapshot,
     Map<String, dynamic>? sourceQuery,
     StudyCard? beside,
     StudyAnchor? passageAnchor,
     String? passageQuote,
-
   }) async {
     final drawer = _drawerKey.currentState;
     if (drawer == null || document == null) return;
@@ -103,7 +102,11 @@ extension _CanvasConversations on StudyCanvasState {
           final start = selection['start'] as int,
               end = selection['end'] as int;
           if (start >= 0 && end > start && end <= card.contentText.length) {
-            final quote = card.contentText.substring(start, end).characters.take(1800).toString();
+            final quote = card.contentText
+                .substring(start, end)
+                .characters
+                .take(1800)
+                .toString();
             a = StudyAnchor(
               id: 'object-${card.id}',
               objectId: card.id,
@@ -150,13 +153,13 @@ extension _CanvasConversations on StudyCanvasState {
               kind: 'pdf',
               page: page,
             ).json()
-          else 'anchor': ?selected,
+          else
+            'anchor': ?selected,
           if (a != null && a.quote.isNotEmpty)
             'quote': (passageQuote ?? a.quote).characters.take(1800).toString(),
         });
       }
       drawer.attach(focus, snapshot);
-
     } catch (error) {
       if (mounted) _toast('$error');
       return;
@@ -234,7 +237,7 @@ extension _CanvasConversations on StudyCanvasState {
     final source = d.cards
         .where((c) => anchors.any((a) => a.objectId == c.id))
         .firstOrNull;
-    final rect = _placeNear(source?.rect, const Size(400, 300));
+    final rect = _placeNear(source?.visualBounds, const Size(400, 300));
     d.checkpoint();
     d.cards.add(
       StudyCard(
@@ -334,40 +337,47 @@ extension _CanvasConversations on StudyCanvasState {
     );
   }
 
-  /// A free place beside [source] (right, below, then left), clear of cards
-  /// and ink; otherwise the next free spot in view.
-  Rect _placeNear(Rect? source, Size size) {
+  // Use painted bounds, even on hidden layers that can be revealed later.
+  // Each downward step clears at least one more obstacle.
+  Rect _placeNear(
+    Rect? source,
+    Size size, {
+    StudyCard? except,
+    Rect? preferred,
+  }) {
     final d = document!;
-    if (source == null) return _freeSpot(size);
-    bool free(Rect r) =>
-        !d.cards.any(
-          (c) =>
-              c.onCanvas &&
-              d.visible(c.layer) &&
-              c.visualBounds.inflate(16).overlaps(r),
-        ) &&
-        !d.strokes.any((s) => d.visible(s.layer) && s.bounds.overlaps(r));
     const gap = 24.0;
-    for (final start in [
-      Rect.fromLTWH(source.right + gap, source.top, size.width, size.height),
-      Rect.fromLTWH(source.left, source.bottom + gap, size.width, size.height),
-      Rect.fromLTWH(
-        source.left - gap - size.width,
-        source.top,
-        size.width,
-        size.height,
-      ),
-    ]) {
-      var r = start;
-      for (
-        var i = 0;
-        i < 8;
-        i++, r = r.shift(Offset(0, size.height / 2 + gap))
-      ) {
-        if (free(r)) return r;
-      }
+    final obstacles = <Rect>[
+      for (final c in d.cards)
+        if (c != except && c.onCanvas) c.visualBounds.inflate(16),
+      for (final o in d.pluginObjects) o.rect.inflate(16),
+      for (final stroke in d.strokes)
+        if (d.visible(stroke.layer)) stroke.bounds,
+    ];
+    bool free(Rect r) => !obstacles.any(r.overlaps);
+    if (preferred != null && free(preferred)) return preferred;
+    final start = source == null
+        ? _freeSpot(size)
+        : Offset(source.right + gap, source.top) & size;
+    final candidates = [
+      start,
+      if (source != null) ...[
+        Offset(source.left - size.width - gap, source.top) & size,
+        Offset(source.left, source.bottom + gap) & size,
+      ],
+    ];
+    for (final candidate in candidates) {
+      if (free(candidate)) return candidate;
     }
-    return _freeSpot(size);
+    var y = start.top;
+    for (final barrier in obstacles..sort((a, b) => a.top.compareTo(b.top))) {
+      if (barrier.top >= y + size.height) break;
+      if (barrier.bottom > y &&
+          barrier.right > start.left &&
+          barrier.left < start.right)
+        y = barrier.bottom + gap;
+    }
+    return Offset(start.left, y) & size;
   }
 
   /// Brings [rect] into view at the current zoom when it is not already.

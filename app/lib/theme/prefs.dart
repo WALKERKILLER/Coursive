@@ -93,7 +93,6 @@ class UiPrefs extends ChangeNotifier {
   /// labels, the rest sit as icons at its foot.
   List<String>? railOrder;
   int railMain = 3;
-  String? materialSpace;
 
   /// The phone dock's destinations in order.
   List<String>? dockTabs;
@@ -159,7 +158,6 @@ class UiPrefs extends ChangeNotifier {
     homeTiles = (m['homeTiles'] as List?)?.cast<String>().toList();
     railOrder = (m['railOrder'] as List?)?.cast<String>().toList();
     railMain = m['railMain'] ?? (railOrder == null ? 3 : 4);
-    materialSpace = m['materialSpace'] as String?;
     dockTabs = (m['dockTabs'] as List?)?.cast<String>().toList();
     courseSort = m['courseSort'] ?? 'recent';
     courseReverse = m['courseReverse'] ?? false;
@@ -205,7 +203,6 @@ class UiPrefs extends ChangeNotifier {
     'homeTiles': homeTiles,
     'railOrder': railOrder,
     'railMain': railMain,
-    'materialSpace': materialSpace,
     'dockTabs': dockTabs,
     'courseSort': courseSort,
     'courseReverse': courseReverse,

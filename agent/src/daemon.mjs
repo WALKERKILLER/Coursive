@@ -214,7 +214,7 @@ export const bindCanvasSession = (id,session) => hostApi("PUT",canvasPath(id)+"/
 // Card notes kept with a canvas; never a source to cite.
 export const canvasMemory = (id) => get(canvasPath(id) + '/memory');
 export const patchCardMemory = (id, card, patch) => api('PATCH', canvasPath(id) + '/memory/cards/' + encodeURIComponent(card), patch);
-export const unifiedSearch = (q, { canvasId, packId, limit } = {}) => get('/api/unified-search?' + searchParams({ q, canvas_id: canvasId, pack_id: packId, limit }));
+export const unifiedSearch = (q, { canvasId, packId, limit, folders = false } = {}) => get('/api/unified-search?' + searchParams({ q, folders: folders ? 1 : undefined, canvas_id: canvasId, pack_id: packId, limit }));
 // .coursive packages: export returns the zip bytes, import opens one as a new notebook.
 export async function exportCanvasBundle(id, { media = false } = {}) {
 	const res = await fetch(`${BASE}${canvasPath(id)}/bundle${media ? '?media=1' : ''}`, { headers: { Authorization: `Bearer ${requestToken()}` }, signal: AbortSignal.timeout(600_000) });
@@ -247,4 +247,4 @@ export async function documentParseProgress(canvas, task) {
 
 export const listSpaces = () => get("/api/spaces");
 export const changeSpace = (id, action, options = {}) =>
- api("POST", `/api/spaces/${encodeURIComponent(id)}`, {action, canvasId: options.canvasId, confirm: options.confirm === true});
+ api("POST", `/api/spaces/${encodeURIComponent(id)}`, {action, canvasId: options.canvasId, path: options.path, confirm: options.confirm === true});
