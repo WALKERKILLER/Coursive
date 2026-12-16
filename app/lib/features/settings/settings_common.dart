@@ -60,11 +60,12 @@ class SettingsGroup extends StatelessWidget {
             Text(title, style: tt.titleSmall?.copyWith(color: cs.primary)),
           ]),
         ),
-        // Material, not a decorated box, so list tiles' ink shows on it.
+        // Material, not a decorated box, so list tiles' ink shows on it. It
+        // does not clip: an anti-aliased clip around a group taller than the
+        // viewport left a bare background block while scrolling.
         Material(
           color: cs.surfaceContainer,
           borderRadius: BorderRadius.circular(Corners.xl),
-          clipBehavior: Clip.antiAlias,
           child: Padding(
             padding: padding ?? const EdgeInsets.fromLTRB(Space.xl, Space.md, Space.xl, Space.lg),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
