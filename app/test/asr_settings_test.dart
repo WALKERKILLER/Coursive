@@ -26,8 +26,9 @@ Map<String, dynamic> channel(String id, String name, {String? model}) => {
 class _Api extends Api {
   _Api(this.channels) : super('http://localhost', 'test');
   final List<Map<String, dynamic>> channels;
+  List<Map<String, dynamic>> events = [];
   @override
-  Future<dynamic> get(String path, [Map<String, String>? query]) async => {'channels': channels, 'events': []};
+  Future<dynamic> get(String path, [Map<String, String>? query]) async => {'channels': channels, 'events': events};
 }
 
 class _App extends AppState {
@@ -37,13 +38,13 @@ class _App extends AppState {
   Api get api => _api;
 }
 
-Future<void> open(WidgetTester tester, List<Map<String, dynamic>> channels) async {
+Future<void> open(WidgetTester tester, List<Map<String, dynamic>> channels, {_Api? api}) async {
   tester.view.physicalSize = const Size(900, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ChangeNotifierProvider<AppState>.value(
-      value: _App(_Api(channels)),
+      value: _App(api ?? _Api(channels)),
       child: MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
@@ -71,5 +72,28 @@ void main() {
     expect(find.byType(AsrMarkImage), findsNothing);
     expect(find.text('Z'), findsOneWidget);
     expect(find.text('本'), findsNothing);
+  });
+
+  testWidgets('a poll with unchanged status leaves the group alone', (tester) async {
+    final api = _Api([channel('local', '本地 · Qwen3-ASR 0.6B', model: 'qwen3-asr-0.6b')]);
+    await open(tester, api.channels, api: api);
+    var rebuilds = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is AsrSettings) rebuilds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump();
+    expect(rebuilds, 0, reason: 'the same channels and events rebuilt the group');
+
+    api.events = [
+      {'at': 1, 'channel': 'local', 'chunk': 1, 'ok': true, 'secs': 60, 'took': 2},
+    ];
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump();
+    expect(rebuilds, 1);
+    expect(find.byIcon(Icons.history_rounded), findsOneWidget, reason: 'the recent events log');
+    await tester.pumpWidget(const SizedBox());
   });
 }

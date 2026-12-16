@@ -648,6 +648,10 @@ class _JobTile extends StatelessWidget {
                   ] else if (failed) ...[
                     const SizedBox(height: Space.xs),
                     Text(job.error, style: tt.bodySmall?.copyWith(color: cs.error), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ] else if (done && job.error.isNotEmpty) ...[
+                    // Follow-up work such as deleting the video can fail after the result is saved.
+                    const SizedBox(height: Space.xs),
+                    Text(job.error, style: tt.bodySmall?.copyWith(color: cs.tertiary), maxLines: 2, overflow: TextOverflow.ellipsis),
                   ] else if (done && job.totalBytes > 0)
                     Text(fmtBytes(job.totalBytes), style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
                 ]),
