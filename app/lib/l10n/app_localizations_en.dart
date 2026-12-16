@@ -1001,7 +1001,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get daemonNotFound =>
-      'The background service is missing. Try reinstalling the app.';
+      'The background service is missing. Try reinstalling the app. When running from source, build it first: cd daemon && go build -o bin/coursive-daemon ./cmd/coursive-daemon';
 
   @override
   String daemonCannotReadAppDir(Object e) {
@@ -3227,7 +3227,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolReturned => '已返回';
 
   @override
-  String get commonCopied => '已复制';
+  String get commonCopied => 'Copied';
 
   @override
   String get chatThinkingNow => '思考中';

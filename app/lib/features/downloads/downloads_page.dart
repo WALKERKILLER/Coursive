@@ -102,7 +102,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
               : l10n.downloadsCleared,
         );
     } catch (e) {
-      if (mounted) showSnack(context, l10n.commonTryAgain);
+      if (mounted) showSnack(context, errorText(e));
     }
   }
 
@@ -334,7 +334,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
       }[action]!;
       if (mounted && n > 0) showSnack(context, l10n.downloadsBulkDone(verb, n));
     } catch (e) {
-      if (mounted) showSnack(context, l10n.commonTryAgain);
+      if (mounted) showSnack(context, errorText(e));
     }
   }
 
@@ -471,7 +471,7 @@ Future<void> confirmDeleteFiles(
     if (context.mounted)
       showSnack(context, l10n.downloadsDeletedFreed(fmtBytes(freed)));
   } catch (e) {
-    if (context.mounted) showSnack(context, l10n.commonTryAgain);
+    if (context.mounted) showSnack(context, errorText(e));
   }
 }
 
@@ -909,7 +909,7 @@ Future<void> revealLecture(BuildContext context, String lectureId) async {
     final ok = dir.isNotEmpty && await openPath(p.join(root, dir));
     if (!ok && context.mounted) showSnack(context, l10n.commonCannotOpenFolder);
   } catch (e) {
-    if (context.mounted) showSnack(context, l10n.commonTryAgain);
+    if (context.mounted) showSnack(context, errorText(e));
   }
 }
 

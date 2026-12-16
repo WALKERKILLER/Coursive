@@ -61,8 +61,7 @@ class _ModelsPageState extends State<ModelsPage> {
                       final s = await a.importPi();
                       if (context.mounted) showSnack(context, s);
                     } catch (e) {
-                      if (context.mounted)
-                        showSnack(context, l10n.commonTryAgain);
+                      if (context.mounted) showSnack(context, errorText(e));
                     }
                   },
                   child: Text(l10n.modelsImportPi),
@@ -75,8 +74,7 @@ class _ModelsPageState extends State<ModelsPage> {
                     if (context.mounted)
                       showSnack(context, l10n.modelsCatalogUpdated);
                   } catch (e) {
-                    if (context.mounted)
-                      showSnack(context, l10n.commonTryAgain);
+                    if (context.mounted) showSnack(context, errorText(e));
                   }
                 },
                 child: Text(l10n.modelsUpdateCatalog),

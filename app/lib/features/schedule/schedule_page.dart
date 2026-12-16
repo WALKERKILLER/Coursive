@@ -14,6 +14,9 @@ import 'schedule_kind.dart';
 import 'schedule_widgets.dart';
 import '../../l10n/l10n.dart';
 
+/// Below this width the title stacks above the import menu and filter.
+const _inlineHeaderMinWidth = 400.0;
+
 /// Month calendar beside an agenda of homework, exams and activities.
 class SchedulePage extends StatefulWidget {
   const SchedulePage({super.key});
@@ -120,12 +123,13 @@ class _SchedulePageState extends State<SchedulePage> {
       padding: EdgeInsets.fromLTRB(
         wide ? Space.xl : Space.lg,
         wide ? Space.xl : Space.lg,
-        context.isCompact ? Space.lg : 104,
+        Space.lg,
         Space.sm,
       ),
       child: LayoutBuilder(
         builder: (context, box) {
-          if (box.maxWidth < MediaQuery.textScalerOf(context).scale(400)) {
+          if (box.maxWidth <
+              MediaQuery.textScalerOf(context).scale(_inlineHeaderMinWidth)) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

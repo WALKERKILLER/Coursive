@@ -306,7 +306,8 @@ class _AssistantPanelState extends State<AssistantPanel> {
           _input.text = _input.text.substring(0, _input.text.length - 1);
       }
     } catch (e) {
-      if (mounted) showSnack(context, l10n.chatReferenceFailed);
+      if (mounted)
+        showSnack(context, errorText(e, fallback: l10n.chatReferenceFailed));
     }
   }
 
@@ -2641,7 +2642,8 @@ class _TurnActionsState extends State<_TurnActions> {
         }
       }
     } catch (e) {
-      if (mounted) showSnack(context, l10n.chatBatchFailed);
+      if (mounted)
+        showSnack(context, errorText(e, fallback: l10n.chatBatchFailed));
     } finally {
       if (mounted) setState(() => working = false);
     }
@@ -2692,8 +2694,8 @@ class _TurnActionsState extends State<_TurnActions> {
               try {
                 await Clipboard.setData(ClipboardData(text: text));
                 if (context.mounted) showSnack(context, l10n.commonCopied);
-              } catch (_) {
-                if (context.mounted) showSnack(context, l10n.commonTryAgain);
+              } catch (error) {
+                if (context.mounted) showSnack(context, errorText(error));
               }
             },
       select: (leaf) async {
@@ -2716,7 +2718,7 @@ class _TurnActionsState extends State<_TurnActions> {
               if (text != null && context.mounted)
                 await a.submitTurn(text, replace: user);
             },
-      trailing: [
+      batch: [
         if (pending.length > 1)
           TextButton(
             onPressed: busy ? null : () => _run(pending, false),
@@ -2727,6 +2729,8 @@ class _TurnActionsState extends State<_TurnActions> {
             onPressed: busy ? null : () => _run(applied, true),
             child: Text(l10n.chatUndoBatch),
           ),
+      ],
+      trailing: [
         if (meta.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(left: Space.xs),

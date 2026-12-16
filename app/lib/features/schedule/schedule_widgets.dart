@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
@@ -274,9 +275,8 @@ class ScheduleTile extends StatelessWidget {
                   done: item.done,
                   color: st.accent,
                   onChanged: (v) =>
-                      store.patch(item, {'done': v}).catchError((e) {
-                        if (context.mounted)
-                          showSnack(context, l10n.commonTryAgain);
+                      store.patch(item, {'done': v}).catchError((Object e) {
+                        if (context.mounted) showSnack(context, errorText(e));
                       }),
                 ),
                 Expanded(
@@ -370,8 +370,7 @@ class ScheduleTile extends StatelessWidget {
                         try {
                           await store.patch(item, {'local_note': result});
                         } catch (e) {
-                          if (context.mounted)
-                            showSnack(context, l10n.commonTryAgain);
+                          if (context.mounted) showSnack(context, errorText(e));
                         }
                       return;
                     }
@@ -586,7 +585,7 @@ class _EditorState extends State<_Editor> {
     } catch (e) {
       if (mounted) {
         setState(() => _busy = false);
-        showSnack(context, l10n.commonTryAgain);
+        showSnack(context, errorText(e));
       }
     }
   }

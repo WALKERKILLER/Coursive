@@ -5,11 +5,12 @@ import 'package:coursive/features/assistant/assistant_controller.dart';
 import 'package:coursive/features/assistant/assistant_panel.dart';
 import 'package:coursive/features/assistant/assistant_presentation.dart';
 import 'package:coursive/features/home/home_page.dart';
-import 'package:coursive/features/schedule/schedule_page.dart';
 import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/shell.dart';
+import 'package:coursive/theme/prefs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 import 'support/shell_fixture.dart';
 
@@ -52,9 +53,17 @@ void main() {
   }
 
   testWidgets(
-    'schedule import and segments clear the assistant at every breakpoint',
+    'schedule import and segments clear the assistant launcher at every breakpoint',
     (t) async {
-      await pump(t, const SchedulePage());
+      await pump(t, const AppShell());
+      // Undocked, the launcher floats over the content at every width.
+      t
+          .element(find.byType(AppShell))
+          .read<UiPrefs>()
+          .update((p) => p.assistantDocked = false);
+      ShellNav.goTo(Tabs.schedule);
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
       for (final width in [
         360,
         400,
@@ -68,16 +77,27 @@ void main() {
         1280,
         1440,
       ]) {
-        t.view.physicalSize = Size(width.toDouble(), 900);
-        await t.pump();
-        final segment = t.getRect(find.byType(SegmentedButton<bool>));
-        final menu = t.getRect(find.byTooltip(l10n.scheduleImport));
-        expect(menu.overlaps(segment), isFalse);
-        expect(
-          segment.right,
-          lessThanOrEqualTo(width - (width >= 600 ? 104 : 0)),
-        );
-        expect(t.takeException(), isNull, reason: 'width $width');
+        for (final height in [900, 600]) {
+          t.view.physicalSize = Size(width.toDouble(), height.toDouble());
+          await t.pump();
+          await t.pump(const Duration(seconds: 1));
+          final segment = t.getRect(find.byType(SegmentedButton<bool>));
+          final menu = t.getRect(find.byTooltip(l10n.scheduleImport));
+          expect(menu.overlaps(segment), isFalse);
+          final launcher = find.byKey(
+            const ValueKey('shell-assistant-launcher'),
+          );
+          if (width >= 600) {
+            expect(launcher, findsOneWidget, reason: '$width × $height');
+            final box = t.getRect(launcher);
+            expect(
+              box.overlaps(segment) || box.overlaps(menu),
+              isFalse,
+              reason: '$width × $height',
+            );
+          }
+          expect(t.takeException(), isNull, reason: '$width × $height');
+        }
       }
     },
   );
@@ -146,6 +166,15 @@ void main() {
           n == 1 ? findsNothing : findsOneWidget,
         );
       }
+      // The docked panel's default width: the consent control must be fully
+      // on screen, not behind the reply row's horizontal scroll.
+      t.view.physicalSize = const Size(380, 900);
+      await t.pump();
+      final batch = t.getRect(find.text(l10n.chatBatch));
+      final row = t.getRect(bar);
+      expect(batch.left, greaterThanOrEqualTo(row.left));
+      expect(batch.right, lessThanOrEqualTo(row.right));
+      expect(batch.right, lessThanOrEqualTo(380));
       await t.tap(controls.last);
       await t.pump();
       await t.pump(const Duration(milliseconds: 500));

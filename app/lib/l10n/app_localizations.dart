@@ -1871,7 +1871,7 @@ abstract class AppLocalizations {
   /// No description provided for @daemonNotFound.
   ///
   /// In zh, this message translates to:
-  /// **'找不到后台服务，请尝试重新安装应用。'**
+  /// **'找不到后台服务，请尝试重新安装应用。从源码运行时，请先构建：cd daemon && go build -o bin/coursive-daemon ./cmd/coursive-daemon'**
   String get daemonNotFound;
 
   /// No description provided for @daemonCannotReadAppDir.

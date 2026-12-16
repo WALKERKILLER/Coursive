@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import '../../core/api.dart';
 import '../../core/platform_drop_target.dart';
 import '../../core/mobile_platform.dart';
 
@@ -111,7 +112,7 @@ class _CanvasGridState extends State<CanvasGrid> {
     try {
       await importCanvasFiles(context, files);
     } catch (e) {
-      if (mounted) showSnack(context, l10n.commonTryAgain);
+      if (mounted) showSnack(context, errorText(e));
     } finally {
       if (mounted) {
         setState(() => working = false);
@@ -125,7 +126,7 @@ class _CanvasGridState extends State<CanvasGrid> {
     try {
       file = await openFile(acceptedTypeGroups: [canvasBundleType]);
     } catch (e) {
-      if (mounted) showSnack(context, l10n.commonTryAgain);
+      if (mounted) showSnack(context, errorText(e));
       return;
     }
     if (file != null) await _importFiles([file]);
@@ -186,7 +187,7 @@ class _CanvasGridState extends State<CanvasGrid> {
         onAction: () => revealPath(target),
       );
     } catch (e) {
-      if (mounted) showSnack(context, l10n.commonTryAgain);
+      if (mounted) showSnack(context, errorText(e));
     } finally {
       if (staging != null) await staging.delete(recursive: true);
       if (mounted) setState(() => working = false);
@@ -200,7 +201,7 @@ class _CanvasGridState extends State<CanvasGrid> {
       await context.read<AppState>().api.patchCanvas(id, {'pinned': !pinned});
       refresh();
     } catch (e) {
-      if (mounted) showSnack(context, l10n.commonTryAgain);
+      if (mounted) showSnack(context, errorText(e));
     }
   }
 
@@ -237,7 +238,7 @@ class _CanvasGridState extends State<CanvasGrid> {
       await context.read<AppState>().api.patchCanvas(id, {'title': next});
       refresh();
     } catch (e) {
-      if (mounted) showSnack(context, l10n.commonTryAgain);
+      if (mounted) showSnack(context, errorText(e));
     }
   }
 
@@ -275,7 +276,7 @@ class _CanvasGridState extends State<CanvasGrid> {
       await context.read<AppState>().api.deleteCanvas(id);
       refresh();
     } catch (e) {
-      if (mounted) showSnack(context, l10n.commonTryAgain);
+      if (mounted) showSnack(context, errorText(e));
     }
   }
 

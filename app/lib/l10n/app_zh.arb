@@ -427,7 +427,7 @@
     }
   },
   "backgroundSyncing": "正在同步数据",
-  "daemonNotFound": "找不到后台服务，请尝试重新安装应用。",
+  "daemonNotFound": "找不到后台服务，请尝试重新安装应用。从源码运行时，请先构建：cd daemon && go build -o bin/coursive-daemon ./cmd/coursive-daemon",
   "daemonCannotReadAppDir": "无法读取应用目录：{e}",
   "@daemonCannotReadAppDir": {
     "placeholders": {

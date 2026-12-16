@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/api.dart';
 import '../../core/space.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
@@ -82,7 +83,8 @@ class _ScheduleImportMenuState extends State<ScheduleImportMenu> {
       if (mounted) await widget.store.load();
       if (mounted) showSnack(context, l10n.commonSaved);
     } catch (e) {
-      if (mounted) showSnack(context, l10n.scheduleImportFailed);
+      if (mounted)
+        showSnack(context, errorText(e, fallback: l10n.scheduleImportFailed));
     } finally {
       if (mounted) setState(() => busy = false);
     }

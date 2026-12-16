@@ -875,7 +875,7 @@ class AssistantController extends ChangeNotifier {
         .listen(
           (e) => _onEvent(reply, e),
           onError: (Object e) {
-            reply.error = e is ApiError ? e.message : l10n.commonTryAgain;
+            reply.error = errorText(e);
             _finish(reply);
             if (!done.isCompleted) done.complete();
           },

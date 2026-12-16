@@ -81,7 +81,10 @@ extension _StudyShelf on StudyCanvasState {
       d.changed();
       _revealCard(cards.first);
     } catch (e) {
-      if (mounted) _toast(l10n.studyImportError(l10n.studyCheckFile));
+      if (mounted)
+        _toast(
+          l10n.studyImportError(errorText(e, fallback: l10n.studyCheckFile)),
+        );
     }
   }
 
@@ -194,7 +197,9 @@ extension _StudyShelf on StudyCanvasState {
         _ => null,
       };
     } catch (e) {
-      _toast(l10n.studyShelfLoadFailed(l10n.studyCheckFile));
+      _toast(
+        l10n.studyShelfLoadFailed(errorText(e, fallback: l10n.studyCheckFile)),
+      );
       return;
     }
     if (card == null || !mounted) return;

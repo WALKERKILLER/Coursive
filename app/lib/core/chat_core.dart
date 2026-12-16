@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/l10n.dart';
+import '../theme/tokens.dart';
 import 'api.dart';
 
 typedef ChatTurn = Map<String, dynamic>;
@@ -171,6 +172,7 @@ class SharedChatView extends StatelessWidget {
     required this.select,
     this.copy,
     this.trailing = const [],
+    this.batch = const [],
     this.edit,
     this.retry,
     this.busy = false,
@@ -180,6 +182,10 @@ class SharedChatView extends StatelessWidget {
   final ValueChanged<String> select;
   final VoidCallback? copy, edit, retry;
   final List<Widget> trailing;
+
+  /// Consent controls for several changes at once. They wrap on their own
+  /// line so a narrow panel never scrolls them out of view.
+  final List<Widget> batch;
   final bool busy;
   @override
   Widget build(BuildContext context) {
@@ -190,7 +196,7 @@ class SharedChatView extends StatelessWidget {
       onPressed: busy ? null : fn,
       icon: Icon(icon),
     );
-    return SingleChildScrollView(
+    final row = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -224,6 +230,15 @@ class SharedChatView extends StatelessWidget {
           ...trailing,
         ],
       ),
+    );
+    if (batch.isEmpty) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        row,
+        Wrap(spacing: Space.xs, children: batch),
+      ],
     );
   }
 }

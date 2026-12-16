@@ -949,7 +949,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backgroundSyncing => '正在同步数据';
 
   @override
-  String get daemonNotFound => '找不到后台服务，请尝试重新安装应用。';
+  String get daemonNotFound =>
+      '找不到后台服务，请尝试重新安装应用。从源码运行时，请先构建：cd daemon && go build -o bin/coursive-daemon ./cmd/coursive-daemon';
 
   @override
   String daemonCannotReadAppDir(Object e) {
