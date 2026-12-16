@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+
 import 'desktop_window.dart';
 
 import 'package:flutter/foundation.dart';
@@ -12,12 +13,15 @@ import 'models.dart';
 import '../l10n/l10n.dart';
 
 /// Global app state fed by daemon's SSE event stream.
-class AppState extends ChangeNotifier with WidgetsBindingObserver, WindowListener {
+class AppState extends ChangeNotifier
+    with WidgetsBindingObserver, WindowListener {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       onWindowFocus();
-    } else if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
       onWindowBlur();
     }
   }
@@ -30,7 +34,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver, WindowListene
   Future<void> _syncLifecycle(String action) async {
     if (!connected || _restoringFolderBridge) return;
     try {
-      await api.call('POST','/api/sync/$action');
+      await api.call('POST', '/api/sync/$action');
     } catch (_) {
       // The periodic sync can retry after a transient connection failure.
     }
@@ -84,7 +88,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver, WindowListene
     if (_api?.baseUrl == base && _api?.token == daemon.token) return;
     _courseRequest++;
     coursesLoaded = false;
-    _api = Api(base, daemon.token, providerSettingsKey: daemon.providerSettingsKey);
+    _api = Api(
+      base,
+      daemon.token,
+      providerSettingsKey: daemon.providerSettingsKey,
+    );
     _restoringFolderBridge = defaultTargetPlatform == TargetPlatform.android;
     try {
       try {
@@ -129,9 +137,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver, WindowListene
           'kind': 'folder',
           ...bridge,
           'restore_bridge': true,
-          if(sync['video'] is bool) 'video':sync['video'],
+          if (sync['video'] is bool) 'video': sync['video'],
         });
-        await api.call('POST','/api/sync/resume');
+        await api.call('POST', '/api/sync/resume');
       }
     } catch (_) {}
   }
@@ -164,10 +172,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver, WindowListene
         notifyListeners();
       case 'sync_progress':
       case 'sync_done':
-        final running=e['type']=='sync_progress';
-        if(syncing!=running){syncing=running;notifyListeners();}
+        final running = e['type'] == 'sync_progress';
+        if (syncing != running) {
+          syncing = running;
+          notifyListeners();
+        }
       case 'material_parse':
-        parsing=(parsing+(data['running']==true ? 1:-1)).clamp(0,1<<30);
+        parsing = (parsing + (data['running'] == true ? 1 : -1)).clamp(
+          0,
+          1 << 30,
+        );
         notifyListeners();
       case 'job':
         final j = Job((data as Map).cast<String, dynamic>());

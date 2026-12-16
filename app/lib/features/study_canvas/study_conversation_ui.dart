@@ -2,10 +2,14 @@ part of 'study_canvas.dart';
 
 extension _StudyModules on StudyCanvasState {
   Map<String, dynamic> _selectedQuery() {
-    final selected = {..._selection, if (_detail.objectId != null) _detail.objectId!};
+    final selected = {
+      ..._selection,
+      if (_detail.objectId != null) _detail.objectId!,
+    };
     final ids = [
       for (final card in document!.cards)
-        if (selected.contains(card.id) && document!.visible(card.layer)) card.id,
+        if (selected.contains(card.id) && document!.visible(card.layer))
+          card.id,
     ];
     return {
       'revision': document!.revision,
@@ -19,7 +23,9 @@ extension _StudyModules on StudyCanvasState {
       },
       'object_pages': {
         for (final card in document!.cards)
-          if (selected.contains(card.id) && document!.visible(card.layer) && card.type == 'pdfdoc')
+          if (selected.contains(card.id) &&
+              document!.visible(card.layer) &&
+              card.type == 'pdfdoc')
             card.id: card.page,
       },
       'include_video': ids.contains('lecture'),
@@ -129,8 +135,11 @@ extension _StudyModules on StudyCanvasState {
           if (!widget.standalone)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(c, 'lecture'),
-              child: Text(document!.cards.any((c) => c.type == 'lecture')
-                  ? '定位当前课程视频' : l10n.studyAddLectureCard),
+              child: Text(
+                document!.cards.any((c) => c.type == 'lecture')
+                    ? '定位当前课程视频'
+                    : l10n.studyAddLectureCard,
+              ),
             ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(c, 'import'),
@@ -155,9 +164,17 @@ extension _StudyModules on StudyCanvasState {
           _toast(l10n.studyLayerUnavailable);
           return;
         }
-        card = StudyCard(id: 'lecture', type: 'lecture', layer: d.activeLayer,
-            title: l10n.studyBoundLecture,
-            rect: Rect.fromCenter(center: _world(_viewport.center(Offset.zero)), width: 880, height: 550));
+        card = StudyCard(
+          id: 'lecture',
+          type: 'lecture',
+          layer: d.activeLayer,
+          title: l10n.studyBoundLecture,
+          rect: Rect.fromCenter(
+            center: _world(_viewport.center(Offset.zero)),
+            width: 880,
+            height: 550,
+          ),
+        );
         d.checkpoint();
         d.cards.add(card);
         d.changed();
@@ -334,14 +351,18 @@ class _ConversationBodyState extends State<_ConversationBody> {
   Future<void> saving = Future.value();
   Map<String, dynamic> get query =>
       jsonDecode(jsonEncode(data!['query'])) as Map<String, dynamic>;
-  final core=ChatCoreController();
+  final core = ChatCoreController();
   List get turns => data!['turns'] as List;
   StudyAnchor? get _asideAnchor =>
       widget.card.passageAside ? widget.card.sources.firstOrNull : null;
   bool get usesCourseSources => data?['context_scope'] == 'course';
 
   void setCourseScope(bool enabled) {
-    if (owner.widget.standalone || data == null || busy || usesCourseSources == enabled) return;
+    if (owner.widget.standalone ||
+        data == null ||
+        busy ||
+        usesCourseSources == enabled)
+      return;
     setState(() => data!['context_scope'] = enabled ? 'course' : 'selected');
     unawaited(save());
   }
@@ -363,7 +384,12 @@ class _ConversationBodyState extends State<_ConversationBody> {
       core.store.restore(data!);
       core.store.index(turns);
       data!['draft_attachments'] ??= <dynamic>[];
-      data!['context_scope'] ??= _asideAnchor != null && !owner.widget.standalone && (data!['revision'] ?? 0) == 0 ? 'course' : 'selected';
+      data!['context_scope'] ??=
+          _asideAnchor != null &&
+              !owner.widget.standalone &&
+              (data!['revision'] ?? 0) == 0
+          ? 'course'
+          : 'selected';
       final draft = '${data!['draft'] ?? ''}', passage = _asideAnchor;
       // Earlier builds placed their suggested question in the editable draft.
       final generatedDraft =
@@ -721,7 +747,10 @@ class _ConversationBodyState extends State<_ConversationBody> {
     task ??= retry?['task'] as String?;
     question = (question ?? retry?['question'] as String? ?? input.text).trim();
     if (question.isEmpty || busy || loading || data == null) return;
-    if(core.pendingFiles>0){owner._toast(l10n.attUpload);return;}
+    if (core.pendingFiles > 0) {
+      owner._toast(l10n.attUpload);
+      return;
+    }
     if (pendingSnapshots.isNotEmpty) return;
     final sentAttachments =
         jsonDecode(jsonEncode(retry?['attachments'] ?? attachments)) as List;
@@ -748,16 +777,22 @@ class _ConversationBodyState extends State<_ConversationBody> {
     // The first ink question stores its approved crop on the turn. After a
     // restart the in-memory preview is gone, but that same attachment is still
     // available to the host, which verifies the current selection fingerprint.
-    final reuseInkSnapshot = sentAttachments.isEmpty &&
+    final reuseInkSnapshot =
+        sentAttachments.isEmpty &&
         visuals.isEmpty &&
         data!['allow_images'] == true &&
         (preview!['sources'] as List).any((s) => s['kind'] == 'ink') &&
-        turns.takeWhile((t) => retry == null || t['id'] != retry['id']).any(
-          (t) => t['state'] == 'done' &&
-              t['task'] != 'propose_outline' &&
-              (t['attachments'] as List? ?? const []).isNotEmpty,
-        );
-    if (!reuseInkSnapshot && sentAttachments.isEmpty && data!['allow_images'] == true) {
+        turns
+            .takeWhile((t) => retry == null || t['id'] != retry['id'])
+            .any(
+              (t) =>
+                  t['state'] == 'done' &&
+                  t['task'] != 'propose_outline' &&
+                  (t['attachments'] as List? ?? const []).isNotEmpty,
+            );
+    if (!reuseInkSnapshot &&
+        sentAttachments.isEmpty &&
+        data!['allow_images'] == true) {
       try {
         if (visuals.length > 2)
           throw FormatException(l10n.studySelectionImageLimit);
@@ -825,23 +860,25 @@ class _ConversationBodyState extends State<_ConversationBody> {
       });
       return;
     }
-    if(retry!=null){
-      if(!turns.contains(retry))return;
-      core.store.fork(turns,turns.indexOf(retry));
+    if (retry != null) {
+      if (!turns.contains(retry)) return;
+      core.store.fork(turns, turns.indexOf(retry));
     }
     final turn = <String, dynamic>{
-          'id': studyId(),
-          'task': ?task,
-          'question': question,
-          'answer': '',
-          'context_key': '',
-          'state': 'preparing',
-        };
+      'id': studyId(),
+      'task': ?task,
+      'question': question,
+      'answer': '',
+      'context_key': '',
+      'state': 'preparing',
+    };
     turn.remove('error');
     turn['state'] = 'preparing';
     turn['attachments'] = sentAttachments;
-    final files=List.of(retry==null?core.files:(retry['files'] as List? ?? []));
-    if(files.isNotEmpty)turn['files']=files;
+    final files = List.of(
+      retry == null ? core.files : (retry['files'] as List? ?? []),
+    );
+    if (files.isNotEmpty) turn['files'] = files;
     turn['context_scope'] = sentScope;
     turns.add(turn);
     if (retry == null) {
@@ -858,7 +895,8 @@ class _ConversationBodyState extends State<_ConversationBody> {
       live = null;
     });
     final saved = await save();
-    if(saved&&retry==null)core.sentFiles(owner.widget.api,widget.card.conversationId);
+    if (saved && retry == null)
+      core.sentFiles(owner.widget.api, widget.card.conversationId);
     if (!mounted) return;
     if (!saved) {
       if (retry == null && input.text.isEmpty) {
@@ -886,14 +924,12 @@ class _ConversationBodyState extends State<_ConversationBody> {
       final passage = _asideAnchor;
       final needsExcerpt =
           passage != null &&
-              passage.quote.isNotEmpty &&
-              (selection['objects'] as List?)?.contains(passage.objectId) ==
-                  true &&
-              (selection['selection'] as Map?)?['object_id'] !=
-                  passage.objectId &&
-              !(selection['selections'] as Map? ?? const {}).containsKey(
-                passage.objectId,
-              );
+          passage.quote.isNotEmpty &&
+          (selection['objects'] as List?)?.contains(passage.objectId) == true &&
+          (selection['selection'] as Map?)?['object_id'] != passage.objectId &&
+          !(selection['selections'] as Map? ?? const {}).containsKey(
+            passage.objectId,
+          );
       final out = await owner.widget.api.startCanvasRun({
         ...owner.widget.agentWorkspace,
         'conversation_id': widget.card.conversationId,
@@ -905,7 +941,8 @@ class _ConversationBodyState extends State<_ConversationBody> {
             'object_id': passage.objectId,
             'text': passage.quote,
           },
-        if (context.read<AssistantController?>()?.explicitModelChoice case final choice?)
+        if (context.read<AssistantController?>()?.explicitModelChoice
+            case final choice?)
           'model_choice': {
             'provider': choice['provider'],
             'model': choice['model'],
@@ -915,9 +952,12 @@ class _ConversationBodyState extends State<_ConversationBody> {
         'context_scope': sentScope,
         if (reuseInkSnapshot) 'history_images': 'same_selection',
         if (data!['allow_images'] != true) 'history_images': 'off',
-        'allow_images': !reuseInkSnapshot &&
-            sentAttachments.isEmpty && data!['allow_images'] == true,
-        if (data!['allow_images'] == true && (sentAttachments.isNotEmpty || reuseInkSnapshot))
+        'allow_images':
+            !reuseInkSnapshot &&
+            sentAttachments.isEmpty &&
+            data!['allow_images'] == true,
+        if (data!['allow_images'] == true &&
+            (sentAttachments.isNotEmpty || reuseInkSnapshot))
           'allow_source_images': true,
         'visuals': sentAttachments.isEmpty && data!['allow_images'] == true
             ? visuals.values.toList()
@@ -1029,33 +1069,38 @@ class _ConversationBodyState extends State<_ConversationBody> {
   Widget build(BuildContext context) {
     final ready = data != null;
     final sources = preview?['sources'] as List? ?? const [];
-    final hasOriginalImage = sources.any((s) =>
-        const {'pdf', 'pdfdoc', 'image'}.contains(s['kind']) &&
-        ((s['anchor'] as Map?)?['region'] as List? ?? []).isEmpty);
+    final hasOriginalImage = sources.any(
+      (s) =>
+          const {'pdf', 'pdfdoc', 'image'}.contains(s['kind']) &&
+          ((s['anchor'] as Map?)?['region'] as List? ?? []).isEmpty,
+    );
     final scope = ready ? '${data!['context_scope']}' : 'selected';
     return _ConversationCardView(
       owner: owner,
       thread: widget.card,
-      core:core,
-      detachFile:(turn,file)async{
-        if(busy||!turns.contains(turn))return false;
-        final previous=turn['files'] as List;
-        setState((){
-          busy=true;
-          turn['files']=List.of(previous)..remove(file);
+      core: core,
+      detachFile: (turn, file) async {
+        if (busy || !turns.contains(turn)) return false;
+        final previous = turn['files'] as List;
+        setState(() {
+          busy = true;
+          turn['files'] = List.of(previous)..remove(file);
         });
-        try{
-          if(await save())return true;
-          turn['files']=previous;
+        try {
+          if (await save()) return true;
+          turn['files'] = previous;
           return false;
-        }finally{if(mounted)setState(()=>busy=false);}
+        } finally {
+          if (mounted) setState(() => busy = false);
+        }
       },
       input: input,
       attachments: ready ? attachments : const [],
       pendingSnapshots: pendingSnapshots,
       contextScope: scope,
-      onContextScope:
-          ready && !busy && !owner.widget.standalone ? setCourseScope : null,
+      onContextScope: ready && !busy && !owner.widget.standalone
+          ? setCourseScope
+          : null,
       onSnapshotRetry: attachSnapshot,
       onRemoveAttachment: (a) {
         setState(() => attachments.remove(a));
@@ -1074,16 +1119,19 @@ class _ConversationBodyState extends State<_ConversationBody> {
       onSend: (_) => start(),
       onStop: stop,
       onRetry: (turn) => start(retry: turn),
-      branchActions:(turn){
-        final versions=core.store.versions(turns,turn);
-        return SharedChatView(versions:versions,index:versions.indexOf(turn['id']),busy:busy,
-          select:(id)async{
+      branchActions: (turn) {
+        final versions = core.store.versions(turns, turn);
+        return SharedChatView(
+          versions: versions,
+          index: versions.indexOf(turn['id']),
+          busy: busy,
+          select: (id) async {
             if (busy || !turns.contains(turn)) return;
             final old = List.of(turns);
             final before = core.store.snapshot(old);
             setState(() {
               busy = true;
-              core.store.select(turns,turn,id);
+              core.store.select(turns, turn, id);
             });
             try {
               if (!await save()) {
@@ -1095,11 +1143,13 @@ class _ConversationBodyState extends State<_ConversationBody> {
               if (mounted) setState(() => busy = false);
             }
           },
-          retry:()=>start(retry:turn),
-          edit:()async{
-            final value=await editChatQuestion(context,turn['question']);
-            if(mounted&&value!=null)await start(retry:turn,question:value);
-          });
+          retry: () => start(retry: turn),
+          edit: () async {
+            final value = await editChatQuestion(context, turn['question']);
+            if (mounted && value != null)
+              await start(retry: turn, question: value);
+          },
+        );
       },
       onRemoveSource: removeSource,
       onEditVideo: editVideo,
@@ -1272,7 +1322,8 @@ class _ConversationBodyState extends State<_ConversationBody> {
               children: [
                 for (final card in owner.document!.cards.where(
                   (v) =>
-                      v.onCanvas && v.id != widget.card.id &&
+                      v.onCanvas &&
+                      v.id != widget.card.id &&
                       owner.document!.visible(v.layer),
                 ))
                   CheckboxListTile(

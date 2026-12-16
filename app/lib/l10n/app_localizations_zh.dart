@@ -56,6 +56,39 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shelfSearchFailed => '搜索暂时不可用，请重试。';
 
   @override
+  String get chatReadFailure => '无法打开对话，请稍后重试。';
+
+  @override
+  String get studyUndoFailure => '撤销失败，请检查连接后重试。';
+
+  @override
+  String get activityDownloading => '正在下载';
+
+  @override
+  String get activityRunning => '后台任务进行中';
+
+  @override
+  String get scheduleImportFailed => '日程导入失败，请检查文件或来源后重试。';
+
+  @override
+  String get chatBranchFailed => '暂时无法切换回复版本，请稍后重试。';
+
+  @override
+  String get chatReferenceFailed => '暂时无法读取资料，请检查访问权限后重试。';
+
+  @override
+  String get chatBatchFailed => '部分操作未完成，请检查各项状态后重试。';
+
+  @override
+  String get suggestMaterialSummary => '总结一份资料的要点';
+
+  @override
+  String get suggestCanvasQuiz => '根据当前画布出几道练习题';
+
+  @override
+  String get suggestStudyPlan => '整理本周待办与复习计划';
+
+  @override
   String get commonTryAgain => '操作未完成，请稍后重试。';
 
   @override
@@ -917,7 +950,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get daemonNotFound =>
-      '找不到后台服务 coursive-daemon。开发环境请先构建：cd daemon && go build -o bin/coursive-daemon ./cmd/coursive-daemon';
+      '找不到后台服务，请尝试重新安装应用。从源码运行时，请先构建：cd daemon && go build -o bin/coursive-daemon ./cmd/coursive-daemon';
 
   @override
   String daemonCannotReadAppDir(Object e) {
@@ -2062,8 +2095,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryStatSegments => '句文字稿';
 
   @override
-  String get libraryLayoutHint =>
-      '每节课一个文件夹：video.mp4、slides/、courseware/、transcript.md/.srt、lecture.json。根目录的 README.md 说明了结构，方便 AI 工具直接阅读；library.db 是可重建的索引。';
+  String get libraryLayoutHint => '每节课的录像、课件和文字稿保存在同一个文件夹。资料库索引可以随时重建。';
 
   @override
   String get commonOpenFolder => '打开文件夹';
@@ -2184,11 +2216,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get botDefaultName => '小 C';
-
-  @override
-  String chatOpenFailed(Object e) {
-    return '无法打开对话：$e';
-  }
 
   @override
   String scheduleDaily(Object value) {
@@ -3005,9 +3032,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get suggestRemember => '记住：我更喜欢先给结论的简短回答';
 
   @override
-  String get suggestWeeklyReview => '每周日晚上帮我复习本周的课';
-
-  @override
   String get suggestPauseDownloads => '暂停所有下载';
 
   @override
@@ -3044,7 +3068,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get botIntroBody =>
-      '我会记住你告诉我的事，也能替你在应用里动手：下载、调设置、整理课程、安排定时任务，做完都可以撤销。想先过目，就在输入框旁切到「询问」；删除文件总会先问你。';
+      '我能帮你整理资料、安排复习，也会记住你的偏好。想先过目，可以切换到「询问」模式。删除文件前我会先问你。';
 
   @override
   String courseAssistantTitle(Object value) {
@@ -3065,7 +3089,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatWelcomeTitle => '有什么可以帮你？';
 
   @override
-  String get chatWelcomeBody => '我能读取课表、文字稿和笔记，帮你整理内容、定位知识点。下载由你点按钮决定。';
+  String get chatWelcomeBody => '我可以帮你梳理资料、定位知识点，也可以根据笔记出题。';
 
   @override
   String chatSwitchCourse(Object value) {
@@ -6356,8 +6380,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get pluginsCatalogHint =>
-      'owner/repo 或 https://…/coursive-catalog.json';
+  String get pluginsCatalogHint => '输入仓库名称或目录网址';
 
   @override
   String get pluginsFetching => '正在获取插件…';

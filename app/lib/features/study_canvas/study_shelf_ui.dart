@@ -33,36 +33,63 @@ extension _StudyShelf on StudyCanvasState {
   Future<void> _openMaterialFolder() async {
     final d = document;
     if (d == null) return;
-    final canvas = widget.standalone ? 'nb:${widget.notebookId}' : 'lec:${widget.ctl.lectureId}';
-    final relative = await showDialog<String>(context: context,builder:(route)=> Align(
-      alignment: Alignment.centerLeft,child: SafeArea(child:Drawer(
-        child: CanvasFolderBrowser(api: widget.api,canvas:canvas,libraryRoot:widget.pdfLibraryRoot,
-          onPlace:(path)=>Navigator.pop(route,path)),
-      )),
-    ));
-    if (relative == null || !mounted || document != d || !d.editable(d.activeLayer)) return;
+    final canvas = widget.standalone
+        ? 'nb:${widget.notebookId}'
+        : 'lec:${widget.ctl.lectureId}';
+    final relative = await showDialog<String>(
+      context: context,
+      builder: (route) => Align(
+        alignment: Alignment.centerLeft,
+        child: SafeArea(
+          child: Drawer(
+            child: CanvasFolderBrowser(
+              api: widget.api,
+              canvas: canvas,
+              libraryRoot: widget.pdfLibraryRoot,
+              onPlace: (path) => Navigator.pop(route, path),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (relative == null ||
+        !mounted ||
+        document != d ||
+        !d.editable(d.activeLayer))
+      return;
     try {
-      final result = await widget.api.placeCanvasFile(canvas,relative);
+      final result = await widget.api.placeCanvasFile(canvas, relative);
       if (!mounted || document != d || !d.editable(d.activeLayer)) return;
-      final cards = [for (final row in result['objects'] as List) StudyCard.fromJson(row as Map)];
-      if (cards.isEmpty || d.cards.length+cards.length>2000) throw FormatException(l10n.studyCardLimit);
+      final cards = [
+        for (final row in result['objects'] as List)
+          StudyCard.fromJson(row as Map),
+      ];
+      if (cards.isEmpty || d.cards.length + cards.length > 2000)
+        throw FormatException(l10n.studyCardLimit);
       d.checkpoint();
       var at = _world(_viewport.center(Offset.zero));
       for (final card in cards) {
         card.layer = d.activeLayer;
-        card.rect = Rect.fromCenter(center:at,width:card.rect.width,height:card.rect.height);
+        card.rect = Rect.fromCenter(
+          center: at,
+          width: card.rect.width,
+          height: card.rect.height,
+        );
         d.cards.add(card);
-        at += Offset(0,card.rect.height+32);
+        at += Offset(0, card.rect.height + 32);
       }
       d.changed();
       _revealCard(cards.first);
-    } catch(e) { if(mounted) _toast(l10n.studyImportError('$e')); }
+    } catch (e) {
+      if (mounted)
+        _toast(
+          l10n.studyImportError(errorText(e, fallback: l10n.studyCheckFile)),
+        );
+    }
   }
 
   void _toggleShelf() => _update(() {
-    _shelfTab = _shelfTab == null
-        ? _shelfShown ?? _ShelfTab.transcript
-        : null;
+    _shelfTab = _shelfTab == null ? _shelfShown ?? _ShelfTab.transcript : null;
     _shelfShown = _shelfTab ?? _shelfShown;
   });
 
@@ -170,7 +197,9 @@ extension _StudyShelf on StudyCanvasState {
         _ => null,
       };
     } catch (e) {
-      _toast(l10n.studyShelfLoadFailed('$e'));
+      _toast(
+        l10n.studyShelfLoadFailed(errorText(e, fallback: l10n.studyCheckFile)),
+      );
       return;
     }
     if (card == null || !mounted) return;
@@ -283,7 +312,8 @@ extension _StudyShelf on StudyCanvasState {
     if (!mounted || document != d) return null;
     final center = at ?? Offset.zero;
     if (!widget.standalone && note.courseId == widget.ctl.course?.id) {
-      final lesson = note.lectureId == widget.ctl.lectureId &&
+      final lesson =
+          note.lectureId == widget.ctl.lectureId &&
           RegExp(r'^lesson-[a-f0-9]{32}$').hasMatch(id);
       return StudyCard(
         id: studyId(),
@@ -615,7 +645,10 @@ class _ShelfState extends State<_Shelf> {
                         child: Column(
                           children: [
                             AnimatedContainer(
-                              duration: Motion.durationOf(context, Motion.short4),
+                              duration: Motion.durationOf(
+                                context,
+                                Motion.short4,
+                              ),
                               curve: Motion.emphasized,
                               width: 48,
                               height: 30,
@@ -1364,21 +1397,31 @@ class _Sheet extends CustomPainter {
 }
 
 extension _PlaceChatCards on StudyCanvasState {
-  bool _hasChatCard(String id)=>document?.cards.any((c)=>c.id==id)??false;
+  bool _hasChatCard(String id) =>
+      document?.cards.any((c) => c.id == id) ?? false;
   void _placeChatCards(List rows) {
-    final d=document;
-    if(!mounted||d==null||!d.editable(d.activeLayer)||rows.isEmpty)throw StateError(l10n.attMissing);
-    final existing=d.cards.where((c)=>c.id==rows.first['id']).firstOrNull;
-    if(existing!=null){_revealCard(existing);return;}
-    final cards=[for(final r in rows)StudyCard.fromJson(r as Map)];
-    if(d.cards.length+cards.length>2000)throw FormatException(l10n.studyCardLimit);
+    final d = document;
+    if (!mounted || d == null || !d.editable(d.activeLayer) || rows.isEmpty)
+      throw StateError(l10n.attMissing);
+    final existing = d.cards.where((c) => c.id == rows.first['id']).firstOrNull;
+    if (existing != null) {
+      _revealCard(existing);
+      return;
+    }
+    final cards = [for (final r in rows) StudyCard.fromJson(r as Map)];
+    if (d.cards.length + cards.length > 2000)
+      throw FormatException(l10n.studyCardLimit);
     d.checkpoint();
-    var at=_world(_viewport.center(Offset.zero));
-    for(final card in cards){
-      card.layer=d.activeLayer;
-      card.rect=Rect.fromCenter(center:at,width:card.rect.width,height:card.rect.height);
+    var at = _world(_viewport.center(Offset.zero));
+    for (final card in cards) {
+      card.layer = d.activeLayer;
+      card.rect = Rect.fromCenter(
+        center: at,
+        width: card.rect.width,
+        height: card.rect.height,
+      );
       d.cards.add(card);
-      at+=Offset(0,card.rect.height+32);
+      at += Offset(0, card.rect.height + 32);
     }
     d.changed();
     _revealCard(cards.first);

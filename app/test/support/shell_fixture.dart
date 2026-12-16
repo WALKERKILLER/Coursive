@@ -58,6 +58,7 @@ class ShellFixtureApi extends FixtureApi {
 
   int reindexes = 0;
   bool failSaves = false;
+  bool rejectBranch = false;
   @override
   Future<dynamic> put(String path, Object body) async {
     if (path == '/api/canvases/nb%3A$fixtureNotebook/document') {
@@ -69,6 +70,9 @@ class ShellFixtureApi extends FixtureApi {
 
   @override
   Future<dynamic> post(String path, [Object? body, Duration? timeout]) async {
+    if (rejectBranch && path.endsWith('/branch')) {
+      throw Exception('private diagnostic');
+    }
     if (path.endsWith('/course-items')) {
       placements.add({'canvas': path, ...body as Map});
       return {
