@@ -105,9 +105,9 @@ class _MaterialsPageState extends State<MaterialsPage> {
         return;
       }
       final active = catalog.where((s) => s.state == 'active');
-      final owner = active.singleWhere((s) => s.id == personal);
+      final owner = active.where((s) => s.id == personal).firstOrNull;
       final folder = await api.listCanvasFolder(personal);
-      final ids = owner.canvases.where((id) => id.startsWith('nb:')).toSet();
+      final ids = {...?owner?.canvases.where((id) => id.startsWith('nb:'))};
       final rows = ids.isEmpty
           ? const <Map>[]
           : (await api.listCanvases() as List).cast<Map>();
@@ -329,7 +329,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
       onCreate: connected
           ? () => startLocalCourse(context, onCreated: (_) => _refresh())
           : null,
-      showMore: !empty,
+      centered: empty,
     );
     final error =
         loadError ?? (app.coursesError == null ? null : l10n.spaceUnavailable);

@@ -59,6 +59,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonTryAgain => '操作未完成，请稍后重试。';
 
   @override
+  String get commonTimedOut => '请求超时，请检查网络后重试。';
+
+  @override
+  String get commonConnectionFailed => '无法连接后台服务，请确认 Coursive 正在运行后重试。';
+
+  @override
   String get studyCheckFile => '请检查文件格式与读取权限后重试。';
 
   @override

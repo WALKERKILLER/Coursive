@@ -101,6 +101,17 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text(l10n.pluginsSourcesTab));
       await t.pumpAndSettle();
+      await t.tap(find.text(l10n.galleryTitle));
+      await t.pumpAndSettle();
+      expect(
+        t.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        isFalse,
+        reason: 'reopening the examples reset the comparison',
+      );
+      await t.tap(find.text(l10n.commonClose));
+      await t.pumpAndSettle();
+      await t.tap(find.text(l10n.pluginsSourcesTab));
+      await t.pumpAndSettle();
       await t.tap(find.text(l10n.commonRefresh));
       await t.pump();
       expect(store.requests, hasLength(3));

@@ -99,7 +99,7 @@ final _scopeLabels = {
   'schedule': l10n.commonSchedule,
 };
 
-String _err(Object e) => e is ApiError ? e.message : l10n.commonTryAgain;
+String _err(Object e) => errorText(e);
 
 /// The view of the 插件 tab: 0 发现, 1 已安装. Links elsewhere set it before
 /// switching to the tab.
@@ -249,6 +249,8 @@ class _PluginsPageState extends State<PluginsPage> {
       );
   }
 
+  final _compareExamples = ValueNotifier(true);
+
   void _examples() {
     final store = context.read<PluginStore>();
     final sources = context.read<AppState>().plugins;
@@ -260,6 +262,7 @@ class _PluginsPageState extends State<PluginsPage> {
           width: 520,
           child: SingleChildScrollView(
             child: PluginGallery(
+              compare: _compareExamples,
               installed: {
                 for (final p in store.installed) 'host/${p['id']}',
                 for (final p in sources) 'source/${p.id}',
@@ -319,6 +322,7 @@ class _PluginsPageState extends State<PluginsPage> {
   void dispose() {
     pluginsView.removeListener(_onView);
     _marketCategory.removeListener(_onView);
+    _compareExamples.dispose();
     super.dispose();
   }
 

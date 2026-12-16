@@ -338,7 +338,9 @@ class StudyCanvasState extends State<StudyCanvas>
 
   /// Enabled plugins and whether one offers a canvas tool, read in [build].
   Set<String> _enabledPlugins = const {};
-  UiSlotContribution? _openOverlay;
+  /// The overlay the learner opened, by registration key: a plugin refresh
+  /// replaces contribution instances but keeps their keys.
+  String? _openOverlay;
   StudyTool _tool = StudyTool.select;
   int _color = 0xff25344a;
   double _penWidth = 3;

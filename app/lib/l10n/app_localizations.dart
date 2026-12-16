@@ -188,6 +188,18 @@ abstract class AppLocalizations {
   /// **'操作未完成，请稍后重试。'**
   String get commonTryAgain;
 
+  /// No description provided for @commonTimedOut.
+  ///
+  /// In zh, this message translates to:
+  /// **'请求超时，请检查网络后重试。'**
+  String get commonTimedOut;
+
+  /// No description provided for @commonConnectionFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法连接后台服务，请确认 Coursive 正在运行后重试。'**
+  String get commonConnectionFailed;
+
   /// No description provided for @studyCheckFile.
   ///
   /// In zh, this message translates to:

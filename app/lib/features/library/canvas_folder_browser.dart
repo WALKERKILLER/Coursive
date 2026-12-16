@@ -233,7 +233,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
     try {
       await run();
     } catch (e) {
-      if (mounted) _report(l10n.commonTryAgain);
+      if (mounted) _report(errorText(e));
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -299,7 +299,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
         final size = await length();
         await api.uploadCanvasFile(canvas, _join(dir, name), read(), size);
       } catch (e) {
-        failures.add('$name · ${l10n.spaceImportFailed}');
+        failures.add('$name · ${errorText(e, fallback: l10n.spaceImportFailed)}');
       }
     }
 
@@ -492,7 +492,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
                     child: TextButton(
                       onPressed: _load,
                       child: Text(
-                        '${l10n.spaceUnavailable} ${l10n.commonRetry}',
+                        '${errorText(_error!, fallback: l10n.spaceUnavailable)} ${l10n.commonRetry}',
                       ),
                     ),
                   )
@@ -609,7 +609,7 @@ Future<void> openFolderOriginal(
   required bool Function() currentOwner,
 }) async {
   if (root == null || libraryDir.isEmpty) {
-    throw StateError(l10n.studyEvidenceMissing);
+    throw UserFacingError(l10n.studyEvidenceMissing);
   }
   // Recheck the owning folder and canonical local path before handing a file to the OS.
 
@@ -622,7 +622,7 @@ Future<void> openFolderOriginal(
       !(current['items'] as List).any(
         (it) => it['path'] == relative && it['directory'] == false,
       )) {
-    throw StateError(l10n.studyEvidenceMissing);
+    throw UserFacingError(l10n.studyEvidenceMissing);
   }
   final base = await Directory(root).resolveSymbolicLinks();
   final local = path.normalize(
@@ -634,9 +634,9 @@ Future<void> openFolderOriginal(
   );
   if (!path.isWithin(base, local) ||
       !path.equals(await File(local).resolveSymbolicLinks(), local)) {
-    throw StateError(l10n.studyEvidenceMissing);
+    throw UserFacingError(l10n.studyEvidenceMissing);
   }
   if (!currentOwner() || !(await openStudyOriginal(local))) {
-    throw StateError(l10n.studyEvidenceMissing);
+    throw UserFacingError(l10n.studyEvidenceMissing);
   }
 }

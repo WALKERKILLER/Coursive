@@ -19,6 +19,8 @@
   "shelfReindexFailed": "Could not rebuild the index. Check access to the library and try again.",
   "shelfSearchFailed": "Search is unavailable. Please try again.",
   "commonTryAgain": "Could not complete this action. Please try again later.",
+  "commonTimedOut": "The request timed out. Check your connection and try again.",
+  "commonConnectionFailed": "Could not reach the background service. Make sure Coursive is running and try again.",
   "studyCheckFile": "Check the file format and read permission and try again.",
   "studyCheckDestination": "Check the destination and write permission and try again.",
   "spaceStorageIndex": "Library storage and index",

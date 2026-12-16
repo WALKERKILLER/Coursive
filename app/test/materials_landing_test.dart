@@ -358,7 +358,7 @@ void main() {
     expect(find.text(l10n.shelfUnfiled), findsNothing);
   });
   testWidgets(
-    'zero setup shows one pair of actions and imports without a course',
+    'zero setup keeps storage and automations reachable and imports without a course',
     (t) async {
       t.view.physicalSize = const Size(360, 800);
       t.view.devicePixelRatio = 1;
@@ -372,9 +372,10 @@ void main() {
       expect(find.text(l10n.coursesEmptyBody), findsOneWidget);
       expect(find.text(l10n.spaceImport), findsOneWidget);
       expect(find.text(l10n.localCourseCreate), findsOneWidget);
-      expect(more, findsNothing);
+      expect(more, findsOneWidget);
       target(t, add);
       target(t, create);
+      target(t, more);
       await t.tap(add);
       await t.pumpAndSettle();
       expect(app.api.owner, 'space:personal');

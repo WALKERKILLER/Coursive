@@ -21,6 +21,8 @@ Keep touch targets stable, make commands reachable without a keyboard and preser
 
 Choose host surfaces. The host can preserve the same controls at every installation size. Touch and keyboard users share one command panel. Individual plugins retain their own execution and permission rules.
 
+Imports go through **+**, contextual actions through a selection or context menu, and other commands through **…** or Cmd/Ctrl+K. Overlays start hidden and open below the canvas controls when the learner picks one.
+
 ## Pros and Cons of the Options
 
 - Permanent controls expose actions immediately but move other targets as packages load.

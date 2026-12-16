@@ -305,7 +305,7 @@ class StudyTransformSession extends ChangeNotifier {
     for (final old in originals) {
       final card = document.cardById(old.id)!;
       final next = projectedCard(old);
-      if (card.derivedAsideCard) card.manuallyPlaced = true;
+      if (card.derivedAsideCard) card.settledPlacement = true;
       card.rect = next.rect;
       card.contentScale = next.contentScale;
       card.rotation = next.rotation;

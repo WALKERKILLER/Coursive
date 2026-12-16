@@ -274,7 +274,7 @@ void main() {
     (t) async {
       final slots = UiSlotRegistry();
       int hits = 0;
-      slots.replaceAll([
+      List<UiSlotContribution> catalog() => [
         UiSlotContribution(
           target: 'canvas.card.actions',
           id: 'item',
@@ -316,7 +316,8 @@ void main() {
             child: const Text('rendered'),
           ),
         ),
-      ]);
+      ];
+      slots.replaceAll(catalog());
       final key = await fixture.open(
         t,
         _Api(),
@@ -339,6 +340,10 @@ void main() {
             t.getBottomLeft(find.byKey(ValueKey('study-top-$bar'))).dy,
           ),
         );
+      // A plugin refresh mints new contribution instances with the same keys.
+      slots.replaceAll(catalog());
+      await t.pumpAndSettle();
+      expect(find.text('passive'), findsOneWidget);
       await t.tapAt(t.getCenter(find.text('passive')));
       await t.pumpAndSettle();
       await t.tap(close);

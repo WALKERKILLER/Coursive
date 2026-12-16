@@ -115,8 +115,9 @@ class StudyCard {
   StudySrs? srs;
   final StudyTranscript? transcript;
   bool collapsed;
-  // A user gesture takes precedence over subsequent automatic layout.
-  bool manuallyPlaced = false;
+  // A user gesture or a saved document settles a card's position. Automatic
+  // layout only moves asides placed during this session.
+  bool settledPlacement = false;
   bool positionLocked;
 
   /// Saved expanded height in canvas units, before quarter-turn rotation.
@@ -337,7 +338,7 @@ class StudyCard {
         card.expandedH = height;
       }
     }
-    return card;
+    return card..settledPlacement = true;
   }
 
   StudyCard copy({String? id}) =>
@@ -378,7 +379,7 @@ class StudyCard {
           responses: Map.of(responses),
         )
         ..unfoldedLayoutWidth = unfoldedLayoutWidth
-        ..manuallyPlaced = manuallyPlaced;
+        ..settledPlacement = settledPlacement;
   Map<String, dynamic> json() {
     final frame = collapsed && unfoldedLayoutWidth != null
         ? withLayoutWidth(unfoldedLayoutWidth!)

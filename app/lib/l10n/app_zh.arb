@@ -15,6 +15,8 @@
   "shelfReindexFailed": "无法重建索引，请检查资料库访问权限后重试。",
   "shelfSearchFailed": "搜索暂时不可用，请重试。",
   "commonTryAgain": "操作未完成，请稍后重试。",
+  "commonTimedOut": "请求超时，请检查网络后重试。",
+  "commonConnectionFailed": "无法连接后台服务，请确认 Coursive 正在运行后重试。",
   "studyCheckFile": "请检查文件格式与读取权限后重试。",
   "studyCheckDestination": "请检查保存位置与写入权限后重试。",
   "spaceStorageIndex": "资料库存储与索引",

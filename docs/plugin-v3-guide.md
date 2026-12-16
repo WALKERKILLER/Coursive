@@ -86,7 +86,7 @@ A page is a declarative document the app renders natively; the plugin ships no U
 | `selection.actions` | list | Send only `{"selection":{"ref":"context.selection"}}` in button args. The value is the current [selection](specs/0042-learning-selections-and-plugin-services.md). |
 | `canvas.card.actions` | list | Card id, type, title and canvas revision. |
 | `canvas.card.renderer` | keyed | Set the object's `content.data.renderer` to the slot id. The host adds the owner prefix. Bind to `context.object`. |
-| `canvas.overlay` | list | Passive status over the canvas. No action or pen handling. |
+| `canvas.overlay` | list | Passive status over the canvas. Hidden until the learner opens it from the canvas command panel, and closed with its close button. No action or pen handling. |
 
 The first three require `library.read`. Declare `library.write` for changes and use the proposal and canvas transaction paths. Read `GET /api/plugins/resolved` from a host client for effective state, grants, available providers and each plugin's resolution. A missing optional service leaves the contribution usable. A missing required service blocks it.
 - A button binds a context value as an argument with `{"ref": "context.canvas_revision"}`.

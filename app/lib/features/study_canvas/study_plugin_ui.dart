@@ -19,12 +19,14 @@ extension _StudyPlugins on StudyCanvasState {
     }
   }
 
-  Widget _overlayPanel(StudyDocument d, UiSlotContribution overlay) {
+  Widget _overlayPanel(StudyDocument d, String key) {
     final active = context.watch<UiSlotRegistry?>()?.contributions(
       'canvas.overlay',
     );
-    if (active == null || !active.contains(overlay))
-      return const SizedBox.shrink();
+    final overlay = active
+        ?.where((c) => c.registrationKey == key)
+        .firstOrNull;
+    if (overlay == null) return const SizedBox.shrink();
     final top = _topBarsBottom + Space.md;
     return Positioned(
       top: top,
@@ -446,7 +448,7 @@ extension _StudyPlugins on StudyCanvasState {
                         subtitle: Text(overlay.id),
                         onTap: () {
                           Navigator.pop(sheet);
-                          _update(() => _openOverlay = overlay);
+                          _update(() => _openOverlay = overlay.registrationKey);
                         },
                       ),
                     for (final c in tools)
@@ -709,7 +711,7 @@ extension _StudyPlugins on StudyCanvasState {
       );
       if (saved && mounted) _toast(l10n.studyPluginObjectExported(o.title));
     } catch (e) {
-      if (mounted) _toast(l10n.studyExportError(l10n.studyCheckDestination));
+      if (mounted) _toast(l10n.studyExportError(errorText(e, fallback: l10n.studyCheckDestination)));
     }
   }
 }

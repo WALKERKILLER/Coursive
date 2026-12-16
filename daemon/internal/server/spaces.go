@@ -10,6 +10,7 @@ import (
 func (s *Server) spaces(_ http.ResponseWriter, r *http.Request) (any, error) {
 	var action library.SpaceAction
 	if r.Method == "POST" {
+		// moveMaterial carries a relative path, which can approach PATH_MAX.
 		if err := decodeStrict(r.Body, 16<<10, &action); err != nil || action.Action == "" {
 			return nil, badRequest("Invalid space action")
 		}

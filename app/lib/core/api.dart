@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
 
 import '../l10n/l10n.dart';
@@ -15,6 +16,29 @@ class ApiError implements Exception {
   final bool captcha;
   @override
   String toString() => message;
+}
+
+/// A local failure whose message is already written for the learner.
+class UserFacingError implements Exception {
+  const UserFacingError(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// The text to show for a failed request or action. Daemon answers and
+/// [UserFacingError] carry their own message, a timeout or lost connection
+/// gets its own sentence, and anything else is logged and shown as [fallback]
+/// so raw exceptions and local paths stay out of the interface.
+String errorText(Object error, {String? fallback}) {
+  if (error is ApiError) return error.message;
+  if (error is UserFacingError) return error.message;
+  if (error is TimeoutException) return l10n.commonTimedOut;
+  if (error is http.ClientException || error is SocketException) {
+    return l10n.commonConnectionFailed;
+  }
+  debugPrint('action failed: $error');
+  return fallback ?? l10n.commonTryAgain;
 }
 
 typedef ApiCall = Future<dynamic> Function(

@@ -104,18 +104,24 @@ class PluginGallery extends StatefulWidget {
     required this.installed,
     required this.verified,
     required this.install,
+    this.compare,
   });
   final Future<List<Map>> Function() loadExamples;
   final Set<String> installed;
   final Map<String, Map> verified;
   final Future<void> Function(String id, bool source) install;
+
+  /// Whether examples show their matching catalog entries. The owner keeps
+  /// it so the choice survives reopening the dialog.
+  final ValueNotifier<bool>? compare;
   @override
   State<PluginGallery> createState() => _Gallery();
 }
 
 class _Gallery extends State<PluginGallery> {
   late final examples = widget.loadExamples();
-  bool compare = true;
+  late final _compare = widget.compare ?? ValueNotifier(true);
+  bool get compare => _compare.value;
 
   Widget tile(Map item, List<String> copy) {
     final id = item['id'] as String;
@@ -245,7 +251,7 @@ class _Gallery extends State<PluginGallery> {
           SwitchListTile(
             title: Text(l10n.galleryBoth),
             value: compare,
-            onChanged: (v) => setState(() => compare = v),
+            onChanged: (v) => setState(() => _compare.value = v),
           ),
           for (final item in entries)
             tile(

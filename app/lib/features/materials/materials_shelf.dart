@@ -40,10 +40,12 @@ class _ShelfActions extends StatelessWidget {
   const _ShelfActions({
     required this.onImport,
     required this.onCreate,
-    required this.showMore,
+    required this.centered,
   });
   final VoidCallback? onImport, onCreate;
-  final bool showMore;
+
+  /// Centers the buttons in the empty shelf's card.
+  final bool centered;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +56,7 @@ class _ShelfActions extends StatelessWidget {
     return Wrap(
       spacing: Space.sm,
       runSpacing: Space.sm,
-      alignment: showMore ? WrapAlignment.start : WrapAlignment.center,
+      alignment: centered ? WrapAlignment.center : WrapAlignment.start,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         FilledButton.icon(
@@ -71,36 +73,32 @@ class _ShelfActions extends StatelessWidget {
           onPressed: onCreate,
           child: Text(l10n.localCourseCreate),
         ),
-        if (showMore)
-          PopupMenuButton<String>(
-            key: const ValueKey('materials-more'),
-            tooltip: l10n.commonMore,
-            onSelected: (item) {
-              if (item == 'index') {
-                final api = context.read<AppState>().api;
-                showDialog<void>(
-                  context: context,
-                  builder: (_) => _LibraryIndex(api: api),
-                );
-              } else {
-                ShellScope.of(context).goTo(Tabs.tasks);
-              }
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'index',
-                child: Text(l10n.spaceStorageIndex),
-              ),
-              PopupMenuItem(
-                value: 'automation',
-                child: Text(l10n.shelfAutomation),
-              ),
-            ],
-            child: const SizedBox.square(
-              dimension: 48,
-              child: Icon(Icons.more_horiz),
+        PopupMenuButton<String>(
+          key: const ValueKey('materials-more'),
+          tooltip: l10n.commonMore,
+          onSelected: (item) {
+            if (item == 'index') {
+              final api = context.read<AppState>().api;
+              showDialog<void>(
+                context: context,
+                builder: (_) => _LibraryIndex(api: api),
+              );
+            } else {
+              ShellScope.of(context).goTo(Tabs.tasks);
+            }
+          },
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'index', child: Text(l10n.spaceStorageIndex)),
+            PopupMenuItem(
+              value: 'automation',
+              child: Text(l10n.shelfAutomation),
             ),
+          ],
+          child: const SizedBox.square(
+            dimension: 48,
+            child: Icon(Icons.more_horiz),
           ),
+        ),
       ],
     );
   }

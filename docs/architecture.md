@@ -48,7 +48,7 @@ The course capability adds teaching weeks, schedule links and optional platform 
 
 ### Host × Plugin
 
-The host owns a fixed canvas toolbar. Route imports through **+**, contextual actions through selections or context menus and other commands through **…** or Cmd/Ctrl+K. Overlays start hidden and open below the controls on request. See the [interaction decision](decisions/0119-host-command-surfaces.md).
+The host owns the canvas toolbar and command panel; plugins contribute to them without adding permanent controls. [Decision 0119](decisions/0119-host-command-surfaces.md) places imports, actions, commands and overlays.
 
 ### Module map
 

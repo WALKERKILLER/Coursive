@@ -133,7 +133,7 @@ extension _CanvasCards on StudyCanvasState {
   }
 
   void _clearAsideOverlap(StudyCard card) {
-    if (card.positionLocked || card.manuallyPlaced || card.collapsed) return;
+    if (card.positionLocked || card.settledPlacement || card.collapsed) return;
     final bounds = card.visualBounds;
     final anchor = card.sources.firstOrNull;
     final source = anchor == null ? null : document!.cardById(anchor.objectId);
