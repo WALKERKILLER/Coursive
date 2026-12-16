@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -25,6 +26,7 @@ class AsrSettings extends StatefulWidget {
 class _AsrSettingsState extends State<AsrSettings> {
   List<Map<String, dynamic>> _chans = [];
   List<Map<String, dynamic>> _events = [];
+  String? _lastPoll;
   Timer? _poll;
 
   @override
@@ -43,7 +45,10 @@ class _AsrSettingsState extends State<AsrSettings> {
   Future<void> _load() async {
     try {
       final r = await context.read<AppState>().api.get('/api/asr') as Map;
-      if (!mounted) return;
+      // An unchanged poll must not relayout the tall group under a scrolling list.
+      final poll = jsonEncode([r['channels'], r['events']]);
+      if (!mounted || poll == _lastPoll) return;
+      _lastPoll = poll;
       setState(() {
         _chans = jsonList(r['channels']).map((e) => (e as Map).cast<String, dynamic>()).toList();
         _events = jsonList(r['events']).map((e) => (e as Map).cast<String, dynamic>()).toList();

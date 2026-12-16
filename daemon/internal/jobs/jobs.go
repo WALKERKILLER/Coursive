@@ -524,9 +524,16 @@ func (m *Manager) run(ctx context.Context, rc *runCtl, j store.Job) {
 	final := *live
 	m.mu.Unlock()
 	final.Speed, final.Conns, final.Stage = 0, 0, ""
+	var note *jobNote
+	if errors.As(err, &note) {
+		err = nil
+	}
 	switch {
 	case err == nil:
 		final.State, final.Progress, final.Error = "done", 1, ""
+		if note != nil {
+			final.Error = note.Error()
+		}
 		m.clearRetry(j.ID)
 	case errors.Is(err, dl.ErrReviewDownloadSize):
 		final.State, final.Error = "paused", err.Error()
@@ -797,7 +804,58 @@ func (m *Manager) localVideo(ctx context.Context, lectureID string) string {
 			}
 		}
 	}
+	// A synced or re-indexed lecture can hold the standard file without an asset row.
+	if lec, err := m.St.Lecture(ctx, lectureID); err == nil && lec.Dir != "" {
+		standard := m.Lib.Abs(lec.Dir + "/" + library.DownloadedVideoFilename)
+		if fi, err := os.Stat(standard); err == nil && fi.Mode().IsRegular() {
+			return standard
+		}
+	}
 	return ""
+}
+
+// jobNote finishes a job as done while keeping a message for the user, for
+// follow-up work that failed after the job's own result was saved.
+type jobNote struct{ err error }
+
+func (n *jobNote) Error() string { return n.err.Error() }
+func (n *jobNote) Unwrap() error { return n.err }
+
+// videoCleanupDelay spaces retries while the video worker finishes publishing
+// its record or a removal of the same files settles.
+var videoCleanupDelay = time.Second
+
+const videoCleanupAttempts = 8
+
+// removeVideoAfterTranscript applies the delete-after-transcript setting.
+// A batch often finishes the video job a moment before its worker slot is
+// released, so a busy answer is retried before it is reported.
+func (m *Manager) removeVideoAfterTranscript(ctx context.Context, lectureID string, p progressFn) error {
+	if !m.cfg.Load().DeleteVideoAfterTranscript || m.localVideo(ctx, lectureID) == "" {
+		return nil
+	}
+	p(func(j *store.Job) { j.Stage = "删除视频" })
+	var err error
+	for attempt := 1; attempt <= videoCleanupAttempts; attempt++ {
+		var freed int64
+		freed, err = m.RemoveLectureAsset(ctx, lectureID, "video")
+		if err == nil {
+			slog.Info("video removed after transcript", "lecture", lectureID, "bytes", freed)
+			return nil
+		}
+		if !errors.Is(err, ErrJobStillActive) && !errors.Is(err, errRemovalInProgress) && !errors.Is(err, library.ErrStudyConflict) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			// The transcript is saved; stopping now must not queue it again.
+			err = ctx.Err()
+			attempt = videoCleanupAttempts
+		case <-time.After(videoCleanupDelay):
+		}
+	}
+	slog.Warn("video kept after transcript", "lecture", lectureID, "err", err)
+	return &jobNote{fmt.Errorf("转写已完成，但视频未能删除，可在课程中手动删除：%w", err)}
 }
 
 func (m *Manager) runTranscript(ctx context.Context, j store.Job, p progressFn) error {
@@ -893,11 +951,5 @@ func (m *Manager) runTranscript(ctx context.Context, j store.Job, p progressFn) 
 	if err := m.Lib.SaveTranscript(ctx, j.LectureID, segs, engine); err != nil {
 		return err
 	}
-	if m.cfg.Load().DeleteVideoAfterTranscript && m.localVideo(ctx, j.LectureID) != "" {
-		p(func(j *store.Job) { j.Stage = "删除视频" })
-		if freed, err := m.RemoveLectureAsset(ctx, j.LectureID, "video"); err == nil {
-			slog.Info("video removed after transcript", "lecture", j.LectureID, "bytes", freed)
-		}
-	}
-	return nil
+	return m.removeVideoAfterTranscript(ctx, j.LectureID, p)
 }
