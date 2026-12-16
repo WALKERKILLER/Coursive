@@ -5,6 +5,7 @@
 //   keys.json       API keys for built-in providers, applied with setRuntimeApiKey (0600)
 //   assistant.json  portable thinking, approval and prompt preferences
 //   model-choice.json  installation-local provider, model and vision preferences
+import { httpError } from "./http.mjs";
 import { bindAccess } from "./provider-access.mjs";
 import { editProviderFiles, providerEntries } from "./provider-files.mjs";
 import { createSerialQueue } from "./serial-queue.mjs";
@@ -333,11 +334,13 @@ export class ModelPipeline {
 
 	/** Add or replace a custom compatible endpoint. */
 	async upsertProvider({ id, baseUrl, api, apiKey, headers, models, catalogId }) {
-		if (!/^[a-z0-9][a-z0-9._-]{0,40}$/i.test(id ?? "")) throw new Error("提供商 ID 只能包含字母、数字、点、下划线和短横线");
-		if (!APIS.includes(api)) throw new Error(`不支持的 API 类型: ${api}`);
-		if (!/^https?:\/\//.test(baseUrl ?? "")) throw new Error("Base URL 需以 http(s):// 开头");
+		// Invalid input is the caller's problem, not a server fault: the app shows
+		// this message, so it must arrive as 400 rather than an opaque 500.
+		if (!/^[a-z0-9][a-z0-9._-]{0,40}$/i.test(id ?? "")) throw httpError(400, "提供商 ID 只能包含字母、数字、点、下划线和短横线");
+		if (!APIS.includes(api)) throw httpError(400, `不支持的 API 类型: ${api}`);
+		if (!/^https?:\/\//.test(baseUrl ?? "")) throw httpError(400, "Base URL 需以 http(s):// 开头");
 		const list = (models ?? []).filter((m) => m?.id);
-		if (!list.length) throw new Error("至少填写一个模型 ID");
+		if (!list.length) throw httpError(400, "至少填写一个模型 ID");
 		const files = { models: MODELS, links: LINKS };
 		if (process.platform === "ios") files.keys = KEYS;
 		await this.#updateProviders(files, async ({ models: file, links, keys }) => {

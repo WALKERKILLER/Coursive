@@ -6374,6 +6374,12 @@ abstract class AppLocalizations {
   /// **'本地标识，字母数字及 . _ -'**
   String get providerIdHelper;
 
+  /// No description provided for @providerIdInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务 ID 只能包含字母、数字和 . _ -，并以字母或数字开头'**
+  String get providerIdInvalid;
+
   /// No description provided for @providerTestsOnSave.
   ///
   /// In zh, this message translates to:

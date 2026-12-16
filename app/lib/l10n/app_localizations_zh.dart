@@ -3492,6 +3492,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providerIdHelper => '本地标识，字母数字及 . _ -';
 
   @override
+  String get providerIdInvalid => '服务 ID 只能包含字母、数字和 . _ -，并以字母或数字开头';
+
+  @override
   String get providerTestsOnSave => '保存后会测试一次连接';
 
   @override
