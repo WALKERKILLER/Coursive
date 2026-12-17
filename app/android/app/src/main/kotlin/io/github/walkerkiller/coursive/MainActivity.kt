@@ -2,6 +2,8 @@ package io.github.walkerkiller.coursive
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.view.MotionEvent
 import android.view.KeyEvent
 import android.os.Build
@@ -137,6 +139,19 @@ class MainActivity : FlutterActivity() {
                 }
             }
             "openFile" -> result.success(view(File(call.argument<String>("path")!!)))
+            // An update the app downloaded and checked (app/lib/features/settings/app_update.dart).
+            "installPackage" -> {
+                if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+                    startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                    result.success(false)
+                } else {
+                    val install = Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uriOf(File(call.argument<String>("path")!!)), "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(install)
+                    result.success(true)
+                }
+            }
             "share" -> {
                 val file = File(call.argument<String>("path")!!)
                 val send = Intent(Intent.ACTION_SEND)

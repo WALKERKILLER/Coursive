@@ -30,6 +30,11 @@ abstract final class AndroidBridge {
   static Future<bool> openFile(String path) async =>
       await _ch.invokeMethod<bool>('openFile', {'path': path}) ?? false;
 
+  /// Opens the system installer for a downloaded APK; false when the user
+  /// has first to let Coursive install apps (the settings screen opens).
+  static Future<bool> installPackage(String path) async =>
+      await _ch.invokeMethod<bool>('installPackage', {'path': path}) ?? false;
+
   /// Offers a file to other apps (save to Files, send to a drive…).
   static Future<void> share(String path, {String? title}) =>
       _ch.invokeMethod('share', {'path': path, 'title': title});
