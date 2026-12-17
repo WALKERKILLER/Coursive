@@ -1,0 +1,33 @@
+# Native Space storage v5
+
+Artifact-Version: 1
+Status: Approved
+Approved-By: maintainer & co-founder explicit architecture approval (2026-12-18)
+
+## Intent
+
+A library can lose its complete search index without losing learning progress, queued work or links.
+
+## Contract
+
+The root marker `library-format.json` carries version 5 and stable libraryId. Under `spaces/<space-key>/`, space.json records spaceId, title, active/archived/trashed state, capabilities, externalSources with course and lecture identities, optional course and schedule. Loose content belongs to a deterministic Personal Space. Incremental imports reuse external identities.
+
+Materials keep native bytes once per Space in materials/. Same-Space references are relative. Canvas directories canvases/<canvas-key>/ contain canvas.json with opaque canvasId, title and timestamps, plus study-parts/ history. Conversations live in conversations/ with conversationId, spaceId, optional canvasId, kind and branch history. Keys are portable path components derived independently of display names. Runtime clients never infer kind from ID spelling.
+
+All persistent library mutations pass through a rooted vault. PREPARED retains preimages, FILES_COMMITTED certifies durable postimages by hash, INDEXED records index catch-up and CLEANED retires recovery state. Recovery keeps committed bytes even without SQLite. Unexpected bytes stop recovery for inspection. Acquire generation, Space structure, sorted entity keys, vault commit and index transaction in that order. Keep scans and transport outside commit sections.
+
+device.db holds private settings, persistent jobs and viewports outside replication and index rebuild. Disk records preserve playback, bookmarks and canvas visits by opaque identity. Rebuilding library.db reproduces all normalized domain rows.
+
+Bundles collect referenced assets at export, import into a native canvas and deduplicate by content. Markdown export uses relative hashed assets and footnotes, including ink and conversations. The same scene draws vector PDF and tiled PNG. Only emergency rescue serializes unsaved in-memory state.
+
+## Plan
+
+Introduce vault recovery and device storage first. Route the daemon, both clients, bundles and Markdown projection through one Space graph.
+
+## Verification
+
+Delete the index and sidecars after 500 randomized mutations. Compare normalized snapshots, orphan and duplicate counts. Interrupt each journal phase. Round-trip bundles, inspect vector strokes and reject host paths and inline image data in Markdown.
+
+## Evidence
+
+Pending implementation.

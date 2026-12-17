@@ -330,6 +330,15 @@ func Save(root *os.Root, base View, raw []byte) (View, error) {
 }
 
 func save(root *os.Root, base View, raw []byte, decisionID string, patches ...DeskPatch) (View, error) {
+	return saveAt(root, base, raw, time.Now().UnixMilli(), decisionID, patches...)
+}
+
+// SaveRevision preserves the origin timestamp when replaying a linear revision.
+func SaveRevision(root *os.Root, base View, raw []byte, updatedAt int64) (View, error) {
+	return saveAt(root, base, raw, updatedAt, "")
+}
+
+func saveAt(root *os.Root, base View, raw []byte, updatedAt int64, decisionID string, patches ...DeskPatch) (View, error) {
 	current, err := ReadAt(root, "")
 	if err != nil {
 		return View{}, err
@@ -397,7 +406,7 @@ func save(root *os.Root, base View, raw []byte, decisionID string, patches ...De
 			return View{}, err
 		}
 	}
-	manifest, err := json.Marshal(change{UpdatedAt: time.Now().UnixMilli(), SchemaVersion: SchemaVersion, Parents: current.Heads, Parts: delta})
+	manifest, err := json.Marshal(change{UpdatedAt: updatedAt, SchemaVersion: SchemaVersion, Parents: current.Heads, Parts: delta})
 	if err != nil {
 		return View{}, err
 	}
