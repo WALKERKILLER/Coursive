@@ -297,14 +297,14 @@ class _Pill extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final fg = accent ? cs.onPrimary : cs.onSurfaceVariant;
     return Container(
-      padding: const EdgeInsets.fromLTRB(Space.sm - 2, 2, Space.sm, 2),
+      padding: const EdgeInsets.fromLTRB(Space.xs + Space.xxs, Space.xxs, Space.sm, Space.xxs),
       decoration: BoxDecoration(
         color: accent ? cs.primary : cs.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(Corners.full),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: 12, color: fg),
-        const SizedBox(width: 3),
+        const SizedBox(width: Space.xs),
         Text(text, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg)),
       ]),
     );
