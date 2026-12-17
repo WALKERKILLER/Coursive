@@ -319,7 +319,7 @@ func (s *Server) startDeskPreparation(a *appAction, q studyTaskInput) {
 	ctx, cancel := context.WithTimeout(s.Ctx, time.Hour)
 	a.cancel = cancel
 	s.publishAction(a)
-	go func() {
+	s.spawn(func() {
 		defer cancel()
 		receipt, e := s.runPreparation(ctx, a, q)
 		s.bridge.mu.Lock()
@@ -340,7 +340,7 @@ func (s *Server) startDeskPreparation(a *appAction, q studyTaskInput) {
 		a.Phase = ""
 		a.Challenge = ""
 		s.publishAction(a)
-	}()
+	})
 }
 
 func (s *Server) undoDeskSchedule(ctx context.Context, id string) (any, error) {

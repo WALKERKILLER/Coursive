@@ -32,6 +32,8 @@ class DeepLinks {
   }
 
   /// Called once the signed-in shell is showing.
+  static void pause()=>_ready=false;
+
   static void ready() {
     if (_ready) return;
     _ready = true;

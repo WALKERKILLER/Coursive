@@ -2,6 +2,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 const BASE = process.env.COURSIVE_URL ?? "http://127.0.0.1:0";
+const session = process.env.COURSIVE_LIBRARY_SESSION;
+const sessionHeaders = session ? { "X-Coursive-Library": session } : {};
 const TOKEN = process.env.COURSIVE_TOKEN ?? "";
 // Session scopes, task write grants and index installs take this host's own
 // key, which the processes its tools start do not inherit.
@@ -47,7 +49,7 @@ async function requireSuccess(response, fallback = `HTTP ${response.status}`) {
 async function request(method, path, body, headers) {
 	const res = await fetch(BASE + path, {
 		method,
-		headers: { Authorization: `Bearer ${requestToken()}`, "Content-Type": "application/json", ...headers },
+		headers: { Authorization: `Bearer ${requestToken()}`, "Content-Type": "application/json", ...sessionHeaders, ...headers },
 		body,
 		signal: AbortSignal.timeout(60_000),
 	});
@@ -254,3 +256,10 @@ export async function documentParseProgress(canvas, task) {
 export const listSpaces = () => get("/api/spaces");
 export const changeSpace = (id, action, options = {}) =>
  api("POST", `/api/spaces/${encodeURIComponent(id)}`, {action, canvasId: options.canvasId, path: options.path, confirm: options.confirm === true});
+
+// Owner control API. This client is intentionally outside the model tool list.
+export const upgradeStatus = () => get("/api/upgrade/status");
+export const preflightLibrary = (source) => api("POST", "/api/upgrade/preflight", {source});
+export const importLibrary = (source) => api("POST", "/api/upgrade/start", {source});
+export const quiesced = (operationId, ready = true) => api("POST", "/api/upgrade/" + encodeURIComponent(operationId) + "/quiesced", {ready});
+export const cleanupLibraryBackup = ({libraryId, epoch}, confirm) => api("POST", "/api/upgrade/cleanup", {libraryId, epoch, confirm});

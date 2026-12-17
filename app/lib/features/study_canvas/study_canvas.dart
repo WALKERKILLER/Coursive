@@ -527,6 +527,9 @@ class StudyCanvasState extends State<StudyCanvas>
   @override
   void initState() {
     super.initState();
+    _detachLibrary=widget.api.leases.register(flush:()async{
+     if(!_disposed&&!await _flushCanvas()){throw StateError(l10n.upgradeSaveFailed);}
+    },release:_papers.releaseForLibrarySwitch);
     _pinching.addListener(_releaseOverviewReaders);
     WidgetsBinding.instance.addObserver(this);
     widget._player?.position.addListener(_lessonPosition);
@@ -886,8 +889,10 @@ class StudyCanvasState extends State<StudyCanvas>
     }
   }
 
+  late final void Function() _detachLibrary;
   @override
   void dispose() {
+    _detachLibrary();
     unawaited(widget.api.flushSync());
     widget._player?.position.removeListener(_lessonPosition);
     _lecturePosition.dispose();

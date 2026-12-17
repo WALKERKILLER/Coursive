@@ -170,7 +170,7 @@ func (s *Server) watchOnce(ctx context.Context) {
 		}
 		w.mu.Unlock()
 		if due {
-			go s.lmsSync(ctx)
+			s.spawn(func() { s.lmsSync(ctx) })
 		}
 	}
 	if len(s.Sources.SignedIn()) == 0 {

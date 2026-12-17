@@ -260,13 +260,13 @@ func (s *Server) syncRun(action string) (any, error) {
 	case st.Running:
 		return st, nil
 	}
-	go func() {
+	s.spawn(func() {
 		ctx, cancel := context.WithTimeout(s.Ctx, 2*time.Hour)
 		defer cancel()
 		if _, err := run(ctx); err != nil && !errors.Is(err, datasync.ErrBusy) {
 			slog.Warn("sync", "err", err)
 		}
-	}()
+	})
 	st.Running = true
 	return st, nil
 }
@@ -276,11 +276,11 @@ func (s *Server) flushSync(st datasync.Status) (any, error) {
 	if err := s.Data.MarkPending(); err != nil {
 		return nil, dataErr(err)
 	}
-	go func() {
+	s.spawn(func() {
 		ctx, cancel := context.WithTimeout(s.Ctx, 2*time.Hour)
 		defer cancel()
 		_, _ = s.Data.Flush(ctx)
-	}()
+	})
 	return st, nil
 }
 

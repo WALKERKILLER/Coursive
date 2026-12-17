@@ -90,7 +90,14 @@ func (s *Service) resetAutomaticSyncLocked() {
 }
 
 func (s *Service) scheduleSyncLocked(ctx context.Context, pending *pendingSync, delay time.Duration) {
-	pending.timer = time.AfterFunc(delay, func() { s.runAutomaticSync(ctx, pending) })
+	pending.timer = time.AfterFunc(delay, func() {
+		job := func() { s.runAutomaticSync(ctx, pending) }
+		if s.Launch != nil {
+			s.Launch(job)
+		} else {
+			job()
+		}
+	})
 }
 
 func (s *Service) automaticSyncDueLocked(pending *pendingSync) bool {
@@ -176,3 +183,5 @@ func (s *Service) MarkPending() error {
 func (s *Service) Flush(ctx context.Context) (Result, error) {
 	return s.sync(ctx, func() bool { return s.cfg.FullLibrary && s.cfg.Auto && s.cfg.PendingSave })
 }
+
+func (s *Service) StopTimers() { s.mu.Lock(); defer s.mu.Unlock(); s.cancelPendingSyncLocked() }

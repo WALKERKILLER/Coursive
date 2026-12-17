@@ -18,6 +18,7 @@ import '../../widgets/pickers.dart';
 import '../../widgets/states.dart';
 import 'settings_common.dart';
 import 'library_sync_page.dart';
+import 'library_upgrade.dart';
 import '../../l10n/l10n.dart';
 
 // The 数据与同步 pane: sync between devices, backups, and what takes space.
@@ -309,6 +310,7 @@ class _DataSettingsState extends State<DataSettings> {
           icon: Icons.devices_rounded,
           padding: const EdgeInsets.symmetric(vertical: Space.sm),
           children: [
+            if(widget.api==null)const LibraryUpgradeActions(),
             ListTile(
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: Space.xl,

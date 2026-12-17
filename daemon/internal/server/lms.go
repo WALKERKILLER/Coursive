@@ -25,7 +25,7 @@ func (s *Server) lmsRoutes(h func(string, func(http.ResponseWriter, *http.Reques
 		if len(s.lmsSources()) == 0 {
 			return nil, lmsErr(lms.ErrNoSource)
 		}
-		go s.lmsSync(s.Ctx)
+		s.spawn(func() { s.lmsSync(s.Ctx) })
 		return ok(), nil
 	})
 	h("GET /api/lms/course", func(_ http.ResponseWriter, r *http.Request) (any, error) {

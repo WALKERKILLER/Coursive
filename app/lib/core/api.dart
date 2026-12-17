@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
 
 import '../l10n/l10n.dart';
+import 'library_session.dart';
 
 class ApiError implements Exception {
   ApiError(this.status, this.message, {this.captcha = false});
@@ -49,11 +50,22 @@ typedef ApiCall = Future<dynamic> Function(
 
 /// HTTP client for daemon (and the agent host behind /agent).
 class Api {
-  Api(this.baseUrl, this.token, {this.providerSettingsKey});
+  Api(this.baseUrl, this.token, {this.providerSettingsKey,this.session=const LibrarySession('',0)});
+ final LibrarySession session;
+ final leases=LibraryLeaseRegistry();
+ void close()=>_client.close();
+ Future<void> quiesce()=>leases.quiesce(()async{
+ while(_readingWrites.isNotEmpty){await Future.wait(_readingWrites.values.toList());}
+ });
+ Future<Map> upgradeStatus() async=>await get('/api/upgrade/status') as Map;
+ Future<Map> preflightLibrary(String source) async=>await post('/api/upgrade/preflight',{'source':source},const Duration(hours:2)) as Map;
+ Future<Map> importLibrary(String source) async=>await post('/api/upgrade/start',{'source':source}) as Map;
+ Future<void> acknowledgeSwitch(String id, {bool ready=true}) async{await post('/api/upgrade/${Uri.encodeComponent(id)}/quiesced',{'ready':ready});}
+ Future<void> cleanupLibraryBackup()async{await post('/api/upgrade/cleanup',{'confirm':true,'libraryId':session.libraryId,'epoch':session.epoch},const Duration(hours:2));}
   final String? providerSettingsKey;
   final String baseUrl;
   final String token;
-  final _client = http.Client();
+  late final _client=LibraryClient(session,leases);
 
   Map<String, String> get _headers => {
     'Authorization': 'Bearer $token',
@@ -174,6 +186,20 @@ class Api {
       Isolate.run(() => JsonUtf8Encoder().convert(document));
 
   Future<dynamic> _send(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String>? query,
+    Duration? timeout,
+    bool providerSettings = false,
+    Future<void>? abort,
+  }) {
+ Future<dynamic> send()=>_request(method,path,body:body,query:query,timeout:timeout,providerSettings:providerSettings,abort:abort);
+ if(method=='GET'||path.startsWith('/api/upgrade/'))return send();
+ return leases.write(send);
+ }
+
+  Future<dynamic> _request(
     String method,
     String path, {
     Object? body,
@@ -495,9 +521,9 @@ class Api {
   ) async {
     final path = '${canvasPath(board)}/reading/$material';
     final pending = _readingWrites[path] ?? Future<void>.value();
-    final write = pending.then<void>((_) async {
+    final write = leases.write(()=>pending.then<void>((_) async {
       await put(path, mark);
-    });
+    }));
     final settled = write.catchError((Object _) {});
     _readingWrites[path] = settled;
     try {
@@ -669,7 +695,9 @@ class Api {
         client = http.Client();
         try {
           final req = http.Request(method, uri(path))..headers.addAll(_headers);
-          req.headers['Accept'] = 'text/event-stream';
+          if (method!='GET'){leases.checkWrite();}
+ if(session.epoch!=0)req.headers['X-Coursive-Library']=session.key;
+ req.headers['Accept'] = 'text/event-stream';
           if (body != null) req.body = jsonEncode(body);
           final res = await client!.send(req);
           if (res.statusCode >= 400) {

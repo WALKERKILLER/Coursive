@@ -98,6 +98,90 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @upgradeImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入旧版资料库'**
+  String get upgradeImport;
+
+  /// No description provided for @upgradeClean.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理旧版升级备份'**
+  String get upgradeClean;
+
+  /// No description provided for @upgradeInspect.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在检查旧版资料库'**
+  String get upgradeInspect;
+
+  /// No description provided for @upgradeFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在迁移文件'**
+  String get upgradeFiles;
+
+  /// No description provided for @upgradeBoards.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在迁移画布与历史记录'**
+  String get upgradeBoards;
+
+  /// No description provided for @upgradeVerify.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在核对文件和引用'**
+  String get upgradeVerify;
+
+  /// No description provided for @upgradeQuiesce.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在保存修改并关闭媒体'**
+  String get upgradeQuiesce;
+
+  /// No description provided for @upgradeOpening.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在切换资料库'**
+  String get upgradeOpening;
+
+  /// No description provided for @upgradeFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'未完成升级，原资料库已保留'**
+  String get upgradeFailed;
+
+  /// No description provided for @upgradeConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'将打开导入的资料库。当前资料库会保留在原目录旁，旧版文件不会被修改。'**
+  String get upgradeConfirm;
+
+  /// No description provided for @upgradeDeletePrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'将永久删除升级时保留的旧版资料库。此操作无法撤销。'**
+  String get upgradeDeletePrompt;
+
+  /// No description provided for @upgradeItemCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {count} 个文件'**
+  String upgradeItemCount(Object count);
+
+  /// No description provided for @upgradeRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试升级'**
+  String get upgradeRetry;
+
+  /// No description provided for @upgradeSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改尚未保存，已取消切换。'**
+  String get upgradeSaveFailed;
+
   /// No description provided for @shelfUnfiled.
   ///
   /// In zh, this message translates to:

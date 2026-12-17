@@ -8,6 +8,7 @@ import '../../core/app_state.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/prefs.dart';
 import '../settings/models_page.dart';
+import '../settings/library_upgrade.dart';
 import '../materials/import_materials.dart';
 import '../library/notebooks.dart';
 import '../../theme/tokens.dart';
@@ -174,6 +175,7 @@ class _FirstCoursePanelState extends State<FirstCoursePanel>
                       onPressed: _market,
                       child: Text(l10n.homeFirstCourseConnect),
                     ),
+                    const LibraryUpgradeActions(onboarding:true),
                     TextButton(
                       onPressed: _finish,
                       child: Text(l10n.onboardExplore),

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 
 	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
@@ -18,7 +19,8 @@ import (
 // The generation controller owns exclusive access to these transitions.
 // Persist only a digest, never a path read back as a rename destination.
 type switchRecord struct {
-	Digest string `json:"ledgerSha256"`
+	Digest   string `json:"ledgerSha256"`
+	Previous uint64 `json:"previous,omitempty"`
 }
 type slot struct {
 	parent                          *os.Root
@@ -70,8 +72,28 @@ func (s slot) clear() error {
 // Activate revalidates after quiescence and after all database handles close.
 // Once the old root moves, cancellation cannot interrupt the second rename.
 func Activate(ctx context.Context, source, active string, p Progress) (Ledger, error) {
+	return activate(ctx, source, active, 0, p)
+}
+
+// Replace preserves earlier backups, including any original pre-upgrade root.
+func Replace(ctx context.Context, source, active string, p Progress) (Ledger, uint64, error) {
+	for i := uint64(1); i > 0; i++ {
+		if _, err := os.Lstat(previous(active, i)); errors.Is(err, fs.ErrNotExist) {
+			l, err := activate(ctx, source, active, i, p)
+			return l, i, err
+		} else if err != nil {
+			return Ledger{}, 0, err
+		}
+	}
+	return Ledger{}, 0, fs.ErrInvalid
+}
+func previous(name string, i uint64) string { return name + ".previous-" + strconv.FormatUint(i, 10) }
+func activate(ctx context.Context, source, active string, prior uint64, p Progress) (Ledger, error) {
 	var l Ledger
 	s, err := openSlot(active)
+	if prior != 0 {
+		s.backup = previous(s.active, prior)
+	}
 	if err != nil {
 		return l, err
 	}
@@ -104,7 +126,7 @@ func Activate(ctx context.Context, source, active string, p Progress) (Ledger, e
 	if err = ctx.Err(); err != nil {
 		return l, err
 	}
-	if err = spaces.Write(s.parent, s.receipt, switchRecord{hash}); err != nil {
+	if err = spaces.Write(s.parent, s.receipt, switchRecord{Digest: hash, Previous: prior}); err != nil {
 		return l, err
 	}
 	progress(p, "prepared", 0, 2)
@@ -137,6 +159,9 @@ func (s slot) recover() error {
 			return nil
 		}
 		return err
+	}
+	if record.Previous != 0 {
+		s.backup = previous(s.active, record.Previous)
 	}
 	if len(record.Digest) != 64 {
 		return spaces.ErrGraph
@@ -204,4 +229,53 @@ func (s slot) verifyPublished(record switchRecord) error {
 		return errors.New("changed shadow after switch")
 	}
 	return nil
+}
+
+// Restore moves a failed candidate aside without destroying either library.
+// A receipt also covers a crash between these two renames.
+func Restore(active string, prior uint64) error {
+	s, e := openSlot(active)
+	if e != nil {
+		return e
+	}
+	defer s.parent.Close()
+	if prior != 0 {
+		s.backup = previous(s.active, prior)
+	}
+	ok, e := s.present(s.backup)
+	if e != nil || !ok {
+		return errors.Join(e, fs.ErrNotExist)
+	}
+	hash, _, e := vault.Digest(context.Background(), s.parent, s.active+"/"+ledgerName)
+	if e != nil {
+		return e
+	}
+	if e = spaces.Write(s.parent, s.receipt, switchRecord{Digest: hash, Previous: prior}); e != nil {
+		return e
+	}
+	if e = s.move(s.active, s.shadow); e != nil {
+		return e
+	}
+	return s.recover()
+}
+
+// RetainShadow gives abandoned staging directories stable names for inspection.
+func RetainShadow(active string) error {
+	s, e := openSlot(active)
+	if e != nil {
+		return e
+	}
+	defer s.parent.Close()
+	ok, e := s.present(s.shadow)
+	if e != nil || !ok {
+		return e
+	}
+	for i := 1; ; i++ {
+		name := s.shadow + ".retained-" + strconv.Itoa(i)
+		if _, err := s.parent.Lstat(name); errors.Is(err, fs.ErrNotExist) {
+			return s.move(s.shadow, name)
+		} else if err != nil {
+			return err
+		}
+	}
 }

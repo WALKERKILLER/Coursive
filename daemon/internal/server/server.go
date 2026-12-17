@@ -46,6 +46,7 @@ import (
 var Version = "0.1.0"
 
 type Server struct {
+	Launch func(func())
 	Speech pluginfabric.Speech
 	// Returns currently enabled and granted local OCR bindings.
 	DocumentParsers func(context.Context) []pluginfabric.LocalDocumentParser
@@ -581,6 +582,9 @@ func decode(r *http.Request, v any) error {
 func ok() map[string]bool { return map[string]bool{"ok": true} }
 
 func (s *Server) health(http.ResponseWriter, *http.Request) (any, error) {
+	return s.HealthSnapshot(), nil
+}
+func (s *Server) HealthSnapshot() map[string]any {
 	tools, backend := mediaTools(), pdfBackend()
 	if s.Lib.PDF != nil {
 		tools["study_pdf"] = true
@@ -590,7 +594,7 @@ func (s *Server) health(http.ResponseWriter, *http.Request) (any, error) {
 		tools["native_media"] = true
 	}
 	return map[string]any{"version": Version, "ffmpeg": s.Lib.Media != nil || asr.HasFFmpeg(), "agent": s.Agent.Status(),
-		"sources": s.sourceState(), "library": s.Lib.Root, "media_tools": tools, "pdf_backend": backend}, nil
+		"sources": s.sourceState(), "library": s.Lib.Root, "media_tools": tools, "pdf_backend": backend}
 }
 
 // ---- courses ----
@@ -614,8 +618,12 @@ func (s *Server) courses(_ http.ResponseWriter, r *http.Request) (any, error) {
 		cs, err = s.St.Courses(ctx)
 		return s.markRefreshable(cs), err
 	}
-	if time.Since(s.lastCourse) > 10*time.Minute {
-		go s.syncCourses(context.Background())
+	if s.syncMu.TryLock() {
+		stale := time.Since(s.lastCourse) > 10*time.Minute
+		s.syncMu.Unlock()
+		if stale {
+			s.spawn(func() { s.syncCourses(s.Ctx) })
+		}
 	}
 	return s.markRefreshable(cs), nil
 }
@@ -1207,7 +1215,7 @@ func (s *Server) exportObsidianSoon() {
 	if s.obsidianTimer != nil {
 		s.obsidianTimer.Stop()
 	}
-	s.obsidianTimer = time.AfterFunc(3*time.Second, s.runObsidianExport)
+	s.obsidianTimer = time.AfterFunc(3*time.Second, func() { s.spawn(s.runObsidianExport) })
 }
 
 func (s *Server) runObsidianExport() {
@@ -1220,7 +1228,7 @@ func (s *Server) runObsidianExport() {
 	s.obsidianRunning = true
 	s.obsidianMu.Unlock()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(s.lifetime(), 5*time.Minute)
 	if vault, folder, auto := s.obsidianTarget(ctx); auto && vault != "" {
 		res, err := s.Lib.ExportObsidian(ctx, vault, folder, s.knowledgeScope(ctx))
 		event := map[string]any{"result": res}
@@ -1245,6 +1253,9 @@ func (s *Server) runObsidianExport() {
 // ---- events & files ----
 
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {
+	StreamEvents(w, r, s.Bus, func() map[string]any { return map[string]any{"sources": s.sourceState(), "agent": s.Agent.Status()} })
+}
+func StreamEvents(w http.ResponseWriter, r *http.Request, bus *events.Bus, snapshot func() map[string]any) {
 	fl, okf := w.(http.Flusher)
 	if !okf {
 		http.Error(w, "streaming unsupported", 500)
@@ -1253,9 +1264,9 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("X-Accel-Buffering", "no")
-	ch, unsub := s.Bus.Subscribe()
+	ch, unsub := bus.Subscribe()
 	defer unsub()
-	hello, _ := json.Marshal(map[string]any{"type": "hello", "data": map[string]any{"sources": s.sourceState(), "agent": s.Agent.Status()}})
+	hello, _ := json.Marshal(map[string]any{"type": "hello", "data": snapshot()})
 	fmt.Fprintf(w, "data: %s\n\n", hello)
 	fl.Flush()
 	ping := time.NewTicker(20 * time.Second)

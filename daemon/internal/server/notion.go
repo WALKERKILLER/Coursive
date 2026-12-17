@@ -101,7 +101,7 @@ func (s *Server) notionSync(_ http.ResponseWriter, r *http.Request) (any, error)
 	case st.Parent == nil:
 		return nil, notionErr(notion.ErrNoParent)
 	}
-	go s.runNotionSync(in.Full)
+	s.spawn(func() { s.runNotionSync(in.Full) })
 	st.Running = true
 	return st, nil
 }
@@ -134,5 +134,5 @@ func (s *Server) refreshKnowledgeExports() {
 	if s.notionTimer != nil {
 		s.notionTimer.Stop()
 	}
-	s.notionTimer = time.AfterFunc(notionDelay, func() { s.runNotionSync(false) })
+	s.notionTimer = time.AfterFunc(notionDelay, func() { s.spawn(func() { s.runNotionSync(false) }) })
 }

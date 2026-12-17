@@ -65,7 +65,21 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     this.opensInCanvas = false,
     this.createDecoder = _createRecordingPlayer,
     this.attachVideo = VideoController.new,
-  });
+  }) {
+   _detachLibrary=api.leases.register(release:releaseForLibrarySwitch);
+  }
+  late final void Function() _detachLibrary;
+  Future<void>? _releasing;
+  bool _switching=false;
+  Future<void> releaseForLibrarySwitch()=>_releasing??=_drainLibrary();
+  Future<void> _drainLibrary()async{
+   _switching=true;
+   _focus.cancel(_ticket);
+   _saver?.cancel();
+   _watch?.stop();
+   await save();
+   await _focus.stop(this,_releaseDecoder);
+  }
 
   void _bindMedia(Player player) {
     if (_subs.isNotEmpty || _disposed) return;
@@ -480,7 +494,8 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
 
   Future<void> _openSource(Source next) async {
     final start = position.value, speed = rate, level = volume;
-    final player = _nativePlayer ??= createDecoder();
+    if(_switching||_disposed)return;
+ final player = _nativePlayer ??= createDecoder();
     _bindMedia(player);
     video ??= attachVideo(player);
     _codecCheck?.cancel();
@@ -526,7 +541,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       if (_disposed || index == pipIdx) return;
       await _closePip();
       if (_openedSource != source) await _openSource(source!);
-      if (_disposed || !_focus.current(ticket)) return;
+      if (_disposed || _switching || !_focus.current(ticket)) return;
       final companion = createDecoder();
       try {
         await companion.setVolume(0);
@@ -625,7 +640,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       _start(ticket ?? _focus.request(), at: ms, autoplay: false);
 
   Future<void> _start(int ticket, {int? at, bool reopen = false, bool autoplay = true}) async {
-    if (_disposed || !_focus.current(ticket) || source == null) return;
+    if (_disposed || _switching || !_focus.current(ticket) || source == null) return;
     _ticket = _starting = ticket;
     try {
       await _focus.start(ticket, this, release: _releaseDecoder, play: () async {
@@ -811,10 +826,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   Future<void> close() async {
     if (_disposed) return;
     _disposed = true;
-    _focus.cancel(_ticket);
-    _watch?.stop();
-    await save();
-    await _focus.stop(this, _releaseDecoder);
+    try{await releaseForLibrarySwitch();}finally{_detachLibrary();}
     panelTab.dispose();
     seekEvents.dispose();
     position.dispose();

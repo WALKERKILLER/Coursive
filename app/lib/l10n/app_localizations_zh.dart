@@ -10,6 +10,50 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get upgradeImport => '导入旧版资料库';
+
+  @override
+  String get upgradeClean => '清理旧版升级备份';
+
+  @override
+  String get upgradeInspect => '正在检查旧版资料库';
+
+  @override
+  String get upgradeFiles => '正在迁移文件';
+
+  @override
+  String get upgradeBoards => '正在迁移画布与历史记录';
+
+  @override
+  String get upgradeVerify => '正在核对文件和引用';
+
+  @override
+  String get upgradeQuiesce => '正在保存修改并关闭媒体';
+
+  @override
+  String get upgradeOpening => '正在切换资料库';
+
+  @override
+  String get upgradeFailed => '未完成升级，原资料库已保留';
+
+  @override
+  String get upgradeConfirm => '将打开导入的资料库。当前资料库会保留在原目录旁，旧版文件不会被修改。';
+
+  @override
+  String get upgradeDeletePrompt => '将永久删除升级时保留的旧版资料库。此操作无法撤销。';
+
+  @override
+  String upgradeItemCount(Object count) {
+    return '共 $count 个文件';
+  }
+
+  @override
+  String get upgradeRetry => '重试升级';
+
+  @override
+  String get upgradeSaveFailed => '修改尚未保存，已取消切换。';
+
+  @override
   String get shelfUnfiled => '未归类资料';
 
   @override

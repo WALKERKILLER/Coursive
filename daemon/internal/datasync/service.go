@@ -41,6 +41,7 @@ var (
 type FolderAccess func(bookmark string) (path string, release func(), err error)
 
 type Service struct {
+	Launch              func(func())
 	attachmentMu        sync.Mutex
 	nextAttachmentSweep time.Time
 	AcquireFolder       FolderAccess

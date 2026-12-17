@@ -229,10 +229,10 @@ func (s *Server) signedIn(a sources.Auth, err error) (any, error) {
 		return nil, err
 	}
 	if a.State == sources.SignedIn {
-		go func() {
+		s.spawn(func() {
 			s.syncCourses(s.Ctx)
 			s.lmsSync(s.Ctx)
-		}()
+		})
 	}
 	return a, nil
 }

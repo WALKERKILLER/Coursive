@@ -10,6 +10,54 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get upgradeImport => 'Import a previous library';
+
+  @override
+  String get upgradeClean => 'Delete the pre-upgrade backup';
+
+  @override
+  String get upgradeInspect => 'Inspecting the previous library';
+
+  @override
+  String get upgradeFiles => 'Migrating files';
+
+  @override
+  String get upgradeBoards => 'Migrating canvases and history';
+
+  @override
+  String get upgradeVerify => 'Verifying files and references';
+
+  @override
+  String get upgradeQuiesce => 'Saving changes and closing media';
+
+  @override
+  String get upgradeOpening => 'Switching libraries';
+
+  @override
+  String get upgradeFailed =>
+      'The upgrade did not finish. The original library was retained.';
+
+  @override
+  String get upgradeConfirm =>
+      'The imported library will open. Your current library will be retained alongside it. The original files will remain unchanged.';
+
+  @override
+  String get upgradeDeletePrompt =>
+      'Permanently delete the original library retained during the upgrade? This cannot be undone.';
+
+  @override
+  String upgradeItemCount(Object count) {
+    return '$count files';
+  }
+
+  @override
+  String get upgradeRetry => 'Retry upgrade';
+
+  @override
+  String get upgradeSaveFailed =>
+      'Changes were not saved. The switch was cancelled.';
+
+  @override
   String get shelfUnfiled => 'Unfiled materials';
 
   @override
