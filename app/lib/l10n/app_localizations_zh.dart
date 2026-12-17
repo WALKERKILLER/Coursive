@@ -41,9 +41,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shelfMoveConflict => '课程中已有同名文件，请先重命名再移动。';
 
   @override
-  String get shelfAutomation => '管理自动化任务';
-
-  @override
   String get shelfStart => '从一份资料或一门课程开始';
 
   @override
@@ -514,10 +511,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get spaceOCR => '正在解析文档';
 
   @override
-  String get spaceJobs => '任务中心';
+  String get spaceJobs => '下载';
 
   @override
-  String get spaceAutomation => '空间自动化';
+  String get spaceAutomation => '定时任务';
 
   @override
   String get spaceLimit => '单个视频不超过 4 GiB';
@@ -4807,7 +4804,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAccount => '账户与来源';
 
   @override
-  String get settingsAccountHint => '个人资料、来源插件';
+  String get settingsAccountHint => '个人资料与课程来源';
 
   @override
   String get settingsProfileKeyword => '昵称和头像';
@@ -5072,11 +5069,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String aboutNewVersion(Object version, Object when) {
     return '有新版本 $version（$when发布）';
-  }
-
-  @override
-  String aboutDownload(Object version) {
-    return '下载 $version';
   }
 
   @override
@@ -6686,20 +6678,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String outlineChapterLine(Object start, Object end, Object title) {
     return '$start-$end：$title';
   }
-
-  @override
-  String get downloadsSelectJobs => '选择任务';
-
-  @override
-  String downloadsSelectedCount(Object n) {
-    return '已选 $n 项';
-  }
-
-  @override
-  String get downloadsExitSelection => '退出选择';
-
-  @override
-  String get downloadsSelectNone => '全不选';
 
   @override
   String downloadsCancelTitle(Object n) {
@@ -10067,4 +10045,78 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get providerTestNetwork => '请检查服务地址和网络连接，然后重试。';
+
+  @override
+  String get navDownloadsHint => '下载、转写与解析的进度';
+
+  @override
+  String get navTasksHint => '按计划运行的助手任务';
+
+  @override
+  String get navPluginsHint => '发现、安装与管理插件';
+
+  @override
+  String get selectionStart => '选择';
+
+  @override
+  String get selectionExit => '退出选择';
+
+  @override
+  String get selectionNone => '全不选';
+
+  @override
+  String selectionCount(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String selectionDeleteTitle(int count) {
+    return '删除 $count 项？';
+  }
+
+  @override
+  String selectionDone(String action, int count) {
+    return '$action $count 项';
+  }
+
+  @override
+  String selectionPartial(String action, int ok, int failed, String error) {
+    return '$action $ok 项，$failed 项失败：$error';
+  }
+
+  @override
+  String get selectionMarkDone => '标为完成';
+
+  @override
+  String get scheduleMarkedUndone => '已标为未完成';
+
+  @override
+  String get scheduleBulkDeleteBody => '自己添加的日程会被删除，学习平台的作业会从日程隐藏。可以在提示里撤销。';
+
+  @override
+  String get tasksBulkDeleteBody => '任务和它们的计划会被删除，已有的运行记录保留。';
+
+  @override
+  String downloadsPickedFiles(int count, String size) {
+    return '$count 节课的文件（$size）';
+  }
+
+  @override
+  String get pluginsUninstalled => '已卸载';
+
+  @override
+  String get asrBalancedHint => '每段交给当前最空闲、近期用量最少的渠道。';
+
+  @override
+  String asrPreferHint(String name) {
+    return '有空位时先交给$name，忙碌或冷却时由其他渠道接手。';
+  }
+
+  @override
+  String get settingsOnThisPage => '本页内容';
+
+  @override
+  String aboutDownload(Object version) {
+    return '下载 $version';
+  }
 }

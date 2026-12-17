@@ -152,12 +152,6 @@ abstract class AppLocalizations {
   /// **'课程中已有同名文件，请先重命名再移动。'**
   String get shelfMoveConflict;
 
-  /// No description provided for @shelfAutomation.
-  ///
-  /// In zh, this message translates to:
-  /// **'管理自动化任务'**
-  String get shelfAutomation;
-
   /// No description provided for @shelfStart.
   ///
   /// In zh, this message translates to:
@@ -1097,13 +1091,13 @@ abstract class AppLocalizations {
   /// No description provided for @spaceJobs.
   ///
   /// In zh, this message translates to:
-  /// **'任务中心'**
+  /// **'下载'**
   String get spaceJobs;
 
   /// No description provided for @spaceAutomation.
   ///
   /// In zh, this message translates to:
-  /// **'空间自动化'**
+  /// **'定时任务'**
   String get spaceAutomation;
 
   /// No description provided for @spaceLimit.
@@ -8609,7 +8603,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAccountHint.
   ///
   /// In zh, this message translates to:
-  /// **'个人资料、来源插件'**
+  /// **'个人资料与课程来源'**
   String get settingsAccountHint;
 
   /// No description provided for @settingsProfileKeyword.
@@ -9121,12 +9115,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'有新版本 {version}（{when}发布）'**
   String aboutNewVersion(Object version, Object when);
-
-  /// No description provided for @aboutDownload.
-  ///
-  /// In zh, this message translates to:
-  /// **'下载 {version}'**
-  String aboutDownload(Object version);
 
   /// No description provided for @aboutReleaseNotes.
   ///
@@ -11803,30 +11791,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{start}-{end}：{title}'**
   String outlineChapterLine(Object start, Object end, Object title);
-
-  /// No description provided for @downloadsSelectJobs.
-  ///
-  /// In zh, this message translates to:
-  /// **'选择任务'**
-  String get downloadsSelectJobs;
-
-  /// No description provided for @downloadsSelectedCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'已选 {n} 项'**
-  String downloadsSelectedCount(Object n);
-
-  /// No description provided for @downloadsExitSelection.
-  ///
-  /// In zh, this message translates to:
-  /// **'退出选择'**
-  String get downloadsExitSelection;
-
-  /// No description provided for @downloadsSelectNone.
-  ///
-  /// In zh, this message translates to:
-  /// **'全不选'**
-  String get downloadsSelectNone;
 
   /// No description provided for @downloadsCancelTitle.
   ///
@@ -17928,6 +17892,126 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'请检查服务地址和网络连接，然后重试。'**
   String get providerTestNetwork;
+
+  /// No description provided for @navDownloadsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载、转写与解析的进度'**
+  String get navDownloadsHint;
+
+  /// No description provided for @navTasksHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'按计划运行的助手任务'**
+  String get navTasksHint;
+
+  /// No description provided for @navPluginsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现、安装与管理插件'**
+  String get navPluginsHint;
+
+  /// No description provided for @selectionStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择'**
+  String get selectionStart;
+
+  /// No description provided for @selectionExit.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出选择'**
+  String get selectionExit;
+
+  /// No description provided for @selectionNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'全不选'**
+  String get selectionNone;
+
+  /// No description provided for @selectionCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {count} 项'**
+  String selectionCount(int count);
+
+  /// No description provided for @selectionDeleteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除 {count} 项？'**
+  String selectionDeleteTitle(int count);
+
+  /// No description provided for @selectionDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'{action} {count} 项'**
+  String selectionDone(String action, int count);
+
+  /// No description provided for @selectionPartial.
+  ///
+  /// In zh, this message translates to:
+  /// **'{action} {ok} 项，{failed} 项失败：{error}'**
+  String selectionPartial(String action, int ok, int failed, String error);
+
+  /// No description provided for @selectionMarkDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'标为完成'**
+  String get selectionMarkDone;
+
+  /// No description provided for @scheduleMarkedUndone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已标为未完成'**
+  String get scheduleMarkedUndone;
+
+  /// No description provided for @scheduleBulkDeleteBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'自己添加的日程会被删除，学习平台的作业会从日程隐藏。可以在提示里撤销。'**
+  String get scheduleBulkDeleteBody;
+
+  /// No description provided for @tasksBulkDeleteBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务和它们的计划会被删除，已有的运行记录保留。'**
+  String get tasksBulkDeleteBody;
+
+  /// No description provided for @downloadsPickedFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 节课的文件（{size}）'**
+  String downloadsPickedFiles(int count, String size);
+
+  /// No description provided for @pluginsUninstalled.
+  ///
+  /// In zh, this message translates to:
+  /// **'已卸载'**
+  String get pluginsUninstalled;
+
+  /// No description provided for @asrBalancedHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'每段交给当前最空闲、近期用量最少的渠道。'**
+  String get asrBalancedHint;
+
+  /// No description provided for @asrPreferHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'有空位时先交给{name}，忙碌或冷却时由其他渠道接手。'**
+  String asrPreferHint(String name);
+
+  /// Heading of the outline of groups beside a wide settings pane
+  ///
+  /// In zh, this message translates to:
+  /// **'本页内容'**
+  String get settingsOnThisPage;
+
+  /// No description provided for @aboutDownload.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载 {version}'**
+  String aboutDownload(Object version);
 }
 
 class _AppLocalizationsDelegate

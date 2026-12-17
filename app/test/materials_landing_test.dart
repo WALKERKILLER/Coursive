@@ -207,7 +207,7 @@ void main() {
     expect(size.height, greaterThanOrEqualTo(48), reason: f.toString());
   }
 
-  final more = find.byKey(const ValueKey('materials-more'));
+  final more = find.byKey(const ValueKey('materials-index'));
   final add = find.widgetWithText(FilledButton, l10n.spaceImport);
   final create = find.widgetWithText(OutlinedButton, l10n.localCourseCreate);
 
@@ -226,18 +226,12 @@ void main() {
         t.getRect(find.byType(SearchBar)).right,
         lessThanOrEqualTo(800 - 104),
       );
+      expect(find.byTooltip(l10n.spaceStorageIndex), findsOneWidget);
       await t.tap(more);
-      await t.pumpAndSettle();
-      await t.tap(find.text(l10n.spaceStorageIndex));
       await t.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
-      await t.tap(more);
-      await t.pumpAndSettle();
-      await t.tap(find.text(l10n.shelfAutomation));
-      await t.pumpAndSettle();
-      expect(app.api.tab, Tabs.tasks);
       for (final personal in [true, false, true]) {
         await t.tap(add);
         await t.pumpAndSettle();

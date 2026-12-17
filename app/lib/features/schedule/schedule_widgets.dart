@@ -8,6 +8,7 @@ import '../../core/models.dart';
 import '../../core/shell_navigation.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/horizontal_scroller.dart';
+import '../../widgets/selection.dart';
 import '../../widgets/states.dart';
 import '../../core/reference_navigation.dart';
 import '../plugins/plugin_views.dart';
@@ -246,6 +247,10 @@ class ScheduleTile extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final st = KindStyle.of(context, item.kind);
     final store = context.read<ScheduleStore>();
+    // Picking on the schedule page: a tap picks, the menus step aside.
+    final pick = SelectionScope.maybeOf(context);
+    final picking = pick?.active == true;
+    final picked = picking && pick!.contains(item.id);
     final meta = [
       if (showDate) fmtDue(item) else if (item.dueTime.isNotEmpty) item.dueTime,
       if (item.courseTitle.isNotEmpty) item.courseTitle,
@@ -254,13 +259,18 @@ class ScheduleTile extends StatelessWidget {
       duration: Motion.durationOf(context, Motion.medium2),
       opacity: item.done ? 0.6 : 1,
       child: Material(
-        color: cs.surfaceContainerLow,
+        color: picked ? cs.secondaryContainer : cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(Corners.lg),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => item.isLms
-              ? openPlainLink(context, item.url)
-              : showScheduleEditor(context, item: item),
+          onTap: picking
+              ? () => pick!.toggle(item.id)
+              : () => item.isLms
+                    ? openPlainLink(context, item.url)
+                    : showScheduleEditor(context, item: item),
+          onLongPress: pick == null || picking
+              ? null
+              : () => pick.start(item.id),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
               Space.xs,
@@ -271,14 +281,25 @@ class ScheduleTile extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                DoneCheck(
-                  done: item.done,
-                  color: st.accent,
-                  onChanged: (v) =>
-                      store.patch(item, {'done': v}).catchError((Object e) {
-                        if (context.mounted) showSnack(context, errorText(e));
-                      }),
-                ),
+                if (picking)
+                  Semantics(
+                    selected: picked,
+                    child: SizedBox.square(
+                      dimension: 40,
+                      child: Center(
+                        child: SelectionMark(selected: picked, size: 28),
+                      ),
+                    ),
+                  )
+                else
+                  DoneCheck(
+                    done: item.done,
+                    color: st.accent,
+                    onChanged: (v) =>
+                        store.patch(item, {'done': v}).catchError((Object e) {
+                          if (context.mounted) showSnack(context, errorText(e));
+                        }),
+                  ),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(top: Space.sm),
@@ -327,119 +348,123 @@ class ScheduleTile extends StatelessWidget {
                     ),
                   ),
                 ),
-                PluginMenuButton(
-                  surface: 'schedule.item',
-                  context_: {
-                    'schedule_id': item.id,
-                    if (item.courseId.isNotEmpty) 'course_id': item.courseId,
-                    if (item.lectureId.isNotEmpty) 'lecture_id': item.lectureId,
-                  },
-                ),
-                PopupMenuButton<String>(
-                  tooltip: l10n.commonMore,
-                  icon: Icon(
-                    Icons.more_vert_rounded,
-                    color: cs.onSurfaceVariant,
+                if (!picking) ...[
+                  PluginMenuButton(
+                    surface: 'schedule.item',
+                    context_: {
+                      'schedule_id': item.id,
+                      if (item.courseId.isNotEmpty) 'course_id': item.courseId,
+                      if (item.lectureId.isNotEmpty)
+                        'lecture_id': item.lectureId,
+                    },
                   ),
-                  onSelected: (v) async {
-                    if (v == 'note') {
-                      String value = item.j['local_note'] ?? '';
-                      final result = await showDialog<String>(
-                        context: context,
-                        builder: (c) => AlertDialog(
-                          title: Text(l10n.scheduleNote),
-                          content: TextFormField(
-                            initialValue: value,
-                            maxLines: 4,
-                            maxLength: 1800,
-                            onChanged: (v) => value = v,
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(c),
-                              child: Text(l10n.commonCancel),
+                  PopupMenuButton<String>(
+                    tooltip: l10n.commonMore,
+                    icon: Icon(
+                      Icons.more_vert_rounded,
+                      color: cs.onSurfaceVariant,
+                    ),
+                    onSelected: (v) async {
+                      if (v == 'note') {
+                        String value = item.j['local_note'] ?? '';
+                        final result = await showDialog<String>(
+                          context: context,
+                          builder: (c) => AlertDialog(
+                            title: Text(l10n.scheduleNote),
+                            content: TextFormField(
+                              initialValue: value,
+                              maxLines: 4,
+                              maxLength: 1800,
+                              onChanged: (v) => value = v,
                             ),
-                            FilledButton(
-                              onPressed: () => Navigator.pop(c, value),
-                              child: Text(l10n.commonSave),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (result != null)
-                        try {
-                          await store.patch(item, {'local_note': result});
-                        } catch (e) {
-                          if (context.mounted) showSnack(context, errorText(e));
-                        }
-                      return;
-                    }
-                    if (v == 'edit') showScheduleEditor(context, item: item);
-                    if (v == 'open') openPlainLink(context, item.url);
-                    if (v == 'delete') {
-                      await store.remove(item);
-                      if (context.mounted) {
-                        showSnack(
-                          context,
-                          l10n.scheduleRemovedNotice(
-                            item.isLms
-                                ? l10n.scheduleHiddenFromSchedule
-                                : l10n.commonDeleted,
-                            item.title,
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(c),
+                                child: Text(l10n.commonCancel),
+                              ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(c, value),
+                                child: Text(l10n.commonSave),
+                              ),
+                            ],
                           ),
-                          action: l10n.commonUndo,
-                          onAction: () => store.restore(item),
                         );
+                        if (result != null)
+                          try {
+                            await store.patch(item, {'local_note': result});
+                          } catch (e) {
+                            if (context.mounted)
+                              showSnack(context, errorText(e));
+                          }
+                        return;
                       }
-                    }
-                  },
-                  itemBuilder: (_) => item.isLms
-                      ? [
-                          PopupMenuItem(
-                            value: 'note',
-                            child: ListTile(
-                              leading: const Icon(Icons.note_alt_outlined),
-                              title: Text(l10n.scheduleNote),
-                              contentPadding: EdgeInsets.zero,
+                      if (v == 'edit') showScheduleEditor(context, item: item);
+                      if (v == 'open') openPlainLink(context, item.url);
+                      if (v == 'delete') {
+                        await store.remove(item);
+                        if (context.mounted) {
+                          showSnack(
+                            context,
+                            l10n.scheduleRemovedNotice(
+                              item.isLms
+                                  ? l10n.scheduleHiddenFromSchedule
+                                  : l10n.commonDeleted,
+                              item.title,
                             ),
-                          ),
-                          if (item.url.isNotEmpty)
+                            action: l10n.commonUndo,
+                            onAction: () => store.restore(item),
+                          );
+                        }
+                      }
+                    },
+                    itemBuilder: (_) => item.isLms
+                        ? [
                             PopupMenuItem(
-                              value: 'open',
+                              value: 'note',
                               child: ListTile(
-                                leading: Icon(Icons.open_in_new_rounded),
-                                title: Text(l10n.scheduleOpenOnPlatform),
+                                leading: const Icon(Icons.note_alt_outlined),
+                                title: Text(l10n.scheduleNote),
                                 contentPadding: EdgeInsets.zero,
                               ),
                             ),
-                          PopupMenuItem(
-                            value: 'delete',
-                            child: ListTile(
-                              leading: Icon(Icons.visibility_off_outlined),
-                              title: Text(l10n.scheduleHide),
-                              contentPadding: EdgeInsets.zero,
+                            if (item.url.isNotEmpty)
+                              PopupMenuItem(
+                                value: 'open',
+                                child: ListTile(
+                                  leading: Icon(Icons.open_in_new_rounded),
+                                  title: Text(l10n.scheduleOpenOnPlatform),
+                                  contentPadding: EdgeInsets.zero,
+                                ),
+                              ),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: ListTile(
+                                leading: Icon(Icons.visibility_off_outlined),
+                                title: Text(l10n.scheduleHide),
+                                contentPadding: EdgeInsets.zero,
+                              ),
                             ),
-                          ),
-                        ]
-                      : [
-                          PopupMenuItem(
-                            value: 'edit',
-                            child: ListTile(
-                              leading: Icon(Icons.edit_outlined),
-                              title: Text(l10n.commonEdit),
-                              contentPadding: EdgeInsets.zero,
+                          ]
+                        : [
+                            PopupMenuItem(
+                              value: 'edit',
+                              child: ListTile(
+                                leading: Icon(Icons.edit_outlined),
+                                title: Text(l10n.commonEdit),
+                                contentPadding: EdgeInsets.zero,
+                              ),
                             ),
-                          ),
-                          PopupMenuItem(
-                            value: 'delete',
-                            child: ListTile(
-                              leading: Icon(Icons.delete_outline_rounded),
-                              title: Text(l10n.commonDelete),
-                              contentPadding: EdgeInsets.zero,
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: ListTile(
+                                leading: Icon(Icons.delete_outline_rounded),
+                                title: Text(l10n.commonDelete),
+                                contentPadding: EdgeInsets.zero,
+                              ),
                             ),
-                          ),
-                        ],
-                ),
+                          ],
+                  ),
+                ],
               ],
             ),
           ),

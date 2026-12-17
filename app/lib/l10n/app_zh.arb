@@ -9,7 +9,6 @@
   "shelfMoved": "已移入「{title}」",
   "shelfMoveFailed": "移动失败，请刷新资料后重试。",
   "shelfMoveConflict": "课程中已有同名文件，请先重命名再移动。",
-  "shelfAutomation": "管理自动化任务",
   "shelfStart": "从一份资料或一门课程开始",
   "shelfIndexFailed": "暂时无法读取资料库索引，请重试。",
   "shelfReindexFailed": "无法重建索引，请检查资料库访问权限后重试。",
@@ -166,8 +165,8 @@
   "accessKey": "使用 API Key",
   "accessAccount": "账号订阅登录",
   "spaceOCR": "正在解析文档",
-  "spaceJobs": "任务中心",
-  "spaceAutomation": "空间自动化",
+  "spaceJobs": "下载",
+  "spaceAutomation": "定时任务",
   "spaceLimit": "单个视频不超过 4 GiB",
   "spaceLessons": "按视频生成课次",
   "spaceAdd": "添加资料",
@@ -2699,7 +2698,7 @@
   "diagLogCopied": "已复制日志",
   "diagLogNothing": "后台还没有写下任何记录",
   "settingsAccount": "账户与来源",
-  "settingsAccountHint": "个人资料、来源插件",
+  "settingsAccountHint": "个人资料与课程来源",
   "settingsProfileKeyword": "昵称和头像",
   "settingsAppearance": "外观与播放",
   "settingsAppearanceHint": "主题、字体、播放器",
@@ -2809,12 +2808,6 @@
     "placeholders": {
       "version": {},
       "when": {}
-    }
-  },
-  "aboutDownload": "下载 {version}",
-  "@aboutDownload": {
-    "placeholders": {
-      "version": {}
     }
   },
   "aboutReleaseNotes": "查看更新说明",
@@ -3920,15 +3913,6 @@
       "title": {}
     }
   },
-  "downloadsSelectJobs": "选择任务",
-  "downloadsSelectedCount": "已选 {n} 项",
-  "@downloadsSelectedCount": {
-    "placeholders": {
-      "n": {}
-    }
-  },
-  "downloadsExitSelection": "退出选择",
-  "downloadsSelectNone": "全不选",
   "downloadsCancelTitle": "取消 {n} 个下载？",
   "@downloadsCancelTitle": {
     "placeholders": {
@@ -5552,5 +5536,33 @@
         "type": "String"
       }
     }
-  }
+  },
+  "navDownloadsHint": "下载、转写与解析的进度",
+  "navTasksHint": "按计划运行的助手任务",
+  "navPluginsHint": "发现、安装与管理插件",
+  "selectionStart": "选择",
+  "selectionExit": "退出选择",
+  "selectionNone": "全不选",
+  "selectionCount": "已选 {count} 项",
+  "@selectionCount": {"placeholders": {"count": {"type": "int"}}},
+  "selectionDeleteTitle": "删除 {count} 项？",
+  "@selectionDeleteTitle": {"placeholders": {"count": {"type": "int"}}},
+  "selectionDone": "{action} {count} 项",
+  "@selectionDone": {"placeholders": {"action": {"type": "String"}, "count": {"type": "int"}}},
+  "selectionPartial": "{action} {ok} 项，{failed} 项失败：{error}",
+  "@selectionPartial": {"placeholders": {"action": {"type": "String"}, "ok": {"type": "int"}, "failed": {"type": "int"}, "error": {"type": "String"}}},
+  "selectionMarkDone": "标为完成",
+  "scheduleMarkedUndone": "已标为未完成",
+  "scheduleBulkDeleteBody": "自己添加的日程会被删除，学习平台的作业会从日程隐藏。可以在提示里撤销。",
+  "tasksBulkDeleteBody": "任务和它们的计划会被删除，已有的运行记录保留。",
+  "downloadsPickedFiles": "{count} 节课的文件（{size}）",
+  "@downloadsPickedFiles": {"placeholders": {"count": {"type": "int"}, "size": {"type": "String"}}},
+  "pluginsUninstalled": "已卸载",
+  "asrBalancedHint": "每段交给当前最空闲、近期用量最少的渠道。",
+  "asrPreferHint": "有空位时先交给{name}，忙碌或冷却时由其他渠道接手。",
+  "@asrPreferHint": {"placeholders": {"name": {"type": "String"}}},
+  "settingsOnThisPage": "本页内容",
+  "@settingsOnThisPage": {"description": "Heading of the outline of groups beside a wide settings pane"},
+  "aboutDownload": "下载 {version}",
+  "@aboutDownload": {"placeholders": {"version": {}}}
 }

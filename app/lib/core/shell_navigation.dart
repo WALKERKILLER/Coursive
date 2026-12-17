@@ -13,8 +13,18 @@ abstract final class Tabs {
       settings = 6;
   static const courses = materials, library = materials;
 
-  /// Automation and job history are reached through Settings.
-  static const rail = [home, materials, schedule, plugins, settings];
+  /// Every destination, in the rail's default order. The first ones are the
+  /// labeled study places; downloads, scheduled tasks and plugins follow as
+  /// icon destinations with badges (decision 0120).
+  static const rail = [
+    home,
+    materials,
+    schedule,
+    downloads,
+    tasks,
+    plugins,
+    settings,
+  ];
   static bool inRail(String name) => rail.contains(names.indexOf(name));
 
   /// Stable names of the tabs, as the layout preferences store them.

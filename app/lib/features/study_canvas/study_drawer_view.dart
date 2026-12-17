@@ -388,7 +388,8 @@ extension _DrawerView on _CanvasDrawerState {
                 children: [
                   Row(
                     children: [
-                      const SizedBox(width: Space.sm),
+                      // Centre the 14px icon over the attachment button below.
+                      SizedBox(width: (composerLine(context) - 14) / 2),
                       Icon(
                         Icons.my_location_rounded,
                         size: 14,
@@ -596,9 +597,12 @@ extension _DrawerView on _CanvasDrawerState {
                               focusedBorder: InputBorder.none,
                               filled: false,
                               isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(
+                              visualDensity: VisualDensity.standard,
+                              hintMaxLines: 1,
+                              contentPadding: composerInputPadding(
+                                context,
+                                Theme.of(context).textTheme.bodyLarge,
                                 horizontal: Space.sm,
-                                vertical: 10,
                               ),
                             ),
                           ),
@@ -616,6 +620,7 @@ extension _DrawerView on _CanvasDrawerState {
                             child: busy
                                 ? IconButton.filledTonal(
                                     key: const ValueKey('drawer-stop'),
+                                    style: composerControl(),
                                     tooltip: l10n.commonStop,
                                     onPressed: cancelling ? null : stop,
                                     icon: const Icon(Icons.stop_rounded),
@@ -623,14 +628,16 @@ extension _DrawerView on _CanvasDrawerState {
                                 : IconButton.filled(
                                     key: const ValueKey('drawer-send'),
                                     tooltip: l10n.drawerSend,
-                                    style: empty
-                                        ? IconButton.styleFrom(
-                                            backgroundColor: cs.onSurface
-                                                .withValues(alpha: 0.12),
-                                            foregroundColor: cs.onSurface
-                                                .withValues(alpha: 0.38),
-                                          )
-                                        : null,
+                                    style: composerControl(
+                                      empty
+                                          ? IconButton.styleFrom(
+                                              backgroundColor: cs.onSurface
+                                                  .withValues(alpha: 0.12),
+                                              foregroundColor: cs.onSurface
+                                                  .withValues(alpha: 0.38),
+                                            )
+                                          : null,
+                                    ),
                                     onPressed: binding > 0
                                         ? null
                                         : () => send(),

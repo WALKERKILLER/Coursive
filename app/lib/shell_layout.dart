@@ -37,7 +37,7 @@ final shellDestinations = [
     l10n.commonSchedule,
   ),
   ShellDestination(
-    l10n.navTasks,
+    l10n.commonScheduledTasks,
     Icons.schedule_outlined,
     Icons.schedule,
     l10n.commonScheduledTasks,
@@ -82,11 +82,13 @@ abstract final class NavLayout {
   }.toList();
 
   /// Every rail destination once, in the user's order, unknown names dropped and
-  /// missing ones appended in their default place.
+  /// missing ones placed after the destination that precedes them by default.
   static List<int> railOrder(UiPrefs p) {
     final order = _tabs(p.railOrder).where(Tabs.rail.contains).toList();
     for (final i in Tabs.rail) {
-      if (!order.contains(i)) order.add(i);
+      if (order.contains(i)) continue;
+      final earlier = Tabs.rail.take(Tabs.rail.indexOf(i));
+      order.insert(order.lastIndexWhere(earlier.contains) + 1, i);
     }
     return order;
   }

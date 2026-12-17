@@ -65,6 +65,9 @@ class _AsrSettingsState extends State<AsrSettings> {
     _load();
   }
 
+  /// "本地" for "本地 · Qwen3-ASR 0.6B": the channel without its model.
+  static String _shortName(Map c) => '${c['name']}'.split(' · ').first;
+
   String _slotsHint() {
     final parts = [for (final c in _chans) l10n.asrChannelSlots(c['name'], c['slots'] ?? 1)];
     return parts.isEmpty ? l10n.asrPerChannelLimits : l10n.asrChannelLimits(parts.join(l10n.listSeparator));
@@ -110,14 +113,31 @@ class _AsrSettingsState extends State<AsrSettings> {
       const SizedBox(height: Space.lg),
       Text(l10n.asrDistribution, style: tt.titleSmall),
       const SizedBox(height: Space.sm),
-      SegmentedButton<String>(
-        showSelectedIcon: false,
-        segments: [
-          ButtonSegment(value: 'balance', icon: Icon(Icons.balance_rounded), label: Text(l10n.asrBalanced)),
-          for (final c in _chans) ButtonSegment(value: '${c['id']}', label: Text(l10n.asrPrefer(c['name']))),
-        ],
-        selected: {strategy},
-        onSelectionChanged: (s) => widget.put('asr.strategy', s.first),
+      // Chips like the download choices: short one-line labels that wrap as
+      // a group; the local channel's model name stays in its tooltip.
+      Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
+        ChoiceChip(
+          avatar: const Icon(Icons.balance_rounded),
+          label: Text(l10n.asrBalanced),
+          selected: strategy == 'balance',
+          onSelected: (_) => widget.put('asr.strategy', 'balance'),
+        ),
+        for (final c in _chans)
+          Tooltip(
+            message: '${c['name']}',
+            child: ChoiceChip(
+              label: Text(l10n.asrPrefer(_shortName(c)), maxLines: 1, overflow: TextOverflow.ellipsis),
+              selected: strategy == '${c['id']}',
+              onSelected: (_) => widget.put('asr.strategy', '${c['id']}'),
+            ),
+          ),
+      ]),
+      const SizedBox(height: Space.sm),
+      Text(
+        strategy == 'balance'
+            ? l10n.asrBalancedHint
+            : l10n.asrPreferHint(_shortName(_chans.where((c) => c['id'] == strategy).firstOrNull ?? const {'name': ''})),
+        style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
       ),
       const SizedBox(height: Space.lg),
       Row(children: [
@@ -262,6 +282,9 @@ class _EventLog extends StatelessWidget {
     return Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: ExpansionTile(
+        // Its own storage slot: without one it shares the settings pane's,
+        // whose scroll offset it would read back as its open state.
+        key: const PageStorageKey('asr-recent-events'),
         tilePadding: EdgeInsets.zero,
         leading: const Icon(Icons.history_rounded),
         title: Text(l10n.asrRecent),

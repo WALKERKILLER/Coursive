@@ -7,6 +7,7 @@ import '../../core/models.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/page_fab.dart';
 import '../../widgets/report_screen.dart';
+import '../../widgets/selection.dart';
 import '../../widgets/states.dart';
 import 'schedule_store.dart';
 import 'schedule_import.dart';
@@ -31,10 +32,12 @@ class _SchedulePageState extends State<SchedulePage> {
   bool _monthOpen = false;
   final _keys = <String, GlobalKey>{};
   late final ScheduleFocus _focus;
+  final _pick = SelectionController();
 
   @override
   void initState() {
     super.initState();
+    _pick.addListener(() => setState(() {}));
     _focus = context.read<ScheduleFocus>()..addListener(_onFocus);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onFocus());
   }
@@ -42,6 +45,7 @@ class _SchedulePageState extends State<SchedulePage> {
   @override
   void dispose() {
     _focus.removeListener(_onFocus);
+    _pick.dispose();
     super.dispose();
   }
 
@@ -70,6 +74,54 @@ class _SchedulePageState extends State<SchedulePage> {
     });
   }
 
+  /// Marks done or not done, or deletes, the picked items. Deleted items
+  /// come back with Undo; platform assignments are hidden instead.
+  Future<void> _bulk(ScheduleStore store, String action) async {
+    final picked = store.items.where((i) => _pick.contains(i.id)).toList();
+    final targets = switch (action) {
+      'done' => picked.where((i) => !i.done),
+      'undone' => picked.where((i) => i.done),
+      _ => picked,
+    }.toList();
+    if (targets.isEmpty) return;
+    if (action == 'delete' &&
+        !await confirmBulkDelete(
+          context,
+          targets.length,
+          l10n.scheduleBulkDeleteBody,
+        )) {
+      return;
+    }
+    final byId = {for (final i in targets) i.id: i};
+    final removed = <ScheduleItem>[];
+    final r = await runForEach(byId.keys, (id) async {
+      final it = byId[id]!;
+      if (action == 'delete') {
+        await store.remove(it);
+        removed.add(it);
+      } else {
+        await store.patch(it, {'done': action == 'done'});
+      }
+    });
+    if (!mounted) return;
+    _pick.end();
+    showBulkResult(
+      context,
+      switch (action) {
+        'done' => l10n.commonDone,
+        'undone' => l10n.scheduleMarkedUndone,
+        _ => l10n.commonDeleted,
+      },
+      r,
+      action: removed.isEmpty ? null : l10n.commonUndo,
+      onAction: removed.isEmpty
+          ? null
+          : () => runForEach([
+              for (final i in removed) i.id,
+            ], (id) => store.restore(removed.firstWhere((i) => i.id == id))),
+    );
+  }
+
   /// Width the page needs for the calendar beside the agenda; the docked
   /// assistant can take a large share of the window.
   static const double _twoColumnWidth = 760;
@@ -89,7 +141,7 @@ class _SchedulePageState extends State<SchedulePage> {
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(l10n.commonSchedule, style: tt.headlineMedium),
+        Text(l10n.commonSchedule, style: context.pageTitleStyle),
         const SizedBox(height: 2),
         Text(
           [
@@ -102,11 +154,21 @@ class _SchedulePageState extends State<SchedulePage> {
         ),
       ],
     );
+    final today = isoDate(dayOf(DateTime.now()));
+    // What the agenda shows, which 全选 picks.
+    final visible = [
+      for (final i in store.items)
+        if (_all || i.overdue || (!i.done && i.dueDate.compareTo(today) >= 0))
+          i,
+    ];
+    final picked = visible.where((i) => _pick.contains(i.id)).toList();
     final actions = Wrap(
       alignment: WrapAlignment.end,
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: Space.xs,
       children: [
+        if (visible.isNotEmpty && !_pick.active)
+          SelectionStartButton(onPressed: _pick.start),
         ScheduleImportMenu(store: store),
         SegmentedButton<bool>(
           showSelectedIcon: false,
@@ -149,6 +211,47 @@ class _SchedulePageState extends State<SchedulePage> {
       ),
     );
 
+    final selectionBar = !_pick.active
+        ? null
+        : Padding(
+            padding: EdgeInsets.fromLTRB(
+              wide ? Space.xl - Space.xs : Space.md,
+              0,
+              Space.lg,
+              Space.sm,
+            ),
+            child: SelectionBar(
+              count: picked.length,
+              allSelected: picked.length == visible.length,
+              onClose: _pick.end,
+              onToggleAll: () => _pick.toggleAll(visible.map((i) => i.id)),
+              actions: [
+                SelectionAction(
+                  icon: Icons.task_alt_rounded,
+                  label: l10n.selectionMarkDone,
+                  onPressed: picked.any((i) => !i.done)
+                      ? () => _bulk(store, 'done')
+                      : null,
+                ),
+                SelectionAction(
+                  icon: Icons.radio_button_unchecked_rounded,
+                  label: l10n.scheduleMarkUndone,
+                  onPressed: picked.any((i) => i.done)
+                      ? () => _bulk(store, 'undone')
+                      : null,
+                ),
+                SelectionAction(
+                  icon: Icons.delete_outline_rounded,
+                  label: l10n.commonDelete,
+                  destructive: true,
+                  onPressed: picked.isEmpty
+                      ? null
+                      : () => _bulk(store, 'delete'),
+                ),
+              ],
+            ),
+          );
+
     final calendar = _MonthCalendar(
       month: _month,
       selected: _selected,
@@ -167,12 +270,15 @@ class _SchedulePageState extends State<SchedulePage> {
             title: l10n.scheduleEmpty,
             body: l10n.scheduleEmptyBody,
           )
-        : _Agenda(
-            items: store.items,
-            all: _all,
-            selected: _selected,
-            keys: _keys,
-            onSelect: _select,
+        : SelectionScope(
+            controller: _pick,
+            child: _Agenda(
+              items: store.items,
+              all: _all,
+              selected: _selected,
+              keys: _keys,
+              onSelect: _select,
+            ),
           );
 
     return ReportScreen(
@@ -184,22 +290,27 @@ class _SchedulePageState extends State<SchedulePage> {
       },
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        floatingActionButton: PageFab(
-          child: FloatingActionButton.extended(
-            heroTag: 'schedule-add',
-            onPressed: () => showScheduleEditor(
-              context,
-              day: _selected.isBefore(dayOf(DateTime.now())) ? null : _selected,
-            ),
-            icon: const Icon(Icons.add_rounded),
-            label: Text(l10n.commonNew),
-          ),
-        ),
+        floatingActionButton: _pick.active
+            ? null
+            : PageFab(
+                child: FloatingActionButton.extended(
+                  heroTag: 'schedule-add',
+                  onPressed: () => showScheduleEditor(
+                    context,
+                    day: _selected.isBefore(dayOf(DateTime.now()))
+                        ? null
+                        : _selected,
+                  ),
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text(l10n.commonNew),
+                ),
+              ),
         body: wide
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   header,
+                  ?selectionBar,
                   Expanded(
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -223,6 +334,7 @@ class _SchedulePageState extends State<SchedulePage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   header,
+                  ?selectionBar,
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: Space.md),
                     child: calendar,

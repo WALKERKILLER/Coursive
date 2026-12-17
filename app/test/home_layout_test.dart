@@ -35,45 +35,93 @@ bool _packed(List<TileSlot> slots, int cols) {
 }
 
 void main() {
-  test('rail migration persists primary order and split once', () async {
+  test('a stored rail order keeps its tools and regains missing ones in their default place', () async {
     final prefs = await _prefs({
-      'ui': '{"railOrder":["downloads","settings","tasks","home","materials"],"railMain":3}',
+      'ui': '{"railOrder":["home","materials","schedule","plugins","settings"],"railMain":3}',
     });
-    expect(prefs.railOrder, ['settings', 'home', 'materials']);
-    expect(prefs.railMain, 1);
-    final sp = await SharedPreferences.getInstance();
-    final saved = sp.getString('ui');
-    expect(saved, isNot(contains('downloads')));
-    expect(saved, isNot(contains('tasks')));
-    expect((await UiPrefs.load()).railOrder, prefs.railOrder);
-    expect(sp.getString('ui'), saved);
+    expect(prefs.railOrder, [
+      'home',
+      'materials',
+      'schedule',
+      'plugins',
+      'settings',
+    ]);
     expect(NavLayout.railOrder(prefs), [
-      Tabs.settings,
       Tabs.home,
       Tabs.materials,
       Tabs.schedule,
+      Tabs.downloads,
+      Tabs.tasks,
       Tabs.plugins,
+      Tabs.settings,
     ]);
+    final kept = await _prefs({
+      'ui': '{"railOrder":["downloads","settings","tasks","home","materials"],"railMain":3}',
+    });
+    expect(kept.railOrder, [
+      'downloads',
+      'settings',
+      'tasks',
+      'home',
+      'materials',
+    ]);
+    expect(kept.railMain, 3);
   });
 
-  testWidgets('settings reaches automation and downloads outside the rail', (
+  testWidgets(
+    'the rail shows downloads and scheduled tasks where the learner is',
+    (t) async {
+      await pump(t, const AppShell());
+      await t.pump(const Duration(milliseconds: 500));
+      for (final (key, tab, title) in [
+        ('shell-rail-downloads', Tabs.downloads, l10n.spaceJobs),
+        ('shell-rail-tasks', Tabs.tasks, l10n.commonScheduledTasks),
+      ]) {
+        final entry = find.byKey(ValueKey(key));
+        expect(t.getSize(entry).height, greaterThanOrEqualTo(40));
+        await t.tap(entry);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 500));
+        expect(ShellNav.current, tab);
+        expect(t.widget<IconButton>(entry).isSelected, isTrue);
+        expect(find.text(title), findsWidgets);
+      }
+      // With every page in the rail, Settings repeats none of them.
+      ShellNav.goTo(Tabs.settings);
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.byKey(const ValueKey('settings-go-downloads')), findsNothing);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('on phones Settings lists the pages the dock leaves out', (
     t,
   ) async {
     await pump(t, const AppShell());
-    for (final item in [
-      (l10n.spaceAutomation, Tabs.tasks),
-      (l10n.spaceJobs, Tabs.downloads),
+    t.view.physicalSize = const Size(400, 800);
+    await t.pump(const Duration(milliseconds: 500));
+    ShellNav.goTo(Tabs.settings);
+    await t.pump(const Duration(milliseconds: 500));
+    for (final (name, tab) in [
+      ('downloads', Tabs.downloads),
+      ('tasks', Tabs.tasks),
+      ('plugins', Tabs.plugins),
     ]) {
       ShellNav.goTo(Tabs.settings);
-      await t.pump();
       await t.pump(const Duration(milliseconds: 500));
-      final entry = find.widgetWithText(TextButton, item.$1);
+      final entry = find.byKey(ValueKey('settings-go-$name'));
       expect(entry, findsOneWidget);
       expect(t.getSize(entry).height, greaterThanOrEqualTo(48));
       await t.tap(entry);
       await t.pump();
-      expect(ShellNav.current, item.$2);
+      expect(ShellNav.current, tab);
     }
+    final prefs = t.element(find.byType(AppShell)).read<UiPrefs>();
+    prefs.update((p) => p.dockTabs = ['home', 'downloads', 'settings']);
+    ShellNav.goTo(Tabs.settings);
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const ValueKey('settings-go-downloads')), findsNothing);
+    expect(find.byKey(const ValueKey('settings-go-tasks')), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
 
@@ -130,7 +178,7 @@ void main() {
     },
   );
 
-  test('only primary destinations appear in the rail editor and Settings stays reachable', () async {
+  test('unknown rail names drop out and Settings stays reachable', () async {
     final p = await _prefs();
     expect(NavLayout.dock(p), NavLayout.dockDefault);
     p.railOrder = ['settings', 'bogus', 'home'];
@@ -139,6 +187,8 @@ void main() {
       Tabs.home,
       Tabs.materials,
       Tabs.schedule,
+      Tabs.downloads,
+      Tabs.tasks,
       Tabs.plugins,
     ]);
     // Settings is put back, a short dock is filled up and a long one cut.
@@ -291,7 +341,7 @@ void main() {
     );
     expect(rail.items.map((i) => i.label), [
       l10n.navCanvas,
-      l10n.canvasMaterials,
+      l10n.commonDownload,
     ]);
     await t.tap(
       find.descendant(
