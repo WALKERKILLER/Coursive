@@ -122,6 +122,13 @@ func (s *Service) adoptWebDAV(ctx context.Context, f *folderStorage, digest stri
 			continue
 		}
 		if _, ok := s.Roots.Abs(p); !ok {
+			// The old client's inventory can name files the current scope no
+			// longer carries (a partial download's .part.json, device-only
+			// settings). They cannot enter the new exchange, and one leftover
+			// must not stall the whole upgrade.
+			if portablePath(norm.NFC.String(p)) {
+				continue
+			}
 			return fmt.Errorf("旧 WebDAV 路径无效：%s", p)
 		}
 		if _, ok := combined[p]; ok {

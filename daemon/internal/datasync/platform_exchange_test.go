@@ -396,6 +396,56 @@ func TestLegacyWebDAVOnlyFilesReachNewDevices(t *testing.T) {
 	}
 }
 
+// The old client uploaded files the current scope no longer carries, such as
+// an interrupted download's .part.json. One leftover must not stall the upgrade.
+func TestLegacyWebDAVSkipsOutOfScopeEntries(t *testing.T) {
+	root := t.TempDir()
+	srv := httptest.NewServer(&webdav.Handler{FileSystem: webdav.Dir(root), LockSystem: webdav.NewMemLS()})
+	defer srv.Close()
+	const note = "library/notes/old.md"
+	const partial = "library/courses/海洋大数据原理与方法/2026-11-09第7-8节/video.mp4.part.json"
+	const body = "remote only"
+	dir := filepath.Join(root, "Exchange")
+	writeFolderTest(t, dir, "files/"+note, body)
+	inventory := mustJSON(t, map[string]any{"format": "coursive-sync", "version": 1, "files": map[string]Entry{
+		note:    {Hash: fmt.Sprintf("%x", sha256.Sum256([]byte(body))), Size: int64(len(body)), MTime: 100},
+		partial: {Hash: strings.Repeat("0", 64), Size: 12, MTime: 100},
+	}})
+	writeFolderTest(t, dir, "manifest.json", inventory)
+	first := newDevice(t)
+	writeFolderTest(t, first.Roots.Data, "sync.json", mustJSON(t, map[string]any{"kind": "webdav", "url": srv.URL, "folder": "Exchange", "auto": true, "pending_save": true}))
+	old := &Service{Roots: first.Roots}
+	runFolderTest(t, old)
+	other := newDevice(t)
+	if _, err := other.Configure(t.Context(), Settings{URL: srv.URL, Folder: "Exchange"}); err != nil {
+		t.Fatal(err)
+	}
+	other.sync(t)
+	if other.read(note) != body {
+		t.Fatal("did not adopt the live union")
+	}
+	if _, err := os.Stat(filepath.Join(other.Roots.Library, "courses", "海洋大数据原理与方法")); !os.IsNotExist(err) {
+		t.Fatalf("adopted a partial download: %v", err)
+	}
+}
+
+func TestLegacyWebDAVRejectsNonPortableEntry(t *testing.T) {
+	root := t.TempDir()
+	srv := httptest.NewServer(&webdav.Handler{FileSystem: webdav.Dir(root), LockSystem: webdav.NewMemLS()})
+	defer srv.Close()
+	dir := filepath.Join(root, "Exchange")
+	inventory := mustJSON(t, map[string]any{"format": "coursive-sync", "version": 1, "files": map[string]Entry{
+		"library/../escape.md": {Hash: strings.Repeat("0", 64), Size: 3, MTime: 100},
+	}})
+	writeFolderTest(t, dir, "manifest.json", inventory)
+	first := newDevice(t)
+	writeFolderTest(t, first.Roots.Data, "sync.json", mustJSON(t, map[string]any{"kind": "webdav", "url": srv.URL, "folder": "Exchange", "auto": true, "pending_save": true}))
+	old := &Service{Roots: first.Roots}
+	if _, err := old.Sync(t.Context()); err == nil {
+		t.Fatal("accepted a non-portable legacy path")
+	}
+}
+
 // Only upload probes may be answered from the bridge's throttled index; a
 // download must make the bridge look for objects another device wrote.
 func TestAndroidSAFMarksUploadProbes(t *testing.T) {
