@@ -761,6 +761,7 @@ class _ConversationCardViewState extends State<_ConversationCardView> {
                         visualDensity: VisualDensity.standard,
                         hintMaxLines: 1,
                         contentPadding: composerInputPadding(
+                          context,
                           tt.bodyLarge?.copyWith(height: 1.4),
                         ),
                       ),

@@ -1131,7 +1131,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
             Row(
               children: [
                 // Centre the 14px icon over the attachment button below.
-                const SizedBox(width: (composerLine - 14) / 2),
+                SizedBox(width: (composerLine(context) - 14) / 2),
                 Icon(
                   player != null
                       ? Icons.play_circle_outline_rounded
@@ -1203,6 +1203,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
                         visualDensity: VisualDensity.standard,
                         hintMaxLines: 1,
                         contentPadding: composerInputPadding(
+                          context,
                           tt.bodyLarge,
                           horizontal: Space.xs,
                         ),

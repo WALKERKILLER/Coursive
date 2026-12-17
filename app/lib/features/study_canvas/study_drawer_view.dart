@@ -389,7 +389,7 @@ extension _DrawerView on _CanvasDrawerState {
                   Row(
                     children: [
                       // Centre the 14px icon over the attachment button below.
-                      const SizedBox(width: (composerLine - 14) / 2),
+                      SizedBox(width: (composerLine(context) - 14) / 2),
                       Icon(
                         Icons.my_location_rounded,
                         size: 14,
@@ -600,6 +600,7 @@ extension _DrawerView on _CanvasDrawerState {
                               visualDensity: VisualDensity.standard,
                               hintMaxLines: 1,
                               contentPadding: composerInputPadding(
+                                context,
                                 Theme.of(context).textTheme.bodyLarge,
                                 horizontal: Space.sm,
                               ),

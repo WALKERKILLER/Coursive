@@ -47,8 +47,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final density in [VisualDensity.standard, VisualDensity.compact]) {
-    testWidgets('composer controls sit optically centred on the input line ($density)', (tester) async {
+  for (final (density, target, line) in [
+    (VisualDensity.standard, MaterialTapTargetSize.padded, 48.0),
+    (VisualDensity.compact, MaterialTapTargetSize.shrinkWrap, 40.0),
+  ]) {
+    testWidgets('composer controls sit optically centred on the input line ($target)', (tester) async {
       final app = FakeApp(FakeApi())..agent = {'state': 'ready'};
       final screen = ScreenContext();
       final player = PlayerHub();
@@ -60,7 +63,7 @@ void main() {
         player.dispose();
       });
       await tester.pumpWidget(MaterialApp(
-        theme: ThemeData(visualDensity: density, textTheme: const TextTheme(bodyLarge: TextStyle(fontSize: 16, height: 1.6))),
+        theme: ThemeData(visualDensity: density, materialTapTargetSize: target, textTheme: const TextTheme(bodyLarge: TextStyle(fontSize: 16, height: 1.6))),
         home: Scaffold(body: Center(child: MultiProvider(
           providers: [
             ChangeNotifierProvider<AppState>.value(value: app),
@@ -73,16 +76,17 @@ void main() {
         ))),
       ));
       // A placeholder too long for the line stays on it rather than wrapping.
-      expect(tester.getSize(find.byType(TextField)).height, moreOrLessEquals(40, epsilon: .5));
+      expect(tester.getSize(find.byType(TextField)).height, moreOrLessEquals(line, epsilon: .5));
       await tester.enterText(find.byType(TextField), 'hi');
       await tester.pump();
       final field = tester.getRect(find.byType(TextField));
-      final controls = [
-        for (final tip in ['添加附件', '更多功能', '发送 (Enter)']) tester.getRect(find.byTooltip(tip)),
-      ];
-      for (final r in controls) {
-        expect(r.size, const Size.square(40));
-        expect(r.center.dy, moreOrLessEquals(field.center.dy, epsilon: .5));
+      for (final tip in ['添加附件', '更多功能', '发送 (Enter)']) {
+        final button = find.ancestor(of: find.byTooltip(tip), matching: find.byWidgetPredicate((w) => w is ButtonStyleButton)).first;
+        // A 40 dp circle, its touch target padded to the line on touch platforms.
+        expect(tester.getSize(find.descendant(of: button, matching: find.byType(Material)).first), const Size.square(40));
+        final box = tester.getRect(button);
+        expect(box.size, Size.square(line));
+        expect(box.center.dy, moreOrLessEquals(field.center.dy, epsilon: .5));
       }
       final pin = tester.getRect(find.byIcon(Icons.my_location_rounded));
       final clip = tester.getRect(find.byIcon(Icons.attach_file_rounded));

@@ -232,30 +232,38 @@ class AttachmentButton extends StatelessWidget {
   }
 }
 
-/// One line of composer input and every control beside it share this height,
-/// so a bottom-aligned row keeps each icon centred on the last line of text
-/// whatever the density setting or platform tap-target padding.
-const double composerLine = 40;
+/// One line of composer input and every control beside it share this
+/// height, so a bottom-aligned row keeps each icon centred on the last line
+/// of text whatever the density: a touch target where the platform pads
+/// them, 40 otherwise.
+double composerLine(BuildContext context) =>
+    Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded
+    ? kMinInteractiveDimension
+    : 40;
 
-/// A circular composer control of [composerLine], merged over [style].
+/// A 40 dp circular composer control, its touch target padded to
+/// [composerLine]; merged over [style].
 ButtonStyle composerControl([ButtonStyle? style]) =>
     (style ?? const ButtonStyle()).merge(
       IconButton.styleFrom(
-        fixedSize: const Size.square(composerLine),
+        fixedSize: const Size.square(40),
         minimumSize: Size.zero,
         padding: EdgeInsets.zero,
         iconSize: 22,
         visualDensity: VisualDensity.standard,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
     );
 
 /// Input padding that makes one line of [style] exactly [composerLine] tall.
-EdgeInsets composerInputPadding(TextStyle? style, {double horizontal = 0}) {
+EdgeInsets composerInputPadding(
+  BuildContext context,
+  TextStyle? style, {
+  double horizontal = 0,
+}) {
   final line = (style?.fontSize ?? 16) * (style?.height ?? 1.5);
   return EdgeInsets.symmetric(
     horizontal: horizontal,
-    vertical: math.max(0, (composerLine - line) / 2),
+    vertical: math.max(0, (composerLine(context) - line) / 2),
   );
 }
 
