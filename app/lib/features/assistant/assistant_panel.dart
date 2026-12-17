@@ -1130,7 +1130,8 @@ class _AssistantPanelState extends State<AssistantPanel> {
           children: [
             Row(
               children: [
-                const SizedBox(width: Space.md),
+                // Centre the 14px icon over the attachment button below.
+                const SizedBox(width: (composerLine - 14) / 2),
                 Icon(
                   player != null
                       ? Icons.play_circle_outline_rounded
@@ -1199,12 +1200,17 @@ class _AssistantPanelState extends State<AssistantPanel> {
                         focusedBorder: InputBorder.none,
                         filled: false,
                         isDense: true,
-                        contentPadding: EdgeInsets.symmetric(vertical: 10),
+                        visualDensity: VisualDensity.standard,
+                        hintMaxLines: 1,
+                        contentPadding: composerInputPadding(
+                          tt.bodyLarge,
+                          horizontal: Space.xs,
+                        ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: Space.sm),
+                const SizedBox(width: Space.xs),
                 ListenableBuilder(
                   listenable: _input,
                   builder: (context, _) => AnimatedSwitcher(
@@ -1214,12 +1220,14 @@ class _AssistantPanelState extends State<AssistantPanel> {
                     child: a.busy
                         ? IconButton.filledTonal(
                             key: const ValueKey('stop'),
+                            style: composerControl(),
                             tooltip: l10n.commonStop,
                             onPressed: a.stop,
                             icon: const Icon(Icons.stop_rounded),
                           )
                         : IconButton.filled(
                             key: const ValueKey('send'),
+                            style: composerControl(),
                             tooltip: l10n.chatSend,
                             onPressed: _input.text.trim().isEmpty
                                 ? null
@@ -1430,14 +1438,11 @@ class _PlusMenu extends StatelessWidget {
           child: Text(l10n.pluginsManage, style: tt.bodyMedium),
         ),
       ],
-      builder: (context, c, _) => Padding(
-        padding: const EdgeInsets.only(right: Space.xs, bottom: 2),
-        child: IconButton(
-          tooltip: l10n.chatMoreTools,
-          visualDensity: VisualDensity.compact,
-          onPressed: () => c.isOpen ? c.close() : c.open(),
-          icon: const Icon(Icons.add_circle_outline_rounded),
-        ),
+      builder: (context, c, _) => IconButton(
+        style: composerControl(),
+        tooltip: l10n.chatMoreTools,
+        onPressed: () => c.isOpen ? c.close() : c.open(),
+        icon: const Icon(Icons.add_circle_outline_rounded),
       ),
     );
   }

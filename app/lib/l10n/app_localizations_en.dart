@@ -49,9 +49,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'A file with this name already exists in the course. Rename the file and try again.';
 
   @override
-  String get shelfAutomation => 'Manage automations';
-
-  @override
   String get shelfStart => 'Start with a file or a course';
 
   @override
@@ -555,10 +552,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get spaceOCR => 'Parsing documents';
 
   @override
-  String get spaceJobs => 'Task center';
+  String get spaceJobs => 'Downloads';
 
   @override
-  String get spaceAutomation => 'Space automations';
+  String get spaceAutomation => 'Scheduled tasks';
 
   @override
   String get spaceLimit => 'Each video must be 4 GiB or smaller';
@@ -4869,7 +4866,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAccount => '账户与来源';
 
   @override
-  String get settingsAccountHint => '个人资料、来源插件';
+  String get settingsAccountHint => 'Profile and course sources';
 
   @override
   String get settingsProfileKeyword => '昵称和头像';
@@ -5134,11 +5131,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String aboutNewVersion(Object version, Object when) {
     return '有新版本 $version（$when发布）';
-  }
-
-  @override
-  String aboutDownload(Object version) {
-    return '下载 $version';
   }
 
   @override
@@ -6751,20 +6743,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String outlineChapterLine(Object start, Object end, Object title) {
     return '$start-$end：$title';
   }
-
-  @override
-  String get downloadsSelectJobs => '选择任务';
-
-  @override
-  String downloadsSelectedCount(Object n) {
-    return '已选 $n 项';
-  }
-
-  @override
-  String get downloadsExitSelection => '退出选择';
-
-  @override
-  String get downloadsSelectNone => '全不选';
 
   @override
   String downloadsCancelTitle(Object n) {
@@ -10151,4 +10129,94 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get providerTestNetwork =>
       'Check the endpoint and network connection, then try again.';
+
+  @override
+  String get navDownloadsHint =>
+      'Progress of downloads, transcription and parsing';
+
+  @override
+  String get navTasksHint => 'Assistant tasks that run on a schedule';
+
+  @override
+  String get navPluginsHint => 'Find, install and manage plugins';
+
+  @override
+  String get selectionStart => 'Select';
+
+  @override
+  String get selectionExit => 'Done selecting';
+
+  @override
+  String get selectionNone => 'Select none';
+
+  @override
+  String selectionCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String selectionDeleteTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count items?',
+      one: 'Delete 1 item?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String selectionDone(String action, int count) {
+    return '$action: $count';
+  }
+
+  @override
+  String selectionPartial(String action, int ok, int failed, String error) {
+    return '$action: $ok; $failed failed: $error';
+  }
+
+  @override
+  String get selectionMarkDone => 'Mark done';
+
+  @override
+  String get scheduleMarkedUndone => 'Marked not done';
+
+  @override
+  String get scheduleBulkDeleteBody =>
+      'Items you added are deleted; learning-platform assignments are hidden from the schedule. You can undo from the notice.';
+
+  @override
+  String get tasksBulkDeleteBody =>
+      'The tasks and their schedules are deleted; past runs are kept.';
+
+  @override
+  String downloadsPickedFiles(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'files of $count lectures',
+      one: 'files of 1 lecture',
+    );
+    return '$_temp0 ($size)';
+  }
+
+  @override
+  String get pluginsUninstalled => 'Uninstalled';
+
+  @override
+  String get asrBalancedHint =>
+      'Each segment goes to the least busy channel, then the one used least recently.';
+
+  @override
+  String asrPreferHint(String name) {
+    return 'Segments go to $name while it has room; other channels take over when it is busy or cooling down.';
+  }
+
+  @override
+  String get settingsOnThisPage => 'On this page';
+
+  @override
+  String aboutDownload(Object version) {
+    return '下载 $version';
+  }
 }

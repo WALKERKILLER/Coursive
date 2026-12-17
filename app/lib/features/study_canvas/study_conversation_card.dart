@@ -708,6 +708,7 @@ class _ConversationCardViewState extends State<_ConversationCardView> {
                 const AttachmentButton(),
                 if (passage == null)
                   IconButton(
+                    style: composerControl(),
                     tooltip: l10n.studyPickSources,
                     onPressed: widget.busy || widget.loading
                         ? null
@@ -757,8 +758,10 @@ class _ConversationCardViewState extends State<_ConversationCardView> {
                         focusedBorder: InputBorder.none,
                         filled: false,
                         isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: Space.md,
+                        visualDensity: VisualDensity.standard,
+                        hintMaxLines: 1,
+                        contentPadding: composerInputPadding(
+                          tt.bodyLarge?.copyWith(height: 1.4),
                         ),
                       ),
                     ),
@@ -777,12 +780,14 @@ class _ConversationCardViewState extends State<_ConversationCardView> {
                   child: widget.busy
                       ? IconButton.filledTonal(
                           key: const ValueKey('stop'),
+                          style: composerControl(),
                           tooltip: l10n.studyStop,
                           onPressed: widget.onStop,
                           icon: const Icon(Icons.stop_rounded),
                         )
                       : IconButton.filled(
                           key: const ValueKey('send'),
+                          style: composerControl(),
                           tooltip: l10n.studySend,
                           onPressed: widget.loading ? null : _send,
                           icon: const Icon(Icons.arrow_upward_rounded),

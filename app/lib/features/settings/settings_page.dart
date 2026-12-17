@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:provider/provider.dart';
@@ -210,6 +214,12 @@ const _sectionAliases = {
 /// Width from which the list and the open category sit side by side.
 const double _twoPaneWidth = 840;
 
+/// The most a pane's column takes, a comfortable measure for its text.
+const double _columnWidth = 760;
+
+/// The outline beside a wide pane and the gap before it.
+const double _outlineWidth = 200, _outlineGap = Space.xxxl;
+
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
   @override
@@ -332,10 +342,16 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _list(BuildContext context) {
     final compact = context.isCompact;
-    final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     final q = _query.text.trim().toLowerCase();
     final pad = compact ? Space.lg : Space.xl;
+    // Pages the current navigation leaves out; the rail shows them all.
+    final prefs = context.watch<UiPrefs>();
+    final shown = compact ? NavLayout.dock(prefs) : NavLayout.railOrder(prefs);
+    final hidden = [
+      for (final i in const [Tabs.downloads, Tabs.tasks, Tabs.plugins])
+        if (!shown.contains(i)) i,
+    ];
     return ListView(
       padding: EdgeInsets.fromLTRB(
         _twoPane ? Space.lg : pad,
@@ -351,10 +367,7 @@ class _SettingsPageState extends State<SettingsPage> {
             children: [
               Padding(
                 padding: const EdgeInsets.only(left: Space.sm),
-                child: Text(
-                  l10n.commonSettings,
-                  style: compact ? tt.headlineMedium : tt.headlineLarge,
-                ),
+                child: Text(l10n.commonSettings, style: context.pageTitleStyle),
               ),
               const SizedBox(height: Space.lg),
               SearchBar(
@@ -376,40 +389,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: Space.lg),
-              if (q.isEmpty)
-                Wrap(
-                  children: [
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        visualDensity: VisualDensity.standard,
-                      ),
-                      onPressed: () => ShellScope.of(context).goTo(Tabs.tasks),
-                      icon: const Icon(Icons.schedule),
-                      label: Text(l10n.spaceAutomation),
-                    ),
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        visualDensity: VisualDensity.standard,
-                      ),
-                      onPressed: () =>
-                          ShellScope.of(context).goTo(Tabs.downloads),
-                      icon: const Icon(Icons.download_outlined),
-                      label: Text(l10n.spaceJobs),
-                    ),
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        visualDensity: VisualDensity.standard,
-                      ),
-                      onPressed: () =>
-                          ShellScope.of(context).goTo(Tabs.plugins),
-                      icon: const Icon(Icons.extension_outlined),
-                      label: Text(l10n.commonPlugins),
-                    ),
-                  ],
-                ),
+              if (q.isEmpty && hidden.isNotEmpty) ...[
+                for (final i in hidden) _DestinationTile(tab: i),
+                const SizedBox(height: Space.lg),
+              ],
               if (q.isEmpty)
                 for (final c in _categories)
                   _CategoryTile(
@@ -463,51 +446,44 @@ class _SettingsPageState extends State<SettingsPage> {
   // ---- detail pane ----
 
   Widget _pane(_Category c, {required bool header}) {
-    final pad = context.isCompact ? Space.lg : Space.xl;
-    return ListenableBuilder(
+    final column = ListenableBuilder(
       listenable: _settings,
       builder: (context, _) {
         final tt = Theme.of(context).textTheme;
         final cs = Theme.of(context).colorScheme;
-        return ListView(
-          key: PageStorageKey('settings-${c.id}'),
-          padding: EdgeInsets.fromLTRB(
-            header ? Space.lg : pad,
-            header ? Space.xxl : Space.sm,
-            header ? Space.xl : pad,
-            Space.huge + MediaQuery.paddingOf(context).bottom,
-          ),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ContentWidth(
-              max: 760,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (header) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(left: Space.xs),
-                      child: Text(c.title, style: tt.headlineSmall),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        left: Space.xs,
-                        top: Space.xs,
-                      ),
-                      child: Text(
-                        c.summary,
-                        style: tt.bodyMedium?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ],
-                  ..._sections(context, c.id),
-                ],
+            if (header) ...[
+              Padding(
+                padding: const EdgeInsets.only(left: Space.xs),
+                child: Text(c.title, style: tt.headlineSmall),
               ),
-            ),
+              Padding(
+                padding: const EdgeInsets.only(left: Space.xs, top: Space.xs),
+                child: Text(
+                  c.summary,
+                  style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                ),
+              ),
+            ],
+            ..._sections(context, c.id),
           ],
         );
       },
+    );
+    final key = PageStorageKey('settings-${c.id}');
+    if (header) return _WidePane(storageKey: key, child: column);
+    final pad = context.isCompact ? Space.lg : Space.xl;
+    return ListView(
+      key: key,
+      padding: EdgeInsets.fromLTRB(
+        pad,
+        Space.sm,
+        pad,
+        Space.huge + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [ContentWidth(max: _columnWidth, child: column)],
     );
   }
 
@@ -758,6 +734,48 @@ class _CategoryTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
         ),
         onTap: onTap,
+      ),
+    );
+  }
+}
+
+/// A page outside the navigation, styled like a category but leaving
+/// Settings, which the chevron signals.
+class _DestinationTile extends StatelessWidget {
+  const _DestinationTile({required this.tab});
+  final int tab;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final destination = shellDestinations[tab];
+    final summary = switch (tab) {
+      Tabs.downloads => l10n.navDownloadsHint,
+      Tabs.tasks => l10n.navTasksHint,
+      _ => l10n.navPluginsHint,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.xxs),
+      child: ListTile(
+        key: ValueKey('settings-go-${Tabs.names[tab]}'),
+        shape: const StadiumBorder(),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: Space.md,
+          vertical: Space.xxs,
+        ),
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(Corners.md),
+          ),
+          child: Icon(destination.icon, size: 22, color: cs.onSurfaceVariant),
+        ),
+        title: Text(destination.label),
+        subtitle: Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => ShellScope.of(context).goTo(tab),
       ),
     );
   }
@@ -1498,5 +1516,258 @@ class _VisionModelTile extends StatelessWidget {
     } catch (e) {
       if (context.mounted) showSnack(context, l10n.commonSaveFailed(e));
     }
+  }
+}
+
+/// A category's pane beside the list. Its column is centered in the space
+/// the list leaves, and where there is room an outline of its groups
+/// follows on the trailing side: it marks the group being read and jumps to
+/// a group. The outline's place stays reserved when a pane has fewer than
+/// two groups, so the column does not shift between categories.
+class _WidePane extends StatefulWidget {
+  const _WidePane({required this.storageKey, required this.child});
+  final Key storageKey;
+  final Widget child;
+
+  @override
+  State<_WidePane> createState() => _WidePaneState();
+}
+
+class _WidePaneState extends State<_WidePane> {
+  /// How far below the pane's top a group's top counts as being read.
+  static const _readLine = Space.huge;
+
+  final _outline = SettingsOutline();
+  final _scroll = ScrollController();
+  final _list = GlobalKey();
+  List<(String, BuildContext)> _groups = const [];
+  int _active = 0;
+  int? _jumping;
+
+  @override
+  void initState() {
+    super.initState();
+    _outline.addListener(_track);
+    _scroll.addListener(_track);
+  }
+
+  @override
+  void dispose() {
+    _outline.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Orders the groups as laid out and marks the one being read: the last
+  /// whose top has passed [_readLine], or the last group once the pane is
+  /// scrolled to its end.
+  void _track() {
+    final list = _list.currentContext?.findRenderObject() as RenderBox?;
+    if (list == null || !list.hasSize) return;
+    final placed = <(double, String, BuildContext)>[];
+    for (final (title, group) in _outline.groups) {
+      final box = group.findRenderObject() as RenderBox?;
+      if (box == null || !box.attached || !box.hasSize) continue;
+      placed.add((
+        box.localToGlobal(Offset.zero, ancestor: list).dy,
+        title,
+        group,
+      ));
+    }
+    placed.sort((a, b) => a.$1.compareTo(b.$1));
+    var active = 0;
+    for (var i = 0; i < placed.length; i++) {
+      if (placed[i].$1 <= _readLine) active = i;
+    }
+    final p = _scroll.hasClients ? _scroll.position : null;
+    if (p != null && p.maxScrollExtent > 0 && p.extentAfter < 1) {
+      active = placed.length - 1;
+    }
+    active = _jumping ?? active;
+    final groups = [for (final (_, title, group) in placed) (title, group)];
+    if (active == _active && listEquals(groups, _groups)) return;
+    setState(() {
+      _groups = groups;
+      _active = active;
+    });
+  }
+
+  Future<void> _jump(int i) async {
+    final group = _groups[i].$2;
+    if (!group.mounted) return;
+    setState(() => _active = _jumping = i);
+    await Scrollable.ensureVisible(
+      group,
+      duration: context.read<UiPrefs>().reduceMotion
+          ? Duration.zero
+          : Motion.medium4,
+      curve: Motion.emphasized,
+    );
+    _jumping = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final outline =
+            box.maxWidth >=
+            _columnWidth + _outlineGap + _outlineWidth + 2 * Space.xl;
+        final rail = outline ? _outlineGap + _outlineWidth : 0.0;
+        final column = math.min(
+          _columnWidth,
+          box.maxWidth - rail - Space.lg - Space.xl,
+        );
+        final side = (box.maxWidth - rail - column) / 2;
+        return Stack(
+          children: [
+            SettingsOutlineScope(
+              outline: _outline,
+              // Groups that open or close change where the others are
+              // without a scroll.
+              child: NotificationListener<ScrollMetricsNotification>(
+                onNotification: (_) {
+                  _track();
+                  return false;
+                },
+                child: KeyedSubtree(
+                  key: _list,
+                  child: ListView(
+                    key: widget.storageKey,
+                    controller: _scroll,
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      side,
+                      Space.xxl,
+                      side + rail,
+                      Space.huge + MediaQuery.paddingOf(context).bottom,
+                    ),
+                    children: [widget.child],
+                  ),
+                ),
+              ),
+            ),
+            if (outline && _groups.length > 1)
+              PositionedDirectional(
+                top: Space.xxl,
+                bottom: Space.xl,
+                end: side,
+                width: _outlineWidth,
+                // The wheel over the outline still scrolls the pane.
+                child: Listener(
+                  onPointerSignal: (e) {
+                    if (e is PointerScrollEvent && _scroll.hasClients) {
+                      _scroll.position.pointerScroll(e.scrollDelta.dy);
+                    }
+                  },
+                  child: _Outline(
+                    titles: [for (final (title, _) in _groups) title],
+                    active: _active,
+                    onTap: _jump,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 本页内容: a pane's groups on a track, the one being read marked.
+class _Outline extends StatelessWidget {
+  const _Outline({
+    required this.titles,
+    required this.active,
+    required this.onTap,
+  });
+  final List<String> titles;
+  final int active;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: Space.md + 2,
+              top: Space.sm,
+              bottom: Space.md,
+            ),
+            child: Semantics(
+              header: true,
+              child: Text(
+                l10n.settingsOnThisPage,
+                style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+              ),
+            ),
+          ),
+          for (var i = 0; i < titles.length; i++)
+            _OutlineItem(
+              title: titles[i],
+              active: i == active,
+              onTap: () => onTap(i),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OutlineItem extends StatelessWidget {
+  const _OutlineItem({
+    required this.title,
+    required this.active,
+    required this.onTap,
+  });
+  final String title;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    return Semantics(
+      button: true,
+      selected: active,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(Corners.xs),
+        child: AnimatedContainer(
+          duration: Motion.short4,
+          curve: Motion.standard,
+          constraints: const BoxConstraints(minHeight: 36),
+          alignment: AlignmentDirectional.centerStart,
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            Space.md,
+            Space.xs + 2,
+            Space.sm,
+            Space.xs + 2,
+          ),
+          decoration: BoxDecoration(
+            border: BorderDirectional(
+              start: BorderSide(
+                color: active ? cs.primary : cs.outlineVariant,
+                width: 2,
+              ),
+            ),
+          ),
+          child: Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: tt.bodyMedium?.copyWith(
+              color: active ? cs.primary : cs.onSurfaceVariant,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

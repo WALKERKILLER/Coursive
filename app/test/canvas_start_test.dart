@@ -204,17 +204,11 @@ void main() {
     await t.pump();
     final rail = find.byKey(const ValueKey('shell-rail'));
     expect(t.widget<GlassNavRail>(rail).items, isNotEmpty);
-    expect(
-      find.descendant(of: rail, matching: find.text(l10n.navTasks)),
-      findsNothing,
-    );
-    expect(
-      find.descendant(of: rail, matching: find.byTooltip(l10n.commonDownload)),
-      findsNothing,
-    );
     for (final entry in [
       (l10n.canvasMaterials, Tabs.materials),
       (l10n.commonSchedule, Tabs.schedule),
+      (l10n.commonDownload, Tabs.downloads),
+      (l10n.commonScheduledTasks, Tabs.tasks),
       (l10n.commonPlugins, Tabs.plugins),
       (l10n.commonSettings, Tabs.settings),
       (l10n.navCanvas, Tabs.home),

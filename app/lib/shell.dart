@@ -422,6 +422,31 @@ class _AppShellState extends State<AppShell> {
         sc.index >= SizeClass.expanded.index && prefs.assistantDocked;
     final railOrder = NavLayout.railOrder(prefs);
     final railMain = railOrder.take(NavLayout.railMain(prefs)).toList();
+    final railTools = [
+      for (final i in railOrder.skip(railMain.length))
+        if (i != Tabs.settings) i,
+    ];
+    // An unlabeled destination shows where the learner is with the same
+    // container the labeled ones use.
+    Widget railIcon(int i) => IconButton(
+      key: ValueKey('shell-rail-${Tabs.names[i]}'),
+      isSelected: i == _index,
+      tooltip: _dests[i].label,
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? cs.secondaryContainer
+              : null,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? cs.onSecondaryContainer
+              : cs.onSurfaceVariant,
+        ),
+      ),
+      icon: icon(i, i == _index),
+      onPressed: () => _select(i),
+    );
     return Scaffold(
       body: Row(
         children: [
@@ -441,16 +466,15 @@ class _AppShellState extends State<AppShell> {
                 selected: railMain.indexOf(_index),
                 onSelected: (i) => _select(railMain[i]),
                 brand: const _BrandMark(),
+                // Tools that report progress, then the app's own controls;
+                // space, not a line, separates the two groups.
                 trailing: Column(
                   children: [
-                    for (final i in railOrder.skip(railMain.length))
-                      IconButton(
-                        isSelected: i == _index,
-                        tooltip: _dests[i].label,
-                        icon: icon(i, i == _index),
-                        onPressed: () => _select(i),
-                      ),
+                    for (final i in railTools) railIcon(i),
+                    if (railTools.isNotEmpty) const SizedBox(height: Space.lg),
                     const NotificationBell(),
+                    if (!railMain.contains(Tabs.settings))
+                      railIcon(Tabs.settings),
                     const SizedBox(height: Space.sm),
                     Tooltip(
                       message: l10n.shellProfileTooltip(

@@ -12,6 +12,7 @@ import '../../core/shell_navigation.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/horizontal_scroller.dart';
 import '../../widgets/pickers.dart';
+import '../../widgets/selection.dart';
 import '../../widgets/plugin_glyph.dart';
 import '../../widgets/states.dart';
 import '../assistant/assistant_presentation.dart' show askInSheet;
@@ -305,12 +306,14 @@ class _PluginsPageState extends State<PluginsPage> {
   String? _picked; // 发现: the plugin in the side pane
   Map<String, dynamic>? _shown; // 发现: the pane's content, kept while it closes
   ({String id, bool source})? _selected; // 已安装: the plugin beside the list
+  final _pick = SelectionController(); // 已安装: plugins picked for the bar
 
   @override
   void initState() {
     super.initState();
     pluginsView.addListener(_onView);
     _marketCategory.addListener(_onView);
+    _pick.addListener(_onView);
     final store = context.read<PluginStore>();
     if (store.ready) {
       store.load();
@@ -323,10 +326,47 @@ class _PluginsPageState extends State<PluginsPage> {
     pluginsView.removeListener(_onView);
     _marketCategory.removeListener(_onView);
     _compareExamples.dispose();
+    _pick.dispose();
     super.dispose();
   }
 
-  void _onView() => setState(() {});
+  void _onView() {
+    if (pluginsView.value != 1 && _pick.active) _pick.end();
+    setState(() {});
+  }
+
+  /// Enables, disables or uninstalls the picked plugins.
+  Future<void> _bulk(PluginStore store, String action) async {
+    final picked = store.installed.where((p) => _pick.contains('${p['id']}'));
+    final targets = switch (action) {
+      'enable' => picked.where((p) => p['state'] == 'disabled'),
+      'disable' => picked.where((p) => p['enabled'] == true),
+      _ => picked,
+    }.map((p) => '${p['id']}').toList();
+    if (targets.isEmpty) return;
+    if (action == 'uninstall' &&
+        !await confirmBulkDelete(
+          context,
+          targets.length,
+          l10n.pluginsUninstallBody,
+          action: l10n.commonUninstall,
+        )) {
+      return;
+    }
+    final r = await runForEach(
+      targets,
+      (id) => action == 'uninstall'
+          ? store.uninstall(id)
+          : store.update(id, {'enabled': action == 'enable'}),
+    );
+    if (!mounted) return;
+    _pick.end();
+    showBulkResult(context, switch (action) {
+      'enable' => l10n.commonEnabled,
+      'disable' => l10n.commonDisabled,
+      _ => l10n.pluginsUninstalled,
+    }, r);
+  }
 
   Future<void> _loadCatalog() async {
     if (_fetching) return;
@@ -480,10 +520,7 @@ class _PluginsPageState extends State<PluginsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              l10n.commonPlugins,
-              style: compact ? tt.headlineMedium : tt.displaySmall,
-            ),
+            Text(l10n.commonPlugins, style: context.pageTitleStyle),
             const SizedBox(height: Space.xs),
             Text(
               sub,
@@ -809,6 +846,45 @@ class _PluginsPageState extends State<PluginsPage> {
       ),
     ];
     final flat = [for (final (_, items) in groups) ...items];
+    final picking = _pick.active;
+    final picked = flat.where((p) => _pick.contains('${p['id']}')).toList();
+    final toolbar = picking
+        ? SelectionBar(
+            count: picked.length,
+            allSelected: picked.length == flat.length,
+            onClose: _pick.end,
+            onToggleAll: () => _pick.toggleAll(flat.map((p) => '${p['id']}')),
+            actions: [
+              SelectionAction(
+                icon: Icons.toggle_on_outlined,
+                label: l10n.commonEnable,
+                onPressed: picked.any((p) => p['state'] == 'disabled')
+                    ? () => _bulk(store, 'enable')
+                    : null,
+              ),
+              SelectionAction(
+                icon: Icons.toggle_off_outlined,
+                label: l10n.commonDisable,
+                onPressed: picked.any((p) => p['enabled'] == true)
+                    ? () => _bulk(store, 'disable')
+                    : null,
+              ),
+              SelectionAction(
+                icon: Icons.delete_outline_rounded,
+                label: l10n.commonUninstall,
+                destructive: true,
+                onPressed: picked.isEmpty
+                    ? null
+                    : () => _bulk(store, 'uninstall'),
+              ),
+            ],
+          )
+        : flat.isEmpty
+        ? null
+        : Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: SelectionStartButton(onPressed: _pick.start),
+          );
     final sourceSelection = _selected?.source == true
         ? sources.where((p) => p.id == _selected?.id).firstOrNull
         : null;
@@ -836,6 +912,11 @@ class _PluginsPageState extends State<PluginsPage> {
 
     List<Widget> rows({required bool cards}) => [
       PluginPageLauncher(store: store),
+      if (toolbar != null && !wide)
+        Padding(
+          padding: const EdgeInsets.only(bottom: Space.sm),
+          child: toolbar,
+        ),
       if (sources.isNotEmpty) ...[
         heading(l10n.sourcesMarketTitle, sources.length),
         for (final p in sources)
@@ -854,8 +935,11 @@ class _PluginsPageState extends State<PluginsPage> {
                       'state': p.enabled ? 'enabled' : 'disabled',
                     },
                     selected: p == selectedSource,
-                    onTap: () =>
-                        setState(() => _selected = (id: p.id, source: true)),
+                    onTap: picking
+                        ? null
+                        : () => setState(
+                            () => _selected = (id: p.id, source: true),
+                          ),
                   ),
           ),
       ],
@@ -869,14 +953,19 @@ class _PluginsPageState extends State<PluginsPage> {
                 plugin: p,
                 card: cards,
                 update: _listing('${p['id']}')?['update'] == true,
-                selected:
-                    !cards && selectedSource == null && p == selectedAgent,
-                onTap: cards
+                picked: picking ? _pick.contains('${p['id']}') : null,
+                selected: picking
+                    ? _pick.contains('${p['id']}')
+                    : !cards && selectedSource == null && p == selectedAgent,
+                onTap: picking
+                    ? () => _pick.toggle('${p['id']}')
+                    : cards
                     ? () => _openDetail(_listing('${p['id']}') ?? p)
                     : () => setState(
                         () => _selected = (id: '${p['id']}', source: false),
                       ),
-                onToggle: cards && p['state'] != 'needs_consent'
+                onLongPress: picking ? null : () => _pick.start('${p['id']}'),
+                onToggle: cards && !picking && p['state'] != 'needs_consent'
                     ? (v) => toggle(p, v)
                     : null,
               ),
@@ -910,28 +999,43 @@ class _PluginsPageState extends State<PluginsPage> {
       max: kMaxContentWidth + 200,
       child: Padding(
         padding: EdgeInsets.fromLTRB(pad - Space.sm, 0, pad, pad),
-        child: Row(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              width: width >= 1200 ? 380 : 320,
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: Space.xl),
-                children: rows(cards: false),
+            if (toolbar != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Space.sm),
+                child: toolbar,
               ),
-            ),
-            const SizedBox(width: Space.md),
             Expanded(
-              child: selectedSource != null
-                  ? ListView(
-                      children: [
-                        SourcePluginCard(
-                          key: ValueKey(selectedSource.id),
-                          plugin: selectedSource,
-                        ),
-                      ],
-                    )
-                  : _pane(_listing('${selectedAgent!['id']}') ?? selectedAgent),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: width >= 1200 ? 380 : 320,
+                    child: ListView(
+                      padding: const EdgeInsets.only(bottom: Space.xl),
+                      children: rows(cards: false),
+                    ),
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: selectedSource != null
+                        ? ListView(
+                            children: [
+                              SourcePluginCard(
+                                key: ValueKey(selectedSource.id),
+                                plugin: selectedSource,
+                              ),
+                            ],
+                          )
+                        : _pane(
+                            _listing('${selectedAgent!['id']}') ??
+                                selectedAgent,
+                          ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -1081,15 +1185,20 @@ class _InstalledRow extends StatelessWidget {
   const _InstalledRow({
     required this.plugin,
     required this.onTap,
+    this.onLongPress,
     this.onToggle,
     this.card = false,
     this.update = false,
     this.selected = false,
+    this.picked,
   });
   final Map<String, dynamic> plugin;
-  final VoidCallback onTap;
+  final VoidCallback? onTap, onLongPress;
   final ValueChanged<bool>? onToggle;
   final bool card, update, selected;
+
+  /// Whether the row is picked, while picking; null otherwise.
+  final bool? picked;
 
   @override
   Widget build(BuildContext context) {
@@ -1109,6 +1218,7 @@ class _InstalledRow extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          onLongPress: onLongPress,
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               Space.md,
@@ -1118,11 +1228,19 @@ class _InstalledRow extends StatelessWidget {
             ),
             child: Row(
               children: [
-                PluginGlyph(
-                  icon: plugin['icon'],
-                  id: plugin['id'],
-                  size: 44,
-                  muted: state == 'disabled',
+                AnimatedSwitcher(
+                  duration: Motion.durationOf(context, Motion.short4),
+                  child: picked != null
+                      ? SelectionMark(
+                          key: const ValueKey('pick'),
+                          selected: picked!,
+                        )
+                      : PluginGlyph(
+                          icon: plugin['icon'],
+                          id: plugin['id'],
+                          size: 44,
+                          muted: state == 'disabled',
+                        ),
                 ),
                 const SizedBox(width: Space.md),
                 Expanded(

@@ -65,6 +65,9 @@ void main() {
     expect(marks, hasLength(2), reason: 'the 本地识别 card and the channel badge');
     expect(find.text('本'), findsNothing);
     expect(find.image(const AssetImage('assets/brands/bcut.png')), findsOneWidget);
+    // Strategy chips stay one line: the model name lives in the tooltip.
+    expect(find.widgetWithText(ChoiceChip, '优先本地'), findsOneWidget);
+    expect(find.byTooltip('本地 · Qwen3-ASR 0.6B'), findsOneWidget);
   });
 
   testWidgets('an unknown local model falls back to its own initial', (tester) async {
@@ -95,5 +98,59 @@ void main() {
     expect(rebuilds, 1);
     expect(find.byIcon(Icons.history_rounded), findsOneWidget, reason: 'the recent events log');
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('recent recognition events render as a folded log', (tester) async {
+    final api = _Api([channel('local', '本地 · Qwen3-ASR 0.6B', model: 'qwen3-asr-0.6b'), channel('bcut', '必剪')])
+      ..events = [
+        {'at': 1797400000, 'channel': '必剪', 'chunk': '2/5', 'secs': 1200.0, 'took': 31.4, 'ok': true},
+        {'at': 1797400100, 'channel': '剪映', 'chunk': '3/5', 'secs': 1200.0, 'took': 2.0, 'ok': false, 'error': 'HTTP 429 too many requests'},
+      ];
+    await open(tester, api.channels, api: api);
+    expect(tester.takeException(), isNull);
+    expect(find.byIcon(Icons.history_rounded), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.history_rounded));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('HTTP 429 too many requests'), findsOneWidget);
+  });
+
+  testWidgets('the event log survives returning to a scrolled settings pane', (tester) async {
+    final api = _Api([channel('bcut', '必剪')])
+      ..events = [
+        {'at': 1797400000, 'channel': '必剪', 'chunk': '1/3', 'secs': 1200, 'took': 12.5, 'ok': true},
+      ];
+    final shown = ValueNotifier(true);
+    tester.view.physicalSize = const Size(900, 500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: _App(api),
+        child: MaterialApp(
+          home: Scaffold(
+            body: ValueListenableBuilder(
+              valueListenable: shown,
+              // Like the settings pane: a scroll view keyed per category.
+              builder: (_, on, _) => on
+                  ? ListView(
+                      key: const PageStorageKey('settings-transfer'),
+                      children: [AsrSettings(server: {}, put: (_, _) async {}), const SizedBox(height: 1200)],
+                    )
+                  : const SizedBox(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    shown.value = false;
+    await tester.pumpAndSettle();
+    shown.value = true;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ErrorWidget), findsNothing);
   });
 }

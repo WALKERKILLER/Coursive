@@ -105,9 +105,7 @@ void main() {
       api.responses['/api/library'] = {
         'stats': {'local_lectures': 3, 'bytes': 1024},
       };
-      await t.tap(find.byKey(const ValueKey('materials-more')));
-      await t.pumpAndSettle();
-      await t.tap(find.text(l10n.spaceStorageIndex));
+      await t.tap(find.byKey(const ValueKey('materials-index')));
       await t.pumpAndSettle();
       expect(find.textContaining('3 ${l10n.libraryStatLocal}'), findsOneWidget);
       await t.tap(find.text(l10n.libraryReindex));

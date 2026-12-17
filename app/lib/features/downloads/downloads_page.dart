@@ -13,6 +13,7 @@ import '../../core/open_path.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/course_visuals.dart';
 import '../../widgets/report_screen.dart';
+import '../../widgets/selection.dart';
 import '../../widgets/states.dart';
 import '../player/player_page.dart';
 import '../../l10n/l10n.dart';
@@ -142,16 +143,18 @@ class _DownloadsPageState extends State<DownloadsPage> {
             pad,
             Space.md,
           ),
+          // Full width, so the header shares the list's leading edge.
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                l10n.spaceJobs,
-                style: compact ? tt.headlineMedium : tt.displaySmall,
-              ),
+              Text(l10n.spaceJobs, style: context.pageTitleStyle),
               const SizedBox(height: Space.xs),
               AnimatedSwitcher(
                 duration: Motion.durationOf(context, Motion.short4),
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: AlignmentDirectional.centerStart,
+                  children: [...previous, ?current],
+                ),
                 child: Text(
                   key: ValueKey(running > 0),
                   running > 0
@@ -179,10 +182,14 @@ class _DownloadsPageState extends State<DownloadsPage> {
                       ButtonSegment(
                         value: 0,
                         icon: const Icon(Icons.downloading_rounded),
+                        // Counts what still needs the learner: running,
+                        // waiting, paused or failed jobs.
                         label: Text(
-                          jobs.isEmpty
+                          active.length + failed.length == 0
                               ? l10n.commonTasks
-                              : l10n.commonTasksCount(jobs.length),
+                              : l10n.commonTasksCount(
+                                  active.length + failed.length,
+                                ),
                         ),
                       ),
                       ButtonSegment(
@@ -195,10 +202,8 @@ class _DownloadsPageState extends State<DownloadsPage> {
                     onSelectionChanged: (v) => setState(() => _view = v.first),
                   ),
                   if (_view == 0 && pickable.isNotEmpty && !selecting)
-                    TextButton.icon(
+                    SelectionStartButton(
                       onPressed: () => setState(() => _selecting = true),
-                      icon: const Icon(Icons.checklist_rounded, size: 18),
-                      label: Text(l10n.downloadsSelectJobs),
                     ),
                 ],
               ),
@@ -228,27 +233,51 @@ class _DownloadsPageState extends State<DownloadsPage> {
                           pad - Space.xs,
                           Space.sm,
                         ),
-                        child: _SelectionBar(
+                        child: SelectionBar(
                           count: picked.length,
-                          allPicked: picked.length == pickable.length,
-                          showRetry: failed.isNotEmpty,
-                          can: {
-                            if (picked.any((j) => j.active)) 'pause',
-                            if (picked.any((j) => j.state == 'paused'))
-                              'resume',
-                            if (picked.any((j) => j.state == 'failed')) 'retry',
-                            if (picked.any(
-                              (j) => j.active || j.state == 'paused',
-                            ))
-                              'cancel',
-                          },
+                          allSelected: picked.length == pickable.length,
                           onClose: _endSelection,
-                          onAll: () => setState(
+                          onToggleAll: () => setState(
                             () => picked.length == pickable.length
                                 ? _picked.clear()
                                 : _picked.addAll(pickable.map((j) => j.id)),
                           ),
-                          onAction: (a) => _bulkPicked(a, picked),
+                          actions: [
+                            SelectionAction(
+                              icon: Icons.pause_rounded,
+                              label: l10n.commonPause,
+                              onPressed: picked.any((j) => j.active)
+                                  ? () => _bulkPicked('pause', picked)
+                                  : null,
+                            ),
+                            SelectionAction(
+                              icon: Icons.play_arrow_rounded,
+                              label: l10n.commonResume,
+                              onPressed: picked.any((j) => j.state == 'paused')
+                                  ? () => _bulkPicked('resume', picked)
+                                  : null,
+                            ),
+                            if (failed.isNotEmpty)
+                              SelectionAction(
+                                icon: Icons.refresh_rounded,
+                                label: l10n.commonRetry,
+                                onPressed:
+                                    picked.any((j) => j.state == 'failed')
+                                    ? () => _bulkPicked('retry', picked)
+                                    : null,
+                              ),
+                            SelectionAction(
+                              icon: Icons.stop_circle_outlined,
+                              label: l10n.downloadsCancelConfirm,
+                              destructive: true,
+                              onPressed:
+                                  picked.any(
+                                    (j) => j.active || j.state == 'paused',
+                                  )
+                                  ? () => _bulkPicked('cancel', picked)
+                                  : null,
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -396,21 +425,24 @@ class _DownloadsPageState extends State<DownloadsPage> {
               pad - Space.sm,
               Space.xs,
             ),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Space.sm),
-                  child: Text(
-                    '$title · ${list.length}',
-                    style: Theme.of(context).textTheme.titleSmall
-                        ?.copyWith(color: cs.onSurfaceVariant),
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: Space.sm),
+                    child: Text(
+                      '$title · ${list.length}',
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(color: cs.onSurfaceVariant),
+                    ),
                   ),
-                ),
-                // The toolbar takes over while picking jobs.
-                if (!selecting) Wrap(children: actions),
-              ],
+                  // The toolbar takes over while picking jobs.
+                  if (!selecting) Wrap(children: actions),
+                ],
+              ),
             ),
           ),
         ),
@@ -506,9 +538,13 @@ class _LocalViewState extends State<_LocalView> {
   String _filter = '';
   StreamSubscription? _sub;
 
+  /// Picked lectures; the bar deletes their files of the filtered kind.
+  final _pick = SelectionController();
+
   @override
   void initState() {
     super.initState();
+    _pick.addListener(() => setState(() {}));
     _load();
     _sub = context.read<AppState>().events.listen((e) {
       if (e['type'] == 'lecture_changed') _load();
@@ -518,14 +554,16 @@ class _LocalViewState extends State<_LocalView> {
   @override
   void dispose() {
     _sub?.cancel();
+    _pick.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
     try {
       final r = jsonList(await context.read<AppState>().api.get('/api/local'));
-      if (mounted)
-        setState(() => _items = r.map((e) => _LocalItem(e as Map)).toList());
+      if (!mounted) return;
+      setState(() => _items = r.map((e) => _LocalItem(e as Map)).toList());
+      _pick.retain(_items!.map((i) => i.lectureId));
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
@@ -545,6 +583,30 @@ class _LocalViewState extends State<_LocalView> {
           return freed;
         },
       );
+
+  /// Deletes the shown files of the picked lectures.
+  Future<void> _deletePicked(List<_LocalItem> shown) async {
+    final picked = shown.where((i) => _pick.contains(i.lectureId)).toList();
+    if (picked.isEmpty) return;
+    final lectures = {for (final i in picked) i.lectureId};
+    await confirmDeleteFiles(
+      context,
+      what: l10n.downloadsPickedFiles(
+        lectures.length,
+        fmtBytes(picked.fold(0, (s, i) => s + i.bytes)),
+      ),
+      run: () async {
+        final app = context.read<AppState>();
+        var freed = 0;
+        for (final i in picked) {
+          freed += await app.removeAsset(i.lectureId, i.kind);
+        }
+        _pick.end();
+        await _load();
+        return freed;
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -634,6 +696,9 @@ class _LocalViewState extends State<_LocalView> {
                                   ),
                                 ),
                               ),
+                              const Spacer(),
+                              if (!_pick.active)
+                                SelectionStartButton(onPressed: _pick.start),
                             ],
                           ),
                           const SizedBox(height: Space.md),
@@ -694,6 +759,45 @@ class _LocalViewState extends State<_LocalView> {
                 ),
               ),
             ),
+            if (_pick.active)
+              PinnedHeaderSliver(
+                child: ContentWidth(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      pad - Space.xs,
+                      Space.xs,
+                      pad - Space.xs,
+                      Space.sm,
+                    ),
+                    child: Builder(
+                      builder: (context) {
+                        final ids = {for (final i in shown) i.lectureId};
+                        final picked = ids.where(_pick.contains).length;
+                        return SelectionBar(
+                          count: picked,
+                          allSelected: picked == ids.length,
+                          onClose: _pick.end,
+                          onToggleAll: () => _pick.toggleAll(ids),
+                          actions: [
+                            SelectionAction(
+                              icon: Icons.delete_forever_outlined,
+                              label: _filter.isEmpty
+                                  ? l10n.downloadsDeleteAllFiles
+                                  : l10n.downloadsDeleteKindFiles(
+                                      kindLabels[_filter] ?? _filter,
+                                    ),
+                              destructive: true,
+                              onPressed: picked == 0
+                                  ? null
+                                  : () => _deletePicked(shown),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
             for (final c in courses.entries) ...[
               SliverToBoxAdapter(
                 child: ContentWidth(
@@ -720,6 +824,8 @@ class _LocalViewState extends State<_LocalView> {
                           _kindOrder.indexOf(b.kind),
                     );
                   final first = list.first;
+                  final picking = _pick.active;
+                  final picked = _pick.contains(entry.key);
                   return ContentWidth(
                     child: Padding(
                       padding: EdgeInsets.symmetric(
@@ -728,10 +834,17 @@ class _LocalViewState extends State<_LocalView> {
                       ),
                       child: Card(
                         margin: EdgeInsets.zero,
-                        color: cs.surfaceContainer,
+                        color: picked
+                            ? cs.secondaryContainer
+                            : cs.surfaceContainer,
                         child: InkWell(
                           borderRadius: BorderRadius.circular(Corners.md),
-                          onTap: list.any((x) => x.kind == 'video')
+                          onLongPress: picking
+                              ? null
+                              : () => _pick.start(entry.key),
+                          onTap: picking
+                              ? () => _pick.toggle(entry.key)
+                              : list.any((x) => x.kind == 'video')
                               ? () => Navigator.of(context, rootNavigator: true)
                                     .push(
                                       MaterialPageRoute(
@@ -749,6 +862,16 @@ class _LocalViewState extends State<_LocalView> {
                             ),
                             child: Row(
                               children: [
+                                if (picking) ...[
+                                  Semantics(
+                                    selected: picked,
+                                    child: SelectionMark(
+                                      selected: picked,
+                                      size: 40,
+                                    ),
+                                  ),
+                                  const SizedBox(width: Space.lg),
+                                ],
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
@@ -787,59 +910,65 @@ class _LocalViewState extends State<_LocalView> {
                                                   .downloadsDeleteKindFiles(
                                                     kindLabels[it.kind] ?? '',
                                                   ),
-                                              onDeleted: () => _delete(
-                                                it.lectureId,
-                                                [it.kind],
-                                                l10n.downloadsLectureKind(
-                                                  kindLabels[it.kind] ??
-                                                      it.kind,
-                                                  fmtBytes(it.bytes),
-                                                ),
-                                              ),
+                                              onDeleted: picking
+                                                  ? null
+                                                  : () => _delete(
+                                                      it.lectureId,
+                                                      [it.kind],
+                                                      l10n.downloadsLectureKind(
+                                                        kindLabels[it.kind] ??
+                                                            it.kind,
+                                                        fmtBytes(it.bytes),
+                                                      ),
+                                                    ),
                                             ),
                                         ],
                                       ),
                                     ],
                                   ),
                                 ),
-                                MenuAnchor(
-                                  menuChildren: [
-                                    if (canOpenFolders)
-                                      MenuItemButton(
-                                        leadingIcon: const Icon(
-                                          Icons.folder_open_outlined,
+                                if (!picking)
+                                  MenuAnchor(
+                                    menuChildren: [
+                                      if (canOpenFolders)
+                                        MenuItemButton(
+                                          leadingIcon: const Icon(
+                                            Icons.folder_open_outlined,
+                                          ),
+                                          onPressed: () =>
+                                              revealLecture(context, entry.key),
+                                          child: Text(l10n.commonShowInFolder),
                                         ),
-                                        onPressed: () =>
-                                            revealLecture(context, entry.key),
-                                        child: Text(l10n.commonShowInFolder),
-                                      ),
-                                    MenuItemButton(
-                                      leadingIcon: Icon(
-                                        Icons.delete_forever_outlined,
-                                        color: cs.error,
-                                      ),
-                                      onPressed: () => _delete(
-                                        entry.key,
-                                        [for (final x in list) x.kind],
-                                        l10n.downloadsLectureAllFiles(
-                                          fmtBytes(
-                                            list.fold(0, (s, x) => s + x.bytes),
+                                      MenuItemButton(
+                                        leadingIcon: Icon(
+                                          Icons.delete_forever_outlined,
+                                          color: cs.error,
+                                        ),
+                                        onPressed: () => _delete(
+                                          entry.key,
+                                          [for (final x in list) x.kind],
+                                          l10n.downloadsLectureAllFiles(
+                                            fmtBytes(
+                                              list.fold(
+                                                0,
+                                                (s, x) => s + x.bytes,
+                                              ),
+                                            ),
                                           ),
                                         ),
+                                        child: Text(
+                                          l10n.downloadsDeleteAllFiles,
+                                          style: TextStyle(color: cs.error),
+                                        ),
                                       ),
-                                      child: Text(
-                                        l10n.downloadsDeleteAllFiles,
-                                        style: TextStyle(color: cs.error),
-                                      ),
+                                    ],
+                                    builder: (context, m, _) => IconButton(
+                                      tooltip: l10n.commonMore,
+                                      onPressed: () =>
+                                          m.isOpen ? m.close() : m.open(),
+                                      icon: const Icon(Icons.more_vert_rounded),
                                     ),
-                                  ],
-                                  builder: (context, m, _) => IconButton(
-                                    tooltip: l10n.commonMore,
-                                    onPressed: () =>
-                                        m.isOpen ? m.close() : m.open(),
-                                    icon: const Icon(Icons.more_vert_rounded),
                                   ),
-                                ),
                               ],
                             ),
                           ),
@@ -948,22 +1077,7 @@ class _JobTile extends StatelessWidget {
     final done = job.state == 'done';
     final pickMode = selecting && onPick != null;
     final Widget lead = pickMode
-        ? AnimatedContainer(
-            key: const ValueKey('pick'),
-            duration: Motion.durationOf(context, Motion.short4),
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: picked ? cs.primary : Colors.transparent,
-              borderRadius: BorderRadius.circular(
-                picked ? Corners.md : Corners.full,
-              ),
-              border: picked ? null : Border.all(color: cs.outline, width: 2),
-            ),
-            child: picked
-                ? Icon(Icons.check_rounded, color: cs.onPrimary)
-                : null,
-          )
+        ? SelectionMark(key: const ValueKey('pick'), selected: picked)
         : Container(
             key: ValueKey(
               done
@@ -1259,111 +1373,6 @@ class _JobProgress extends StatelessWidget {
           ],
         ),
       ],
-    );
-  }
-}
-
-/// Floating toolbar for the picked jobs (M3 Expressive floating toolbar):
-/// actions that don't apply to any picked job stay visible but disabled.
-class _SelectionBar extends StatelessWidget {
-  const _SelectionBar({
-    required this.count,
-    required this.allPicked,
-    required this.showRetry,
-    required this.can,
-    required this.onClose,
-    required this.onAll,
-    required this.onAction,
-  });
-  final int count;
-  final bool allPicked, showRetry;
-  final Set<String> can;
-  final VoidCallback onClose, onAll;
-  final ValueChanged<String> onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    return Material(
-      color: cs.secondaryContainer,
-      elevation: 3,
-      shadowColor: cs.shadow,
-      surfaceTintColor: Colors.transparent,
-      shape: const StadiumBorder(),
-      child: Padding(
-        padding: const EdgeInsets.all(Space.xs),
-        child: IconButtonTheme(
-          data: IconButtonThemeData(
-            style: IconButton.styleFrom(
-              foregroundColor: cs.onSecondaryContainer,
-            ),
-          ),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final labels = box.maxWidth >= 640;
-              Widget act(String a, IconData icon, String label) {
-                final on = can.contains(a) ? () => onAction(a) : null;
-                return labels
-                    ? TextButton.icon(
-                        onPressed: on,
-                        style: TextButton.styleFrom(
-                          foregroundColor: cs.onSecondaryContainer,
-                        ),
-                        icon: Icon(icon, size: 20),
-                        label: Text(label),
-                      )
-                    : IconButton(
-                        tooltip: label,
-                        onPressed: on,
-                        icon: Icon(icon),
-                      );
-              }
-
-              return Row(
-                children: [
-                  IconButton(
-                    tooltip: l10n.downloadsExitSelection,
-                    onPressed: onClose,
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                  const SizedBox(width: Space.xs),
-                  Expanded(
-                    child: Text(
-                      l10n.downloadsSelectedCount(count),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: tt.titleSmall?.copyWith(
-                        color: cs.onSecondaryContainer,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: allPicked
-                        ? l10n.downloadsSelectNone
-                        : l10n.commonSelectAll,
-                    onPressed: onAll,
-                    icon: Icon(
-                      allPicked
-                          ? Icons.deselect_rounded
-                          : Icons.select_all_rounded,
-                    ),
-                  ),
-                  act('pause', Icons.pause_rounded, l10n.commonPause),
-                  act('resume', Icons.play_arrow_rounded, l10n.commonResume),
-                  if (showRetry)
-                    act('retry', Icons.refresh_rounded, l10n.commonRetry),
-                  act(
-                    'cancel',
-                    Icons.stop_circle_outlined,
-                    l10n.downloadsCancelConfirm,
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
     );
   }
 }

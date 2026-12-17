@@ -19,7 +19,7 @@ class _ShelfHeader extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l10n.panelMaterials, style: theme.textTheme.headlineMedium),
+              Text(l10n.panelMaterials, style: context.pageTitleStyle),
               const SizedBox(height: Space.xs),
               Text(
                 summary,
@@ -73,31 +73,18 @@ class _ShelfActions extends StatelessWidget {
           onPressed: onCreate,
           child: Text(l10n.localCourseCreate),
         ),
-        PopupMenuButton<String>(
-          key: const ValueKey('materials-more'),
-          tooltip: l10n.commonMore,
-          onSelected: (item) {
-            if (item == 'index') {
-              final api = context.read<AppState>().api;
-              showDialog<void>(
-                context: context,
-                builder: (_) => _LibraryIndex(api: api),
-              );
-            } else {
-              ShellScope.of(context).goTo(Tabs.tasks);
-            }
+        IconButton(
+          key: const ValueKey('materials-index'),
+          tooltip: l10n.spaceStorageIndex,
+          style: IconButton.styleFrom(minimumSize: target),
+          onPressed: () {
+            final api = context.read<AppState>().api;
+            showDialog<void>(
+              context: context,
+              builder: (_) => _LibraryIndex(api: api),
+            );
           },
-          itemBuilder: (_) => [
-            PopupMenuItem(value: 'index', child: Text(l10n.spaceStorageIndex)),
-            PopupMenuItem(
-              value: 'automation',
-              child: Text(l10n.shelfAutomation),
-            ),
-          ],
-          child: const SizedBox.square(
-            dimension: 48,
-            child: Icon(Icons.more_horiz),
-          ),
+          icon: const Icon(Icons.inventory_2_outlined),
         ),
       ],
     );

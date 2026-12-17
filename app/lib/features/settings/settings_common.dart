@@ -34,8 +34,59 @@ class ServerSettings extends ChangeNotifier {
   }
 }
 
+/// The groups a settings pane holds, for the outline beside a wide pane.
+/// Each [SettingsGroup] under a [SettingsOutlineScope] adds itself.
+class SettingsOutline extends ChangeNotifier {
+  final List<_SettingsGroupState> _groups = [];
+  bool _pending = false, _disposed = false;
+
+  /// The groups' titles and contexts, in the order they were built.
+  List<(String, BuildContext)> get groups => [
+        for (final g in _groups)
+          if (g.mounted) (g.widget.title, g.context),
+      ];
+
+  void _add(_SettingsGroupState g) {
+    _groups.add(g);
+    _changed();
+  }
+
+  void _remove(_SettingsGroupState g) {
+    _groups.remove(g);
+    _changed();
+  }
+
+  // Groups come and go while the pane builds; listeners hear after the
+  // frame, once the groups have been laid out.
+  void _changed() {
+    if (_pending || _disposed) return;
+    _pending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pending = false;
+      if (!_disposed) notifyListeners();
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
+
+/// Collects the [SettingsGroup]s below it into [outline].
+class SettingsOutlineScope extends InheritedWidget {
+  const SettingsOutlineScope({super.key, required this.outline, required super.child});
+  final SettingsOutline outline;
+
+  static SettingsOutline? maybeOf(BuildContext context) => context.getInheritedWidgetOfExactType<SettingsOutlineScope>()?.outline;
+
+  @override
+  bool updateShouldNotify(SettingsOutlineScope oldWidget) => outline != oldWidget.outline;
+}
+
 /// A titled group of settings on a tonal container.
-class SettingsGroup extends StatelessWidget {
+class SettingsGroup extends StatefulWidget {
   const SettingsGroup({super.key, required this.title, required this.children, this.icon, this.leading, this.padding});
   final String title;
   final IconData? icon;
@@ -46,9 +97,32 @@ class SettingsGroup extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
 
   @override
+  State<SettingsGroup> createState() => _SettingsGroupState();
+}
+
+class _SettingsGroupState extends State<SettingsGroup> {
+  SettingsOutline? _outline;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final outline = SettingsOutlineScope.maybeOf(context);
+    if (outline == _outline) return;
+    _outline?._remove(this);
+    _outline = outline?.._add(this);
+  }
+
+  @override
+  void dispose() {
+    _outline?._remove(this);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final SettingsGroup(:title, :icon, :leading, :children, :padding) = widget;
     final mark = leading ?? (icon == null ? null : Icon(icon, size: 18, color: cs.primary));
     return Padding(
       padding: const EdgeInsets.only(top: Space.xl),

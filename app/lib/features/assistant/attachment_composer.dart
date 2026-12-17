@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -223,12 +224,39 @@ class AttachmentButton extends StatelessWidget {
         ?.state;
     if (state == null) return const SizedBox.shrink();
     return IconButton(
-      visualDensity: VisualDensity.compact,
+      style: composerControl(),
       tooltip: l10n.attPick,
       onPressed: state.choose,
-      icon: const Icon(Icons.attach_file, size: 19),
+      icon: const Icon(Icons.attach_file_rounded),
     );
   }
+}
+
+/// One line of composer input and every control beside it share this height,
+/// so a bottom-aligned row keeps each icon centred on the last line of text
+/// whatever the density setting or platform tap-target padding.
+const double composerLine = 40;
+
+/// A circular composer control of [composerLine], merged over [style].
+ButtonStyle composerControl([ButtonStyle? style]) =>
+    (style ?? const ButtonStyle()).merge(
+      IconButton.styleFrom(
+        fixedSize: const Size.square(composerLine),
+        minimumSize: Size.zero,
+        padding: EdgeInsets.zero,
+        iconSize: 22,
+        visualDensity: VisualDensity.standard,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+    );
+
+/// Input padding that makes one line of [style] exactly [composerLine] tall.
+EdgeInsets composerInputPadding(TextStyle? style, {double horizontal = 0}) {
+  final line = (style?.fontSize ?? 16) * (style?.height ?? 1.5);
+  return EdgeInsets.symmetric(
+    horizontal: horizontal,
+    vertical: math.max(0, (composerLine - line) / 2),
+  );
 }
 
 class AttachmentTray extends StatelessWidget {

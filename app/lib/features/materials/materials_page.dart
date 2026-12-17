@@ -9,7 +9,6 @@ import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/open_path.dart';
-import '../../core/shell_navigation.dart';
 import '../../core/space.dart' as domain;
 import '../../core/ui_slots.dart';
 import '../../l10n/l10n.dart';
