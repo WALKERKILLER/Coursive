@@ -186,6 +186,12 @@ func (s *Server) editAgentSession(_ http.ResponseWriter, r *http.Request) (any, 
 	}
 	var kind *datasync.SessionKind
 	if r.Method == http.MethodPut {
+		// A new grant can precede its first message. Retain the grant ID
+		// contract, while allowing an existing imported conversation to be
+		// reclassified by its opaque ID. Deletion only forgets a map key.
+		if !validSessionID(id) && (s.Lib == nil || s.Lib.Native == nil || !s.Lib.Native.Snapshot().HasAssistant(id)) {
+			return nil, badRequest("会话标识无效")
+		}
 		kind = &datasync.SessionKind{}
 		if err := decode(r, kind); err != nil {
 			return nil, err

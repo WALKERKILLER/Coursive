@@ -52,6 +52,13 @@ func (g *Graph) assistant(id string) (Conversation, bool, error) {
 	return found, found.ID != "", nil
 }
 
+// HasAssistant distinguishes an imported opaque ID from a request to
+// allocate a new session grant. It does not open any transcript files.
+func (g *Graph) HasAssistant(id string) bool {
+	_, found, err := g.assistant(id)
+	return found && err == nil
+}
+
 func fingerprint(raw []byte) string {
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])

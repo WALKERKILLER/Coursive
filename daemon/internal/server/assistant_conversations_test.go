@@ -29,6 +29,26 @@ func TestAssistantConversationGuards(t *testing.T) {
 		}
 	}
 	const base = "/api/agent/conversations"
+	const escaped = "/device%3AA%2Fturn%3F%23"
+	const grant = "/api/agent/session-metadata" + escaped
+	const metadata = `{"kind":"chat"}`
+	request("PUT", grant, metadata, true, 400)
+	const opaque = `{"log":"{\"type\":\"session\",\"id\":\"device:A/turn?#\",\"version\":3}\n"}`
+	request("PUT", base+escaped, opaque, true, 200)
+	request("PUT", grant, metadata, true, 200)
+	request("GET", base+escaped, "", true, 200)
+	opaqueRoot, e := os.OpenRoot(s.Lib.Root)
+	if e != nil {
+		t.Fatal(e)
+	}
+	imported, e := s.Lib.Native.Snapshot().Assistant(opaqueRoot, "device:A/turn?#")
+	opaqueRoot.Close()
+	if e != nil {
+		t.Fatal(e)
+	}
+	request("DELETE", base+escaped+"?revision="+imported.Revision, "", true, 200)
+	request("DELETE", grant, "", true, 200)
+
 	const url = base + "/device%3Aone"
 	const body = `{"log":"{\"type\":\"session\",\"id\":\"device:one\",\"version\":3}\n"}`
 	request("GET", base, "", false, 403)
