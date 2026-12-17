@@ -122,11 +122,11 @@ class AppState extends ChangeNotifier
     }
     final ticket = ++_connecting;
     final base = daemon.baseUrl, token = daemon.token;
-    final probe = Api(
-      base,
-      token,
-      providerSettingsKey: daemon.providerSettingsKey,
-    );
+    // A connected embedding may provide its own client through the public getter.
+    final provided = connected && !identical(api, _api) ? api : null;
+    final probe =
+        provided ??
+        Api(base, token, providerSettingsKey: daemon.providerSettingsKey);
     Map<String, dynamic> snapshot;
     try {
       snapshot = (await probe.get('/api/health') as Map)
@@ -138,7 +138,7 @@ class AppState extends ChangeNotifier
       }
       return;
     } finally {
-      probe.close();
+      if (provided == null) probe.close();
     }
     if (_disposed || ticket != _connecting) return;
     final next = LibrarySession.from(snapshot);
@@ -177,12 +177,14 @@ class AppState extends ChangeNotifier
     unreadNotifications = 0;
     session = next;
     health = snapshot;
-    final client = Api(
-      base,
-      token,
-      providerSettingsKey: daemon.providerSettingsKey,
-      session: next,
-    );
+    final client =
+        provided ??
+        Api(
+          base,
+          token,
+          providerSettingsKey: daemon.providerSettingsKey,
+          session: next,
+        );
     _api = client;
     _connectEvents();
     _receiveStatus(status);
@@ -404,7 +406,7 @@ class AppState extends ChangeNotifier
       final client = api;
       final r = (await client.get('/api/sources') as Map)
           .cast<String, dynamic>();
-      if (_disposed || client != _api) return;
+      if (_disposed || client != api) return;
       plugins = jsonList(r['plugins'])
           .map((e) => SourcePlugin((e as Map).cast<String, dynamic>()))
           .toList();
