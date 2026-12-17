@@ -114,12 +114,12 @@ func TestCourseEvidenceIsolationUnicodeAndChange(t *testing.T) {
 		t.Fatal(hits, e)
 	}
 	source := StudyCourseSource{Path: rel}
-	out, e := l.ReadStudyCourseSource(ctx, "one", StudySourceRead{Source: source, Offset: 1, Limit: 4})
-	if e != nil || out.Text != "😀计算机" || out.OffsetUnit != "rune" || out.NextOffset != 5 || out.Page != 0 {
+	out, e := l.ReadStudyCourseSource(ctx, "one", StudySourceRead{Source: source, Offset: 1, Limit: 5})
+	if e != nil || out.Text != "😀计算机" || out.OffsetUnit != "utf16" || out.NextOffset != 6 || out.Page != 0 {
 		t.Fatal(out, e)
 	}
-	if offset, e := RuneOffsetUTF16(body, 2); e != nil || offset != 3 {
-		t.Fatal(offset, e)
+	if _, e = l.ReadStudyCourseSource(ctx, "one", StudySourceRead{Source: source, Offset: 2, Limit: 1}); !errors.Is(e, ErrStudyInvalid) {
+		t.Fatal("split surrogate accepted", e)
 	}
 	if _, e = l.ResolveStudyCourseSource(ctx, "one", StudySourceRead{Source: out}); e != nil {
 		t.Fatal(e)

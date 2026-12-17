@@ -119,7 +119,7 @@ func searchBlocks(md string, terms []string) []CoursewareHit {
 		if strings.TrimSpace(part) != "" {
 			blocks = append(blocks, block{off, part})
 		}
-		off += len([]rune(part)) + 2
+		off += textUnits(part) + 2
 	}
 	var hits []CoursewareHit
 	for i, b := range blocks {

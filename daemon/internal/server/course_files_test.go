@@ -122,7 +122,7 @@ func TestCourseFileRoutesAndFormerFileURL(t *testing.T) {
 		Dir  string `json:"dir"`
 		Next int    `json:"next"`
 	}
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &page) != nil || page.Text != "😀缓" || page.Dir != newParsed || page.Next != 3 {
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &page) != nil || page.Text != "😀" || page.Dir != newParsed || page.Next != 3 {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	w = call("GET", "/api/lectures/l/transcript-review/context", "", true)
@@ -217,79 +217,6 @@ process.stdin.pause();
 `)
 	node.resume()
 	node.wait()
-}
-
-func TestCourseReviewReusesOriginalNoteAndCard(t *testing.T) {
-	ctx := context.Background()
-	root := t.TempDir()
-	st, err := store.Open(filepath.Join(root, "library.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st.Close()
-	for _, c := range []store.Course{{ID: "os", Title: "操作系统"}, {ID: "other", Title: "其他课"}} {
-		if err := st.UpsertCourse(ctx, c); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := st.UpsertLectures(ctx, []store.Lecture{
-		{ID: "first", CourseID: "os", Title: "第一节"},
-		{ID: "next", CourseID: "os", Title: "另一节"},
-		{ID: "outside", CourseID: "other", Title: "外课"},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	lib, err := library.Open(root, st)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := &Server{Token: "fixture", St: st, Lib: lib, Bus: events.New(), Agent: &agent.Supervisor{}}
-	handler := s.Handler()
-	call := func(endpoint, body, token string, code int) map[string]string {
-		t.Helper()
-		request := httptest.NewRequest("POST", "/api/courses/os/"+endpoint, strings.NewReader(body))
-		request.Header.Set("Authorization", "Bearer "+token)
-		w := httptest.NewRecorder()
-		handler.ServeHTTP(w, request)
-		if w.Code != code {
-			t.Fatalf("HTTP %d, wanted %d: %s", w.Code, code, w.Body.String())
-		}
-		var result map[string]string
-		if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
-			t.Fatal(err)
-		}
-		return result
-	}
-	const body = `{"lecture_id":"first","body":"## 进程\n[课堂原文](coursive://lecture/first?t=20)"}`
-	call("review-handout", body, "wrong", 401)
-	call("review-handout", `{"lecture_id":"outside","body":"外课"}`, "fixture", 400)
-	created := call("review-handout", body, "fixture", 200)
-	call("material-folder", `{"name":"../test"}`, "fixture", 400)
-	folder := call("material-folder", `{"name":"历年试卷"}`, "fixture", 200)
-	if again := call("material-folder", `{"name":"历年试卷"}`, "fixture", 200); again["path"] != folder["path"] {
-		t.Fatal("retry created a different folder")
-	}
-	note, err := st.Note(ctx, created["note_id"])
-	if err != nil || !strings.HasSuffix(note.Path, ".md") || !strings.Contains(note.Body, "coursive://lecture/first?t=20") {
-		t.Fatal(note, err)
-	}
-	old := note.Body
-	note.BaseBody, note.Body = &old, note.Body+"\n\n我的补充"
-	if _, err = lib.SaveNote(ctx, note); err != nil {
-		t.Fatal(err)
-	}
-	retry := call("review-handout", `{"lecture_id":"next","body":"这段不能覆盖学生编辑"}`, "fixture", 200)
-	if retry["note_id"] != note.ID || retry["card_id"] != created["card_id"] || retry["lecture_id"] != "first" {
-		t.Fatalf("retry diverged from original: %v; %v", created, retry)
-	}
-	d, err := lib.StudyCanvas(ctx, "first")
-	if err != nil || len(d.Objects) != 2 || d.Objects[1].DocumentID != note.ID || d.Objects[1].Text != "" {
-		t.Fatalf("canvas should reference the note exactly once: %+v %v", d.Objects, err)
-	}
-	res, err := lib.StudyContext(ctx, "first", library.StudyContextRequest{Revision: d.Revision, Objects: []string{created["card_id"]}})
-	if err != nil || len(res.Sources) != 1 || !strings.Contains(res.Sources[0].Text, "我的补充") {
-		t.Fatalf("selection did not read the latest canonical note: %+v %v", res.Sources, err)
-	}
 }
 
 func TestStaleScheduleApprovalPreservesUserEdit(t *testing.T) {

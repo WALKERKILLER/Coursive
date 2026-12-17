@@ -270,7 +270,6 @@ class StudyCard {
   bool get pinnedAnswer =>
       (type == 'text' || type == 'practice') &&
       generation.startsWith('canvas-turn:');
-  bool get handout => type == 'practice' && pinnedAnswer;
   bool get generated =>
       const {'note', 'explanation', 'knowledge', 'practice'}.contains(type);
   String get contentText {
@@ -1620,6 +1619,6 @@ StudySelectionKind studyCardSelectionKind(StudyCard card) =>
       _ => StudySelectionKind.other,
     };
 
-/// Only an explicitly requested handout or card set enters batch review.
+/// Only an explicitly requested card set enters batch review.
 bool studyAnswerNeedsDraft(Map turn) =>
-    const {'handout', 'cards'}.contains(turn['result']?['keep_intent']);
+    turn['result']?['keep_intent'] == 'cards';

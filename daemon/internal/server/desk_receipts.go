@@ -127,13 +127,7 @@ func (s *Server) saveReceipt(rec deskReceipt) error {
 	}
 	return filecommit.PrivateBytes(root, rec.ID+".json", b)
 }
-func trackedWrite(name string) bool {
-	switch name {
-	case "create_course", "create_lecture", "attach_lecture_materials", "create_canvas", "open_canvas", "import_materials", "organize_folder", "request_material_prepare", "propose_schedule", "request_lecture_download", "propose", "note_learning_progress", "create_quiz":
-		return true
-	}
-	return false
-}
+func trackedWrite(name string) bool { return deskPolicies[name].receipt }
 func (s *Server) trackedDeskTool(w http.ResponseWriter, r *http.Request, g appGrant) (any, error) {
 	name := r.PathValue("tool")
 	if !trackedWrite(name) {

@@ -1,4 +1,13 @@
 {
+  "builtinSkills": "Study skills",
+  "skillSocratic": "Socratic tutoring",
+  "skillHandout": "Handout draft",
+  "skillPropose": "Suggest canvas edits",
+  "skillQuiz": "Create a quiz",
+  "skillChat": "Chat only",
+  "skillGentle": "Gentle",
+  "skillStrict": "Strict",
+  "skillTries": "Attempts before a hint",
   "upgradeImport": "Import a previous library",
   "upgradeClean": "Delete the pre-upgrade backup",
   "upgradeInspect": "Inspecting the previous library",

@@ -163,7 +163,7 @@ void main() {
       final api = SelectionApi(document().json())
         ..answerResult = {
           'state': 'done',
-          'keep_intent': 'handout',
+          'keep_intent': 'cards',
           'answer': '# 进程调度\n\n## 概念\n核心是轮流运行。\n\n## 自测\n为什么单核也能并发？\n\n## 下一步\n尝试举出一个例子。',
           'sources': [
             {

@@ -424,7 +424,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
         if (initial['send'] is String) {
           data!['allow_images'] = initial['allow_images'] == true;
           input.text = initial['send'] as String;
-          await start(task: initial['task'] as String?);
+          await start();
         } else if (initial['pick'] == true) {
           await pickSources();
         }
@@ -665,7 +665,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
     if (!objects.contains(id)) query['objects'] = [id, ...objects];
 
     final text = source.contentText;
-    final hash = source.markdownReader ? outlineNoteHash(source.text) : null;
+    final hash = source.markdownReader ? textFingerprint(source.text) : null;
     final exact =
         passage.start >= 0 &&
         passage.end > passage.start &&
@@ -742,9 +742,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
   }
 
   /// Asks the composer's question, [question], or again a failed [retry]
-  /// turn; [task] `propose_outline` drafts a review outline instead.
-  Future<void> start({Map? retry, String? question, String? task}) async {
-    task ??= retry?['task'] as String?;
+  Future<void> start({Map? retry, String? question}) async {
     question = (question ?? retry?['question'] as String? ?? input.text).trim();
     if (question.isEmpty || busy || loading || data == null) return;
     if (core.pendingFiles > 0) {
@@ -787,7 +785,6 @@ class _ConversationBodyState extends State<_ConversationBody> {
             .any(
               (t) =>
                   t['state'] == 'done' &&
-                  t['task'] != 'propose_outline' &&
                   (t['attachments'] as List? ?? const []).isNotEmpty,
             );
     if (!reuseInkSnapshot &&
@@ -866,7 +863,6 @@ class _ConversationBodyState extends State<_ConversationBody> {
     }
     final turn = <String, dynamic>{
       'id': studyId(),
-      'task': ?task,
       'question': question,
       'answer': '',
       'context_key': '',
@@ -933,7 +929,6 @@ class _ConversationBodyState extends State<_ConversationBody> {
       final out = await owner.widget.api.startCanvasRun({
         ...owner.widget.agentWorkspace,
         'conversation_id': widget.card.conversationId,
-        'task': ?task,
         'turn_id': turn['id'],
         'question': question,
         if (needsExcerpt)
@@ -1015,8 +1010,6 @@ class _ConversationBodyState extends State<_ConversationBody> {
             'schema_version': 2,
             'evidence': out['evidence'] ?? [],
             'suggestions': out['suggestions'] ?? [],
-            if (out['outline_proposal'] is Map)
-              'outline_proposal': out['outline_proposal'],
           },
         };
         runId = null;

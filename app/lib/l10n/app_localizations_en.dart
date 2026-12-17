@@ -10,6 +10,33 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get builtinSkills => 'Study skills';
+
+  @override
+  String get skillSocratic => 'Socratic tutoring';
+
+  @override
+  String get skillHandout => 'Handout draft';
+
+  @override
+  String get skillPropose => 'Suggest canvas edits';
+
+  @override
+  String get skillQuiz => 'Create a quiz';
+
+  @override
+  String get skillChat => 'Chat only';
+
+  @override
+  String get skillGentle => 'Gentle';
+
+  @override
+  String get skillStrict => 'Strict';
+
+  @override
+  String get skillTries => 'Attempts before a hint';
+
+  @override
   String get upgradeImport => 'Import a previous library';
 
   @override

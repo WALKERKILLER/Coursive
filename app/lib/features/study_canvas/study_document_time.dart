@@ -2,19 +2,19 @@ part of 'study_canvas.dart';
 
 enum _RememberTime { once, timestamp, card }
 
-extension _StudyHandoutTime on StudyCanvasState {
-  HandoutLectureLinks get _lectureLinks {
+extension _StudyDocumentTime on StudyCanvasState {
+  DocumentLectureLinks get _lectureLinks {
     final d = document!;
-    if (_handoutLinks == null || _linkDocument != d || _linkEdit != d.edit) {
+    if (_documentLinks == null || _linkDocument != d || _linkEdit != d.edit) {
       _linkDocument = d;
       _linkEdit = d.edit;
-      _handoutLinks = HandoutLectureLinks(
+      _documentLinks = DocumentLectureLinks(
         d,
         widget._player?.lectureId ?? '',
         verified: _receiptLectures,
       );
     }
-    return _handoutLinks!;
+    return _documentLinks!;
   }
 
   // Desk cards store workspace-scoped receipts, not the original lecture ID.
@@ -27,11 +27,11 @@ extension _StudyHandoutTime on StudyCanvasState {
     if (ref.lectureId.isNotEmpty) return;
     final doc = document;
     for (final a in card.sources) {
-      if (!HandoutLectureLinks.receipt(a) ||
-          !HandoutLectureLinks.covers(a, ref.startMs ?? ref.seconds * 1000)) {
+      if (!DocumentLectureLinks.receipt(a) ||
+          !DocumentLectureLinks.covers(a, ref.startMs ?? ref.seconds * 1000)) {
         continue;
       }
-      final key = HandoutLectureLinks.receiptKey(a);
+      final key = DocumentLectureLinks.receiptKey(a);
       final cached = _receiptLectures[key];
       if (cached != null && (cached.isNotEmpty || !retry)) continue;
       await _receiptReads.putIfAbsent(key, () async {
@@ -51,7 +51,7 @@ extension _StudyHandoutTime on StudyCanvasState {
         if (!mounted || document != doc || _receiptLectures[key] == id) return;
         _update(() {
           _receiptLectures[key] = id;
-          _handoutLinks = null;
+          _documentLinks = null;
         });
       });
       _receiptReads.remove(key);
@@ -71,14 +71,14 @@ extension _StudyHandoutTime on StudyCanvasState {
     }
   }
 
-  Future<void> _openHandoutTime(
+  Future<void> _openDocumentTime(
     StudyCard card,
     MarkdownTime stamp,
     int offset,
     int block,
   ) async {
     final d = document!;
-    if (card.sources.any(HandoutLectureLinks.receipt)) {
+    if (card.sources.any(DocumentLectureLinks.receipt)) {
       await _readTimeSources(card, stamp.ref, retry: true);
       if (!mounted || document != d || !d.cards.contains(card)) return;
     }
@@ -110,7 +110,7 @@ extension _StudyHandoutTime on StudyCanvasState {
           return;
         }
         if (choice.$2 == _RememberTime.card) {
-          if (!_bindHandoutLecture(d, card, id)) return;
+          if (!_bindDocumentLecture(d, card, id)) return;
         } else {
           final next = body.replaceRange(
             offset,
@@ -140,10 +140,10 @@ extension _StudyHandoutTime on StudyCanvasState {
         }
       }
     }
-    await _playHandoutTime(id, stamp.ref.startMs ?? stamp.ref.seconds * 1000);
+    await _playDocumentTime(id, stamp.ref.startMs ?? stamp.ref.seconds * 1000);
   }
 
-  bool _bindHandoutLecture(StudyDocument d, StudyCard card, String lecture) {
+  bool _bindDocumentLecture(StudyDocument d, StudyCard card, String lecture) {
     if (!widget.standalone) {
       d.checkpoint();
       card.sourceLectureId = lecture;
@@ -267,12 +267,12 @@ extension _StudyHandoutTime on StudyCanvasState {
     );
   }
 
-  Future<void> _playHandoutTime(String id, int ms) async {
+  Future<void> _playDocumentTime(String id, int ms) async {
     if (_showCanvasRecording(id, ms, play: true)) return;
     await _openDeskTime(id, ms);
   }
 
-  void _focusHandoutTarget(StudyCard card) {
+  void _focusDocumentTarget(StudyCard card) {
     _focusedMarkdown.saveVisiblePosition();
     _update(() {
       _focusedMaterial = _returnToMaterial = null;
@@ -284,7 +284,7 @@ extension _StudyHandoutTime on StudyCanvasState {
     _centerCard(card);
   }
 
-  Future<void> _locateHandout(List<StudyCard> cards) async {
+  Future<void> _locateDocument(List<StudyCard> cards) async {
     final card = cards.length == 1
         ? cards.single
         : await showDialog<StudyCard>(
@@ -304,7 +304,7 @@ extension _StudyHandoutTime on StudyCanvasState {
         card != null &&
         document!.cards.contains(card) &&
         document!.visible(card.layer)) {
-      _focusHandoutTarget(card);
+      _focusDocumentTarget(card);
     }
   }
 

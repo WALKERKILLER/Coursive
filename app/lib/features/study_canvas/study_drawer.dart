@@ -24,6 +24,8 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
   List<StudyCard> cardMatches = [];
   List<Map> lessonMatches = [];
   String? ignoredFocus;
+  String studyMode = 'chat';
+  void selectStudyMode(String mode) => setState(() => studyMode = mode);
   bool localVisuals = true, localAutoApply = false;
   final activityExpanded = <String>{};
   bool get visuals => context.read<UiPrefs?>()?.drawerVisuals ?? localVisuals;
@@ -669,7 +671,8 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
         ? ambientFocus
         : retryTurn['ambient_focus'];
     final useVisuals = visuals;
-    final apply = autoApply && retryTurn == null;
+    final mode = retryTurn == null ? studyMode : 'chat';
+    final apply = autoApply && mode == 'propose';
     final inheriting = retryTurn == null
         ? List.of(copied)
         : <Map<String, dynamic>>[];
@@ -831,6 +834,9 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
           if (ambient != null) 'ambient_focus': ambient,
           'allow_visuals': useVisuals,
           'auto_apply': apply,
+          if (mode == 'handout' || mode == 'socratic') 'skill': mode,
+          if (mode == 'propose') 'proposal_grant': true,
+          if (mode == 'quiz') 'quiz_grant': true,
         },
       }) as Map;
       if (!mounted || cancelling) {

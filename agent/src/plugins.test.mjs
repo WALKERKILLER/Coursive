@@ -1,12 +1,13 @@
+import {createHash} from "node:crypto";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { DefaultResourceLoader } from "@earendil-works/pi-coding-agent";
-import { applySettings, bundledPluginsDir, engineSatisfied, daemonRoute, PluginHost, validateManifest } from "./plugins.mjs";
+import { applySettings, bundledPluginsDir, daemonRoute, PluginHost, validateManifest } from "./plugins.mjs";
 
-const pkg = (coursive, extra = {}) => ({ name: `p-${coursive.id}`, version: "1.0.0", ...extra, coursive: { title: "测试", summary: "测试插件", engine: "^1.0.0", ...coursive } });
+const pkg = (coursive, extra = {}) => ({ name: `p-${coursive.id}`, version: "1.0.0", ...extra, coursive: { title: "测试", summary: "测试插件", api: "^3.0.0", ...coursive } });
 
 const AGENT = `
 export function activate(coursive) {
@@ -66,18 +67,16 @@ async function fixture(t) {
 	await write(join(bundled, "demo"), {
 		"package.json": pkg({
 			id: "demo",
-			agent: "index.mjs",
-			skills: ["skills"],
-			views: ["checklist"],
+			runtime: [{kind:"pi",entry:"index.mjs",skills:["skills"]}],
 			permissions: ["views", "library.read"],
 			settings: { type: "object", properties: { port: { type: "integer", title: "端口", format: "port", default: 27121 } } },
-			contributes: { actions: [{ id: "hello", title: "你好", surface: "composer.plus", action: "hello" }] },
+			contributes: {views:[{id:"checklist",title:"列表"}], actions: [{ id: "hello", title: "你好", surface: "composer.plus", action: "hello" }] },
 		}),
 		"index.mjs": AGENT,
 		"skills/demo/SKILL.md": "---\nname: demo-skill\ndescription: A demo\n---\n# Demo\nDo the demo.",
 	});
 	await write(join(bundled, "broken"), {
-		"package.json": pkg({ id: "broken", agent: "index.mjs" }),
+		"package.json": pkg({ id: "broken", runtime: [{kind:"pi",entry:"index.mjs"}] }),
 		"index.mjs": "export default function () { throw new Error('boom'); }",
 	});
 	await write(bundled, { "catalog.json": { name: "official", plugins: [{ source: "demo", featured: true }, { source: "broken" }] } });
@@ -108,12 +107,13 @@ test("signed-index plugins list beside the official ones and install from the da
 		notice: "stale",
 		plugins: [
 			{ id: "tutor", title: "Tutor", author: "someone", icon: "school", categories: ["review", "nope"], official: false, kinds: ["agent"],
-				versions: [{ version: "0.1.0", engine: "^1.0.0" }, { version: "0.2.0", engine: "^1.1.0" }, { version: "9.0.0", engine: "^9.0.0" }] },
-			{ id: "demo", title: "Shadow", official: false, versions: [{ version: "1.0.0", engine: "^1.0.0" }] },
-			{ id: "Bad", versions: [{ version: "1.0.0", engine: "^1.0.0" }] },
+				versions: [{ version: "0.1.0", engine: "^3.0.0" }, { version: "0.2.0", engine: "^3.1.0" }, { version: "9.0.0", engine: "^9.0.0" }] },
+			{ id: "demo", title: "Shadow", official: false, versions: [{ version: "1.0.0", engine: "^3.0.0" }] },
+			{ id: "Bad", versions: [{ version: "1.0.0", engine: "^3.0.0" }] },
 		],
 	};
 	const hostCalls = [];
+	const files={"package.json":createHash("sha256").update(await readFile(join(staged,"package.json"))).digest("hex")};
 	let stagedOfficial = false;
 	const host = new PluginHost({
 		dataDir: join(root, "data"),
@@ -122,7 +122,7 @@ test("signed-index plugins list beside the official ones and install from the da
 		daemon: async (method, path) => (method === "GET" && path === "/api/plugins/index" ? listing : {}),
 		hostDaemon: async (method, path, body) => {
 			hostCalls.push([method, path, body]);
-			return method === "POST" ? { token: "t1", dir: staged, version: "0.2.0", official: stagedOfficial } : {};
+			return method === "POST" ? { token: "t1", dir: staged, files, version: "0.2.0", official: stagedOfficial } : {};
 		},
 	});
 	await host.init();
@@ -155,23 +155,18 @@ test("signed-index plugins list beside the official ones and install from the da
 
 test("manifest validation", () => {
 	assert.equal(validateManifest(pkg({ id: "ok-id" })).id, "ok-id");
-	for (const engine of ["1.0.0", "^1.0.0", "^1.1.0"]) {
-		assert.equal(validateManifest(pkg({ id: "ok-id", engine })).id, "ok-id");
-	}
+	assert.throws(()=>validateManifest({version:"1.0.0",coursive:{id:"old",engine:"^1.0.0"}}),/旧版插件.*v3/);
 	const bad = (coursive, re) => assert.throws(() => validateManifest(pkg({ id: "x1", ...coursive })), re);
 	bad({ id: "Bad" }, /id/);
 	bad({ id: "install" }, /保留名/);
-	bad({ engine: "^2.0.0" }, /插件接口/);
-	bad({ permissions: ["root"] }, /未知权限/);
+	bad({ api: "^2.0.0" }, /插件接口/);
+	bad({ permissions: ["root"] }, /unknown permission/);
 	bad({ exec: ["cph"] }, /exec 权限/);
 	bad({ permissions: ["network"] }, /hosts/);
-	bad({ views: ["graph"] }, /views 权限/);
-	bad({ agent: "../x.mjs" }, /相对路径/);
+	bad({ contributes:{views:[{id:"graph",title:"图"}]} }, /views 权限/);
+	bad({ runtime:[{kind:"pi",entry:"../x.mjs"}] }, /leaves the plugin package/);
 	bad({ settings: { type: "object", properties: { token: { type: "string", secret: true } } } }, /secret/);
 	bad({ contributes: { actions: [{ id: "a", title: "A", action: "a", surface: "sidebar" }] } }, /surface/);
-	assert.ok(engineSatisfied("^1.0.0", "1.4.2"));
-	assert.ok(!engineSatisfied("^1.5.0", "1.4.2"));
-	assert.ok(engineSatisfied(">=0.9.0", "1.0.0"));
 });
 
 test("settings get defaults and are checked", () => {
@@ -226,7 +221,7 @@ test("install, tools, groups, actions and uninstall", async (t) => {
 test("a cached activation handle never grants course reads", async (t) => {
 	const { host, bundled, write } = await fixture(t);
 	await write(join(bundled, "demo"), {
-		"package.json": pkg({ id: "stash", agent: "index.mjs", permissions: ["library.read"] }),
+		"package.json": pkg({ id: "stash", runtime: [{kind:"pi",entry:"index.mjs"}], permissions: ["library.read"] }),
 		"index.mjs": `let cached;
 			export function activate(api) { cached = api.daemon; }
 			export default function(pi) {
@@ -252,7 +247,7 @@ test("course context stays scoped and rechecks the library grant", async (t) => 
 	const { host, bundled, write } = await fixture(t);
 	await write(join(bundled, "demo"), {
 		"package.json": pkg({
-			id: "course-tutor", agent: "index.mjs", permissions: ["library.read", "workspace"],
+			id: "course-tutor", runtime: [{kind:"pi",entry:"index.mjs"}], permissions: ["library.read", "workspace"],
 		}),
 		"index.mjs": `export default function(pi, api) {
 		pi.registerTool({
@@ -411,9 +406,8 @@ test("a failing plugin is isolated and effects run on disable", async (t) => {
 	const { host } = await fixture(t);
 	globalThis.__disposed = 0;
 	await install(host, "bundled:demo");
-	const broken = await install(host, "bundled:broken");
-	assert.equal(broken.state, "error");
-	assert.match(broken.error, /boom/);
+	await assert.rejects(install(host,"bundled:broken"), /boom/);
+	assert.equal(host.state.plugins.broken,undefined);
 	assert.equal((await host.view("demo")).state, "enabled");
 	assert.deepEqual(host.extensionFactories().map((f) => f.name), ["demo"]);
 	globalThis.__disposed = 0; // every reload disposes the previous generation
@@ -431,15 +425,17 @@ test("third-party sources need the opt-in, and new permissions need consent", as
 	await host.setAllowThirdParty(true);
 	assert.equal((await install(host, `path:${src}`)).state, "enabled");
 
-	await write(src, { "package.json": pkg({ id: "third", permissions: ["views"], views: ["checklist"] }, { version: "1.1.0" }) });
+	await write(src, { "package.json": pkg({ id: "third", permissions: ["views"], contributes:{views:[{id:"checklist",title:"列表"}]} }, { version: "1.1.0" }) });
 	// The installed copy is replaced only through preview/confirm; simulate an
 	// updated package on disk to check the consent gate.
-	await write(join(root, "data", "plugins", "pkgs", "third"), { "package.json": pkg({ id: "third", permissions: ["views"], views: ["checklist"] }, { version: "1.1.0" }) });
+	await write(join(root, "data", "plugins", "pkgs", "third"), { "package.json": pkg({ id: "third", permissions: ["views"], contributes:{views:[{id:"checklist",title:"列表"}]} }, { version: "1.1.0" }) });
 	await host.reload();
 	const v = await host.view("third");
 	assert.equal(v.state, "needs_consent");
 	assert.deepEqual(v.needs_permissions.map((p) => p.id), ["views"]);
-	assert.equal((await host.update("third", { grant: true })).state, "enabled");
+	await assert.rejects(host.update("third", { grant: true }), /校验/);
+	const update=await host.preview("path:"+src);
+	assert.equal((await host.confirm(update.token,["views"])).state,"enabled");
 
 	const preview = await host.preview(`path:${src}`);
 	assert.deepEqual(preview.update, { from: "1.1.0", added_permissions: [] });
@@ -498,9 +494,9 @@ test("the action bridge runs v3 read actions with their view state and nothing e
 	await assert.rejects(host.bridgeAction("cards", "bad"), { status: 502 });
 	await assert.rejects(host.bridgeAction("cards", "slow", { deadlineMs: 30 }), { status: 504 });
 	await assert.rejects(host.bridgeAction("cards", "missing"), { status: 404 });
-	// A v1 plugin's actions keep their own route.
+	// Composer toasts are invalid bridge results.
 	await install(host, "bundled:demo");
-	await assert.rejects(host.bridgeAction("demo", "hello"), { status: 404 });
+	await assert.rejects(host.bridgeAction("demo", "hello"), { status: 502 });
 	await host.update("cards", { enabled: false });
 	await assert.rejects(host.bridgeAction("cards", "next"), /未启用/);
 });
@@ -573,7 +569,7 @@ test("a v3 manifest is checked by the shared rules and then by this host", () =>
 	const doc = (body = { type: "text", text: "x" }) => ({ schemaVersion: 1, body });
 	assert.equal(validateManifest(v3({})).agent, "index.mjs");
 	const bad = (pkg, re) => assert.throws(() => validateManifest(pkg), re);
-	bad(v3({ engine: "^1.0.0" }), /coursive\.engine.*coursive\.api/);
+	bad(v3({ engine: "^3.0.0" }), /coursive\.engine.*coursive\.api/);
 	bad(v3({ api: "^4.0.0" }), /插件接口/);
 	bad(v3({ runtime: [{ kind: "moejs", entry: "x.js" }] }), /moejs/);
 	const webRuntime = { runtime: [{ kind: "pi", entry: "index.mjs" }, { kind: "web-ui", entry: "./ui", optional: true }] };
@@ -611,26 +607,6 @@ test("the bundled catalog's plugins are valid", async () => {
 		const m = validateManifest(JSON.parse(await readFile(join(bundledPluginsDir, e.source, "package.json"), "utf8")));
 		assert.equal(m.id, e.source);
 	}
-});
-
-test("socratic toggles a mode that extends the system prompt", async (t) => {
-	const root = await mkdtemp(join(tmpdir(), "coursive-socratic-"));
-	t.after(() => rm(root, { recursive: true, force: true }));
-	const host = new PluginHost({ dataDir: root, libraryRoot: root, bundledDir: bundledPluginsDir, daemon: async () => ({}) });
-	await host.init();
-	const v = await install(host, "bundled:socratic");
-	assert.deepEqual(v.status, { active: false });
-	assert.equal(host.groups()["plugin:socratic"].tools.length, 0);
-	assert.match(host.groups()["plugin:socratic"].playbook, /提示梯度/);
-	const loader = new DefaultResourceLoader({ cwd: root, agentDir: root, noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true, extensionFactories: host.extensionFactories() });
-	await loader.reload();
-	const [hook] = loader.getExtensions().extensions[0].handlers.get("before_agent_start");
-	assert.equal(await hook({ systemPrompt: "BASE" }), undefined);
-	assert.deepEqual((await host.runAction("socratic", "toggle")).state, { active: true });
-	assert.deepEqual((await host.view("socratic")).status, { active: true });
-	const r = await hook({ systemPrompt: "BASE" });
-	assert.match(r.systemPrompt, /^BASE\n\n## 引导式提问模式/);
-	assert.match(r.systemPrompt, /2 次/);
 });
 
 test("plugin storage retains overlapping writes and preserves unreadable state on update", async t => {
@@ -842,11 +818,11 @@ test("installed packages reject changed, missing, unrecorded and linked files be
 	await verifyDenied();
 });
 
-test("legacy engine upgrades require consent, restore failed activations and refuse downgrades", async t => {
+test("runtime upgrades require consent, restore failed activations and refuse downgrades", async t => {
 	const {host, root} = await fixture(t);
 	await host.setAllowThirdParty(true);
 	const dir = join(root, "legacy");
-	const manifest = pkg({ id: "legacy", agent: "index.mjs", permissions: [],
+	const manifest = pkg({ id: "legacy", runtime: [{kind:"pi",entry:"index.mjs"}], permissions: [],
 		settings: { type: "object", properties: { note: { type: "string", title: "Note" } } },
 	});
 	const code = "export function activate() {}";

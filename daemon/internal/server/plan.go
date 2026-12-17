@@ -393,16 +393,17 @@ func (s *Server) coursewareText(_ http.ResponseWriter, r *http.Request) (any, er
 		if err != nil {
 			return nil, err
 		}
-		text := []rune(string(b))
 		off, _ := strconv.Atoi(q.Get("offset"))
 		n, _ := strconv.Atoi(q.Get("max"))
 		if n <= 0 || n > 20000 {
 			n = 12000
 		}
-		off = min(max(off, 0), len(text))
-		end := min(off+n, len(text))
-		return map[string]any{"name": m.Name, "pages": m.Parse.Pages, "total": len(text), "offset": off, "next": end,
-			"more": end < len(text), "text": string(text[off:end]), "dir": path.Dir(m.Parse.MD)}, nil
+		text, end, size, err := library.UTF16Range(string(b), off, n)
+		if err != nil {
+			return nil, studyError(err)
+		}
+		return map[string]any{"name": m.Name, "pages": m.Parse.Pages, "total": size, "offset": off, "next": end,
+			"more": end < size, "text": text, "dir": path.Dir(m.Parse.MD)}, nil
 	}
 	return nil, apiError{http.StatusNotFound, "没有这个课件"}
 }

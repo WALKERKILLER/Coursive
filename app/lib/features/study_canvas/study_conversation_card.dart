@@ -101,8 +101,7 @@ class _ConversationCardViewState extends State<_ConversationCardView> {
     final latest = widget.turns.lastOrNull as Map?;
     if (old.asideAnswerVersion != widget.asideAnswerVersion &&
         latest != null &&
-        '${latest['answer'] ?? ''}'.isNotEmpty &&
-        latest['task'] != 'propose_outline') {
+        '${latest['answer'] ?? ''}'.isNotEmpty) {
       unawaited(_revealLatestAnswer(latest['id']));
     }
   }
@@ -265,7 +264,7 @@ class _ConversationCardViewState extends State<_ConversationCardView> {
   Widget _turn(BuildContext context, Map raw, {required bool newest}) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final answer = archivedOutlineText(raw) ?? '${raw['answer'] ?? ''}';
+    final answer = '${raw['answer'] ?? ''}';
     final failed =
         raw['error'] != null ||
         raw['state'] == 'interrupted' ||
@@ -274,7 +273,6 @@ class _ConversationCardViewState extends State<_ConversationCardView> {
     final working = newest && widget.busy && answer.isEmpty && !failed;
     final preview = working ? '${widget.live?['partial_answer'] ?? ''}' : '';
     final question = '${raw['question']}';
-    final brief = owner._handoutBrief(question);
     final sources = ((raw['result'] as Map?)?['sources'] as List?) ?? const [];
     final evidence = studyTurnEvidence(raw);
     final conversation = widget.thread?.conversationId ?? '';
@@ -305,11 +303,7 @@ class _ConversationCardViewState extends State<_ConversationCardView> {
                   vertical: Space.md,
                 ),
                 child: SelectableText(
-                  brief == null
-                      ? question
-                      : brief.isEmpty
-                      ? l10n.studyQuickHandout
-                      : '${l10n.studyQuickHandout} · $brief',
+                  question,
                   style: tt.bodyMedium?.copyWith(color: cs.onPrimaryContainer),
                 ),
               ),

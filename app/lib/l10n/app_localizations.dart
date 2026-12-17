@@ -98,6 +98,60 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @builtinSkills.
+  ///
+  /// In zh, this message translates to:
+  /// **'学习技能'**
+  String get builtinSkills;
+
+  /// No description provided for @skillSocratic.
+  ///
+  /// In zh, this message translates to:
+  /// **'引导式提问'**
+  String get skillSocratic;
+
+  /// No description provided for @skillHandout.
+  ///
+  /// In zh, this message translates to:
+  /// **'讲义草稿'**
+  String get skillHandout;
+
+  /// No description provided for @skillPropose.
+  ///
+  /// In zh, this message translates to:
+  /// **'提议画布修改'**
+  String get skillPropose;
+
+  /// No description provided for @skillQuiz.
+  ///
+  /// In zh, this message translates to:
+  /// **'创建练习'**
+  String get skillQuiz;
+
+  /// No description provided for @skillChat.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅对话'**
+  String get skillChat;
+
+  /// No description provided for @skillGentle.
+  ///
+  /// In zh, this message translates to:
+  /// **'温和'**
+  String get skillGentle;
+
+  /// No description provided for @skillStrict.
+  ///
+  /// In zh, this message translates to:
+  /// **'严格'**
+  String get skillStrict;
+
+  /// No description provided for @skillTries.
+  ///
+  /// In zh, this message translates to:
+  /// **'提示次数'**
+  String get skillTries;
+
   /// No description provided for @upgradeImport.
   ///
   /// In zh, this message translates to:

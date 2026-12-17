@@ -11,14 +11,15 @@ const fields = (object, allowed) => object && typeof object === "object" && !Arr
 // must never reattach a removed source. The persisted conversation remains scoped to this canvas.
 export function drawerRequest(request) {
  const ctx=request.drawer;
- if (!fields(ctx,["canvas_id","session_id","turn_id","viewport","chips","allow_visuals","auto_apply","ambient_focus"])) fail("无效的画布问题");
+ if (!fields(ctx,["canvas_id","session_id","turn_id","viewport","chips","allow_visuals","auto_apply","skill","proposal_grant","quiz_grant","ambient_focus"])) fail("无效的画布问题");
  const canvas=request.canvas_id;
  if(typeof canvas!=="string" || !canvas || canvas.length>1024)fail("画布无效");
  if(ctx.canvas_id!==canvas || !id(ctx.session_id) || !id(ctx.turn_id) || ctx.turn_id!==request.turn_id ||
     ctx.session_id!==request.conversation_id || !Array.isArray(ctx.chips) || ctx.chips.length>16 ||
     !Array.isArray(ctx.viewport) || ctx.viewport.length!==4 || !ctx.viewport.every(Number.isFinite) ||
     ctx.viewport[2]<=0 || ctx.viewport[3]<=0) fail("画布问题归属或视口无效");
- if (["allow_visuals","auto_apply"].some(k=>ctx[k]!==undefined && typeof ctx[k]!=="boolean"))fail("无效的画布偏好");
+ if(ctx.skill!==undefined && !["handout","socratic"].includes(ctx.skill))fail("未知内置技能");
+ if (["allow_visuals","auto_apply","proposal_grant","quiz_grant"].some(k=>ctx[k]!==undefined && typeof ctx[k]!=="boolean"))fail("无效的画布偏好");
  const ambient=ctx.ambient_focus;
  if(ambient && (!["card","passage"].includes(ambient.kind)||!id(ambient.object_id)))fail("环境焦点无效");
  const merged = ambient && !ctx.chips.some(c => c?.object_id === ambient.object_id)

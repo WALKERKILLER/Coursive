@@ -14,7 +14,7 @@ import 'package:coursive/features/schedule/schedule_store.dart';
 import 'package:coursive/core/study_reference.dart';
 import 'package:coursive/features/player/lecture_player.dart';
 import 'package:coursive/features/player/recording_page_builder.dart';
-import 'package:coursive/features/study_canvas/handout_lecture_links.dart';
+import 'package:coursive/features/study_canvas/document_lecture_links.dart';
 import 'package:coursive/features/study_canvas/study_canvas.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
@@ -184,7 +184,7 @@ void main() {
     final d = sheet()
       ..cards.addAll([a, recording('film', 'linked')])
       ..connections.add(edge('film', a.id));
-    final links = HandoutLectureLinks(d, 'lesson');
+    final links = DocumentLectureLinks(d, 'lesson');
     final explicit = <String?>[];
     prepareMarkdown(
       a.text,
@@ -214,7 +214,7 @@ void main() {
         edge(f.id, b.id),
         edge(b.id, copy.id),
       ]);
-    HandoutLectureLinks links() => HandoutLectureLinks(d, '');
+    DocumentLectureLinks links() => DocumentLectureLinks(d, '');
     expect(links().resolve(a).lectureId, isNull);
     expect(links().resolve(b).lectureId, 'two');
     d.connections.clear();
@@ -239,7 +239,7 @@ void main() {
       text:
           '[01:00] [01:03](coursive://lecture/y?t=63) [01:05] [12:48]–[12:50]',
     );
-    final links = HandoutLectureLinks(sheet()..cards.add(a), '');
+    final links = DocumentLectureLinks(sheet()..cards.add(a), '');
     final refs = <TimeRef>[];
     prepareMarkdown(
       a.text,
@@ -279,7 +279,7 @@ void main() {
             timeEndMs: 121000,
           ),
         ]);
-      final links = HandoutLectureLinks(sheet()..cards.add(n), '');
+      final links = DocumentLectureLinks(sheet()..cards.add(n), '');
       expect(
         links
             .resolve(n, const TimeRef('', 120), passage.indexOf('[02:00]'))
@@ -315,10 +315,10 @@ void main() {
       ])
       ..connections.add(edge('A', 'Notes'));
     const stamp = TimeRef('', 768);
-    HandoutLectureLinks index(String lesson) => HandoutLectureLinks(
+    DocumentLectureLinks index(String lesson) => DocumentLectureLinks(
       doc,
       lesson,
-      verified: {HandoutLectureLinks.receiptKey(a): ''},
+      verified: {DocumentLectureLinks.receiptKey(a): ''},
     );
     expect(index('lesson').resolve(n, stamp).lectureId, 'own');
     n.sourceLectureId = '';
@@ -327,7 +327,7 @@ void main() {
     doc.connections.clear();
     doc.cards.removeWhere((c) => c.id == 'A');
     expect(index('').resolve(n, stamp).lectureId, 'b');
-    expect(index('').handouts('b'), [n]);
+    expect(index('').relatedDocuments('b'), [n]);
   });
 
   for (final stale in [false, true]) {
@@ -374,7 +374,7 @@ void main() {
           await t.tap(find.text('Return to handout'));
           await t.pumpAndSettle();
           final live = canvas.currentState!.document!;
-          expect(HandoutLectureLinks(live, '').handouts('b').map((c) => c.id), [
+          expect(DocumentLectureLinks(live, '').relatedDocuments('b').map((c) => c.id), [
             'Notes',
           ]);
           await fitCanvas(t);
@@ -585,7 +585,7 @@ void main() {
       ]);
       expect(saved.connections.first.label, 'Keep');
       expect(
-        HandoutLectureLinks(saved, '').resolve(saved.cards.first).lectureId,
+        DocumentLectureLinks(saved, '').resolve(saved.cards.first).lectureId,
         'b',
       );
       await state.document!.undo();

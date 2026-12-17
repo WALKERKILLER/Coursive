@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"net"
 	"net/http"
@@ -32,17 +33,7 @@ const (
 	workspaceContent
 )
 
-func toolCapability(name string) appCapability {
-	switch name {
-	case "undo_action", "list_courses", "list_lectures", "list_canvases", "get_action_status":
-		return catalogMetadata
-	case "create_course", "create_lecture", "attach_lecture_materials", "create_canvas", "open_canvas", "request_lecture_download", "propose_schedule":
-		return requestReview
-	case "canvas_map", "source_slice", "propose", "get_canvas", "list_annotations", "read_canvas_region", "list_material_pages", "read_material_page", "list_quizzes", "read_quiz_results", "create_quiz", "read_learning_memory", "note_learning_progress", "list_schedule", "request_material_prepare", "import_materials", "organize_folder", "search_library", "list_folder", "read_material_passage", "read_transcript":
-		return workspaceContent
-	}
-	return 0
-}
+func toolCapability(name string) appCapability { return deskPolicies[name].capability }
 
 const (
 	canvasIdle               = 30 * time.Minute
@@ -419,6 +410,15 @@ func (s *Server) appTool(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, apiError{403, "请先确认打开目标画布"})
 		return
 	}
+	if required == workspaceContent {
+		pin := s.targetPin(g.Canvas)
+		if expect := r.Header.Get("X-Coursive-Target"); expect != "" && expect != pin {
+			writeErr(w, apiError{409, "画布或空间已切换，请重新读取"})
+			return
+		}
+		w.Header().Set("X-Coursive-Target", pin)
+		w.Header().Set("X-Coursive-Canvas", fmt.Sprintf("%x", g.Canvas))
+	}
 	result, err := s.trackedDeskTool(w, r, g)
 	if err != nil {
 		if toolCapability(name) == requestReview || name == "import_materials" || name == "organize_folder" || name == "request_material_prepare" {
@@ -483,6 +483,16 @@ func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) 
 		}
 		if e := deskBody(w, r, &q); e != nil {
 			return nil, e
+		}
+		if receiptPattern.MatchString(q.ID) {
+			rec, e := s.readReceipt(q.ID)
+			if e != nil || rec.Result == nil || rec.Undone || (s.bridge.trust.Mode != "full" && (rec.Canvas == "" || !s.trustedDeskTarget(r.Context(), rec.Canvas))) {
+				return nil, apiError{404, "操作不存在"}
+			}
+			if pin := r.Header.Get("X-Coursive-Target"); pin != "" && pin != s.targetPin(rec.Canvas) {
+				return nil, library.ErrStudyConflict
+			}
+			return rec.Result, nil
 		}
 		a := s.bridge.actions[q.ID]
 		if a == nil {

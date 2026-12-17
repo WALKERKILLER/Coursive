@@ -10,6 +10,33 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get builtinSkills => '学习技能';
+
+  @override
+  String get skillSocratic => '引导式提问';
+
+  @override
+  String get skillHandout => '讲义草稿';
+
+  @override
+  String get skillPropose => '提议画布修改';
+
+  @override
+  String get skillQuiz => '创建练习';
+
+  @override
+  String get skillChat => '仅对话';
+
+  @override
+  String get skillGentle => '温和';
+
+  @override
+  String get skillStrict => '严格';
+
+  @override
+  String get skillTries => '提示次数';
+
+  @override
   String get upgradeImport => '导入旧版资料库';
 
   @override

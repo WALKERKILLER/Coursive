@@ -1,6 +1,6 @@
 [
   {
-    "id": "socratic",
+    "id": "guided-review",
     "kind": "skill",
     "files": [
       "package.json",

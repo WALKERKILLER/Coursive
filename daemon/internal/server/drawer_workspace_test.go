@@ -153,9 +153,9 @@ func TestDrawerReadsWorksheetAndPreservesLaterWork(t *testing.T) {
 	}
 	ops := []any{map[string]any{"op": "add", "id": "summary", "layer": "main", "title": "解题笔记", "text": "核对输出。", "x": 600, "y": 100, "sources": []any{token}}, map[string]any{"op": "add_quiz_card", "id": "practice", "quiz_id": quiz["quiz_id"], "title": "练习", "x": 600, "y": 450, "layer": "main"}}
 	proposal := map[string]any{"title": "讲解与练习", "base": m["base"], "operations": ops}
-	tool("propose_canvas_changes", "", proposal, 403)
-	call("POST", base+"/workspace/propose_canvas_changes"+strings.Replace(q, "run1", "another", 1)+"&edit=1", proposal, 403)
-	receipt := tool("propose_canvas_changes", "&edit=1&auto_apply=1", proposal, 200)
+	tool("propose", "", proposal, 403)
+	call("POST", base+"/workspace/propose"+strings.Replace(q, "run1", "another", 1)+"&edit=1", proposal, 403)
+	receipt := tool("propose", "&edit=1&auto_apply=1", proposal, 200)
 	if receipt["state"] != "accepted" {
 		t.Fatal(receipt)
 	}
@@ -224,7 +224,7 @@ func TestDrawerReadsLatestRevisionAndReviewsBeforeWriting(t *testing.T) {
 	}
 	op := map[string]any{"op": "add", "id": "summary", "title": "Summary", "text": "Reviewed note", "layer": "main", "x": 300, "y": 50, "sources": []any{fresh["source_token"]}}
 	proposal := map[string]any{"base": d.BaseHash, "title": "Review", "operations": []any{op}}
-	route := workspace + "propose_canvas_changes" + run + "&edit=1"
+	route := workspace + "propose" + run + "&edit=1"
 	call("POST", route, proposal, 409)
 	proposal["base"] = before.BaseHash
 	op["sources"] = []any{original["source_token"]}

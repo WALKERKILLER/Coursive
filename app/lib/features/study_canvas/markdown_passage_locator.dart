@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
-import 'outline_document.dart';
+import 'text_fingerprint.dart';
 
 typedef PassageRange = ({int start, int end});
 
@@ -43,7 +43,7 @@ bool _valid(String text, PassageRange range) =>
 class PassageRevision {
   PassageRevision(this.text);
   final String text;
-  late final hash = outlineNoteHash(text);
+  late final hash = textFingerprint(text);
   late final _daemonHash = sha256.convert(utf8.encode(text)).toString();
 
   bool accepts(String fingerprint) {

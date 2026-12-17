@@ -51,17 +51,11 @@ extension _StudyMaterialReader on StudyCanvasState {
       key: ValueKey('${c.id}:$_cardTextEpoch'),
       child: _KnowledgeBody(
         card: c,
-        markdown: c.handout
-            ? (index, body) =>
-                  _markdownPassage(c, body, block: index)
-            : null,
+        markdown: (index, body) => _markdownPassage(c, body, block: index),
         onSource: _focusSource,
         editable: d.editable(c.layer),
         onBeginAnswer: d.checkpoint,
-        onExercise: c.handout
-            ? (index, review) =>
-                  _askAboutHandout(c, index, review: review)
-            : null,
+        onExercise: (index, review) => _askAboutExercise(c, index, review: review),
         onAnswer: (i, value) {
           if (d.editable(c.layer)) {
             c.responses['$i'] = value;

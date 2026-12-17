@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-// Offsets address Representation in runes, never PDF or Flutter UTF-16 indices.
+// Text spans are half-open UTF-16 offsets in the indexed representation.
 // Page=0 deliberately means excerpt, not an inferred original page.
 type StudyCourseSource struct {
 	VideoPath      string `json:"video_path,omitempty"`
@@ -40,15 +40,30 @@ type StudySourceRead struct {
 	Limit  int               `json:"limit"`
 }
 
-func RuneOffsetUTF16(text string, offset int) (int, error) {
-	r := []rune(text)
-	if offset < 0 || offset > len(r) {
-		return 0, ErrStudyInvalid
+func textUnits(s string) int {
+	n := 0
+	for _, r := range s {
+		n += utf16.RuneLen(r)
 	}
-	return len(utf16.Encode(r[:offset])), nil
+	return n
+}
+func UTF16Range(text string, start, limit int) (string, int, int, error) {
+	units := utf16.Encode([]rune(text))
+	split := func(i int) bool { return i < len(units) && units[i] >= 0xdc00 && units[i] <= 0xdfff }
+	if start < 0 || start > len(units) || split(start) || limit < 0 {
+		return "", 0, 0, ErrStudyInvalid
+	}
+	end := start + min(len(units)-start, limit)
+	if split(end) {
+		end--
+	}
+	if end == start && start < len(units) {
+		return "", 0, 0, ErrStudyInvalid
+	}
+	return string(utf16.Decode(units[start:end])), end, len(units), nil
 }
 func catalogStudySource(it CatalogItem) StudyCourseSource {
-	return StudyCourseSource{ID: studyHash(it.Path), Path: it.Path, LectureID: it.LectureID, Lecture: it.Lecture, Label: it.Name, Kind: it.FileType, Availability: "unparsed", OffsetUnit: "rune"}
+	return StudyCourseSource{ID: studyHash(it.Path), Path: it.Path, LectureID: it.LectureID, Lecture: it.Lecture, Label: it.Name, Kind: it.FileType, Availability: "unparsed", OffsetUnit: "utf16"}
 }
 func (l *Library) studyCourseCatalog(ctx context.Context, lecture string) ([]CatalogItem, error) {
 	lec, e := l.Store.Lecture(ctx, lecture)
@@ -159,14 +174,11 @@ func (l *Library) readCatalogStudySource(ctx context.Context, root *os.Root, ite
 		return out, "", ErrStudyConflict
 	}
 	out.Availability = "readable"
-	r := []rune(string(text))
-	if q.Offset > len(r) {
-		return out, "", ErrStudyInvalid
+	chunk, end, size, err := UTF16Range(string(text), q.Offset, q.Limit)
+	if err != nil {
+		return out, "", err
 	}
-	end := min(q.Offset+q.Limit, len(r))
-	out.Offset = q.Offset
-	out.End = end
-	out.Text = string(r[q.Offset:end])
+	out.Offset, out.End, out.Text = q.Offset, end, chunk
 	// Only a complete, unambiguous parse block may supply an exact page. Partial
 	// prefixes and image filenames are never page evidence.
 	exact := strings.TrimSpace(out.Text)
@@ -185,7 +197,7 @@ func (l *Library) readCatalogStudySource(ctx context.Context, root *os.Root, ite
 	if !ambiguous {
 		out.Page = matchedPage
 	}
-	if end < len(r) {
+	if end < size {
 		out.NextOffset = end
 	}
 	// Bound every verified sentence in the excerpt, not only the search hit.
@@ -201,8 +213,8 @@ func (l *Library) readCatalogStudySource(ctx context.Context, root *os.Root, ite
 				continue
 			}
 			at := strings.Index(string(text), seg.Text)
-			start := len([]rune(string(text[:at])))
-			stop := start + len([]rune(seg.Text))
+			start := textUnits(string(text[:at]))
+			stop := start + textUnits(seg.Text)
 			if start < q.Offset || stop > end {
 				continue
 			}
@@ -311,7 +323,7 @@ func (l *Library) SearchStudyCourseSources(ctx context.Context, lecture, query s
 						for _, seg := range segs {
 							if seg.StartMs == h.StartMs {
 								if at := strings.Index(string(raw), seg.Text); at >= 0 {
-									s.Offset = len([]rune(string(raw[:at])))
+									s.Offset = textUnits(string(raw[:at]))
 								}
 							}
 						}
@@ -348,14 +360,12 @@ func (l *Library) SearchStudyCourseSources(ctx context.Context, lecture, query s
 			for _, term := range terms {
 				if idx := strings.Index(strings.ToLower(text), term); idx >= 0 {
 					match = true
-					s.Offset = len([]rune(strings.ToLower(text)[:idx]))
+					s.Offset = textUnits(strings.ToLower(text)[:idx])
 					break
 				}
 			}
 			s.Availability = "text"
-			r := []rune(text)
-			start := min(s.Offset, len(r))
-			s.Snippet = string(r[start:min(start+350, len(r))])
+			s.Snippet, _, _, _ = UTF16Range(text, s.Offset, 350)
 		}
 		if match {
 			add(s)
@@ -395,6 +405,6 @@ func validateStudyCitations(raw json.RawMessage) error {
 }
 
 func validStudyCourseSource(s StudyCourseSource) bool {
-	return len(s.Fingerprint) == 64 && s.OffsetUnit == "rune" && s.Offset >= 0 && s.End > s.Offset && s.End-s.Offset <= 12000 && (s.Text == "" || len([]rune(s.Text)) == s.End-s.Offset) &&
+	return len(s.Fingerprint) == 64 && s.OffsetUnit == "utf16" && s.Offset >= 0 && s.End > s.Offset && s.End-s.Offset <= 12000 && (s.Text == "" || textUnits(s.Text) == s.End-s.Offset) &&
 		s.Path != "" && path.Clean(s.Path) == s.Path && !strings.HasPrefix(s.Path, "/") && !strings.HasPrefix(s.Path, "../")
 }

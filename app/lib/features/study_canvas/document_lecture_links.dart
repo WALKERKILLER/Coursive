@@ -13,8 +13,8 @@ class LectureMatch {
 }
 
 /// A snapshot of visible cards and one-hop edges for one document revision.
-class HandoutLectureLinks {
-  HandoutLectureLinks(
+class DocumentLectureLinks {
+  DocumentLectureLinks(
     StudyDocument document,
     this.lesson, {
     this.verified = const {},
@@ -59,8 +59,8 @@ class HandoutLectureLinks {
       _stamps.putIfAbsent(card, () {
         final refs = <MarkdownTime>[];
         for (final text
-            in card.handout ? card.blocks.map((b) => b.text) : [card.text]) {
-          final header = card.handout ? 0 : coursiveMarkdownBodyStart(text);
+            in card.blocks.isNotEmpty ? card.blocks.map((b) => b.text) : [card.text]) {
+          final header = card.blocks.isNotEmpty ? 0 : coursiveMarkdownBodyStart(text);
           prepareMarkdown(
             text.substring(header),
             onTime: (stamp) {
@@ -128,16 +128,16 @@ class HandoutLectureLinks {
     }
     if (lesson.isNotEmpty) return LectureMatch(lesson);
     final direct = <String>{};
-    var touchesHandout = false;
+    var touchesDocument = false;
     for (final other in neighbors[card.id] ?? const <String>{}) {
       final peer = cards[other]!;
       final id = recordingId(peer);
       if (id.isNotEmpty) direct.add(id);
-      touchesHandout |= peer.markdownReader || peer.handout;
+      touchesDocument |= peer.markdownReader || peer.blocks.isNotEmpty;
     }
     if (direct.isNotEmpty) return LectureMatch.from(direct);
     if (recordings.length == 1 &&
-        !touchesHandout &&
+        !touchesDocument &&
         _references(card).every(
           (r) =>
               r.ref.lectureId.isEmpty ||
@@ -162,7 +162,7 @@ class HandoutLectureLinks {
           final id = resolve(
             card,
             stamp.ref,
-            card.handout ? null : stamp.offset,
+            card.blocks.isNotEmpty ? null : stamp.offset,
           ).lectureId;
           if (id != null) (byLecture[id] ??= []).add(stamp.ref.seconds);
         }
@@ -189,11 +189,11 @@ class HandoutLectureLinks {
     return lo < starts.length && starts[lo] < limit ? starts[lo] : limit;
   }
 
-  List<StudyCard> handouts(String lecture) => _related.putIfAbsent(
+  List<StudyCard> relatedDocuments(String lecture) => _related.putIfAbsent(
     lecture,
     () => [
       for (final card in cards.values)
-        if ((card.markdownReader || card.handout) &&
+        if ((card.markdownReader || card.blocks.isNotEmpty) &&
             (_references(card).isEmpty
                 ? resolve(card).lectureId == lecture
                 : _times(card).containsKey(lecture)))

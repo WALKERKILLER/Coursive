@@ -1,3 +1,4 @@
+import {preferences} from "./builtin-skills.mjs";
 // Model pipeline for the embedded Pi agent.
 //
 // App-owned files in AGENT_DATA_DIR (never the user's ~/.pi unless imported):
@@ -52,7 +53,7 @@ function keyHint(key) {
 
 // vision: "provider/model" that transcribes images for text-only chat models.
 // approval: "auto" runs operations at once with undo, "ask" makes them cards.
-const DEFAULT_PREFS = Object.freeze({ provider: "", model: "", thinking: "medium", persona: "", autoTitle: true, vision: "", approval: "auto", reviewGuidance: "" });
+const DEFAULT_PREFS = Object.freeze({ provider: "", model: "", thinking: "medium", persona: "", autoTitle: true, vision: "", approval: "auto" });
 
 function validateStoredPrefs(prefs) {
 	if (!["ask", "auto"].includes(prefs.approval)) throw new Error("assistant.json 中的审批模式无效");
@@ -240,10 +241,8 @@ export class ModelPipeline {
 	}
 
 	async setPrefs(patch) {
-		const allowed = ["provider", "model", "thinking", "persona", "autoTitle", "vision", "approval", "reviewGuidance"];
-		if ("reviewGuidance" in patch && (typeof patch.reviewGuidance !== "string" || patch.reviewGuidance.length > 3000)) {
-			throw Object.assign(new Error("讲义生成要求最多 3000 字"), { status: 400 });
-		}
+		const allowed = ["provider", "model", "thinking", "persona", "autoTitle", "vision", "approval", "socratic"];
+		if("socratic" in patch)patch={...patch,socratic:preferences(patch.socratic)};
 		if ("approval" in patch && !["ask", "auto"].includes(patch.approval)) throw Object.assign(new Error("approval 只能是 ask 或 auto"), { status: 400 });
 		const changes = Object.fromEntries(allowed.filter((k) => Object.hasOwn(patch, k)).map((k) => [k, patch[k]]));
 		await this.#savePrefs(() => changes);

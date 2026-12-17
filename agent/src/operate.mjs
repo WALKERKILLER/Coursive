@@ -237,8 +237,6 @@ export async function runOp(op, deps, proposal) {
 			const base = typeof op.base === "string" ? JSON.parse(op.base) : op.base;
 			return { timeline: await saveConfirmedTimeline(deps.api, op.lecture_id, op.text, base), lecture_id: op.lecture_id };
 		}
-		case "course_review":
-			return deps.api("POST", `/api/courses/${enc(op.course_id)}/review-handout`, { lecture_id: op.lecture_id, body: op.body });
 		case "course_folder":
 			return deps.api("POST", `/api/courses/${enc(op.course_id)}/material-folder`, { name: op.name });
 		case "canvas_note":

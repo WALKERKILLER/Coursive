@@ -45,13 +45,31 @@ func (s *Server) drawerTool(w http.ResponseWriter, r *http.Request) (any, error)
 	name := r.PathValue("tool")
 	visuals := opts.Get("visuals") == "1"
 	switch name {
+	case "read_course_source":
+		var q library.StudySourceRead
+		if err := deskBody(w, r, &q); err != nil {
+			return nil, err
+		}
+		input := catalogInput{Lecture: q.Source.LectureID, Path: q.Source.Path, Offset: q.Offset, Limit: q.Limit, ExpectedVersion: q.Source.Fingerprint}
+		source, proof, e := s.coursePassage(ctx, canvas, input)
+		if e != nil {
+			return nil, studyError(e)
+		}
+		if source.Availability != "readable" || source.Text == "" {
+			return map[string]any{"source": source}, nil
+		}
+		token, e := s.bridge.proofs.issue(g.Session, g.Task, g.Expires, proof)
+		if e != nil {
+			return nil, e
+		}
+		return map[string]any{"source": source, "source_token": token, "anchor": proof.Anchor}, nil
 	case "inspect_canvas_view":
 		if !visuals || opts.Get("ink") != "1" {
 			return nil, apiError{403, "本轮未启用手写查看"}
 		}
 		out, e := s.readDeskRegion(w, r, ctx, g)
 		return out, studyError(e)
-	case "propose_canvas_changes":
+	case "propose":
 		if opts.Get("edit") != "1" {
 			return nil, apiError{403, "请先指定画布修改"}
 		}

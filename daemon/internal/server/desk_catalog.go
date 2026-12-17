@@ -288,7 +288,7 @@ func (s *Server) readEvidence(ctx context.Context, canvas, name string, q catalo
 			if e = enc.Encode([]any{idx, from, to, body}); e != nil {
 				return p, "", e
 			}
-			if to >= q.From && from <= q.To {
+			if to > q.From && from < q.To {
 				if excerpt.Len()+len(body) > 32000 {
 					return p, "", library.ErrStudyLimit
 				}

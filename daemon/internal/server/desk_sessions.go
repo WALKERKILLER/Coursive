@@ -414,7 +414,7 @@ func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx cont
 			g.Task = digest([]byte(s.canvasForDesk(g.Kind, g.ID) + "|propose|" + q.RequestID))[:32]
 		}
 	}
-	if r.PathValue("tool") == "propose_canvas_changes" {
+	if strings.HasPrefix(g.Session, "drawer-") {
 		for _, op := range q.Operations {
 			switch op.Op {
 			case "add", "update", "remove", "connect", "disconnect", "add_quiz_card":

@@ -193,15 +193,7 @@ extension _CanvasConversations on StudyCanvasState {
     return rect;
   }
 
-  String? _handoutBrief(String question) {
-    final prompt = l10n.studyHandoutPrompt;
-    return question.startsWith(prompt)
-        ? question.substring(prompt.length).trim()
-        : null;
-  }
-
-  /// Keeps an answer, or a reviewed outline's [text], as an editable card
-  /// linked to its turn and its sources.
+  /// Keep an editable answer linked to the original turn and sources.
   void _pinAnswer(
     Map turn,
     String conversation, {
@@ -221,18 +213,6 @@ extension _CanvasConversations on StudyCanvasState {
       return;
     }
     final question = '${turn['question'] ?? 'AI 解答'}';
-    var cardTitle = title ?? question;
-    var cardText = answer;
-    var blocks = <StudyBlock>[];
-    if (title == null && _handoutBrief(question) != null) {
-      cardTitle = l10n.studyQuickHandout;
-      final heading = RegExp(r'^# +([^\n]+)\n').firstMatch(answer);
-      if (heading != null && answer.substring(heading.end).trim().isNotEmpty) {
-        cardTitle = heading.group(1)!.trim();
-        cardText = answer.substring(heading.end).trimLeft();
-      }
-      blocks = _handoutBlocks(cardText);
-    }
     final anchors = studyAnswerSources(turn, d.cards, widget.canvasId);
     final source = d.cards
         .where((c) => anchors.any((a) => a.objectId == c.id))
@@ -242,12 +222,11 @@ extension _CanvasConversations on StudyCanvasState {
     d.cards.add(
       StudyCard(
         id: studyId(),
-        type: blocks.isEmpty ? 'text' : 'practice',
+        type: 'text',
         layer: d.activeLayer,
         rect: rect,
-        title: cardTitle.characters.take(60).toString(),
-        text: blocks.isEmpty ? cardText : '',
-        blocks: blocks,
+        title: (title ?? question).characters.take(60).toString(),
+        text: answer,
         generation: studyPinGeneration(conversation, '${turn['id']}'),
         sources: anchors,
       ),
@@ -260,50 +239,7 @@ extension _CanvasConversations on StudyCanvasState {
     _toast('已留在画布，可移动、编辑或撤销');
   }
 
-  List<StudyBlock> _handoutBlocks(String text) {
-    final sections = <RegExpMatch>[];
-    String? fence;
-    final lines = RegExp(r'^ {0,3}(`{3,}|~{3,}|## )[^\n]*', multiLine: true);
-    for (final line in lines.allMatches(text)) {
-      final prefix = line.group(1)!;
-      if (fence == null && prefix == '## ') {
-        sections.add(line);
-      } else if (prefix != '## ') {
-        if (fence == null) {
-          fence = prefix;
-        } else if (prefix.startsWith(fence) &&
-            line.group(0)!.trim() == prefix) {
-          fence = null;
-        }
-      }
-    }
-    final blocks = <StudyBlock>[];
-    var offset = 0;
-    var questions = 0;
-    for (var i = 0; i < sections.length && questions < 2; i++) {
-      final section = sections[i];
-      if (section.group(0)!.trim() != '## 自测') continue;
-      final end = i + 1 < sections.length ? sections[i + 1].start : text.length;
-      final question = text.substring(section.end, end).trim();
-      if (question.isEmpty || question.length > 1000) continue;
-      final prose = text.substring(offset, section.start).trim();
-      if (prose.isNotEmpty) {
-        blocks.add(StudyBlock(type: 'paragraph', text: prose));
-      }
-      blocks.add(StudyBlock(type: 'exercise', text: question));
-      questions++;
-      offset = end;
-    }
-    if (blocks.isEmpty) return blocks;
-    final rest = text.substring(offset).trim();
-    if (rest.isNotEmpty) blocks.add(StudyBlock(type: 'paragraph', text: rest));
-    // An unusually long answer still fits a text card if it exceeds the
-    // existing per-block budget on practice cards.
-    if (blocks.any((b) => utf8.encode(b.text).length > 48000)) return [];
-    return blocks;
-  }
-
-  Future<void> _askAboutHandout(
+  Future<void> _askAboutExercise(
     StudyCard card,
     int index, {
     required bool review,

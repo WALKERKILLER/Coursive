@@ -225,12 +225,12 @@ test("a learner edit during a run refreshes card reads without changing the prop
   const scope = new CanvasToolScope(context);
   const workspace = new CanvasWorkspace(
     { base: "/canvas", manifest, chips: [] },
-    { question: "add a card", drawer: { viewport: [0, 0, 500, 500] }, conversation_id: session, turn_id: "turn" },
+    { question: "add a card", drawer: { proposal_grant:true,viewport: [0, 0, 500, 500] }, conversation_id: session, turn_id: "turn" },
     { id: "run" }, context, null,
     async (_method, path, args) => {
       const name = path.split("?")[0].split("/").at(-1);
       if (name === "list_canvas_cards") return { cards: [], ink_bounds: [], layers: [{id: "main"}], base: "current-base" };
-      if (name === "propose_canvas_changes") {
+      if (name === "propose") {
         assert.equal(args.base, "current-base");
         throw new Error("canvas changed before staging");
       }
@@ -249,7 +249,7 @@ test("a learner edit during a run refreshes card reads without changing the prop
   assert.deepEqual(invalidQuotations("“" + original + "”[[e:" + fresh.evidence_id + "]]", scope), [fresh.evidence_id]);
   assert.equal((await read()).passages[0].text, text);
   assert.deepEqual(revisions, [1, 1, 2]);
-  await assert.rejects(workspace.execute("propose_canvas_changes", { title: "Summary", operations: [{ op: "add", id: "summary" }] }, scope), /changed before staging/);
+  await assert.rejects(workspace.execute("propose", { title: "Summary", operations: [{ op: "add", id: "summary" }] }, scope), /changed before staging/);
   assert.equal(workspace.view.canvas_receipt, undefined);
 });
 
@@ -293,8 +293,10 @@ test("vision inference respects known model families and explicit edit requests 
     "这张新建的卡片讲什么？",
   ])
     assert(!workspaceIntent(q).edit, q);
-  assert(workspaceIntent("请在画布上添加一张笔记卡").edit);
-  assert(workspaceIntent("根据这页出一道练习题").quiz);
+  assert(!workspaceIntent("请在画布上添加一张笔记卡").edit);
+  assert(workspaceIntent("第二章",{skill:"handout"}).edit);
+  assert(workspaceIntent("第二章",{proposal_grant:true}).edit);
+  assert(workspaceIntent("根据这页出一道练习题",{quiz_grant:true}).quiz);
   assert(workspaceIntent("看看我的手写真值表对不对").ink);
   assert(!workspaceIntent("不要检查手写，只读题目").ink);
 });

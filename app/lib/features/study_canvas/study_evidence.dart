@@ -445,7 +445,7 @@ extension _StudyEvidence on StudyCanvasState {
         a.quote.isNotEmpty &&
         (markdownBlockIndex(a.id) != null ||
             (evidence['kind'] == 'exact_text' && a.end > a.start)) &&
-        (card?.markdownReader == true || card?.handout == true);
+        (card?.markdownReader == true || card?.blocks.isNotEmpty == true);
     if (markdownPassage && card!.collapsed) {
       d.checkpoint();
       _setCardCollapsed(card, false);

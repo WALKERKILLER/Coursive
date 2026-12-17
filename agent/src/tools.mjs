@@ -1,3 +1,5 @@
+import {skillGroups} from "./builtin-skills.mjs";
+import {ExecutionContext,ToolRegistry} from "./tool-registry/index.mjs";
 // Tools the resident assistant can call. All data comes from daemon; the
 // assistant reads and organizes here, and operates the app with the tools in
 // operate.mjs.
@@ -225,7 +227,7 @@ async function unread(conv, lectureId) {
  */
 export function createTools(conv, pluginGroups = {}, extra = {}) {
 	const own = { ...GROUPS, ...(extra.groups ?? {}) };
-	const all = { ...own, ...pluginGroups };
+	const all = { ...own, ...pluginGroups, ...(conv.kind==="task"?{}:skillGroups) };
 	const core = [...CORE, ...(extra.core ?? [])];
 	if (conv.kind === "task") core.push("propose_canvas_note");
 	const plugins = Object.entries(pluginGroups);
@@ -267,7 +269,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				conv.load(names);
 				const describe = (n) => tools.find((x) => x.name === n)?.description ?? plugins.find(([, g]) => n in g.descriptions)?.[1].descriptions[n] ?? "";
 				const lines = names.map((n) => `- ${n}: ${describe(n).split(/(?<=\.)\s/)[0]}`);
-				const playbook = [ids.includes("notes") && NOTE_PLAYBOOK, ids.includes("practice") && QUIZ_PLAYBOOK, ...ids.map((id) => pluginGroups[id]?.playbook)]
+				const playbook = [ids.includes("notes") && NOTE_PLAYBOOK, ids.includes("practice") && QUIZ_PLAYBOOK, ...ids.map((id) => all[id]?.playbook)]
 					.filter(Boolean)
 					.map((p) => `\n\n${p}`)
 					.join("");
@@ -684,7 +686,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 		{
 			name: "read_courseware",
 			label: "阅读课件",
-			description: "Read the parsed Markdown of a courseware file, paged by offset (characters); search_courseware gives offsets of relevant passages.",
+			description: "Read the parsed Markdown of a courseware file, paged by offset (UTF-16 units); search_courseware gives offsets of relevant passages.",
 			parameters: Type.Object({
 				lecture_id: Type.String(),
 				file: Type.String({ description: "path or name from list_courseware" }),
@@ -894,7 +896,8 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 		});
 	}
 	tools.push(...(extra.tools ?? []));
-	return tools.map((t) => guard(conv, { ...t, exposure: core.includes(t.name) ? undefined : "deferred" }));
+	const context = new ExecutionContext("pi", {identity: conv.session?.sessionId, receiptScope: conv.session?.sessionId});
+	return new ToolRegistry(context, tools.map((t) => guard(conv, { ...t, exposure: core.includes(t.name) ? undefined : "deferred" }))).piTools();
 }
 
 // ---- harness ----

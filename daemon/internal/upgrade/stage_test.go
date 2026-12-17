@@ -225,3 +225,23 @@ func TestExistingBackupAndShadowAreUntouched(t *testing.T) {
 		t.Fatal("existing shadow was modified")
 	}
 }
+
+func TestArchivedProposalBecomesReadableTurn(t *testing.T) {
+	raw, e := os.ReadFile("testdata/outline-turn-result.json")
+	if e != nil {
+		t.Fatal(e)
+	}
+	turn := append([]byte(`{"task":"propose_outline","result":`), raw...)
+	out, e := (&legacy.Tree{}).Rewrite(nil, append(turn, '}'))
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, key := range []string{"## 缓存失效", "## 课堂补充", "## 待确认的手写标记", "t_{penalty}", "[^e1]"} {
+		if !bytes.Contains(out, []byte(key)) {
+			t.Fatal("missing", key)
+		}
+	}
+	if bytes.Contains(out, []byte("outline_proposal")) || bytes.Contains(out, []byte("propose_outline")) {
+		t.Fatal("legacy state retained")
+	}
+}

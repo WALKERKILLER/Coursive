@@ -1,4 +1,13 @@
 {
+  "builtinSkills": "学习技能",
+  "skillSocratic": "引导式提问",
+  "skillHandout": "讲义草稿",
+  "skillPropose": "提议画布修改",
+  "skillQuiz": "创建练习",
+  "skillChat": "仅对话",
+  "skillGentle": "温和",
+  "skillStrict": "严格",
+  "skillTries": "提示次数",
   "upgradeImport": "导入旧版资料库",
   "upgradeClean": "清理旧版升级备份",
   "upgradeInspect": "正在检查旧版资料库",

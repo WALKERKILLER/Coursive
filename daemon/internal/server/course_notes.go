@@ -2,30 +2,7 @@ package server
 
 import (
 	"net/http"
-
-	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
-
-func (s *Server) courseReview(_ http.ResponseWriter, r *http.Request) (any, error) {
-	var input struct {
-		LectureID string `json:"lecture_id"`
-		Body      string `json:"body"`
-	}
-	if err := decode(r, &input); err != nil {
-		return nil, err
-	}
-	var note store.Note
-	var card string
-	err := s.withCourseWorkspaceWrite(func() error {
-		var err error
-		note, card, err = s.Lib.CourseReview(r.Context(), r.PathValue("id"), input.LectureID, input.Body)
-		return err
-	})
-	if err != nil {
-		return nil, courseFileError(err)
-	}
-	return s.linkedNoteResult(r.PathValue("id"), note.LectureID, card, note.ID, note.Path), nil
-}
 
 func (s *Server) linkCourseNote(_ http.ResponseWriter, r *http.Request) (any, error) {
 	var input struct {

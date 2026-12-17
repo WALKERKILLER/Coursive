@@ -78,10 +78,10 @@ extension _StudyMarkdownEditing on StudyCanvasState {
     final rawOffset = sectionOffset ?? (header == 0 ? null : header);
     final links = _lectureLinks;
     final content = MarkdownTimeScope(clock: _lecturePosition, bind: (stamp) {
-      if (card.sources.any(HandoutLectureLinks.receipt)) unawaited(_readTimeSources(card, stamp.ref));
+      if (card.sources.any(DocumentLectureLinks.receipt)) unawaited(_readTimeSources(card, stamp.ref));
       final id = links.resolve(card, stamp.ref, block < 0 ? (rawOffset ?? 0) + stamp.offset : null).lectureId ?? '';
       return (id: id, until: links.endExclusive(card, stamp.ref, id),
-        open: () => _openHandoutTime(card, stamp, (rawOffset ?? 0) + stamp.offset, block));
+        open: () => _openDocumentTime(card, stamp, (rawOffset ?? 0) + stamp.offset, block));
     }, child: rendered ?? CoursiveMarkdown(
       body,
       allowRemoteImages: !card.assistantMarkdown,
@@ -660,7 +660,7 @@ class _SelectableMarkdownPassageState
     final legacy =
         widget.block >= 0 &&
         markdownBlockIndex(anchor.id) == widget.block &&
-        anchor.fingerprint == outlineNoteHash(widget.body);
+        anchor.fingerprint == textFingerprint(widget.body);
     final range = locator.toRendered(
       saved: (start: anchor.start, end: anchor.end),
       quote: anchor.quote,

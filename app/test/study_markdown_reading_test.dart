@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gpt_markdown/gpt_markdown.dart' show LinkTextSpan;
 
-import 'package:coursive/features/study_canvas/outline_document.dart';
+import 'package:coursive/features/study_canvas/text_fingerprint.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:coursive/widgets/md_reader.dart';
@@ -167,7 +167,7 @@ void main() {
     expect(StudyCard.fromJson(StudyCard.fromJson(saved).json()).fitsAsideHeight, isTrue);
     saved['type'] = 'practice';
     final practice = StudyCard.fromJson(saved);
-    expect(practice.handout, isTrue);
+    expect(practice.pinnedAnswer, isTrue);
     expect(practice.derivedAsideCard, isFalse);
   });
 
@@ -542,7 +542,7 @@ void main() {
       title: '第 32 节的注释', text: '读到这里时要比较前一个例子。', collapsed: true,
       generation: 'markdown-annotation', rect: const Rect.fromLTWH(820, 260, 330, 40),
       sources: [StudyAnchor(id: 'md-0-0-5', objectId: source.id, kind: 'text',
-        start: at, end: at + 5, quote: '同一段文字', fingerprint: outlineNoteHash(source.text))]);
+        start: at, end: at + 5, quote: '同一段文字', fingerprint: textFingerprint(source.text))]);
     final key = await fixture.open(t, _AsideApi((sheet()..cards.addAll([source, note])).json()));
     final doc = key.currentState!.document!, camera = key.currentState!.document!.camera;
     final open = find.descendant(of: find.byKey(const ValueKey('study-card/md')), matching: find.byTooltip('展开阅读或播放'));
@@ -1012,7 +1012,7 @@ void main() {
       final handout = imported();
       handout.text += '\n\n[回到标题](#cpu)';
       final rawStart = handout.text.indexOf('process');
-      final fingerprint = outlineNoteHash(handout.text);
+      final fingerprint = textFingerprint(handout.text);
       StudyCard mark(String id, int offset, bool note) => StudyCard(
         id: id,
         type: note ? 'text' : 'conversation',
@@ -1138,7 +1138,7 @@ void main() {
           id: 'md-0-0-${passage.length}',
           objectId: handout.id,
           kind: 'text',
-          fingerprint: outlineNoteHash(handout.text),
+          fingerprint: textFingerprint(handout.text),
           quote: passage,
         ),
       ],

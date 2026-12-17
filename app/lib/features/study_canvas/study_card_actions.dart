@@ -101,12 +101,12 @@ extension _StudyCardActions on StudyCanvasState {
     final destination = !busy && d.editable(d.activeLayer);
     final editable = !busy && d.canTransformCard(card);
     final recordingId = (card.type == 'video' || card.type == 'lecture') ? _lectureLinks.recordingId(card) : '';
-    final handouts = recordingId.isEmpty ? const <StudyCard>[] : _lectureLinks.handouts(recordingId);
+    final handouts = recordingId.isEmpty ? const <StudyCard>[] : _lectureLinks.relatedDocuments(recordingId);
     final removable =
         !busy && d.canRemoveCard(card);
     return [
       if (handouts.isNotEmpty)
-        _BarAction(icon: Icons.menu_book_outlined, tooltip: l10n.handoutRelated, onPressed: () => _locateHandout(handouts)),
+        _BarAction(icon: Icons.menu_book_outlined, tooltip: l10n.handoutRelated, onPressed: () => _locateDocument(handouts)),
       if (editable &&
           destination &&
           card.type == 'image' &&

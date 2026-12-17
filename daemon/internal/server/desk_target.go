@@ -97,8 +97,7 @@ func (s *Server) resolveDeskTarget(w http.ResponseWriter, r *http.Request, g app
 		g.Canvas, g.Task, g.Headless = target, digest([]byte(g.Session + "|" + target))[:32], true
 		g.Caps |= workspaceContent
 	}
-	switch r.PathValue("tool") {
-	case "canvas_map", "source_slice", "propose", "get_canvas", "list_schedule", "list_annotations", "read_canvas_region", "list_material_pages", "read_material_page", "list_quizzes", "read_quiz_results", "create_quiz", "read_learning_memory", "note_learning_progress":
+	if deskPolicies[r.PathValue("tool")].stripTarget {
 		delete(body, "canvas_id")
 	}
 	b, e := json.Marshal(body)
@@ -107,4 +106,10 @@ func (s *Server) resolveDeskTarget(w http.ResponseWriter, r *http.Request, g app
 	}
 	r.Body = io.NopCloser(bytes.NewReader(b))
 	return g, nil
+}
+
+// The opaque pin binds the view to a specific Space, even after a move.
+func (s *Server) targetPin(canvas string) string {
+	g := s.Lib.Native.Snapshot()
+	return digest([]byte(g.Format.LibraryID + "\x00" + g.Canvases[canvas].SpaceID + "\x00" + canvas))
 }

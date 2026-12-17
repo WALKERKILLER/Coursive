@@ -28,4 +28,6 @@ Compare schemas and authorization across surfaces. Exercise expired bindings, fo
 
 ## Evidence
 
-Pending implementation.
+[Public snapshot](../../agent/src/tool-registry/public.snapshot.json) and [daemon parity checks](../../daemon/internal/server/desk_policy_test.go) cover the scoped and app contracts. Run `node agent/scripts/generate-desk-policy.mjs` after policy edits.
+
+[Skill tests](../../agent/src/builtin-skills.test.mjs) exercise preference migration and stage-only proposals. [Course evidence tests](../../daemon/internal/server/course_evidence_test.go) redeem a source in a draft and reject a token from another run. [Lease tests](../../agent/src/desk-app.test.mjs) cover expired bindings and receipt lookup.

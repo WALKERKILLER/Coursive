@@ -406,6 +406,29 @@ extension _DrawerView on _CanvasDrawerState {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      PopupMenuButton<String>(
+                        key: const ValueKey('study-skills'),
+                        enabled: !busy,
+                        tooltip: l10n.builtinSkills,
+                        initialValue: studyMode,
+                        icon: Icon(
+                          Icons.school_outlined, size: 18,
+                          color: studyMode == 'chat' ? cs.onSurfaceVariant : cs.primary,
+                        ),
+                        onSelected: selectStudyMode,
+                        itemBuilder: (_) => [
+                          for (final option in {
+                            'chat': l10n.skillChat, 'handout': l10n.skillHandout,
+                            'socratic': l10n.skillSocratic, 'propose': l10n.skillPropose,
+                            'quiz': l10n.skillQuiz,
+                          }.entries)
+                            CheckedPopupMenuItem(
+                              value: option.key,
+                              checked: studyMode == option.key,
+                              child: Text(option.value),
+                            ),
+                        ],
+                      ),
                       IconButton(
                         key: const ValueKey('drawer-visuals'),
                         visualDensity: VisualDensity.compact,
@@ -590,7 +613,13 @@ extension _DrawerView on _CanvasDrawerState {
                             textInputAction: TextInputAction.newline,
                             onChanged: search,
                             decoration: InputDecoration(
-                              hintText: l10n.drawerHint,
+                              hintText: switch (studyMode) {
+                                'handout' => l10n.skillHandout,
+                                'socratic' => l10n.skillSocratic,
+                                'propose' => l10n.skillPropose,
+                                'quiz' => l10n.skillQuiz,
+                                _ => l10n.drawerHint,
+                              },
                               counterText: '',
                               border: InputBorder.none,
                               enabledBorder: InputBorder.none,

@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"strconv"
 	"strings"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
@@ -81,6 +83,40 @@ func (t *Tree) transform(b *Board, value any) (any, error) {
 			v[i] = next
 		}
 	case object:
+		if v["task"] == "propose_outline" {
+			delete(v, "task")
+		}
+		if v["offset_unit"] == "rune" {
+			original := str(v["path"])
+			if v["representation"] == "parsed_markdown" {
+				prefix := original + ".parsed/"
+				var parsed string
+				for _, f := range t.Files {
+					if strings.HasPrefix(f.Name, prefix) && strings.HasSuffix(f.Name, ".md") {
+						if parsed != "" {
+							return nil, fmt.Errorf("ambiguous parsed text for %s", original)
+						}
+						parsed = f.Name
+					}
+				}
+				original = parsed
+			}
+			raw, e := t.Root.ReadFile(original)
+			if e != nil || !utf8.Valid(raw) {
+				return nil, fmt.Errorf("cannot verify historical evidence offsets for %s", original)
+			}
+			chars := []rune(string(raw))
+			for _, key := range []string{"offset", "end", "next_offset"} {
+				if n, ok := v[key].(json.Number); ok {
+					offset, e := strconv.Atoi(string(n))
+					if e != nil || offset < 0 || offset > len(chars) {
+						return nil, fmt.Errorf("invalid historical text range")
+					}
+					v[key] = len(utf16.Encode(chars[:offset]))
+				}
+			}
+			v["offset_unit"] = "utf16"
+		}
 		for key, item := range v {
 			switch key {
 			case "id", "object_id", "stroke_ids", "fingerprint", "quote", "conversation_id", "canvas_id":

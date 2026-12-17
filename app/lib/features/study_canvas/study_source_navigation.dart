@@ -27,7 +27,7 @@ extension _StudySourceNavigation on StudyCanvasState {
     final card = local ?? lesson ?? online;
     if (card == null) return false;
     if (card == online || play && time != null) {
-      _focusHandoutTarget(card);
+      _focusDocumentTarget(card);
       if (card == local) {
         unawaited(_openVideo(card, expanded: false, at: time));
       } else if (card == lesson && widget.ctl.media?.transcriptOnly == true) {
@@ -122,6 +122,11 @@ extension _StudySourceNavigation on StudyCanvasState {
       );
       if (!mounted || document != d) return;
       final text = '${source['text'] ?? ''}';
+      if (source['offset_unit'] != null &&
+          (source['offset_unit'] != 'utf16' ||
+              source['end'] != (source['offset'] as int) + text.length)) {
+        throw const FormatException('Invalid UTF-16 evidence span');
+      }
       final path = '${source['video_path'] ?? source['path']}';
       final lecture = '${source['lecture_id']}';
       final page = (source['page'] as num? ?? 0).toInt();

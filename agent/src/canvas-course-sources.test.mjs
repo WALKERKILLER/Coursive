@@ -5,12 +5,12 @@ import {CanvasCourseSources} from './canvas-course-sources.mjs';
 import {CanvasRunner,CanvasToolScope,canvasContextKey,invalidQuotations} from './canvas-agent.mjs';
 const text='😀原始材料';
 const source={id:'file',path:'course/file.txt',lecture_id:'other-lecture',label:'file',offset:0};
-const evidence={...source,availability:'readable',offset_unit:'rune',representation:'file_text',text,end:[...text].length,fingerprint:'verified'};
+const evidence={...source,availability:'readable',offset_unit:'utf16',representation:'file_text',text,end:text.length,fingerprint:'verified'};
 const context={workspace_id:'lecture',sources:[],object_ids:[]};
 const courseScope=reply=>{const calls=[],course=new CanvasCourseSources(async(method,path,body)=>{calls.push({method,path,body});return path.endsWith('/search')?[source]:reply;},'/course');return {calls,course,scope:new CanvasToolScope(context,{course})};};
-test('search grants no evidence; each read passage issues evidence with its own rune range',async()=>{
+test('search grants no evidence; each read passage issues evidence with its own UTF-16 range',async()=>{
  const two='😀第一句原始材料。第二句也是原始材料。';
- const {calls,scope}=courseScope({...evidence,text:two,end:[...two].length,page:3});
+ const {calls,scope}=courseScope({...evidence,text:two,end:two.length,page:3});
  await assert.rejects(scope.execute('read_course_source',{source_id:'file'}),/未经/);
  const found=JSON.parse((await scope.execute('search_course_materials',{query:'原始'})).content[0].text);
  assert.equal(found.candidates.length,1);assert.equal(scope.evidence.size,0);
@@ -19,9 +19,9 @@ test('search grants no evidence; each read passage issues evidence with its own 
  assert.deepEqual(read.passages.map(p=>p.evidence_id),['e1','e2']);
  const [a,b]=[...scope.evidence.values()];
  assert.equal(a.source_id,'course-file');assert.equal(a.kind,'exact_text');assert.equal(a.anchor.kind,'pdf');assert.equal(a.anchor.page,3);
- assert.deepEqual([a.anchor.start,a.anchor.end,b.anchor.start,b.anchor.end],[0,9,9,19]); // runes, not UTF-16 units
+ assert.deepEqual([a.anchor.start,a.anchor.end,b.anchor.start,b.anchor.end],[0,10,10,20]);
  assert.equal(a.anchor.original_path,source.path);assert.equal(a.anchor.source_lecture_id,'other-lecture');
- assert.equal(a.course_source.text,undefined);assert.deepEqual([b.course_source.offset,b.course_source.end],[9,19]);
+ assert.equal(a.course_source.text,undefined);assert.deepEqual([b.course_source.offset,b.course_source.end],[10,20]);
  assert.equal(a.course_source.fingerprint,'verified');
  // Re-reading the same range reuses the IDs instead of minting new ones.
  await scope.execute('read_course_source',{source_id:'file'});assert.equal(scope.evidence.size,2);
@@ -160,7 +160,7 @@ test('transcript evidence label and anchor cover the verified interval including
 
 test('a copied historical quotation cannot attach to a new source with the same evidence ID',async()=>{
  const passage='这段原文介绍银行家算法的安全性检查。';
- const actual={...evidence,text:passage,end:[...passage].length};
+ const actual={...evidence,text:passage,end:passage.length};
  let round=0;
  const runner=new CanvasRunner({currentModel:async()=>({id:'fixture'}),runtime:{completeSimple:async(_model,request)=>{
   round++;
@@ -177,7 +177,7 @@ test('a copied historical quotation cannot attach to a new source with the same 
 
 test('literal quote checks ignore punctuation and code examples without treating topic labels as quotes',async()=>{
  const passage='我们来看一道银行家算法的练习题啊，这个题非常重要。';
- const actual={...evidence,text:passage,end:[...passage].length};
+ const actual={...evidence,text:passage,end:passage.length};
  const {scope}=courseScope(actual);
  await scope.execute('search_course_materials',{query:'x'});
  await scope.execute('read_course_source',{source_id:'file'});

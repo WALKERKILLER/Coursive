@@ -44,6 +44,13 @@ func (s *evidenceStore) lookup(session, task, canvas, token string) (evidenceRea
 }
 func (s *Server) verifyDeskRead(ctx context.Context, p evidenceRead) (string, error) {
 	changed := apiError{412, "证据原件或选区已变更，请重新读取并提交草稿"}
+	if p.Tool == "read_course_source" {
+		source, again, e := s.coursePassage(ctx, p.Canvas, p.Args)
+		if e != nil || !reflect.DeepEqual(again, p) {
+			return "", changed
+		}
+		return source.Text, nil
+	}
 	if p.Tool == "read_material_page" {
 		page, again, err := s.drawerPage(ctx, p.Canvas, p.Args.Lecture, p.Args.Path, p.Args.Page)
 		if err != nil {
