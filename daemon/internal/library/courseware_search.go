@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 // CoursewareHit is a passage of parsed courseware that matches a search.
@@ -50,7 +52,7 @@ func (l *Library) SearchCourseware(ctx context.Context, lectureIDs []string, que
 			if err != nil {
 				continue
 			}
-			b, err := readMaterialBytes(ctx, f, 0)
+			b, err := canvas.ReadMaterialBytes(ctx, f, 0)
 			f.Close()
 			if err != nil {
 				if ctx.Err() != nil {
@@ -81,7 +83,7 @@ func (l *Library) SearchCourseware(ctx context.Context, lectureIDs []string, que
 				for i, img := range h.Images {
 					h.Images[i] = path.Clean(path.Join(dir, img))
 				}
-				h.Page = pages.find(h.Snippet, h.Images)
+				h.Page = pages.Find(h.Snippet, h.Images)
 				hits = append(hits, h)
 			}
 		}
@@ -119,7 +121,7 @@ func searchBlocks(md string, terms []string) []CoursewareHit {
 		if strings.TrimSpace(part) != "" {
 			blocks = append(blocks, block{off, part})
 		}
-		off += textUnits(part) + 2
+		off += canvas.TextUnits(part) + 2
 	}
 	var hits []CoursewareHit
 	for i, b := range blocks {
@@ -151,31 +153,4 @@ func searchBlocks(md string, terms []string) []CoursewareHit {
 		hits = append(hits, CoursewareHit{Offset: b.start, Snippet: string(snippet), Images: imgs, score: distinct*100 + min(count, 50)})
 	}
 	return hits
-}
-
-func squash(s string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsSpace(r) || unicode.IsPunct(r) || unicode.IsSymbol(r) {
-			return -1
-		}
-		return unicode.ToLower(r)
-	}, s)
-}
-
-func (p pageIndex) find(snippet string, imgs []string) int {
-	for _, img := range imgs {
-		for _, it := range p {
-			if it.Img != "" && path.Base(it.Img) == path.Base(img) {
-				return it.Page + 1
-			}
-		}
-	}
-	s := squash(snippet)
-	for _, it := range p {
-		t := []rune(squash(it.Text))
-		if len(t) >= 6 && strings.Contains(s, string(t[:min(len(t), 24)])) {
-			return it.Page + 1
-		}
-	}
-	return 0
 }

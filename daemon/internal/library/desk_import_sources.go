@@ -5,10 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 const deskFileLimit int64 = 128 << 20
@@ -67,7 +70,7 @@ func allowedDeskSource(name string, privateRoots []string) bool {
 	ext := strings.ToLower(filepath.Ext(name))
 	switch ext {
 	case ".pdf", ".doc", ".docx", ".ppt", ".pptx", ".md", ".markdown", ".txt", ".csv", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".mov", ".m4v", ".webm", ".mkv", ".mp3", ".wav", ".m4a", ".ogg", ".vtt", ".srt":
-		return validMaterialPath(filepath.Base(name), false)
+		return canvas.ValidMaterialPath(filepath.Base(name), false)
 	}
 	return false
 }
@@ -108,7 +111,7 @@ func openDeskSource(name string, roots []string) (*os.File, materialStamp, error
 	if e != nil || !info.Mode().IsRegular() || deskReparse(info) {
 		return bad()
 	}
-	f, e := parent.OpenFile(leaf, deskSourceOpenFlags(), 0)
+	f, e := vault.At(parent).OpenFile(leaf, deskSourceOpenFlags(), 0)
 	if e != nil {
 		return bad()
 	}

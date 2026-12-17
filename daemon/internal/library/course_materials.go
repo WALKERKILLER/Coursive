@@ -2,24 +2,22 @@ package library
 
 import (
 	"context"
-
 	"encoding/json"
 	"errors"
-
 	"io"
 	"os"
-
 	"strings"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 func childMaterialDirectory(root *os.Root, name string) (*os.Root, error) {
-	if err := root.Mkdir(name, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+	if err := vault.At(root).Mkdir(name, 0700); err != nil && !errors.Is(err, os.ErrExist) {
 		return nil, err
 	}
-	return openMaterialDirectory(root, name)
+	return canvas.OpenMaterialDirectory(root, name)
 }
 
 // A completed transfer is already in its owning Space. Only its catalog
@@ -46,7 +44,7 @@ func (l *Library) PublishPlatformMaterial(ctx context.Context, course, source st
 	return err
 }
 func (l *Library) registerMaterial(ctx context.Context, space spaces.Space, rel string) (spaces.Material, error) {
-	if !strings.HasPrefix(rel, "materials/") || !validMaterialPath(rel, false) {
+	if !strings.HasPrefix(rel, "materials/") || !canvas.ValidMaterialPath(rel, false) {
 		return spaces.Material{}, ErrStudyInvalid
 	}
 	root, err := os.OpenRoot(l.Root)
@@ -75,7 +73,7 @@ func (l *Library) registerMaterial(ctx context.Context, space spaces.Space, rel 
 }
 
 func readMaterialReceipt(root *os.Root, name string, dest any) error {
-	file, err := openRootedRegularFile(root, name)
+	file, err := canvas.OpenRootedRegularFile(root, name)
 	if err != nil {
 		return err
 	}

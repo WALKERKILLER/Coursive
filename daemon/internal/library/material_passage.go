@@ -13,6 +13,8 @@ import (
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 type MaterialPassage struct {
@@ -40,7 +42,7 @@ func (l *Library) VerifyMaterialPassage(ctx context.Context, id, rel string, off
 	if _, err := hex.DecodeString(fingerprint); err != nil {
 		return MaterialPassage{}, ErrStudyInvalid
 	}
-	if offset < 0 || offset > 1000000 || limit < 1 || !validMaterialPath(rel, false) || (!strings.EqualFold(path.Ext(rel), ".pdf") && !plainMaterial(rel)) {
+	if offset < 0 || offset > 1000000 || limit < 1 || !canvas.ValidMaterialPath(rel, false) || (!strings.EqualFold(path.Ext(rel), ".pdf") && !plainMaterial(rel)) {
 		return MaterialPassage{}, ErrStudyInvalid
 	}
 	if limit > 1000000 {
@@ -71,12 +73,12 @@ func (l *Library) VerifyMaterialPassage(ctx context.Context, id, rel string, off
 
 func (l *Library) materialPassage(ctx context.Context, id, rel string, offset, limit int, parser MaterialParser, maxUnits int) (MaterialPassage, error) {
 	out := MaterialPassage{Path: rel, Offset: offset}
-	if !validMaterialPath(rel, false) || offset < 0 || offset > 1000000 || limit < 1 || limit > maxUnits {
+	if !canvas.ValidMaterialPath(rel, false) || offset < 0 || offset > 1000000 || limit < 1 || limit > maxUnits {
 		return out, ErrStudyInvalid
 	}
-	l.studyMu.Lock()
+	l.entities.Lock()
 	folder, _, err := l.openCanvasFolderRoot(ctx, id, false)
-	l.studyMu.Unlock()
+	l.entities.Unlock()
 	if err != nil {
 		return out, err
 	}
@@ -109,7 +111,7 @@ func (l *Library) materialPassage(ctx context.Context, id, rel string, offset, l
 		}
 		defer root.Close()
 		cachePath := path.Join(path.Dir(l.Rel(folder.Name())), ".coursive/mineru", key)
-		cache, err := openMaterialDirectory(root, cachePath)
+		cache, err := canvas.OpenMaterialDirectory(root, cachePath)
 		if errors.Is(err, os.ErrNotExist) {
 			return out, ErrCoursewareUnparsed
 		}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/walkerkiller/coursive/daemon/internal/pdftest"
 	"math"
 	"os"
 	"path/filepath"
@@ -12,6 +11,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/pdftest"
 )
 
 func TestStudyPopplerRealPDF(t *testing.T) {
@@ -150,7 +152,7 @@ func TestStudyPagedPDFRealSelectionAndRestore(t *testing.T) {
 	// Box a region around "page learning" on the second page from its real text geometry.
 	var words []StudyTextBox
 	for _, b := range second.Boxes {
-		if w, _ := studySlice(second.Text, b.Start, b.End); w == "page" || w == "learning" {
+		if w, _ := canvas.StudySlice(second.Text, b.Start, b.End); w == "page" || w == "learning" {
 			words = append(words, b)
 		}
 	}
@@ -292,12 +294,12 @@ func TestPDFSelectionBoxesPreserveQuoteAndClipToPaper(t *testing.T) {
 		{1, 3, -.1, .5, .35, .6}, {1, 2, .2, 0, .3, .2}, {2, 3, .2, 0, .3, .2},
 		{-1, 2, 0, 0, .1, .1}, {3, 5, 0, 0, .2, .2}, {3, 4, 1.1, 0, .1, .2}, {3, 4, 0, 0, math.NaN(), .2},
 	}}
-	p.normalizeBoxes()
+	p.NormalizeBoxes()
 	if len(p.Boxes) != 1 {
 		t.Fatal(p.Boxes)
 	}
 	box := p.Boxes[0]
-	quote, err := studySlice(p.Text, box.Start, box.End)
+	quote, err := canvas.StudySlice(p.Text, box.Start, box.End)
 	if err != nil || quote != "🌱" || box.X != 0 || math.Abs(box.W-.25) > 1e-9 || box.Y != .5 || box.H != .5 {
 		t.Fatal(quote, box, err)
 	}

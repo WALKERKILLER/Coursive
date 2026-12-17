@@ -3,6 +3,7 @@ package canvasfiles
 import (
 	"crypto/rand"
 	"errors"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"os"
 )
 
@@ -49,10 +50,10 @@ func saveCurrent(board *os.Root, token string, raw []byte, decisionID string, pa
 // Publish a new board only after its files and its first revision exist.
 func create(board *os.Root, raw []byte) (View, error) {
 	stage := ".study-parts-" + rand.Text()
-	if err := board.Mkdir(stage, 0700); err != nil {
+	if err := vault.At(board).Mkdir(stage, 0700); err != nil {
 		return View{}, err
 	}
-	defer board.RemoveAll(stage)
+	defer vault.At(board).RemoveAll(stage)
 	root, err := board.OpenRoot(stage)
 	if err != nil {
 		return View{}, err
@@ -61,7 +62,7 @@ func create(board *os.Root, raw []byte) (View, error) {
 	if err = errors.Join(err, root.Close()); err != nil {
 		return View{}, err
 	}
-	if err := board.Rename(stage, Directory); err != nil {
+	if err := vault.At(board).Rename(stage, Directory); err != nil {
 		if _, statErr := board.Lstat(Directory); statErr == nil {
 			return View{}, ErrConflict
 		}

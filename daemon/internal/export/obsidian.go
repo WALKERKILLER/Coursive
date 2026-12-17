@@ -1,4 +1,4 @@
-package library
+package export
 
 import (
 	"bytes"
@@ -17,6 +17,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 
 	"github.com/walkerkiller/coursive/daemon/internal/portable"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -54,7 +56,7 @@ type ObsidianResult struct {
 }
 
 // ObsidianRoot checks an export target and returns the export folder.
-func (l *Library) ObsidianRoot(vault, folder string) (string, error) {
+func (l *Service) ObsidianRoot(vault, folder string) (string, error) {
 	if vault == "" || !filepath.IsAbs(vault) {
 		return "", errors.New("请提供 Obsidian 仓库的绝对路径")
 	}
@@ -107,13 +109,13 @@ func inside(p, dir string) bool {
 
 // ExportObsidian writes or refreshes the export under vault/folder.
 // The scope picks the courses and whether transcripts go along.
-func (l *Library) ExportObsidian(ctx context.Context, vault, folder string, scope KnowledgeScope) (ObsidianResult, error) {
+func (l *Service) ExportObsidian(ctx context.Context, vault, folder string, scope KnowledgeScope) (ObsidianResult, error) {
 	root, err := l.ObsidianRoot(vault, folder)
 	if err != nil {
 		return ObsidianResult{}, err
 	}
-	l.exportMu.Lock()
-	defer l.exportMu.Unlock()
+	l.Publication.Lock()
+	defer l.Publication.Unlock()
 	dir, err := openExportRoot(vault, root)
 	if err != nil {
 		return ObsidianResult{}, err
@@ -143,7 +145,7 @@ func (l *Library) ExportObsidian(ctx context.Context, vault, folder string, scop
 type obsidianExport struct {
 	names  markdownNames
 	ctx    context.Context
-	lib    *Library
+	lib    *Service
 	scope  KnowledgeScope
 	root   string
 	dir    *os.Root // the export folder; every vault file operation goes through it
@@ -183,7 +185,7 @@ func (e *obsidianExport) SlidePath(lectureID string, idx int) string {
 // FileExists reports whether a note's link names a regular file inside the
 // library. Symbolic links are not followed out of it.
 func (e *obsidianExport) FileExists(rel string) bool {
-	if isVideoFile(rel) {
+	if IsVideoFile(rel) {
 		return false
 	}
 	p, ok := libraryPath(rel)
@@ -302,7 +304,7 @@ func (names markdownNames) notePlaces(notes []store.Note) map[string]string {
 			continue
 		}
 		dir := names.note(n)
-		name := Sanitize(n.Title, "笔记")
+		name := portable.Sanitize(n.Title, "笔记")
 		p := dir + "/" + name + ".md"
 		if taken[strings.ToLower(p)] {
 			suffix := n.ID
@@ -395,12 +397,12 @@ func (e *obsidianExport) transcript(c store.Course, lec store.Lecture, notes []s
 	if len(segments) == 0 {
 		return "", nil
 	}
-	_, raw := renderTranscript(c, lec, segments, "")
+	_, raw := e.lib.RenderTranscript(c, lec, segments, "")
 	page := e.names.transcript(lec)
 	var b strings.Builder
 	duration := ""
 	if lec.DurationS > 0 {
-		duration = fmtClock(lec.DurationS * 1000)
+		duration = portable.Clock(lec.DurationS * 1000)
 	}
 	b.WriteString(frontMatter([][2]string{
 		{"title", lec.Title}, {"course", courseName(c)}, {"date", lec.Date}, {"lecturer", lec.Lecturer},
@@ -411,7 +413,7 @@ func (e *obsidianExport) transcript(c store.Course, lec store.Lecture, notes []s
 	if chs, _ := e.lib.Store.Timeline(e.ctx, lec.ID); len(chs) > 0 {
 		b.WriteString("\n## 大纲\n\n")
 		for _, ch := range chs {
-			fmt.Fprintf(&b, "- [%s](%s) %s\n", fmtClock(ch.StartMs), portable.LectureLink(lec.ID, ch.StartMs/1000), ch.Title)
+			fmt.Fprintf(&b, "- [%s](%s) %s\n", portable.Clock(ch.StartMs), portable.LectureLink(lec.ID, ch.StartMs/1000), ch.Title)
 		}
 	}
 	if len(notes) > 0 {
@@ -471,7 +473,7 @@ func scheduleLine(it store.ScheduleItem) string {
 	when := strings.TrimSpace(it.DueDate + " " + it.DueTime)
 	line := fmt.Sprintf("- [%s] %s %s", box, when, it.Title)
 	if it.LectureID != "" && it.TMs >= 0 {
-		line += fmt.Sprintf(" · [原话 %s](%s)", fmtClock(it.TMs), portable.LectureLink(it.LectureID, it.TMs/1000))
+		line += fmt.Sprintf(" · [原话 %s](%s)", portable.Clock(it.TMs), portable.LectureLink(it.LectureID, it.TMs/1000))
 	}
 	return line
 }
@@ -490,7 +492,7 @@ func (e *obsidianExport) note(n store.Note, p string, c store.Course, lec store.
 	}
 	fm = append(fm, [2]string{"source", n.Source}, [2]string{"coursive_note_id", n.ID},
 		[2]string{"coursive_lecture_id", n.LectureID}, [2]string{"coursive_course_id", n.CourseID},
-		[2]string{"updated", unixISO(n.UpdatedAt)})
+		[2]string{"updated", portable.UnixISO(n.UpdatedAt)})
 	body := e.conv.Markdown(full.Body, portable.Doc{Path: p, LectureID: n.LectureID})
 	return e.put(p, frontMatter(fm, "coursive/note")+strings.TrimLeft(body, "\n"))
 }
@@ -547,19 +549,19 @@ func openExportRoot(vault, root string) (*os.Root, error) {
 		return nil, err
 	}
 	defer dir.Close()
-	target, err := openExportPath(dir, filepath.ToSlash(rel))
-	if errors.Is(err, ErrStudyInvalid) || errors.Is(err, ErrStudyConflict) || errors.Is(err, os.ErrNotExist) {
+	target, err := OpenPath(dir, filepath.ToSlash(rel))
+	if errors.Is(err, canvas.ErrStudyInvalid) || errors.Is(err, canvas.ErrStudyConflict) || errors.Is(err, os.ErrNotExist) {
 		return nil, changed
 	}
 	return target, err
 }
 
 func openObsidianFile(dir *os.Root, p string) (*os.File, error) {
-	f, err := openRootedRegularFile(dir, p)
+	f, err := canvas.OpenRootedRegularFile(dir, p)
 	switch {
-	case errors.Is(err, ErrStudyInvalid):
+	case errors.Is(err, canvas.ErrStudyInvalid):
 		return nil, fmt.Errorf("%s 不是普通文件", p)
-	case errors.Is(err, ErrStudyConflict):
+	case errors.Is(err, canvas.ErrStudyConflict):
 		return nil, fmt.Errorf("%s 在读取时发生了变化", p)
 	default:
 		return f, err
@@ -667,7 +669,7 @@ func (e *obsidianExport) put(rel, content string) error {
 // copy places a library file in the export. An attachment changed in the
 // vault (or one the export did not write) is kept as it is.
 func (e *obsidianExport) copy(rel string) error {
-	if isVideoFile(rel) {
+	if IsVideoFile(rel) {
 		return nil
 	}
 	dst := e.names.place(rel)

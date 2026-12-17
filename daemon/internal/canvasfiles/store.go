@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io"
 	"os"
 	"path"
@@ -12,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 type change struct {
@@ -90,7 +91,7 @@ func readVerifiedPart(root *os.Root, key, hash string) ([]byte, error) {
 // change record before a blob; readers continue at the last complete revision.
 func publish(root *os.Root, name string, data []byte) error {
 	dir := path.Dir(name)
-	if err := root.MkdirAll(dir, 0700); err != nil {
+	if err := vault.At(root).MkdirAll(dir, 0700); err != nil {
 		return err
 	}
 	if prior, err := readFile(root, name, DocumentLimit*2); err == nil {

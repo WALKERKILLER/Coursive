@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/walkerkiller/coursive/daemon/internal/store"
 	"io"
 	"os"
 	"path/filepath"
@@ -12,7 +11,9 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 func TestStudyCanvasPersistenceRevisionAndLimits(t *testing.T) {
@@ -27,7 +28,7 @@ func TestStudyCanvasPersistenceRevisionAndLimits(t *testing.T) {
 	}
 	d.Objects[0].PDFColumn = "column-owner"
 	d.Objects[0].PositionLocked = true
-	d.Version = studyPositionLockFormat
+	d.Version = canvas.StudyPositionLockFormat
 	d.Strokes = []StudyStroke{{ID: "s", Layer: "main", Tool: "pen", Color: 0xff111111, Width: 3, Points: [][3]float64{{1, 2, .5}, {5, 6, 1}}}}
 	saved, e := l.SaveStudyCanvas(ctx, "one", d)
 	if e != nil || saved.Revision != 1 {

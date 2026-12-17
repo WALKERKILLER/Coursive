@@ -3,14 +3,15 @@ package library
 import (
 	"context"
 	"errors"
-	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"maps"
 	"os"
 	"path"
 	"slices"
 	"strings"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string) (int64, error) {
@@ -52,8 +53,8 @@ func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string
 			}
 		}
 	}
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return 0, err
 	}
@@ -81,7 +82,7 @@ func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string
 		paths[lec.Dir+"/"+slideDirectory] = struct{}{}
 	} else {
 		if _, busy := l.artifactDownloads[lec.Dir+"/"+DownloadedVideoFilename]; busy {
-			return 0, fileChanged(lec.Dir + "/" + DownloadedVideoFilename)
+			return 0, canvas.FileChanged(lec.Dir + "/" + DownloadedVideoFilename)
 		}
 		// A canceled download can have a checkpoint before any asset is registered,
 		// and a synced lecture can hold the standard file without one.
@@ -108,7 +109,7 @@ func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string
 		return 0, err
 	}
 	defer root.Close()
-	if err := checkedStudyDir(root, lec.Dir, false); errors.Is(err, os.ErrNotExist) {
+	if err := canvas.CheckedStudyDir(root, lec.Dir, false); errors.Is(err, os.ErrNotExist) {
 		return 0, l.Store.CommitMediaRemoval(ctx, "", lectureID, kind, nil)
 	} else if err != nil {
 		return 0, err
@@ -119,14 +120,14 @@ func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string
 			return 0, err
 		}
 		if lease == nil {
-			return 0, fileChanged(lec.Dir + "/" + slideDirectory)
+			return 0, canvas.FileChanged(lec.Dir + "/" + slideDirectory)
 		}
 		defer lease.Close()
 	}
 	for name := range preserved {
 		delete(paths, name)
 	}
-	files, err := lectureMediaRemovalFiles(root, lec.Dir, paths, kind == "slides")
+	files, err := l.lectureMediaRemovalFiles(root, lec.Dir, paths, kind == "slides")
 	if err != nil {
 		return 0, err
 	}
@@ -147,7 +148,7 @@ func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string
 	})
 }
 
-func lectureMediaRemovalFiles(root *os.Root, dir string, paths map[string]struct{}, slides bool) ([]assetRemovalFile, error) {
+func (l *Library) lectureMediaRemovalFiles(root *os.Root, dir string, paths map[string]struct{}, slides bool) ([]assetRemovalFile, error) {
 	var files []assetRemovalFile
 	covered := make(map[string]bool)
 nextPath:
@@ -159,7 +160,7 @@ nextPath:
 				}
 			}
 		}
-		file, err := readAssetRemovalFile(root, rel, slides)
+		file, err := l.readAssetRemovalFile(root, rel, slides)
 		if err != nil {
 			return nil, err
 		}

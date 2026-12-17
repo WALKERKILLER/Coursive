@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io"
 	"io/fs"
 	"os"
@@ -17,7 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 type DeskFolderOp struct {
@@ -43,11 +45,11 @@ type DeskFolderReceipt struct {
 }
 
 func ValidDeskFolderRequest(dir string, ops []DeskFolderOp) bool {
-	if !validMaterialPath(dir, true) || len(ops) > 32 {
+	if !board.ValidMaterialPath(dir, true) || len(ops) > 32 {
 		return false
 	}
 	for _, op := range ops {
-		if !validMaterialPath(op.Path, false) {
+		if !board.ValidMaterialPath(op.Path, false) {
 			return false
 		}
 		switch op.Op {
@@ -56,7 +58,7 @@ func ValidDeskFolderRequest(dir string, ops []DeskFolderOp) bool {
 				return false
 			}
 		case "rename", "move":
-			if !validMaterialPath(op.To, false) || op.Path == op.To || strings.HasPrefix(op.To, op.Path+"/") || op.Op == "rename" && path.Dir(op.To) != path.Dir(op.Path) {
+			if !board.ValidMaterialPath(op.To, false) || op.Path == op.To || strings.HasPrefix(op.To, op.Path+"/") || op.Op == "rename" && path.Dir(op.To) != path.Dir(op.Path) {
 				return false
 			}
 		default:
@@ -82,7 +84,7 @@ func (l *Library) readDeskReceipt(id string) (DeskFolderReceipt, error) {
 		return r, e
 	}
 	defer root.Close()
-	if e = checkedLibraryDir(root, ".desk-actions", false); e != nil {
+	if e = board.CheckedLibraryDir(root, ".desk-actions", false); e != nil {
 		return r, e
 	}
 	f, e := openRegularPath(root, name)
@@ -95,7 +97,7 @@ func (l *Library) readDeskReceipt(id string) (DeskFolderReceipt, error) {
 		return r, ErrStudyInvalid
 	}
 	for _, c := range r.Changes {
-		if !validMaterialPath(c.To, false) || (c.From != "" && !validMaterialPath(c.From, false)) {
+		if !board.ValidMaterialPath(c.To, false) || (c.From != "" && !board.ValidMaterialPath(c.From, false)) {
 			return r, ErrStudyInvalid
 		}
 	}
@@ -111,7 +113,7 @@ func (l *Library) saveDeskReceipt(r DeskFolderReceipt) error {
 		return e
 	}
 	defer root.Close()
-	if e = checkedLibraryDir(root, ".desk-actions", true); e != nil {
+	if e = board.CheckedLibraryDir(root, ".desk-actions", true); e != nil {
 		return e
 	}
 	b, e := json.Marshal(r)
@@ -137,7 +139,7 @@ func entryFingerprint(ctx context.Context, dir *os.Root, name string) (string, e
 			return ErrStudyInvalid
 		}
 		rel := strings.TrimPrefix(p, name)
-		item, e := dir.OpenFile(p, deskSourceOpenFlags(), 0)
+		item, e := vault.At(dir).OpenFile(p, deskSourceOpenFlags(), 0)
 		if e != nil {
 			return e
 		}
@@ -167,7 +169,7 @@ func entryFingerprint(ctx context.Context, dir *os.Root, name string) (string, e
 func openDeskRecovery(root *os.Root, id string) (*os.Root, error) {
 	parent := ".desk-recovery"
 	for _, p := range []string{parent, parent + "/" + id} {
-		if e := root.Mkdir(p, 0700); e != nil && !errors.Is(e, os.ErrExist) {
+		if e := vault.At(root).Mkdir(p, 0700); e != nil && !errors.Is(e, os.ErrExist) {
 			return nil, e
 		}
 		st, e := root.Lstat(p)
@@ -175,7 +177,7 @@ func openDeskRecovery(root *os.Root, id string) (*os.Root, error) {
 			return nil, ErrStudyInvalid
 		}
 	}
-	return openMaterialDirectory(root, parent+"/"+id)
+	return board.OpenMaterialDirectory(root, parent+"/"+id)
 }
 func sameDeskCopy(ctx context.Context, dir *os.Root, src DeskImportSource) (string, error) {
 	f, e := dir.Open(".")
@@ -188,7 +190,7 @@ func sameDeskCopy(ctx context.Context, dir *os.Root, src DeskImportSource) (stri
 		return "", e
 	}
 	for _, v := range items {
-		if !v.Type().IsRegular() || !validMaterialPath(v.Name(), false) {
+		if !v.Type().IsRegular() || !board.ValidMaterialPath(v.Name(), false) {
 			continue
 		}
 		info, e := v.Info()
@@ -220,8 +222,8 @@ func (l *Library) ApplyDeskFolder(ctx context.Context, canvas, id, subdir string
 
 // Completed receipts are addressable only through a reauthorized canvas and the same request payload.
 func (l *Library) CompletedDeskFolder(canvas, id, hash string) (DeskFolderReceipt, bool, error) {
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	r, e := l.readDeskReceipt(id)
 	if errors.Is(e, os.ErrNotExist) {
 		return DeskFolderReceipt{}, false, nil
@@ -236,8 +238,8 @@ func (l *Library) CompletedDeskFolder(canvas, id, hash string) (DeskFolderReceip
 }
 
 func (l *Library) ApplyDeskFolderRequest(ctx context.Context, canvas, id, hash, subdir string, sources []DeskImportSource, ops []DeskFolderOp, private []string) (DeskFolderReceipt, error) {
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	receipt, err := l.readDeskReceipt(id)
 	if err == nil && (receipt.Canvas != canvas || receipt.InputHash != hash) {
 		return DeskFolderReceipt{}, ErrStudyConflict
@@ -290,7 +292,7 @@ func (l *Library) ApplyDeskFolderRequest(ctx context.Context, canvas, id, hash, 
 			return err
 		}
 		defer live.Close()
-		current, err := openMaterialDirectory(live, path.Dir(c.To))
+		current, err := board.OpenMaterialDirectory(live, path.Dir(c.To))
 		if err != nil {
 			return err
 		}
@@ -325,11 +327,11 @@ func (l *Library) ApplyDeskFolderRequest(ctx context.Context, canvas, id, hash, 
 		parent := ""
 		for _, leaf := range strings.Split(subdir, "/") {
 			target := path.Join(parent, leaf)
-			dir, e := openMaterialDirectory(root, target)
+			dir, e := board.OpenMaterialDirectory(root, target)
 			if e == nil {
 				dir.Close()
 			} else if errors.Is(e, os.ErrNotExist) {
-				dst, e := openMaterialDirectory(root, parent)
+				dst, e := board.OpenMaterialDirectory(root, parent)
 				if e != nil {
 					return receipt, e
 				}
@@ -363,17 +365,17 @@ func (l *Library) ApplyDeskFolderRequest(ctx context.Context, canvas, id, hash, 
 			if !current.same(src.stamp) {
 				return ErrStudyConflict
 			}
-			dir, e := openMaterialDirectory(root, subdir)
+			dir, e := board.OpenMaterialDirectory(root, subdir)
 			if e != nil {
 				return e
 			}
 			defer dir.Close()
-			staged := "file-" + studyID()
-			tmp, e := recovery.OpenFile(staged, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+			staged := "file-" + board.StudyID()
+			tmp, e := vault.At(recovery).OpenFile(staged, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 			if e != nil {
 				return e
 			}
-			defer recovery.Remove(staged)
+			defer vault.At(recovery).Remove(staged)
 			sum, e := boundedDeskCopy(ctx, tmp, f, src.Size)
 			if e == nil {
 				e = tmp.Sync()
@@ -399,7 +401,7 @@ func (l *Library) ApplyDeskFolderRequest(ctx context.Context, canvas, id, hash, 
 				return e
 			}
 			if dup != "" {
-				recovery.Remove(staged)
+				vault.At(recovery).Remove(staged)
 				receipt.Changes = append(receipt.Changes, DeskFolderChange{Op: "import", To: path.Join(subdir, dup), State: "duplicate"})
 				return l.saveDeskReceipt(receipt)
 			}
@@ -424,20 +426,20 @@ func (l *Library) ApplyDeskFolderRequest(ctx context.Context, canvas, id, hash, 
 			var src *os.Root
 			to := op.To
 			if op.Op == "mkdir" {
-				dst, e := openMaterialDirectory(root, path.Dir(op.Path))
+				dst, e := board.OpenMaterialDirectory(root, path.Dir(op.Path))
 				if e != nil {
 					return e
 				}
 				defer dst.Close()
 				return createDeskDirectory(ctx, recovery, dst, op.Path, commit)
 			}
-			src, e := openMaterialDirectory(root, path.Dir(op.Path))
+			src, e := board.OpenMaterialDirectory(root, path.Dir(op.Path))
 			if e != nil {
 				return e
 			}
 			defer src.Close()
 			from = path.Base(op.Path)
-			dst, e := openMaterialDirectory(root, path.Dir(to))
+			dst, e := board.OpenMaterialDirectory(root, path.Dir(to))
 			if e != nil {
 				return e
 			}
@@ -463,16 +465,16 @@ func (l *Library) ApplyDeskFolderRequest(ctx context.Context, canvas, id, hash, 
 type deskCommit func(DeskFolderChange, *os.Root, string, *os.Root, string) error
 
 func createDeskDirectory(ctx context.Context, recovery, dst *os.Root, target string, commit deskCommit) error {
-	staged := "dir-" + studyID()
-	if e := recovery.Mkdir(staged, 0700); e != nil {
+	staged := "dir-" + board.StudyID()
+	if e := vault.At(recovery).Mkdir(staged, 0700); e != nil {
 		return e
 	}
-	defer recovery.Remove(staged)
+	defer vault.At(recovery).Remove(staged)
 	marker := path.Join(staged, materialDirectoryMarker)
-	if e := recovery.WriteFile(marker, nil, 0600); e != nil {
+	if e := vault.At(recovery).WriteFile(marker, nil, 0600); e != nil {
 		return e
 	}
-	defer recovery.Remove(marker)
+	defer vault.At(recovery).Remove(marker)
 	version, e := entryFingerprint(ctx, recovery, staged)
 	if e != nil {
 		return e
@@ -483,8 +485,8 @@ func createDeskDirectory(ctx context.Context, recovery, dst *os.Root, target str
 // Undo never overwrites an occupied name. Imports and newly made directories
 // move into a private recovery directory; their originals are never opened.
 func (l *Library) UndoDeskFolder(ctx context.Context, id string) (DeskFolderReceipt, error) {
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	r, e := l.readDeskReceipt(id)
 	if e != nil {
 		return r, e
@@ -504,7 +506,7 @@ func (l *Library) UndoDeskFolder(ctx context.Context, id string) (DeskFolderRece
 			continue
 		}
 		e := func() error {
-			src, e := openMaterialDirectory(root, path.Dir(c.To))
+			src, e := board.OpenMaterialDirectory(root, path.Dir(c.To))
 			if e != nil {
 				return e
 			}
@@ -517,7 +519,7 @@ func (l *Library) UndoDeskFolder(ctx context.Context, id string) (DeskFolderRece
 			if c.From == "" {
 				return moveMaterialEntry(src, leaf, recovery, fmt.Sprintf("undone-%d", i))
 			}
-			dst, e := openMaterialDirectory(root, path.Dir(c.From))
+			dst, e := board.OpenMaterialDirectory(root, path.Dir(c.From))
 			if e != nil {
 				return e
 			}
@@ -544,15 +546,15 @@ type DeskUndoItem struct {
 }
 
 func (l *Library) DeskFolderHistory(ctx context.Context, canvas string) ([]DeskUndoItem, error) {
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	items := []DeskUndoItem{}
 	root, e := os.OpenRoot(l.Root)
 	if e != nil {
 		return nil, e
 	}
 	defer root.Close()
-	dir, e := openMaterialDirectory(root, ".desk-actions")
+	dir, e := board.OpenMaterialDirectory(root, ".desk-actions")
 	if errors.Is(e, os.ErrNotExist) {
 		return items, nil
 	}
@@ -588,17 +590,17 @@ func (l *Library) DeskFolderHistory(ctx context.Context, canvas string) ([]DeskU
 }
 
 func (l *Library) UndoDeskTranscript(ctx context.Context, canvas, rel, version, receipt string) (bool, error) {
-	if !validMaterialPath(rel, false) || !strings.HasSuffix(rel, ".srt") || !strings.HasPrefix(receipt, "receipt-") || !validMaterialPath(receipt, false) {
+	if !board.ValidMaterialPath(rel, false) || !strings.HasSuffix(rel, ".srt") || !strings.HasPrefix(receipt, "receipt-") || !board.ValidMaterialPath(receipt, false) {
 		return false, ErrStudyInvalid
 	}
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	root, _, e := l.openCanvasFolderRoot(ctx, canvas, false)
 	if e != nil {
 		return false, e
 	}
 	defer root.Close()
-	dir, e := openMaterialDirectory(root, path.Dir(rel))
+	dir, e := board.OpenMaterialDirectory(root, path.Dir(rel))
 	if errors.Is(e, os.ErrNotExist) {
 		return true, nil
 	}

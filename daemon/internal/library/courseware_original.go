@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -18,9 +19,9 @@ type coursewareDestination struct {
 }
 
 // publishCoursewareOriginal joins the ready original, its index row and the
-// lecture manifest. The caller holds mirrorMu and settles the journal.
+// lecture manifest. The caller holds commits and settles the journal.
 func (l *Library) publishCoursewareOriginal(ctx context.Context, root *os.Root, mirror *mirrorTx, target coursewareDestination, ready string, metadata CoursewareMeta, rollbackHash *string) (store.Asset, error) {
-	f, err := courseFileOpen(root, ready)
+	f, err := canvas.CourseFileOpen(root, ready)
 	if err != nil {
 		return store.Asset{}, err
 	}

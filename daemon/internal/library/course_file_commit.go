@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io/fs"
 	"os"
 	"path"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -51,7 +53,7 @@ type courseFileManifest struct {
 	before, after []byte
 }
 
-// openCourseBatch runs with mirrorMu held. A receipt is authoritative only
+// openCourseBatch runs with commits held. A receipt is authoritative only
 // after journal recovery and only when the batch has no unresolved conflict.
 func (l *Library) openCourseBatch(ctx context.Context, id string) (*os.Root, error) {
 	if !courseBatchID.MatchString(id) {
@@ -84,15 +86,15 @@ func checkCourseBatchConflict(root *os.Root, id string) error {
 	for _, entry := range entries {
 		stem, retained := strings.CutSuffix(entry.Name(), ".conflict")
 		if retained && (stem == id || strings.HasPrefix(stem, id+".")) {
-			return fileChanged("文件已保留。请在资料库运行「从文件重建索引」，查看冲突路径并重试恢复")
+			return canvas.FileChanged("文件已保留。请在资料库运行「从文件重建索引」，查看冲突路径并重试恢复")
 		}
 	}
 	return nil
 }
 
 func (l *Library) CourseFileBatchState(ctx context.Context, id string) (string, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	root, err := l.openCourseBatch(context.WithoutCancel(ctx), id)
 	if err != nil {
 		return "", err
@@ -112,8 +114,8 @@ func (l *Library) CourseFileBatchState(ctx context.Context, id string) (string, 
 }
 
 func (l *Library) CommitCourseFileBatch(ctx context.Context, id string, undo bool) (CourseFileBatch, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	ctx = context.WithoutCancel(ctx)
 	root, err := l.openCourseBatch(ctx, id)
 	if err != nil {
@@ -128,7 +130,7 @@ func (l *Library) CommitCourseFileBatch(ctx context.Context, id string, undo boo
 	if !pending {
 		r, previous, err = readCourseReceipt(root, id)
 		if os.IsNotExist(err) {
-			return r.CourseFileBatch, fileChanged("批次已失效，请重新预览")
+			return r.CourseFileBatch, canvas.FileChanged("批次已失效，请重新预览")
 		}
 		if err != nil {
 			return r.CourseFileBatch, err
@@ -142,7 +144,7 @@ func (l *Library) CommitCourseFileBatch(ctx context.Context, id string, undo boo
 		return r.CourseFileBatch, nil
 	}
 	if r.State != want || (!undo && time.Since(time.Unix(r.Created, 0)) > time.Hour) {
-		return r.CourseFileBatch, fileChanged("整理批次")
+		return r.CourseFileBatch, canvas.FileChanged("整理批次")
 	}
 	course, err := l.Store.Course(ctx, r.CourseID)
 	if err != nil {
@@ -199,7 +201,7 @@ func (l *Library) CommitCourseFileBatch(ctx context.Context, id string, undo boo
 		return r.CourseFileBatch, err
 	}
 	for _, c := range changes {
-		if err := checkedStudyDir(root, path.Dir(c.To), true); err != nil {
+		if err := canvas.CheckedStudyDir(root, path.Dir(c.To), true); err != nil {
 			return r.CourseFileBatch, err
 		}
 	}
@@ -217,7 +219,7 @@ func (l *Library) CommitCourseFileBatch(ctx context.Context, id string, undo boo
 		for _, c := range changes {
 			hash, _, err := courseFileVersion(ctx, root, c.From)
 			if err != nil || hash != c.Version {
-				return fileChanged(c.From)
+				return canvas.FileChanged(c.From)
 			}
 			if c.From == c.To {
 				if err := mirror.replaceRooted(root, c.From, c.OldText, c.NewText); err != nil {
@@ -236,7 +238,7 @@ func (l *Library) CommitCourseFileBatch(ctx context.Context, id string, undo boo
 		}
 		for _, m := range manifests {
 			if b, err := root.ReadFile(m.path); err != nil || materialHash(b) != materialHash(m.before) {
-				return fileChanged(m.path)
+				return canvas.FileChanged(m.path)
 			}
 			if err := mirror.replaceRooted(root, m.path, m.before, m.after); err != nil {
 				return err
@@ -259,7 +261,7 @@ func (l *Library) checkCourseFileChange(ctx context.Context, root *os.Root, cour
 	}
 	hash, _, err := courseFileVersion(ctx, root, c.From)
 	if err != nil || hash != c.Version {
-		return fileChanged(c.From)
+		return canvas.FileChanged(c.From)
 	}
 	if c.From == c.To {
 		return nil
@@ -271,21 +273,21 @@ func (l *Library) checkCourseFileChange(ctx context.Context, root *os.Root, cour
 		lecture, err := l.Store.Lecture(ctx, a.LectureID)
 		if err != nil || lecture.CourseID != course.ID || !strings.HasPrefix(a.Path, lecture.Dir+"/courseware/") ||
 			(a == c.BeforeAsset && a.Path != c.From) || (a == c.AfterAsset && a.Path != c.To) {
-			return fileChanged(a.Path)
+			return canvas.FileChanged(a.Path)
 		}
 	}
 	if c.BeforeAsset != nil {
 		current, err := l.coursewareAt(ctx, c.BeforeAsset.LectureID, c.From)
 		if err != nil || !sameCoursewareMetadata(current.Meta, c.BeforeAsset.Meta) {
-			return fileChanged(c.From)
+			return canvas.FileChanged(c.From)
 		}
 		info, err := root.Lstat(ParsedDir(c.From))
 		if c.ParseTree {
 			if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-				return fileChanged(c.From)
+				return canvas.FileChanged(c.From)
 			}
 		} else if !os.IsNotExist(err) {
-			return fileChanged(c.From)
+			return canvas.FileChanged(c.From)
 		}
 	}
 	if err := vacantCoursePath(root, c.To); err != nil {
@@ -296,7 +298,7 @@ func (l *Library) checkCourseFileChange(ctx context.Context, root *os.Root, cour
 	}
 	alias, err := l.Store.CoursewareAlias(ctx, c.To)
 	if err == nil && (c.BeforeAsset == nil || alias.Path != c.BeforeAsset.Path) {
-		return fileChanged(c.To)
+		return canvas.FileChanged(c.To)
 	}
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
@@ -405,7 +407,7 @@ func (l *Library) OpenFormerCourseware(ctx context.Context, rel string) (*os.Fil
 	if path.Clean(target) != target || strings.Contains(target, "\\") {
 		return nil, ErrStudyInvalid
 	}
-	return courseFileOpen(root, target)
+	return canvas.CourseFileOpen(root, target)
 }
 
 // The receipt contains original note text. Retain the undo data for thirty
@@ -440,7 +442,7 @@ func pruneCourseReceipts(root *os.Root, now time.Time) error {
 			return err
 		}
 		if now.Sub(st.ModTime()) > 30*24*time.Hour {
-			if err := root.Remove(courseReceiptPath(id)); err != nil && !os.IsNotExist(err) {
+			if err := vault.At(root).Remove(courseReceiptPath(id)); err != nil && !os.IsNotExist(err) {
 				return err
 			}
 		}

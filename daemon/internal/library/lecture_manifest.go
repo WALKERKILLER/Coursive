@@ -11,8 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -120,7 +121,7 @@ func readLibraryManifest(ctx context.Context, root *os.Root, rel string, view an
 
 func readLectureManifestFields(ctx context.Context, root *os.Root, lec store.Lecture) (map[string]json.RawMessage, []byte, error) {
 	rel := lec.Dir + "/lecture.json"
-	if !isStudyDir(path.Dir(rel)) {
+	if !canvas.IsStudyDir(path.Dir(rel)) {
 		return nil, nil, ErrStudyInvalid
 	}
 	var fields map[string]json.RawMessage
@@ -226,7 +227,7 @@ func (l *Library) updateLectureNotePaths(ctx context.Context, root *os.Root, lec
 		return
 	}
 	lec, err := l.Store.Lecture(ctx, lectureID)
-	if err != nil || lec.Dir == "" || checkedStudyDir(root, lec.Dir, false) != nil {
+	if err != nil || lec.Dir == "" || canvas.CheckedStudyDir(root, lec.Dir, false) != nil {
 		return
 	}
 	fields, _, err := readLectureManifestFields(ctx, root, lec)
@@ -279,15 +280,15 @@ func (l *Library) updateLectureNotePaths(ctx context.Context, root *os.Root, lec
 
 // WriteLectureJSON refreshes the portable index from committed library state.
 func (l *Library) WriteLectureJSON(ctx context.Context, lectureID string) error {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return err
 	}
 	return l.writeLectureJSONLocked(ctx, lectureID)
 }
 
-// Callers already holding mirrorMu refresh only after their index commit settles.
+// Callers already holding commits refresh only after their index commit settles.
 func (l *Library) writeLectureJSONLocked(ctx context.Context, lectureID string) error {
 	lec, err := l.Store.Lecture(ctx, lectureID)
 	if err != nil || lec.Dir == "" {
@@ -298,7 +299,7 @@ func (l *Library) writeLectureJSONLocked(ctx context.Context, lectureID string) 
 		return err
 	}
 	defer root.Close()
-	if err := checkedStudyDir(root, lec.Dir, false); err != nil {
+	if err := canvas.CheckedStudyDir(root, lec.Dir, false); err != nil {
 		return err
 	}
 	fields, _, err := readLectureManifestFields(ctx, root, lec)

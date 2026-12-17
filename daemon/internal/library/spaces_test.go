@@ -238,6 +238,6 @@ func TestMoveCanvasRebasesSharedMaterials(t *testing.T) {
 		}
 	}
 	if _, e = l.NotebookCanvas(ctx, book.ID, &d); e != nil {
-		t.Fatal("moved card no longer writable", e,d.Objects[0].Path,d.Objects[0].Source,g.Spaces[dest.ID].Materials[0].Path)
+		t.Fatal("moved card no longer writable", e, d.Objects[0].Path, d.Objects[0].Source, g.Spaces[dest.ID].Materials[0].Path)
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/walkerkiller/coursive/daemon/internal/store"
 	"image"
 	"image/color"
 	"image/png"
@@ -13,6 +12,9 @@ import (
 	"path"
 	"strings"
 	"testing"
+
+	canvasdoc "github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 func snapshotPNG(t *testing.T) []byte {
@@ -38,7 +40,7 @@ func TestSnapshotImmutabilityAndConversationV2(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if a.Width != 24 || a.Height != 16 || a.SHA256 != studyHash(string(pngBytes)) || len(a.Selection.Sources) != 2 {
+	if a.Width != 24 || a.Height != 16 || a.SHA256 != canvasdoc.StudyHash(string(pngBytes)) || len(a.Selection.Sources) != 2 {
 		t.Fatal(a)
 	}
 	for _, bad := range [][]byte{[]byte("not PNG"), append(pngBytes, make([]byte, StudyAttachmentLimit)...)} {
@@ -178,7 +180,7 @@ func TestParsedEvidenceDoesNotGuessPage(t *testing.T) {
 	if e != nil || full.Page != 3 || full.Representation != "parsed_markdown" {
 		t.Fatal(full, e)
 	}
-	expectedFingerprint := studyHash(studyHash("fixture-original") + "/" + studyHash(text) + "/" + studyHash(string(blocks)))
+	expectedFingerprint := canvasdoc.StudyHash(canvasdoc.StudyHash("fixture-original") + "/" + canvasdoc.StudyHash(text) + "/" + canvasdoc.StudyHash(string(blocks)))
 	if full.Fingerprint != expectedFingerprint {
 		t.Fatalf("fingerprint = %s, want %s", full.Fingerprint, expectedFingerprint)
 	}
@@ -223,7 +225,7 @@ func TestLargeParsedCoursewareCanBeReadAndResolved(t *testing.T) {
 		t.Fatalf("canvas read = %+v, %v", source, err)
 	}
 	version, ok := info["version"].(string)
-	if !ok || source.Fingerprint != studyHash(version+"/"+studyHash(text)+"/"+studyHash("")) ||
+	if !ok || source.Fingerprint != canvasdoc.StudyHash(version+"/"+canvasdoc.StudyHash(text)+"/"+canvasdoc.StudyHash("")) ||
 		inspected.Fingerprint != source.Fingerprint {
 		t.Fatalf("file and citation disagree: %v, %+v", version, source)
 	}

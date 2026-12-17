@@ -6,11 +6,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"os"
 	"path"
 	"slices"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 // CourseCanvasItems refers to entries in one course's catalog and materials root.
@@ -30,8 +32,8 @@ func (l *Library) PlaceCourseItems(ctx context.Context, id string, items CourseC
 	if total == 0 || total > 128 || items.Course == "" {
 		return nil, ErrStudyInvalid
 	}
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return nil, err
@@ -50,7 +52,7 @@ func (l *Library) PlaceCourseItems(ctx context.Context, id string, items CourseC
 		}
 		return nil, err
 	}
-	doc, err := readStudy(root, ref.dir)
+	doc, err := canvas.ReadStudy(root, ref.dir)
 	if err != nil {
 		return nil, err
 	}
@@ -81,13 +83,13 @@ func (l *Library) PlaceCourseItems(ctx context.Context, id string, items CourseC
 	defer func() {
 		if err != nil {
 			for _, batch := range batches {
-				err = errors.Join(err, root.RemoveAll(batch))
+				err = errors.Join(err, vault.At(root).RemoveAll(batch))
 			}
 		}
 	}()
 	for _, lecID := range items.Lectures {
 		lec, e := l.Store.Lecture(ctx, lecID)
-		if errors.Is(e, sql.ErrNoRows) || e == nil && (lec.CourseID != items.Course || !validStudyID(lec.ID)) {
+		if errors.Is(e, sql.ErrNoRows) || e == nil && (lec.CourseID != items.Course || !canvas.ValidStudyID(lec.ID)) {
 			return nil, ErrStudyInvalid
 		}
 		if e != nil {
@@ -110,7 +112,7 @@ func (l *Library) PlaceCourseItems(ctx context.Context, id string, items CourseC
 		}
 		defer source.Close()
 		for _, rel := range items.Files {
-			if !validMaterialPath(rel, false) {
+			if !canvas.ValidMaterialPath(rel, false) {
 				return nil, ErrStudyInvalid
 			}
 			key := courseItemID(items.Course, "file", rel)

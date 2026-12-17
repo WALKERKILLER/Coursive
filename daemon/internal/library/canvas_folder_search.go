@@ -11,6 +11,8 @@ import (
 	"path"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 // Search reads text on demand from the originals, including files edited in
@@ -30,12 +32,12 @@ func (l *Library) searchMaterialFolder(ctx context.Context, id, dir, query strin
 	if query == "" {
 		return l.listMaterialFolder(ctx, id, dir, initialize)
 	}
-	if !validMaterialPath(dir, true) || len(query) > 512 {
+	if !canvas.ValidMaterialPath(dir, true) || len(query) > 512 {
 		return out, ErrStudyInvalid
 	}
-	l.studyMu.Lock()
+	l.entities.Lock()
 	root, owner, err := l.openCanvasFolderRoot(ctx, id, initialize)
-	l.studyMu.Unlock()
+	l.entities.Unlock()
 	if !initialize && dir == "" && errors.Is(err, os.ErrNotExist) {
 		return CanvasFolderListing{Items: []CanvasFolderItem{}}, nil
 	}
@@ -43,13 +45,13 @@ func (l *Library) searchMaterialFolder(ctx context.Context, id, dir, query strin
 		return out, err
 	}
 	defer root.Close()
-	sub, err := openMaterialDirectory(root, dir)
+	sub, err := canvas.OpenMaterialDirectory(root, dir)
 	if err != nil {
 		return out, err
 	}
 	defer sub.Close()
 	relative := l.Rel(root.Name())
-	if !validMaterialPath(relative, false) {
+	if !canvas.ValidMaterialPath(relative, false) {
 		return out, ErrStudyInvalid
 	}
 	out = CanvasFolderListing{Owner: owner, LibraryDir: relative, Path: dir, Items: []CanvasFolderItem{}}
@@ -63,7 +65,7 @@ func (l *Library) searchMaterialFolder(ctx context.Context, id, dir, query strin
 		if rel == "." {
 			return nil
 		}
-		if !validMaterialPath(rel, false) || entry.Type()&os.ModeSymlink != 0 {
+		if !canvas.ValidMaterialPath(rel, false) || entry.Type()&os.ModeSymlink != 0 {
 			if entry.IsDir() {
 				return fs.SkipDir
 			}

@@ -79,8 +79,8 @@ func applyCreation[T any](ctx context.Context, l *Library, op creationOperation,
 	replay func(creationReceipt) (T, error), publish func(*os.Root) (T, error),
 ) (T, bool, error) {
 	var empty T
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return empty, false, err
 	}
@@ -107,8 +107,8 @@ func applyCreation[T any](ctx context.Context, l *Library, op creationOperation,
 // creationTarget resolves the exact resource recorded by a receipt. An empty
 // ID means the card has not created or matched a resource.
 func (l *Library) creationTarget(ctx context.Context, op creationOperation, checkVacant func(context.Context, *os.Root, string) error) (string, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return "", err
 	}

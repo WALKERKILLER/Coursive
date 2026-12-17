@@ -224,7 +224,7 @@ func (c *Catalog) PublishCanvas(root *os.Root, board Canvas, stage string) error
 	if err := Write(root, stage+"/canvas.json", board); err != nil {
 		return err
 	}
-	if err := root.Rename(stage, final); err != nil {
+	if err := vault.At(root).Rename(stage, final); err != nil {
 		return err
 	}
 	c.putCanvas(g, board)

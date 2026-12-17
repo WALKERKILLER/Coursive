@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io"
 	"math"
 	"os"
@@ -56,8 +57,8 @@ func (l *Library) CreateDeskCourse(ctx context.Context, operation, title, term, 
 	return l.createLocalCourse(ctx, "local-"+materialHash([]byte(operation))[:24], strings.TrimSpace(title), "", term, description)
 }
 func (l *Library) createLocalCourse(ctx context.Context, id, title, teacher, term, description string) (store.Course, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	c := store.Course{ID: id, Title: title, Teacher: teacher, Term: term, Description: description, Teachers: json.RawMessage("[]")}
 	space, err := l.courseSpace(ctx, c)
 	if err != nil {
@@ -120,11 +121,11 @@ func (l *Library) ImportLocalVideo(ctx context.Context, courseID, name string, i
 	// Monotonic timestamps in identities preserve import order without class dates.
 	id = fmt.Sprintf("local-%019d-%s", time.Now().UnixNano(), strings.TrimPrefix(id, "local-"))
 	tmp := ".local-upload-" + id
-	if err := root.Mkdir(tmp, 0700); err != nil {
+	if err := vault.At(root).Mkdir(tmp, 0700); err != nil {
 		return store.Lecture{}, err
 	}
-	defer root.RemoveAll(tmp)
-	f, err := root.OpenFile(tmp+"/video"+ext, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+	defer vault.At(root).RemoveAll(tmp)
+	f, err := vault.At(root).OpenFile(tmp+"/video"+ext, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
 	if err != nil {
 		return store.Lecture{}, err
 	}
@@ -172,8 +173,8 @@ func (l *Library) ImportLocalVideo(ctx context.Context, courseID, name string, i
 	if err := writeJSON(l.Abs(tmp+"/lecture.json"), manifest); err != nil {
 		return store.Lecture{}, err
 	}
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	// Retrying an upload after a lost response reuses the published lesson.
 	previous, err := l.Store.Lectures(ctx, courseID)
 	if err != nil {
@@ -199,11 +200,11 @@ func (l *Library) ImportLocalVideo(ctx context.Context, courseID, name string, i
 	if err := ctx.Err(); err != nil {
 		return store.Lecture{}, err
 	}
-	if err := root.Rename(tmp, lec.Dir); err != nil {
+	if err := vault.At(root).Rename(tmp, lec.Dir); err != nil {
 		return store.Lecture{}, err
 	}
 	if err := l.Native.PublishCanvas(root, board, ""); err != nil {
-		return lec, errors.Join(err, root.Rename(lec.Dir, tmp))
+		return lec, errors.Join(err, vault.At(root).Rename(lec.Dir, tmp))
 	}
 	raw, err := json.Marshal(manifest)
 	if err != nil {

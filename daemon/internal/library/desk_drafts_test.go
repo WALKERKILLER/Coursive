@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 func TestDeskDraft20CardsSurvivesEditsAndRepeatedActions(t *testing.T) {
@@ -18,7 +20,7 @@ func TestDeskDraft20CardsSurvivesEditsAndRepeatedActions(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	ctx := StandaloneContext(t.Context(), n.ID)
+	ctx := canvas.StandaloneContext(t.Context(), n.ID)
 	d, e := l.StudyCanvas(ctx, n.ID)
 	if e != nil {
 		t.Fatal(e)
@@ -92,13 +94,13 @@ func TestUndoAddedNoteAfterReaderRoundTrip(t *testing.T) {
 	x, y := 100.0, 200.0
 	op := DeskOperation{Op: "add", ID: "demo-note", Layer: "main", X: &x, Y: &y, Title: "随堂题", Text: "单核能否并发？"}
 	for _, edited := range []bool{false, true} {
-		card := deskNote(op)
+		card := canvas.DeskNote(op)
 		card.PageAspect = .75
 		if edited {
 			card.Text += "我的回答"
 		}
 		doc := StudyDocument{Objects: []StudyObject{card}, Layers: []StudyLayer{{ID: "main", Visible: true}}}
-		kept, err := undoDeskChanges(&doc, DeskDraft{Operations: []DeskOperation{op}})
+		kept, err := canvas.UndoDeskChanges(&doc, DeskDraft{Operations: []DeskOperation{op}})
 		if err != nil || (len(kept) != 0) != edited || (len(doc.Objects) != 0) != edited {
 			t.Fatalf("edited=%t remaining=%d retained=%v err=%v", edited, len(doc.Objects), kept, err)
 		}
@@ -111,7 +113,7 @@ func TestDeskHistoryListsDecisionsFromTheLatest(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	ctx := StandaloneContext(t.Context(), n.ID)
+	ctx := canvas.StandaloneContext(t.Context(), n.ID)
 	d, e := l.StudyCanvas(ctx, n.ID)
 	if e != nil {
 		t.Fatal(e)
@@ -175,7 +177,7 @@ func TestVersionedDeskNotesRestartAndReaderFixture(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	ctx := StandaloneContext(t.Context(), n.ID)
+	ctx := canvas.StandaloneContext(t.Context(), n.ID)
 	d, e := l.StudyCanvas(ctx, n.ID)
 	if e != nil {
 		t.Fatal(e)
@@ -251,7 +253,7 @@ func TestLegacyDeskNotePendingAndAcceptedRemainUndoable(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			ctx := StandaloneContext(t.Context(), n.ID)
+			ctx := canvas.StandaloneContext(t.Context(), n.ID)
 			d, e := l.StudyCanvas(ctx, n.ID)
 			if e != nil {
 				t.Fatal(e)
@@ -263,7 +265,7 @@ func TestLegacyDeskNotePendingAndAcceptedRemainUndoable(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			if e = checkedStudyDir(root, dir+"/study-drafts", true); e != nil {
+			if e = canvas.CheckedStudyDir(root, dir+"/study-drafts", true); e != nil {
 				t.Fatal(e)
 			}
 			raw, _ := json.Marshal(legacy)
@@ -331,7 +333,7 @@ func TestRequestedDeskCardSize(t *testing.T) {
 			}
 			zero := 0.
 			d.Operations[0].X, d.Operations[0].Y = &zero, &zero
-			card := deskNote(d.Operations[0])
+			card := canvas.DeskNote(d.Operations[0])
 			if card.W != tt.wantW || card.H != tt.wantH {
 				t.Fatalf("size %v × %v", card.W, card.H)
 			}

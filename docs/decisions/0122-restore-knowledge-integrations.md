@@ -33,4 +33,4 @@ Settings → 知识库 starts with the two connections, followed by 同步内容
 ## Links
 
 - [Knowledge settings](../../app/lib/features/settings/knowledge_settings.dart)
-- [Export scope](../../daemon/internal/library/knowledge.go)
+- [Export scope](../../daemon/internal/export/knowledge.go)

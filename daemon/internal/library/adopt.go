@@ -4,16 +4,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/walkerkiller/coursive/daemon/internal/spaces"
-	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io"
 	"os"
 	"path"
 	"strings"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 type courseMeta struct {
@@ -149,7 +150,7 @@ func (l *Library) reindexLectureAssets(ctx context.Context, root *os.Root, lectu
 	// Only explicit inventories can withdraw a previous asset. Resolve old
 	// directories before indexing a frame that may have moved to a new one.
 	var declared map[string]string
-	if files != nil && checkedStudyDir(root, lecture.Dir, false) == nil {
+	if files != nil && canvas.CheckedStudyDir(root, lecture.Dir, false) == nil {
 		declared = make(map[string]string)
 		for _, file := range files {
 			fullPath := sourceAssetPath(lecture.Dir, file.Path)
@@ -210,7 +211,7 @@ func (l *Library) reindexLectureAssets(ctx context.Context, root *os.Root, lectu
 			continue
 		}
 		if file.Kind == "video" || file.Kind == "transcript" {
-			f, err := courseFileOpen(root, asset.Path)
+			f, err := canvas.CourseFileOpen(root, asset.Path)
 			if err != nil {
 				continue
 			}
@@ -245,7 +246,7 @@ func (l *Library) reindexLectureAssets(ctx context.Context, root *os.Root, lectu
 			count++
 			continue
 		}
-		if err := checkedStudyDir(root, path.Dir(asset.Path), false); err != nil {
+		if err := canvas.CheckedStudyDir(root, path.Dir(asset.Path), false); err != nil {
 			continue
 		}
 		info, err := root.Lstat(asset.Path)
@@ -283,7 +284,7 @@ func (l *Library) reindexLectureText(ctx context.Context) (int, error) {
 			return count, err
 		}
 		rel := folder.Dir + "/lecture.json"
-		if !isStudyDir(path.Dir(rel)) {
+		if !canvas.IsStudyDir(path.Dir(rel)) {
 			continue
 		}
 		var meta lectureManifest
@@ -356,7 +357,7 @@ func (l *Library) pruneMissingLectureAssets(ctx context.Context, root *os.Root, 
 }
 
 func missingLectureFile(root *os.Root, rel string) bool {
-	if err := checkedStudyDir(root, path.Dir(rel), false); err != nil {
+	if err := canvas.CheckedStudyDir(root, path.Dir(rel), false); err != nil {
 		return errors.Is(err, os.ErrNotExist)
 	}
 	_, err := root.Lstat(rel)
@@ -364,10 +365,10 @@ func missingLectureFile(root *os.Root, rel string) bool {
 }
 
 func readSlideInventory(ctx context.Context, root *os.Root, asset store.Asset) ([]store.Slide, error) {
-	if err := checkedStudyDir(root, asset.Path, false); err != nil {
+	if err := canvas.CheckedStudyDir(root, asset.Path, false); err != nil {
 		return nil, err
 	}
-	raw, err := readBoundedStudyFile(ctx, root, asset.Path+"/"+slideIndexName)
+	raw, err := canvas.ReadBoundedStudyFile(ctx, root, asset.Path+"/"+slideIndexName)
 	if err != nil {
 		return nil, err
 	}

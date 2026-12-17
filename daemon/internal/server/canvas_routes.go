@@ -3,7 +3,7 @@ package server
 import (
 	"net/http"
 
-	"github.com/walkerkiller/coursive/daemon/internal/library"
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 type canvasHTTPAction = func(http.ResponseWriter, *http.Request) (any, error)
@@ -49,7 +49,7 @@ func (s *Server) canvasRequest(lectureOnly bool, action canvasHTTPAction) canvas
 			if lectureOnly {
 				return nil, apiError{404, "此操作需要关联课次"}
 			}
-			r = r.WithContext(library.StandaloneContext(r.Context(), id))
+			r = r.WithContext(canvas.StandaloneContext(r.Context(), id))
 		}
 		return action(w, r)
 	}

@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"os"
 	"path"
 	"strings"
@@ -40,7 +41,7 @@ func (l *Library) DrawerCourseResources(ctx context.Context, canvas, query strin
 				rows.Close()
 				return nil, err
 			}
-			res.Title = manifestLabel(path.Base(res.Title))
+			res.Title = board.ManifestLabel(path.Base(res.Title))
 			out = append(out, res)
 		}
 		err := rows.Err()

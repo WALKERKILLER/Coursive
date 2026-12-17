@@ -10,7 +10,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 const sessionIndexRelative = "agent/sessions-meta.json"

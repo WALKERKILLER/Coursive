@@ -2,7 +2,6 @@ package library
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"maps"
@@ -13,8 +12,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
+
+	"github.com/walkerkiller/coursive/daemon/internal/export"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 // ExportSkill mirrors lectures into the course-notes workspace layout.
@@ -43,10 +47,7 @@ func (l *Library) ExportSkill(ctx context.Context, root string) (int, error) {
 				continue
 			}
 			if target == nil {
-				if err := os.MkdirAll(root, 0o755); err != nil {
-					return n, err
-				}
-				target, err = os.OpenRoot(root)
+				target, err = vault.CreateRoot(root, 0755)
 				if err != nil {
 					return n, err
 				}
@@ -63,17 +64,17 @@ func (l *Library) ExportSkill(ctx context.Context, root string) (int, error) {
 
 func (l *Library) exportSkillLecture(ctx context.Context, source, target *os.Root, course store.Course, lec store.Lecture) error {
 	rel := path.Join("raw", Sanitize(course.Title, "课程"), l.lectureDirName(lec), "原始数据")
-	raw, err := openExportPath(target, rel)
+	raw, err := export.OpenPath(target, rel)
 	if err != nil {
 		return err
 	}
 	defer raw.Close()
-	tdir, err := openExportPath(raw, "transcript")
+	tdir, err := export.OpenPath(raw, "transcript")
 	if err != nil {
 		return err
 	}
 	defer tdir.Close()
-	sdir, err := openExportPath(raw, "slides")
+	sdir, err := export.OpenPath(raw, "slides")
 	if err != nil {
 		return err
 	}
@@ -152,47 +153,25 @@ func (l *Library) exportSkillLecture(ctx context.Context, source, target *os.Roo
 	})
 }
 
-// Publish only after the link or streamed copy is complete. A failed refresh
+// Publish only after the streamed copy is complete. A failed refresh
 // leaves the last export at its address.
 func exportSkillFile(ctx context.Context, source, dest *os.Root, from, name string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	in, err := courseFileOpen(source, from)
+	in, err := canvas.CourseFileOpen(source, from)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	info, err := in.Stat()
-	if err != nil {
-		return err
-	}
 	if current, err := dest.Lstat(name); err == nil {
 		if !current.Mode().IsRegular() {
 			return fmt.Errorf("%w: 导出路径已被占用 %q", ErrStudyConflict, name)
 		}
-		if os.SameFile(current, info) {
-			return nil
-		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-
-	stage := ".skill-export-" + rand.Text() + ".tmp"
-	if err := filecommit.LinkNew(source, from, dest, stage); err == nil {
-		defer dest.Remove(stage)
-		staged, err := dest.Lstat(stage)
-		if err != nil {
-			return err
-		}
-		if !os.SameFile(info, staged) {
-			return fileChanged(from)
-		}
-		return dest.Rename(stage, name)
-	} else if !errors.Is(err, errors.ErrUnsupported) {
-		return err
-	}
-	return filecommit.Replace(dest, name, courseFileReader{ctx: ctx, file: in}, 0o644)
+	return filecommit.Replace(dest, name, canvas.CourseFileReader{Ctx: ctx, File: in}, 0o644)
 }
 
 func exportSkillCourseware(ctx context.Context, source, raw *os.Root, course, lecture string, assets []store.Asset) error {
@@ -200,7 +179,7 @@ func exportSkillCourseware(ctx context.Context, source, raw *os.Root, course, le
 	if err != nil || len(assets) == 0 && len(ownership.Files) == 0 {
 		return err
 	}
-	dir, err := openExportPath(raw, "materials")
+	dir, err := export.OpenPath(raw, "materials")
 	if err != nil {
 		return err
 	}

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
@@ -63,7 +65,7 @@ func TestCourseWorkspacePlacement(t *testing.T) {
 			t.Fatal(err)
 		}
 		raw := strings.TrimPrefix(full.ID, "nb:")
-		book := library.StandaloneContext(ctx, raw)
+		book := canvas.StandaloneContext(ctx, raw)
 		doc, err := s.Lib.StudyCanvas(book, raw)
 		if err != nil {
 			t.Fatal(err)

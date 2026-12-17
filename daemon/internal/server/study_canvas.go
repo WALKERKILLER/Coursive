@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"io"
 	"net/http"
 	"os"
 	"path"
 	"strconv"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/library"
 )
 
 func studyError(e error) error {
@@ -29,7 +31,7 @@ func studyError(e error) error {
 }
 func (s *Server) studyCanvas(w http.ResponseWriter, r *http.Request) (any, error) {
 	id := r.PathValue("id")
-	standalone := library.IsStandalone(r.Context(), id)
+	standalone := canvas.IsStandalone(r.Context(), id)
 	if r.Method == "GET" {
 		var d library.StudyDocument
 		var e error
@@ -65,11 +67,11 @@ func (s *Server) studyCanvasImport(w http.ResponseWriter, r *http.Request) (any,
 	id := r.PathValue("id")
 	q := r.URL.Query()
 	name := q.Get("name")
-	if library.IsStandalone(r.Context(), id) {
-		out, err := s.Lib.ImportNotebookAsset(r.Context(), id, name, http.MaxBytesReader(w, r.Body, library.StudyUploadLimit(name)+1), q.Get("paged") == "1")
+	if canvas.IsStandalone(r.Context(), id) {
+		out, err := s.Lib.ImportNotebookAsset(r.Context(), id, name, http.MaxBytesReader(w, r.Body, canvas.StudyUploadLimit(name)+1), q.Get("paged") == "1")
 		return out, studyError(err)
 	}
-	reader := io.Reader(http.MaxBytesReader(w, r.Body, library.StudyUploadLimit(name)+1))
+	reader := io.Reader(http.MaxBytesReader(w, r.Body, canvas.StudyUploadLimit(name)+1))
 	if rel := q.Get("path"); rel != "" {
 		f, e := s.Lib.StudySource(r.Context(), id, rel)
 		if e != nil {
@@ -115,7 +117,7 @@ func (s *Server) studyMaterial(w http.ResponseWriter, r *http.Request) (any, err
 }
 
 func (s *Server) studyPDFPage(w http.ResponseWriter, r *http.Request) (any, error) {
-	if library.IsStandalone(r.Context(), r.PathValue("id")) {
+	if canvas.IsStandalone(r.Context(), r.PathValue("id")) {
 		return canvasPDFPage(r, s.Lib.NotebookPDFPage)
 	}
 	return canvasPDFPage(r, s.Lib.StudyPDFPage)

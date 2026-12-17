@@ -8,8 +8,8 @@ import (
 	"os"
 	"path"
 	"slices"
-	"strings"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -51,7 +51,7 @@ func (l *Library) deskCreationImage(ctx context.Context, root *os.Root, kind, id
 		return "", "", e
 	}
 	manifest := creationFile(kind)
-	original, e := readCanvasJSON(root, dir+"/"+manifest, 2<<20)
+	original, e := canvas.ReadCanvasJSON(root, dir+"/"+manifest, 2<<20)
 	if e != nil {
 		return dir, "", e
 	}
@@ -79,10 +79,10 @@ func (l *Library) UndoDeskCreation(ctx context.Context, kind, id, hash, operatio
 	if kind != "canvas" && id != "local-"+materialHash([]byte(operation))[:24] {
 		return false, ErrStudyInvalid
 	}
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if e := l.recoverMirrors(ctx); e != nil {
 		return false, e
 	}
@@ -115,7 +115,7 @@ func (l *Library) UndoDeskCreation(ctx context.Context, kind, id, hash, operatio
 	}
 	assetImages := map[string]string{}
 	if kind == "canvas" {
-		d, e := readStudy(root, dir)
+		d, e := canvas.ReadStudy(root, dir)
 		if e != nil {
 			return false, e
 		}
@@ -126,7 +126,7 @@ func (l *Library) UndoDeskCreation(ctx context.Context, kind, id, hash, operatio
 		if e != nil {
 			return false, e
 		}
-		m, e2 := readCanvasMemory(root, dir)
+		m, e2 := canvas.ReadCanvasMemory(root, dir)
 		if e2 != nil {
 			return false, e2
 		}
@@ -134,7 +134,7 @@ func (l *Library) UndoDeskCreation(ctx context.Context, kind, id, hash, operatio
 			if decision.State != "undone" {
 				continue
 			}
-			draft, err := readDeskDraft(root, dir, decision.ID)
+			draft, err := canvas.ReadDeskDraft(root, dir, decision.ID)
 			if errors.Is(err, os.ErrNotExist) {
 				continue
 			}
@@ -149,7 +149,7 @@ func (l *Library) UndoDeskCreation(ctx context.Context, kind, id, hash, operatio
 			return false, nil
 		}
 	}
-	if e = checkedLibraryDir(root, ".desk-actions/archived", true); e != nil {
+	if e = canvas.CheckedLibraryDir(root, ".desk-actions/archived", true); e != nil {
 		return false, e
 	}
 	m := l.beginMirror()
@@ -165,7 +165,7 @@ func (l *Library) UndoDeskCreation(ctx context.Context, kind, id, hash, operatio
 			if e != nil {
 				return e
 			}
-			raw, e := readCanvasJSON(root, dir+"/"+creationFile(kind), 2<<20)
+			raw, e := canvas.ReadCanvasJSON(root, dir+"/"+creationFile(kind), 2<<20)
 			if e != nil {
 				return e
 			}
@@ -250,24 +250,28 @@ func untouchedDeskContainer(ctx context.Context, root *os.Root, dir, kind string
 				return store.ErrDeskCreationInUse
 			}
 		case name == "materials" && ent.IsDir():
-			e := fs.WalkDir(root.FS(), dir+"/materials", func(p string, d fs.DirEntry, e error) error {
-				if e != nil {
-					return e
+			// An unused material tree has only these fixed, empty buckets.
+			entries, err := fs.ReadDir(root.FS(), dir+"/materials")
+			if err != nil {
+				return err
+			}
+			for _, entry := range entries {
+				name := entry.Name()
+				if name == materialDirectoryMarker && entry.Type().IsRegular() || name == ".desk-recovery" && entry.IsDir() {
+					continue
 				}
-				rel := strings.TrimPrefix(p, dir+"/materials")
-				if rel == "/.desk-recovery" && d.IsDir() {
-					return fs.SkipDir
+				if !entry.IsDir() || !slices.Contains([]string{"录像", "课件", "作业与考试"}, name) {
+					return store.ErrDeskCreationInUse
 				}
-				if rel == "" || slices.Contains([]string{"/录像", "/课件", "/作业与考试"}, rel) && d.IsDir() {
-					return nil
+				children, err := fs.ReadDir(root.FS(), dir+"/materials/"+name)
+				if err != nil {
+					return err
 				}
-				if path.Base(p) == materialDirectoryMarker && d.Type().IsRegular() {
-					return nil
+				for _, child := range children {
+					if child.Name() != materialDirectoryMarker || !child.Type().IsRegular() {
+						return store.ErrDeskCreationInUse
+					}
 				}
-				return store.ErrDeskCreationInUse
-			})
-			if e != nil {
-				return e
 			}
 		default:
 			return store.ErrDeskCreationInUse

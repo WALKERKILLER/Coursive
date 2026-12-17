@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -23,7 +24,7 @@ func writeCoursewareFixture(out, heading string) (int, string, error) {
 	if err := os.WriteFile(filepath.Join(out, "full.md"), []byte(heading+"\n\n"+parseSecondLine), 0o600); err != nil {
 		return 0, "", err
 	}
-	pages := pageIndex{{Type: "text", Text: heading, Page: 2}, {Type: "text", Text: parseSecondLine, Page: 2}}
+	pages := canvas.PageIndex{{Type: "text", Text: heading, Page: 2}, {Type: "text", Text: parseSecondLine, Page: 2}}
 	raw, err := json.Marshal(pages)
 	if err != nil {
 		return 0, "", err

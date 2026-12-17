@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	canvasdoc "github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"image/png"
 	"net/url"
 	"os"
@@ -115,7 +116,7 @@ func runHeadlessStudyTask(t *testing.T, edited bool) {
 	if f.server.focusCanvas(f.server.activeDesk()) != other.ID {
 		t.Fatal("background task changed focus")
 	}
-	ctx := library.StandaloneContext(t.Context(), strings.TrimPrefix(canvas, "nb:"))
+	ctx := canvasdoc.StandaloneContext(t.Context(), strings.TrimPrefix(canvas, "nb:"))
 	if !edited {
 		f.restartBridge()
 		key = f.grant()["key"].(string)

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io"
 	"os"
 	"path"
@@ -16,6 +17,9 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/walkerkiller/coursive/daemon/internal/portable"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -60,9 +64,6 @@ type courseFileReceipt struct {
 var courseBatchID = regexp.MustCompile(`^\d{8}-[0-9a-f]{12}$`)
 
 func fileProblem(message string) error { return fmt.Errorf("%w：%s", ErrStudyInvalid, message) }
-func fileChanged(rel string) error {
-	return fmt.Errorf("%w：资料已变化，请重新读取后再试（%s）", ErrStudyConflict, rel)
-}
 
 func hasCleanCoursePath(course store.Course, rel string) bool {
 	if course.Dir == "" || path.Clean(rel) != rel || strings.Contains(rel, "\\") || !strings.HasPrefix(rel, course.Dir+"/") {
@@ -141,27 +142,8 @@ func (l *Library) ListCourseFiles(ctx context.Context, courseID, query string, o
 	return result, nil
 }
 
-func courseFileOpen(root *os.Root, rel string) (*os.File, error) {
-	if err := checkedStudyDir(root, path.Dir(rel), false); err != nil {
-		return nil, err
-	}
-	return openRootedRegularFile(root, rel)
-}
-
-type courseFileReader struct {
-	ctx  context.Context
-	file *os.File
-}
-
-func (r courseFileReader) Read(p []byte) (int, error) {
-	if err := r.ctx.Err(); err != nil {
-		return 0, err
-	}
-	return r.file.Read(p)
-}
-
 func courseFileVersion(ctx context.Context, root *os.Root, rel string) (string, int64, error) {
-	f, err := courseFileOpen(root, rel)
+	f, err := canvas.CourseFileOpen(root, rel)
 	if err != nil {
 		return "", 0, err
 	}
@@ -171,7 +153,7 @@ func courseFileVersion(ctx context.Context, root *os.Root, rel string) (string, 
 
 func hashCourseFile(ctx context.Context, f *os.File) (string, int64, error) {
 	h := sha256.New()
-	n, err := io.Copy(h, courseFileReader{ctx: ctx, file: f})
+	n, err := io.Copy(h, canvas.CourseFileReader{Ctx: ctx, File: f})
 	if err == nil {
 		err = ctx.Err()
 	}
@@ -202,7 +184,7 @@ func (l *Library) ReadCourseFile(ctx context.Context, courseID, rel string, offs
 	defer root.Close()
 	out := map[string]any{"file": item}
 	var version string
-	small := item.Bytes <= studySourceByteLimit
+	small := item.Bytes <= canvas.StudySourceByteLimit
 	if item.LectureID != "" && (small || CoursewareExts["."+item.FileType]) {
 		src, originalHash, err := l.readCatalogStudySource(ctx, root, item, items, StudySourceRead{Offset: offset, Limit: 5000})
 		if err != nil && (small || ctx.Err() != nil) {
@@ -213,7 +195,7 @@ func (l *Library) ReadCourseFile(ctx context.Context, courseID, rel string, offs
 			version = originalHash
 		}
 	} else if item.FileType == "md" || item.FileType == "txt" || item.FileType == "csv" {
-		b, err := readBoundedStudyFile(ctx, root, rel)
+		b, err := canvas.ReadBoundedStudyFile(ctx, root, rel)
 		if err != nil {
 			return nil, err
 		}
@@ -247,8 +229,6 @@ func lookupCourseFile(items []CatalogItem, rel string) (CatalogItem, bool) {
 }
 
 func (l *Library) PreviewCourseFiles(ctx context.Context, courseID string, edits []CourseFileEdit) (CourseFileBatch, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
 	course, items, err := l.courseFiles(ctx, courseID)
 	if err != nil {
 		return CourseFileBatch{}, err
@@ -302,6 +282,8 @@ func (l *Library) PreviewCourseFiles(ctx context.Context, courseID string, edits
 			}
 		}
 	}
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if l.pendingCourseBatches == nil {
 		l.pendingCourseBatches = make(map[string]courseFileReceipt)
 	}
@@ -324,7 +306,7 @@ func (l *Library) planCourseFile(ctx context.Context, root *os.Root, course stor
 		return c, "", err
 	}
 	if hash != e.Version {
-		return c, "", fileChanged(item.Path)
+		return c, "", canvas.FileChanged(item.Path)
 	}
 	if e.Op == "edit_markdown" {
 		err := l.planCourseMarkdown(ctx, root, course, item, e, &c)
@@ -364,7 +346,7 @@ func (l *Library) planCourseFile(ctx context.Context, root *os.Root, course stor
 		name = path.Base(item.Path)
 	}
 	if name != path.Base(name) || name == "" || strings.HasPrefix(name, ".") ||
-		badChars.MatchString(name) || Sanitize(strings.TrimSuffix(name, path.Ext(name)), "") == "" ||
+		portable.InvalidName(name) || Sanitize(strings.TrimSuffix(name, path.Ext(name)), "") == "" ||
 		strings.ToLower(path.Ext(name)) != ext || len(name) > 240 {
 		return c, "", fileProblem("文件名无效，扩展名必须保持一致")
 	}
@@ -381,7 +363,7 @@ func (l *Library) planCourseFile(ctx context.Context, root *os.Root, course stor
 	}
 	alias, err := l.Store.CoursewareAlias(ctx, c.To)
 	if err == nil && (c.BeforeAsset == nil || alias.Path != c.BeforeAsset.Path) {
-		return c, "", fileChanged(c.To)
+		return c, "", canvas.FileChanged(c.To)
 	}
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return c, "", err
@@ -420,7 +402,7 @@ func vacantCoursePath(root *os.Root, rel string) error {
 	if err != nil {
 		return err
 	}
-	return fileChanged(rel)
+	return canvas.FileChanged(rel)
 }
 
 func (l *Library) coursewareAt(ctx context.Context, lecture, rel string) (store.Asset, error) {
@@ -437,22 +419,22 @@ func (l *Library) planCourseMarkdown(ctx context.Context, root *os.Root, course 
 		edit.Old == "" || edit.Old == edit.New || !utf8.ValidString(edit.New) {
 		return fileProblem("只支持对课程 Markdown 正文执行不同的精确替换")
 	}
-	b, err := readBoundedStudyFile(ctx, root, item.Path)
+	b, err := canvas.ReadBoundedStudyFile(ctx, root, item.Path)
 	if err != nil {
 		return err
 	}
 	if materialHash(b) != c.Version || !utf8.Valid(b) || len(b) > courseTextLimit {
-		return fileChanged(item.Path)
+		return canvas.FileChanged(item.Path)
 	}
 	header, body := "", string(b)
 	if item.NoteID != "" {
 		n, err := l.Store.Note(ctx, item.NoteID)
 		if err != nil || n.Path != item.Path || n.CourseID != course.ID {
-			return fileChanged(item.Path)
+			return canvas.FileChanged(item.Path)
 		}
 		_, rest, ok := strings.Cut(body, "\n---\n")
 		if !ok || !strings.HasPrefix(body, "---\n") || noteBody(rest) != n.Body {
-			return fileChanged(item.Path)
+			return canvas.FileChanged(item.Path)
 		}
 		header, body = strings.TrimSuffix(body, n.Body), n.Body
 		c.NoteID = n.ID
@@ -492,7 +474,7 @@ func patchSnippet(text string) string {
 func courseReceiptPath(id string) string { return courseBatchDir + "/" + id + ".json" }
 
 func ensureReceiptDir(root *os.Root) error {
-	if err := root.Mkdir(courseBatchDir, 0700); err != nil && !os.IsExist(err) {
+	if err := vault.At(root).Mkdir(courseBatchDir, 0700); err != nil && !os.IsExist(err) {
 		return err
 	}
 	if info, err := root.Lstat(courseBatchDir); err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {

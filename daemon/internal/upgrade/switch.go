@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"github.com/walkerkiller/coursive/daemon/internal/upgrade/internal/legacy"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"

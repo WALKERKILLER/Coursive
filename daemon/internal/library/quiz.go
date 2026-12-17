@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -36,8 +37,8 @@ func (l *Library) SaveQuiz(ctx context.Context, q store.Quiz) (store.Quiz, error
 		return q, err
 	}
 	q.ID, q.CreatedAt = NewID(), time.Now().Unix()
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return q, err
 	}
@@ -68,8 +69,8 @@ func (l *Library) prepareQuiz(ctx context.Context, q *store.Quiz) error {
 
 // AddQuizAttempt grades and records a finished attempt.
 func (l *Library) AddQuizAttempt(ctx context.Context, quizID string, startedAt int64, answers []int) (store.QuizAttempt, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return store.QuizAttempt{}, err
 	}
@@ -97,8 +98,8 @@ func (l *Library) AddQuizAttempt(ctx context.Context, quizID string, startedAt i
 // back), and if the index then does not commit the file is restored (see
 // mirror.go).
 func (l *Library) DeleteQuiz(ctx context.Context, id string) error {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return err
 	}
@@ -139,7 +140,7 @@ func (l *Library) reindexQuizzes(ctx context.Context) int {
 	return count
 }
 func (l *Library) reindexQuizDir(ctx context.Context, root *os.Root, dir string) int {
-	if err := checkedLibraryDir(root, dir, false); err != nil {
+	if err := canvas.CheckedLibraryDir(root, dir, false); err != nil {
 		return 0
 	}
 	files, err := fs.ReadDir(root.FS(), dir)

@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 const (

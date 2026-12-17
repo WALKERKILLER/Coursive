@@ -89,7 +89,7 @@ func (c *Catalog) Install(ctx context.Context, root *os.Root, in Installation) (
 			return
 		}
 		for i := done - 1; i >= 0; i-- {
-			err = errors.Join(err, root.Rename(moves[i].to, moves[i].from))
+			err = errors.Join(err, vault.At(root).Rename(moves[i].to, moves[i].from))
 		}
 	}()
 	for _, m := range moves {
@@ -101,7 +101,7 @@ func (c *Catalog) Install(ctx context.Context, root *os.Root, in Installation) (
 		if _, e := root.Lstat(m.to); !errors.Is(e, fs.ErrNotExist) {
 			return errors.Join(fs.ErrExist, e)
 		}
-		if e := root.Rename(m.from, m.to); e != nil {
+		if e := vault.At(root).Rename(m.from, m.to); e != nil {
 			return e
 		}
 		done++

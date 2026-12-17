@@ -15,9 +15,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 // A prepared journal has rollback images. Once the verified postimages
@@ -58,12 +59,12 @@ func openMirrorJournalDirectory(root *os.Root, create bool) (*os.Root, error) {
 		if !create {
 			return nil, nil
 		}
-		if err := root.Mkdir(journalDir, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+		if err := vault.At(root).Mkdir(journalDir, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
 			return nil, err
 		}
 		dir, err = openRootedDirectory(root, journalDir)
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, fileChanged(journalDir)
+			return nil, canvas.FileChanged(journalDir)
 		}
 	}
 	if errors.Is(err, ErrStudyInvalid) {
@@ -95,7 +96,7 @@ func (m *mirrorTx) writeJSON(rel string, value any, vacant bool) error {
 	}
 	defer root.Close()
 	if dir := path.Dir(rel); dir != "." {
-		if err := checkedLibraryDir(root, dir, value != nil); err != nil &&
+		if err := canvas.CheckedLibraryDir(root, dir, value != nil); err != nil &&
 			!(value == nil && errors.Is(err, os.ErrNotExist)) {
 			return err
 		}
@@ -148,13 +149,13 @@ func (m *mirrorTx) moveWithRollbackHash(root *os.Root, from, to string, hash *st
 	if info.Mode().IsRegular() || path.Dir(to) == m.j.CoursewareStage || from == m.j.CoursewareStage+"/output" {
 		return moveVacantCourseFile(root, from, to)
 	}
-	return root.Rename(from, to)
+	return vault.At(root).Rename(from, to)
 }
 
 func moveVacantCourseFile(root *os.Root, from, to string) error {
 	err := filecommit.MoveNew(root, from, to)
 	if errors.Is(err, os.ErrExist) {
-		return fileChanged(to)
+		return canvas.FileChanged(to)
 	}
 	return err
 }
@@ -178,7 +179,7 @@ func (m *mirrorTx) replaceRooted(root *os.Root, rel string, before, after []byte
 		if before == nil {
 			return nil // the delete was already reflected on disk
 		}
-		if err := root.Remove(rel); err != nil {
+		if err := vault.At(root).Remove(rel); err != nil {
 			return err
 		}
 		dir, err := vault.Directory(root, path.Dir(rel), false)
@@ -193,7 +194,7 @@ func (m *mirrorTx) replaceRooted(root *os.Root, rel string, before, after []byte
 
 // A missing file has a nil image. An existing empty file has a non-nil image.
 func mirrorFileBytes(root *os.Root, rel string) ([]byte, error) {
-	f, err := openRootedRegularFile(root, rel)
+	f, err := canvas.OpenRootedRegularFile(root, rel)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		return nil, nil
@@ -221,7 +222,7 @@ func writeMirrorJournal(dir *os.Root, name string, j journal) error {
 		return err
 	}
 	if lease == nil {
-		return fileChanged(journalDir)
+		return canvas.FileChanged(journalDir)
 	}
 	defer lease.Close()
 	if err := checkJournalLeaf(dir, name); err != nil {
@@ -369,7 +370,7 @@ func (l *Library) restoreEntry(ctx context.Context, e journalEntry, stage string
 		return restoreMirrorMove(ctx, root, e, stage, repair)
 	}
 	if dir := path.Dir(e.Path); dir != "." {
-		if err := checkedLibraryDir(root, dir, false); err != nil {
+		if err := canvas.CheckedLibraryDir(root, dir, false); err != nil {
 			if !e.Existed && errors.Is(err, os.ErrNotExist) {
 				return nil
 			}
@@ -388,11 +389,11 @@ func (l *Library) restoreEntry(ctx context.Context, e journalEntry, stage string
 			// A retained conflict may have been edited since rollback stopped.
 			// Manual repair only publishes to a vacant path.
 			if current != nil || !e.Existed {
-				return fileChanged(e.Path)
+				return canvas.FileChanged(e.Path)
 			}
 			err := filecommit.Create(root, e.Path, bytes.NewReader(e.Old), 0600)
 			if errors.Is(err, os.ErrExist) {
-				return fileChanged(e.Path)
+				return canvas.FileChanged(e.Path)
 			}
 			return err
 		}
@@ -412,7 +413,7 @@ func (l *Library) restoreEntry(ctx context.Context, e journalEntry, stage string
 		}
 		return filecommit.PrivateBytes(root, e.Path, e.Old)
 	}
-	if err := root.Remove(e.Path); !errors.Is(err, os.ErrNotExist) {
+	if err := vault.At(root).Remove(e.Path); !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	return nil
@@ -425,11 +426,11 @@ func journalPathValid(rel string) bool {
 func restoreMirrorMove(ctx context.Context, root *os.Root, e journalEntry, stage string, repair bool) error {
 	disposable := stage != "" && (e.Path == stage+"/output" || strings.HasPrefix(e.Path, stage+"/output/"))
 	stagedRemoval := stage != "" && path.Dir(e.MoveTo) == stage
-	if err := checkedLibraryDir(root, path.Dir(e.Path), false); err != nil &&
+	if err := canvas.CheckedLibraryDir(root, path.Dir(e.Path), false); err != nil &&
 		!(disposable && errors.Is(err, os.ErrNotExist)) {
 		return err
 	}
-	if err := checkedLibraryDir(root, path.Dir(e.MoveTo), false); err != nil &&
+	if err := canvas.CheckedLibraryDir(root, path.Dir(e.MoveTo), false); err != nil &&
 		!((disposable || stagedRemoval) && errors.Is(err, os.ErrNotExist)) {
 		return err
 	}
@@ -443,27 +444,27 @@ func restoreMirrorMove(ctx context.Context, root *os.Root, e journalEntry, stage
 	}
 	if after == nil && (os.IsNotExist(before) || (before == nil && os.SameFile(beforeInfo, afterInfo))) {
 		if !afterInfo.Mode().IsRegular() && !afterInfo.IsDir() {
-			return fileChanged(e.MoveTo)
+			return canvas.FileChanged(e.MoveTo)
 		}
 		if e.AfterHash != nil {
 			if !afterInfo.Mode().IsRegular() {
-				return fileChanged(e.MoveTo)
+				return canvas.FileChanged(e.MoveTo)
 			}
 			hash, _, err := courseFileVersion(ctx, root, e.MoveTo)
 			if err != nil {
 				return err
 			}
 			if hash != *e.AfterHash {
-				return fileChanged(e.MoveTo)
+				return canvas.FileChanged(e.MoveTo)
 			}
 		}
 		if before == nil {
-			return root.Remove(e.MoveTo)
+			return vault.At(root).Remove(e.MoveTo)
 		}
 		if repair || afterInfo.Mode().IsRegular() || stagedRemoval || disposable {
 			return moveVacantCourseFile(root, e.MoveTo, e.Path)
 		}
-		return root.Rename(e.MoveTo, e.Path)
+		return vault.At(root).Rename(e.MoveTo, e.Path)
 	}
 	if before != nil && !os.IsNotExist(before) {
 		return before
@@ -491,7 +492,7 @@ func (l *Library) dropJournalInDir(ctx context.Context, dir *os.Root, token stri
 		if err := checkJournalLeaf(dir, name); err != nil {
 			return err
 		}
-		if err := dir.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := vault.At(dir).Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 		if err := syncDirectory(dir.Open(".")); err != nil {
@@ -536,7 +537,7 @@ func (l *Library) pruneOrphanMirrorCommits(ctx context.Context) error {
 }
 
 // recoverMirrors settles journals left by an interrupted write. The caller
-// holds l.mirrorMu.
+// holds l.commits.
 func (l *Library) recoverMirrors(ctx context.Context) error {
 	dir, err := l.openMirrorJournal(false)
 	if err != nil || dir == nil {
@@ -584,7 +585,7 @@ func pruneJournalPublications(dir *os.Root, entries []fs.DirEntry) error {
 	if len(abandoned) == 0 {
 		return nil
 	}
-	// mirrorMu coordinates this Library instance. The lease also excludes
+	// commits coordinates this Library instance. The lease also excludes
 	// an active journal publication by a second process.
 	lease, err := acquireLibraryLease(dir, journalPublicationLease)
 	if err != nil || lease == nil {
@@ -600,7 +601,7 @@ func pruneJournalPublications(dir *os.Root, entries []fs.DirEntry) error {
 			return err
 		}
 		if info.Mode().IsRegular() {
-			if err := dir.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
+			if err := vault.At(dir).Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return err
 			}
 		}
@@ -618,7 +619,7 @@ func readMirrorJournal(dir *os.Root, token string) (journal, error) {
 
 func readMirrorJournalFile(dir *os.Root, name string) (journal, error) {
 	var j journal
-	file, err := openRootedRegularFile(dir, name)
+	file, err := canvas.OpenRootedRegularFile(dir, name)
 	if err != nil {
 		return j, err
 	}

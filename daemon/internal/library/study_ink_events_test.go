@@ -2,9 +2,11 @@ package library
 
 import (
 	"encoding/json"
-	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
 	"strings"
 	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
 )
 
 func TestInkSummaryOnCommittedCardGesturesOnly(t *testing.T) {
@@ -48,16 +50,16 @@ func TestInkSummaryOnCommittedCardGesturesOnly(t *testing.T) {
 func TestInkOnPluginGeometryAndPartialErase(t *testing.T) {
 	d := StudyDocument{PluginObjects: []pluginfabric.CanvasObject{{ID: "deck", Geometry: pluginfabric.CanvasGeometry{X: 10, Y: 10, W: 90, H: 50}}}}
 	d.Strokes = []StudyStroke{{ID: "s", Points: [][3]float64{{11, 15, 1}, {16, 16, 1}}}}
-	delta := inkChanges(StudyDocument{}, d)
+	delta := canvas.InkChanges(StudyDocument{}, d)
 	if len(delta) != 1 || delta[0].Card != "deck" || delta[0].Added != 1 {
 		t.Fatal(delta)
 	}
 	next := d
 	next.Strokes = []StudyStroke{{ID: "s", Points: d.Strokes[0].Points[:1]}}
-	if delta = inkChanges(d, next); len(delta) != 1 || delta[0].Erased != 1 || delta[0].Added != 0 {
+	if delta = canvas.InkChanges(d, next); len(delta) != 1 || delta[0].Erased != 1 || delta[0].Added != 0 {
 		t.Fatal(delta)
 	}
-	if len(inkChanges(next, next)) != 0 {
+	if len(canvas.InkChanges(next, next)) != 0 {
 		t.Fatal("repeat save emitted")
 	}
 }

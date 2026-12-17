@@ -12,13 +12,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 // SaveNote writes notes/<title>-<id>.md with YAML front matter and indexes it.
 func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return n, err
@@ -31,7 +32,7 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 }
 
 func (l *Library) saveNoteLocked(ctx context.Context, root *os.Root, n store.Note, creation *creationReceipt) (store.Note, error) {
-	if n.ID != "" && !validStudyID(n.ID) {
+	if n.ID != "" && !canvas.ValidStudyID(n.ID) {
 		return n, ErrStudyInvalid
 	}
 	var err error
@@ -96,7 +97,7 @@ func (l *Library) saveNoteLocked(ctx context.Context, root *os.Root, n store.Not
 	if !isNotePath(n.Path) {
 		return n, ErrStudyInvalid
 	}
-	if err := checkedLibraryDir(root, dir, true); err != nil {
+	if err := canvas.CheckedLibraryDir(root, dir, true); err != nil {
 		return n, err
 	}
 	if creation != nil {
@@ -144,8 +145,8 @@ func (l *Library) saveNoteLocked(ctx context.Context, root *os.Root, n store.Not
 }
 
 func (l *Library) DeleteNote(ctx context.Context, id string) error {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return err
 	}
@@ -186,7 +187,7 @@ func indexedNoteBytes(root *os.Root, rel string) ([]byte, error) {
 	if !isNotePath(rel) {
 		return nil, ErrStudyInvalid
 	}
-	if err := checkedLibraryDir(root, path.Dir(rel), false); err != nil {
+	if err := canvas.CheckedLibraryDir(root, path.Dir(rel), false); err != nil {
 		if os.IsNotExist(err) {
 			return nil, nil
 		}

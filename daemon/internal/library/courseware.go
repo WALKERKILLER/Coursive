@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
@@ -63,7 +63,7 @@ func (m CoursewareMeta) openParsedMarkdown(root *os.Root, original string) (*os.
 	if err != nil {
 		return nil, err
 	}
-	return courseFileOpen(root, rel)
+	return canvas.CourseFileOpen(root, rel)
 }
 
 // OpenParsedMarkdown opens a derivative verified against its registered original.
@@ -95,24 +95,16 @@ func (m CoursewareMeta) checkParseInput(ctx context.Context, root *os.Root, orig
 	return hash, nil
 }
 
-// pageIndex maps MinerU content blocks to their zero-based pages.
-type pageIndex []struct {
-	Type string `json:"type"`
-	Text string `json:"text"`
-	Img  string `json:"img_path"`
-	Page int    `json:"page_idx"`
-}
-
 // readPageIndex inspects the derivative directory independently of the Markdown.
 // A unique readable sidecar contributes its raw bytes to study fingerprints even
 // when it cannot establish a page.
-func (m CoursewareMeta) readPageIndex(ctx context.Context, root *os.Root, original string, limit int64) (pageIndex, []byte) {
+func (m CoursewareMeta) readPageIndex(ctx context.Context, root *os.Root, original string, limit int64) (canvas.PageIndex, []byte) {
 	rel, err := m.parsedMarkdownPath(original)
 	if err != nil {
 		return nil, nil
 	}
 	dir := path.Dir(rel)
-	if checkedStudyDir(root, dir, false) != nil {
+	if canvas.CheckedStudyDir(root, dir, false) != nil {
 		return nil, nil
 	}
 	entries, err := fs.ReadDir(root.FS(), dir)
@@ -131,40 +123,20 @@ func (m CoursewareMeta) readPageIndex(ctx context.Context, root *os.Root, origin
 	if indexName == "" {
 		return nil, nil
 	}
-	f, err := courseFileOpen(root, path.Join(dir, indexName))
+	f, err := canvas.CourseFileOpen(root, path.Join(dir, indexName))
 	if err != nil {
 		return nil, nil
 	}
 	defer f.Close()
-	raw, err := readMaterialBytes(ctx, f, limit)
+	raw, err := canvas.ReadMaterialBytes(ctx, f, limit)
 	if err != nil {
 		return nil, nil
 	}
-	var pages pageIndex
+	var pages canvas.PageIndex
 	if json.Unmarshal(raw, &pages) != nil {
 		return nil, raw
 	}
 	return pages, raw
-}
-
-// A zero limit reads the entire file.
-func readMaterialBytes(ctx context.Context, f *os.File, limit int64) ([]byte, error) {
-	reader := courseFileReader{ctx: ctx, file: f}
-	if limit == 0 {
-		return io.ReadAll(reader)
-	}
-	st, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
-	if st.Size() > limit {
-		return nil, ErrStudyLimit
-	}
-	b, err := io.ReadAll(io.LimitReader(reader, limit+1))
-	if err == nil && int64(len(b)) > limit {
-		return nil, ErrStudyLimit
-	}
-	return b, err
 }
 
 // Courseware lists a lecture's courseware files with their parse state.
@@ -193,8 +165,8 @@ func CoursewareInfo(a store.Asset) CoursewareMeta {
 
 // SetParse records a parse result on a courseware asset.
 func (l *Library) SetParse(ctx context.Context, a store.Asset, p *ParseInfo) error {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	return l.setParse(ctx, a, p, nil)
 }
 
@@ -235,7 +207,7 @@ func (l *Library) setParse(ctx context.Context, a store.Asset, p *ParseInfo, pub
 		if hash != publication.inputHash {
 			return ErrCoursewareStale
 		}
-		if err := checkedStudyDir(root, ParsedDir(current.Path), true); err != nil {
+		if err := canvas.CheckedStudyDir(root, ParsedDir(current.Path), true); err != nil {
 			return err
 		}
 	}
@@ -314,5 +286,5 @@ func (l *Library) OpenCourseImage(rel string) (*os.File, error) {
 		dir = child
 	}
 	defer dir.Close()
-	return openRootedRegularFile(dir, parts[len(parts)-1])
+	return canvas.OpenRootedRegularFile(dir, parts[len(parts)-1])
 }

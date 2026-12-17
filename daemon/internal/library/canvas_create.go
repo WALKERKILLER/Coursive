@@ -4,41 +4,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"os"
 	"path"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 )
-
-// Notebook requests carry their scope through context resolution and media jobs.
-// A lecture with the same identifier still resolves through the lecture catalog.
-type notebookContextKey struct{}
-
-func StandaloneContext(ctx context.Context, id string) context.Context {
-	return context.WithValue(ctx, notebookContextKey{}, id)
-}
-func IsStandalone(ctx context.Context, id string) bool {
-	v, ok := ctx.Value(notebookContextKey{}).(string)
-	return ok && id != "" && v == id
-}
-
-// Notebook identifies an independently opened vector canvas. CourseID is optional.
-type Notebook struct {
-	SchemaVersion int      `json:"schemaVersion,omitempty"`
-	ID            string   `json:"id"`
-	Title         string   `json:"title"`
-	CourseID      string   `json:"course_id"`
-	PackIDs       []string `json:"pack_ids,omitempty"`
-	Pinned        bool     `json:"pinned,omitempty"`
-	UpdatedAt     int64    `json:"updated_at,omitempty"`
-}
-
-var notebookID = regexp.MustCompile("^[0-9a-f]{32}$")
 
 func (l *Library) readNotebook(root *os.Root, id string) (Notebook, error) {
 	ref, e := l.canvasRefLocked(context.Background(), root, id)
@@ -60,11 +36,11 @@ func (l *Library) CreateNotebook(ctx context.Context, title, courseID string) (N
 }
 
 func (l *Library) createNotebook(ctx context.Context, title string, packs []string) (Notebook, error) {
-	return l.createNotebookID(ctx, studyID(), title, packs)
+	return l.createNotebookID(ctx, canvas.StudyID(), title, packs)
 }
 func (l *Library) createNotebookID(ctx context.Context, id, title string, packs []string) (Notebook, error) {
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	title = strings.TrimSpace(title)
 	n := Notebook{ID: id, Title: title, PackIDs: packs}
 	if len(packs) > 0 {
@@ -106,12 +82,12 @@ func (l *Library) createNotebookID(ctx context.Context, id, title string, packs 
 	c.Created = time.Now().Unix()
 	c.Updated = c.Created
 	n.UpdatedAt = c.Updated
-	dir := path.Dir(c.Dir(owner)) + "/.new-" + studyID()
-	if err = checkedStudyDir(r, dir, true); err != nil {
+	dir := path.Dir(c.Dir(owner)) + "/.new-" + canvas.StudyID()
+	if err = canvas.CheckedStudyDir(r, dir, true); err != nil {
 		return n, err
 	}
-	defer r.RemoveAll(dir)
-	d := emptyStudy()
+	defer vault.At(r).RemoveAll(dir)
+	d := canvas.EmptyStudy()
 	d.Objects = []StudyObject{}
 	d.Camera.Z = 1
 	b, err := json.Marshal(d)
@@ -159,8 +135,7 @@ func (l *Library) Notebooks(courseID string) ([]Notebook, error) {
 }
 
 func (l *Library) NotebookCanvas(ctx context.Context, id string, next *StudyDocument) (StudyDocument, error) {
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	defer l.entities.Acquire(l.boardKey(id))()
 	r, dir, e := l.notebookRoot(id)
 	if e != nil {
 		return StudyDocument{}, e
@@ -171,7 +146,7 @@ func (l *Library) NotebookCanvas(ctx context.Context, id string, next *StudyDocu
 		return StudyDocument{}, e
 	}
 	if next == nil {
-		d, e := readStudy(r, dir)
+		d, e := canvas.ReadStudy(r, dir)
 		d.Camera.Z = 1
 		return d, e
 	}

@@ -1,11 +1,13 @@
-package library
+package export
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"sort"
 	"strings"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/portable"
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -25,7 +27,7 @@ func (e *obsidianExport) buildNames(courses []store.Course) error {
 	choose := func(name, id string) string {
 		key := strings.ToLower(name)
 		if used[key] {
-			name += " (" + studyHash(id)[:10] + ")"
+			name += " (" + canvas.StudyHash(id)[:10] + ")"
 		}
 		used[strings.ToLower(name)] = true
 		return name
@@ -40,7 +42,7 @@ func (e *obsidianExport) buildNames(courses []store.Course) error {
 		if c.Alias != "" {
 			title = c.Alias
 		}
-		folder := choose(Sanitize(title, "课程"), s.ID)
+		folder := choose(portable.Sanitize(title, "课程"), s.ID)
 		e.names.courses[c.ID] = folder
 		e.names.roots[s.Dir()] = folder + "/" + notesFolder
 		lectures, err := e.lib.Store.Lectures(e.ctx, c.ID)
@@ -51,7 +53,7 @@ func (e *obsidianExport) buildNames(courses []store.Course) error {
 			if x.Dir == "" {
 				continue
 			}
-			label := choose(folder+"/"+e.lib.lectureDirName(x), x.ID)
+			label := choose(folder+"/"+e.lib.LectureDirName(x), x.ID)
 			e.names.lectures[x.ID] = strings.TrimPrefix(label, folder+"/")
 			e.names.roots[x.Dir] = folder + "/" + notesFolder + "/" + e.names.lectures[x.ID]
 		}
@@ -104,22 +106,22 @@ func (e *obsidianExport) canvasPages(index *strings.Builder) error {
 		if course != "" && !e.scope.Course(course) {
 			continue
 		}
-		exists, err := hasCanvas(e.src, b.Dir(s))
+		exists, err := e.lib.HasCanvas(e.src, b.Dir(s))
 		if err != nil {
 			return err
 		}
 		if !exists {
 			continue
 		}
-		d, err := readStudy(e.src, b.Dir(s))
+		d, err := canvas.ReadStudy(e.src, b.Dir(s))
 		if err != nil {
 			return err
 		}
 		folder := e.names.courses[course]
 		if folder == "" {
-			folder = Sanitize(s.Title, "个人空间")
+			folder = portable.Sanitize(s.Title, "个人空间")
 		}
-		page := path.Join(folder, "画布", Sanitize(b.Title, UntitledCanvas)+" ("+b.Key[:10]+").md")
+		page := path.Join(folder, "画布", portable.Sanitize(b.Title, e.lib.Untitled)+" ("+b.Key[:10]+").md")
 		var body strings.Builder
 		body.WriteString(frontMatter([][2]string{{"title", b.Title}, {"canvasId", id}, {"spaceId", b.SpaceID}}, "coursive/canvas"))
 		fmt.Fprintf(&body, "# %s\n", b.Title)
@@ -134,11 +136,11 @@ func (e *obsidianExport) canvasPages(index *strings.Builder) error {
 			return a.ID < b.ID
 		})
 		for _, card := range d.Objects {
-			text := strings.TrimSpace(studyText(card))
+			text := strings.TrimSpace(canvas.StudyText(card))
 			if text == "" {
 				continue
 			}
-			fmt.Fprintf(&body, "\n## [%s](%s)\n\n%s\n", orDefault(card.Title, "卡片"), spaces.URI("canvas", b.ID, card.ID), e.conv.Markdown(text, portable.Doc{Path: page}))
+			fmt.Fprintf(&body, "\n## [%s](%s)\n\n%s\n", cmp.Or(card.Title, "卡片"), spaces.URI("canvas", b.ID, card.ID), e.conv.Markdown(text, portable.Doc{Path: page}))
 		}
 		if err = e.put(page, body.String()); err != nil {
 			return err

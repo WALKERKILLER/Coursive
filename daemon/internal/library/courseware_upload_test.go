@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"testing/iotest"
+	"time"
 )
 
 func TestCoursewareUploadRollbackAndRetryUseSameName(t *testing.T) {
@@ -153,5 +154,35 @@ func TestCoursewareUploadRecoveryKeepsAnIndependentlyChangedOriginal(t *testing.
 				t.Fatal("no recovery conflict was kept", err)
 			}
 		})
+	}
+}
+
+func TestCoursewareUploadDoesNotBlockOtherCommits(t *testing.T) {
+	lib, _ := reviewFixture(t)
+	reader, writer := io.Pipe()
+	defer reader.Close()
+	defer writer.Close()
+	done := make(chan error, 1)
+	go func() {
+		_, err := lib.ImportCourseware(t.Context(), "one", "slow.pdf", reader, 4096)
+		done <- err
+	}()
+	if _, err := writer.Write([]byte("first")); err != nil {
+		t.Fatal(err)
+	}
+	acquired := make(chan struct{})
+	go func() {
+		lib.commits.Lock()
+		lib.commits.Unlock()
+		close(acquired)
+	}()
+	select {
+	case <-acquired:
+	case <-time.After(time.Second):
+		t.Fatal("upload retained vault commit lock")
+	}
+	writer.Close()
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }

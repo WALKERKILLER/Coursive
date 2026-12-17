@@ -5,13 +5,15 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"os"
 	"path"
 	"strings"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 const slideDirectory = "slides"
@@ -68,8 +70,8 @@ func (l *Library) DownloadSlides(ctx context.Context, lectureID string, inputs [
 	}
 	defer pending.lease.Close()
 	err = fetch(pending.targets)
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err == nil {
 		err = l.publishSlideDownload(ctx, root, lectureID, inputs, pending)
 	}
@@ -79,8 +81,8 @@ func (l *Library) DownloadSlides(ctx context.Context, lectureID string, inputs [
 
 func (l *Library) beginSlideDownload(ctx context.Context, root *os.Root, lectureID string, inputs []SlideDownload) (pendingSlideDownload, error) {
 	var pending pendingSlideDownload
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return pending, err
 	}
@@ -91,7 +93,7 @@ func (l *Library) beginSlideDownload(ctx context.Context, root *os.Root, lecture
 	if !hasCleanCoursePath(course, dir) || path.Dir(dir) != course.Dir+"/materials" {
 		return pending, ErrStudyInvalid
 	}
-	if err := checkedStudyDir(root, dir, false); err != nil {
+	if err := canvas.CheckedStudyDir(root, dir, false); err != nil {
 		return pending, err
 	}
 	pending.dir = lec.Dir + "/" + slideDirectory
@@ -132,7 +134,7 @@ func (l *Library) beginSlideDownload(ctx context.Context, root *os.Root, lecture
 	}
 	stage := pending.mirror.j.CoursewareStage
 	for _, child := range []string{stage + "/downloads", stage + "/output"} {
-		if err := root.Mkdir(child, 0700); err != nil {
+		if err := vault.At(root).Mkdir(child, 0700); err != nil {
 			pending.mirror.finish(ctx, err)
 			pending.lease.Close()
 			return pending, err
@@ -154,7 +156,7 @@ func slideFile(root *os.Root, rel string) (os.FileInfo, error) {
 		return nil, nil
 	}
 	if err == nil && !info.Mode().IsRegular() {
-		return nil, fileChanged(rel)
+		return nil, canvas.FileChanged(rel)
 	}
 	return info, err
 }
@@ -167,16 +169,16 @@ func (l *Library) publishSlideDownload(ctx context.Context, root *os.Root, lectu
 	if err != nil {
 		return err
 	}
-	if lec.Dir+"/"+slideDirectory != pending.dir || checkedStudyDir(root, lec.Dir, false) != nil {
-		return fileChanged(pending.dir)
+	if lec.Dir+"/"+slideDirectory != pending.dir || canvas.CheckedStudyDir(root, lec.Dir, false) != nil {
+		return canvas.FileChanged(pending.dir)
 	}
 	dir, err := root.Lstat(pending.dir)
 	if pending.oldDir == nil {
 		if !errors.Is(err, os.ErrNotExist) {
-			return fileChanged(pending.dir)
+			return canvas.FileChanged(pending.dir)
 		}
 	} else if err != nil || !os.SameFile(pending.oldDir, dir) {
-		return fileChanged(pending.dir)
+		return canvas.FileChanged(pending.dir)
 	}
 	course, err := l.Store.Course(ctx, lec.CourseID)
 	if err != nil {
@@ -199,7 +201,7 @@ func (l *Library) publishSlideDownload(ctx context.Context, root *os.Root, lectu
 		if expected := pending.cached[i]; expected != nil {
 			got, err := slideFile(root, rel)
 			if err != nil || got == nil || !os.SameFile(expected, got) || expected.Size() != got.Size() {
-				return fileChanged(rel)
+				return canvas.FileChanged(rel)
 			}
 			row.Path, size = rel, size+got.Size()
 		} else {
@@ -209,7 +211,7 @@ func (l *Library) publishSlideDownload(ctx context.Context, root *os.Root, lectu
 				return err
 			}
 			if info != nil && info.Size() > 0 {
-				if err := root.Rename(src, output+"/"+input.Name); err != nil {
+				if err := vault.At(root).Rename(src, output+"/"+input.Name); err != nil {
 					return err
 				}
 				ready = append(ready, input.Name)

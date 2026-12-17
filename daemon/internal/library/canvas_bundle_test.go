@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -111,7 +112,7 @@ func TestCanvasBundleRoundTripsALectureCanvasAsANotebook(t *testing.T) {
 		if len(doc.Strokes) != 1 || doc.Strokes[0].Anchor != "figure" {
 			t.Fatal(doc.Strokes)
 		}
-		conv, err := other.StudyConversation(StandaloneContext(ctx, raw), raw, "c1", nil)
+		conv, err := other.StudyConversation(canvas.StandaloneContext(ctx, raw), raw, "c1", nil)
 		if err != nil || conv.ID != "c1" || conv.ContextScope != "selected" {
 			t.Fatal(conv, err)
 		}

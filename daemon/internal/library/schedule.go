@@ -13,8 +13,8 @@ type scheduleFile struct {
 }
 
 func (l *Library) CreateScheduleItem(ctx context.Context, item store.ScheduleItem, external []store.ScheduleItem) (store.ScheduleItem, bool, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return store.ScheduleItem{}, false, err
 	}
@@ -72,8 +72,8 @@ func (l *Library) DeleteScheduleItem(ctx context.Context, id string, before *sto
 
 // Local edits publish the full schedule before SQLite commits.
 func (l *Library) changeSchedule(ctx context.Context, change func(string, func([]store.ScheduleItem) error) error) error {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return err
 	}

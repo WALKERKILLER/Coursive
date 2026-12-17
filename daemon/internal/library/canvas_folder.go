@@ -3,14 +3,14 @@ package library
 import (
 	"context"
 	"errors"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io"
-	"io/fs"
 	"os"
 	"path"
 	"sort"
 	"strings"
-	"unicode"
-	"unicode/utf8"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 // The public tree contains originals. Study documents and internal sidecars
@@ -32,62 +32,7 @@ type CanvasFolderListing struct {
 	Items      []CanvasFolderItem `json:"items"`
 }
 
-func validMaterialPath(rel string, allowRoot bool) bool {
-	if rel == "" {
-		return allowRoot
-	}
-	if !utf8.ValidString(rel) || len(rel) > 4096 || !fs.ValidPath(rel) || strings.Count(rel, "/") >= 96 {
-		return false
-	}
-	for _, part := range strings.Split(rel, "/") {
-		if len(part) > 255 || strings.HasPrefix(part, ".") || strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ") ||
-			strings.ContainsAny(part, `\:*?"<>|`) || strings.IndexFunc(part, unicode.IsControl) >= 0 {
-			return false
-		}
-		base, _, _ := strings.Cut(part, ".")
-		switch strings.ToUpper(strings.TrimRight(base, " ")) {
-		case "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "COM¹", "COM²", "COM³", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9", "LPT¹", "LPT²", "LPT³":
-			return false
-		}
-	}
-	return true
-}
-
-// Pin each directory independently. A symlink swap inside the library must
-// never redirect a material operation to a sibling canvas or a private sidecar.
-func openMaterialDirectory(root *os.Root, rel string) (*os.Root, error) {
-	dir, err := root.OpenRoot(".")
-	if err != nil {
-		return nil, err
-	}
-	if rel == "" || rel == "." {
-		return dir, nil
-	}
-	for _, part := range strings.Split(rel, "/") {
-		before, err := dir.Lstat(part)
-		if err != nil || !before.IsDir() {
-			dir.Close()
-			if err == nil {
-				err = ErrStudyInvalid
-			}
-			return nil, err
-		}
-		next, err := dir.OpenRoot(part)
-		dir.Close()
-		if err != nil {
-			return nil, err
-		}
-		after, err := next.Stat(".")
-		if err != nil || !os.SameFile(before, after) {
-			next.Close()
-			return nil, ErrStudyInvalid
-		}
-		dir = next
-	}
-	return dir, nil
-}
-
-// The caller holds studyMu. Material operations never publish a canvas edit.
+// The caller holds entities. Material operations never publish a canvas edit.
 func (l *Library) materialOwner(ctx context.Context, root *os.Root, id string) (canvasRef, error) {
 	g := l.Native.Snapshot()
 	if s, ok := g.Spaces[id]; ok {
@@ -117,10 +62,10 @@ func (l *Library) openCanvasFolderRoot(ctx context.Context, id string, initializ
 		return nil, "", err
 	}
 	dir, owner, course := ref.dir, ref.space, ref.course
-	if !validMaterialPath(dir, false) {
+	if !canvas.ValidMaterialPath(dir, false) {
 		return nil, "", ErrStudyInvalid
 	}
-	parent, err := openMaterialDirectory(library, dir)
+	parent, err := canvas.OpenMaterialDirectory(library, dir)
 	if err != nil {
 		return nil, "", err
 	}
@@ -135,24 +80,24 @@ func (l *Library) openCanvasFolderRoot(ctx context.Context, id string, initializ
 	} else if err != nil {
 		return nil, "", err
 	}
-	root, err := openMaterialDirectory(parent, "materials")
+	root, err := canvas.OpenMaterialDirectory(parent, "materials")
 	return root, owner, err
 }
 
 func initializeMaterialFolder(parent *os.Root, course bool) error {
 	if !course {
-		return folderConflict(parent.Mkdir("materials", 0700))
+		return folderConflict(vault.At(parent).Mkdir("materials", 0700))
 	}
-	stage := ".materials-" + studyID()
-	if err := parent.Mkdir(stage, 0700); err != nil {
+	stage := ".materials-" + canvas.StudyID()
+	if err := vault.At(parent).Mkdir(stage, 0700); err != nil {
 		return err
 	}
-	defer parent.RemoveAll(stage)
+	defer vault.At(parent).RemoveAll(stage)
 	for _, name := range []string{"录像", "课件", "作业与考试"} {
-		if err := parent.Mkdir(stage+"/"+name, 0700); err != nil {
+		if err := vault.At(parent).Mkdir(stage+"/"+name, 0700); err != nil {
 			return err
 		}
-		if err := parent.WriteFile(stage+"/"+name+"/"+materialDirectoryMarker, nil, 0600); err != nil {
+		if err := vault.At(parent).WriteFile(stage+"/"+name+"/"+materialDirectoryMarker, nil, 0600); err != nil {
 			return err
 		}
 	}
@@ -165,12 +110,12 @@ func (l *Library) CanvasFolder(ctx context.Context, id, rel string) (CanvasFolde
 
 func (l *Library) listMaterialFolder(ctx context.Context, id, rel string, initialize bool) (CanvasFolderListing, error) {
 	var out CanvasFolderListing
-	if !validMaterialPath(rel, true) {
+	if !canvas.ValidMaterialPath(rel, true) {
 		return out, ErrStudyInvalid
 	}
-	l.studyMu.Lock()
+	l.entities.Lock()
 	root, owner, err := l.openCanvasFolderRoot(ctx, id, initialize)
-	l.studyMu.Unlock()
+	l.entities.Unlock()
 	if !initialize && rel == "" && errors.Is(err, os.ErrNotExist) {
 		return CanvasFolderListing{Items: []CanvasFolderItem{}}, nil
 	}
@@ -178,7 +123,7 @@ func (l *Library) listMaterialFolder(ctx context.Context, id, rel string, initia
 		return out, err
 	}
 	defer root.Close()
-	dir, err := openMaterialDirectory(root, rel)
+	dir, err := canvas.OpenMaterialDirectory(root, rel)
 	if err != nil {
 		return out, err
 	}
@@ -193,13 +138,13 @@ func (l *Library) listMaterialFolder(ctx context.Context, id, rel string, initia
 		return out, err
 	}
 	relative := l.Rel(root.Name())
-	if !validMaterialPath(relative, false) {
+	if !canvas.ValidMaterialPath(relative, false) {
 		return out, ErrStudyInvalid
 	}
 	out = CanvasFolderListing{Owner: owner, LibraryDir: relative, Path: rel, Items: []CanvasFolderItem{}}
 	for _, entry := range entries {
 		key := path.Join(rel, entry.Name())
-		if !validMaterialPath(key, false) || entry.Type()&os.ModeSymlink != 0 {
+		if !canvas.ValidMaterialPath(key, false) || entry.Type()&os.ModeSymlink != 0 {
 			continue
 		}
 		info, err := dir.Lstat(entry.Name())
@@ -237,27 +182,27 @@ func folderConflict(err error) error {
 
 func (l *Library) CreateMaterialDirectory(ctx context.Context, id, rel string) (CanvasFolderItem, error) {
 	var item CanvasFolderItem
-	if !validMaterialPath(rel, false) {
+	if !canvas.ValidMaterialPath(rel, false) {
 		return item, ErrStudyInvalid
 	}
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	root, _, err := l.canvasFolderRoot(ctx, id)
 	if err != nil {
 		return item, err
 	}
 	defer root.Close()
-	parent, err := openMaterialDirectory(root, path.Dir(rel))
+	parent, err := canvas.OpenMaterialDirectory(root, path.Dir(rel))
 	if err != nil {
 		return item, err
 	}
 	defer parent.Close()
-	stage := ".folder-" + studyID()
-	if err := parent.Mkdir(stage, 0700); err != nil {
+	stage := ".folder-" + canvas.StudyID()
+	if err := vault.At(parent).Mkdir(stage, 0700); err != nil {
 		return item, err
 	}
-	defer parent.RemoveAll(stage)
-	if err := parent.WriteFile(stage+"/"+materialDirectoryMarker, nil, 0600); err != nil {
+	defer vault.At(parent).RemoveAll(stage)
+	if err := vault.At(parent).WriteFile(stage+"/"+materialDirectoryMarker, nil, 0600); err != nil {
 		return item, err
 	}
 	err = moveMaterialEntry(parent, stage, parent, path.Base(rel))
@@ -265,11 +210,11 @@ func (l *Library) CreateMaterialDirectory(ctx context.Context, id, rel string) (
 }
 
 func (l *Library) OpenFolderMaterial(ctx context.Context, id, rel string) (*os.File, error) {
-	if !validMaterialPath(rel, false) {
+	if !canvas.ValidMaterialPath(rel, false) {
 		return nil, ErrStudyInvalid
 	}
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	root, _, err := l.openCanvasFolderRoot(ctx, id, false)
 	if err != nil {
 		return nil, err
@@ -296,7 +241,7 @@ func (l *Library) OpenSpaceFile(rel string) (*os.File, bool, error) {
 	}
 	const at = 2
 	leaf := strings.Join(parts[at+1:], "/")
-	if !validMaterialPath(leaf, false) {
+	if !canvas.ValidMaterialPath(leaf, false) {
 		return nil, true, ErrStudyInvalid
 	}
 	r, err := os.OpenRoot(l.Root)
@@ -304,7 +249,7 @@ func (l *Library) OpenSpaceFile(rel string) (*os.File, bool, error) {
 		return nil, true, err
 	}
 	defer r.Close()
-	dir, err := openMaterialDirectory(r, strings.Join(parts[:at+1], "/"))
+	dir, err := canvas.OpenMaterialDirectory(r, strings.Join(parts[:at+1], "/"))
 	if err != nil {
 		return nil, true, err
 	}
@@ -316,12 +261,12 @@ func (l *Library) OpenSpaceFile(rel string) (*os.File, bool, error) {
 // Callers establish which relative paths they may read. Pin every parent
 // directory and verify that the opened file is the regular file inspected.
 func openRegularPath(root *os.Root, rel string) (*os.File, error) {
-	dir, err := openMaterialDirectory(root, path.Dir(rel))
+	dir, err := canvas.OpenMaterialDirectory(root, path.Dir(rel))
 	if err != nil {
 		return nil, err
 	}
 	defer dir.Close()
-	return openRootedRegularFile(dir, path.Base(rel))
+	return canvas.OpenRootedRegularFile(dir, path.Base(rel))
 }
 
 // Upload can run alongside handwriting saves. Publish only if the destination
@@ -334,7 +279,7 @@ func (l *Library) UploadDeskTranscript(ctx context.Context, id, rel string, src 
 }
 func (l *Library) uploadFolderMaterial(ctx context.Context, id, rel string, src io.Reader, versioned bool) (CanvasFolderItem, error) {
 	var item CanvasFolderItem
-	if !validMaterialPath(rel, false) {
+	if !canvas.ValidMaterialPath(rel, false) {
 		return item, ErrStudyInvalid
 	}
 	openParent := func() (*os.Root, error) {
@@ -343,11 +288,11 @@ func (l *Library) uploadFolderMaterial(ctx context.Context, id, rel string, src 
 			return nil, err
 		}
 		defer root.Close()
-		return openMaterialDirectory(root, path.Dir(rel))
+		return canvas.OpenMaterialDirectory(root, path.Dir(rel))
 	}
-	l.studyMu.Lock()
+	l.entities.Lock()
 	dir, err := openParent()
-	l.studyMu.Unlock()
+	l.entities.Unlock()
 	if err != nil {
 		return item, err
 	}
@@ -358,12 +303,12 @@ func (l *Library) uploadFolderMaterial(ctx context.Context, id, rel string, src 
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return item, err
 	}
-	stage := ".upload-" + studyID()
-	f, err := dir.OpenFile(stage, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	stage := ".upload-" + canvas.StudyID()
+	f, err := vault.At(dir).OpenFile(stage, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return item, err
 	}
-	defer dir.Remove(stage)
+	defer vault.At(dir).Remove(stage)
 	n, err := io.Copy(f, io.LimitReader(src, LocalVideoLimit+1))
 	if err == nil && n > LocalVideoLimit {
 		err = ErrStudyLimit
@@ -375,8 +320,8 @@ func (l *Library) uploadFolderMaterial(ctx context.Context, id, rel string, src 
 	if err != nil {
 		return item, err
 	}
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	if err = ctx.Err(); err != nil {
 		return item, err
 	}
@@ -405,22 +350,22 @@ func (l *Library) uploadFolderMaterial(ctx context.Context, id, rel string, src 
 
 func (l *Library) MoveFolderMaterial(ctx context.Context, id, from, to string) (CanvasFolderItem, error) {
 	var item CanvasFolderItem
-	if !validMaterialPath(from, false) || !validMaterialPath(to, false) || strings.HasPrefix(to, from+"/") {
+	if !canvas.ValidMaterialPath(from, false) || !canvas.ValidMaterialPath(to, false) || strings.HasPrefix(to, from+"/") {
 		return item, ErrStudyInvalid
 	}
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	root, _, err := l.canvasFolderRoot(ctx, id)
 	if err != nil {
 		return item, err
 	}
 	defer root.Close()
-	src, err := openMaterialDirectory(root, path.Dir(from))
+	src, err := canvas.OpenMaterialDirectory(root, path.Dir(from))
 	if err != nil {
 		return item, err
 	}
 	defer src.Close()
-	dst, err := openMaterialDirectory(root, path.Dir(to))
+	dst, err := canvas.OpenMaterialDirectory(root, path.Dir(to))
 	if err != nil {
 		return item, err
 	}
@@ -445,14 +390,12 @@ func (l *Library) MoveFolderMaterial(ctx context.Context, id, from, to string) (
 
 // Caller holds spaceMu and has validated the active course and relative path.
 func (l *Library) movePersonalMaterial(ctx context.Context, course, rel string) error {
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
 	root, _, err := l.openCanvasFolderRoot(ctx, l.PersonalSpace(), false)
 	if err != nil {
 		return err
 	}
 	defer root.Close()
-	src, err := openMaterialDirectory(root, path.Dir(rel))
+	src, err := canvas.OpenMaterialDirectory(root, path.Dir(rel))
 	if err != nil {
 		return err
 	}

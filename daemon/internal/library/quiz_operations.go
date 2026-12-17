@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"os"
 	"slices"
 	"time"
@@ -97,10 +98,10 @@ func (l *Library) UndoDeskQuiz(ctx context.Context, operation, id string) (bool,
 	if e != nil || op.id != id {
 		return false, ErrStudyInvalid
 	}
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if e = l.recoverMirrors(ctx); e != nil {
 		return false, e
 	}
@@ -143,7 +144,7 @@ func (l *Library) UndoDeskQuiz(ctx context.Context, operation, id string) (bool,
 		if !exists {
 			continue
 		}
-		d, e := readStudy(root, ref.dir)
+		d, e := board.ReadStudy(root, ref.dir)
 		if e != nil {
 			return false, e
 		}

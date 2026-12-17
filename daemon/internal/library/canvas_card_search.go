@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
@@ -36,7 +37,7 @@ func canvasCardsKey(root *os.Root, ref canvasRef) string {
 }
 
 func readCanvasCards(root *os.Root, ref canvasRef) ([]cardText, error) {
-	d, err := readStudy(root, ref.dir)
+	d, err := canvas.ReadStudy(root, ref.dir)
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +48,7 @@ func readCanvasCards(root *os.Root, ref canvasRef) ([]cardText, error) {
 		}
 	}
 	for _, o := range d.Objects {
-		add(o.ID, o.Title, studyText(o))
+		add(o.ID, o.Title, canvas.StudyText(o))
 	}
 	for _, o := range d.PluginObjects {
 		add(o.ID, o.Content.Title, o.Content.Text)
@@ -62,8 +63,8 @@ func (l *Library) searchCanvasCards(ctx context.Context, q, canvas, pack string,
 	if err != nil {
 		return nil, err
 	}
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return nil, err

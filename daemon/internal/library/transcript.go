@@ -8,12 +8,12 @@ import (
 	"fmt"
 	"os"
 	"path"
-
 	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -28,8 +28,8 @@ type transcriptMetadata struct {
 
 // SaveTranscript writes transcript.srt and transcript.md and indexes segments.
 func (l *Library) SaveTranscript(ctx context.Context, lectureID string, segs []store.Segment, engine string) error {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	c, lec, dir, err := l.ensureLectureLocked(ctx, lectureID)
 	if err != nil {
 		return err
@@ -87,8 +87,8 @@ func renderTranscript(c store.Course, lec store.Lecture, segs []store.Segment, e
 }
 
 func (l *Library) removeTranscript(ctx context.Context, lectureID string) (int64, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	lec, err := l.Store.Lecture(ctx, lectureID)
 	if err != nil {
 		return 0, err
@@ -101,7 +101,7 @@ type transcriptFile struct {
 	data []byte // nil deletes a file
 }
 
-// applyTranscript publishes the files and the index under mirrorMu.
+// applyTranscript publishes the files and the index under commits.
 func (l *Library) applyTranscript(ctx context.Context, lecture store.Lecture, segs []store.Segment, asset *store.Asset, files []transcriptFile) (int64, error) {
 	if err := l.recoverMirrors(ctx); err != nil {
 		return 0, err
@@ -121,7 +121,7 @@ func (l *Library) applyTranscript(ctx context.Context, lecture store.Lecture, se
 	if !hasCleanCoursePath(course, lecture.Dir) {
 		return 0, ErrStudyInvalid
 	}
-	if err := checkedStudyDir(root, lecture.Dir, false); err != nil {
+	if err := canvas.CheckedStudyDir(root, lecture.Dir, false); err != nil {
 		if asset == nil && errors.Is(err, os.ErrNotExist) {
 			return 0, l.Store.ReplaceTranscript(ctx, "", lecture.ID, nil, nil, nil)
 		}
@@ -171,7 +171,7 @@ func (l *Library) applyTranscript(ctx context.Context, lecture store.Lecture, se
 	m := l.beginMirror()
 	err = l.Store.ReplaceTranscript(ctx, m.token(), lecture.ID, segs, asset, func() error {
 		for _, f := range files {
-			if err := checkedStudyDir(root, path.Dir(f.path), false); err != nil &&
+			if err := canvas.CheckedStudyDir(root, path.Dir(f.path), false); err != nil &&
 				!(f.data == nil && errors.Is(err, os.ErrNotExist)) {
 				return err
 			}

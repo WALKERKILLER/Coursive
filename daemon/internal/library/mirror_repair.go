@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io/fs"
 	"os"
 	"path"
@@ -21,7 +22,7 @@ func (e *MirrorRepairPending) Error() string {
 		strings.Join(e.paths, "\n")
 }
 
-// repairMirrorConflicts retries retained rollbacks under mirrorMu. Only the
+// repairMirrorConflicts retries retained rollbacks under commits. Only the
 // explicit repair action calls it. Sync and regular writes leave these alone.
 func (l *Library) repairMirrorConflicts(ctx context.Context) error {
 	dir, err := l.openMirrorJournal(false)
@@ -127,7 +128,7 @@ func (l *Library) retryMirrorConflict(ctx context.Context, dir *os.Root, name st
 			return nil, err
 		}
 	}
-	if err := dir.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := vault.At(dir).Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
 	if err := syncDirectory(dir.Open(".")); err != nil {

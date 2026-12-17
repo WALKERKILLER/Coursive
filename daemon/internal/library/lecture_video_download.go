@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -47,8 +48,8 @@ func (l *Library) DownloadVideo(ctx context.Context, lectureID string, metadata 
 }
 
 func (l *Library) reserveVideoDownload(ctx context.Context, id string) (string, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return "", err
 	}
@@ -64,14 +65,14 @@ func (l *Library) reserveVideoDownload(ctx context.Context, id string) (string, 
 		return "", err
 	}
 	defer root.Close()
-	if err := checkedStudyDir(root, dir, false); err != nil {
+	if err := canvas.CheckedStudyDir(root, dir, false); err != nil {
 		return "", err
 	}
 	rel := dir + "/" + DownloadedVideoFilename
 	for _, p := range []string{rel, rel + ".part", rel + ".part.json"} {
 		if info, err := root.Lstat(p); err == nil {
 			if !info.Mode().IsRegular() {
-				return "", fileChanged(p)
+				return "", canvas.FileChanged(p)
 			}
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return "", err
@@ -81,8 +82,8 @@ func (l *Library) reserveVideoDownload(ctx context.Context, id string) (string, 
 }
 
 func (l *Library) publishVideoDownload(ctx context.Context, id, rel, ready string, metadata LectureVideoMetadata) error {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return err
 	}
@@ -95,14 +96,14 @@ func (l *Library) publishVideoDownload(ctx context.Context, id, rel, ready strin
 		return err
 	}
 	if rel != lec.Dir+"/"+DownloadedVideoFilename || !hasCleanCoursePath(course, rel) || path.Dir(lec.Dir) != course.Dir+"/materials" {
-		return fileChanged(rel)
+		return canvas.FileChanged(rel)
 	}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return err
 	}
 	defer root.Close()
-	f, err := courseFileOpen(root, ready)
+	f, err := canvas.CourseFileOpen(root, ready)
 	if err != nil {
 		return err
 	}
@@ -148,7 +149,7 @@ func (l *Library) publishVideoDownload(ctx context.Context, id, rel, ready strin
 	err = l.Store.CommitVideoDownload(ctx, mirror.token(), after, metadata.DurationS, metadata.Thumb, func() error {
 		current, err := root.Lstat(ready)
 		if err != nil || !os.SameFile(info, current) {
-			return fileChanged(ready)
+			return canvas.FileChanged(ready)
 		}
 		if err := mirror.publishArtifactFile(root, ready, rel, true, nil); err != nil {
 			return err

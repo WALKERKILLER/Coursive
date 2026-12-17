@@ -11,7 +11,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 // Directory opens each existing directory without following links.

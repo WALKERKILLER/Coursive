@@ -6,17 +6,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/mineru"
-	"regexp"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 // Both entry points hand the parser a private copy of an already opened file.
@@ -27,12 +29,12 @@ type MaterialParser interface {
 
 func (l *Library) PrepareFolderPDF(ctx context.Context, id, rel string, parser MaterialParser) (ParseInfo, error) {
 	var out ParseInfo
-	if !validMaterialPath(rel, false) || !strings.EqualFold(path.Ext(rel), ".pdf") {
+	if !canvas.ValidMaterialPath(rel, false) || !strings.EqualFold(path.Ext(rel), ".pdf") {
 		return out, ErrStudyInvalid
 	}
-	l.studyMu.Lock()
+	l.entities.Lock()
 	folder, _, err := l.canvasFolderRoot(ctx, id)
-	l.studyMu.Unlock()
+	l.entities.Unlock()
 	if err != nil {
 		return out, err
 	}
@@ -43,7 +45,7 @@ func (l *Library) PrepareFolderPDF(ctx context.Context, id, rel string, parser M
 	}
 	defer source.Close()
 	directory := l.Rel(folder.Name())
-	if !validMaterialPath(directory, false) || path.Base(directory) != "materials" {
+	if !canvas.ValidMaterialPath(directory, false) || path.Base(directory) != "materials" {
 		return out, ErrStudyInvalid
 	}
 	return l.prepareMaterial(ctx, source, path.Base(rel), path.Dir(directory)+"/.coursive/mineru", parser, nil)
@@ -71,7 +73,7 @@ func (l *Library) prepareMaterial(ctx context.Context, source *os.File, label, c
 	}
 	defer local.Close()
 	// Keep provider inputs and outputs distinct even when a file is named "result".
-	if err := local.Mkdir("input", 0700); err != nil {
+	if err := vault.At(local).Mkdir("input", 0700); err != nil {
 		return out, err
 	}
 	inputDir, err := local.OpenRoot("input")
@@ -108,7 +110,7 @@ func (l *Library) prepareMaterial(ctx context.Context, source *os.File, label, c
 	if !ok {
 		return out, ErrStudyInvalid
 	}
-	cache, err := openMaterialDirectory(root, base)
+	cache, err := canvas.OpenMaterialDirectory(root, base)
 	if err != nil {
 		return out, err
 	}
@@ -136,7 +138,7 @@ func (l *Library) prepareMaterial(ctx context.Context, source *os.File, label, c
 		break
 	}
 	md := cacheRel + "/" + key + "/full.md"
-	if previous, e := openMaterialDirectory(cache, key); e == nil {
+	if previous, e := canvas.OpenMaterialDirectory(cache, key); e == nil {
 		e = readMaterialReceipt(previous, "parse.json", &out)
 		if e == nil {
 			if out.MD != md || out.State != "done" {
@@ -156,7 +158,7 @@ func (l *Library) prepareMaterial(ctx context.Context, source *os.File, label, c
 			return ParseInfo{}, e
 		}
 		// Only this exact, generated content key is rebuildable.
-		if e = cache.RemoveAll(key); e != nil {
+		if e = vault.At(cache).RemoveAll(key); e != nil {
 			return ParseInfo{}, e
 		}
 	} else if !errors.Is(e, os.ErrNotExist) {
@@ -174,11 +176,11 @@ func (l *Library) prepareMaterial(ctx context.Context, source *os.File, label, c
 		return out, err
 	}
 	defer result.Close()
-	stage := ".parse-" + studyID()
-	if err = cache.Mkdir(stage, 0700); err != nil {
+	stage := ".parse-" + canvas.StudyID()
+	if err = vault.At(cache).Mkdir(stage, 0700); err != nil {
 		return out, err
 	}
-	defer cache.RemoveAll(stage)
+	defer vault.At(cache).RemoveAll(stage)
 	staged, err := cache.OpenRoot(stage)
 	if err != nil {
 		return out, err
@@ -193,7 +195,7 @@ func (l *Library) prepareMaterial(ctx context.Context, source *os.File, label, c
 		if e = ctx.Err(); e != nil {
 			return e
 		}
-		if !validMaterialPath(rel, false) || entry.Type()&os.ModeSymlink != 0 {
+		if !canvas.ValidMaterialPath(rel, false) || entry.Type()&os.ModeSymlink != 0 {
 			return ErrStudyInvalid
 		}
 		count++
@@ -201,7 +203,7 @@ func (l *Library) prepareMaterial(ctx context.Context, source *os.File, label, c
 			return ErrStudyLimit
 		}
 		if entry.IsDir() {
-			return staged.Mkdir(rel, 0700)
+			return vault.At(staged).Mkdir(rel, 0700)
 		}
 		if rel == "parse.json" || !entry.Type().IsRegular() {
 			return ErrStudyInvalid
@@ -237,7 +239,7 @@ func (l *Library) prepareMaterial(ctx context.Context, source *os.File, label, c
 	if err = filecommit.PrivateBytes(staged, "parse.json", b); err != nil {
 		return out, err
 	}
-	current, err := openMaterialDirectory(root, cacheRel)
+	current, err := canvas.OpenMaterialDirectory(root, cacheRel)
 	if err != nil {
 		return out, err
 	}
@@ -264,7 +266,7 @@ func (l *Library) OpenDerivedMaterial(rel string) (*os.File, bool, error) {
 	if !derived {
 		return nil, false, nil
 	}
-	if !validMaterialPath(base, false) || !validMaterialPath(inner, false) ||
+	if !canvas.ValidMaterialPath(base, false) || !canvas.ValidMaterialPath(inner, false) ||
 		!strings.HasPrefix(base, "spaces/") {
 		return nil, true, ErrStudyInvalid
 	}

@@ -10,7 +10,8 @@ import (
 	"path"
 	"strings"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -19,8 +20,8 @@ func (l *Library) CreateDeskLecture(ctx context.Context, operation, course, titl
 	if strings.TrimSpace(title) == "" || len([]rune(title)) > 200 || order != nil && (*order < 0 || *order > 100000) {
 		return lec, ErrStudyInvalid
 	}
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	c, e := l.Store.Course(ctx, course)
 	if e != nil {
 		return lec, e
@@ -36,7 +37,7 @@ func (l *Library) CreateDeskLecture(ctx context.Context, operation, course, titl
 			return lec, e
 		}
 	}
-	if e = checkedLibraryDir(root, c.Dir, false); e != nil {
+	if e = canvas.CheckedLibraryDir(root, c.Dir, false); e != nil {
 		return lec, e
 	}
 	id := "local-" + materialHash([]byte(operation))[:24]
@@ -64,8 +65,8 @@ type LectureAttachment struct {
 // Binding files travel with the lecture. Their paths resolve inside its
 // course materials directory, so they also work after a move or reindex.
 func (l *Library) BindDeskLectureMaterials(ctx context.Context, r DeskFolderReceipt, kinds []string) ([]LectureAttachment, error) {
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	kind, id, err := l.ResolveCanvas(r.Canvas)
 	ok := err == nil && kind == "lecture"
 	if _, e := deskReceiptName(r.ID); !ok || e != nil {
@@ -95,7 +96,7 @@ func (l *Library) BindDeskLectureMaterials(ctx context.Context, r DeskFolderRece
 	}
 	defer root.Close()
 	dir := lec.Dir + "/lesson-materials"
-	if e = checkedLibraryDir(root, dir, true); e != nil {
+	if e = canvas.CheckedLibraryDir(root, dir, true); e != nil {
 		return nil, e
 	}
 	b, e := json.Marshal(items)
@@ -103,7 +104,7 @@ func (l *Library) BindDeskLectureMaterials(ctx context.Context, r DeskFolderRece
 		return nil, e
 	}
 	file := dir + "/" + r.ID + ".json"
-	if old, e := readCanvasJSON(root, file, 1<<20); e == nil {
+	if old, e := canvas.ReadCanvasJSON(root, file, 1<<20); e == nil {
 		if !bytes.Equal(old, b) {
 			return nil, ErrStudyConflict
 		}
@@ -120,15 +121,15 @@ func (l *Library) LectureAttachments(ctx context.Context, lec store.Lecture) ([]
 	if lec.Dir == "" {
 		return items, nil
 	}
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	root, e := os.OpenRoot(l.Root)
 	if e != nil {
 		return nil, e
 	}
 	defer root.Close()
 	dir := lec.Dir + "/lesson-materials"
-	sub, e := openMaterialDirectory(root, dir)
+	sub, e := canvas.OpenMaterialDirectory(root, dir)
 	if errors.Is(e, os.ErrNotExist) {
 		return items, nil
 	}
@@ -145,7 +146,7 @@ func (l *Library) LectureAttachments(ctx context.Context, lec store.Lecture) ([]
 		if _, err := deskReceiptName(strings.TrimSuffix(f.Name(), ".json")); err != nil || !strings.HasSuffix(f.Name(), ".json") {
 			continue
 		}
-		b, e := readCanvasJSON(sub, f.Name(), 1<<20)
+		b, e := canvas.ReadCanvasJSON(sub, f.Name(), 1<<20)
 		if e != nil {
 			return nil, e
 		}
@@ -154,7 +155,7 @@ func (l *Library) LectureAttachments(ctx context.Context, lec store.Lecture) ([]
 			return nil, ErrStudyInvalid
 		}
 		for _, item := range entries {
-			if !validMaterialPath(item.Path, false) {
+			if !canvas.ValidMaterialPath(item.Path, false) {
 				return nil, ErrStudyInvalid
 			}
 			if !seen[item] {
@@ -183,7 +184,7 @@ func (l *Library) undoLectureLinks(ctx context.Context, r DeskFolderReceipt) err
 	}
 	defer root.Close()
 	file := lec.Dir + "/lesson-materials/" + r.ID + ".json"
-	b, e := readCanvasJSON(root, file, 1<<20)
+	b, e := canvas.ReadCanvasJSON(root, file, 1<<20)
 	if errors.Is(e, os.ErrNotExist) {
 		return nil
 	}
@@ -208,7 +209,7 @@ func (l *Library) undoLectureLinks(ctx context.Context, r DeskFolderReceipt) err
 		return filecommit.PrivateBytes(root, file, next)
 	}
 	dir := ".desk-actions/archived-links"
-	if e = checkedLibraryDir(root, dir, true); e != nil {
+	if e = canvas.CheckedLibraryDir(root, dir, true); e != nil {
 		return e
 	}
 	return moveVacantCourseFile(root, file, path.Join(dir, r.ID+".json"))

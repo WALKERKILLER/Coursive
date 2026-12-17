@@ -5,11 +5,13 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io"
 	"os"
 	"path"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -55,7 +57,7 @@ func (l *Library) GenerateCourseware(ctx context.Context, a store.Asset, limit i
 		return false, err
 	}
 	defer root.Close()
-	original, err := courseFileOpen(root, a.Path)
+	original, err := canvas.CourseFileOpen(root, a.Path)
 	if err != nil {
 		return false, err
 	}
@@ -67,13 +69,13 @@ func (l *Library) GenerateCourseware(ctx context.Context, a store.Asset, limit i
 	if limit <= 0 || fi.Size() > limit {
 		return false, ErrStudyLimit
 	}
-	l.mirrorMu.Lock()
+	l.commits.Lock()
 	if err := l.recoverMirrors(ctx); err != nil {
-		l.mirrorMu.Unlock()
+		l.commits.Unlock()
 		return false, err
 	}
 	mirror, lease, err := l.beginCoursewareStage(ctx, root, path.Dir(a.Path), parseCoursewareStage)
-	l.mirrorMu.Unlock()
+	l.commits.Unlock()
 	if err != nil {
 		return false, err
 	}
@@ -82,19 +84,19 @@ func (l *Library) GenerateCourseware(ctx context.Context, a store.Asset, limit i
 	stage := mirror.j.CoursewareStage
 	defer func() {
 		if mirror != nil {
-			l.mirrorMu.Lock()
-			defer l.mirrorMu.Unlock()
+			l.commits.Lock()
+			defer l.commits.Unlock()
 			mirror.finish(ctx, err)
 		}
 	}()
 	publication := parsePublication{mirror: mirror}
 	input := path.Join(stage, path.Base(a.Path))
-	copyFile, err := root.OpenFile(input, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	copyFile, err := vault.At(root).OpenFile(input, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return false, err
 	}
 	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(copyFile, h), io.LimitReader(courseFileReader{ctx: ctx, file: original}, limit+1))
+	n, err := io.Copy(io.MultiWriter(copyFile, h), io.LimitReader(canvas.CourseFileReader{Ctx: ctx, File: original}, limit+1))
 	closeErr := copyFile.Close()
 	original.Close()
 	if err = errors.Join(err, closeErr); err != nil {
@@ -109,7 +111,7 @@ func (l *Library) GenerateCourseware(ctx context.Context, a store.Asset, limit i
 	publication.inputHash = fmt.Sprintf("%x", h.Sum(nil))
 	staged := stage + "/output"
 	pages, mode, parseErr := parse(l.Abs(input), l.Abs(staged))
-	root.Remove(input)
+	vault.At(root).Remove(input)
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
@@ -125,14 +127,14 @@ func (l *Library) GenerateCourseware(ctx context.Context, a store.Asset, limit i
 		return true, parseErr
 	}
 
-	f, err := courseFileOpen(root, staged+"/full.md")
+	f, err := canvas.CourseFileOpen(root, staged+"/full.md")
 	if err != nil {
 		return false, err
 	}
 	f.Close()
 	info := &ParseInfo{State: "done", Pages: pages, Mode: mode, At: at, MD: path.Join(ParsedDir(a.Path), id, "full.md")}
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	err = l.setParse(ctx, a, info, &publication)
 	mirror.finish(ctx, err)
 	mirror = nil

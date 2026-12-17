@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 func TestClipCacheRetainsFrameAndTranscriptAndRebuildsMissingFrame(t *testing.T) {
@@ -37,7 +39,7 @@ func TestClipCacheRetainsFrameAndTranscriptAndRebuildsMissingFrame(t *testing.T)
 	calls := 0
 	prepare := func(frame, speech bool) StudyMediaClip {
 		t.Helper()
-		clip, err := l.PrepareStudyClip(StandaloneContext(ctx, raw), raw, card.ID, 0, 1000, frame, speech, func(ctx context.Context, f *os.File, dir string) (StudyMediaClip, error) {
+		clip, err := l.PrepareStudyClip(canvas.StandaloneContext(ctx, raw), raw, card.ID, 0, 1000, frame, speech, func(ctx context.Context, f *os.File, dir string) (StudyMediaClip, error) {
 			calls++
 			clip := StudyMediaClip{}
 			if frame {

@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io/fs"
 	"os"
 	"slices"
@@ -13,43 +13,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 )
 
 // UntitledCanvas names a canvas started without a title.
 const UntitledCanvas = "未命名画布"
-
-type CanvasSummary struct {
-	ID            string   `json:"id"`
-	SpaceID       string   `json:"spaceId"`
-	LectureID     string   `json:"lectureId,omitempty"`
-	Kind          string   `json:"kind"`
-	Title         string   `json:"title"`
-	PackIDs       []string `json:"pack_ids"`
-	Pinned        bool     `json:"pinned"`
-	CardCount     int      `json:"card_count"`
-	PendingDrafts int      `json:"pending_drafts"`
-	UpdatedAt     int64    `json:"updated_at"`
-	openedMillis  int64
-	LastOpenedAt  int64 `json:"last_opened_at"`
-}
-
-// CanvasPatch changes a canvas's title, course or pin; LastOpenedAt records
-// a visit on this device.
-type CanvasPatch struct {
-	Title        *string   `json:"title"`
-	PackIDs      *[]string `json:"pack_ids"`
-	Pinned       *bool     `json:"pinned"`
-	LastOpenedAt *int64    `json:"last_opened_at"`
-}
-
-type canvasRef struct {
-	id, space, kind, raw, dir, title, course string
-	packs                                    []string
-	pinned                                   bool
-	metaUpdated                              int64
-}
 
 func hasCanvas(root *os.Root, dir string) (bool, error) {
 	for _, name := range []string{canvasfiles.Directory} {
@@ -88,7 +58,7 @@ func pendingDeskDrafts(root *os.Root, dir string, d StudyDocument) (int, error) 
 	}
 	n := 0
 	for _, e := range entries {
-		if task, ok := strings.CutSuffix(e.Name(), ".json"); ok && notebookID.MatchString(task) && deskStatus(d, task).State == "pending" {
+		if task, ok := strings.CutSuffix(e.Name(), ".json"); ok && canvas.NotebookID.MatchString(task) && canvas.DeskStatus(d, task).State == "pending" {
 			n++
 		}
 	}
@@ -96,13 +66,13 @@ func pendingDeskDrafts(root *os.Root, dir string, d StudyDocument) (int, error) 
 }
 
 func (l *Library) canvasSummaryLocked(root *os.Root, ref canvasRef, visits map[string]int64) (CanvasSummary, error) {
-	s := CanvasSummary{ID: ref.id, Kind: ref.kind, Title: ref.title, PackIDs: []string{}, Pinned: ref.pinned, openedMillis: visits[ref.kind+"/"+ref.raw], LastOpenedAt: visits[ref.kind+"/"+ref.raw] / 1000}
+	s := CanvasSummary{ID: ref.id, Kind: ref.kind, Title: ref.title, PackIDs: []string{}, Pinned: ref.pinned, OpenedMillis: visits[ref.kind+"/"+ref.raw], LastOpenedAt: visits[ref.kind+"/"+ref.raw] / 1000}
 	s.SpaceID = ref.space
 	if ref.kind == "lecture" {
 		s.LectureID = ref.raw
 	}
 	s.PackIDs = append(s.PackIDs, ref.packs...)
-	d, err := readStudy(root, ref.dir)
+	d, err := canvas.ReadStudy(root, ref.dir)
 	if err != nil {
 		return s, err
 	}
@@ -147,7 +117,7 @@ func (l *Library) canvasIDs(ctx context.Context, pack string) ([]string, error) 
 }
 
 // canvasRefsLocked resolves ids to canvases that hold a saved canvas, leaving
-// out damaged or partly synced entries. The caller holds studyMu.
+// out damaged or partly synced entries. The caller holds entities.
 func (l *Library) canvasRefsLocked(ctx context.Context, root *os.Root, ids []string) ([]canvasRef, error) {
 	var refs []canvasRef
 	for _, id := range ids {
@@ -184,8 +154,8 @@ func (l *Library) ListCanvases(ctx context.Context, pack, q string, limit int) (
 	if err != nil {
 		return nil, err
 	}
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return nil, err
@@ -215,8 +185,8 @@ func (l *Library) ListCanvases(ctx context.Context, pack, q string, limit int) (
 		if a.Pinned != b.Pinned {
 			return a.Pinned
 		}
-		if a.openedMillis != b.openedMillis {
-			return a.openedMillis > b.openedMillis
+		if a.OpenedMillis != b.OpenedMillis {
+			return a.OpenedMillis > b.OpenedMillis
 		}
 		if a.UpdatedAt != b.UpdatedAt {
 			return a.UpdatedAt > b.UpdatedAt
@@ -235,8 +205,7 @@ func (l *Library) CanvasSummaryOf(ctx context.Context, id string) (CanvasSummary
 	if err != nil {
 		return CanvasSummary{}, err
 	}
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	defer l.entities.Acquire(l.boardKey(id))()
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return CanvasSummary{}, err
@@ -330,8 +299,8 @@ func (l *Library) patchCanvasMeta(ctx context.Context, id string, p CanvasPatch)
 			return ErrStudyInvalid
 		}
 	}
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return err
@@ -375,8 +344,8 @@ func (l *Library) writeCanvasMeta(ctx context.Context, root *os.Root, ref canvas
 // cards, ink and drafts; the lecture and its media stay. With onlyEmpty it
 // removes only an untitled notebook that was never saved.
 func (l *Library) DeleteCanvas(ctx context.Context, id string, onlyEmpty bool) error {
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return err
@@ -395,7 +364,7 @@ func (l *Library) DeleteCanvas(ctx context.Context, id string, onlyEmpty bool) e
 		if ref.kind != "notebook" || ref.title != UntitledCanvas {
 			return ErrStudyConflict
 		}
-		d, err := readStudy(root, ref.dir)
+		d, err := canvas.ReadStudy(root, ref.dir)
 		if err != nil {
 			return err
 		}
@@ -411,36 +380,36 @@ func (l *Library) DeleteCanvas(ctx context.Context, id string, onlyEmpty bool) e
 		}
 	}
 	if onlyEmpty {
-		// Finder and other native editors can add an original without taking studyMu.
+		// Finder and other native editors can add an original without taking entities.
 		// Detach the notebook from its public path before testing the directory.
 		// Never recursively remove materials, even if a writer still has it open.
-		if err := root.Remove(ref.dir + "/materials"); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := vault.At(root).Remove(ref.dir + "/materials"); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return ErrStudyConflict
 		}
-		stage := ref.dir + ".cleanup-" + studyID()
-		if err = root.Rename(ref.dir, stage); err != nil {
+		stage := ref.dir + ".cleanup-" + canvas.StudyID()
+		if err = vault.At(root).Rename(ref.dir, stage); err != nil {
 			return err
 		}
-		if err := root.Remove(stage + "/materials"); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return errors.Join(ErrStudyConflict, root.Rename(stage, ref.dir))
+		if err := vault.At(root).Remove(stage + "/materials"); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return errors.Join(ErrStudyConflict, vault.At(root).Rename(stage, ref.dir))
 		}
 		entries, err := fs.ReadDir(root.FS(), stage)
 		if err != nil {
-			return errors.Join(err, root.Rename(stage, ref.dir))
+			return errors.Join(err, vault.At(root).Rename(stage, ref.dir))
 		}
 		for _, entry := range entries {
 			if entry.Name() != canvasfiles.Directory && entry.Name() != "canvas.json" {
-				return errors.Join(ErrStudyConflict, root.Rename(stage, ref.dir))
+				return errors.Join(ErrStudyConflict, vault.At(root).Rename(stage, ref.dir))
 			}
 		}
-		if err := root.RemoveAll(stage); err != nil {
+		if err := vault.At(root).RemoveAll(stage); err != nil {
 			return err
 		}
 	} else if ref.kind == "notebook" {
 		err = l.Native.RemoveBoard(root, ref.id)
 	} else {
 		for _, name := range []string{canvasfiles.Directory, "study-drafts"} {
-			if err = root.RemoveAll(ref.dir + "/" + name); err != nil {
+			if err = vault.At(root).RemoveAll(ref.dir + "/" + name); err != nil {
 				break
 			}
 		}
@@ -453,4 +422,11 @@ func (l *Library) DeleteCanvas(ctx context.Context, id string, onlyEmpty bool) e
 	}
 	_, err = l.Store.DB.ExecContext(ctx, "DELETE FROM canvas_visits WHERE canvas_id=?", ref.id)
 	return err
+}
+
+type canvasRef struct {
+	id, space, kind, raw, dir, title, course string
+	packs                                    []string
+	pinned                                   bool
+	metaUpdated                              int64
 }

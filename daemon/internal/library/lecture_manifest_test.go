@@ -217,7 +217,7 @@ func TestLectureManifestRefreshPreservesUnownedFields(t *testing.T) {
 func TestLectureManifestRefreshWaitsForMirroredWrites(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := t.Context()
-	l.mirrorMu.Lock()
+	l.commits.Lock()
 	started, done := make(chan struct{}), make(chan error, 1)
 	go func() {
 		close(started)
@@ -226,10 +226,10 @@ func TestLectureManifestRefreshWaitsForMirroredWrites(t *testing.T) {
 	<-started
 	select {
 	case err := <-done:
-		l.mirrorMu.Unlock()
+		l.commits.Unlock()
 		t.Fatalf("manifest refresh ran during a mirrored write: %v", err)
 	case <-time.After(50 * time.Millisecond):
-		l.mirrorMu.Unlock()
+		l.commits.Unlock()
 	}
 	if err := <-done; err != nil {
 		t.Fatal(err)

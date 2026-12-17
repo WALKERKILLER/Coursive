@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -132,8 +133,8 @@ func (l *Library) SaveTimelineIfCurrent(ctx context.Context, lectureID string, c
 }
 
 func (l *Library) saveTimeline(ctx context.Context, lectureID string, chs, expected []store.Chapter) ([]store.Chapter, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return nil, err
 	}
@@ -156,8 +157,8 @@ func (l *Library) saveTimeline(ctx context.Context, lectureID string, chs, expec
 }
 
 func (l *Library) DeleteTimeline(ctx context.Context, lectureID string) error {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return err
 	}
@@ -169,7 +170,7 @@ func (l *Library) DeleteTimeline(ctx context.Context, lectureID string) error {
 }
 
 // writeTimeline publishes the file and its manifest while SQLite is open.
-// The caller has recovered outstanding journals under mirrorMu.
+// The caller has recovered outstanding journals under commits.
 func (l *Library) writeTimeline(ctx context.Context, lec store.Lecture, chapters, expected []store.Chapter) error {
 	if lec.Dir == "" {
 		return l.Store.ReplaceTimelineMirrored(ctx, "", lec.ID, chapters, expected, nil)
@@ -179,7 +180,7 @@ func (l *Library) writeTimeline(ctx context.Context, lec store.Lecture, chapters
 		return err
 	}
 	defer root.Close()
-	if err := checkedStudyDir(root, lec.Dir, false); err != nil {
+	if err := canvas.CheckedStudyDir(root, lec.Dir, false); err != nil {
 		if chapters == nil && errors.Is(err, os.ErrNotExist) {
 			return l.Store.ReplaceTimeline(ctx, lec.ID, nil)
 		}

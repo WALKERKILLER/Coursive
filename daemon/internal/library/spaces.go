@@ -2,11 +2,12 @@ package library
 
 import (
 	"context"
-	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"maps"
-
 	"os"
 	"slices"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 )
 
 func (l *Library) PersonalSpace() string { return l.Native.Snapshot().Personal().ID }
@@ -145,8 +146,8 @@ func (l *Library) Spaces(ctx context.Context, sessions map[string]SessionOwner, 
 	return out, nil
 }
 func (l *Library) changeSpace(ctx context.Context, id string, a SpaceAction) error {
-	l.spaceMu.Lock()
-	defer l.spaceMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return err
@@ -160,7 +161,7 @@ func (l *Library) changeSpace(ctx context.Context, id string, a SpaceAction) err
 	home := g.Personal().ID
 	switch a.Action {
 	case "moveMaterial":
-		if id == home || s.State != "active" || !validMaterialPath(a.Path, false) {
+		if id == home || s.State != "active" || !canvas.ValidMaterialPath(a.Path, false) {
 			return ErrStudyInvalid
 		}
 		return l.movePersonalMaterial(ctx, id, a.Path)
@@ -168,8 +169,6 @@ func (l *Library) changeSpace(ctx context.Context, id string, a SpaceAction) err
 		if s.State != "active" {
 			return ErrStudyInvalid
 		}
-		l.studyMu.Lock()
-		defer l.studyMu.Unlock()
 		ref, err := l.canvasRefLocked(ctx, root, a.Canvas)
 		if err != nil || ref.kind != "notebook" {
 			return ErrStudyInvalid
@@ -224,13 +223,13 @@ func (l *Library) linkedCanvases(ctx context.Context, target *Space, canvases []
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		l.studyMu.Lock()
+		l.entities.Lock()
 		ref, err := l.canvasRefLocked(ctx, root, c.ID)
 		var doc StudyDocument
 		if err == nil {
-			doc, err = readStudy(root, ref.dir)
+			doc, err = canvas.ReadStudy(root, ref.dir)
 		}
-		l.studyMu.Unlock()
+		l.entities.Unlock()
 		if err != nil {
 			return err
 		}

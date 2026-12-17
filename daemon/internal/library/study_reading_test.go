@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 func TestReadingPositionMovesBetweenDevicesAndPreservesSource(t *testing.T) {
@@ -90,7 +92,7 @@ func TestReadingPositionMovesBetweenDevicesAndPreservesSource(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	v, e := a.StudyReadingPosition(StandaloneContext(ctx, n.ID), n.ID, material, "", nil)
+	v, e := a.StudyReadingPosition(canvas.StandaloneContext(ctx, n.ID), n.ID, material, "", nil)
 	if e != nil || v != nil {
 		t.Fatal("leaked another board's reading position", v, e)
 	}

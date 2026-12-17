@@ -11,43 +11,9 @@ import (
 	"path"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
-
-// DisplayedPage is a match against the text visible in a classroom snapshot.
-// It carries no recording position. A teacher can discuss another page.
-type DisplayedPage struct {
-	File     string `json:"file"`
-	Name     string `json:"name"`
-	Page     int    `json:"page"`
-	Text     string `json:"text"`
-	Revision string `json:"revision"`
-}
-
-func visiblePageScores(ocr string, index pageIndex) map[int][]string {
-	visible := squash(ocr)
-	byPage := make(map[int][]string)
-	for _, block := range index {
-		if block.Page < 0 || block.Type != "text" {
-			continue
-		}
-		text := strings.TrimSpace(block.Text)
-		match := squash(text)
-		if utf8.RuneCountInString(match) < 6 || !strings.Contains(visible, match) {
-			continue
-		}
-		unique := true
-		for _, prev := range byPage[block.Page+1] {
-			if strings.Contains(squash(prev), match) || strings.Contains(match, squash(prev)) {
-				unique = false
-				break
-			}
-		}
-		if unique {
-			byPage[block.Page+1] = append(byPage[block.Page+1], text)
-		}
-	}
-	return byPage
-}
 
 func (l *Library) DisplayedPDFPage(ctx context.Context, lecture, ocr string) (*DisplayedPage, error) {
 	assets, err := l.Courseware(ctx, lecture)
@@ -72,10 +38,10 @@ func (l *Library) DisplayedPDFPage(ctx context.Context, lecture, ocr string) (*D
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		for page, lines := range visiblePageScores(ocr, index) {
+		for page, lines := range canvas.VisiblePageScores(ocr, index) {
 			// A shared heading or footer alone cannot identify a page.
 			text := strings.Join(lines, "\n")
-			if len(lines) < 2 || utf8.RuneCountInString(squash(text)) < 30 || page > meta.Parse.Pages && meta.Parse.Pages > 0 {
+			if len(lines) < 2 || utf8.RuneCountInString(canvas.Squash(text)) < 30 || page > meta.Parse.Pages && meta.Parse.Pages > 0 {
 				continue
 			}
 			revision, err := meta.checkParseInput(ctx, root, asset.Path)
@@ -109,7 +75,7 @@ func (l *Library) PreviewClassroomPage(ctx context.Context, lecture, file, revis
 		return out, err
 	}
 	defer root.Close()
-	f, err := courseFileOpen(root, asset.Path)
+	f, err := canvas.CourseFileOpen(root, asset.Path)
 	if err != nil {
 		return out, err
 	}
@@ -123,7 +89,7 @@ func (l *Library) PreviewClassroomPage(ctx context.Context, lecture, file, revis
 	}
 	sum := sha256.Sum256(data)
 	if hex.EncodeToString(sum[:]) != revision {
-		return out, fileChanged(file)
+		return out, canvas.FileChanged(file)
 	}
 	return l.PreviewPDF(ctx, bytes.NewReader(data), page)
 }

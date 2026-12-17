@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -23,8 +24,8 @@ var activityYearFile = regexp.MustCompile(`^\d{4}\.json$`)
 // if the index then does not commit the previous file returns (see
 // mirror.go).
 func (l *Library) AddActivity(ctx context.Context, reportID, day, kind, courseID, lectureID string, seconds, count int64) error {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return err
 	}
@@ -49,7 +50,7 @@ func (l *Library) reindexActivity(ctx context.Context) int {
 	defer root.Close()
 	activityDir := l.activityDir()
 	files := []string{activityDir + ".json"}
-	if err := checkedLibraryDir(root, activityDir, false); err == nil {
+	if err := canvas.CheckedLibraryDir(root, activityDir, false); err == nil {
 		if ents, err := fs.ReadDir(root.FS(), activityDir); err == nil {
 			for _, e := range ents {
 				if e.Type().IsRegular() && activityYearFile.MatchString(e.Name()) {

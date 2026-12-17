@@ -7,6 +7,8 @@ import (
 	"math"
 	"os"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 func linkedNoteLayer(d StudyDocument) (string, error) {
@@ -33,14 +35,14 @@ func (l *Library) LinkCourseNote(ctx context.Context, courseID, lectureID, noteI
 	}
 	sum := sha256.Sum256([]byte(n.ID))
 	cardID := fmt.Sprintf("note-%x", sum[:16])
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	root, dir, err := l.studyRoot(ctx, lectureID)
 	if err != nil {
 		return "", err
 	}
 	defer root.Close()
-	d, err := readStudy(root, dir)
+	d, err := canvas.ReadStudy(root, dir)
 	if err != nil {
 		return "", err
 	}
@@ -74,8 +76,8 @@ func (l *Library) EnsureCourseFolder(ctx context.Context, courseID, name string)
 		strings.ContainsAny(name, "/\\:\x00") {
 		return "", ErrStudyInvalid
 	}
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	c, err := l.Store.Course(ctx, courseID)
 	if err != nil {
 		return "", err
@@ -89,7 +91,7 @@ func (l *Library) EnsureCourseFolder(ctx context.Context, courseID, name string)
 		return "", err
 	}
 	defer root.Close()
-	if err := checkedStudyDir(root, destination, true); err != nil {
+	if err := canvas.CheckedStudyDir(root, destination, true); err != nil {
 		return "", err
 	}
 	return destination, nil

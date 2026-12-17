@@ -10,13 +10,14 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/office"
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 func (l *Library) PlaceFolderMaterial(ctx context.Context, id, rel string) (StudyImport, error) {
-	if !validMaterialPath(rel, false) {
+	if !canvas.ValidMaterialPath(rel, false) {
 		return StudyImport{}, ErrStudyInvalid
 	}
 	g := l.Native.Snapshot()
@@ -46,14 +47,14 @@ func (l *Library) materialCard(ctx context.Context, b spaces.Canvas, m spaces.Ma
 		return out, e
 	}
 	defer f.Close()
-	card := StudyObject{ID: studyID(), DocumentID: m.ID, Layer: "main", Title: Sanitize(name, "素材"), Path: m.Path, Source: m.Path, W: 600, H: 400}
+	card := StudyObject{ID: canvas.StudyID(), DocumentID: m.ID, Layer: "main", Title: Sanitize(name, "素材"), Path: m.Path, Source: m.Path, W: 600, H: 400}
 	ext := strings.ToLower(path.Ext(name))
 	switch ext {
 	case ".mp4", ".mov", ".m4v", ".webm", ".mkv", ".m4a", ".wav", ".ogg", ".mp3":
 		card.Type = "video"
 	case ".png", ".jpg", ".jpeg", ".webp", ".gif":
 		card.Type = "image"
-		card.W, card.H = imageReadingSize(l.Abs(s.Dir() + "/" + m.Path))
+		card.W, card.H = canvas.ImageReadingSize(l.Abs(s.Dir() + "/" + m.Path))
 	case ".pdf":
 		temp, err := os.MkdirTemp("", "coursive-preview-")
 		if err != nil {
@@ -110,21 +111,21 @@ func (l *Library) importMaterial(ctx context.Context, root *os.Root, dir, name s
 		return out, e
 	}
 	s := l.Native.Snapshot().Spaces[board.SpaceID]
-	if !validMaterialPath(name, false) || path.Base(name) != name {
+	if !canvas.ValidMaterialPath(name, false) || path.Base(name) != name {
 		return out, ErrStudyInvalid
 	}
-	stage := s.Dir() + "/.incoming/" + studyID()
+	stage := s.Dir() + "/.incoming/" + canvas.StudyID()
 	dest, err := vault.Directory(root, stage, true)
 	if err != nil {
 		return out, err
 	}
-	defer root.RemoveAll(stage)
+	defer vault.At(root).RemoveAll(stage)
 	defer dest.Close()
-	f, err := dest.OpenFile("original", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	f, err := vault.At(dest).OpenFile("original", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return out, err
 	}
-	limit := StudyUploadLimit(name)
+	limit := canvas.StudyUploadLimit(name)
 	n, err := io.Copy(f, io.LimitReader(localUploadReader{ctx, reader}, limit+1))
 	if err == nil {
 		err = f.Sync()

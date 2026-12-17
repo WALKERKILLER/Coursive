@@ -16,7 +16,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 const (

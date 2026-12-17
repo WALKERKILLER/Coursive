@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io"
 	"os"
 	"path"
@@ -89,8 +90,7 @@ func readReview(root *os.Root, rel string) (TranscriptReview, error) {
 }
 
 func (l *Library) TranscriptReview(ctx context.Context, id string) (TranscriptReview, error) {
-	l.reviewMu.Lock()
-	defer l.reviewMu.Unlock()
+	defer l.entities.Acquire("review/" + id)()
 	root, rel, segs, e := l.reviewRoot(ctx, id)
 	if e != nil {
 		return TranscriptReview{}, e
@@ -163,11 +163,11 @@ func writeReview(root *os.Root, rel string, r TranscriptReview) error {
 	}
 	// A unique temporary file makes concurrent readers see either complete version.
 	tmp := fmt.Sprintf("%s.%d.tmp", rel, time.Now().UnixNano())
-	f, e := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	f, e := vault.At(root).OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if e != nil {
 		return e
 	}
-	defer root.Remove(tmp)
+	defer vault.At(root).Remove(tmp)
 	if _, e = f.Write(b); e != nil {
 		f.Close()
 		return e
@@ -175,12 +175,11 @@ func writeReview(root *os.Root, rel string, r TranscriptReview) error {
 	if e = f.Close(); e != nil {
 		return e
 	}
-	return root.Rename(tmp, rel)
+	return vault.At(root).Rename(tmp, rel)
 }
 
 func (l *Library) SaveTranscriptReview(ctx context.Context, id, baseRun string, in TranscriptReview) (TranscriptReview, error) {
-	l.reviewMu.Lock()
-	defer l.reviewMu.Unlock()
+	defer l.entities.Acquire("review/" + id)()
 	root, rel, segs, e := l.reviewRoot(ctx, id)
 	if e != nil {
 		return in, e
@@ -225,8 +224,7 @@ func (l *Library) SaveTranscriptReview(ctx context.Context, id, baseRun string, 
 }
 
 func (l *Library) DismissTranscriptSuggestion(ctx context.Context, id, suggestion string) (TranscriptReview, error) {
-	l.reviewMu.Lock()
-	defer l.reviewMu.Unlock()
+	defer l.entities.Acquire("review/" + id)()
 	root, rel, segs, e := l.reviewRoot(ctx, id)
 	if e != nil {
 		return TranscriptReview{}, e

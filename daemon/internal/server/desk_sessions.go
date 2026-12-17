@@ -17,6 +17,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 )
 
@@ -37,7 +39,7 @@ func deskCtx(ctx context.Context, kind, id string) (context.Context, error) {
 	case "lecture":
 		return ctx, nil
 	case "notebook":
-		return library.StandaloneContext(ctx, id), nil
+		return canvas.StandaloneContext(ctx, id), nil
 	}
 	return ctx, badRequest("无效的画布类型")
 }

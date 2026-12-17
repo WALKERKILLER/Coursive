@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
@@ -52,7 +53,7 @@ func (l *Library) sourceCanvas(ctx context.Context, s spaces.Space, c store.Cour
 			return b, e
 		}
 		defer root.Close()
-		if e = checkedLibraryDir(root, dir, true); e != nil {
+		if e = canvas.CheckedLibraryDir(root, dir, true); e != nil {
 			return b, e
 		}
 		return b, l.Store.SetLectureDir(ctx, x.ID, dir)
@@ -157,7 +158,7 @@ func (l *Library) canvasRefLocked(ctx context.Context, root *os.Root, id string)
 	if src, ok := g.Source(b); ok {
 		ref.kind, ref.raw, ref.course = "lecture", src.LectureID, src.CourseID
 	}
-	if err := checkedStudyDir(root, ref.dir, false); err != nil {
+	if err := canvas.CheckedStudyDir(root, ref.dir, false); err != nil {
 		return canvasRef{}, err
 	}
 	var check spaces.Canvas

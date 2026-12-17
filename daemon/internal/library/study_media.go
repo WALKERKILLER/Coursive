@@ -7,15 +7,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
-
-type StudyMediaClip struct {
-	Text         string `json:"text"`
-	ImagePath    string `json:"image_path,omitempty"`
-	Fingerprint  string `json:"fingerprint"`
-	Availability string `json:"availability"`
-}
 
 // Only a saved, explicit video object (or its lecture's indexed local video) may be processed.
 func (l *Library) studyMediaFile(ctx context.Context, lecture, object string) (*os.File, error) {
@@ -33,7 +27,7 @@ func (l *Library) studyMediaFile(ctx context.Context, lecture, object string) (*
 			}
 			return l.StudySource(ctx, lecture, o.Path)
 		}
-		if o.Type == "lecture" && !IsStandalone(ctx, lecture) {
+		if o.Type == "lecture" && !canvas.IsStandalone(ctx, lecture) {
 			assets, e := l.Store.Assets(ctx, lecture)
 			if e != nil {
 				return nil, e
@@ -60,7 +54,7 @@ func (l *Library) studyClipKey(ctx context.Context, lecture, object string, from
 		f.Close()
 		return nil, "", e
 	}
-	key := studyHash(fmt.Sprintf("%s|%s|%d|%d|%d|%d", lecture, object, st.Size(), st.ModTime().UnixNano(), from, to))
+	key := canvas.StudyHash(fmt.Sprintf("%s|%s|%d|%d|%d|%d", lecture, object, st.Size(), st.ModTime().UnixNano(), from, to))
 	return f, key, nil
 }
 func (l *Library) CachedStudyClip(ctx context.Context, lecture, object string, from, to int64) (StudyMediaClip, bool) {
@@ -70,8 +64,8 @@ func (l *Library) CachedStudyClip(ctx context.Context, lecture, object string, f
 		return out, false
 	}
 	f.Close()
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	return l.readClipCacheLocked(ctx, lecture, key)
 }
 func (l *Library) readClipCacheLocked(ctx context.Context, lecture, key string) (StudyMediaClip, bool) {
@@ -106,9 +100,9 @@ func (l *Library) PrepareStudyClip(ctx context.Context, lecture, object string, 
 		return out, e
 	}
 	defer f.Close()
-	l.studyMu.Lock()
+	l.entities.Lock()
 	cached, ok := l.readClipCacheLocked(ctx, lecture, key)
-	l.studyMu.Unlock()
+	l.entities.Unlock()
 	if ok && (!frame || cached.ImagePath != "") && (!transcript || cached.Text != "") {
 		return cached, nil
 	}
@@ -124,15 +118,15 @@ func (l *Library) PrepareStudyClip(ctx context.Context, lecture, object string, 
 	if len(out.Text) > 80000 {
 		return out, ErrStudyLimit
 	}
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	r, dir, e := l.studyRoot(ctx, lecture)
 	if e != nil {
 		return out, e
 	}
 	defer r.Close()
 	dir += "/.study-cache"
-	if e = checkedStudyDir(r, dir, true); e != nil {
+	if e = canvas.CheckedStudyDir(r, dir, true); e != nil {
 		return out, e
 	}
 	if out.ImagePath != "" {
@@ -157,7 +151,7 @@ func (l *Library) PrepareStudyClip(ctx context.Context, lecture, object string, 
 			out.ImagePath = previous.ImagePath
 		}
 	}
-	out.Fingerprint = studyHash(out.Text + key)
+	out.Fingerprint = canvas.StudyHash(out.Text + key)
 	b, e := json.Marshal(out)
 	if e != nil {
 		return out, e

@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -138,7 +139,7 @@ func (l *Library) ShelfSearch(ctx context.Context, q string, limit int) ([]store
 	defer library.Close()
 	var files []store.UnifiedHit
 	scan := func(root, pack string) error {
-		folder, err := openMaterialDirectory(library, root)
+		folder, err := canvas.OpenMaterialDirectory(library, root)
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
@@ -156,7 +157,7 @@ func (l *Library) ShelfSearch(ctx context.Context, q string, limit int) ([]store
 			if rel == "." {
 				return nil
 			}
-			if !validMaterialPath(rel, false) || d.Type()&os.ModeSymlink != 0 {
+			if !canvas.ValidMaterialPath(rel, false) || d.Type()&os.ModeSymlink != 0 {
 				if d.IsDir() {
 					return fs.SkipDir
 				}
@@ -180,7 +181,7 @@ func (l *Library) ShelfSearch(ctx context.Context, q string, limit int) ([]store
 		}
 		space, _ := g.Course(c.ID)
 		state := space.State
-		if c.Hidden || (state != "" && state != "active" && space.MergedInto == "") || !strings.HasPrefix(c.Dir, "spaces/") || !validMaterialPath(c.Dir, false) {
+		if c.Hidden || (state != "" && state != "active" && space.MergedInto == "") || !strings.HasPrefix(c.Dir, "spaces/") || !canvas.ValidMaterialPath(c.Dir, false) {
 			continue
 		}
 		if err = scan(path.Join(c.Dir, "materials"), c.ID); err != nil {

@@ -2,7 +2,6 @@ package library
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -10,50 +9,24 @@ import (
 	"strings"
 	"time"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
-
-// ReadingPosition describes the first visible paragraph, independent of its layout.
-type ReadingPosition struct {
-	Quote      string  `json:"quote"`
-	Ratio      float64 `json:"ratio"`
-	Fraction   float64 `json:"fraction"`
-	Heading    string  `json:"heading,omitempty"`
-	Section    int     `json:"section"`
-	Occurrence int     `json:"occurrence"`
-	Updated    int64   `json:"updated,omitempty"`
-}
-
-func hexKey(key string, length int) bool {
-	if len(key) != length {
-		return false
-	}
-	_, err := hex.DecodeString(key)
-	return err == nil && key == strings.ToLower(key)
-}
-
-func (p ReadingPosition) valid() bool {
-	return finite(p.Ratio) && p.Ratio >= 0 && p.Ratio <= 1 &&
-		finite(p.Fraction) && p.Fraction >= 0 && p.Fraction <= 1 &&
-		len(p.Quote) <= 512 && len(p.Heading) <= 1024 && p.Section >= 0 && p.Section <= 1000000 &&
-		p.Occurrence >= 0 && p.Occurrence <= 1000000
-}
 
 // Each installation writes only its own file. A simultaneous offline read on
 // another device survives directory replication without a shared-file conflict.
 func (l *Library) StudyReadingPosition(ctx context.Context, board, material, device string, next *ReadingPosition) (*ReadingPosition, error) {
-	if !hexKey(material, 64) || (next != nil && (!hexKey(device, 12) || !next.valid())) {
+	if !canvas.HexKey(material, 64) || (next != nil && (!canvas.HexKey(device, 12) || !next.Valid())) {
 		return nil, ErrStudyInvalid
 	}
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	defer l.entities.Acquire(l.boardKey(board))()
 	root, dir, err := l.studyRoot(ctx, board)
 	if err != nil {
 		return nil, err
 	}
 	defer root.Close()
 	dir += "/study-reading/" + material
-	if err = checkedStudyDir(root, dir, next != nil); err != nil {
+	if err = canvas.CheckedStudyDir(root, dir, next != nil); err != nil {
 		if next == nil && errors.Is(err, os.ErrNotExist) {
 			return nil, nil
 		}
@@ -72,7 +45,7 @@ func (l *Library) StudyReadingPosition(ctx context.Context, board, material, dev
 	var winner string
 	for _, entry := range entries {
 		name := entry.Name()
-		if !entry.Type().IsRegular() || !strings.HasSuffix(name, ".json") || !hexKey(strings.TrimSuffix(name, ".json"), 12) {
+		if !entry.Type().IsRegular() || !strings.HasSuffix(name, ".json") || !canvas.HexKey(strings.TrimSuffix(name, ".json"), 12) {
 			continue
 		}
 		f, err := root.Open(dir + "/" + name)
@@ -82,7 +55,7 @@ func (l *Library) StudyReadingPosition(ctx context.Context, board, material, dev
 		var p ReadingPosition
 		err = json.NewDecoder(io.LimitReader(f, 8192)).Decode(&p)
 		f.Close()
-		if err != nil || !p.valid() || p.Updated <= 0 || p.Updated >= 1<<62 {
+		if err != nil || !p.Valid() || p.Updated <= 0 || p.Updated >= 1<<62 {
 			continue
 		}
 		if latest == nil || p.Updated > latest.Updated || (p.Updated == latest.Updated && name > winner) {

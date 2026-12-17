@@ -42,10 +42,10 @@ func (c *Catalog) MoveCanvas(ctx context.Context, root *os.Root, id, target stri
 		return e
 	}
 	defer parent.Close()
-	if err := parent.Mkdir(path.Base(stage), 0700); err != nil {
+	if err := vault.At(parent).Mkdir(path.Base(stage), 0700); err != nil {
 		return err
 	}
-	defer root.RemoveAll(stage)
+	defer vault.At(root).RemoveAll(stage)
 	in := Installation{Base: g, Board: after, Stage: stage, NewFiles: map[string]Material{}, replaces: from.ID}
 	m := relocation{ctx: ctx, root: root, in: &in, from: from, to: dest, refs: map[string]Material{}, moved: map[string]Material{}}
 	for _, f := range from.Materials {

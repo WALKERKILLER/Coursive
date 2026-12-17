@@ -23,7 +23,7 @@ func (l *Library) renderPage(ctx context.Context, source, output string, page in
 	var result StudyPDFPage
 	if l.PDF == nil {
 		result, err := renderStudyPage(ctx, source, output, page, files...)
-		result.normalizeBoxes()
+		result.NormalizeBoxes()
 		return result, err
 	}
 	if page < 1 || page > 5000 {
@@ -44,6 +44,6 @@ func (l *Library) renderPage(ctx context.Context, source, output string, page in
 		return result, err
 	}
 	err = json.Unmarshal(b, &result)
-	result.normalizeBoxes()
+	result.NormalizeBoxes()
 	return result, err
 }

@@ -8,24 +8,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/walkerkiller/coursive/daemon/internal/spaces"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io"
 	"os"
 	"path"
 	"regexp"
 	"strings"
-)
 
-// AttachmentRef is portable. Only the daemon resolves identifiers to files.
-type AttachmentRef struct {
-	Source     string `json:"source"`
-	Name       string `json:"name"`
-	Size       int64  `json:"size"`
-	Hash       string `json:"sha256,omitempty"`
-	Owner      string `json:"owner,omitempty"`
-	MaterialID string `json:"materialId,omitempty"`
-	LocalOnly  bool   `json:"localOnly,omitempty"`
-}
+	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
+)
 
 var attachmentHash = regexp.MustCompile("^[a-f0-9]{64}$")
 
@@ -39,9 +31,9 @@ func (l *Library) attachmentRoot(ctx context.Context, data, canvas string, creat
 		return nil, err
 	}
 	if canvas != "" {
-		l.studyMu.Lock()
+		l.entities.Lock()
 		ref, e := l.canvasRefLocked(ctx, root, canvas)
-		l.studyMu.Unlock()
+		l.entities.Unlock()
 		if e != nil {
 			root.Close()
 			return nil, e
@@ -53,7 +45,7 @@ func (l *Library) attachmentRoot(ctx context.Context, data, canvas string, creat
 		if create {
 			child, err = childMaterialDirectory(root, seg)
 		} else {
-			child, err = openMaterialDirectory(root, seg)
+			child, err = board.OpenMaterialDirectory(root, seg)
 		}
 		root.Close()
 		if err != nil {
@@ -74,7 +66,7 @@ func digestFile(f *os.File) (string, error) {
 
 func (l *Library) Attach(ctx context.Context, data, canvas, name string, src io.Reader) (AttachmentRef, error) {
 	ref := AttachmentRef{Source: "chat", Owner: canvas, Name: name}
-	if !validMaterialPath(name, false) || path.Base(name) != name {
+	if !board.ValidMaterialPath(name, false) || path.Base(name) != name {
 		return ref, ErrStudyInvalid
 	}
 	if canvas != "" {
@@ -85,12 +77,12 @@ func (l *Library) Attach(ctx context.Context, data, canvas, name string, src io.
 		return ref, e
 	}
 	defer root.Close()
-	stage := ".incoming-" + studyID()
-	f, e := root.OpenFile(stage, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
+	stage := ".incoming-" + board.StudyID()
+	f, e := vault.At(root).OpenFile(stage, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
 	if e != nil {
 		return ref, e
 	}
-	defer root.Remove(stage)
+	defer vault.At(root).Remove(stage)
 	h := sha256.New()
 	n, e := io.Copy(io.MultiWriter(f, h), io.LimitReader(localUploadReader{ctx, src}, StudyAssetLimit+1))
 	if e == nil {
@@ -142,7 +134,7 @@ func (l *Library) ReferenceMaterial(ctx context.Context, owner, rel string) (Att
 	return AttachmentRef{Source: "library", Name: path.Base(rel), Size: st.Size(), Owner: owner, MaterialID: id}, e
 }
 func (l *Library) OpenAttachment(ctx context.Context, data string, r AttachmentRef) (*os.File, error) {
-	if !validMaterialPath(r.Name, false) || path.Base(r.Name) != r.Name {
+	if !board.ValidMaterialPath(r.Name, false) || path.Base(r.Name) != r.Name {
 		return nil, ErrStudyInvalid
 	}
 	if r.Source == "library" && attachmentHash.MatchString(r.MaterialID) {
@@ -336,8 +328,8 @@ func (l *Library) DeleteCanvasAttachment(ctx context.Context, canvas, id string)
 	if !attachmentHash.MatchString(id) || canvas == "" {
 		return ErrStudyInvalid
 	}
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return err
@@ -351,7 +343,7 @@ func (l *Library) DeleteCanvasAttachment(ctx context.Context, canvas, id string)
 		if path.Ext(file) != ".json" {
 			return nil
 		}
-		raw, e := readCanvasJSON(root, file, StudyDocumentLimit)
+		raw, e := board.ReadCanvasJSON(root, file, StudyDocumentLimit)
 		if e != nil {
 			return e
 		}
@@ -366,7 +358,7 @@ func (l *Library) DeleteCanvasAttachment(ctx context.Context, canvas, id string)
 		return err
 	}
 	dir := ref.dir + "/study-assets/chat-attachments/" + id[:2]
-	if err = checkedStudyDir(root, dir, false); err != nil {
+	if err = board.CheckedStudyDir(root, dir, false); err != nil {
 		return err
 	}
 	name := dir + "/" + id
@@ -377,5 +369,5 @@ func (l *Library) DeleteCanvasAttachment(ctx context.Context, canvas, id string)
 	if !st.Mode().IsRegular() {
 		return ErrStudyInvalid
 	}
-	return root.Remove(name)
+	return vault.At(root).Remove(name)
 }

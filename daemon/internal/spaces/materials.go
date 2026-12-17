@@ -107,15 +107,15 @@ func (c *Catalog) publishMaterial(ctx context.Context, root *os.Root, g *Graph, 
 	if _, err := root.Lstat(final); !errors.Is(err, fs.ErrNotExist) {
 		return errors.Join(fs.ErrExist, err)
 	}
-	if err := root.Rename(stage, final); err != nil {
+	if err := vault.At(root).Rename(stage, final); err != nil {
 		return err
 	}
 	if err := vault.Sync(dir); err != nil {
-		return errors.Join(err, root.Rename(final, stage))
+		return errors.Join(err, vault.At(root).Rename(final, stage))
 	}
 	s.Materials = append(s.Materials[:len(s.Materials):len(s.Materials)], m)
 	if err := Write(root, s.Dir()+"/space.json", s); err != nil {
-		return errors.Join(err, root.Rename(final, stage))
+		return errors.Join(err, vault.At(root).Rename(final, stage))
 	}
 	c.putSpace(g, s)
 	return nil

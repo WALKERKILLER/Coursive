@@ -5,11 +5,13 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"os"
 	"path"
 	"regexp"
 	"strings"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 )
 
@@ -42,7 +44,7 @@ func acquireLibraryLease(root *os.Root, leasePath string) (*os.File, error) {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	f, err := root.OpenFile(leasePath, os.O_RDWR|os.O_CREATE, 0o600)
+	f, err := vault.At(root).OpenFile(leasePath, os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +95,7 @@ func coursewareStageFor(j journal) (coursewareStageKind, error) {
 var coursewareStageID = regexp.MustCompile(`^[0-9]{8}-[0-9a-f]{12}$`)
 
 // beginCoursewareStage reserves scratch before any payload is written. The
-// caller holds mirrorMu and keeps the returned lease through settlement.
+// caller holds commits and keeps the returned lease through settlement.
 func (l *Library) beginCoursewareStage(ctx context.Context, root *os.Root, parent string, kind coursewareStageKind) (*mirrorTx, *os.File, error) {
 	mirror := l.beginMirror()
 	mirror.j.CoursewareStage = kind.stagePath(parent, mirror.token())
@@ -115,7 +117,7 @@ func (l *Library) beginCoursewareStage(ctx context.Context, root *os.Root, paren
 		lease.Close()
 		return nil, nil, err
 	}
-	if err := root.Mkdir(mirror.j.CoursewareStage, 0o700); err != nil {
+	if err := vault.At(root).Mkdir(mirror.j.CoursewareStage, 0o700); err != nil {
 		err = errors.Join(err, l.dropJournal(context.WithoutCancel(ctx), mirror.token()))
 		lease.Close()
 		return nil, nil, err
@@ -129,7 +131,7 @@ func (l *Library) discardCoursewareStage(stage string) error {
 		return err
 	}
 	defer root.Close()
-	if err := checkedStudyDir(root, path.Dir(stage), false); err != nil {
+	if err := canvas.CheckedStudyDir(root, path.Dir(stage), false); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
@@ -145,7 +147,7 @@ func (l *Library) discardCoursewareStage(stage string) error {
 	if !info.IsDir() {
 		return ErrStudyInvalid
 	}
-	return root.RemoveAll(stage)
+	return vault.At(root).RemoveAll(stage)
 }
 
 // The initial read can predate a publisher's final journal update.

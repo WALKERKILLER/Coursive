@@ -6,6 +6,8 @@ import (
 	"errors"
 	"os"
 	"path"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 // DownloadCourseware reserves the actual destination while fetch transfers
@@ -24,8 +26,8 @@ func (l *Library) DownloadCourseware(ctx context.Context, lecture, name, display
 		} else if ready != dest {
 			return ErrStudyInvalid
 		}
-		l.mirrorMu.Lock()
-		defer l.mirrorMu.Unlock()
+		l.commits.Lock()
+		defer l.commits.Unlock()
 		if err := l.recoverMirrors(ctx); err != nil {
 			return err
 		}
@@ -36,7 +38,7 @@ func (l *Library) DownloadCourseware(ctx context.Context, lecture, name, display
 		if current.path != planned.path || current.lecture.ID != planned.lecture.ID ||
 			(current.asset == nil) != (planned.asset == nil) ||
 			(current.asset != nil && current.asset.CreatedAt != planned.asset.CreatedAt) {
-			return fileChanged(planned.path)
+			return canvas.FileChanged(planned.path)
 		}
 		root, err := os.OpenRoot(l.Root)
 		if err != nil {
@@ -55,8 +57,8 @@ func (l *Library) DownloadCourseware(ctx context.Context, lecture, name, display
 }
 
 func (l *Library) reserveCoursewareDownload(ctx context.Context, lecture, name string) (coursewareDestination, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return coursewareDestination{}, err
 	}
@@ -72,7 +74,7 @@ func (l *Library) reserveCoursewareDownload(ctx context.Context, lecture, name s
 		return target, err
 	}
 	defer root.Close()
-	if err := checkedStudyDir(root, path.Dir(target.path), true); err != nil {
+	if err := canvas.CheckedStudyDir(root, path.Dir(target.path), true); err != nil {
 		return target, err
 	}
 	return target, l.reserveArtifactDownloadLocked(target.path)

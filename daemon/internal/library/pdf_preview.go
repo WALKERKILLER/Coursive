@@ -6,6 +6,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 // PDFPreviewLimit bounds an exported document sent back for preview.
@@ -43,7 +45,7 @@ func (l *Library) PreviewPDF(ctx context.Context, r io.Reader, page int) (PDFPre
 	}
 	defer os.RemoveAll(temp)
 	source := filepath.Join(temp, "export.pdf")
-	if e = os.WriteFile(source, b, 0o600); e != nil {
+	if e = vault.WriteInput(temp, filepath.Base(source), b); e != nil {
 		return out, e
 	}
 	p, e := l.renderPage(ctx, source, temp, page)

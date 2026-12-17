@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"net/http"
 	"os"
 	"os/exec"
@@ -14,6 +13,9 @@ import (
 	"runtime"
 	"sync"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/library"
 )
 
 type studyMediaTask struct {
@@ -44,7 +46,7 @@ func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error)
 		studyMediaTasks.Lock()
 		defer studyMediaTasks.Unlock()
 		j := studyMediaTasks.jobs[r.PathValue("media")]
-		if j == nil || j.owner != s || j.lecture != r.PathValue("id") || j.notebook != library.IsStandalone(r.Context(), r.PathValue("id")) {
+		if j == nil || j.owner != s || j.lecture != r.PathValue("id") || j.notebook != canvas.IsStandalone(r.Context(), r.PathValue("id")) {
 			return nil, apiError{404, "片段任务不存在，请重试"}
 		}
 		if r.Method == "DELETE" {
@@ -216,9 +218,9 @@ func (s *Server) newMediaJobLocked(r *http.Request, timeout time.Duration, messa
 	if base == nil {
 		base = context.Background()
 	}
-	notebook := library.IsStandalone(r.Context(), r.PathValue("id"))
+	notebook := canvas.IsStandalone(r.Context(), r.PathValue("id"))
 	if notebook {
-		base = library.StandaloneContext(base, r.PathValue("id"))
+		base = canvas.StandaloneContext(base, r.PathValue("id"))
 	}
 	ctx, cancel := context.WithTimeout(base, timeout)
 	job := &studyMediaTask{notebook: notebook, owner: s, lecture: r.PathValue("id"), id: id, state: "running", message: message, result: library.StudyMediaClip{}, cancel: cancel}

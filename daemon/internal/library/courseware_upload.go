@@ -6,11 +6,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -23,8 +25,8 @@ func (l *Library) ImportCourseware(ctx context.Context, lectureID, name string, 
 	if limit <= 0 {
 		return store.Asset{}, ErrStudyLimit
 	}
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return store.Asset{}, err
 	}
@@ -41,14 +43,10 @@ func (l *Library) ImportCourseware(ctx context.Context, lectureID, name string, 
 		return store.Asset{}, err
 	}
 	defer root.Close()
-	if err := checkedStudyDir(root, parent, true); err != nil {
+	if err := canvas.CheckedStudyDir(root, parent, true); err != nil {
 		return store.Asset{}, err
 	}
 	stem := Sanitize(strings.TrimSuffix(filepath.Base(name), filepath.Ext(name)), "课件")
-	rel, err := l.coursewareUploadPath(ctx, root, lectureID, parent, stem, ext)
-	if err != nil {
-		return store.Asset{}, err
-	}
 	mirror, lease, err := l.beginCoursewareStage(ctx, root, parent, uploadCoursewareStage)
 	if err != nil {
 		return store.Asset{}, err
@@ -57,26 +55,42 @@ func (l *Library) ImportCourseware(ctx context.Context, lectureID, name string, 
 	defer func() { mirror.finish(ctx, err) }()
 
 	ready := mirror.j.CoursewareStage + "/output"
-	f, err := root.OpenFile(ready, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	f, err := vault.At(root).OpenFile(ready, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return store.Asset{}, err
 	}
 	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(r, limit+1))
-	if err == nil {
-		switch {
-		case n > limit:
-			err = fmt.Errorf("文件超过 %d MB", limit>>20)
-		case n == 0:
-			err = errors.New("文件是空的")
-		default:
-			err = ctx.Err()
+	var n int64
+	err = l.commits.Outside(func() error {
+		var err error
+		n, err = io.Copy(io.MultiWriter(f, h), io.LimitReader(r, limit+1))
+		if err == nil {
+			switch {
+			case n > limit:
+				err = fmt.Errorf("文件超过 %d MB", limit>>20)
+			case n == 0:
+				err = errors.New("文件是空的")
+			default:
+				err = ctx.Err()
+			}
 		}
+		if err == nil {
+			err = f.Sync()
+		}
+		return errors.Join(err, f.Close())
+	})
+	if err != nil {
+		return store.Asset{}, err
 	}
-	if err == nil {
-		err = f.Sync()
+	current, e := l.Store.Lecture(ctx, lectureID)
+	if e != nil {
+		return store.Asset{}, e
 	}
-	if err = errors.Join(err, f.Close()); err != nil {
+	if current.Dir != dir || current.CourseID != course.ID {
+		return store.Asset{}, ErrStudyConflict
+	}
+	rel, err := l.coursewareUploadPath(ctx, root, lectureID, parent, stem, ext)
+	if err != nil {
 		return store.Asset{}, err
 	}
 	fingerprint := fmt.Sprintf("%x", h.Sum(nil))

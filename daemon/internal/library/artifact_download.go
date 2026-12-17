@@ -3,11 +3,13 @@ package library
 import (
 	"errors"
 	"os"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 func (l *Library) reserveArtifactDownloadLocked(rel string) error {
 	if _, busy := l.artifactDownloads[rel]; busy {
-		return fileChanged(rel)
+		return canvas.FileChanged(rel)
 	}
 	if l.artifactDownloads == nil {
 		l.artifactDownloads = make(map[string]struct{})
@@ -17,8 +19,8 @@ func (l *Library) reserveArtifactDownloadLocked(rel string) error {
 }
 
 func (l *Library) releaseArtifactDownload(rel string) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	delete(l.artifactDownloads, rel)
 }
 
@@ -32,7 +34,7 @@ func (m *mirrorTx) publishArtifactFile(root *os.Root, ready, destination string,
 	switch {
 	case err == nil:
 		if !replaceEmpty || !existing.Mode().IsRegular() || existing.Size() != 0 {
-			return fileChanged(destination)
+			return canvas.FileChanged(destination)
 		}
 		if err := m.replaceRooted(root, destination, []byte{}, nil); err != nil {
 			return err

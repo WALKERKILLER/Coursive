@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/canvasbundle"
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
@@ -30,13 +31,13 @@ func (l *Library) ImportCanvasBundle(ctx context.Context, r io.ReaderAt, size in
 	defer root.Close()
 	g := l.Native.Snapshot()
 	s := g.Personal()
-	id := studyID()
+	id := canvas.StudyID()
 	stage := s.Dir() + "/.incoming/" + id
 	dir, e := vault.Directory(root, stage, true)
 	if e != nil {
 		return empty, e
 	}
-	defer root.RemoveAll(stage)
+	defer vault.At(root).RemoveAll(stage)
 	defer dir.Close()
 	manifest, e := canvasbundle.Extract(dir, r, size)
 	if e != nil {
@@ -82,7 +83,7 @@ func (l *Library) ImportCanvasBundle(ctx context.Context, r io.ReaderAt, size in
 				return empty, e
 			}
 			leaf := path.Base(name)
-			if !validMaterialPath(leaf, false) || len(leaf) > 225 {
+			if !canvas.ValidMaterialPath(leaf, false) || len(leaf) > 225 {
 				return empty, ErrStudyInvalid
 			}
 			m = spaces.Material{ID: mid, SpaceID: s.ID, Path: "materials/" + mid + "/m-" + leaf, Hash: digest, Size: info.Size()}
@@ -117,7 +118,7 @@ func (l *Library) ImportCanvasBundle(ctx context.Context, r io.ReaderAt, size in
 		}
 		return v, nil
 	}
-	raw, e := readCanvasJSON(dir, "document.json", StudyDocumentLimit)
+	raw, e := canvas.ReadCanvasJSON(dir, "document.json", StudyDocumentLimit)
 	if e != nil {
 		return empty, e
 	}
@@ -140,7 +141,7 @@ func (l *Library) ImportCanvasBundle(ctx context.Context, r io.ReaderAt, size in
 			}
 		}
 	}
-	if e = validateStudyMaterials(d, root, b.Dir(s), true, allowed); e != nil {
+	if e = canvas.ValidateStudyMaterials(d, root, b.Dir(s), true, allowed); e != nil {
 		return empty, e
 	}
 	for _, name := range names {
@@ -149,7 +150,7 @@ func (l *Library) ImportCanvasBundle(ctx context.Context, r io.ReaderAt, size in
 		}
 		switch {
 		case strings.HasPrefix(name, "conversations/"):
-			raw, e := readCanvasJSON(dir, name, StudyDocumentLimit)
+			raw, e := canvas.ReadCanvasJSON(dir, name, StudyDocumentLimit)
 			if e != nil {
 				return empty, e
 			}
@@ -158,7 +159,7 @@ func (l *Library) ImportCanvasBundle(ctx context.Context, r io.ReaderAt, size in
 				return empty, e
 			}
 			var tree StudyConversation
-			if json.Unmarshal(data, &tree) != nil || !validStudyID(tree.ID) {
+			if json.Unmarshal(data, &tree) != nil || !canvas.ValidStudyID(tree.ID) {
 				return empty, ErrStudyInvalid
 			}
 			chat := spaces.Conversation{ID: tree.ID, SpaceID: s.ID, CanvasID: id, Kind: "canvas"}
@@ -178,7 +179,7 @@ func (l *Library) ImportCanvasBundle(ctx context.Context, r io.ReaderAt, size in
 				}
 				continue
 			}
-			data, e := readCanvasJSON(dir, name, StudyAttachmentLimit)
+			data, e := canvas.ReadCanvasJSON(dir, name, StudyAttachmentLimit)
 			if e != nil {
 				return empty, e
 			}
@@ -191,14 +192,14 @@ func (l *Library) ImportCanvasBundle(ctx context.Context, r io.ReaderAt, size in
 			}
 		}
 	}
-	if raw, e := readCanvasJSON(dir, "memory.json", canvasMemoryLimit); e == nil {
+	if raw, e := canvas.ReadCanvasJSON(dir, "memory.json", canvas.CanvasMemoryLimit); e == nil {
 		var m CanvasMemory
 		if json.Unmarshal(raw, &m) != nil || m.SchemaVersion != 1 {
 			return empty, ErrStudyInvalid
 		}
-		if projectCanvasMemory(&m, d); len(m.Cards) > 0 {
+		if canvas.ProjectCanvasMemory(&m, d); len(m.Cards) > 0 {
 			m.Revision, m.Clusters = 0, nil
-			if e = spaces.Write(dir, "board/"+canvasMemoryFile, m); e != nil {
+			if e = spaces.Write(dir, "board/"+canvas.CanvasMemoryFile, m); e != nil {
 				return empty, e
 			}
 		}

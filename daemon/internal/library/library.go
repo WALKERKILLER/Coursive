@@ -8,26 +8,28 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
-	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"io/fs"
 	"log"
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"sync"
-	"syscall"
+	"sync/atomic"
 	"time"
-	"unicode/utf8"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
+
+	"github.com/walkerkiller/coursive/daemon/internal/portable"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/media"
+	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 type Templates struct {
@@ -38,41 +40,31 @@ type Templates struct {
 var DefaultTemplates = Templates{Course: "{title}", Lecture: "{date} {title}"}
 
 type Library struct {
-	Native          *spaces.Catalog
-	attachmentPaths sync.Map // (canvas, digest) -> last verified relative material path
-	PublishInk      func(string, []pluginfabric.InkSummary)
-	Media           media.MediaProvider
-	PDF             PDFProvider
-	Root            string
-	Store           *store.Store
-	mu              sync.Mutex
-	tpl             Templates
-
-	// mirrorMu serializes mirrored writes, recovery and Reindex (mirror.go).
-	mirrorMu             sync.Mutex
-	pendingCourseBatches map[string]courseFileReceipt // protected by mirrorMu
-	artifactDownloads    map[string]struct{}          // reserved destinations, protected by mirrorMu
+	Native               *spaces.Catalog
+	attachmentPaths      sync.Map // (canvas, digest) -> last verified relative material path
+	PublishInk           func(string, []pluginfabric.InkSummary)
+	Media                media.MediaProvider
+	PDF                  PDFProvider
+	Root                 string
+	Store                *store.Store
+	tpl                  atomic.Pointer[Templates]
+	entities             vault.Entities
+	commits              vault.Commits
+	pendingCourseBatches map[string]courseFileReceipt // protected by commits
+	artifactDownloads    map[string]struct{}          // reserved destinations, protected by commits
 
 	// exportMu keeps publication and ownership checks in local exports ordered.
 	exportMu sync.Mutex
 
-	reviewMu       sync.Mutex
-	studyMu        sync.Mutex
-	spaceMu        sync.Mutex
-	materialMu     sync.Mutex
 	materialParses sync.Map
-	materialKeysMu sync.Mutex
-	materialKeys   map[string]materialKeyEntry
+	keys           materialKeyCache
 
-	// cardCache holds card text for search, by canvas id. Guarded by studyMu.
+	// cardCache holds card text for search, by canvas id. Guarded by entities.
 	cardCache map[string]canvasCards
 }
 
 func Open(root string, st *store.Store) (*Library, error) {
-	if err := os.MkdirAll(root, 0700); err != nil {
-		return nil, err
-	}
-	dir, err := os.OpenRoot(root)
+	dir, err := vault.CreateRoot(root, 0700)
 	if err != nil {
 		return nil, err
 	}
@@ -81,9 +73,10 @@ func Open(root string, st *store.Store) (*Library, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &Library{Root: root, Store: st, tpl: DefaultTemplates, Native: catalog}
+	l := &Library{Root: root, Store: st, Native: catalog}
+	l.SetTemplates(DefaultTemplates)
 	l.writeReadme()
-	l.mirrorMu.Lock()
+	l.commits.Lock()
 	if err := l.recoverMirrors(context.Background()); err != nil {
 		log.Printf("library: %v", err)
 	} else {
@@ -97,19 +90,44 @@ func Open(root string, st *store.Store) (*Library, error) {
 			dir.Close()
 		}
 	}
-	l.mirrorMu.Unlock()
+	l.commits.Unlock()
 	return l, nil
 }
 
 func (l *Library) SetTemplates(t Templates) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if t.Course != "" {
-		l.tpl.Course = t.Course
+	for {
+		prior := l.tpl.Load()
+		next := DefaultTemplates
+		if prior != nil {
+			next = *prior
+		}
+		if t.Course != "" {
+			next.Course = t.Course
+		}
+		if t.Lecture != "" {
+			next.Lecture = t.Lecture
+		}
+		if l.tpl.CompareAndSwap(prior, &next) {
+			return
+		}
 	}
-	if t.Lecture != "" {
-		l.tpl.Lecture = t.Lecture
+}
+
+func (l *Library) templates() Templates {
+	if t := l.tpl.Load(); t != nil {
+		return *t
 	}
+	return DefaultTemplates
+}
+
+func (l *Library) boardKey(id string) string {
+	if l.Native != nil {
+		g := l.Native.Snapshot()
+		if source, ok := g.Source(g.Canvases[id]); ok {
+			id = source.LectureID
+		}
+	}
+	return "canvas/" + id
 }
 
 func (l *Library) Abs(rel string) string { return filepath.Join(l.Root, filepath.FromSlash(rel)) }
@@ -123,110 +141,8 @@ func (l *Library) Rel(abs string) string {
 	return filepath.ToSlash(r)
 }
 
-// checkedLibraryDir verifies every component before using a library directory.
-func checkedLibraryDir(root *os.Root, rel string, create bool) error {
-	if rel == "" || path.Clean(rel) != rel || strings.HasPrefix(rel, "/") || strings.Contains(rel, "\\") {
-		return ErrStudyInvalid
-	}
-	parts := strings.Split(rel, "/")
-	for i := range parts {
-		if parts[i] == ".." || parts[i] == "." || parts[i] == "" {
-			return ErrStudyInvalid
-		}
-		p := strings.Join(parts[:i+1], "/")
-		st, e := root.Lstat(p)
-		if os.IsNotExist(e) && create {
-			e = root.Mkdir(p, 0700)
-			if e == nil || os.IsExist(e) {
-				st, e = root.Lstat(p)
-			}
-		}
-		if e != nil {
-			return e
-		}
-		if !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
-			return ErrStudyInvalid
-		}
-	}
-	return nil
-}
-
-// openRootedDirectory retains the checked directory and rejects a link
-// even if its target is inside the parent root.
 func openRootedDirectory(root *os.Root, rel string) (*os.Root, error) {
-	before, err := root.Lstat(rel)
-	if err != nil {
-		return nil, err
-	}
-	if !before.IsDir() || before.Mode()&os.ModeSymlink != 0 {
-		return nil, ErrStudyInvalid
-	}
-	dir, err := root.OpenRoot(rel)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, fileChanged(rel)
-	}
-	if err != nil {
-		return nil, err
-	}
-	actual, err := dir.Stat(".")
-	if err != nil || !os.SameFile(before, actual) {
-		dir.Close()
-		return nil, fileChanged(rel)
-	}
-	return dir, nil
-}
-
-// openExportPath creates and pins each directory under the user's chosen
-// export root. The returned handle belongs to the caller.
-func openExportPath(root *os.Root, rel string) (*os.Root, error) {
-	if !fs.ValidPath(rel) || rel == "." || strings.Contains(rel, "\\") {
-		return nil, ErrStudyInvalid
-	}
-	dir, err := root.OpenRoot(".")
-	if err != nil {
-		return nil, err
-	}
-	for _, part := range strings.Split(rel, "/") {
-		if err := dir.Mkdir(part, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
-			dir.Close()
-			return nil, err
-		}
-		next, err := openRootedDirectory(dir, part)
-		dir.Close()
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, fileChanged(rel)
-		}
-		if err != nil {
-			return nil, err
-		}
-		dir = next
-	}
-	return dir, nil
-}
-
-// openRootedRegularFile verifies that the opened handle matches the checked leaf.
-// The caller enforces any narrower directory policy.
-func openRootedRegularFile(root *os.Root, rel string) (*os.File, error) {
-	st, err := root.Lstat(rel)
-	if err != nil {
-		return nil, err
-	}
-	if !st.Mode().IsRegular() {
-		return nil, ErrStudyInvalid
-	}
-	f, err := root.OpenFile(rel, os.O_RDONLY|syscall.O_NONBLOCK, 0)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, fileChanged(rel)
-	}
-	if err != nil {
-		return nil, err
-	}
-	current, err := f.Stat()
-	if err != nil || !current.Mode().IsRegular() || !os.SameFile(st, current) {
-		f.Close()
-		return nil, fileChanged(rel)
-	}
-	return f, nil
+	return canvas.OpenRootedDirectory(root, rel)
 }
 
 // Read one regular JSON file from the retained library root. A zero limit
@@ -236,11 +152,11 @@ func readLibraryJSON(ctx context.Context, root *os.Root, rel string, maxBytes in
 		return nil, ErrStudyInvalid
 	}
 	if dir := path.Dir(rel); dir != "." {
-		if err := checkedLibraryDir(root, dir, false); err != nil {
+		if err := canvas.CheckedLibraryDir(root, dir, false); err != nil {
 			return nil, err
 		}
 	}
-	f, err := openRootedRegularFile(root, rel)
+	f, err := canvas.OpenRootedRegularFile(root, rel)
 	if err != nil {
 		return nil, err
 	}
@@ -249,35 +165,18 @@ func readLibraryJSON(ctx context.Context, root *os.Root, rel string, maxBytes in
 	if err != nil {
 		return nil, err
 	}
-	raw, err := readMaterialBytes(ctx, f, maxBytes)
+	raw, err := canvas.ReadMaterialBytes(ctx, f, maxBytes)
 	if err != nil {
 		return nil, err
 	}
 	current, err := root.Lstat(rel)
 	if err != nil || !os.SameFile(before, current) || before.Size() != current.Size() || !before.ModTime().Equal(current.ModTime()) {
-		return nil, fileChanged(rel)
+		return nil, canvas.FileChanged(rel)
 	}
 	if err := json.Unmarshal(raw, view); err != nil {
 		return nil, ErrStudyInvalid
 	}
 	return raw, nil
-}
-
-var badChars = regexp.MustCompile(`[\\/:*?"<>|\x00-\x1f]`)
-var whitespace = regexp.MustCompile(`\s+`)
-
-// Sanitize keeps CJK text readable while making it a safe path component.
-func Sanitize(s, fallback string) string {
-	s = badChars.ReplaceAllString(strings.TrimSpace(s), "_")
-	s = strings.Trim(whitespace.ReplaceAllString(s, " "), " ._")
-	for utf8.RuneCountInString(s) > 80 {
-		r := []rune(s)
-		s = strings.TrimRight(string(r[:80]), " ._")
-	}
-	if s == "" {
-		return fallback
-	}
-	return s
 }
 
 func expand(tpl string, vars map[string]string) string {
@@ -289,9 +188,7 @@ func expand(tpl string, vars map[string]string) string {
 }
 
 func (l *Library) courseDirName(c store.Course) string {
-	l.mu.Lock()
-	tpl := l.tpl.Course
-	l.mu.Unlock()
+	tpl := l.templates().Course
 	title := c.Title
 	if c.Alias != "" {
 		title = c.Alias
@@ -300,9 +197,7 @@ func (l *Library) courseDirName(c store.Course) string {
 }
 
 func (l *Library) lectureDirName(x store.Lecture) string {
-	l.mu.Lock()
-	tpl := l.tpl.Lecture
-	l.mu.Unlock()
+	tpl := l.templates().Lecture
 	date := x.Date
 	if date != "" && strings.HasPrefix(x.Title, date) {
 		date = "" // titles like "2026-09-14第3-4节" already carry the date
@@ -313,8 +208,8 @@ func (l *Library) lectureDirName(x store.Lecture) string {
 
 // EnsureLecture assigns stable folders for a lecture and writes metadata.
 func (l *Library) EnsureLecture(ctx context.Context, lectureID string) (store.Course, store.Lecture, string, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	return l.ensureLectureLocked(ctx, lectureID)
 }
 
@@ -342,8 +237,8 @@ func (l *Library) ensureLectureLocked(ctx context.Context, lectureID string) (st
 
 // EnsureCourse assigns a course its folder and returns it (relative).
 func (l *Library) EnsureCourse(ctx context.Context, courseID string) (string, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	return l.ensureCourseLocked(ctx, courseID)
 }
 
@@ -406,21 +301,6 @@ func timelineFile(dir string) string {
 	return ""
 }
 
-func unixISO(t int64) string {
-	if t <= 0 {
-		return ""
-	}
-	return time.Unix(t, 0).Format(time.RFC3339)
-}
-
-func fmtClock(ms int64) string {
-	s := ms / 1000
-	if s >= 3600 {
-		return fmt.Sprintf("%d:%02d:%02d", s/3600, s%3600/60, s%60)
-	}
-	return fmt.Sprintf("%02d:%02d", s/60, s%60)
-}
-
 func NewID() string {
 	var b [6]byte
 	rand.Read(b[:])
@@ -449,8 +329,7 @@ func (l *Library) RepairAndReindex(ctx context.Context) (int, error) {
 }
 
 func (l *Library) reindex(ctx context.Context, repair bool) (int, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	defer l.commits.Rebuild()()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return 0, err
 	}
@@ -523,3 +402,7 @@ func SortedKinds(k []string) []string {
 	sort.Slice(k, func(i, j int) bool { return order[k[i]] < order[k[j]] })
 	return k
 }
+
+func Sanitize(s, fallback string) string { return portable.Sanitize(s, fallback) }
+func unixISO(t int64) string             { return portable.UnixISO(t) }
+func fmtClock(ms int64) string           { return portable.Clock(ms) }

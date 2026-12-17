@@ -5,9 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/walkerkiller/coursive/daemon/internal/store"
 	"strings"
 	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 func TestStudyContextSelectionTimesAndVisibility(t *testing.T) {
@@ -116,38 +118,38 @@ func TestStudyRegionSpanUTF16(t *testing.T) {
 		{Start: 3, End: 5, X: .35, Y: .1, W: .1, H: .1},
 		{Start: 6, End: 8, X: .1, Y: .3, W: .2, H: .1},
 	}
-	start, end, ok := studyRegionSpan(boxes, []float64{.3, .05, .2, .2})
+	start, end, ok := canvas.StudyRegionSpan(boxes, []float64{.3, .05, .2, .2})
 	if !ok || start != 3 || end != 5 {
 		t.Fatal("emoji box", start, end, ok)
 	}
-	if got, e := studySlice(text, start, end); e != nil || got != "😀" {
+	if got, e := canvas.StudySlice(text, start, end); e != nil || got != "😀" {
 		t.Fatal(got, e)
 	}
 	// Both lines are covered, so the span reads across them in order.
-	start, end, ok = studyRegionSpan(boxes, []float64{.05, .05, .5, .4})
-	if got, _ := studySlice(text, start, end); !ok || got != text {
+	start, end, ok = canvas.StudyRegionSpan(boxes, []float64{.05, .05, .5, .4})
+	if got, _ := canvas.StudySlice(text, start, end); !ok || got != text {
 		t.Fatal("cross-line", got)
 	}
 	// A word less than half inside the region is left out.
-	if _, _, ok = studyRegionSpan(boxes, []float64{.25, .05, .08, .2}); ok {
+	if _, _, ok = canvas.StudyRegionSpan(boxes, []float64{.25, .05, .08, .2}); ok {
 		t.Fatal("partial word selected")
 	}
-	if _, _, ok = studyRegionSpan(boxes, nil); ok {
+	if _, _, ok = canvas.StudyRegionSpan(boxes, nil); ok {
 		t.Fatal("no region")
 	}
 }
 
 func TestStudyInkAnchorRetainsOnlyNormalizedStrokeCrop(t *testing.T) {
 	a := StudyAnchor{ID: "selected-ink", Kind: "ink", StrokeIDs: []string{"stroke-a"}, InkRegion: []float64{0.1, 0.2, 0.3, 0.4}}
-	if !validStudyAnchor(a) {
+	if !canvas.ValidStudyAnchor(a) {
 		t.Fatal("valid stroke crop rejected")
 	}
 	a.InkRegion[2] = 1.0
-	if validStudyAnchor(a) {
+	if canvas.ValidStudyAnchor(a) {
 		t.Fatal("out-of-bounds stroke crop accepted")
 	}
 	a.InkRegion = nil
-	if !validStudyAnchor(a) {
+	if !canvas.ValidStudyAnchor(a) {
 		t.Fatal("legacy whole-stroke anchor rejected")
 	}
 }
@@ -243,7 +245,7 @@ func TestBoundCanvasAsideReadsOnlyItsDisplayedAnswer(t *testing.T) {
 		t.Fatal(selected, err)
 	}
 	src := selected.Sources[0]
-	if src.Text != "current question\ncurrent answer" || !validStudyAnchor(src.Anchor) {
+	if src.Text != "current question\ncurrent answer" || !canvas.ValidStudyAnchor(src.Anchor) {
 		t.Fatal(src)
 	}
 }

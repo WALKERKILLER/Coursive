@@ -18,8 +18,8 @@ func (l *Library) RemoveCourseware(ctx context.Context, lectureID, rel string) (
 }
 
 func (l *Library) removeCourseware(ctx context.Context, lectureID, selected string, parsedOnly bool) (int64, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
+	l.commits.Lock()
+	defer l.commits.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return 0, err
 	}
@@ -76,7 +76,7 @@ func (l *Library) removeCourseware(ctx context.Context, lectureID, selected stri
 			}
 		} else {
 			changes = append(changes, change)
-			file, err := readAssetRemovalFile(root, a.Path, false)
+			file, err := l.readAssetRemovalFile(root, a.Path, false)
 			if err != nil {
 				return 0, err
 			}
@@ -84,7 +84,7 @@ func (l *Library) removeCourseware(ctx context.Context, lectureID, selected stri
 				files = append(files, file)
 			}
 		}
-		file, err := readAssetRemovalFile(root, ParsedDir(a.Path), true)
+		file, err := l.readAssetRemovalFile(root, ParsedDir(a.Path), true)
 		if err != nil {
 			return 0, err
 		}

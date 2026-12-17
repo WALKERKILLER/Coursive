@@ -14,6 +14,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/lms"
 	"github.com/walkerkiller/coursive/daemon/internal/mineru"
@@ -398,7 +400,7 @@ func (s *Server) coursewareText(_ http.ResponseWriter, r *http.Request) (any, er
 		if n <= 0 || n > 20000 {
 			n = 12000
 		}
-		text, end, size, err := library.UTF16Range(string(b), off, n)
+		text, end, size, err := canvas.UTF16Range(string(b), off, n)
 		if err != nil {
 			return nil, studyError(err)
 		}

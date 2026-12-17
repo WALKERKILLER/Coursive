@@ -1,6 +1,7 @@
-package library
+package export
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -53,7 +54,7 @@ func (noFiles) FileExists(string) bool       { return false }
 // transcript page per lecture with its outline and schedule. Links to library
 // files keep only their label and timestamps stay plain text, since such
 // targets accept only web links.
-func (l *Library) KnowledgeDocs(ctx context.Context, scope KnowledgeScope) ([]KnowledgeDoc, error) {
+func (l *Service) KnowledgeDocs(ctx context.Context, scope KnowledgeScope) ([]KnowledgeDoc, error) {
 	st := l.Store
 	conv := &portable.Converter{Lib: noFiles{}, Place: func(rel string) string { return rel }, Use: func(string) {}, NoDeepLinks: true}
 	courses, err := st.Courses(ctx)
@@ -82,12 +83,12 @@ func (l *Library) KnowledgeDocs(ctx context.Context, scope KnowledgeScope) ([]Kn
 		if err != nil {
 			return KnowledgeDoc{}, err
 		}
-		if d := unixISO(n.UpdatedAt); d != "" {
+		if d := portable.UnixISO(n.UpdatedAt); d != "" {
 			meta = append(meta, "更新于 "+d[:10])
 		}
 		head := joinNonEmpty(" · ", meta...)
 		body := conv.Markdown(full.Body, portable.Doc{LectureID: n.LectureID})
-		return KnowledgeDoc{Key: "note:" + n.ID, Parent: parent, Title: orDefault(n.Title, "笔记"),
+		return KnowledgeDoc{Key: "note:" + n.ID, Parent: parent, Title: cmp.Or(n.Title, "笔记"),
 			Body: "*" + head + "*\n\n" + strings.TrimLeft(body, "\n")}, nil
 	}
 	for _, c := range courses {
@@ -119,7 +120,7 @@ func (l *Library) KnowledgeDocs(ctx context.Context, scope KnowledgeScope) ([]Kn
 			lk := "lecture:" + lec.ID
 			duration := ""
 			if lec.DurationS > 0 {
-				duration = "时长 " + fmtClock(lec.DurationS*1000)
+				duration = "时长 " + portable.Clock(lec.DurationS*1000)
 			}
 			docs = append(docs, KnowledgeDoc{Key: lk, Parent: ck, Title: lec.Title, Container: true,
 				Body: joinNonEmpty(" · ", lec.Date, lec.Lecturer, lec.Room, duration) + "\n"})
@@ -161,12 +162,12 @@ func (l *Library) KnowledgeDocs(ctx context.Context, scope KnowledgeScope) ([]Kn
 
 // knowledgeTranscript is a lecture's transcript page: outline, schedule and
 // courseware names, then the transcript.
-func (l *Library) knowledgeTranscript(ctx context.Context, conv *portable.Converter, lec store.Lecture, sched []store.ScheduleItem, raw string) string {
+func (l *Service) knowledgeTranscript(ctx context.Context, conv *portable.Converter, lec store.Lecture, sched []store.ScheduleItem, raw string) string {
 	var b strings.Builder
 	if chs, _ := l.Store.Timeline(ctx, lec.ID); len(chs) > 0 {
 		b.WriteString("## 大纲\n\n")
 		for _, ch := range chs {
-			fmt.Fprintf(&b, "- `%s` %s\n", fmtClock(ch.StartMs), ch.Title)
+			fmt.Fprintf(&b, "- `%s` %s\n", portable.Clock(ch.StartMs), ch.Title)
 		}
 		b.WriteString("\n")
 	}

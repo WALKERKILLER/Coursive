@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"io"
 	"io/fs"
-	"math"
 	"os"
 	"os/exec"
 	"path"
@@ -20,58 +19,17 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
-
-type StudyTextBox struct {
-	Start int     `json:"start"`
-	End   int     `json:"end"`
-	X     float64 `json:"x"`
-	Y     float64 `json:"y"`
-	W     float64 `json:"w"`
-	H     float64 `json:"h"`
-}
-type StudyPDFPage struct {
-	File   string         `json:"file"`
-	Width  int            `json:"width"`
-	Height int            `json:"height"`
-	Text   string         `json:"text"`
-	Count  int            `json:"count"`
-	Boxes  []StudyTextBox `json:"boxes"`
-}
-
-// Normalize helper output without changing the text referenced by saved quotes.
-// Some fonts extend outside the crop box. Keep only visible glyphs whose
-// half-open ranges do not bisect a UTF-16 surrogate pair.
-func (p *StudyPDFPage) normalizeBoxes() {
-	units := utf16.Encode([]rune(p.Text))
-	valid := func(i int) bool {
-		return i >= 0 && i <= len(units) && (i == len(units) || units[i] < 0xdc00 || units[i] > 0xdfff)
-	}
-	boxes := p.Boxes[:0]
-	for _, b := range p.Boxes {
-		if len(boxes) >= 20000 {
-			break
-		}
-		if b.End <= b.Start || !valid(b.Start) || !valid(b.End) || math.IsInf(b.W, 0) || math.IsInf(b.H, 0) {
-			continue
-		}
-		right, bottom := min(1, b.X+b.W), min(1, b.Y+b.H)
-		b.X, b.Y = max(0, b.X), max(0, b.Y)
-		if !(right > b.X && bottom > b.Y) {
-			continue
-		}
-		b.W, b.H = right-b.X, bottom-b.Y
-		boxes = append(boxes, b)
-	}
-	p.Boxes = boxes
-}
 
 // stageStudyPDF gives a renderer that cannot inherit descriptors a private
 // copy of the already checked input. It never reopens the original by name.
 func stageStudyPDF(source io.Reader, output string, limit int64) (string, error) {
 	file := filepath.Join(output, "source.pdf")
-	dst, err := os.OpenFile(file, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	dst, err := vault.CreateInput(output, "source.pdf")
 	if err != nil {
 		return "", err
 	}
@@ -84,7 +42,10 @@ func stageStudyPDF(source io.Reader, output string, limit int64) (string, error)
 		copyErr = ErrStudyLimit
 	}
 	if copyErr != nil {
-		os.Remove(file)
+		if d, e := os.OpenRoot(output); e == nil {
+			vault.At(d).Remove("source.pdf")
+			d.Close()
+		}
 		return "", copyErr
 	}
 	return file, nil
@@ -225,7 +186,7 @@ func (l *Library) NotebookPDFPage(ctx context.Context, id, source string, page i
 // PDF page images are rebuilt locally from the original. The hidden directory
 // is outside the folder-sync and backup inventory.
 func studyPDFCacheDir(canvasDir, source string) string {
-	return canvasDir + "/.study-cache/" + studyHash(source)
+	return canvasDir + "/.study-cache/" + canvas.StudyHash(source)
 }
 
 func (l *Library) canvasPDFPage(ctx context.Context, id, source string, page int, notebook bool) (StudyPDFPage, error) {
@@ -239,9 +200,9 @@ func (l *Library) canvasPDFPage(ctx context.Context, id, source string, page int
 	if notebook {
 		root, canvasDir, e = l.notebookRoot(id)
 	} else {
-		l.studyMu.Lock()
+		l.entities.Lock()
 		root, canvasDir, e = l.studyRoot(ctx, id)
-		l.studyMu.Unlock()
+		l.entities.Unlock()
 	}
 	if e != nil {
 		return out, e
@@ -250,20 +211,20 @@ func (l *Library) canvasPDFPage(ctx context.Context, id, source string, page int
 	if !strings.HasPrefix(source, "materials/") && !strings.HasPrefix(source, canvasDir+"/study-assets/") {
 		return out, ErrStudyInvalid
 	}
-	f, e := openStudySource(root, canvasDir, source)
+	f, e := canvas.OpenStudySource(root, canvasDir, source)
 	if e != nil {
 		return out, e
 	}
 	defer f.Close()
 	dir := studyPDFCacheDir(canvasDir, source)
-	if e := checkedStudyDir(root, dir, true); e != nil {
+	if e := canvas.CheckedStudyDir(root, dir, true); e != nil {
 		return out, e
 	}
 	cached := dir + "/page-" + strconv.Itoa(page) + ".json"
 	if b, e := root.ReadFile(cached); e == nil && len(b) < 2<<20 {
 		if json.Unmarshal(b, &out) == nil && out.File == dir+"/page-"+strconv.Itoa(page)+".png" {
 			if _, e = root.Stat(out.File); e == nil {
-				out.normalizeBoxes()
+				out.NormalizeBoxes()
 				return out, nil
 			}
 		}
@@ -285,8 +246,8 @@ func (l *Library) canvasPDFPage(ctx context.Context, id, source string, page int
 		return out, ErrStudyLimit
 	}
 	out.File = dir + "/" + out.File
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	l.entities.Lock()
+	defer l.entities.Unlock()
 	if e = filecommit.PrivateBytes(root, out.File, image); e != nil {
 		return out, e
 	}
@@ -303,7 +264,7 @@ func (l *Library) canvasPDFPage(ctx context.Context, id, source string, page int
 	}
 	var candidates []cachedPage
 	pinned := map[string]bool{out.File: true}
-	if doc, err := readStudy(root, canvasDir); err == nil {
+	if doc, err := canvas.ReadStudy(root, canvasDir); err == nil {
 		for _, o := range doc.Objects {
 			pinned[o.Path] = true
 		}
@@ -317,8 +278,8 @@ func (l *Library) canvasPDFPage(ctx context.Context, id, source string, page int
 	}
 	sort.Slice(candidates, func(i, j int) bool { return candidates[i].at > candidates[j].at })
 	for i := 32; i < len(candidates); i++ {
-		root.Remove(dir + "/" + candidates[i].name)
-		root.Remove(dir + "/" + strings.TrimSuffix(candidates[i].name, ".png") + ".json")
+		vault.At(root).Remove(dir + "/" + candidates[i].name)
+		vault.At(root).Remove(dir + "/" + strings.TrimSuffix(candidates[i].name, ".png") + ".json")
 	}
 
 	return out, e

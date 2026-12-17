@@ -265,7 +265,7 @@ func TestReindexIgnoresUnfinishedMirror(t *testing.T) {
 func TestReindexWaitsForMirroredWrites(t *testing.T) {
 	ctx := context.Background()
 	l, _ := openLib(t)
-	l.mirrorMu.Lock() // a write in progress
+	l.commits.Lock() // a write in progress
 	done := make(chan struct{})
 	go func() {
 		l.Reindex(ctx)
@@ -276,7 +276,7 @@ func TestReindexWaitsForMirroredWrites(t *testing.T) {
 		t.Fatal("Reindex ran during a mirrored write")
 	case <-time.After(50 * time.Millisecond):
 	}
-	l.mirrorMu.Unlock()
+	l.commits.Unlock()
 	<-done
 }
 

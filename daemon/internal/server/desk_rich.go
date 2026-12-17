@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	canvasdoc "github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"io"
 	"net/http"
 	"os"
@@ -206,7 +207,7 @@ func (s *Server) snapshotDeskMaterial(ctx context.Context, kind, id string, op *
 	}
 	files[op.ID] = temp
 	h := sha256.New()
-	limit := library.StudyUploadLimit(op.Path)
+	limit := canvasdoc.StudyUploadLimit(op.Path)
 	n, e := io.Copy(io.MultiWriter(temp, h), io.LimitReader(f, limit+1))
 	if e != nil {
 		return e

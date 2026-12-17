@@ -6,48 +6,41 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+
 	_ "golang.org/x/image/webp"
-	"image"
+
 	_ "image/gif"
+
 	_ "image/jpeg"
+
 	_ "image/png"
 	"io"
 	"os"
-	"path/filepath"
-	"strings"
 
 	"github.com/walkerkiller/coursive/daemon/internal/office"
 )
 
-// Whole recordings are streamed straight into the canvas's asset directory.
-// Documents that need rendering retain their smaller parser budget.
-func StudyUploadLimit(name string) int64 {
-	switch strings.ToLower(filepath.Ext(name)) {
-	case ".mp4", ".mov", ".m4v", ".webm", ".mkv", ".m4a", ".wav", ".ogg", ".mp3":
-		return 8 << 30
-	default:
-		return StudyAssetLimit
-	}
-}
-
 func (l *Library) importOriginal(ctx context.Context, root *os.Root, dir, name, ext, kind string, reader io.Reader, created *[]string) (StudyImport, error) {
 	var out StudyImport
 	assets := dir + "/study-assets"
-	if err := checkedStudyDir(root, assets, true); err != nil {
+	if err := canvas.CheckedStudyDir(root, assets, true); err != nil {
 		return out, err
 	}
-	stage := assets + "/." + studyID()
-	if err := root.Mkdir(stage, 0700); err != nil {
+	stage := assets + "/." + canvas.StudyID()
+	if err := vault.At(root).Mkdir(stage, 0700); err != nil {
 		return out, err
 	}
-	defer root.RemoveAll(stage)
+	defer vault.At(root).RemoveAll(stage)
 	base := "source" + ext
-	file, err := root.OpenFile(stage+"/"+base, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	file, err := vault.At(root).OpenFile(stage+"/"+base, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return out, err
 	}
 	hash := sha256.New()
-	limit := StudyUploadLimit(name)
+	limit := canvas.StudyUploadLimit(name)
 	size, err := io.Copy(io.MultiWriter(file, hash), io.LimitReader(reader, limit+1))
 	if err == nil {
 		err = file.Sync()
@@ -84,14 +77,14 @@ func (l *Library) importOriginal(ctx context.Context, root *os.Root, dir, name, 
 	// The extension selects the viewer and is part of the material identity.
 	key := digest + ext
 	if created != nil {
-		key = studyID() + ext
+		key = canvas.StudyID() + ext
 	}
 	dest := assets + "/" + key
-	if err = root.Rename(stage, dest); err != nil {
+	if err = vault.At(root).Rename(stage, dest); err != nil {
 		if created != nil {
 			return out, err
 		}
-		if e := checkedStudyDir(root, dest, false); e != nil {
+		if e := canvas.CheckedStudyDir(root, dest, false); e != nil {
 			return out, err
 		}
 		st, e := root.Lstat(dest + "/" + base)
@@ -114,7 +107,7 @@ func (l *Library) importOriginal(ctx context.Context, root *os.Root, dir, name, 
 	if created != nil {
 		*created = append(*created, dest)
 	}
-	card := StudyObject{ID: studyID(), DocumentID: key, Layer: "main", Type: kind, Title: Sanitize(name, "素材"), Path: dest + "/" + base, Source: dest + "/" + base, W: 600, H: 400}
+	card := StudyObject{ID: canvas.StudyID(), DocumentID: key, Layer: "main", Type: kind, Title: Sanitize(name, "素材"), Path: dest + "/" + base, Source: dest + "/" + base, W: 600, H: 400}
 	if kind == "file" {
 		card.Type, card.Generation = "text", "file-original"
 		card.W, card.H = 380, 116
@@ -127,18 +120,4 @@ func (l *Library) importOriginal(ctx context.Context, root *os.Root, dir, name, 
 	}
 	out.Objects = []StudyObject{card}
 	return out, nil
-}
-
-func imageReadingSize(path string) (float64, float64) {
-	f, err := os.Open(path)
-	if err != nil {
-		return 600, 400
-	}
-	defer f.Close()
-	cfg, _, err := image.DecodeConfig(io.LimitReader(f, 1<<20))
-	if err != nil || cfg.Width < 1 || cfg.Height < 1 {
-		return 600, 400
-	}
-	height := 600 * float64(cfg.Height) / float64(cfg.Width)
-	return 600, max(240, min(900, height)) + 36
 }

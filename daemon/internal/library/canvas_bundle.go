@@ -5,17 +5,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"io"
 	"io/fs"
 	"os"
 	"path"
 	"slices"
-	"sort"
 	"strings"
 
-	"github.com/walkerkiller/coursive/daemon/internal/canvasbundle"
+	"github.com/walkerkiller/coursive/daemon/internal/export"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
@@ -31,10 +31,6 @@ type bundleSnapshot struct {
 	refs     map[string]string
 	json     map[string][]byte
 	files    map[string]func() (io.ReadCloser, error)
-}
-
-func isVideoFile(rel string) bool {
-	return slices.Contains([]string{".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".ts"}, strings.ToLower(path.Ext(rel)))
 }
 
 // remapJSON rewrites every string value; field is the key holding it.
@@ -97,7 +93,7 @@ func (l *Library) portableCard(ctx context.Context, root *os.Root, ref canvasRef
 				snap.err = e
 				return ""
 			}
-			if !withMedia && isVideoFile(p) {
+			if !withMedia && export.IsVideoFile(p) {
 				return ""
 			}
 			name := "assets/media/" + m.Hash + strings.ToLower(path.Ext(p))
@@ -106,19 +102,19 @@ func (l *Library) portableCard(ctx context.Context, root *os.Root, ref canvasRef
 			return name
 		}
 		tail, ok := strings.CutPrefix(p, prefix)
-		if !ok || !withMedia && isVideoFile(tail) {
+		if !ok || !withMedia && export.IsVideoFile(tail) {
 			return ""
 		}
 		return "assets/" + tail
 	}
 	media := func(rel string, open func() (io.ReadCloser, error)) string {
-		name := "assets/media/" + studyHash(rel)[:16] + strings.ToLower(path.Ext(rel))
+		name := "assets/media/" + canvas.StudyHash(rel)[:16] + strings.ToLower(path.Ext(rel))
 		snap.files[name] = open
 		return name
 	}
 	offline := func() {
 		c.Type, c.Generation, c.Path, c.Source = "text", "offline-video", "", ""
-		flattenCard(c)
+		canvas.FlattenCard(c)
 	}
 	if c.Generation == "linked-note" || c.Generation == "lesson-note" {
 		if c.DocumentID != "" {
@@ -138,7 +134,7 @@ func (l *Library) portableCard(ctx context.Context, root *os.Root, ref canvasRef
 				return err
 			}
 			for _, a := range assets {
-				if a.Kind != "video" || checkedStudyDir(root, path.Dir(a.Path), false) != nil {
+				if a.Kind != "video" || canvas.CheckedStudyDir(root, path.Dir(a.Path), false) != nil {
 					continue
 				}
 				if st, err := root.Lstat(a.Path); err != nil || !st.Mode().IsRegular() {
@@ -167,7 +163,7 @@ func (l *Library) portableCard(ctx context.Context, root *os.Root, ref canvasRef
 			c.Path = member(c.Path)
 		}
 	case "note", "explanation", "knowledge", "practice":
-		flattenCard(c)
+		canvas.FlattenCard(c)
 	default:
 		c.Path = member(c.Path)
 		c.Source = member(c.Source)
@@ -177,7 +173,7 @@ func (l *Library) portableCard(ctx context.Context, root *os.Root, ref canvasRef
 		offline()
 	case (c.Type == "image" || c.Type == "pdf") && c.Path == "", c.Type == "pdfdoc" && c.Source == "":
 		c.Path, c.Source = "", ""
-		flattenCard(c)
+		canvas.FlattenCard(c)
 	}
 	c.OriginalPath, c.SourceLectureID, c.Origin = "", "", nil
 	for i := range c.Sources {
@@ -201,8 +197,7 @@ func (l *Library) portableCard(ctx context.Context, root *os.Root, ref canvasRef
 }
 
 func (l *Library) snapshotBundle(ctx context.Context, id string, withMedia bool) (bundleSnapshot, *os.Root, error) {
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	defer l.entities.Acquire(l.boardKey(id))()
 	snap := bundleSnapshot{refs: map[string]string{}, json: map[string][]byte{}, files: map[string]func() (io.ReadCloser, error){}}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
@@ -220,7 +215,7 @@ func (l *Library) snapshotBundle(ctx context.Context, id string, withMedia bool)
 	if snap.title == "" {
 		snap.title = UntitledCanvas
 	}
-	d, err := readStudy(root, ref.dir)
+	d, err := canvas.ReadStudy(root, ref.dir)
 	if err != nil {
 		return fail(err)
 	}
@@ -234,11 +229,11 @@ func (l *Library) snapshotBundle(ctx context.Context, id string, withMedia bool)
 	if snap.json["document.json"], err = json.Marshal(d); err != nil {
 		return fail(err)
 	}
-	memory, err := readCanvasMemory(root, ref.dir)
+	memory, err := canvas.ReadCanvasMemory(root, ref.dir)
 	if err != nil {
 		return fail(err)
 	}
-	if projectCanvasMemory(&memory, d); len(memory.Cards) > 0 {
+	if canvas.ProjectCanvasMemory(&memory, d); len(memory.Cards) > 0 {
 		memory.Revision, memory.Clusters = 0, nil
 		if snap.json["memory.json"], err = json.Marshal(memory); err != nil {
 			return fail(err)
@@ -249,7 +244,7 @@ func (l *Library) snapshotBundle(ctx context.Context, id string, withMedia bool)
 	prefix := ref.dir + "/study-assets/"
 	rewrite := func(field, s string) (string, error) {
 		if tail, ok := strings.CutPrefix(s, prefix); ok && pathField(field) {
-			if !withMedia && isVideoFile(tail) {
+			if !withMedia && export.IsVideoFile(tail) {
 				return "", nil
 			}
 			return "assets/" + tail, nil
@@ -280,7 +275,7 @@ func (l *Library) snapshotBundle(ctx context.Context, id string, withMedia bool)
 	}
 	err = walkCanvasFiles(root, ref.dir+"/study-assets", func(file string) error {
 		rel := strings.TrimPrefix(file, prefix)
-		if strings.HasSuffix(rel, ".tmp") || !withMedia && isVideoFile(rel) {
+		if strings.HasSuffix(rel, ".tmp") || !withMedia && export.IsVideoFile(rel) {
 			return nil
 		}
 		name := "assets/" + rel
@@ -288,7 +283,7 @@ func (l *Library) snapshotBundle(ctx context.Context, id string, withMedia bool)
 			snap.files[name] = func() (io.ReadCloser, error) { return root.Open(file) }
 			return nil
 		}
-		raw, err := readCanvasJSON(root, file, StudyAttachmentLimit)
+		raw, err := canvas.ReadCanvasJSON(root, file, StudyAttachmentLimit)
 		if err == nil {
 			snap.json[name], err = remapJSON(raw, rewrite)
 		}
@@ -299,7 +294,7 @@ func (l *Library) snapshotBundle(ctx context.Context, id string, withMedia bool)
 	}
 	err = l.Native.Snapshot().WalkTrees(ref.id, func(conv spaces.Conversation, file string) error {
 		name := conv.Key(l.Native.Snapshot().Format) + ".json"
-		raw, err := readCanvasJSON(root, file, StudyDocumentLimit)
+		raw, err := canvas.ReadCanvasJSON(root, file, StudyDocumentLimit)
 		if err == nil {
 			// Exclude names and digests too, including inactive versions.
 			var conversation map[string]any
@@ -332,7 +327,7 @@ func (l *Library) snapshotBundle(ctx context.Context, id string, withMedia bool)
 // walkCanvasFiles visits the regular files under rel, skipping hidden names
 // and refusing links.
 func walkCanvasFiles(root *os.Root, rel string, visit func(string) error) error {
-	if err := checkedStudyDir(root, rel, false); errors.Is(err, os.ErrNotExist) {
+	if err := canvas.CheckedStudyDir(root, rel, false); errors.Is(err, os.ErrNotExist) {
 		return nil
 	} else if err != nil {
 		return err
@@ -366,20 +361,6 @@ func walkCanvasFiles(root *os.Root, rel string, visit func(string) error) error 
 	})
 }
 
-func readCanvasJSON(root *os.Root, rel string, limit int64) ([]byte, error) {
-	st, err := root.Lstat(rel)
-	if err != nil {
-		return nil, err
-	}
-	if !st.Mode().IsRegular() {
-		return nil, ErrStudyInvalid
-	}
-	if st.Size() > limit {
-		return nil, ErrStudyLimit
-	}
-	return root.ReadFile(rel)
-}
-
 // ExportCanvasBundle writes a canvas as a .coursive package. Without media,
 // recordings are left out and their cards keep only their titles.
 func (l *Library) ExportCanvasBundle(ctx context.Context, id string, withMedia bool, w io.Writer) (string, error) {
@@ -395,36 +376,5 @@ func (l *Library) ExportCanvasBundleAt(ctx context.Context, id string, withMedia
 	if (revision >= 0 && snap.revision != revision) || (base != "" && snap.base != base) {
 		return "", ErrStudyConflict
 	}
-	bundle := canvasbundle.NewWriter(w, snap.title)
-	names := make([]string, 0, len(snap.json)+len(snap.files))
-	for name := range snap.json {
-		names = append(names, name)
-	}
-	for name := range snap.files {
-		if _, ok := snap.json[name]; !ok {
-			names = append(names, name)
-		}
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		if err := ctx.Err(); err != nil {
-			return "", err
-		}
-		if data, ok := snap.json[name]; ok {
-			if err = bundle.Add(name, bytes.NewReader(data)); err != nil {
-				return "", err
-			}
-			continue
-		}
-		f, err := snap.files[name]()
-		if err != nil {
-			return "", err
-		}
-		err = bundle.Add(name, f)
-		f.Close()
-		if err != nil {
-			return "", err
-		}
-	}
-	return snap.title, bundle.Finish()
+	return export.WriteBundle(ctx, w, snap.title, snap.json, snap.files)
 }

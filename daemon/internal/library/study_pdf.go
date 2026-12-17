@@ -15,6 +15,8 @@ import (
 	"runtime"
 	"strconv"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 // Windows ships PDFium and macOS ships a PDFKit helper. The Android Ubuntu workspace uses
@@ -140,5 +142,5 @@ func renderStudyPoppler(ctx context.Context, source, output string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(output, "pages.json"), b, 0600)
+	return vault.WriteInput(output, "pages.json", b)
 }

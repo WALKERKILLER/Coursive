@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 func TestWholeRecordingRetryKeepsOneOriginal(t *testing.T) {
@@ -107,7 +109,7 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := StandaloneContext(t.Context(), n.ID)
+	ctx := canvas.StandaloneContext(t.Context(), n.ID)
 	view, err := l.StudyContext(ctx, n.ID, StudyContextRequest{Objects: ids, Revision: d.Revision})
 	if err != nil || len(view.Sources) != len(expected) {
 		t.Fatal(view, err)
@@ -128,7 +130,7 @@ func TestNotebookPassageConversationUsesOnlyThisBoard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := StandaloneContext(t.Context(), n.ID)
+	ctx := canvas.StandaloneContext(t.Context(), n.ID)
 	d, err := l.StudyCanvas(ctx, n.ID)
 	if err != nil {
 		t.Fatal(err)

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 

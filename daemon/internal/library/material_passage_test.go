@@ -48,8 +48,8 @@ func TestMaterialPassagesReadBoundedTextAndOnlyPreparedPDF(t *testing.T) {
 		t.Fatal(b, err)
 	}
 	before := b.Fingerprint
-	if len(lib.materialKeys) != 1 {
-		t.Fatalf("expected one cached original, got %d", len(lib.materialKeys))
+	if len(lib.keys.values) != 1 {
+		t.Fatalf("expected one cached original, got %d", len(lib.keys.values))
 	}
 	name := lib.Abs(lib.Native.Snapshot().Spaces[n.SpaceID].Dir() + "/materials/paper.pdf")
 	st, err := os.Stat(name)

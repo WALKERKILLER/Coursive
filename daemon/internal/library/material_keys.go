@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"sync"
 
 	"github.com/walkerkiller/coursive/daemon/internal/mineru"
 )
@@ -30,6 +31,11 @@ func (s materialStamp) same(other materialStamp) bool {
 		s.info.Size() == other.info.Size() && s.info.ModTime().Equal(other.info.ModTime())
 }
 
+type materialKeyCache struct {
+	sync.Mutex
+	values map[string]materialKeyEntry
+}
+
 type materialKeyEntry struct {
 	stamp materialStamp
 	key   string
@@ -45,18 +51,18 @@ func (l *Library) rememberMaterialKey(f *os.File, label string, settings mineru.
 		return
 	}
 	name := materialRecipeKey(f, label, settings)
-	l.materialKeysMu.Lock()
-	defer l.materialKeysMu.Unlock()
-	if l.materialKeys == nil {
-		l.materialKeys = make(map[string]materialKeyEntry)
+	l.keys.Lock()
+	defer l.keys.Unlock()
+	if l.keys.values == nil {
+		l.keys.values = make(map[string]materialKeyEntry)
 	}
-	if _, ok := l.materialKeys[name]; !ok && len(l.materialKeys) >= 64 {
-		for old := range l.materialKeys {
-			delete(l.materialKeys, old)
+	if _, ok := l.keys.values[name]; !ok && len(l.keys.values) >= 64 {
+		for old := range l.keys.values {
+			delete(l.keys.values, old)
 			break
 		}
 	}
-	l.materialKeys[name] = materialKeyEntry{stamp, key}
+	l.keys.values[name] = materialKeyEntry{stamp, key}
 }
 
 func (l *Library) passageParseKey(ctx context.Context, f *os.File, label string, settings mineru.Status, stamp materialStamp) (string, error) {
@@ -64,9 +70,9 @@ func (l *Library) passageParseKey(ctx context.Context, f *os.File, label string,
 		return "", err
 	}
 	name := materialRecipeKey(f, label, settings)
-	l.materialKeysMu.Lock()
-	hit, ok := l.materialKeys[name]
-	l.materialKeysMu.Unlock()
+	l.keys.Lock()
+	hit, ok := l.keys.values[name]
+	l.keys.Unlock()
 	if ok && stamp.cacheable && stamp.same(hit.stamp) {
 		return hit.key, nil
 	}

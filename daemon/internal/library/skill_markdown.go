@@ -7,14 +7,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io"
 	"os"
 	"path"
 	"strings"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 const skillMarkdownOwnershipFile = ".coursive-materials.json"
@@ -38,7 +40,7 @@ type skillMarkdownOwnership struct {
 
 func readSkillMarkdownOwnership(ctx context.Context, raw *os.Root, course, lecture string) (skillMarkdownOwnership, error) {
 	out := skillMarkdownOwnership{Schema: skillMarkdownSchema, CourseID: course, LectureID: lecture, Files: make(map[string]skillMarkdownRevision)}
-	f, err := openRootedRegularFile(raw, skillMarkdownOwnershipFile)
+	f, err := canvas.OpenRootedRegularFile(raw, skillMarkdownOwnershipFile)
 	if errors.Is(err, os.ErrNotExist) {
 		return out, nil
 	}
@@ -46,7 +48,7 @@ func readSkillMarkdownOwnership(ctx context.Context, raw *os.Root, course, lectu
 		return out, err
 	}
 	defer f.Close()
-	data, err := readMaterialBytes(ctx, f, 2<<20)
+	data, err := canvas.ReadMaterialBytes(ctx, f, 2<<20)
 	if err != nil {
 		return out, err
 	}
@@ -133,16 +135,16 @@ func exportSkillMarkdown(ctx context.Context, source, raw, dest *os.Root, owners
 		return false, err
 	}
 	stage := ".skill-markdown-" + rand.Text() + ".tmp"
-	if err := filecommit.Replace(dest, stage, courseFileReader{ctx: ctx, file: f}, 0o644); err != nil {
+	if err := filecommit.Replace(dest, stage, canvas.CourseFileReader{Ctx: ctx, File: f}, 0o644); err != nil {
 		return false, err
 	}
-	defer dest.Remove(stage)
+	defer vault.At(dest).Remove(stage)
 	staged, _, err := readExportedSkillMarkdown(ctx, dest, stage)
 	if err != nil {
 		return false, err
 	}
 	if staged != want {
-		return false, fileChanged(meta.Parse.MD)
+		return false, canvas.FileChanged(meta.Parse.MD)
 	}
 
 	// Both digests survive an interrupted publication. A later export checks
@@ -157,7 +159,7 @@ func exportSkillMarkdown(ctx context.Context, source, raw, dest *os.Root, owners
 	if info == nil {
 		err = filecommit.MoveNew(dest, stage, name)
 	} else if err = checkExportedSkillMarkdown(dest, name, info); err == nil {
-		err = dest.Rename(stage, name)
+		err = vault.At(dest).Rename(stage, name)
 	}
 	if err != nil {
 		return false, err
@@ -167,7 +169,7 @@ func exportSkillMarkdown(ctx context.Context, source, raw, dest *os.Root, owners
 }
 
 func readExportedSkillMarkdown(ctx context.Context, dir *os.Root, name string) (string, os.FileInfo, error) {
-	f, err := openRootedRegularFile(dir, name)
+	f, err := canvas.OpenRootedRegularFile(dir, name)
 	if errors.Is(err, os.ErrNotExist) {
 		return "", nil, nil
 	}
@@ -192,7 +194,7 @@ func readExportedSkillMarkdown(ctx context.Context, dir *os.Root, name string) (
 func checkExportedSkillMarkdown(dir *os.Root, name string, info os.FileInfo) error {
 	current, err := dir.Lstat(name)
 	if err != nil || !os.SameFile(info, current) || info.Size() != current.Size() || !info.ModTime().Equal(current.ModTime()) {
-		return fileChanged(name)
+		return canvas.FileChanged(name)
 	}
 	return nil
 }
@@ -208,5 +210,5 @@ func removeOwnedSkillMarkdown(ctx context.Context, dir *os.Root, name string, re
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return dir.Remove(name)
+	return vault.At(dir).Remove(name)
 }

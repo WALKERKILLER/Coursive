@@ -2,10 +2,7 @@ package library
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"github.com/walkerkiller/coursive/daemon/internal/vault"
-	"io"
 	"net/url"
 	"os"
 	"path"
@@ -13,39 +10,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/export"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
-
-// StudyOrigin names the card a fork was copied from, at the source canvas's
-// revision when it was copied.
-type StudyOrigin struct {
-	CanvasID string `json:"canvas_id"`
-	CardID   string `json:"card_id"`
-	Revision int64  `json:"revision"`
-	ForkedAt int64  `json:"forked_at"`
-}
-
-func (o StudyOrigin) valid() bool {
-	return o.CanvasID != "" && len(o.CanvasID) <= 1024 && validStudyID(o.CardID) && o.Revision >= 0 && o.ForkedAt >= 0
-}
-
-// ForkedCard is a copy ready to be placed: the card with its own files and
-// the ink written on it, both at the source position.
-type ForkedCard struct {
-	Objects []StudyObject `json:"objects"`
-	Strokes []StudyStroke `json:"strokes"`
-}
-
-// flattenCard keeps a card's readable text and nothing that needs its type.
-func flattenCard(c *StudyObject) {
-	if c.Text == "" {
-		c.Text = studyText(*c)
-	}
-	if c.Text == "" {
-		c.Text = c.Title
-	}
-	c.Type, c.Blocks, c.Responses = "text", nil, nil
-}
 
 func lectureLink(title, lecture string) string {
 	if title == "" {
@@ -62,7 +32,7 @@ type forkFile struct{ from, to string }
 // and in a notebook, notes linked from the library become their text.
 func (l *Library) ForkCard(ctx context.Context, dstID, srcID, cardID string) (ForkedCard, error) {
 	var out ForkedCard
-	if !validStudyID(cardID) {
+	if !canvas.ValidStudyID(cardID) {
 		return out, ErrStudyInvalid
 	}
 	root, err := os.OpenRoot(l.Root)
@@ -93,9 +63,9 @@ func (l *Library) ForkCard(ctx context.Context, dstID, srcID, cardID string) (Fo
 			continue
 		}
 		space := g.Spaces[to.SpaceID]
-		stage := space.Dir() + "/.incoming/" + studyID()
-		defer root.RemoveAll(stage)
-		if e = vault.Stage(ctx, root, g.Spaces[from.SpaceID].Dir()+"/"+m.Path, root, stage+"/source", isVideoFile(m.Path)); e != nil {
+		stage := space.Dir() + "/.incoming/" + canvas.StudyID()
+		defer vault.At(root).RemoveAll(stage)
+		if e = vault.Stage(ctx, root, g.Spaces[from.SpaceID].Dir()+"/"+m.Path, root, stage+"/source", export.IsVideoFile(m.Path)); e != nil {
 			return out, e
 		}
 		next, e := l.Native.AdoptMaterial(ctx, root, to.SpaceID, stage+"/source", path.Base(m.Path), m.Hash)
@@ -117,8 +87,7 @@ func (l *Library) ForkCard(ctx context.Context, dstID, srcID, cardID string) (Fo
 
 func (l *Library) prepareFork(ctx context.Context, root *os.Root, dstID, srcID, cardID string) (StudyObject, []StudyStroke, []forkFile, string, error) {
 	var card StudyObject
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
+	defer l.entities.Acquire(l.boardKey(dstID), l.boardKey(srcID))()
 	fail := func(err error) (StudyObject, []StudyStroke, []forkFile, string, error) {
 		return card, nil, nil, "", err
 	}
@@ -133,7 +102,7 @@ func (l *Library) prepareFork(ctx context.Context, root *os.Root, dstID, srcID, 
 	if src.id == dst.id {
 		return fail(ErrStudyInvalid)
 	}
-	d, err := readStudy(root, src.dir)
+	d, err := canvas.ReadStudy(root, src.dir)
 	if err != nil {
 		return fail(err)
 	}
@@ -143,7 +112,7 @@ func (l *Library) prepareFork(ctx context.Context, root *os.Root, dstID, srcID, 
 	}
 	card = d.Objects[i]
 	notebook := dst.kind == "notebook"
-	card.ID, card.PositionLocked = studyID(), false
+	card.ID, card.PositionLocked = canvas.StudyID(), false
 	card.Origin = &StudyOrigin{CanvasID: src.id, CardID: cardID, Revision: d.Revision, ForkedAt: time.Now().Unix()}
 	if card.Generation == "linked-note" && notebook || card.Generation == "lesson-note" {
 		if card.DocumentID != "" {
@@ -160,13 +129,13 @@ func (l *Library) prepareFork(ctx context.Context, root *os.Root, dstID, srcID, 
 			card.Text = lectureLink(card.Title, src.raw)
 		}
 		card.Path, card.Generation = "", "lecture-reference"
-		flattenCard(&card)
+		canvas.FlattenCard(&card)
 	case "conversation":
 		_, dir, err := l.Native.Snapshot().Conversation(src.id, card.ConversationID)
 		if err != nil {
 			return fail(err)
 		}
-		conv, err := readStudyConversation(root, dir+"/tree.json", card.ConversationID)
+		conv, err := canvas.ReadStudyConversation(root, dir+"/tree.json", card.ConversationID)
 		if err != nil {
 			return fail(err)
 		}
@@ -175,10 +144,10 @@ func (l *Library) prepareFork(ctx context.Context, root *os.Root, dstID, srcID, 
 			fmt.Fprintf(&text, "### %s\n\n%s\n\n", strings.TrimSpace(turn.Question), strings.TrimSpace(turn.Answer))
 		}
 		card.Text, card.ConversationID, card.Generation = strings.TrimSpace(text.String()), "", ""
-		flattenCard(&card)
+		canvas.FlattenCard(&card)
 	case "note", "explanation", "knowledge", "practice":
 		if notebook {
-			flattenCard(&card)
+			canvas.FlattenCard(&card)
 		}
 	}
 	if card.Type == "video" && card.Path == "" && card.OriginalPath != "" {
@@ -191,11 +160,11 @@ func (l *Library) prepareFork(ctx context.Context, root *os.Root, dstID, srcID, 
 			card.Text = lectureLink(card.Title, lecture)
 		}
 		card.Generation = "lecture-reference"
-		flattenCard(&card)
+		canvas.FlattenCard(&card)
 	}
 	// Files are copied into a folder of their own; anything else the card
 	// names stays with the source canvas.
-	batch := studyID()
+	batch := canvas.StudyID()
 	folder := dst.dir + "/study-assets/" + batch
 	var files []forkFile
 	copied := map[string]string{}
@@ -229,7 +198,7 @@ func (l *Library) prepareFork(ctx context.Context, root *os.Root, dstID, srcID, 
 	switch {
 	case (card.Type == "image" || card.Type == "pdf" || card.Type == "video") && card.Path == "", card.Type == "pdfdoc" && card.Source == "":
 		card.Path, card.Source = "", ""
-		flattenCard(&card)
+		canvas.FlattenCard(&card)
 	}
 	card.PDFColumn, card.SourceLectureID, card.OriginalPath, card.Sources = "", "", "", nil
 	var strokes []StudyStroke
@@ -238,10 +207,10 @@ func (l *Library) prepareFork(ctx context.Context, root *os.Root, dstID, srcID, 
 		if s.Anchor != cardID {
 			continue
 		}
-		s.ID, s.Anchor, s.Points = studyID(), card.ID, slices.Clone(s.Points)
+		s.ID, s.Anchor, s.Points = canvas.StudyID(), card.ID, slices.Clone(s.Points)
 		if s.Gesture != "" {
 			if gestures[s.Gesture] == "" {
-				gestures[s.Gesture] = studyID()
+				gestures[s.Gesture] = canvas.StudyID()
 			}
 			s.Gesture = gestures[s.Gesture]
 		}
@@ -252,56 +221,36 @@ func (l *Library) prepareFork(ctx context.Context, root *os.Root, dstID, srcID, 
 
 // copyForkFiles publishes the copied files together.
 func copyForkFiles(ctx context.Context, root *os.Root, dir string, files []forkFile) error {
-	if err := checkedStudyDir(root, dir+"/study-assets", true); err != nil {
+	if err := canvas.CheckedStudyDir(root, dir+"/study-assets", true); err != nil {
 		return err
 	}
 	folder := path.Dir(files[0].to)
 	stage := path.Dir(folder) + "/." + path.Base(folder)
-	if err := root.Mkdir(stage, 0o700); err != nil {
+	if err := vault.At(root).Mkdir(stage, 0o700); err != nil {
 		return err
 	}
-	defer root.RemoveAll(stage)
+	defer vault.At(root).RemoveAll(stage)
 	for _, f := range files {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := copyCanvasFile(root, f.from, stage+"/"+path.Base(f.to)); err != nil {
+		if err := copyCanvasFile(ctx, root, f.from, stage+"/"+path.Base(f.to)); err != nil {
 			return err
 		}
 	}
-	return root.Rename(stage, folder)
+	return vault.At(root).Rename(stage, folder)
 }
 
-func copyCanvasFile(root *os.Root, from, to string) error {
-	if err := checkedStudyDir(root, path.Dir(from), false); err != nil {
+func copyCanvasFile(ctx context.Context, root *os.Root, from, to string) error {
+	if err := canvas.CheckedStudyDir(root, path.Dir(from), false); err != nil {
 		return err
 	}
 	st, err := root.Lstat(from)
 	if err != nil {
 		return err
 	}
-	if !st.Mode().IsRegular() || st.Size() > StudyUploadLimit(from) {
+	if !st.Mode().IsRegular() || st.Size() > canvas.StudyUploadLimit(from) {
 		return ErrStudyInvalid
 	}
-	// Recordings are never rewritten, so a link saves copying gigabytes.
-	if isVideoFile(from) && root.Link(from, to) == nil {
-		return nil
-	}
-	in, err := root.Open(from)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	w, err := root.OpenFile(to, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		return err
-	}
-	_, err = io.Copy(w, in)
-	if err == nil {
-		err = w.Sync()
-	}
-	if err = errors.Join(err, w.Close()); err != nil {
-		root.Remove(to)
-	}
-	return err
+	return vault.Stage(ctx, root, from, root, to, export.IsVideoFile(from))
 }

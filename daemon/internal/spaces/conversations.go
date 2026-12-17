@@ -45,7 +45,7 @@ func (c *Catalog) WriteTree(root *os.Root, conv Conversation, data []byte) error
 	if err := vault.Publish(root, stage+"/tree.json", data); err != nil {
 		return err
 	}
-	if err := root.Rename(stage, dir); err != nil {
+	if err := vault.At(root).Rename(stage, dir); err != nil {
 		return err
 	}
 	next := *g
@@ -87,7 +87,7 @@ func (c *Catalog) RemoveBoard(root *os.Root, id string) (err error) {
 	}
 	owner := g.Spaces[b.SpaceID]
 	stage := owner.Dir() + "/.remove-" + b.Key
-	if err = root.Mkdir(stage, 0700); err != nil {
+	if err = vault.At(root).Mkdir(stage, 0700); err != nil {
 		return err
 	}
 	next := *g
@@ -102,13 +102,13 @@ func (c *Catalog) RemoveBoard(root *os.Root, id string) (err error) {
 		}
 	}
 	for i, m := range moves {
-		if err = root.Rename(m[0], m[1]); err != nil {
+		if err = vault.At(root).Rename(m[0], m[1]); err != nil {
 			for j := i - 1; j >= 0; j-- {
-				err = errors.Join(err, root.Rename(moves[j][1], moves[j][0]))
+				err = errors.Join(err, vault.At(root).Rename(moves[j][1], moves[j][0]))
 			}
-			return errors.Join(err, root.Remove(stage))
+			return errors.Join(err, vault.At(root).Remove(stage))
 		}
 	}
 	c.current.Store(&next)
-	return root.RemoveAll(stage)
+	return vault.At(root).RemoveAll(stage)
 }

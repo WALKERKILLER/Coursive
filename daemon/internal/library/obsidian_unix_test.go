@@ -27,7 +27,7 @@ func TestExportObsidianDoesNotBlockOnFIFO(t *testing.T) {
 	if err := syscall.Mkfifo(filepath.Join(out, "课程库.md"), 0o644); err != nil {
 		t.Skip("no FIFOs here:", err)
 	}
-	if err := syscall.Mkfifo(filepath.Join(out, obsidianManifest), 0o644); err != nil {
+	if err := syscall.Mkfifo(filepath.Join(out, ".coursive-export.json"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)

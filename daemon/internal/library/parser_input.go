@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"errors"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io"
 	"os"
 )
@@ -21,7 +22,7 @@ func stageParserInput(ctx context.Context, source *os.File, dest *os.Root, name 
 		return err
 	}
 	{
-		f, err := dest.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		f, err := vault.At(dest).OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if err != nil {
 			return err
 		}
@@ -34,7 +35,7 @@ func stageParserInput(ctx context.Context, source *os.File, dest *os.Root, name 
 			err = f.Sync()
 		}
 		if err = errors.Join(err, f.Close()); err != nil {
-			dest.Remove(name)
+			vault.At(dest).Remove(name)
 			return err
 		}
 	}
@@ -46,7 +47,7 @@ func stageParserInput(ctx context.Context, source *os.File, dest *os.Root, name 
 		err = ctx.Err()
 	}
 	if err != nil {
-		dest.Remove(name)
+		vault.At(dest).Remove(name)
 	}
 	return err
 }

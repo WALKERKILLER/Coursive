@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"os"
 	"path"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 type assetRemovalFile struct {
@@ -15,7 +17,7 @@ type assetRemovalFile struct {
 	size int64
 }
 
-// The caller holds mirrorMu. SQLite's token is the single commit point for the
+// The caller holds commits. SQLite's token is the single commit point for the
 // staged files, the lecture manifest and the rows changed by commit.
 func (l *Library) commitAssetRemoval(ctx context.Context, root *os.Root, parent string, files []assetRemovalFile, manifest courseFileManifest, commit func(string, func() error) error) (int64, error) {
 	var mirror *mirrorTx
@@ -34,7 +36,7 @@ func (l *Library) commitAssetRemoval(ctx context.Context, root *os.Root, parent 
 		for i, f := range files {
 			current, err := root.Lstat(f.path)
 			if err != nil || !os.SameFile(f.info, current) {
-				return fileChanged(f.path)
+				return canvas.FileChanged(f.path)
 			}
 			to := fmt.Sprintf("%s/item-%d", mirror.j.CoursewareStage, i)
 			if err := mirror.move(root, f.path, to); err != nil {
@@ -69,9 +71,9 @@ func (l *Library) commitAssetRemoval(ctx context.Context, root *os.Root, parent 
 	return freed, nil
 }
 
-func readAssetRemovalFile(root *os.Root, rel string, directory bool) (assetRemovalFile, error) {
+func (l *Library) readAssetRemovalFile(root *os.Root, rel string, directory bool) (assetRemovalFile, error) {
 	var file assetRemovalFile
-	if err := checkedStudyDir(root, path.Dir(rel), false); err != nil {
+	if err := canvas.CheckedStudyDir(root, path.Dir(rel), false); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return file, nil
 		}
@@ -84,22 +86,30 @@ func readAssetRemovalFile(root *os.Root, rel string, directory bool) (assetRemov
 	case err != nil:
 		return file, err
 	case directory && !info.IsDir(), !directory && !info.Mode().IsRegular():
-		return file, fileChanged(rel)
+		return file, canvas.FileChanged(rel)
 	}
 	file = assetRemovalFile{path: rel, info: info}
 	if !directory {
 		file.size = info.Size()
 		return file, nil
 	}
-	err = fs.WalkDir(root.FS(), rel, func(_ string, entry fs.DirEntry, err error) error {
-		if err != nil || !entry.Type().IsRegular() {
+	err = l.commits.Outside(func() error {
+		return fs.WalkDir(root.FS(), rel, func(_ string, entry fs.DirEntry, err error) error {
+			if err != nil || !entry.Type().IsRegular() {
+				return err
+			}
+			info, err := entry.Info()
+			if err == nil {
+				file.size += info.Size()
+			}
 			return err
-		}
-		info, err := entry.Info()
-		if err == nil {
-			file.size += info.Size()
-		}
-		return err
+		})
 	})
+	if err == nil {
+		current, e := root.Lstat(rel)
+		if e != nil || !os.SameFile(info, current) || !info.ModTime().Equal(current.ModTime()) {
+			return file, canvas.FileChanged(rel)
+		}
+	}
 	return file, err
 }
