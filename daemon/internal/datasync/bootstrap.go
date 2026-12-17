@@ -142,11 +142,11 @@ func (s *Service) publishRecord(ctx context.Context, f *folderStorage, v any) (s
 		return "", errors.New("同步清单过大")
 	}
 	h := sum(b)
-	if e = f.put(ctx, "objects/"+h, bytes.NewReader(b)); e != nil {
+	if e = f.create(ctx, "objects/"+h, b); e != nil && !os.IsExist(e) {
 		return "", e
 	}
 	var checked json.RawMessage
-	return h, fetchRecord(ctx, f, h, &checked)
+	return h, verifyPublication(ctx, func() error { return fetchRecord(ctx, f, h, &checked) })
 }
 
 // A competing publisher can win only after all referenced objects are
@@ -158,12 +158,14 @@ func (s *Service) publishBootstrap(ctx context.Context, f *folderStorage, old fo
 		if entry.Deleted != 0 || verified[entry.Hash] {
 			continue
 		}
-		r, e := f.open(ctx, "objects/"+entry.Hash)
-		if e != nil {
-			return e
-		}
-		e = copyVerified(ctx, io.Discard, r, entry.Size, entry.Hash)
-		r.Close()
+		e := verifyPublication(ctx, func() error {
+			r, err := f.open(ctx, "objects/"+entry.Hash)
+			if err != nil {
+				return err
+			}
+			defer r.Close()
+			return copyVerified(ctx, io.Discard, r, entry.Size, entry.Hash)
+		})
 		if e != nil {
 			return e
 		}
@@ -270,4 +272,18 @@ func (s *Service) translate(base *folderBase, remote MigrationMap, hashes map[st
 	base.Files = translated
 	base.Version = folderVersion
 	return nil
+}
+
+// A peer PUT may still be streaming on a DAV server without atomic object
+// replacement. Re-read only during publication, always checking the full hash.
+func verifyPublication(ctx context.Context, read func() error) error {
+	for attempt := 0; ; attempt++ {
+		e := read()
+		if attempt >= 5 || (!errors.Is(e, errObjectMismatch) && !errors.Is(e, io.ErrUnexpectedEOF)) {
+			return e
+		}
+		if err := waitLocked(ctx, attempt); err != nil {
+			return err
+		}
+	}
 }

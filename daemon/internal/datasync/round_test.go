@@ -23,6 +23,15 @@ func TestSyncSlowTransferConcurrentWrites(t *testing.T) {
 	connect(t, a, server.URL, false)
 	connect(t, b, server.URL, false)
 	writeTestBoard(t, a.Roots.Library)
+	initial, err := os.OpenRoot(filepath.Join(a.Roots.Library, testBoard))
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseline, err := canvasfiles.SaveCurrent(initial, "", []byte(`{"version":8,"objects":[{"id":"card","text":"original"}],"strokes":[],"layers":[]}`))
+	initial.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
 	const note = "library/" + testContent + "materials.md"
 	a.write(t, note, "base", time.Hour)
 	a.sync(t)
@@ -63,7 +72,7 @@ func TestSyncSlowTransferConcurrentWrites(t *testing.T) {
 					return e
 				}
 				defer board.Close()
-				_, e = canvasfiles.SaveCurrent(board, "", []byte(`{"version":8,"objects":[{"id":"card","text":"edited"}],"strokes":[],"layers":[]}`))
+				_, e = canvasfiles.SaveCurrent(board, baseline.Token, []byte(`{"version":8,"objects":[{"id":"card","text":"edited"}],"strokes":[],"layers":[]}`))
 				return e
 			})
 		}},
