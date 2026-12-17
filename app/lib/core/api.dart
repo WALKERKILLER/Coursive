@@ -438,6 +438,8 @@ class Api {
   });
 
   Future<void> flushSync() async {
+    // A disposed canvas can outlive its generation's final save and ACK.
+    if (leases.frozen) return;
     try {
       await post('/api/sync/flush');
     } on Exception {

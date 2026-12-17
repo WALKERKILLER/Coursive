@@ -51,6 +51,8 @@ void main() {
       expect(calls, hasLength(1));
       resume.complete();
       await Future.wait([a, b, ack]);
+      // Disposing an old canvas after ACK must not schedule another write.
+      await api.flushSync();
       expect(calls, [
         '/api/canvases/a/reading/b',
         '/api/canvases/a/reading/b',

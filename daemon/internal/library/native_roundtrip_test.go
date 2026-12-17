@@ -42,6 +42,32 @@ func TestNativeRoundTrip(t *testing.T) {
 		return lib
 	}
 	lib := open()
+	// A migrated database can carry obsolete file bindings in addition to
+	// the durable device and learning tables. Reuse it before the empty-index run.
+	if err := lib.Store.PutAsset(ctx, store.Asset{LectureID: "L", Kind: "video", Path: "retired/movie.mp4"}); err != nil {
+		t.Fatal(err)
+	}
+	nativeNote, err := lib.SaveNote(ctx, store.Note{Title: "Rebind", Body: "keep", LectureID: "L"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := nativeNote
+	stale.Path = "retired/notes/note.md"
+	stale.Pinned = true
+	if err = lib.Store.PutNote(ctx, stale); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = lib.Reindex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	bound, err := lib.Store.Note(ctx, nativeNote.ID)
+	if err != nil || bound.Path != nativeNote.Path || !bound.Pinned || bound.Body != "keep" {
+		t.Fatal("note not rebound", err, bound)
+	}
+	current, err := lib.Store.Assets(ctx, "L")
+	if err != nil || len(current) != 4 {
+		t.Fatal("stale asset survived rebuild", len(current), err)
+	}
 	g := lib.Native.Snapshot()
 	root, err := os.OpenRoot(active)
 	if err != nil {

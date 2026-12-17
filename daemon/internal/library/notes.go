@@ -292,7 +292,11 @@ func (l *Library) reindexNotes(ctx context.Context) (int, error) {
 
 	for _, old := range prior {
 		byID[old.ID] = old
-		if old.Path == "" {
+		if !isNotePath(old.Path) {
+			// Keep the row (and pin) until a native note with the same ID
+			// proves its new binding. Never open an out-of-scope path.
+			old.Path = ""
+			byID[old.ID] = old
 			continue
 		}
 		if err := ctx.Err(); err != nil {

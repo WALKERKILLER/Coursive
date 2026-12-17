@@ -324,6 +324,14 @@ func (l *Library) pruneMissingLectureAssets(ctx context.Context, root *os.Root, 
 	}
 	hasTranscript := lecture.Segments > 0
 	for _, a := range assets {
+		// A restored index can predate the current layout. Once an explicit
+		// native inventory is available, only Space paths can refer to bytes.
+		if declared != nil && strings.HasPrefix(dir, "spaces/") && !strings.HasPrefix(a.Path, "spaces/") {
+			if err := l.Store.DeleteAsset(ctx, lecture.ID, a.Kind, a.Path); err != nil {
+				return err
+			}
+			continue
+		}
 		switch a.Kind {
 		case "courseware":
 			if strings.HasPrefix(a.Path, dir+"/courseware/") && canvasfiles.PortablePath(a.Path) && missingLectureFile(root, a.Path) {
