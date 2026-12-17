@@ -24,11 +24,13 @@ const bundleSelf = "bundle:self"
 
 // bundleSnapshot names archive members independently of the canvas folder.
 type bundleSnapshot struct {
-	title string
-	err   error
-	refs  map[string]string
-	json  map[string][]byte
-	files map[string]func() (io.ReadCloser, error)
+	title    string
+	revision int64
+	base     string
+	err      error
+	refs     map[string]string
+	json     map[string][]byte
+	files    map[string]func() (io.ReadCloser, error)
 }
 
 func isVideoFile(rel string) bool {
@@ -222,6 +224,7 @@ func (l *Library) snapshotBundle(ctx context.Context, id string, withMedia bool)
 	if err != nil {
 		return fail(err)
 	}
+	snap.revision, snap.base = d.Revision, d.BaseHash
 	for i := range d.Objects {
 		if err = l.portableCard(ctx, root, ref, &d.Objects[i], withMedia, &snap); err != nil {
 			return fail(err)
@@ -380,11 +383,18 @@ func readCanvasJSON(root *os.Root, rel string, limit int64) ([]byte, error) {
 // ExportCanvasBundle writes a canvas as a .coursive package. Without media,
 // recordings are left out and their cards keep only their titles.
 func (l *Library) ExportCanvasBundle(ctx context.Context, id string, withMedia bool, w io.Writer) (string, error) {
+	return l.ExportCanvasBundleAt(ctx, id, withMedia, w, -1, "")
+}
+
+func (l *Library) ExportCanvasBundleAt(ctx context.Context, id string, withMedia bool, w io.Writer, revision int64, base string) (string, error) {
 	snap, root, err := l.snapshotBundle(ctx, id, withMedia)
 	if err != nil {
 		return "", err
 	}
 	defer root.Close()
+	if (revision >= 0 && snap.revision != revision) || (base != "" && snap.base != base) {
+		return "", ErrStudyConflict
+	}
 	bundle := canvasbundle.NewWriter(w, snap.title)
 	names := make([]string, 0, len(snap.json)+len(snap.files))
 	for name := range snap.json {

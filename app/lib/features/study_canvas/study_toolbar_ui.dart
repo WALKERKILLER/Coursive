@@ -447,7 +447,7 @@ extension _StudyToolbars on StudyCanvasState {
         case 'links':
           _connectionSettings();
         case 'export':
-          exportRecovery();
+          unawaited(_chooseExport());
         case 'new-canvas':
           widget.onNewCanvas?.call();
       }
@@ -486,7 +486,7 @@ extension _StudyToolbars on StudyCanvasState {
       PopupMenuItem(value: 'fork', child: Text(l10n.studyForkCard)),
       const PopupMenuItem(value: 'brush', child: Text('画笔与橡皮设置')),
       const PopupMenuItem(value: 'links', child: Text('管理知识关联')),
-      const PopupMenuItem(value: 'export', child: Text('导出画布副本')),
+      PopupMenuItem(value: 'export', child: Text(l10n.cleanExport)),
       if (widget.onNewCanvas != null)
         PopupMenuItem(
           value: 'new-canvas',

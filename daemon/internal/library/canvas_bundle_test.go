@@ -56,6 +56,10 @@ func TestCanvasBundleRoundTripsALectureCanvasAsANotebook(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	var stale bytes.Buffer
+	if _, err := l.ExportCanvasBundleAt(ctx, lectureBoard(t, l, "one"), false, &stale, 99999, ""); !errors.Is(err, ErrStudyConflict) || stale.Len() != 0 {
+		t.Fatalf("stale export emitted %d bytes, err %v", stale.Len(), err)
+	}
 	for _, media := range []bool{false, true} {
 		var buf bytes.Buffer
 		title, err := l.ExportCanvasBundle(ctx, lectureBoard(t, l, "one"), media, &buf)

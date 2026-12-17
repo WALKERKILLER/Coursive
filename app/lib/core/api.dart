@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import '../l10n/l10n.dart';
 import 'library_session.dart';
+import 'atomic_output.dart';
 
 class ApiError implements Exception {
   ApiError(this.status, this.message, {this.captcha = false});
@@ -652,32 +653,32 @@ class Api {
       } catch (_) {}
       throw ApiError(res.statusCode, msg);
     }
-    final tmp = File('${dest.path}.part');
-    final sink = tmp.openWrite();
     var n = 0;
-    try {
-      // Let the file sink pause the HTTP stream while storage catches up.
-      final updates = Stopwatch()..start();
-      await sink.addStream(
-        res.stream.map((chunk) {
-          n += chunk.length;
-          if (updates.elapsedMilliseconds >= 100) {
-            onProgress?.call(n);
-            updates.reset();
-          }
-          return chunk;
-        }),
-      );
-      await sink.close();
-      onProgress?.call(n);
-    } catch (_) {
-      await sink.close().catchError((_) {});
-      await tmp.delete().catchError((_) => tmp);
-      rethrow;
-    }
-    if (await dest.exists())
-      await dest.delete(); // Windows cannot rename over a file
-    await tmp.rename(dest.path);
+    await publishFile(dest, (tmp) async {
+      final sink = tmp.openWrite();
+      try {
+        // Let the file sink pause the HTTP stream while storage catches up.
+        final updates = Stopwatch()..start();
+        await sink.addStream(
+          res.stream.map((chunk) {
+            n += chunk.length;
+            if (updates.elapsedMilliseconds >= 100) {
+              onProgress?.call(n);
+              updates.reset();
+            }
+            return chunk;
+          }),
+        );
+        await sink.close();
+        onProgress?.call(n);
+      } catch (_) {
+        await sink.close().catchError((_) {});
+        rethrow;
+      }
+      if (res.contentLength != null && res.headers['content-encoding'] == null && res.contentLength != n) {
+       throw const FormatException('Incomplete download');
+      }
+    });
     return n;
   }
 

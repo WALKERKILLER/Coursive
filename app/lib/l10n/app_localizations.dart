@@ -98,6 +98,60 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @cleanExport.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出画布'**
+  String get cleanExport;
+
+  /// No description provided for @exportSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'只导出选中内容'**
+  String get exportSelection;
+
+  /// No description provided for @exportIncludeMedia.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含录音和视频'**
+  String get exportIncludeMedia;
+
+  /// No description provided for @exportSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出完成'**
+  String get exportSaved;
+
+  /// No description provided for @exportMdAssets.
+  ///
+  /// In zh, this message translates to:
+  /// **'Markdown 和资源文件夹'**
+  String get exportMdAssets;
+
+  /// No description provided for @exportAsPdf.
+  ///
+  /// In zh, this message translates to:
+  /// **'PDF · 矢量笔迹'**
+  String get exportAsPdf;
+
+  /// No description provided for @exportPngDpi.
+  ///
+  /// In zh, this message translates to:
+  /// **'PNG · 高清图片'**
+  String get exportPngDpi;
+
+  /// No description provided for @exportPending.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先解决画布保存冲突，再导出画布包。'**
+  String get exportPending;
+
+  /// No description provided for @exportRecoveryHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'抢救未保存的草稿'**
+  String get exportRecoveryHint;
+
   /// No description provided for @builtinSkills.
   ///
   /// In zh, this message translates to:

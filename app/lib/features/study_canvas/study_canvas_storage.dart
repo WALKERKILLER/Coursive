@@ -460,7 +460,7 @@ extension _CanvasStorage on StudyCanvasState {
     if (current == null) return;
     try {
       final saved = await _saveCanvasText(
-        await widget.api.encodeCanvasText(current.saveSnapshot(includeView: true)),
+        UnsavedDraft.capture(current).json,
         name: '学习画布-${widget.notebookId ?? widget.ctl.lectureId}.json',
         mime: 'application/json',
       );

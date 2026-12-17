@@ -1,4 +1,13 @@
 {
+  "cleanExport": "Export canvas",
+  "exportSelection": "Export selection only",
+  "exportIncludeMedia": "Include recordings and videos",
+  "exportSaved": "Export complete",
+  "exportMdAssets": "Markdown with assets",
+  "exportAsPdf": "PDF · Vector ink",
+  "exportPngDpi": "PNG · High resolution",
+  "exportPending": "Resolve the save conflict before exporting the canvas bundle.",
+  "exportRecoveryHint": "Rescue unsaved draft",
   "builtinSkills": "Study skills",
   "skillSocratic": "Socratic tutoring",
   "skillHandout": "Handout draft",

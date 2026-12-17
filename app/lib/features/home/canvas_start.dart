@@ -1,18 +1,18 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
+import "package:flutter/foundation.dart" show Float64List, listEquals;
+
 import '../../core/api.dart';
+import '../export/bundle_exporter.dart';
+import '../export/export_destination.dart';
 import '../../core/platform_drop_target.dart';
-import '../../core/mobile_platform.dart';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 
-import '../../core/android_bridge.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
@@ -22,7 +22,6 @@ import '../../theme/tokens.dart';
 import '../../widgets/course_visuals.dart';
 import '../../widgets/horizontal_scroller.dart';
 import '../../widgets/organic_shapes.dart';
-import '../../widgets/pickers.dart';
 import '../../widgets/states.dart';
 import '../library/notebooks.dart';
 import '../library/canvas_navigation.dart';
@@ -134,64 +133,28 @@ class _CanvasGridState extends State<CanvasGrid> {
 
   Future<void> _export(Map item, bool media) async {
     final api = context.read<AppState>().api;
-    final title = '${item['title'] ?? l10n.canvasUntitled}'.replaceAll(
-      RegExp(r'[\\/:*?"<>|]'),
-      '_',
-    );
-    final name = '$title.coursive';
-    final android = !kIsWeb && Platform.isAndroid;
-    final staging = MobilePlatform.embedded
-        ? await Directory.systemTemp.createTemp('coursive-bundle-')
-        : null;
-    final target = staging != null
-        ? path.join(staging.path, name)
-        : android
-        ? '${(await AndroidBridge.info())['cacheDir']}/$name'
-        : await pickSavePath(
-            context,
-            suggestedName: name,
-            type: canvasBundleType,
-            confirm: l10n.commonExport,
-          );
-    if (target == null || !mounted) {
-      if (staging != null) await staging.delete(recursive: true);
-      return;
-    }
+    const destination = ExportDestination();
     setState(() => working = true);
     try {
-      await api.download('${api.canvasPath(item['id'] as String)}/bundle', {
-        if (media) 'media': '1',
-      }, File(target));
-      if (!mounted) return;
-      if (staging != null || android) {
-        final saved = staging != null
-            ? await MobilePlatform.share(target)
-            : await AndroidBridge.saveAs(
-                target,
-                name: name,
-                mime: 'application/zip',
-              );
-        await File(target).delete().catchError((_) => File(target));
-        if (mounted) {
-          showToast(
-            context,
-            saved ? l10n.canvasBundleSaved : l10n.canvasBundleNotSaved,
-            kind: saved ? ToastKind.success : ToastKind.info,
-          );
-        }
-        return;
-      }
-      showToast(
+      final target = await destination.save(
         context,
-        l10n.canvasBundleSaved,
-        action: l10n.commonShowInFolder,
-        onAction: () => revealPath(target),
-        kind: ToastKind.success,
+        '${item['title'] ?? l10n.canvasUntitled}',
+        CanvasFormat.bundle,
+        (file) =>
+            BundleExporter(api).write(item['id'] as String, file, media: media),
       );
+      if (mounted && target != null) {
+        showToast(
+          context,
+          l10n.canvasBundleSaved,
+          action: destination.mobile ? null : l10n.commonShowInFolder,
+          onAction: destination.mobile ? null : () => revealPath(target),
+          kind: ToastKind.success,
+        );
+      }
     } catch (e) {
       if (mounted) showToast(context, errorText(e), kind: ToastKind.error);
     } finally {
-      if (staging != null) await staging.delete(recursive: true);
       if (mounted) setState(() => working = false);
     }
   }

@@ -1,3 +1,10 @@
+import '../export/bundle_exporter.dart';
+import '../export/canvas_scene_renderer.dart';
+import '../export/export_destination.dart';
+import '../export/export_snapshot.dart';
+import '../export/export_menu.dart';
+import '../export/markdown_exporter.dart';
+import '../export/unsaved_draft.dart';
 import '../assistant/attachment_preview.dart';
 import '../assistant/attachment_composer.dart';
 

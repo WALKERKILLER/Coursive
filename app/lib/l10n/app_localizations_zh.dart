@@ -10,6 +10,33 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get cleanExport => '导出画布';
+
+  @override
+  String get exportSelection => '只导出选中内容';
+
+  @override
+  String get exportIncludeMedia => '包含录音和视频';
+
+  @override
+  String get exportSaved => '导出完成';
+
+  @override
+  String get exportMdAssets => 'Markdown 和资源文件夹';
+
+  @override
+  String get exportAsPdf => 'PDF · 矢量笔迹';
+
+  @override
+  String get exportPngDpi => 'PNG · 高清图片';
+
+  @override
+  String get exportPending => '请先解决画布保存冲突，再导出画布包。';
+
+  @override
+  String get exportRecoveryHint => '抢救未保存的草稿';
+
+  @override
   String get builtinSkills => '学习技能';
 
   @override

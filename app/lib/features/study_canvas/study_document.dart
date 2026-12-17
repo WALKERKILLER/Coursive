@@ -631,6 +631,11 @@ int inkOnDark(int color, [String tool = 'pen']) {
 bool studyOnPrintedPage(String? type) =>
     type == 'pdf' || type == 'pdfdoc' || type == 'image';
 
+double sampleInkWidth(double width, StudyBrush? brush, double a, double b) {
+  final pressure = (a + b) * .5;
+  return width * (brush?.radiusScale(pressure) ?? (.35 + .65 * pressure));
+}
+
 void paintInk(
   Canvas canvas,
   List<InkPoint> points,
@@ -717,9 +722,7 @@ void paintInk(
     paint.style = PaintingStyle.stroke;
     for (var i = 1; i < points.length; i++) {
       final a = points[i - 1], b = points[i];
-      final pressure = (a.pressure + b.pressure) * .5;
-      final next =
-          width * (brush?.radiusScale(pressure) ?? (.35 + .65 * pressure));
+      final next = sampleInkWidth(width, brush, a.pressure, b.pressure);
       if (runWidth != null && (runWidth - next).abs() > tolerance) {
         canvas.drawPath(path, paint..strokeWidth = runWidth);
         path = Path()..moveTo(a.p.dx, a.p.dy);
@@ -732,15 +735,7 @@ void paintInk(
     return;
   }
   for (var i = 1; i < points.length; i++) {
-    paint.strokeWidth =
-        width *
-        (brush != null
-            ? brush.radiusScale(
-                (points[i].pressure + points[i - 1].pressure) / 2,
-              )
-            : tool == 'highlighter'
-            ? 1
-            : .35 + .65 * (points[i].pressure + points[i - 1].pressure) / 2);
+    paint.strokeWidth = sampleInkWidth(width, brush, points[i-1].pressure, points[i].pressure);
     canvas.drawLine(points[i - 1].p, points[i].p, paint);
     if (brush?.family == 'pencil') {
       final delta = points[i].p - points[i - 1].p;

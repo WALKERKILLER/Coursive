@@ -10,6 +10,34 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get cleanExport => 'Export canvas';
+
+  @override
+  String get exportSelection => 'Export selection only';
+
+  @override
+  String get exportIncludeMedia => 'Include recordings and videos';
+
+  @override
+  String get exportSaved => 'Export complete';
+
+  @override
+  String get exportMdAssets => 'Markdown with assets';
+
+  @override
+  String get exportAsPdf => 'PDF · Vector ink';
+
+  @override
+  String get exportPngDpi => 'PNG · High resolution';
+
+  @override
+  String get exportPending =>
+      'Resolve the save conflict before exporting the canvas bundle.';
+
+  @override
+  String get exportRecoveryHint => 'Rescue unsaved draft';
+
+  @override
   String get builtinSkills => 'Study skills';
 
   @override

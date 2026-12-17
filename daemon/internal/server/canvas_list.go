@@ -137,7 +137,16 @@ func (s *Server) canvasBundle(w http.ResponseWriter, r *http.Request) {
 	}
 	defer os.Remove(scratch.Name())
 	defer scratch.Close()
-	title, err := s.Lib.ExportCanvasBundle(r.Context(), r.PathValue("id"), r.URL.Query().Get("media") == "1", scratch)
+	q := r.URL.Query()
+	revision := int64(-1)
+	if q.Has("revision") {
+		revision, err = strconv.ParseInt(q.Get("revision"), 10, 64)
+		if err != nil || revision < 0 {
+			writeErr(w, badRequest("画布版本无效"))
+			return
+		}
+	}
+	title, err := s.Lib.ExportCanvasBundleAt(r.Context(), r.PathValue("id"), q.Get("media") == "1", scratch, revision, q.Get("base"))
 	if err != nil {
 		writeErr(w, studyError(err))
 		return

@@ -1,4 +1,13 @@
 {
+  "cleanExport": "导出画布",
+  "exportSelection": "只导出选中内容",
+  "exportIncludeMedia": "包含录音和视频",
+  "exportSaved": "导出完成",
+  "exportMdAssets": "Markdown 和资源文件夹",
+  "exportAsPdf": "PDF · 矢量笔迹",
+  "exportPngDpi": "PNG · 高清图片",
+  "exportPending": "请先解决画布保存冲突，再导出画布包。",
+  "exportRecoveryHint": "抢救未保存的草稿",
   "builtinSkills": "学习技能",
   "skillSocratic": "引导式提问",
   "skillHandout": "讲义草稿",
