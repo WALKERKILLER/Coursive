@@ -6,14 +6,18 @@
   // Version, date and sizes are read again from the `latest` release when the
   // section comes near, so a page built before a release still shows it.
   import { onMount } from 'svelte';
+  import { renderSVG } from 'uqr';
   import Icon from './Icon.svelte';
-  import { CHANNEL, REPO, toRelease, type Asset, type Mirror, type Platform, type Release } from '../data/assets';
+  import { channels, REPO, type Asset, type Mirror, type Platform, type Release } from '../data/assets';
   import type { Dict } from '../i18n/en';
   import type { IconName } from '../icons';
 
-  let { release, mirrors, t, releasesUrl, locale }: { release: Release | null; mirrors: Mirror[]; t: Dict['download']; releasesUrl: string; locale: string } = $props();
+  let { stable, beta, mirrors, t, releasesUrl, locale }: { stable: Release | null; beta: Release | null; mirrors: Mirror[]; t: Dict['download']; releasesUrl: string; locale: string } = $props();
+
+  type Channel = 'stable' | 'beta';
 
   const KEY = 'coursive.route';
+  const CHANNEL_KEY = 'coursive.channel';
   const TTL = 30 * 60 * 1000;
   const order: Platform[] = ['windows', 'macos', 'linux', 'android'];
   const icon: Record<Platform, IconName> = { windows: 'window', macos: 'laptopMac', linux: 'terminal', android: 'android' };
@@ -26,9 +30,89 @@
   let times = $state<Record<string, number | null>>({});
   let testing = $state(false);
   let picking = $state(false);
-  let live = $state<Release | null>(null);
+  let liveStable = $state<Release | null>(null);
+  let liveBeta = $state<Release | null>(null);
+  let channel = $state<Channel>(stable || !beta ? 'stable' : 'beta');
   let root: HTMLElement;
-  const rel = $derived(live ?? release);
+  const stableRel = $derived(liveStable ?? stable);
+  const betaRel = $derived(liveBeta ?? beta);
+  // A channel with nothing behind it falls back to the other one rather than
+  // showing an empty download section.
+  const rel = $derived(channel === 'beta' ? (betaRel ?? stableRel) : (stableRel ?? betaRel));
+  const choices = $derived(
+    [
+      { id: 'stable' as Channel, label: t.channel.stable, release: stableRel },
+      { id: 'beta' as Channel, label: t.channel.beta, release: betaRel },
+    ].filter((c) => c.release),
+  );
+
+  // A phone can scan the Android package from a desktop, so the Android card
+  // carries a QR hover card. It is a fixed element moved to <body> so no
+  // ancestor's overflow or transform can clip it, and it closes on scroll
+  // rather than floating over content it no longer belongs to.
+  let fine = $state(false);
+  let qrOpen = $state(false);
+  let qrBtn: HTMLButtonElement | undefined = $state();
+  let qrCard: HTMLElement | undefined;
+  let qrSvg = $state('');
+  let qrTimer: ReturnType<typeof setTimeout> | undefined;
+  const androidMain = $derived(primary('android'));
+  const canQr = $derived(fine && !!androidMain);
+
+  function portal(node: HTMLElement) {
+    qrCard = node;
+    document.body.appendChild(node);
+    return {
+      destroy() {
+        node.remove();
+        qrCard = undefined;
+      },
+    };
+  }
+
+  // The card hangs below the button at the width of the card it belongs to, so
+  // it covers that card's body evenly instead of cutting a button in half.
+  // Wherever that would run off the viewport it moves above, then beside, and
+  // it never lands on the button that opened it.
+  function place() {
+    if (!qrBtn || !qrCard) return;
+    const pad = 12, gap = 10;
+    const btn = qrBtn.getBoundingClientRect();
+    const host = qrBtn.closest('.card')?.getBoundingClientRect() ?? btn;
+    qrCard.style.width = `${Math.round(Math.min(host.width, innerWidth - 2 * pad))}px`;
+    const c = qrCard.getBoundingClientRect();
+    const fits = (left: number, top: number) =>
+      left >= pad && top >= pad && left + c.width <= innerWidth - pad && top + c.height <= innerHeight - pad;
+    const clear = (left: number, top: number) =>
+      top + c.height <= btn.top || top >= btn.bottom || left + c.width <= btn.left || left >= btn.right;
+    const clampY = (y: number) => Math.min(Math.max(pad, y), Math.max(pad, innerHeight - c.height - pad));
+    const options: [number, number][] = [
+      [host.left, btn.bottom + gap],
+      [host.left, host.top - c.height - gap],
+      [host.left - c.width - gap, clampY(btn.top - 8)],
+      [host.right + gap, clampY(btn.top - 8)],
+      [btn.left - c.width - gap, clampY(btn.top - 8)],
+      [btn.right + gap, clampY(btn.top - 8)],
+    ];
+    const best = options.find(([x, y]) => fits(x, y) && clear(x, y)) ?? [
+      Math.min(Math.max(pad, host.left), Math.max(pad, innerWidth - c.width - pad)),
+      Math.min(Math.max(pad, btn.bottom + gap), Math.max(pad, innerHeight - c.height - pad)),
+    ];
+    qrCard.style.left = `${Math.round(best[0])}px`;
+    qrCard.style.top = `${Math.round(best[1])}px`;
+  }
+
+  function openQr() {
+    clearTimeout(qrTimer);
+    if (!canQr) return;
+    place();
+    qrOpen = true;
+  }
+
+  function closeQr(delay = 140) {
+    clearTimeout(qrTimer);
+    qrTimer = setTimeout(() => (qrOpen = false), delay);
+  }
 
   const byPlatform = (p: Platform) => (rel?.assets ?? []).filter((a) => a.platform === p);
   const primary = (p: Platform) => {
@@ -86,20 +170,43 @@
     }
   }
 
+  // A release older than the one this page was built with would point back in
+  // time, so only a newer one for either channel replaces it.
+  function apply(s: Release | null, b: Release | null) {
+    if (s && (!stable || Date.parse(s.date) >= Date.parse(stable.date))) liveStable = s;
+    if (b && (!beta || Date.parse(b.date) >= Date.parse(beta.date))) liveBeta = b;
+  }
+
   async function refresh() {
     const key = 'coursive.release';
     try {
       const hit = JSON.parse(sessionStorage.getItem(key) ?? 'null');
-      if (hit && Date.now() - hit.at < 10 * 60 * 1000) return void (live = hit.release);
+      if (hit && Date.now() - hit.at < 10 * 60 * 1000) return void apply(hit.stable, hit.beta);
     } catch {}
     try {
-      const res = await fetch(`https://api.github.com/repos/${REPO}/releases/tags/${CHANNEL}`, { headers: { Accept: 'application/vnd.github+json' } });
-      const r = res.ok ? toRelease(await res.json()) : null;
-      // A channel that is behind the build's release would point back in time.
-      if (!r || (release && Date.parse(r.date) < Date.parse(release.date))) return;
-      live = r;
-      sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), release: r }));
+      const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`, { headers: { Accept: 'application/vnd.github+json' } });
+      if (!res.ok) return;
+      const { stable: s, beta: b } = channels(await res.json());
+      apply(s, b);
+      sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), stable: liveStable, beta: liveBeta }));
     } catch {}
+  }
+
+  function setChannel(id: Channel) {
+    channel = id;
+    picking = false;
+    try { localStorage.setItem(CHANNEL_KEY, id); } catch {}
+  }
+
+  // The segmented control is a radiogroup: arrows move the choice and the focus.
+  function onChannelKey(e: KeyboardEvent, i: number) {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = choices[(i + step + choices.length) % choices.length];
+    setChannel(next.id);
+    const group = (e.currentTarget as HTMLElement).closest('[role="radiogroup"]');
+    group?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[choices.indexOf(next)]?.focus();
   }
 
   function choose(id: string) {
@@ -109,9 +216,51 @@
     try { localStorage.setItem(KEY, JSON.stringify({ id, manual: true, at: Date.now(), tag: rel?.tag })); } catch {}
   }
 
+  // Shrinking the window to a phone width removes the trigger; the card must
+  // not reappear on its own when the window grows again.
+  $effect(() => {
+    if (!canQr) qrOpen = false;
+  });
+
+  // The code follows the release and the chosen mirror, so a scan lands on the
+  // same file the button would have downloaded.
+  $effect(() => {
+    const url = androidMain ? via(androidMain.url) : '';
+    qrSvg = url ? renderSVG(url, { border: 2, ecc: 'M' }) : '';
+  });
+
+  $effect(() => {
+    if (!qrOpen) return;
+    const close = () => (qrOpen = false);
+    const move = () => place();
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    const away = (e: PointerEvent) => {
+      const node = e.target as Node;
+      if (!qrCard?.contains(node) && !qrBtn?.contains(node)) close();
+    };
+    addEventListener('scroll', close, { capture: true, passive: true });
+    addEventListener('resize', move);
+    addEventListener('keydown', key);
+    addEventListener('pointerdown', away, true);
+    return () => {
+      removeEventListener('scroll', close, true);
+      removeEventListener('resize', move);
+      removeEventListener('keydown', key);
+      removeEventListener('pointerdown', away, true);
+    };
+  });
+
   onMount(() => {
     os = detect();
+    const mq = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 640px)');
+    const sync = () => (fine = mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
     let restored = false;
+    try {
+      const savedChannel = localStorage.getItem(CHANNEL_KEY);
+      if ((savedChannel === 'beta' && betaRel) || (savedChannel === 'stable' && stableRel)) channel = savedChannel;
+    } catch {}
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
       if (saved && mirrors.some((m) => m.id === saved.id) && (saved.manual || (Date.now() - saved.at < TTL && saved.tag === rel?.tag))) {
@@ -126,13 +275,35 @@
       if (es.some((e) => e.isIntersecting)) { io.disconnect(); refresh(); if (!restored) test(); }
     }, { rootMargin: '600px' });
     io.observe(root);
-    return () => io.disconnect();
+    return () => {
+      io.disconnect();
+      mq.removeEventListener('change', sync);
+    };
   });
 </script>
 
 <div class="dl" bind:this={root}>
   {#if rel}
+    {#if choices.length > 1}
+      <div class="channels" role="radiogroup" aria-label={t.channel.label}>
+        {#each choices as c, i (c.id)}
+          <button
+            role="radio"
+            aria-checked={channel === c.id}
+            class:sel={channel === c.id}
+            tabindex={channel === c.id ? 0 : -1}
+            onclick={() => setChannel(c.id)}
+            onkeydown={(e) => onChannelKey(e, i)}
+          >
+            {#if channel === c.id}<Icon name="check" size={18} />{/if}
+            <span>{c.label}</span>
+            <span class="tag">{c.release!.version}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
     <p class="ver">{t.version.replace('{v}', rel.version).replace('{date}', date)}{#if rel.prerelease}<span class="pre">{t.preview}</span>{/if}</p>
+    {#if channel === 'beta' && rel.prerelease}<p class="channel-note">{t.channel.note}</p>{/if}
     <div class="route">
       <span class="chip" aria-live="polite">
         <Icon name="speed" size={18} />
@@ -161,7 +332,24 @@
         {@const main = primary(p)}
         {#if main}
           <article class="card" class:mine={p === os}>
-            <header><span class="pi"><Icon name={icon[p]} size={26} /></span><h3>{t.platforms[p].name}</h3>{#if p === os}<span class="rec">{t.recommended}</span>{/if}</header>
+            <header>
+              <span class="pi"><Icon name={icon[p]} size={26} /></span><h3>{t.platforms[p].name}</h3>
+              {#if p === 'android' && canQr}
+                <button
+                  class="qr"
+                  type="button"
+                  bind:this={qrBtn}
+                  aria-label={t.qrLabel}
+                  aria-expanded={qrOpen}
+                  onmouseenter={openQr}
+                  onmouseleave={() => closeQr()}
+                  onfocus={openQr}
+                  onblur={() => closeQr()}
+                  onclick={() => (qrOpen ? (qrOpen = false) : openQr())}
+                ><Icon name="qrCode2" size={20} /></button>
+              {/if}
+              {#if p === os}<span class="rec">{t.recommended}</span>{/if}
+            </header>
             <a class="main" href={via(main.url)} rel="noopener"><Icon name="download" size={20} /><span>{label(main)}</span><span class="sz">{mb(main.size)}</span></a>
             {#if byPlatform(p).length > 1}<details>
               <summary>{t.more.replace('{n}', String(byPlatform(p).length - 1))}<Icon name="expandMore" size={18} /></summary>
@@ -176,10 +364,37 @@
     <p class="note">{t.unavailableRelease}</p>
   {/if}
   <a class="all" href={releasesUrl} rel="noopener">{t.all}<Icon name="northEast" size={18} /></a>
+
+  {#if canQr && qrSvg}
+    <div
+      class="qr-card"
+      class:on={qrOpen}
+      use:portal
+      role="group"
+      aria-label={t.qrTitle}
+      onmouseenter={openQr}
+      onmouseleave={() => closeQr(220)}
+    >
+      <div class="qr-plate">{@html qrSvg}</div>
+      <p class="qr-title">{t.qrTitle}</p>
+      <p class="qr-hint">{t.qrHint}</p>
+      {#if androidMain}<p class="qr-file">{androidMain.name}</p>{/if}
+    </div>
+  {/if}
 </div>
 
 <style>
   .dl { display: flex; flex-direction: column; gap: 20px; }
+  /* MD3 segmented button: one outlined pill, the chosen segment filled. */
+  .channels { align-self: flex-start; display: inline-flex; border: 1px solid var(--c-outline); border-radius: 999px; overflow: hidden; max-width: 100%; }
+  .channels button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 18px; border: 0; background: none; color: var(--c-on-surface); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color .15s; }
+  .channels button + button { border-left: 1px solid var(--c-outline); }
+  .channels button:hover:not(.sel) { background: color-mix(in srgb, var(--c-on-surface) 8%, transparent); }
+  .channels button.sel { background: var(--c-secondary-container); color: var(--c-on-secondary-container); }
+  .channels button:focus-visible { outline: 2px solid var(--c-primary); outline-offset: -2px; }
+  .channels .tag { color: var(--c-on-surface-variant); font-variant-numeric: tabular-nums; font-weight: 400; }
+  .channels button.sel .tag { color: inherit; opacity: .8; }
+  .channel-note { color: var(--c-on-surface-variant); font-size: 14px; line-height: 1.55; margin-top: -8px; }
   .ver { color: var(--c-on-surface-variant); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .pre { font-size: 13px; padding: 2px 10px; border-radius: 999px; background: var(--c-tertiary-container); color: var(--c-on-tertiary-container); }
   .route { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -217,4 +432,30 @@
   .note { font-size: 13px; line-height: 1.55; opacity: .8; }
   .all { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; color: var(--c-primary); font-weight: 500; text-decoration: none; }
   .all:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+  /* A quiet icon button: the Android card is the only place a scan helps. */
+  .qr { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 999px; background: none; color: var(--c-on-surface-variant); cursor: pointer; transition: background-color .15s, color .15s; }
+  .qr:hover, .qr[aria-expanded="true"] { background: color-mix(in srgb, currentColor 14%, transparent); color: var(--c-on-surface); }
+  .qr:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+  .card.mine .qr { color: var(--c-on-primary-container); }
+
+  /* Moved to <body> and fixed, so neither an ancestor's overflow nor its
+     transform can clip the card, and it never changes the page's layout. */
+  .qr-card { position: fixed; inset: auto; z-index: 60; width: 236px; padding: 14px; border-radius: 24px; background: var(--c-surface-high); color: var(--c-on-surface); box-shadow: 0 10px 30px rgb(0 0 0 / .22); visibility: hidden; opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity .16s, transform .16s, visibility .16s; }
+  .qr-card.on { visibility: visible; opacity: 1; transform: none; pointer-events: auto; }
+  .qr-plate { border-radius: 12px; overflow: hidden; background: #fff; line-height: 0; max-width: 240px; margin-inline: auto; box-shadow: 0 0 0 1px var(--c-outline-variant); }
+  .qr-plate :global(svg) { display: block; width: 100%; height: auto; }
+  .qr-title { margin: 10px 0 2px; font-size: 14px; font-weight: 600; }
+  .qr-hint { margin: 0; color: var(--c-on-surface-variant); font-size: 12.5px; line-height: 1.5; }
+  .qr-file { margin: 6px 0 0; color: var(--c-on-surface-variant); font-size: 11.5px; word-break: break-all; }
+
+  /* Two segments with versions need the width of the section on a phone. */
+  @media (max-width: 520px) {
+    .channels { align-self: stretch; display: flex; }
+    .channels button { flex: 1; justify-content: center; padding: 0 10px; min-width: 0; }
+    .channels button .tag { display: none; }
+  }
+  @media (pointer: coarse) {
+    .channels button { min-height: 48px; }
+  }
 </style>

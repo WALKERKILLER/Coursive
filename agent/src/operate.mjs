@@ -220,6 +220,10 @@ export async function runOp(op, deps, proposal) {
 		case "edit_schedule": {
 			const base = op.expected;
 			if (!base) throw bad("日程已变化或操作卡已过期，请重新查看", 409);
+			if(op.patch.local_note!==undefined){
+				if(typeof base.local_note!=="string")throw bad("备注已变化，请重新查看",409);
+				return deps.api("PATCH", "/api/lms/items/"+enc(op.id),{...op.patch,base});
+			}
 			return deps.api("PATCH", scheduleItemPath(op.id), { ...op.patch, base });
 		}
 		case "restore_card_position": {
@@ -430,7 +434,7 @@ export function operateTools(deps, conv) {
 				note_id: Type.Optional(Type.String()),
 				t: Type.Optional(Type.Number({ description: "Seconds into the lecture" })),
 				day: Type.Optional(Type.String({ description: "YYYY-MM-DD" })),
-				section: Type.Optional(lit(["appearance", "player", "assistant", "models", "plugins", "downloads", "transcript", "courseware", "knowledge", "storage", "sync", "backup", "notifications", "diagnostics"])),
+				section: Type.Optional(lit(["appearance", "player", "assistant", "models", "plugins", "downloads", "transcript", "courseware", "knowledge", "storage", "obsidian", "notion", "sync", "backup", "notifications", "diagnostics"])),
 			}),
 			execute: async (_id, p) => {
 				const need = { course: "course_id", lecture: "lecture_id", canvas: "lecture_id", note: "note_id" }[p.target];

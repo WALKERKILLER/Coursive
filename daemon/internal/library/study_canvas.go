@@ -41,41 +41,44 @@ type StudyCamera struct {
 	Z float64 `json:"z"`
 }
 type StudyObject struct {
-	Format          string            `json:"format,omitempty"`
-	ContentScale    float64           `json:"content_scale,omitempty"`
-	Rotation        float64           `json:"rotation,omitempty"`
-	QuarterTurns    int               `json:"quarter_turns,omitempty"`
-	ID              string            `json:"id"`
-	Type            string            `json:"type"`
-	Layer           string            `json:"layer"`
-	X               float64           `json:"x"`
-	Y               float64           `json:"y"`
-	W               float64           `json:"w"`
-	H               float64           `json:"h"`
-	Title           string            `json:"title"`
-	HeaderTitle     string            `json:"header_title,omitempty"`
-	Text            string            `json:"text,omitempty"`
-	Path            string            `json:"path,omitempty"`
-	Source          string            `json:"source,omitempty"`
-	DocumentID      string            `json:"document_id,omitempty"`
-	Page            int               `json:"page,omitempty"`
-	PageCount       int               `json:"page_count,omitempty"`
-	PageAspect      float64           `json:"page_aspect,omitempty"`
-	TextBoxes       []StudyTextBox    `json:"text_boxes,omitempty"`
-	Generation      string            `json:"generation,omitempty"`
-	Blocks          []StudyBlock      `json:"blocks,omitempty"`
-	Sources         []StudyAnchor     `json:"sources,omitempty"`
-	Responses       map[string]string `json:"responses,omitempty"`
-	ConversationID  string            `json:"conversation_id,omitempty"`
-	Collapsed       bool              `json:"collapsed,omitempty"`
-	PositionLocked  bool              `json:"position_locked,omitempty"`
-	ExpandedH       float64           `json:"expanded_h,omitempty"`
-	FitContent      bool              `json:"fit_content,omitempty"`
-	SourceLectureID string            `json:"source_lecture_id,omitempty"`
-	OriginalPath    string            `json:"original_path,omitempty"`
-	PDFPaged        bool              `json:"pdf_paged,omitempty"`
-	PDFColumn       string            `json:"pdf_column,omitempty"`
-	Origin          *StudyOrigin      `json:"origin,omitempty"`
+	Transcript      *pluginfabric.Transcript `json:"transcript,omitempty"`
+	SRS             *pluginfabric.SRS        `json:"srs,omitempty"`
+	OriginAnchor    *PDFOrigin               `json:"origin_anchor,omitempty"`
+	Format          string                   `json:"format,omitempty"`
+	ContentScale    float64                  `json:"content_scale,omitempty"`
+	Rotation        float64                  `json:"rotation,omitempty"`
+	QuarterTurns    int                      `json:"quarter_turns,omitempty"`
+	ID              string                   `json:"id"`
+	Type            string                   `json:"type"`
+	Layer           string                   `json:"layer"`
+	X               float64                  `json:"x"`
+	Y               float64                  `json:"y"`
+	W               float64                  `json:"w"`
+	H               float64                  `json:"h"`
+	Title           string                   `json:"title"`
+	HeaderTitle     string                   `json:"header_title,omitempty"`
+	Text            string                   `json:"text,omitempty"`
+	Path            string                   `json:"path,omitempty"`
+	Source          string                   `json:"source,omitempty"`
+	DocumentID      string                   `json:"document_id,omitempty"`
+	Page            int                      `json:"page,omitempty"`
+	PageCount       int                      `json:"page_count,omitempty"`
+	PageAspect      float64                  `json:"page_aspect,omitempty"`
+	TextBoxes       []StudyTextBox           `json:"text_boxes,omitempty"`
+	Generation      string                   `json:"generation,omitempty"`
+	Blocks          []StudyBlock             `json:"blocks,omitempty"`
+	Sources         []StudyAnchor            `json:"sources,omitempty"`
+	Responses       map[string]string        `json:"responses,omitempty"`
+	ConversationID  string                   `json:"conversation_id,omitempty"`
+	Collapsed       bool                     `json:"collapsed,omitempty"`
+	PositionLocked  bool                     `json:"position_locked,omitempty"`
+	ExpandedH       float64                  `json:"expanded_h,omitempty"`
+	FitContent      bool                     `json:"fit_content,omitempty"`
+	SourceLectureID string                   `json:"source_lecture_id,omitempty"`
+	OriginalPath    string                   `json:"original_path,omitempty"`
+	PDFPaged        bool                     `json:"pdf_paged,omitempty"`
+	PDFColumn       string                   `json:"pdf_column,omitempty"`
+	Origin          *StudyOrigin             `json:"origin,omitempty"`
 }
 type StudyStroke struct {
 	ID      string       `json:"id"`
@@ -391,6 +394,15 @@ func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) 
 		if a.PDFColumn != "" && !validStudyID(a.PDFColumn) {
 			return invalid("PDF 列标识")
 		}
+		if a.Transcript != nil && (!(a.Type == "text" && a.Generation == "transcript" && a.Transcript.Provider != "" || a.Type == "note" && a.Transcript.Provider == "") || !a.Transcript.Valid()) {
+			return invalid("字幕时间轴")
+		}
+		if !a.SRS.Valid() {
+			return invalid("复习状态")
+		}
+		if a.OriginAnchor != nil && (a.Type != "text" || !a.OriginAnchor.valid()) {
+			return ErrStudyInvalid
+		}
 		if a.Origin != nil && !a.Origin.valid() {
 			return invalid("卡片来源")
 		}
@@ -612,6 +624,15 @@ func (l *Library) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 		return d, e
 	}
 	d.BaseHash = v.Token
+	if l.PublishInk != nil {
+		scope := "lec:" + id
+		if id == "" {
+			scope = "nb:" + path.Base(dir)
+		}
+		if delta := inkChanges(old, d); len(delta) > 0 {
+			l.PublishInk(studyHash(scope), delta)
+		}
+	}
 	return d, nil
 }
 

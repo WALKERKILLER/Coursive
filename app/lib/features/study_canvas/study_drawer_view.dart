@@ -312,7 +312,17 @@ extension _DrawerView on _CanvasDrawerState {
     );
   }
 
-  Widget _composer(BuildContext context, BoxConstraints box) {
+  Widget _composer(BuildContext context, BoxConstraints box) =>
+      AttachmentComposer(
+        api: api,
+        thread: session,
+        canvas: canvas,
+        core: core,
+        input: input,
+        place: owner._placeChatCards,
+        child: _chatInput(context, box),
+      );
+  Widget _chatInput(BuildContext context, BoxConstraints box) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     return ConstrainedBox(
@@ -378,7 +388,8 @@ extension _DrawerView on _CanvasDrawerState {
                 children: [
                   Row(
                     children: [
-                      const SizedBox(width: Space.sm),
+                      // Centre the 14px icon over the attachment button below.
+                      SizedBox(width: (composerLine(context) - 14) / 2),
                       Icon(
                         Icons.my_location_rounded,
                         size: 14,
@@ -396,16 +407,28 @@ extension _DrawerView on _CanvasDrawerState {
                         ),
                       ),
                       IconButton(
-                        key: const ValueKey('drawer-visuals'), visualDensity: VisualDensity.compact,
-                        tooltip: l10n.workspaceVisuals, isSelected: visuals,
+                        key: const ValueKey('drawer-visuals'),
+                        visualDensity: VisualDensity.compact,
+                        tooltip: l10n.workspaceVisuals,
+                        isSelected: visuals,
                         onPressed: busy ? null : () => setVisuals(!visuals),
-                        icon: Icon(visuals ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 17),
+                        icon: Icon(
+                          visuals
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 17,
+                        ),
                       ),
                       IconButton(
                         visualDensity: VisualDensity.compact,
-                        tooltip: autoApply ? l10n.workspaceAutomaticDelivery : l10n.workspaceReviewedDelivery,
+                        tooltip: autoApply
+                            ? l10n.workspaceAutomaticDelivery
+                            : l10n.workspaceReviewedDelivery,
                         onPressed: busy ? null : toggleDelivery,
-                        icon: Icon(autoApply ? Icons.bolt : Icons.rate_review_outlined, size: 17),
+                        icon: Icon(
+                          autoApply ? Icons.bolt : Icons.rate_review_outlined,
+                          size: 17,
+                        ),
                       ),
                       if (owner._regionSelection != null && snapshots.isEmpty)
                         TextButton.icon(
@@ -463,12 +486,20 @@ extension _DrawerView on _CanvasDrawerState {
                       ),
                     ),
                   if (ambientFocus case final focus?)
-                    Align(alignment: Alignment.centerLeft, child: InputChip(
-                      key: const ValueKey('drawer-ambient-focus'), visualDensity: VisualDensity.compact,
-                      avatar: const Icon(Icons.center_focus_weak, size: 16),
-                      label: Text('${l10n.workspaceCurrentView} · ${focus['label']}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                      onDeleted: () => ignoreFocus(focus['id'] as String),
-                    )),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: InputChip(
+                        key: const ValueKey('drawer-ambient-focus'),
+                        visualDensity: VisualDensity.compact,
+                        avatar: const Icon(Icons.center_focus_weak, size: 16),
+                        label: Text(
+                          '${l10n.workspaceCurrentView} · ${focus['label']}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onDeleted: () => ignoreFocus(focus['id'] as String),
+                      ),
+                    ),
                   if (chips.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
@@ -485,7 +516,10 @@ extension _DrawerView on _CanvasDrawerState {
                             Builder(
                               builder: (context) {
                                 final labelText = '${c['label'] ?? ''}';
-                                final quote = _chipQuoteSnippet(c, maxChars: 26);
+                                final quote = _chipQuoteSnippet(
+                                  c,
+                                  maxChars: 26,
+                                );
                                 final fullQuote = _chipQuoteSnippet(
                                   c,
                                   maxChars: 240,
@@ -524,12 +558,16 @@ extension _DrawerView on _CanvasDrawerState {
                         ],
                       ),
                     ),
-                  if (matches.isNotEmpty || cardMatches.isNotEmpty || lessonMatches.isNotEmpty)
+                  const AttachmentTray(),
+                  if (matches.isNotEmpty ||
+                      cardMatches.isNotEmpty ||
+                      lessonMatches.isNotEmpty)
                     _resourceMenu(),
                   const SizedBox(height: Space.xs),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
+                      const AttachmentButton(),
                       Expanded(
                         child: CallbackShortcuts(
                           bindings: {
@@ -559,9 +597,12 @@ extension _DrawerView on _CanvasDrawerState {
                               focusedBorder: InputBorder.none,
                               filled: false,
                               isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(
+                              visualDensity: VisualDensity.standard,
+                              hintMaxLines: 1,
+                              contentPadding: composerInputPadding(
+                                context,
+                                Theme.of(context).textTheme.bodyLarge,
                                 horizontal: Space.sm,
-                                vertical: 10,
                               ),
                             ),
                           ),
@@ -579,6 +620,7 @@ extension _DrawerView on _CanvasDrawerState {
                             child: busy
                                 ? IconButton.filledTonal(
                                     key: const ValueKey('drawer-stop'),
+                                    style: composerControl(),
                                     tooltip: l10n.commonStop,
                                     onPressed: cancelling ? null : stop,
                                     icon: const Icon(Icons.stop_rounded),
@@ -586,14 +628,16 @@ extension _DrawerView on _CanvasDrawerState {
                                 : IconButton.filled(
                                     key: const ValueKey('drawer-send'),
                                     tooltip: l10n.drawerSend,
-                                    style: empty
-                                        ? IconButton.styleFrom(
-                                            backgroundColor: cs.onSurface
-                                                .withValues(alpha: 0.12),
-                                            foregroundColor: cs.onSurface
-                                                .withValues(alpha: 0.38),
-                                          )
-                                        : null,
+                                    style: composerControl(
+                                      empty
+                                          ? IconButton.styleFrom(
+                                              backgroundColor: cs.onSurface
+                                                  .withValues(alpha: 0.12),
+                                              foregroundColor: cs.onSurface
+                                                  .withValues(alpha: 0.38),
+                                            )
+                                          : null,
+                                    ),
                                     onPressed: binding > 0
                                         ? null
                                         : () => send(),
@@ -703,23 +747,27 @@ extension _DrawerView on _CanvasDrawerState {
                                               MediaQuery(
                                                 data: MediaQuery.of(context).copyWith(
                                                   textScaler: TextScaler.linear(
-                                                    MediaQuery.textScalerOf(context)
-                                                            .scale(1) *
-                                                        (prefs?.chatTextScale ?? 1.0),
+                                                    MediaQuery.textScalerOf(
+                                                          context,
+                                                        ).scale(1) *
+                                                        (prefs?.chatTextScale ??
+                                                            1.0),
                                                   ),
                                                 ),
                                                 child: SelectionArea(
                                                   child: SingleChildScrollView(
                                                     controller: scroll,
-                                                    padding: const EdgeInsets.fromLTRB(
-                                                      Space.md,
-                                                      Space.xs,
-                                                      Space.md,
-                                                      Space.md,
-                                                    ),
+                                                    padding:
+                                                        const EdgeInsets.fromLTRB(
+                                                          Space.md,
+                                                          Space.xs,
+                                                          Space.md,
+                                                          Space.md,
+                                                        ),
                                                     child: Column(
                                                       crossAxisAlignment:
-                                                          CrossAxisAlignment.stretch,
+                                                          CrossAxisAlignment
+                                                              .stretch,
                                                       children: [
                                                         if (loaded &&
                                                             turns.isEmpty &&
@@ -735,8 +783,15 @@ extension _DrawerView on _CanvasDrawerState {
                                                           _bubble(
                                                             turn,
                                                             prefs: prefs,
-                                                            minAnswerHeight: identical(turn, anchoredTail) &&
-                                                                turn['id'] == _anchorTurnId ? minResponseHeight : 0,
+                                                            minAnswerHeight:
+                                                                identical(
+                                                                      turn,
+                                                                      anchoredTail,
+                                                                    ) &&
+                                                                    turn['id'] ==
+                                                                        _anchorTurnId
+                                                                ? minResponseHeight
+                                                                : 0,
                                                           ),
                                                       ],
                                                     ),
@@ -751,19 +806,26 @@ extension _DrawerView on _CanvasDrawerState {
                                                     key: const ValueKey(
                                                       'drawer-scroll-bottom',
                                                     ),
-                                                    color: cs.surfaceContainerHighest,
+                                                    color: cs
+                                                        .surfaceContainerHighest,
                                                     elevation: 3,
                                                     shadowColor: cs.shadow
-                                                        .withValues(alpha: 0.18),
+                                                        .withValues(
+                                                          alpha: 0.18,
+                                                        ),
                                                     shape: CircleBorder(
                                                       side: BorderSide(
                                                         color: cs.outlineVariant
-                                                            .withValues(alpha: 0.6),
+                                                            .withValues(
+                                                              alpha: 0.6,
+                                                            ),
                                                       ),
                                                     ),
-                                                    clipBehavior: Clip.antiAlias,
+                                                    clipBehavior:
+                                                        Clip.antiAlias,
                                                     child: IconButton(
-                                                      tooltip: l10n.drawerScrollToBottom,
+                                                      tooltip: l10n
+                                                          .drawerScrollToBottom,
                                                       visualDensity:
                                                           VisualDensity.compact,
                                                       iconSize: 18,
@@ -791,17 +853,20 @@ extension _DrawerView on _CanvasDrawerState {
                                       width: 8,
                                       child: Tooltip(
                                         message: l10n.drawerResize,
-                                        waitDuration:
-                                            const Duration(milliseconds: 600),
+                                        waitDuration: const Duration(
+                                          milliseconds: 600,
+                                        ),
                                         child: MouseRegion(
-                                          cursor: SystemMouseCursors.resizeLeftRight,
+                                          cursor: SystemMouseCursors
+                                              .resizeLeftRight,
                                           onEnter: (_) => setResizeHover(true),
                                           onExit: (_) => setResizeHover(false),
                                           child: GestureDetector(
                                             key: const ValueKey(
                                               'drawer-resize-handle',
                                             ),
-                                            behavior: HitTestBehavior.translucent,
+                                            behavior:
+                                                HitTestBehavior.translucent,
                                             onHorizontalDragUpdate: (d) =>
                                                 resizeDrawer(
                                                   d.delta.dx,
@@ -822,7 +887,9 @@ extension _DrawerView on _CanvasDrawerState {
                                                     ? 3
                                                     : 0,
                                                 color: cs.primary.withValues(
-                                                  alpha: _resizing ? 0.55 : 0.25,
+                                                  alpha: _resizing
+                                                      ? 0.55
+                                                      : 0.25,
                                                 ),
                                               ),
                                             ),
@@ -869,7 +936,11 @@ extension _DrawerView on _CanvasDrawerState {
     }
   }
 
-  Widget _bubble(Map<String, dynamic> turn, {UiPrefs? prefs, double minAnswerHeight = 0}) {
+  Widget _bubble(
+    Map<String, dynamic> turn, {
+    UiPrefs? prefs,
+    double minAnswerHeight = 0,
+  }) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final question = turn['question'] as String? ?? '';
@@ -992,8 +1063,15 @@ extension _DrawerView on _CanvasDrawerState {
     );
 
     final turnId = '${turn['id'] ?? ''}';
-    final thinking = '${turn['thinking'] ?? (turn['result'] is Map ? (turn['result'] as Map)['thinking'] : null) ?? ''}'.trim();
-    final thinkingMs = (turn['thinking_ms'] ?? (turn['result'] is Map ? (turn['result'] as Map)['thinking_ms'] : null)) as num?;
+    final thinking =
+        '${turn['thinking'] ?? (turn['result'] is Map ? (turn['result'] as Map)['thinking'] : null) ?? ''}'
+            .trim();
+    final thinkingMs =
+        (turn['thinking_ms'] ??
+                (turn['result'] is Map
+                    ? (turn['result'] as Map)['thinking_ms']
+                    : null))
+            as num?;
     final showThinking = thinking.isNotEmpty && (prefs?.showThinking ?? true);
     final thinkingOpen = _thinkingExpanded[turnId] ?? false;
 
@@ -1006,9 +1084,7 @@ extension _DrawerView on _CanvasDrawerState {
           decoration: BoxDecoration(
             color: cs.surfaceContainerHighest.withValues(alpha: 0.55),
             borderRadius: BorderRadius.circular(Corners.md),
-            border: Border.all(
-              color: cs.outlineVariant.withValues(alpha: 0.5),
-            ),
+            border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1035,7 +1111,10 @@ extension _DrawerView on _CanvasDrawerState {
                               ? l10n.drawerThinking
                               : (thinkingMs != null && thinkingMs >= 500
                                     ? l10n.drawerThoughtFor(
-                                        math.max(1, (thinkingMs / 1000).round()),
+                                        math.max(
+                                          1,
+                                          (thinkingMs / 1000).round(),
+                                        ),
                                       )
                                     : l10n.drawerThoughtProcess),
                           style: tt.labelMedium?.copyWith(
@@ -1166,20 +1245,42 @@ extension _DrawerView on _CanvasDrawerState {
         ),
       if (turn['result'] case {'recovery_action': {'type': final String type}})
         ActionChip(
-          label: Text(type == 'enable_visuals' ? l10n.workspaceEnableRetry : l10n.workspaceConfigureVision),
-          onPressed: busy ? null : () async {
-            if (type == 'enable_visuals') { setVisuals(true); await regenerate(turn); }
-            else { await showModelPicker(context); }
-          },
+          label: Text(
+            type == 'enable_visuals'
+                ? l10n.workspaceEnableRetry
+                : l10n.workspaceConfigureVision,
+          ),
+          onPressed: busy
+              ? null
+              : () async {
+                  if (type == 'enable_visuals') {
+                    setVisuals(true);
+                    await regenerate(turn);
+                  } else {
+                    await showModelPicker(context);
+                  }
+                },
         ),
       if (turn['result'] case {'quiz': final Map quiz}) ...[
         if (quiz['undone'] != true)
-          QuizCard(quiz: Quiz({'id': quiz['quiz_id'], 'title': quiz['title'], 'count': quiz['count']}), dense: true),
+          QuizCard(
+            quiz: Quiz({
+              'id': quiz['quiz_id'],
+              'title': quiz['title'],
+              'count': quiz['count'],
+            }),
+            dense: true,
+          ),
         if (quiz['undone'] != true)
-          TextButton(onPressed: () => undoQuiz(turn, quiz), child: Text(l10n.workspaceUndo))
-        else Text(l10n.commonUndone),
+          TextButton(
+            onPressed: () => undoQuiz(turn, quiz),
+            child: Text(l10n.workspaceUndo),
+          )
+        else
+          Text(l10n.commonUndone),
       ],
-      if (turn['result'] case {'canvas_receipt': final Map receipt}) _receipt(receipt),
+      if (turn['result'] case {'canvas_receipt': final Map receipt})
+        _receipt(receipt),
       if ('${turn['error'] ?? ''}'.isNotEmpty)
         Container(
           margin: const EdgeInsets.only(top: Space.sm),
@@ -1206,7 +1307,9 @@ extension _DrawerView on _CanvasDrawerState {
             ],
           ),
         ),
-      if (!pending && (answer.isNotEmpty || state == 'error' || state == 'cancelled'))
+      if (!pending && turns.contains(turn)) versionControls(turn),
+      if (!pending &&
+          (answer.isNotEmpty || state == 'error' || state == 'cancelled'))
         Row(
           children: [
             if (answer.isNotEmpty)
@@ -1222,7 +1325,10 @@ extension _DrawerView on _CanvasDrawerState {
                 },
                 icon: const Icon(Icons.copy_rounded),
               ),
-            if (answer.isNotEmpty && state == 'done' && turn['result']?['canvas_receipt'] == null && turn['result']?['quiz'] == null)
+            if (answer.isNotEmpty &&
+                state == 'done' &&
+                turn['result']?['canvas_receipt'] == null &&
+                turn['result']?['quiz'] == null)
               IconButton(
                 visualDensity: VisualDensity.compact,
                 iconSize: 18,
@@ -1237,8 +1343,12 @@ extension _DrawerView on _CanvasDrawerState {
                 key: ValueKey('drawer-regenerate-$turnId'),
                 visualDensity: VisualDensity.compact,
                 iconSize: 17,
-                tooltip: state == 'error' ? l10n.drawerRetry : l10n.drawerRegenerate,
-                onPressed: (busy || binding > 0) ? null : () => regenerate(turn),
+                tooltip: state == 'error'
+                    ? l10n.drawerRetry
+                    : l10n.drawerRegenerate,
+                onPressed: (busy || binding > 0)
+                    ? null
+                    : () => regenerate(turn),
                 icon: const Icon(Icons.refresh_rounded),
               ),
             if (answer.isNotEmpty && state == 'done')
@@ -1286,33 +1396,47 @@ extension _DrawerView on _CanvasDrawerState {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           KeyedSubtree(key: _turnKey(turnId), child: userBubble),
+          if (turn['files'] is List)
+            AttachmentChips(
+              api,
+              turn['files'],
+              remove: busy ? null : (file) => detachFile(turn, file),
+              canvas: canvas,
+              place: owner._placeChatCards,
+              contains: owner._hasChatCard,
+            ),
           ConstrainedBox(
             constraints: BoxConstraints(minHeight: minAnswerHeight),
             child: Align(
               alignment: Alignment.topLeft,
-              child: assistantParts.isEmpty ? const SizedBox.shrink() : Padding(
-                  padding: const EdgeInsets.only(top: Space.xs, bottom: Space.sm),
-                  child: prefs?.chatBubbles == true
-                      ? Container(
-                          padding: const EdgeInsets.fromLTRB(
-                            Space.md,
-                            Space.md,
-                            Space.md,
-                            Space.xs,
-                          ),
-                          decoration: BoxDecoration(
-                            color: cs.surfaceContainer,
-                            borderRadius: const BorderRadius.only(
-                              topLeft: Radius.circular(Corners.sm),
-                              topRight: Radius.circular(Corners.xl),
-                              bottomLeft: Radius.circular(Corners.xl),
-                              bottomRight: Radius.circular(Corners.xl),
-                            ),
-                          ),
-                          child: assistantContent,
-                        )
-                      : assistantContent,
-                ),
+              child: assistantParts.isEmpty
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(
+                        top: Space.xs,
+                        bottom: Space.sm,
+                      ),
+                      child: prefs?.chatBubbles == true
+                          ? Container(
+                              padding: const EdgeInsets.fromLTRB(
+                                Space.md,
+                                Space.md,
+                                Space.md,
+                                Space.xs,
+                              ),
+                              decoration: BoxDecoration(
+                                color: cs.surfaceContainer,
+                                borderRadius: const BorderRadius.only(
+                                  topLeft: Radius.circular(Corners.sm),
+                                  topRight: Radius.circular(Corners.xl),
+                                  bottomLeft: Radius.circular(Corners.xl),
+                                  bottomRight: Radius.circular(Corners.xl),
+                                ),
+                              ),
+                              child: assistantContent,
+                            )
+                          : assistantContent,
+                    ),
             ),
           ),
         ],

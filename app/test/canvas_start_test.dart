@@ -86,7 +86,9 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(api.created, ['Review']);
-    expect(api.uploads, ['/api/canvases/nb%3A$fixtureNotebook/assets Review.md']);
+    expect(api.uploads, [
+      '/api/canvases/nb%3A$fixtureNotebook/assets Review.md',
+    ]);
     await t.tap(find.byTooltip('返回').first);
     await t.pumpAndSettle();
     expect(api.doc['objects'].single['title'], 'Review.md');
@@ -116,6 +118,23 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Exam map'), findsOneWidget);
     expect(find.text('Lecture'), findsOneWidget);
+    for (final hold in [false, true]) {
+      if (hold) {
+        await t.longPress(find.text('Exam map'));
+      } else {
+        await t.tap(find.byTooltip(l10n.commonMore).first);
+      }
+      await t.pumpAndSettle();
+      for (final action in [
+        l10n.canvasPin,
+        l10n.commonRename,
+        l10n.commonDelete,
+      ]) {
+        expect(find.text(action), findsOneWidget);
+      }
+      await t.tapAt(const Offset(2, 2));
+      await t.pumpAndSettle();
+    }
     await t.tap(find.text('Exam map'));
     await t.pumpAndSettle();
     expect(find.byType(StudyCanvas), findsOneWidget);
@@ -188,8 +207,8 @@ void main() {
     for (final entry in [
       (l10n.canvasMaterials, Tabs.materials),
       (l10n.commonSchedule, Tabs.schedule),
-      (l10n.navTasks, Tabs.tasks),
       (l10n.commonDownload, Tabs.downloads),
+      (l10n.commonScheduledTasks, Tabs.tasks),
       (l10n.commonPlugins, Tabs.plugins),
       (l10n.commonSettings, Tabs.settings),
       (l10n.navCanvas, Tabs.home),

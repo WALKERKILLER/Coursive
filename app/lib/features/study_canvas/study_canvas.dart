@@ -1,3 +1,6 @@
+import '../assistant/attachment_preview.dart';
+import '../assistant/attachment_composer.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -5,8 +8,10 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import '../../core/platform_drop_target.dart';
+import '../../core/chat_core.dart';
 import '../../core/mobile_platform.dart';
 import '../../core/stylus_contact.dart';
+
 import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:crypto/crypto.dart' show sha256;
@@ -34,6 +39,7 @@ import '../../core/clipboard_files.dart';
 import '../../core/format.dart';
 import '../../core/models.dart' hide Source;
 import '../../core/plugins.dart';
+import '../../core/plugin_navigation.dart';
 import '../../core/profile.dart' show UserProfile;
 import '../../core/ui_slots.dart';
 import '../../theme/glass.dart';
@@ -54,11 +60,12 @@ import '../../core/reference_navigation.dart';
 import '../library/markdown_focus_reader.dart' show MarkdownFocusReader;
 import '../plugins/canvas_fallback.dart';
 import '../plugins/plugin_actions.dart' show PluginViewPatch;
-import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;
+import '../plugins/plugin_contributions.dart'
+    show PluginViewPatchScope, PluginRenderFallback;
 import '../player/pdf_dock.dart';
-import '../settings/models_page.dart' show AssistantModelButton, showModelPicker;
-import '../assistant/assistant_aurora.dart'
-    show AssistantLiveText, AuroraEdge;
+import '../settings/models_page.dart'
+    show AssistantModelButton, showModelPicker;
+import '../assistant/assistant_aurora.dart' show AssistantLiveText, AuroraEdge;
 import '../assistant/assistant_controller.dart';
 import '../assistant/bot_avatar.dart'
     show BotAvatar, BotMood, kBotMoodLabels, kDefaultBotShape;
@@ -74,6 +81,8 @@ import 'study_viewport_culling.dart';
 import 'study_canvas_papers.dart';
 import 'study_image_reader.dart';
 import 'study_paper_reader.dart';
+import 'pdf_selection.dart';
+import '../plugins/selection_context.dart';
 import '../player/recording_navigation.dart';
 import 'study_document.dart';
 import 'handout_lecture_links.dart';
@@ -103,7 +112,10 @@ import 'study_input_router.dart';
 import 'package:val_latex_flutter/val_latex_flutter.dart' hide Segment;
 
 part 'study_clip_transcript.dart';
+part 'study_link_import.dart';
 part 'study_paper_focus.dart';
+part 'study_pdf_selection.dart';
+part 'study_document_parse.dart';
 part 'study_assistant.dart';
 part 'study_import.dart';
 part 'study_audio.dart';
@@ -286,6 +298,7 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     return _currentDrawerKey;
   }
+
   List<Map> _deskDrafts = [];
   // Cards a desk assistant is reading, with who reads them.
   final _deskReading = <String, String>{};
@@ -325,7 +338,9 @@ class StudyCanvasState extends State<StudyCanvas>
 
   /// Enabled plugins and whether one offers a canvas tool, read in [build].
   Set<String> _enabledPlugins = const {};
-  bool _hasCanvasTools = false;
+  /// The overlay the learner opened, by registration key: a plugin refresh
+  /// replaces contribution instances but keeps their keys.
+  String? _openOverlay;
   StudyTool _tool = StudyTool.select;
   int _color = 0xff25344a;
   double _penWidth = 3;
@@ -369,7 +384,8 @@ class StudyCanvasState extends State<StudyCanvas>
   bool get _temporaryEraser => _erasing && _tool != StudyTool.eraser;
   bool _draggingSnapshot = false;
   bool _selectionReady = false;
-  bool get _selectionDragging => _transform.selectionHandle != null ||
+  bool get _selectionDragging =>
+      _transform.selectionHandle != null ||
       (_selectionReady && _contacts.role == CanvasGesture.objectDragging);
   bool _selectionToolbarDocked = false, _selectionMeasurePending = false;
   List<Rect> _selectionObstacles = [];
@@ -429,8 +445,8 @@ class StudyCanvasState extends State<StudyCanvas>
   final _papers = StudyCanvasPapers();
   final _visibility = StudyViewportCulling();
   bool _pdfPageCard(StudyCard c) =>
-      _inlinePDF &&
       c.type == 'pdf' &&
+      _inlinePDF &&
       c.pdfColumn.isNotEmpty &&
       document!.cardById(c.pdfColumn)?.type == 'pdfdoc';
   final _cardHeaderActions = <String, GlobalKey>{};
@@ -497,6 +513,15 @@ class StudyCanvasState extends State<StudyCanvas>
   void _update(VoidCallback action) => setState(action);
   ValueNotifier<bool> get _pinching => _contacts.pinching;
   bool get _pdfPinching => _pinching.value;
+
+  void _releaseOverviewReaders() {
+    if (!_pdfPinching &&
+        _visibility.overview &&
+        _pdfBodies.values.any((key) => key.currentState != null)) {
+      _visibility.revision.value++;
+    }
+  }
+
   Rect? _marquee;
   final int _cardTextEpoch = 0;
   bool get _erasing => _contacts.role == CanvasGesture.inkErasing;
@@ -505,9 +530,11 @@ class StudyCanvasState extends State<StudyCanvas>
   @override
   void initState() {
     super.initState();
+    _pinching.addListener(_releaseOverviewReaders);
     WidgetsBinding.instance.addObserver(this);
     widget._player?.position.addListener(_lessonPosition);
-    if (widget._player?.playing == true || widget.playheadMs > 0) _lessonPosition();
+    if (widget._player?.playing == true || widget.playheadMs > 0)
+      _lessonPosition();
     FocusManager.instance.addEarlyKeyEventHandler(_earlyCanvasKey);
     _load();
     unawaited(_restoreDesk());
@@ -525,7 +552,11 @@ class StudyCanvasState extends State<StudyCanvas>
     });
     _storage.syncSubscription = widget.api.sse('/api/events').listen((e) {
       final data = e['data'] as Map?;
-      if (e['type'] == 'desk_folder_receipt' && data?['canvas_id'] == (widget.standalone ? 'nb:${widget.workspaceId}' : 'lec:${widget.workspaceId}')) {
+      if (e['type'] == 'desk_folder_receipt' &&
+          data?['canvas_id'] ==
+              (widget.standalone
+                  ? 'nb:${widget.workspaceId}'
+                  : 'lec:${widget.workspaceId}')) {
         _folderReceipt(data!);
       }
       if (data?['kind'] == _deskKind && data?['id'] == widget.workspaceId) {
@@ -641,7 +672,8 @@ class StudyCanvasState extends State<StudyCanvas>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _drawerKey.currentState?._persistDraft();
+    if (state != AppLifecycleState.resumed)
+      _drawerKey.currentState?._persistDraft();
     if (state == AppLifecycleState.resumed) {
       if (_hasUnsavedEdits &&
           !_storage.remotePending &&
@@ -729,7 +761,8 @@ class StudyCanvasState extends State<StudyCanvas>
       _cancelInteraction();
       return KeyEventResult.handled;
     }
-    if (Platform.isIOS || event.logicalKey != LogicalKeyboardKey.keyV ||
+    if ((event.logicalKey != LogicalKeyboardKey.keyV &&
+            event.logicalKey != LogicalKeyboardKey.keyK) ||
         !_commandOnly()) {
       return KeyEventResult.ignored;
     }
@@ -738,7 +771,11 @@ class StudyCanvasState extends State<StudyCanvas>
         ? contextWithFocus!.widget as EditableText
         : contextWithFocus?.findAncestorWidgetOfExactType<EditableText>();
     if (field != null && !field.readOnly) return KeyEventResult.ignored;
-    unawaited(_import(fromClipboard: true));
+    if (event.logicalKey == LogicalKeyboardKey.keyK) {
+      _plugins();
+    } else {
+      unawaited(_import(fromClipboard: true));
+    }
     return KeyEventResult.handled;
   }
 
@@ -764,9 +801,9 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   bool handleKey(KeyEvent e) {
-    if (document == null || (e is! KeyDownEvent && e is! KeyRepeatEvent)) return false;
-    if (e.logicalKey == LogicalKeyboardKey.escape &&
-        _contacts.active) {
+    if (document == null || (e is! KeyDownEvent && e is! KeyRepeatEvent))
+      return false;
+    if (e.logicalKey == LogicalKeyboardKey.escape && _contacts.active) {
       _cancelInteraction();
       return true;
     }
@@ -840,7 +877,8 @@ class StudyCanvasState extends State<StudyCanvas>
   @override
   void didUpdateWidget(StudyCanvas oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget._player != widget._player || oldWidget.notebookId != widget.notebookId) {
+    if (oldWidget._player != widget._player ||
+        oldWidget.notebookId != widget.notebookId) {
       oldWidget._player?.position.removeListener(_lessonPosition);
       widget._player?.position.addListener(_lessonPosition);
       _lecturePosition.value = null;
@@ -848,7 +886,8 @@ class StudyCanvasState extends State<StudyCanvas>
       _handoutLinks = null;
       _receiptLectures.clear();
       _receiptReads.clear();
-      if (widget._player?.playing == true || widget.playheadMs > 0) _lessonPosition();
+      if (widget._player?.playing == true || widget.playheadMs > 0)
+        _lessonPosition();
     }
   }
 
@@ -888,6 +927,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _predictionExpiry?.cancel();
     unawaited(_stylusEvents?.cancel());
     _transform.dispose();
+    _pinching.removeListener(_releaseOverviewReaders);
     _visibility.dispose();
     _motion.dispose();
     _contacts.dispose();
@@ -895,7 +935,9 @@ class StudyCanvasState extends State<StudyCanvas>
     _threadTick.dispose();
     _textInput.dispose();
     _textFocus.dispose();
-    for (final c in _markdownScroll.values) { c.dispose(); }
+    for (final c in _markdownScroll.values) {
+      c.dispose();
+    }
     _evidenceFocus.dispose();
     _readerEvidence.dispose();
     _focusedMarkdown.dispose();
@@ -936,18 +978,25 @@ class StudyCanvasState extends State<StudyCanvas>
       drawer._persistDraft();
       await drawer._writes[drawer.session];
     }
-    return _flushCanvas(commitEditor:commitEditor,allowLocalRecovery:allowLocalRecovery);
+    return _flushCanvas(
+      commitEditor: commitEditor,
+      allowLocalRecovery: allowLocalRecovery,
+    );
   }
 
   Future<void> exportRecovery() => _exportRecovery();
 
   @override
   Widget build(BuildContext context) {
-    final workspace = _buildWorkspace(context);
+    final workspace = PluginViewPatchScope(
+      onPatch: _pluginPatch,
+      child: _buildWorkspace(context),
+    );
     if (!widget.standalone) return workspace;
     return Focus(
       autofocus: true,
-      onKeyEvent: (_, event) => handleKey(event) ? KeyEventResult.handled : KeyEventResult.ignored,
+      onKeyEvent: (_, event) =>
+          handleKey(event) ? KeyEventResult.handled : KeyEventResult.ignored,
       child: workspace,
     );
   }

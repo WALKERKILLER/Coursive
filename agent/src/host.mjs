@@ -10,9 +10,12 @@ import {
 	SessionManager,
 	SettingsManager,
 } from "@earendil-works/pi-coding-agent";
+import { prepareFiles,withFileParts } from "./attachments.mjs";
+import { conversationTree, beginTurn, selectBranch, historyMessages, detachFile } from "./conversation-tree.mjs";
 import { chatGPTLogin } from "./chatgpt-login.mjs";
 import { DATA_DIR, ModelPipeline } from "./models.mjs";
 import { createTools, guard, TURN_TOOL_BUDGET } from "./tools.mjs";
+import { studyAssist } from "./study-assist.mjs";
 import { bundledPluginsDir, PluginHost } from "./plugins.mjs";
 import { generateTimeline } from "./timeline.mjs";
 import { TranscriptReviewer } from "./transcript-review.mjs";
@@ -163,11 +166,13 @@ async function refreshPrompt(conv) {
 const live = new Map();
 
 const plugins = new PluginHost({
+	assist: (request,signal) => studyAssist(pipeline,request,signal),
 	dataDir: DATA_DIR,
 	libraryRoot: CWD,
 	bundledDir: bundledPluginsDir,
 	daemon: api,
 	hostDaemon: hostApi,
+	inkInterest: active => process.stdout.write(`AGENT_INK ${active ? 1 : 0}\n`),
 	notify: (data) => api("POST", "/api/agent/event", { type: "plugin_event", data }).catch(() => {}),
 	convOf: (id) => live.get(id),
 	guard,
@@ -249,7 +254,7 @@ const opDeps = {
  * that go through the core guard like every other tool, so the approval mode,
  * the write guards and the turn budget are untouched.
  */
-const capabilities = createCapabilityInspector({ registry: pluginHostRegistry(plugins) });
+const capabilities = createCapabilityInspector({ registry: pluginHostRegistry(plugins, () => api("GET", "/api/plugins/resolved")) });
 
 /** The bot's and course agents' own tools for createTools; memory is the bot's alone. */
 function extraTools(conv) {
@@ -356,6 +361,11 @@ async function openConversation(id, init = { kind: "chat" }) {
 		customTools: createTools(conv, resources.groups, extraTools(conv)),
 	});
 	conv.session = session;
+ const transform=session.agent.transformContext;
+ session.agent.transformContext=async (messages,signal)=>{
+  const current=transform?await transform(messages,signal):messages;
+  return withFileParts(current,conv.fileParts??[]);
+ };
 	if (!id && conv.kind === "bot") await bot.setSession(session.sessionId);
 	else if (!id && conv.kind !== "chat") await bot.setKind(session.sessionId, { kind: conv.kind, course_id: conv.course_id });
 	if (resources.hasExtensions) {
@@ -480,6 +490,13 @@ route("GET", "/health", async () => ({ ok: true, sdk: "@earendil-works/pi-coding
 const openaiLogin = chatGPTLogin(pipeline, DATA_DIR);
 route("POST", "/openai-login", () => openaiLogin.start());
 route("GET", "/openai-login", () => openaiLogin.status());
+route("PUT", "/openai-login", async req => {
+	const method = (await body(req))?.method;
+	if (!["oauth", "api_key", "signed_out"].includes(method)) throw httpError(400, "认证方式无效");
+	if (openaiLogin.status().status === "waiting") throw Object.assign(new Error("登录仍在进行"),{status:409});
+	await pipeline.chooseOpenAI(method);
+	return {ok:true};
+});
 route("GET", "/models", async () => pipeline.describe());
 // The daemon's action bridge records the approval mode on each plugin write proposal.
 route("GET", "/prefs", async () => pipeline.prefs);
@@ -487,12 +504,14 @@ route("PUT", "/prefs", async (req) => {
 	await pipeline.setPrefs(await body(req));
 	return pipeline.describe();
 });
-route("PUT", "/providers/([^/]+)/key", async (req, [id]) => {
+// `*` rather than `+`: an empty or slash-containing id must reach the pipeline's
+// own validation, which names the rule, instead of the catch-all "not found".
+route("PUT", "/providers/([^/]*)/key", async (req, [id]) => {
 	const { api_key } = await body(req);
 	await pipeline.setKey(decodeURIComponent(id), (api_key ?? "").trim());
 	return pipeline.describe();
 });
-route("PUT", "/providers/([^/]+)", async (req, [id]) => {
+route("PUT", "/providers/([^/]*)", async (req, [id]) => {
 	const b = await body(req);
 	await pipeline.upsertProvider({
 		id: decodeURIComponent(id),
@@ -505,7 +524,7 @@ route("PUT", "/providers/([^/]+)", async (req, [id]) => {
 	});
 	return pipeline.describe();
 });
-route("DELETE", "/providers/([^/]+)", async (_req, [id]) => {
+route("DELETE", "/providers/([^/]*)", async (_req, [id]) => {
 	await pipeline.removeProvider(decodeURIComponent(id));
 	return pipeline.describe();
 });
@@ -615,6 +634,27 @@ function withProposalState(view) {
 	}
 }
 
+function branchState(session){
+ const {path,activeLeafId}=conversationTree(session.sessionManager);
+ return {path,activeLeafId};
+}
+route("POST", "/sessions/([^/]+)/detach",async(req,[id])=>{
+ const input=await body(req);
+ const conv=await openConversation(id);
+ if(conv.busy)throw httpError(409,"正在回复");
+ detachFile(conv.session.sessionManager,input);
+ return branchState(conv.session);
+});
+route("POST", "/sessions/([^/]+)/branch", async (req,[id])=>{
+ const {leaf,expected}=await body(req);
+ const conv=await openConversation(id);
+ if(conv.busy)throw httpError(409,"正在回复");
+ conv.busy=true;
+ try{
+  await selectBranch(conv.session,leaf,expected);
+  return branchState(conv.session);
+ }finally{conv.busy=false;}
+});
 route("GET", "/sessions/([^/]+)", async (_req, [id]) => {
 	const conv = await openConversation(id);
 	const s = conv.session;
@@ -626,7 +666,8 @@ route("GET", "/sessions/([^/]+)", async (_req, [id]) => {
 		model: s.model ? `${s.model.provider}/${s.model.id}` : null,
 		busy: conv.busy,
 		stats: sessionStats(s),
-		messages: s.messages.map(messageView).filter(Boolean).map(withProposalState),
+		...branchState(s),
+		messages: historyMessages(s,messageView).map(withProposalState),
 	};
 });
 route("POST", "/sessions/([^/]+)/compact", async (_req, [id]) => {
@@ -658,7 +699,7 @@ route("POST", "/sessions/([^/]+)/abort", async (_req, [id]) => {
 
 // POST /chat streams Server-Sent Events for one prompt.
 route("POST", "/chat", async (req, _m, res) => {
-	const { session_id, message, context, agent, course_id, model_choice } = await body(req);
+	const { session_id, message, context, agent, course_id, model_choice, fork, expected, runId, files=[] } = await body(req);
 	if (!message?.trim()) throw httpError(400, "消息为空");
 	let conv;
 	if (session_id) conv = await openConversation(session_id);
@@ -680,8 +721,13 @@ route("POST", "/chat", async (req, _m, res) => {
 			throw httpError(409, "模型选择已改变，请重新确认后发送。");
 		if (s.model?.provider !== selected.provider || s.model?.id !== selected.id)
 			await s.setModel(selected);
+		if(files.length&&!runId)throw httpError(400,"请重新发送附件。");
+  conv.fileParts=await prepareFiles(files,selected);
+  await beginTurn(s,{fork,expected,runId,files});
+		conv.replaying=!!fork;
 		await refreshPrompt(conv);
 	} catch (error) {
+  conv.fileParts=[];conv.replaying=false;
 		conv.busy = false;
 		throw error;
 	}
@@ -736,12 +782,14 @@ route("POST", "/chat", async (req, _m, res) => {
 		if (pipeline.prefs.autoTitle && !s.sessionManager?.getSessionName?.() && s.messages.length <= 4) {
 			s.setSessionName(message.trim().replace(/\s+/g, " ").slice(0, 40));
 		}
-		emit("done", { stats: sessionStats(s) });
+		emit("done", { stats: sessionStats(s),...branchState(s) });
 		if (conv.kind === "bot" || bot.state.memory.learn_from_courses) consolidator.touch().catch(() => {});
 	} catch (e) {
 		emit("error", { message: String(e?.message ?? e) });
 	} finally {
 		unsub();
+		conv.fileParts=[];
+  conv.replaying=false;
 		res.off("close", onClose);
 		conv.busy = false;
 		res.end();
@@ -759,7 +807,10 @@ const changed = async (out) => {
 route("GET", "/plugins", async () => ({ plugins: await plugins.list(), allow_third_party: plugins.state.allow_third_party }));
 route("GET", "/plugins/catalog", async () => plugins.catalog());
 route("POST", "/plugins/install", async (req) => plugins.preview((await body(req)).source));
-route("POST", "/plugins/install/confirm", async (req) => changed(await plugins.confirm((await body(req)).token)));
+route("POST", "/plugins/install/confirm", async (req) => {
+	const {token, added_permissions} = await body(req);
+	return changed(await plugins.confirm(token, added_permissions));
+});
 route("PUT", "/plugins/third-party", async (req) => {
 	await plugins.setAllowThirdParty((await body(req)).allow === true);
 	return { allow_third_party: plugins.state.allow_third_party };
@@ -767,6 +818,9 @@ route("PUT", "/plugins/third-party", async (req) => {
 route("POST", "/plugins/catalogs", async (req) => ({ catalogs: await plugins.addCatalog((await body(req)).url) }));
 route("POST", "/plugins/catalogs/remove", async (req) => ({ catalogs: await plugins.removeCatalog((await body(req)).url) }));
 route("POST", "/plugins/([a-z][a-z0-9-]+)/actions/([a-z][a-z0-9_]*)", async (req, [id, name]) => plugins.runAction(id, name, (await body(req)).context ?? {}));
+route("POST", "/events/card-ink", async req => plugins.emitCardInk(await body(req)));
+// Only the scoped OCR adapter accepts a base64-encoded 8 MiB page.
+route("POST", "/plugins/([a-z][a-z0-9-]+)/document-parse", async (req, [id]) => plugins.parsePage(id, await readJson(req, 12 << 20)));
 // The daemon's action bridge (POST /api/plugin-actions) calls this after its own
 // checks; the daemon does not proxy it from the app.
 route("POST", "/plugins/([a-z][a-z0-9-]+)/bridge/([a-z0-9][a-z0-9._-]*)", async (req, [id, action]) => plugins.bridgeAction(id, action, await body(req)));

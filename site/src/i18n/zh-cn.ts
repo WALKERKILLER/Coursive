@@ -174,6 +174,12 @@ export const zhCN: Dict = {
     title: '下载 Coursive',
     version: '版本 {v} · {date}',
     preview: '预览版',
+    channel: {
+      label: '版本通道',
+      stable: '正式版',
+      beta: '测试版',
+      note: '测试版包含还在验证中的改动。需要一切稳定可用的话，请留在正式版。',
+    },
     routeAuto: '从 {name} 下载（对你最快）',
     routeManual: '从 {name} 下载',
     testing: '正在找最快的下载线路…',
@@ -185,6 +191,9 @@ export const zhCN: Dict = {
     more: '其他格式（{n}）',
     recommended: '推荐',
     all: '在 GitHub 上查看全部版本',
+    qrLabel: '显示 Android 安装包的二维码',
+    qrTitle: '用手机扫码下载',
+    qrHint: '扫到的就是这个页面上的那个 Android 安装包。',
     unavailableRelease: '暂时读不到最新版本，请到 GitHub 下载。',
     platforms: {
       windows: { name: 'Windows', note: '' },

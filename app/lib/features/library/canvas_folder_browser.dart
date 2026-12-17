@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import '../../core/platform_drop_target.dart';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -22,12 +23,20 @@ class CanvasFolderBrowser extends StatefulWidget {
     required this.api,
     required this.canvas,
     required this.libraryRoot,
+    this.initialDirectory = '',
+    this.moveToCourse,
+    this.initialQuery = '',
+    this.externalSearch = false,
     this.onPlace,
     this.onAddToCanvas,
     this.dragFile,
     this.legacy,
     this.active = true,
   });
+  final String initialDirectory;
+  final Future<void> Function(String)? moveToCourse;
+  final String initialQuery;
+  final bool externalSearch;
   final Api api;
   final String canvas;
   final String? libraryRoot;
@@ -61,6 +70,8 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _dir = widget.initialDirectory;
+    _search.text = _query = widget.initialQuery;
     _listen();
   }
 
@@ -78,14 +89,15 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
   @override
   void didUpdateWidget(CanvasFolderBrowser old) {
     super.didUpdateWidget(old);
-    if (old.canvas != widget.canvas || old.api != widget.api) {
+    if (old.canvas != widget.canvas ||
+        old.api != widget.api ||
+        old.initialQuery != widget.initialQuery) {
       _request++;
       _stopWatching();
       _events?.cancel();
       _selected.clear();
       _dir = '';
-      _query = '';
-      _search.clear();
+      _search.text = _query = widget.initialQuery;
       _items = null;
       _error = null;
       _showLegacy = false;
@@ -221,7 +233,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
     try {
       await run();
     } catch (e) {
-      if (mounted) _report('$e');
+      if (mounted) _report(errorText(e));
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -287,7 +299,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
         final size = await length();
         await api.uploadCanvasFile(canvas, _join(dir, name), read(), size);
       } catch (e) {
-        failures.add('$name · $e');
+        failures.add('$name · ${errorText(e, fallback: l10n.spaceImportFailed)}');
       }
     }
 
@@ -371,41 +383,19 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
     );
   }
 
-  Future<void> _open(String relative) => _work(() async {
-    final root = widget.libraryRoot;
-    if (root == null || _libraryDir.isEmpty) {
-      throw StateError(l10n.studyEvidenceMissing);
-    }
-    // Recheck the owning folder and canonical local path before handing a file to the OS.
-    final api = widget.api, id = widget.canvas;
-    final current = await api.listCanvasFolder(
-      id,
-      path.posix.dirname(relative) == '.' ? '' : path.posix.dirname(relative),
+  Future<void> _open(String relative) {
+    final canvas = widget.canvas;
+    return _work(
+      () => openFolderOriginal(
+        widget.api,
+        canvas,
+        relative,
+        widget.libraryRoot,
+        _libraryDir,
+        currentOwner: () => mounted && widget.canvas == canvas,
+      ),
     );
-    if (!mounted ||
-        widget.canvas != id ||
-        current['library_dir'] != _libraryDir ||
-        !(current['items'] as List).any(
-          (it) => it['path'] == relative && it['directory'] == false,
-        )) {
-      throw StateError(l10n.studyEvidenceMissing);
-    }
-    final base = await Directory(root).resolveSymbolicLinks();
-    final local = path.normalize(
-      path.joinAll([
-        base,
-        ...path.posix.split(_libraryDir),
-        ...path.posix.split(relative),
-      ]),
-    );
-    if (!path.isWithin(base, local) ||
-        !path.equals(await File(local).resolveSymbolicLinks(), local)) {
-      throw StateError(l10n.studyEvidenceMissing);
-    }
-    if (!(await openStudyOriginal(local))) {
-      throw StateError(l10n.studyEvidenceMissing);
-    }
-  });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -471,21 +461,22 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
               ),
             ],
           ),
-          TextField(
-            key: const ValueKey('material-folder-search'),
-            controller: _search,
-            decoration: InputDecoration(
-              isDense: true,
-              prefixIcon: const Icon(Icons.search),
-              hintText: l10n.folderSearch,
+          if (!widget.externalSearch)
+            TextField(
+              key: const ValueKey('material-folder-search'),
+              controller: _search,
+              decoration: InputDecoration(
+                isDense: true,
+                prefixIcon: const Icon(Icons.search),
+                hintText: l10n.folderSearch,
+              ),
+              onChanged: (value) {
+                _request++;
+                _query = value.trim();
+                _typing?.cancel();
+                _typing = Timer(const Duration(milliseconds: 200), _load);
+              },
             ),
-            onChanged: (value) {
-              _request++;
-              _query = value.trim();
-              _typing?.cancel();
-              _typing = Timer(const Duration(milliseconds: 200), _load);
-            },
-          ),
           if (_busy) const LinearProgressIndicator(),
           if (widget.legacy != null)
             Align(
@@ -500,7 +491,9 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
                 ? Center(
                     child: TextButton(
                       onPressed: _load,
-                      child: Text(l10n.catalogLoadFailed('$_error')),
+                      child: Text(
+                        '${errorText(_error!, fallback: l10n.spaceUnavailable)} ${l10n.commonRetry}',
+                      ),
                     ),
                   )
                 : items == null
@@ -544,6 +537,8 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
                           onSelected: (action) {
                             if (action == 'canvas') {
                               _addToCanvas([rel]);
+                            } else if (action == 'course') {
+                              _work(() => widget.moveToCourse!(rel));
                             } else if (action == 'move') {
                               _move(rel);
                             } else if (action == 'parse') {
@@ -553,6 +548,11 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
                             }
                           },
                           itemBuilder: (_) => [
+                            if (!isDir && widget.moveToCourse != null)
+                              PopupMenuItem(
+                                value: "course",
+                                child: Text(l10n.shelfMove),
+                              ),
                             if (!isDir && widget.onAddToCanvas != null)
                               PopupMenuItem(
                                 value: 'canvas',
@@ -597,5 +597,46 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
     _stopWatching();
     _search.dispose();
     super.dispose();
+  }
+}
+
+Future<void> openFolderOriginal(
+  Api api,
+  String id,
+  String relative,
+  String? root,
+  String libraryDir, {
+  required bool Function() currentOwner,
+}) async {
+  if (root == null || libraryDir.isEmpty) {
+    throw UserFacingError(l10n.studyEvidenceMissing);
+  }
+  // Recheck the owning folder and canonical local path before handing a file to the OS.
+
+  final current = await api.listCanvasFolder(
+    id,
+    path.posix.dirname(relative) == '.' ? '' : path.posix.dirname(relative),
+  );
+  if (!currentOwner() ||
+      current['library_dir'] != libraryDir ||
+      !(current['items'] as List).any(
+        (it) => it['path'] == relative && it['directory'] == false,
+      )) {
+    throw UserFacingError(l10n.studyEvidenceMissing);
+  }
+  final base = await Directory(root).resolveSymbolicLinks();
+  final local = path.normalize(
+    path.joinAll([
+      base,
+      ...path.posix.split(libraryDir),
+      ...path.posix.split(relative),
+    ]),
+  );
+  if (!path.isWithin(base, local) ||
+      !path.equals(await File(local).resolveSymbolicLinks(), local)) {
+    throw UserFacingError(l10n.studyEvidenceMissing);
+  }
+  if (!currentOwner() || !(await openStudyOriginal(local))) {
+    throw UserFacingError(l10n.studyEvidenceMissing);
   }
 }

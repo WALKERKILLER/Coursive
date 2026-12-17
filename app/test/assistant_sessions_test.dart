@@ -25,6 +25,17 @@ class _SessionApi extends FakeApi {
 }
 
 void main() {
+  test("retry reuses the question instead of adding a second bubble", () async {
+    final app = FakeApp(_RetryApi());
+    final a = AssistantController(app, ScreenContext(), PlayerHub());
+    addTearDown(app.dispose);
+    addTearDown(a.dispose);
+    await a.send("first");
+    final original = a.messages.first;
+    await a.retryLast();
+    expect(a.messages.length, 2);
+    expect(a.messages.first, same(original));
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
   late _SessionApi api;
   late AssistantController agent;
@@ -56,5 +67,17 @@ void main() {
         expect(agent.stats?['topic'], 'b');
       },
     );
+  }
+}
+
+class _RetryApi extends FakeApi {
+  @override
+  Stream<Map<String, dynamic>> sse(
+    String path, {
+    String method = 'GET',
+    Object? body,
+  }) async* {
+    yield {'type': 'start', 'session_id': 'one'};
+    yield {'type': 'message_end', 'error': 'offline'};
   }
 }

@@ -10,6 +10,597 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get shelfUnfiled => '未归类资料';
+
+  @override
+  String get shelfUnfiledDefault => '未归类资料（默认）';
+
+  @override
+  String get shelfImportDestination => '将资料导入到';
+
+  @override
+  String shelfUnfiledCount(int count) {
+    return '$count 份未归类资料';
+  }
+
+  @override
+  String get shelfOpenFolder => '打开文件夹视图';
+
+  @override
+  String get shelfMove => '移入课程';
+
+  @override
+  String shelfMoved(Object title) {
+    return '已移入「$title」';
+  }
+
+  @override
+  String get shelfMoveFailed => '移动失败，请刷新资料后重试。';
+
+  @override
+  String get shelfMoveConflict => '课程中已有同名文件，请先重命名再移动。';
+
+  @override
+  String get shelfStart => '从一份资料或一门课程开始';
+
+  @override
+  String get shelfIndexFailed => '暂时无法读取资料库索引，请重试。';
+
+  @override
+  String get shelfReindexFailed => '无法重建索引，请检查资料库访问权限后重试。';
+
+  @override
+  String get shelfSearchFailed => '搜索暂时不可用，请重试。';
+
+  @override
+  String get chatReadFailure => '无法打开对话，请稍后重试。';
+
+  @override
+  String get studyUndoFailure => '撤销失败，请检查连接后重试。';
+
+  @override
+  String get activityDownloading => '正在下载';
+
+  @override
+  String get activityRunning => '后台任务进行中';
+
+  @override
+  String get scheduleImportFailed => '日程导入失败，请检查文件或来源后重试。';
+
+  @override
+  String get chatBranchFailed => '暂时无法切换回复版本，请稍后重试。';
+
+  @override
+  String get chatReferenceFailed => '暂时无法读取资料，请检查访问权限后重试。';
+
+  @override
+  String get chatBatchFailed => '部分操作未完成，请检查各项状态后重试。';
+
+  @override
+  String get suggestMaterialSummary => '总结一份资料的要点';
+
+  @override
+  String get suggestCanvasQuiz => '根据当前画布出几道练习题';
+
+  @override
+  String get suggestStudyPlan => '整理本周待办与复习计划';
+
+  @override
+  String get commonTryAgain => '操作未完成，请稍后重试。';
+
+  @override
+  String get commonTimedOut => '请求超时，请检查网络后重试。';
+
+  @override
+  String get commonConnectionFailed => '无法连接后台服务，请确认 Coursive 正在运行后重试。';
+
+  @override
+  String get studyCheckFile => '请检查文件格式与读取权限后重试。';
+
+  @override
+  String get studyCheckDestination => '请检查保存位置与写入权限后重试。';
+
+  @override
+  String get spaceStorageIndex => '资料库存储与索引';
+
+  @override
+  String get studyInsertMedia => '插入或导入';
+
+  @override
+  String get studyLocalMedia => '本地文件、图片或 PDF';
+
+  @override
+  String studyOverlay(Object name) {
+    return '显示 $name 浮层';
+  }
+
+  @override
+  String get studyPlainLink => '仅插入链接';
+
+  @override
+  String get studyMediaFailed => '无法导入链接，请检查链接和来源后重试。';
+
+  @override
+  String get pluginCatalogFailed => '暂时无法加载插件目录，请稍后重试。';
+
+  @override
+  String get galleryAdded => '用户添加的目录';
+
+  @override
+  String get scheduleStale => '已过期（保留）';
+
+  @override
+  String get attReleaseError => '附件已移除，但未能清理副本。请检查存储连接。';
+
+  @override
+  String get attDetachError => '无法移除附件，请刷新会话后重试。';
+
+  @override
+  String get attTooLarge => '单个附件不能超过 300 MiB，请选择较小的文件。';
+
+  @override
+  String get accessSwitchBilling => '切换后将停止使用账号订阅，后续请求按 API Key 计费。';
+
+  @override
+  String get spaceImportFailed => '无法导入资料，请检查文件是否可读和存储空间是否充足。';
+
+  @override
+  String get spaceUnavailable => '暂时无法读取资料，请检查资料库连接后重试。';
+
+  @override
+  String get spaceDamaged => '空间数据异常，请尝试从备份恢复后重试。';
+
+  @override
+  String get exampleJAccess => '读取标题，向授权目标发送数据';
+
+  @override
+  String get exampleJAfter => '确认后把标题发往已连接的清单';
+
+  @override
+  String get exampleJBefore => '选中的资料标题';
+
+  @override
+  String get exampleJAt => '资料的分享菜单';
+
+  @override
+  String get exampleJName => '阅读清单同步连接器';
+
+  @override
+  String get exampleIAccess => '读取卡片，发送本地通知';
+
+  @override
+  String get exampleIAfter => '定时列出到期卡片';
+
+  @override
+  String get exampleIBefore => '手动查找待复习卡片';
+
+  @override
+  String get exampleIAt => '设置中的自动化';
+
+  @override
+  String get exampleIName => '复习提醒';
+
+  @override
+  String get exampleHAccess => '读取所选页面，运行本地计算';
+
+  @override
+  String get exampleHAfter => '生成可搜索的文字层';
+
+  @override
+  String get exampleHBefore => '不可搜索的扫描页';
+
+  @override
+  String get exampleHAt => 'PDF 页面的文字识别菜单';
+
+  @override
+  String get exampleHName => '文档识字';
+
+  @override
+  String get exampleGAccess => '访问所选链接，确认后写入资料';
+
+  @override
+  String get exampleGAfter => '查看可导入的视频与字幕';
+
+  @override
+  String get exampleGBefore => '一个视频链接';
+
+  @override
+  String get exampleGAt => '导入资料中的链接入口';
+
+  @override
+  String get exampleGName => '在线视频字幕导入源';
+
+  @override
+  String get exampleFAccess => '网络访问，使用独立的来源凭据';
+
+  @override
+  String get exampleFAfter => '连接后预览录播和课件';
+
+  @override
+  String get exampleFBefore => '未连接课程平台';
+
+  @override
+  String get exampleFAt => '资料源与课程导入';
+
+  @override
+  String get exampleFName => '教学录播与课件源';
+
+  @override
+  String get exampleEAccess => '网络访问，使用独立的来源凭据';
+
+  @override
+  String get exampleEAfter => '授权后预览课程和作业截止日期';
+
+  @override
+  String get exampleEBefore => '本地课程列表';
+
+  @override
+  String get exampleEAt => '资料源与课程导入';
+
+  @override
+  String get exampleEName => '高校课程与作业源';
+
+  @override
+  String get exampleDAccess => '读取已选文字';
+
+  @override
+  String get exampleDAfter => '查看释义并保留例句';
+
+  @override
+  String get exampleDBefore => '原文中的生词';
+
+  @override
+  String get exampleDAt => '选中文字后的操作菜单';
+
+  @override
+  String get exampleDName => '划词词典';
+
+  @override
+  String get exampleCAccess => '只读当前资料';
+
+  @override
+  String get exampleCAfter => '点击章节跳至关联段落';
+
+  @override
+  String get exampleCBefore => '按页阅读';
+
+  @override
+  String get exampleCAt => '资料阅读器的视图菜单';
+
+  @override
+  String get exampleCName => '章节地图';
+
+  @override
+  String get exampleBAccess => '读取选区，确认后写入卡片';
+
+  @override
+  String get exampleBAfter => '翻转卡片自测，保留出处';
+
+  @override
+  String get exampleBBefore => '一段定义';
+
+  @override
+  String get exampleBAt => '画布卡片菜单';
+
+  @override
+  String get exampleBName => '复习闪卡';
+
+  @override
+  String get exampleAAccess => '无需额外权限';
+
+  @override
+  String get exampleAAfter => '逐步回答提示问题，再复述证明';
+
+  @override
+  String get exampleABefore => '直接询问一道证明题';
+
+  @override
+  String get exampleAAt => '小 C 输入框的加号菜单';
+
+  @override
+  String get exampleAName => '引导式提问';
+
+  @override
+  String get galleryConnector => '连接器';
+
+  @override
+  String get galleryAutomation => '自动化';
+
+  @override
+  String get galleryCompute => '计算服务';
+
+  @override
+  String get gallerySource => '资料源';
+
+  @override
+  String get gallerySelection => '选区动作';
+
+  @override
+  String get galleryView => '视图';
+
+  @override
+  String get galleryCard => '卡片';
+
+  @override
+  String get gallerySkill => '小 C 工作流（Skill）';
+
+  @override
+  String get galleryCompatible => '当前运行环境兼容';
+
+  @override
+  String get galleryDesktop => '桌面和 Android 以本地运行环境检测为准。iPad 暂不支持此原生来源。';
+
+  @override
+  String get galleryUnknown => '尚无已验证的兼容包';
+
+  @override
+  String get galleryPlatforms => '平台兼容性';
+
+  @override
+  String get galleryVerified => '已验证的目录';
+
+  @override
+  String get galleryBundle => '随应用提供';
+
+  @override
+  String get galleryConfig => '示例配置';
+
+  @override
+  String get galleryTree => '示例包文件树';
+
+  @override
+  String get galleryAfter => '使用后';
+
+  @override
+  String get galleryBefore => '使用前';
+
+  @override
+  String get galleryEntry => '安装后的位置';
+
+  @override
+  String get galleryAvailable => '可安装';
+
+  @override
+  String get galleryUnsupported => '当前平台暂不支持';
+
+  @override
+  String get galleryOnly => '仅预览';
+
+  @override
+  String get galleryBoth => '对照可安装的插件';
+
+  @override
+  String get galleryLocal => '示例介绍插件的用法。安装前仍需核实来源、设备兼容性和权限。';
+
+  @override
+  String get galleryTitle => '插件示例';
+
+  @override
+  String get scheduleEmptyChanges => '没有可导入的日程';
+
+  @override
+  String get scheduleWindow => '未指定结束日期的重复日程只导入从首次发生起的两年。';
+
+  @override
+  String get scheduleFileLimit => '日历文件不能超过 2 MB';
+
+  @override
+  String get scheduleConflict => '保留本地修改';
+
+  @override
+  String get scheduleCancelled => '取消';
+
+  @override
+  String get scheduleSkipped => '跳过';
+
+  @override
+  String get scheduleAdded => '新增';
+
+  @override
+  String get scheduleUpdates => '更新';
+
+  @override
+  String get scheduleApply => '应用变更';
+
+  @override
+  String get scheduleReview => '确认日程变更';
+
+  @override
+  String get scheduleTarget => '选择所属空间';
+
+  @override
+  String get scheduleLMS => '同步课程作业';
+
+  @override
+  String get scheduleICS => '导入 .ics 日历';
+
+  @override
+  String get scheduleImport => '导入与同步';
+
+  @override
+  String get attSendHint => '将发送给当前模型。部分模型不支持图片或扫描页。';
+
+  @override
+  String get attNext => '下一页';
+
+  @override
+  String get attPrev => '上一页';
+
+  @override
+  String get attPlaced => '已放进画布';
+
+  @override
+  String get attSelect => '选择目标画布';
+
+  @override
+  String get attUpload => '附件尚未上传完成，请重试或移除';
+
+  @override
+  String get attLimit => '每次最多 12 份附件';
+
+  @override
+  String get attUnsupported => '此格式暂不支持预览和发送，可先保存为资料。';
+
+  @override
+  String get attMissing => '附件尚未同步、已失效或无法读取。同步后可重试。';
+
+  @override
+  String get attLocal => '超过 20 MiB，仅保存在此设备，不随聊天同步。';
+
+  @override
+  String get attView => '在资料库中查看';
+
+  @override
+  String get attLocate => '在画布中定位';
+
+  @override
+  String get attPlace => '放进当前画布';
+
+  @override
+  String get attSave => '保存到当前空间资料';
+
+  @override
+  String get attPick => '添加附件';
+
+  @override
+  String get chatUndoBatch => '撤销本轮更改';
+
+  @override
+  String get chatBatch => '检查并应用所选更改';
+
+  @override
+  String get chatReference => '引用资料或画布';
+
+  @override
+  String get chatRefresh => '刷新当前对话';
+
+  @override
+  String get chatEdit => '编辑问题';
+
+  @override
+  String get chatNext => '下个版本';
+
+  @override
+  String get chatPrevious => '上个版本';
+
+  @override
+  String get accessConnected => '已连接';
+
+  @override
+  String get accessOffline => '未连接，请先选择连接方式。';
+
+  @override
+  String get accessSaved => '切换到已保存的 API Key';
+
+  @override
+  String get accessDisconnect => '退出账号';
+
+  @override
+  String get accessBilling => '额度未知。使用密钥时，服务商可能按用量单独计费。';
+
+  @override
+  String get accessQuota => '订阅额度未知。账号失效或限流时请重连，不会自动使用付费密钥。';
+
+  @override
+  String get accessKey => '使用 API Key';
+
+  @override
+  String get accessAccount => '账号订阅登录';
+
+  @override
+  String get spaceOCR => '正在解析文档';
+
+  @override
+  String get spaceJobs => '下载';
+
+  @override
+  String get spaceAutomation => '定时任务';
+
+  @override
+  String get spaceLimit => '单个视频不超过 4 GiB';
+
+  @override
+  String get spaceLessons => '按视频生成课次';
+
+  @override
+  String get spaceAdd => '添加资料';
+
+  @override
+  String get spaceImport => '导入资料';
+
+  @override
+  String get spacePersonal => '个人空间';
+
+  @override
+  String get studyPasteLink => '粘贴媒体链接';
+
+  @override
+  String get studyNoLinkSource => '请先在插件中启用支持链接导入的来源。';
+
+  @override
+  String get studyLinkInput => '视频链接或编号';
+
+  @override
+  String get studyLinkCloud => '没有字幕时允许使用已配置的云端转写';
+
+  @override
+  String get studyLinkVideo => '在本机缓存完整视频';
+
+  @override
+  String get studyReplayCue => '复读片段';
+
+  @override
+  String get studyLoopCue => '循环播放片段';
+
+  @override
+  String get studyLinkSubmit => '获取字幕';
+
+  @override
+  String get studyInkMissing => '卡片范围内没有可用的笔迹，请缩小书写区域后再试。';
+
+  @override
+  String get studyAskModel => '允许将以下内容发送给所选模型？';
+
+  @override
+  String get studyAskContinue => '继续审批';
+
+  @override
+  String get studyVoiceUnavailable => '此设备没有可用的离线语音。';
+
+  @override
+  String get studyConvertMarkdown => '转为 Markdown 卡片';
+
+  @override
+  String get studyParseRange => '页码或范围，如 2 或 2-5';
+
+  @override
+  String get studyParseFailed => '解析未完成，请检查页码和解析设置。';
+
+  @override
+  String get studyParseStart => '开始解析';
+
+  @override
+  String get studyParseApprove => '同意本次请求';
+
+  @override
+  String get studyParseCloud => '本地解析不可用或已选择云端。是否向 MinerU 申请上传地址？下一步会逐页确认。';
+
+  @override
+  String get studyParseUpload => '仅上传下列原始页图像，不含手写批注。';
+
+  @override
+  String get studyPdfAnnotate => '旁白批注';
+
+  @override
+  String get studyPdfAsk => '问小 C';
+
+  @override
+  String get studyPdfLink => '引用连线';
+
+  @override
+  String get studyPdfScanHint => '这页没有文字层。可框选截图问小 C，或将扫描页转为 Markdown。';
+
+  @override
   String get workspaceModelVision => '支持看图';
 
   @override
@@ -356,7 +947,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get daemonNotFound =>
-      '找不到后台服务 coursive-daemon。开发环境请先构建：cd daemon && go build -o bin/coursive-daemon ./cmd/coursive-daemon';
+      '找不到后台服务，请尝试重新安装应用。从源码运行时，请先构建：cd daemon && go build -o bin/coursive-daemon ./cmd/coursive-daemon';
 
   @override
   String daemonCannotReadAppDir(Object e) {
@@ -609,7 +1200,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeAllCourses => '全部课程';
 
   @override
-  String get homeFirstCourseTitle => '连上我的课程';
+  String get homeFirstCourseTitle => '从一份资料开始';
 
   @override
   String get deskTrustTitle => '外部助手权限';
@@ -669,7 +1260,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboardStart => '跳过，直接开始学习';
 
   @override
-  String get onboardExplore => '先逛逛';
+  String get onboardExplore => '先随便逛逛';
 
   @override
   String get onboardReopen => '重新打开新手引导';
@@ -685,13 +1276,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get emptyCanvasHint => '拖入课程资料，或点「插入文字笔记」添加第一张卡片。';
 
   @override
-  String get homeFirstCourseBody => '从本机导入课堂录像，或连接学校的课程平台，就能开始看课、记笔记和复习。';
+  String get homeFirstCourseBody => '导入讲义、论文或音视频，也可以直接在空白画布上写下想法。';
 
   @override
-  String get homeFirstCourseConnect => '查找课程源插件';
+  String get homeFirstCourseConnect => '连接外部来源';
 
   @override
-  String get homeFirstCourseLocal => '录像、转写和笔记都保存在本机';
+  String get homeFirstCourseLocal => '资料、画布和笔记都保存在本机';
 
   @override
   String get commonLibrary => '课程库';
@@ -1501,8 +2092,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryStatSegments => '句文字稿';
 
   @override
-  String get libraryLayoutHint =>
-      '每节课一个文件夹：video.mp4、slides/、courseware/、transcript.md/.srt、lecture.json。根目录的 README.md 说明了结构，方便 AI 工具直接阅读；library.db 是可重建的索引。';
+  String get libraryLayoutHint => '每节课的录像、课件和文字稿保存在同一个文件夹。资料库索引可以随时重建。';
 
   @override
   String get commonOpenFolder => '打开文件夹';
@@ -1510,11 +2100,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String libraryReindexed(Object value) {
     return '已重建索引，$value 节课';
-  }
-
-  @override
-  String libraryReindexFailed(Object e) {
-    return '重建失败：$e';
   }
 
   @override
@@ -1628,11 +2213,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get botDefaultName => '小 C';
-
-  @override
-  String chatOpenFailed(Object e) {
-    return '无法打开对话：$e';
-  }
 
   @override
   String scheduleDaily(Object value) {
@@ -1913,8 +2493,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get runtimeInstallTitle => '安装助手运行环境';
 
   @override
-  String get runtimeIntro =>
-      '助手运行在 Node.js 上，并使用 Pi SDK。缺少的部分会安装到 Coursive 的数据目录，不改动系统；安装包会按官方发布的 SHA-256 校验。';
+  String get runtimeIntro => '缺少的助手组件会安装到应用数据目录，安装前会核对文件完整性。';
 
   @override
   String runtimeReadFailed(Object error) {
@@ -1931,7 +2510,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get runtimeNodeMissing => '未找到可用的 Node.js 22+';
 
   @override
-  String get runtimeDeps => '助手依赖（Pi SDK）';
+  String get runtimeDeps => '助手组件';
 
   @override
   String get commonInstalled => '已安装';
@@ -2432,8 +3011,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assistantSetupModel => '先配置一个模型';
 
   @override
-  String get assistantSetupModelBody =>
-      '助手通过 Pi SDK 调用你自己的模型服务。填入 API Key，或导入 Pi CLI 的配置。';
+  String get assistantSetupModelBody => '连接模型后，就能请小 C 解释资料、梳理笔记或出题复习。';
 
   @override
   String get assistantSetupModelAction => '配置模型';
@@ -2449,9 +3027,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get suggestRemember => '记住：我更喜欢先给结论的简短回答';
-
-  @override
-  String get suggestWeeklyReview => '每周日晚上帮我复习本周的课';
 
   @override
   String get suggestPauseDownloads => '暂停所有下载';
@@ -2490,7 +3065,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get botIntroBody =>
-      '我会记住你告诉我的事，也能替你在应用里动手：下载、调设置、整理课程、安排定时任务，做完都可以撤销。想先过目，就在输入框旁切到「询问」；删除文件总会先问你。';
+      '我能帮你整理资料、安排复习，也会记住你的偏好。想先过目，可以切换到「询问」模式。删除文件前我会先问你。';
 
   @override
   String courseAssistantTitle(Object value) {
@@ -2511,7 +3086,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatWelcomeTitle => '有什么可以帮你？';
 
   @override
-  String get chatWelcomeBody => '我能读取课表、文字稿和笔记，帮你整理内容、定位知识点。下载由你点按钮决定。';
+  String get chatWelcomeBody => '我可以帮你梳理资料、定位知识点，也可以根据笔记出题。';
 
   @override
   String chatSwitchCourse(Object value) {
@@ -2683,7 +3258,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelPrefsRetry => '模型设置保存失败，请重试。';
 
   @override
-  String get modelsImportPi => '导入 Pi CLI 配置';
+  String get modelsImportPi => '导入本机模型配置';
 
   @override
   String get modelsCatalogUpdated => '已更新 models.dev 目录';
@@ -2698,7 +3273,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelsAssistantNotStarted => '助手还没启动';
 
   @override
-  String get modelsAssistantNotStartedBody => '启动后才能读取 Pi SDK 的模型注册表';
+  String get modelsAssistantNotStartedBody => '请先启动小 C，再查看模型列表。';
 
   @override
   String modelsConfigError(Object value) {
@@ -2963,7 +3538,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get providerBuiltIn => 'Pi SDK 内置服务商';
+  String get providerBuiltIn => '内置服务商';
 
   @override
   String get commonConnect => '连接';
@@ -3008,6 +3583,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providerIdHelper => '本地标识，字母数字及 . _ -';
 
   @override
+  String get providerIdInvalid => '服务 ID 只能包含字母、数字和 . _ -，并以字母或数字开头';
+
+  @override
   String get providerTestsOnSave => '保存后会测试一次连接';
 
   @override
@@ -3019,7 +3597,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providerSaveAndTest => '保存并测试';
 
   @override
-  String get providerBuiltInHint => 'Pi SDK 已内置这家的模型目录，填好密钥即可使用。点模型可设为助手默认。';
+  String get providerBuiltInHint => '连接后，点选一个可用模型作为小 C 的默认模型。';
 
   @override
   String providerMoreModels(Object value) {
@@ -3111,7 +3689,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addProviderCompatible => '兼容接口';
 
   @override
-  String get addProviderBuiltInKeyOnly => 'Pi SDK 内置，只需密钥';
+  String get addProviderBuiltInKeyOnly => '内置服务商';
 
   @override
   String asrChannelSlots(Object value, Object value2) {
@@ -4226,7 +4804,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAccount => '账户与来源';
 
   @override
-  String get settingsAccountHint => '个人资料、来源插件';
+  String get settingsAccountHint => '个人资料与课程来源';
 
   @override
   String get settingsProfileKeyword => '昵称和头像';
@@ -4364,7 +4942,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsKnowledge => '知识库';
 
   @override
-  String get settingsKnowledgeHint => '课程库位置、文件夹命名和导出';
+  String get settingsKnowledgeHint => 'Obsidian、Notion 同步与课程库位置';
 
   @override
   String get settingsLibraryLocation => '课程库位置';
@@ -4494,11 +5072,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String aboutDownload(Object version) {
-    return '下载 $version';
-  }
-
-  @override
   String get aboutReleaseNotes => '查看更新说明';
 
   @override
@@ -4569,10 +5142,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsRuntime => '运行环境';
 
   @override
-  String get settingsRuntimeReady => 'Node.js 与 Pi SDK 已就绪';
+  String get settingsRuntimeReady => '小 C 已就绪';
 
   @override
-  String get settingsRuntimeMissing => '助手未运行 · 检查或安装 Node.js 与 Pi SDK';
+  String get settingsRuntimeMissing => '检查或安装小 C 所需组件';
 
   @override
   String get settingsUsageHint => '按模型、用途和对话查看 token 与估算费用';
@@ -4767,8 +5340,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scheduleEmpty => '还没有日程';
 
   @override
-  String get scheduleEmptyBody =>
-      '老师在课上说到带日期的作业、考试或活动时，助手可以把它标记进来，并附上原话和录像时间点。也可以自己添加。';
+  String get scheduleEmptyBody => '手动新建日程、导入 .ics 日历，或同步课程作业。小 C 提取的日期会先请你确认。';
 
   @override
   String get scheduleAdd => '添加日程';
@@ -4880,7 +5452,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scheduleNoCourse => '不关联课程';
 
   @override
-  String get scheduleNote => '备注';
+  String get scheduleNote => '本地备注';
 
   @override
   String get scheduleNoteHint => '要求、提交方式…';
@@ -5587,7 +6159,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginCanvasFallbackExport => '导出数据';
 
   @override
-  String get studyPlugins => '插件';
+  String get studyPlugins => '插件与扩展';
 
   @override
   String get studyPluginsNoTools => '已启用的插件没有画布工具';
@@ -5728,11 +6300,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginsSearch => '搜索插件';
 
   @override
-  String pluginsCatalogErrors(Object length) {
-    return '有 $length 个插件目录无法加载';
-  }
-
-  @override
   String get pluginsNoMatch => '没有找到插件';
 
   @override
@@ -5805,8 +6372,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get pluginsCatalogHint =>
-      'owner/repo 或 https://…/coursive-catalog.json';
+  String get pluginsCatalogHint => '输入仓库名称或目录网址';
 
   @override
   String get pluginsFetching => '正在获取插件…';
@@ -5866,6 +6432,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pluginsWillBeAble => '它将可以';
+
+  @override
+  String get pluginsReviewAdditionalPermissions => '请确认本次更新新增的权限';
 
   @override
   String get pluginsNewPermissions => '新增';
@@ -6111,20 +6680,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get downloadsSelectJobs => '选择任务';
-
-  @override
-  String downloadsSelectedCount(Object n) {
-    return '已选 $n 项';
-  }
-
-  @override
-  String get downloadsExitSelection => '退出选择';
-
-  @override
-  String get downloadsSelectNone => '全不选';
-
-  @override
   String downloadsCancelTitle(Object n) {
     return '取消 $n 个下载？';
   }
@@ -6253,16 +6808,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get catalogEmpty => '没有符合筛选条件的资料。';
 
   @override
-  String get catalogSearchHint => '搜索文件名；同时检索文字稿与笔记正文';
+  String get catalogSearchHint => '搜索课程、资料、文字稿或笔记…';
 
   @override
   String catalogTitle(int count) {
     return '资料 · $count 项';
-  }
-
-  @override
-  String catalogLoadFailed(String error) {
-    return '无法读取资料列表：$error';
   }
 
   @override
@@ -6623,7 +7173,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localCourseNameRequired => '请填写课程名称';
 
   @override
-  String get localCourseTeacher => '讲师或出处（选填）';
+  String get localCourseTeacher => '任课教师（可选）';
 
   @override
   String get localVideosChoose => '选择视频';
@@ -6632,7 +7182,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localVideosAdd => '添加视频';
 
   @override
-  String get localVideosPartialSaved => '课程和已导入的课次都已保留。继续导入会从这个视频开始。';
+  String get localVideosPartialSaved => '课程和已导入的资料都已保留。继续时将从此文件开始。';
 
   @override
   String get localVideoLimit => '超过 4 GiB，请移除后再导入';
@@ -7039,10 +7589,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get coursesEmptyTitle => '还没有课程';
+  String get coursesEmptyTitle => '还没有学习资料';
 
   @override
-  String get coursesEmptyBody => '新建一门课程，从本机导入课堂录像，就能开始看课、记笔记和复习。';
+  String get coursesEmptyBody => '不用先建课，直接导入 PDF、讲义、论文或视频。以后随时可以把它们移入课程。';
 
   @override
   String get coursesAllHidden => '课程都已隐藏';
@@ -7051,7 +7601,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get coursesShowHidden => '显示已隐藏的课程';
 
   @override
-  String get localCourseCreateBody => '课程保存在本机。课堂录像可以现在导入，也可以稍后添加。';
+  String get localCourseCreateBody => '只需填写名称。你可以现在添加资料，也可以稍后导入。';
 
   @override
   String get localCourseNameHint => '例如：线性代数';
@@ -7061,12 +7611,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String localCourseSubmitWithVideos(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '创建并导入 $count 个视频',
-    );
-    return '$_temp0';
+    return '创建并导入 $count 个文件';
   }
 
   @override
@@ -7078,14 +7623,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localVideosSection => '课堂录像';
 
   @override
-  String get localVideosSectionHint => '视频按文件名顺序导入，每个视频成为一个课次。单个视频不超过 4 GiB。';
+  String get localVideosSectionHint => '添加视频并按文件名顺序生成课次。';
 
   @override
   String get localVideosRechoose => '重新选择';
 
   @override
   String localVideosSummary(Object count, Object size) {
-    return '$count 个视频 · 共 $size';
+    return '$count 个文件 · 共 $size';
   }
 
   @override
@@ -7111,7 +7656,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String localVideosPickFailed(Object error) {
-    return '无法选择视频：$error';
+    return '无法选择资料：$error';
   }
 
   @override
@@ -8660,7 +9205,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get drawerNewChatConfirmTitle => '开启新对话？';
 
   @override
-  String get drawerNewChatConfirmBody => '将清空当前画布的对话记录（已贴到画布的卡片与原讲义不受影响）。';
+  String get drawerNewChatConfirmBody => '当前对话会保留。新对话不会带入这段历史，已保存的改动也会保留。';
 
   @override
   String get drawerResize => '拖动调整宽度';
@@ -9500,4 +10045,297 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get providerTestNetwork => '请检查服务地址和网络连接，然后重试。';
+
+  @override
+  String get navDownloadsHint => '下载、转写与解析的进度';
+
+  @override
+  String get navTasksHint => '按计划运行的助手任务';
+
+  @override
+  String get navPluginsHint => '发现、安装与管理插件';
+
+  @override
+  String get knowledgeScopeTitle => '同步内容';
+
+  @override
+  String get knowledgeScopeAll => '全部课程';
+
+  @override
+  String knowledgeScopeSome(int count) {
+    return '已选 $count 门课程';
+  }
+
+  @override
+  String get knowledgeScopeChosen => '指定课程';
+
+  @override
+  String get knowledgeScopeAllHint => '包括以后新增的课程';
+
+  @override
+  String get knowledgeScopeNone => '至少选择一门课程';
+
+  @override
+  String get knowledgeScopePickTitle => '选择要同步的课程';
+
+  @override
+  String get knowledgeScopeTranscripts => '包含转写稿';
+
+  @override
+  String get knowledgeScopeTranscriptsHint => '转写稿篇幅较长，关闭后只同步笔记';
+
+  @override
+  String get knowledgeScopeFooter =>
+      '同时适用于 Obsidian 和 Notion。缩小范围后，之前同步且未在那边改过的页面会被移除。';
+
+  @override
+  String get selectionStart => '选择';
+
+  @override
+  String get selectionExit => '退出选择';
+
+  @override
+  String get selectionNone => '全不选';
+
+  @override
+  String selectionCount(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String selectionDeleteTitle(int count) {
+    return '删除 $count 项？';
+  }
+
+  @override
+  String selectionDone(String action, int count) {
+    return '$action $count 项';
+  }
+
+  @override
+  String selectionPartial(String action, int ok, int failed, String error) {
+    return '$action $ok 项，$failed 项失败：$error';
+  }
+
+  @override
+  String get selectionMarkDone => '标为完成';
+
+  @override
+  String get scheduleMarkedUndone => '已标为未完成';
+
+  @override
+  String get scheduleBulkDeleteBody => '自己添加的日程会被删除，学习平台的作业会从日程隐藏。可以在提示里撤销。';
+
+  @override
+  String get tasksBulkDeleteBody => '任务和它们的计划会被删除，已有的运行记录保留。';
+
+  @override
+  String downloadsPickedFiles(int count, String size) {
+    return '$count 节课的文件（$size）';
+  }
+
+  @override
+  String get pluginsUninstalled => '已卸载';
+
+  @override
+  String get asrBalancedHint => '每段交给当前最空闲、近期用量最少的渠道。';
+
+  @override
+  String asrPreferHint(String name) {
+    return '有空位时先交给$name，忙碌或冷却时由其他渠道接手。';
+  }
+
+  @override
+  String get settingsOnThisPage => '本页内容';
+
+  @override
+  String get aboutWebsite => '官网';
+
+  @override
+  String get aboutChannel => '更新通道';
+
+  @override
+  String get aboutChannelStable => '正式版';
+
+  @override
+  String get aboutChannelBeta => '测试版';
+
+  @override
+  String get aboutChannelStableHint => '只接收正式发布的版本，适合日常使用。';
+
+  @override
+  String get aboutChannelBetaHint => '更早用上新功能，也可能遇到问题；随时可以换回正式版，等它追上时再更新。';
+
+  @override
+  String get aboutAutoCheck => '自动检查更新';
+
+  @override
+  String get aboutAutoCheckHint => '打开应用时检查，每天最多一次；有新版本时提醒一次';
+
+  @override
+  String aboutUpdateFound(Object version) {
+    return 'Coursive $version 可以更新了';
+  }
+
+  @override
+  String aboutRoutesVia(Object name) {
+    return '经 $name';
+  }
+
+  @override
+  String get aboutRoutesTesting => '正在测速…';
+
+  @override
+  String get aboutRoutesTest => '重新测速';
+
+  @override
+  String get aboutRoutesManage => '管理线路';
+
+  @override
+  String get aboutRoutesAuto => '按测速结果从最快的线路下载';
+
+  @override
+  String get aboutRoutesHint =>
+      '无论经哪条线路，安装包都要与 GitHub 记录的大小和 SHA-256 一致，否则自动换下一条。线路与插件下载共用。';
+
+  @override
+  String get aboutRouteTimeout => '超时';
+
+  @override
+  String get aboutRouteUnreachable => '无法连接';
+
+  @override
+  String get aboutRouteMismatch => '内容与 GitHub 记录不一致';
+
+  @override
+  String get aboutRouteBroken => '下载中断';
+
+  @override
+  String aboutDownloadInstall(Object size) {
+    return '下载并安装（$size）';
+  }
+
+  @override
+  String get aboutDownloadFailed => '没有线路下载到完整的安装包，请检查网络后重试。';
+
+  @override
+  String get aboutVerified => '安装包已下载并通过校验';
+
+  @override
+  String get aboutInstall => '安装';
+
+  @override
+  String get aboutInstallRestart => '安装并重启';
+
+  @override
+  String get aboutInstallOpen => '打开安装包';
+
+  @override
+  String get aboutInstallAndroidHint => '系统会请你确认安装，数据会保留。';
+
+  @override
+  String get aboutInstallWindowsHint => 'Coursive 会退出并打开安装程序，装好后重新打开。';
+
+  @override
+  String get aboutInstallMacHint => '在打开的窗口里把 Coursive 拖到“应用程序”替换旧版本，然后重新打开。';
+
+  @override
+  String get aboutInstallAppImageHint => '新版本会替换当前的 AppImage 文件，然后重新启动。';
+
+  @override
+  String get aboutInstallPermission => '请允许 Coursive 安装应用，返回后再点一次安装';
+
+  @override
+  String aboutInstallFailed(Object e) {
+    return '无法安装：$e';
+  }
+
+  @override
+  String get aboutGetPackage => '前往发布页';
+
+  @override
+  String get aboutGetPackageHint => '这种安装方式由系统的软件包管理，请在发布页选择对应的安装包。';
+
+  @override
+  String get aboutVerifying => '正在校验安装包…';
+
+  @override
+  String get aboutDownloadProgress => '下载进度';
+
+  @override
+  String aboutEta(Object time) {
+    return '剩余 $time';
+  }
+
+  @override
+  String aboutEtaSeconds(int n) {
+    return '$n 秒';
+  }
+
+  @override
+  String aboutRouteDropped(Object name) {
+    return '$name 没能送来完整的安装包，已换下一条线路';
+  }
+
+  @override
+  String get aboutSupportTitle => '支持 Coursive';
+
+  @override
+  String get aboutSupportBody => 'Coursive 免费开源。如果它帮到了你，可以请作者喝杯咖啡。';
+
+  @override
+  String get aboutRewardScan => '微信扫一扫';
+
+  @override
+  String modelsConnectedCount(int count) {
+    return '$count 个已连接';
+  }
+
+  @override
+  String get modelsPendingHint => '待完成 · 补上密钥或登录后即可使用';
+
+  @override
+  String get modelsPreferences => '助手偏好';
+
+  @override
+  String get modelsQuickStart => '从常用服务商开始';
+
+  @override
+  String get modelsBrowseAll => '浏览全部服务商';
+
+  @override
+  String get modelsSelectedUnavailable => '这个模型现在用不了：密钥可能失效或模型已下线。重新连接，或换一个模型。';
+
+  @override
+  String get addProviderIntro => '「仅需 Key」的服务商填好密钥就能用；「兼容接口」已预填好地址。';
+
+  @override
+  String get addProviderKeyOnly => '仅需 Key';
+
+  @override
+  String get addProviderAdded => '已添加';
+
+  @override
+  String get providerNotConnected => '未连接';
+
+  @override
+  String get providerStepTest => '测试连接';
+
+  @override
+  String get providerTestIdle => '保存后，用推荐的文本模型发一条测试消息，确认密钥和地址都能用。';
+
+  @override
+  String get providerTesting => '正在测试连接…';
+
+  @override
+  String get providerRetest => '重新测试';
+
+  @override
+  String get providerTestIdleSaved => '连接已保存。随时可以重新测试，确认它仍然可用。';
+
+  @override
+  String get providerTongji => '同济大学人工智能服务平台';
+
+  @override
+  String get providerTongjiBlurb => '需在同济校园网或 VPN 内访问';
 }

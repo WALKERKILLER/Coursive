@@ -5,8 +5,8 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
 	"log/slog"
 	"net"
 	"net/http"
@@ -28,6 +28,7 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/media"
 	"github.com/walkerkiller/coursive/daemon/internal/mineru"
 	"github.com/walkerkiller/coursive/daemon/internal/notify"
+	"github.com/walkerkiller/coursive/daemon/internal/notion"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginbridge"
 	"github.com/walkerkiller/coursive/daemon/internal/server"
 	"github.com/walkerkiller/coursive/daemon/internal/sources"
@@ -75,18 +76,6 @@ func Run(ctx context.Context, opts Options, ready func(Ready)) error {
 	dataDir, libRoot, addr := opts.DataDir, opts.Library, opts.Addr
 	node, agentScript := opts.Node, opts.AgentScript
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
-		return err
-	}
-	// The retired integration stored its sealed token and page index together.
-	notionPath := filepath.Join(dataDir, "notion.json")
-	if info, err := os.Lstat(notionPath); err == nil {
-		if info.IsDir() {
-			return errors.New("unexpected directory at retired Notion credential path")
-		}
-		if err := os.Remove(notionPath); err != nil && !os.IsNotExist(err) {
-			return err
-		}
-	} else if !os.IsNotExist(err) {
 		return err
 	}
 	cfgPath := filepath.Join(dataDir, "config.json")
@@ -212,9 +201,15 @@ func Run(ctx context.Context, opts Options, ready func(Ready)) error {
 	local.Publish = srv.OnLocalASR
 	// The assistant host is the plugin registry, the executor and the source
 	// of the approval mode until the Plugin Fabric store lands.
-	hostPlugins := &agent.Plugins{Agent: sup}
+	srv.Speech.System = pluginfabric.SystemVoice
+	hostPlugins := &agent.Plugins{Agent: sup, Builtins: srv.PluginProviders}
 	srv.PluginActions = &pluginbridge.Bridge{Registry: hostPlugins, Executor: hostPlugins, Approvals: hostPlugins}
 	srv.PluginWebPages = hostPlugins
+	srv.DocumentParsers = hostPlugins.DocumentParsers
+	// Only the Node host loads local ink observers.
+	if nodeHost, ok := sup.(*agent.Supervisor); ok {
+		lib.PublishInk = pluginfabric.InkBus(ctx, nodeHost.PublishInk)
+	}
 	srv.PluginWebPreview = os.Getenv("COURSIVE_WEBUI_PREVIEW") == "1"
 	srv.Notes = notify.Open(filepath.Join(dataDir, "notifications.json"), func(it notify.Item) { bus.Publish("notification", it) })
 	srv.ApplySettings(ctx)
@@ -235,6 +230,8 @@ func Run(ctx context.Context, opts Options, ready func(Ready)) error {
 	}()
 	workers.Go(func() { reg.Refresh(ctx) })
 	workers.Go(func() { mgr.Run(ctx) })
+	srv.Notion = &notion.Service{Path: filepath.Join(dataDir, "notion.json"), Docs: srv.NotionDocs, Publish: bus.Publish,
+		HC: &http.Client{Timeout: 2 * time.Minute, Transport: transport}}
 	srv.Data = &datasync.Service{AcquireFolder: opts.AcquireFolder, Roots: datasync.Roots{Library: cfg.LibraryRoot, Data: dataDir}, App: server.Version,
 		State: srv.UserState, MergeState: srv.MergeUserState, ApplyFiles: lib.ApplySyncFiles, LearningState: srv.LearningState, MergeLearningState: srv.MergeLearningState, Changed: srv.DataArrived, Publish: bus.Publish,
 		Seal: vault.Seal, Unseal: vault.Unseal}

@@ -71,6 +71,14 @@ class ErrorState extends StatelessWidget {
 }
 
 /// Constrains page content to a readable width on large windows.
+extension PageTitleStyle on BuildContext {
+  /// The one title style of top-level pages, so moving between destinations
+  /// keeps the heading in place and size.
+  TextStyle? get pageTitleStyle => isCompact
+      ? Theme.of(this).textTheme.headlineMedium
+      : Theme.of(this).textTheme.headlineLarge;
+}
+
 class ContentWidth extends StatelessWidget {
   const ContentWidth({super.key, required this.child, this.max = kMaxContentWidth});
   final Widget child;

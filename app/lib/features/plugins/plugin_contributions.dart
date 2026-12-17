@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,13 +13,16 @@ import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import 'declarative_renderer.dart';
 import 'plugin_actions.dart';
+import 'speech.dart';
 
-/// The slot targets this host renders and how contributions combine there. It
-/// matches `SLOT_TARGETS` in agent/src/plugins.mjs, which refuses any other
-/// target at install (docs/specs/0032-ui-extension-protocol.md).
+/// Installable slot targets and composition modes from the v3 manifest schema.
 const uiSlotCatalog = {
   'course.detail.sections': UiSlotMode.list,
   'canvas.toolbar.tools': UiSlotMode.list,
+  'selection.actions': UiSlotMode.list,
+  'canvas.card.actions': UiSlotMode.list,
+  'canvas.card.renderer': UiSlotMode.keyed,
+  'canvas.overlay': UiSlotMode.list,
 };
 
 /// A host surface that takes view patches from the plugin views inside it, such
@@ -26,9 +32,11 @@ class PluginViewPatchScope extends InheritedWidget {
   const PluginViewPatchScope({
     super.key,
     required this.onPatch,
+    this.inkPreview,
     required super.child,
   });
 
+  final Future<Uint8List?> Function()? inkPreview;
   final Future<void> Function(String pluginId, PluginViewPatch patch) onPatch;
 
   static PluginViewPatchScope? maybeOf(BuildContext context) =>
@@ -37,6 +45,19 @@ class PluginViewPatchScope extends InheritedWidget {
   @override
   bool updateShouldNotify(PluginViewPatchScope oldWidget) =>
       onPatch != oldWidget.onPatch;
+}
+
+/// Keeps a broken renderer from hiding the stored object.
+class PluginRenderFallback extends InheritedWidget {
+  const PluginRenderFallback({
+    super.key,
+    required this.fallback,
+    required super.child,
+  });
+  final Widget fallback;
+  @override
+  bool updateShouldNotify(PluginRenderFallback oldWidget) =>
+      fallback != oldWidget.fallback;
 }
 
 /// Feeds the pages and slots of active plugins from [store] into the host
@@ -70,10 +91,11 @@ class PluginContributionBinder {
       final id = '${plugin['id']}';
       final ownPages = [
         for (final e in _entries(plugin, 'pages'))
-          if (e.raw['document'] is Map) PluginPageContribution.fromEntry(e),
+          if (e.raw['document'] is Map || e.renderer == 'web-ui')
+            PluginPageContribution.fromEntry(e),
       ];
       final ownSlots = [
-        for (final e in _entries(plugin, 'slots')) ?slotContribution(e),
+        for (final e in _entries(plugin, 'slots')) ?grantedSlotContribution(e),
       ];
       final ownRoutes = {for (final p in ownPages) p.routeId};
       final ownKeys = {
@@ -109,12 +131,29 @@ class PluginContributionBinder {
   }
 }
 
+/// The live binder additionally requires the host's granted permissions.
+/// Raw manifest validation alone cannot establish runtime consent.
+UiSlotContribution? grantedSlotContribution(PluginEntry e) {
+  if (jsonList(e.plugin['needs_permissions']).isNotEmpty) return null;
+  return slotContribution(e);
+}
+
 /// A slot entry the host can render: a declarative document on a catalog
 /// target, in the target's mode. Anything else is left out.
 UiSlotContribution? slotContribution(PluginEntry e) {
+  if (const {'selection.actions', 'canvas.card.actions', 'canvas.card.renderer'}.contains(e.target)) {
+    final permissions = e.plugin['permissions'];
+    if (permissions is! List || !permissions.any((p) => p is Map && p['id'] == 'library.read')) return null;
+  }
   final mode = uiSlotCatalog[e.target];
   final document = e.raw['document'];
   if (mode == null || mode.name != e.mode || document is! Map) return null;
+  final renderer = e.target == 'canvas.card.renderer';
+  if (renderer &&
+      e.raw['key'] != null &&
+      e.slotKey != '${e.pluginId}/${e.id}') {
+    return null;
+  }
   return UiSlotContribution(
     target: e.target,
     id: e.id,
@@ -122,7 +161,11 @@ UiSlotContribution? slotContribution(PluginEntry e) {
     mode: mode,
     order: e.order,
     priority: e.priority,
-    key: e.raw['key'] == null ? null : e.slotKey,
+    key: renderer
+        ? '${e.pluginId}/${e.id}'
+        : e.raw['key'] == null
+        ? null
+        : e.slotKey,
     builder: (context, slotContext) => PluginDeclarativeView(
       key: ValueKey('${e.pluginId}/${e.id}'),
       pluginId: e.pluginId,
@@ -194,6 +237,14 @@ class _PluginDeclarativeViewState extends State<PluginDeclarativeView> {
       },
       onNavigation: _open,
       onViewPatch: (patch) {
+        if (mounted && patch.patch['speech'] is Map) {
+          final voice = OfflineSpeech(
+            widget.call ?? context.read<AppState>().api.call,
+          );
+          voice.speak(patch.patch['speech']).then((ok) {
+            if (!ok && mounted) _say(l10n.studyVoiceUnavailable);
+          });
+        }
         if (mounted) {
           PluginViewPatchScope.maybeOf(context)
               ?.onPatch(widget.pluginId, patch);
@@ -216,10 +267,65 @@ class _PluginDeclarativeViewState extends State<PluginDeclarativeView> {
 
   Future<void> _act(String action, Map<String, dynamic> args) async {
     try {
+      if (args['study_request'] case final Map request) {
+        final instruction = request['prompt'], subject = request['subject'];
+        if (instruction is! String || subject != null && subject is! String) {
+          return;
+        }
+        final prompt = subject == null ? instruction : '$instruction\n$subject';
+        if (prompt.trim().isEmpty || prompt.length > 1500) {
+          return;
+        }
+        final image = request['ink'] == true
+            ? await PluginViewPatchScope.maybeOf(context)?.inkPreview?.call()
+            : null;
+        if (!mounted) return;
+        if (request['ink'] == true &&
+            (image == null || image.length > 150000)) {
+          _say(l10n.studyInkMissing);
+          return;
+        }
+        final allow = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            title: Text(l10n.studyAskModel),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(prompt),
+                  if (image != null) Image.memory(image, width: 320),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: Text(l10n.commonCancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: Text(l10n.studyAskContinue),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || allow != true) return;
+        args = {
+          ...args,
+          'study_request': {
+            'prompt': prompt,
+            if (image != null) 'png': base64Encode(image),
+          },
+        };
+      }
       final outcome = await _client.invoke(
         PluginActionRequest(
           pluginId: widget.pluginId,
           actionId: action,
+          deadlineMs: args.containsKey('study_request')
+              ? 60000
+              : PluginActionRequest.defaultDeadlineMs,
           viewId: widget.viewId,
           args: args,
           contextRevision: _client.revisionOf(widget.pluginId, widget.viewId),
@@ -282,8 +388,19 @@ class _PluginDeclarativeViewState extends State<PluginDeclarativeView> {
       );
       return;
     }
+    final scope = PluginViewPatchScope.maybeOf(context);
     final route = MaterialPageRoute<void>(
-      builder: (_) => PluginPageOutlet(page: page),
+      builder: (reader) => scope == null
+          ? PluginPageOutlet(page: page)
+          : PluginViewPatchScope(
+              onPatch: (id, patch) async {
+                if (patch.patch['jump'] != null && reader.mounted) {
+                  Navigator.of(reader).pop();
+                }
+                await scope.onPatch(id, patch);
+              },
+              child: PluginPageOutlet(page: page),
+            ),
     );
     final navigator = Navigator.of(context, rootNavigator: true);
     navigation.replace
@@ -309,6 +426,9 @@ class _PluginDeclarativeViewState extends State<PluginDeclarativeView> {
   Widget build(BuildContext context) => DeclarativeRenderer(
     document: widget.document,
     state: {..._state, 'context': widget.hostContext},
+    fallback: context
+        .dependOnInheritedWidgetOfExactType<PluginRenderFallback>()
+        ?.fallback,
     onAction: _act,
   );
 }

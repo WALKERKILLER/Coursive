@@ -46,6 +46,7 @@ flutter:
   # Strings live in lib/l10n/app_zh.arb; see lib/l10n/l10n.dart.
   generate: true
   assets:
+    - assets/plugin_previews/
     - assets/providers/
     - assets/brands/
     - assets/reward.png

@@ -13,12 +13,12 @@ import { extname, isAbsolute, join, normalize, relative, resolve, sep } from "no
 import { fileURLToPath } from "node:url";
 import { loadPluginModule } from "./plugin-module.mjs";
 import { promisify } from "node:util";
-import { problems, satisfiesApi, trimDotSlash } from "./plugin-manifest.mjs";
+import { problems, requirement, hostSupportsApi, SLOT_TARGETS, trimDotSlash } from "./plugin-manifest.mjs";
 
 export const PLUGIN_API_VERSION = "1.1.0";
 // The manifest API a v3 package (`coursive.api`, docs/specs/0031-plugin-fabric-core.md)
 // is checked against. A v1 package keeps `engine` against PLUGIN_API_VERSION.
-export const HOST_API_VERSION = "3.0.0";
+export const HOST_API_VERSION = "3.1.0";
 
 export const PERMISSIONS = {
 	"library.read": "读取课程资料",
@@ -33,10 +33,7 @@ export const PERMISSIONS = {
 export const CATEGORIES = { notes: "笔记", visualize: "可视化", review: "复习", programming: "编程", connector: "连接器", tutor: "学习方式", assignment: "作业" };
 export const SURFACES = ["note.toolbar", "lecture.menu", "course.menu", "schedule.item", "assignment.actions", "composer.plus"];
 const SCOPES = ["note", "course", "library", "schedule"];
-// Slot targets the app has an outlet for, with the mode the host gives each
-// (docs/specs/0032-ui-extension-protocol.md, uiSlotCatalog in
-// app/lib/core/ui_slots.dart). An entry for any other target would never show.
-export const SLOT_TARGETS = { "course.detail.sections": "list", "canvas.toolbar.tools": "list" };
+export { SLOT_TARGETS };
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
 const PRIVATE = 0o600;
@@ -78,6 +75,7 @@ function checkNotTimedOut() {
 // Set while a plugin tool runs in a scheduled task (it follows awaits), so the
 // Coursive API refuses the plugin's own persistent writes there.
 const taskScope = new AsyncLocalStorage();
+const toolCourse = new AsyncLocalStorage();
 
 function checkNotInTask() {
 	if (taskScope.getStore()) throw new Error("定时任务里插件不能写入自己的存储");
@@ -121,7 +119,7 @@ const DAEMON_ROUTES = {
  * be in normal form (no dot segments, encoded slashes or dots, backslashes or
  * empty segments) so the route checked is the route daemon serves.
  */
-export function daemonRoute(method, path) {
+export function daemonRoute(method, path, course) {
 	if (typeof path !== "string" || path.length > 2048 || /[\\#\s\x00-\x1f\x7f]/.test(path)) return false;
 	const q = path.indexOf("?");
 	const pathname = q < 0 ? path : path.slice(0, q);
@@ -134,6 +132,7 @@ export function daemonRoute(method, path) {
 	}
 	if (url.origin !== "http://daemon" || url.pathname !== pathname) return false;
 	const segs = pathname.split("/");
+	if (!course && ["courses", "lectures"].includes(segs[2])) return false;
 	if (segs[0] !== "" || segs.slice(1).some((x) => !x || x === "." || x === "..")) return false;
 	return (DAEMON_ROUTES[method] ?? []).some((r) => {
 		const parts = r.split("/");
@@ -159,8 +158,22 @@ async function readCapped(res, max) {
 const parts = (v) => SEMVER.exec(v)?.slice(1, 4).map(Number) ?? null;
 const cmp = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 
-/** Compares two semver strings (prerelease tags ignored). */
-export const compareVersions = (a, b) => cmp(parts(a) ?? [0, 0, 0], parts(b) ?? [0, 0, 0]);
+/** SemVer precedence, including numeric identifiers in prerelease tags. */
+export function compareVersions(a, b) {
+	const core = cmp(parts(a) ?? [0, 0, 0], parts(b) ?? [0, 0, 0]);
+	if (core) return core;
+	const tags = v => v.slice(v.indexOf("-") + 1).split(".");
+	if (!a.includes("-") || !b.includes("-")) return Number(b.includes("-")) - Number(a.includes("-"));
+	const x = tags(a), y = tags(b);
+	for (let i = 0; i < Math.min(x.length, y.length); i++) {
+		if (x[i] === y[i]) continue;
+		const left = /^\d+$/.test(x[i]), right = /^\d+$/.test(y[i]);
+		if (left !== right) return left ? -1 : 1;
+		if (left) return BigInt(x[i]) < BigInt(y[i]) ? -1 : 1;
+		return x[i] < y[i] ? -1 : 1;
+	}
+	return x.length - y.length;
+}
 
 /** `^x.y.z`, `>=x.y.z` or an exact version against `version`. */
 export function engineSatisfied(range, version = PLUGIN_API_VERSION) {
@@ -185,7 +198,7 @@ const list = (v, what) => {
 	return v;
 };
 const relPath = (p, what) => {
-	if (typeof p !== "string" || !p || isAbsolute(p) || normalize(p).split(/[\\/]/).includes("..")) throw bad(`${what} 应为插件目录内的相对路径`);
+	if (typeof p !== "string" || !p || isAbsolute(p) || /^[A-Za-z]:/.test(p) || p.includes("\\") || p.split(/[\\/]/).includes("..")) throw bad(`${what} 应为插件目录内的相对路径`);
 	return normalize(p);
 };
 
@@ -364,7 +377,7 @@ function manifestV3(pkg) {
 	const first = problems(pkg)[0];
 	if (first) throw bad(`${first.path}：${first.message}${first.hint ? `。${first.hint}` : ""}`);
 	const m = pkg.coursive;
-	if (!satisfiesApi(m.api, HOST_API_VERSION)) throw Object.assign(bad(`需要插件接口 ${m.api}，当前为 ${HOST_API_VERSION}`), { incompatible: true });
+	if (!hostSupportsApi(m.api, HOST_API_VERSION)) throw Object.assign(bad(`需要插件接口 ${m.api}，当前为 ${HOST_API_VERSION}`), { incompatible: true });
 	const base = basics(pkg, m);
 	const runtime = list(m.runtime, "runtime");
 	for (const r of runtime) if (r.kind !== "pi" && !r.optional) throw bad(`此版本不能运行 ${r.kind} 运行时；去掉它，或标为 optional`);
@@ -419,7 +432,7 @@ function manifestV3(pkg) {
 	// directory; its optional document is the native page shown where Web UI
 	// cannot render.
 	const webFile = (p, ext, what) => {
-		const path = relPath(typeof p === "string" ? trimDotSlash(p) : p, what);
+		const path = relPath(typeof p === "string" ? trimDotSlash(p) : p, `${what}（${web}/ 目录内）`);
 		if (!path.startsWith(`${web}${sep}`) || extname(path) !== ext) throw bad(`${what} 应为 ${web}/ 目录内的 ${ext} 文件`);
 		return path.split(sep).join("/");
 	};
@@ -444,7 +457,7 @@ function manifestV3(pkg) {
 		if (!mode) throw bad(`slots「${e.id}」的 target 应为 ${Object.keys(SLOT_TARGETS).join("、")} 之一`);
 		if (e.mode !== undefined && e.mode !== mode) throw bad(`插槽 ${e.target} 的模式是 ${mode}，slots「${e.id}」写的是 ${e.mode}`);
 		if (e.priority !== undefined && !Number.isInteger(e.priority)) throw bad(`slots「${e.id}」的 priority 应为整数`);
-		return { id: e.id, target: e.target, mode, order: e.order ?? 100, priority: e.priority ?? 0, document: document(e.document, `slots「${e.id}」`) };
+		return { id: e.id, target: e.target, mode, ...(mode === "keyed" ? { key: `${m.id}/${e.id}` } : {}), order: e.order ?? 100, priority: e.priority ?? 0, document: document(e.document, `slots「${e.id}」`) };
 	});
 	const pageIds = new Set(pages.map((p) => p.id));
 	const navigation = group("navigation").map((e) => {
@@ -459,7 +472,7 @@ function manifestV3(pkg) {
 		skills: list(pi?.skills, "runtime.skills").map((p) => relPath(trimDotSlash(p), "runtime.skills")),
 		web: web && web.split(sep).join("/"),
 		views,
-		requires: list(m.requires, "requires").map((x) => ({ service: x.service, version: x.version, optional: x.optional === true })),
+		requires: list(m.requires, "requires").map(requirement).map((x) => ({ service: x.service, version: x.version, optional: x.optional === true })),
 		provides: list(m.provides, "provides").map((x) => ({ service: x.service, version: x.version })),
 		// The v1 groups stay present and empty, so the app's v1 readers keep working.
 		contributes: { noteViews: [], actions, exporters: [], pages, blocks: [], slots, navigation },
@@ -510,6 +523,49 @@ const publicManifest = (m) => ({
 	contributes: m.contributes,
 });
 
+// The approved identity covers the whole package, including imported modules.
+async function packageIndex(dir, prefix = "", files = Object.create(null)) {
+	if (!(await lstat(join(dir, prefix))).isDirectory()) throw bad("插件包包含符号链接或特殊文件");
+	for (const item of await readdir(join(dir, prefix), { withFileTypes: true })) {
+		if (item.name.includes("\\") || /^[a-z]:/i.test(item.name)) throw bad("插件文件路径无效");
+		const path = prefix + item.name;
+		if (item.isDirectory()) await packageIndex(dir, path + "/", files);
+		else if (item.isFile()) files[path] = createHash("sha256").update(await readFile(join(dir, path))).digest("hex");
+		else throw bad("插件包包含符号链接或特殊文件");
+	}
+	return files;
+}
+function verifyFiles(expected, actual) {
+	if (!expected || Object.keys(expected).length !== Object.keys(actual).length ||
+			Object.keys(actual).some(path => !Object.hasOwn(expected, path) || expected[path] !== actual[path])) throw bad("插件包与校验记录不一致，请重新安装", 409);
+}
+
+function missingGrants(manifest, installation) {
+	const missing = new Set(manifest.permissions.filter(p => !installation.granted.includes(p)));
+	for (const [permission, key] of [["network", "hosts"], ["exec", "exec"]]) {
+		const approved = installation[key];
+		if (manifest[key].some(name => !Array.isArray(approved) || !approved.includes(name))) missing.add(permission);
+	}
+	return [...missing];
+}
+
+function approval(manifest, files) {
+	return { granted: [...manifest.permissions], hosts: [...manifest.hosts], exec: [...manifest.exec], files };
+}
+
+function checkVersion(manifest, old) {
+	if (old && compareVersions(manifest.version, old.version) < 0) throw bad("不能降级插件，以免丢失设置", 409);
+}
+
+async function matchesInstallation(dir, files) {
+	try {
+		verifyFiles(files, await packageIndex(dir));
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 // ---- the host ----
 
 const execFileP = promisify(execFile);
@@ -530,16 +586,19 @@ export class PluginHost {
 	 * @param {(conv: any, tool: object) => object} [o.guard] wraps a tool with the turn budget
 	 * @param {(method: string, path: string, body?: any) => Promise<any>} [o.hostDaemon] daemon client for host-only routes (index installs)
 	 * @param {Function} [o.fetch] for user catalogs
+	 * @param {Function} [o.inkInterest] report whether any active observer can receive ink
 	 * @param {number} [o.actionTimeoutMs] how long an action may run
 	 */
-	constructor({ dataDir, libraryRoot, bundledDir, daemon, hostDaemon = daemon, notify = () => {}, convOf = () => null, guard = (_c, t) => t, fetch = globalThis.fetch, actionTimeoutMs = ACTION_TIMEOUT_MS }) {
+	constructor({ dataDir, libraryRoot, bundledDir, daemon, assist, hostDaemon = daemon, notify = () => {}, inkInterest = () => {}, convOf = () => null, guard = (_c, t) => t, fetch = globalThis.fetch, actionTimeoutMs = ACTION_TIMEOUT_MS }) {
 		this.root = join(dataDir, "plugins");
 		this.stateFile = join(dataDir, "plugins.json");
 		this.libraryRoot = libraryRoot;
 		this.bundledDir = bundledDir;
 		this.daemon = daemon;
 		this.hostDaemon = hostDaemon;
+		this.assist = assist;
 		this.notify = notify;
+		this.inkInterest = inkInterest;
 		this.convOf = convOf;
 		this.guard = guard;
 		this.fetch = fetch;
@@ -561,6 +620,7 @@ export class PluginHost {
 			this.state = { ...this.state, ...JSON.parse(await readFile(this.stateFile, "utf8")) };
 		} catch {}
 		await chmod(this.stateFile, PRIVATE).catch(() => {});
+		await this.recoverPackages();
 		await this.reload();
 	}
 
@@ -570,9 +630,38 @@ export class PluginHost {
 
 	// ---- packages and catalogs ----
 
+	// A crash can leave either side of the rename on disk. The committed
+	// installation record decides which tree to keep, never the file dates.
+	async recoverPackages(only) {
+		const root = join(this.root, "pkgs");
+		if (!(await lstat(root)).isDirectory()) throw bad("插件目录无效");
+		for (const entry of await readdir(root, { withFileTypes: true })) {
+			const match = /^([a-z][a-z0-9-]{1,31})\.old-[a-f0-9]{24}$/.exec(entry.name);
+			if (!match || !entry.isDirectory() || (only && only !== match[1])) continue;
+			const id = match[1], saved = this.state.plugins[id];
+			if (!saved?.files || saved.source.startsWith("bundled:")) continue;
+			const target = join(root, id), backup = join(root, entry.name);
+			if (await matchesInstallation(target, saved.files)) {
+				await rm(backup, { recursive: true });
+			} else if (await matchesInstallation(backup, saved.files)) {
+				const interrupted = target + ".old-" + randomBytes(12).toString("hex");
+				if (existsSync(target)) {
+					if (!(await lstat(target)).isDirectory()) continue;
+					await rename(target, interrupted);
+				}
+				await rename(backup, target);
+				if (await matchesInstallation(target, saved.files)) await rm(interrupted, { recursive: true, force: true });
+			}
+		}
+	}
+
 	dirOf(id) {
+		if (!ID.test(id)) throw bad("插件目录无效");
 		const s = this.state.plugins[id];
-		return s?.source?.startsWith("bundled:") ? join(this.bundledDir, s.source.slice(8)) : join(this.root, "pkgs", id);
+		if (!s?.source?.startsWith("bundled:")) return join(this.root, "pkgs", id);
+		const name = s.source.slice(8);
+		if (!ID.test(name)) throw bad("插件目录无效");
+		return join(this.bundledDir, name);
 	}
 
 	async readManifest(dir) {
@@ -612,7 +701,7 @@ export class PluginHost {
 		for (const e of Array.isArray(data?.plugins) ? data.plugins : []) {
 			if (!ID.test(e.id ?? "")) continue;
 			const v = (Array.isArray(e.versions) ? e.versions : [])
-				.filter((x) => typeof x?.version === "string" && (satisfiesApi(x.engine, HOST_API_VERSION) || engineSatisfied(x.engine)))
+				.filter((x) => typeof x?.version === "string" && (hostSupportsApi(x.engine, HOST_API_VERSION) || engineSatisfied(x.engine)))
 				.sort((a, b) => compareVersions(b.version, a.version))[0];
 			if (!v) continue;
 			const official = e.official === true;
@@ -717,7 +806,7 @@ export class PluginHost {
 		if (!official && !listed && !this.state.allow_third_party) throw bad("第三方插件未开启：设置 → 插件 → 允许第三方插件", 403);
 		const token = randomBytes(12).toString("hex");
 		const dir = join(this.root, "staging", token);
-		let community = false;
+		let community = false, signedFiles;
 		await mkdir(dir, { recursive: true });
 		try {
 			if (official) {
@@ -729,6 +818,7 @@ export class PluginHost {
 				// package against the signed index before handing it over.
 				const staged = await this.hostDaemon("POST", `/api/plugins/index/${listed[1]}/stage`, { version: listed[2] });
 				community = staged.official !== true;
+				signedFiles = staged.files;
 				try {
 					await cp(staged.dir, dir, { recursive: true });
 				} finally {
@@ -753,6 +843,7 @@ export class PluginHost {
 			} else {
 				throw bad("来源应为 bundled:、index:、path:、npm: 或 git:");
 			}
+			if (!(await lstat(join(dir, "package.json"))).isFile()) throw bad("插件清单不能是符号链接");
 			const manifest = await this.readManifest(dir);
 			if (listed && (manifest.id !== listed[1] || manifest.version !== listed[2])) {
 				throw bad(`插件包是 ${manifest.id}@${manifest.version}，目录登记的是 ${listed[1]}@${listed[2]}`);
@@ -760,7 +851,11 @@ export class PluginHost {
 			if (!official && (await this.isOfficialId(manifest.id))) throw bad(`id ${manifest.id} 属于官方插件`);
 			const web = await webIndex(dir, manifest.web);
 			const old = this.state.plugins[manifest.id];
-			this.staged.set(token, { dir, manifest, source, official, web, at: Date.now() });
+			checkVersion(manifest, old);
+			const files = await packageIndex(dir);
+			if (listed && (manifest.schema === 3 || signedFiles)) verifyFiles(signedFiles, files);
+			const added = old ? missingGrants(manifest, old) : [];
+			this.staged.set(token, { dir, manifest, source, official, web, files, old, added, at: Date.now() });
 			setTimeout(() => this.dropStaged(token), 10 * 60_000).unref?.();
 			return {
 				token,
@@ -769,7 +864,7 @@ export class PluginHost {
 				community,
 				source,
 				manifest: publicManifest(manifest),
-				update: old ? { from: old.version, added_permissions: manifest.permissions.filter((p) => !old.granted.includes(p)) } : null,
+				update: old ? { from: old.version, added_permissions: [...added] } : null,
 			};
 		} catch (e) {
 			await rm(dir, { recursive: true, force: true });
@@ -788,58 +883,92 @@ export class PluginHost {
 	}
 
 	/** Installs a previewed package with exactly the permissions shown. */
-	async confirm(token) {
+	async confirm(token, added = []) {
+		if (this.installing) throw bad("另一个插件正在安装", 409);
 		const s = this.staged.get(token);
 		if (!s) throw bad("安装预览已过期，请重新安装", 410);
+		const { manifest, dir, source, official, web, files, old } = s;
+		const id = manifest.id;
+		if (!Array.isArray(added) || JSON.stringify(added) !== JSON.stringify(s.added)) throw bad("需要再次确认新增权限", 403);
 		this.staged.delete(token);
-		const { manifest, dir, source, official, web } = s;
+		this.installing = true;
+		const target = join(this.root, "pkgs", id);
+		const backup = target + ".old-" + token;
+		let saved = false, replaced = false, changed = false;
 		try {
+			if (old !== this.state.plugins[id] || (old && JSON.stringify(s.added) !== JSON.stringify(missingGrants(manifest, old)))) throw bad("安装状态已变更，请重新预览", 409);
+			checkVersion(manifest, old);
+			await this.recoverPackages(id);
+			let installed = files;
+			verifyFiles(files, await packageIndex(official ? join(this.bundledDir, source.slice(8)) : dir));
 			if (!official) {
 				const pkg = JSON.parse(await readFile(join(dir, "package.json"), "utf8"));
 				if (Object.keys(pkg.dependencies ?? {}).length) {
-					await execFileP("npm", ["install", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: dir, timeout: 300_000 });
+					if (source.startsWith("index:")) throw bad("签名插件必须打包全部运行依赖");
+					await execFileP("npm", ["install", "--omit=dev", "--ignore-scripts", "--no-bin-links", "--no-audit", "--no-fund"], { cwd: dir, timeout: 300_000 });
+					installed = await packageIndex(dir);
+					verifyFiles(files, Object.fromEntries(Object.entries(installed).filter(([path]) =>
+						Object.hasOwn(files, path) || (!path.startsWith("node_modules/") && path !== "package-lock.json"))));
 				}
-				const target = join(this.root, "pkgs", manifest.id);
-				await rm(`${target}.old`, { recursive: true, force: true });
-				if (existsSync(target)) await rename(target, `${target}.old`);
+				if (existsSync(target)) { await rename(target, backup); saved = true; }
 				await rename(dir, target);
-				await rm(`${target}.old`, { recursive: true, force: true });
-			} else {
-				await rm(dir, { recursive: true, force: true });
+				replaced = true;
+				verifyFiles(installed, await packageIndex(target));
 			}
-			const old = this.state.plugins[manifest.id];
-			this.state.plugins[manifest.id] = {
-				source,
-				version: manifest.version,
-				official,
-				enabled: true,
-				granted: manifest.permissions,
+			this.state.plugins[id] = {
+				source, version: manifest.version, official, enabled: true, ...approval(manifest, installed),
 				settings: applySettings(manifest.settings, {}, old?.settings ?? {}),
 				...(web ? { web } : {}),
-				installed_at: old?.installed_at ?? Date.now(),
-				updated_at: Date.now(),
+				installed_at: old?.installed_at ?? Date.now(), updated_at: Date.now(),
 			};
-			await this.save();
+			changed = true;
 			await this.reload();
-			return this.view(manifest.id);
+			const view = await this.view(id);
+			if ((old || manifest.schema === 3) && view.state !== "enabled") throw bad(view.error || "插件启动失败");
+			await this.save();
+			if (saved) await rm(backup, { recursive: true, force: true }).catch(() => {});
+			return view;
 		} catch (e) {
-			await rm(dir, { recursive: true, force: true });
+			if (changed) {
+				if (old) this.state.plugins[id] = old;
+				else delete this.state.plugins[id];
+			}
+			if (replaced) await rm(target, { recursive: true, force: true });
+			if (saved) await rename(backup, target);
+			if (changed) { await this.reload(); await this.save(); }
 			throw e;
+		} finally {
+			this.installing = false;
+			await rm(dir, { recursive: true, force: true }).catch(() => {});
 		}
 	}
 
 	async update(id, { enabled, settings, grant } = {}) {
+		if (this.installing) throw bad("插件正在安装", 409);
 		const s = this.state.plugins[id];
 		if (!s) throw bad("插件未安装", 404);
-		const m = await this.readManifest(this.dirOf(id));
+		const dir = this.dirOf(id);
+		const m = await this.readManifest(dir);
+		if (m.id !== id) throw bad("插件标识不匹配", 409);
+		checkVersion(m, s);
 		if (grant === true) {
-			// Re-consent after an update on disk asked for more; the Web UI
-			// resources are indexed again with it.
-			s.granted = m.permissions;
-			s.version = m.version;
-			const web = await webIndex(this.dirOf(id), m.web);
-			if (web) s.web = web;
-			else delete s.web;
+			const files = await packageIndex(dir);
+			// Re-consent can refresh a declarative legacy manifest or retire
+			// web assets. New code and wider scopes require a fresh preview.
+			const declarative = m.schema === 1 && !m.agent && !m.skills.length &&
+				Object.keys(files).length === 1 && !s.source.startsWith("index:");
+			const missing = missingGrants(m, s);
+			if (missing.includes("network") || missing.includes("exec") || !s.files) throw bad("请重新预览并确认权限范围", 409);
+			const expected = { ...s.files };
+			if (declarative) expected["package.json"] = files["package.json"];
+			if (!s.source.startsWith("index:")) {
+				for (const path of Object.keys(s.web ?? {})) if (!Object.hasOwn(files, path)) delete expected[path];
+			}
+			verifyFiles(expected, files);
+			const web = await webIndex(dir, m.web);
+			Object.assign(s, approval(m, files), { version: m.version, web });
+		} else if (settings !== undefined && !s.source.startsWith("bundled:")) {
+			verifyFiles(s.files, await packageIndex(dir));
 		}
 		if (settings !== undefined) s.settings = applySettings(m.settings, settings, s.settings);
 		if (enabled !== undefined) s.enabled = enabled === true;
@@ -849,6 +978,7 @@ export class PluginHost {
 	}
 
 	async uninstall(id) {
+		if (this.installing) throw bad("插件正在安装", 409);
 		const s = this.state.plugins[id];
 		if (!s) throw bad("插件未安装", 404);
 		delete this.state.plugins[id];
@@ -881,7 +1011,7 @@ export class PluginHost {
 				error = e.message;
 			}
 		}
-		const missing = manifest ? manifest.permissions.filter((p) => !s.granted.includes(p)) : [];
+		const missing = manifest ? missingGrants(manifest, s) : [];
 		return {
 			...(manifest ? publicManifest(manifest) : { id, title: id, summary: "", icon: "extension", permissions: [], contributes: {} }),
 			version: manifest?.version ?? s.version,
@@ -909,18 +1039,25 @@ export class PluginHost {
 		this.generation++;
 		for (const [id, s] of Object.entries(this.state.plugins)) {
 			if (!s.enabled) continue;
-			const dir = this.dirOf(id);
-			const rec = { manifest: null, dir, mod: null, tools: [], skills: [], actions: new Map(), effects: [], error: null, coursive: null, status: null };
+			const rec = { manifest: null, dir: null, mod: null, tools: [], skills: [], actions: new Map(), effects: [], error: null, coursive: null, status: null };
 			this.loaded.set(id, rec);
 			try {
+				const dir = this.dirOf(id);
+				rec.dir = dir;
+				const installed = !s.source.startsWith("bundled:");
+				if (installed && (!(await lstat(join(this.root, "pkgs"))).isDirectory() ||
+					!(await lstat(dir)).isDirectory() || !(await lstat(join(dir, "package.json"))).isFile())) throw bad("插件目录或清单无效");
 				rec.manifest = await this.readManifest(dir);
-				const missing = rec.manifest.permissions.filter((p) => !s.granted.includes(p));
+				if (rec.manifest.id !== id) throw bad("插件标识不匹配", 409);
+				const missing = missingGrants(rec.manifest, s);
 				if (missing.length) {
 					rec.error = `更新后需要新权限：${missing.map((p) => PERMISSIONS[p]).join("、")}`;
 					continue;
 				}
+				if (installed) verifyFiles(s.files, await packageIndex(dir));
 				rec.skills = await readSkills(dir, rec.manifest.skills);
 				if (!rec.manifest.agent) continue;
+				if (installed && !Object.hasOwn(s.files, rec.manifest.agent.split(sep).join("/"))) throw bad("插件入口缺少校验记录", 409);
 				rec.coursive = this.coursiveApi(rec);
 				const mod = await loadPluginModule(join(dir, rec.manifest.agent), this.generation);
 				if (mod.default !== undefined && typeof mod.default !== "function") throw new Error("agent 模块的 default 导出应为函数 (pi, coursive)");
@@ -934,6 +1071,7 @@ export class PluginHost {
 				rec.actions.clear();
 			}
 		}
+		this.inkInterest(this.inkHandlers().length > 0);
 	}
 
 	/** Pi inline extensions for a new conversation, one per loaded plugin. */
@@ -943,24 +1081,47 @@ export class PluginHost {
 		for (const [id, rec] of this.loaded) {
 			if (rec.error || typeof rec.mod?.default !== "function") continue;
 			const scopedApi = conversation?.kind === "course" && conversation.course_id
-				? Object.freeze({
-					...rec.coursive,
-					get currentCourseId() {
-						const state = host.state.plugins[id];
-						if (state?.enabled &&
-							rec.manifest.permissions.includes("library.read") &&
-							state.granted.includes("library.read")) {
-							return conversation.course_id;
-						}
-					},
-				})
+				? this.courseApi(rec, conversation.course_id)
 				: rec.coursive;
-			out.push({ name: id, factory: (pi) => rec.mod.default(this.wrapPi(pi, rec, false), scopedApi) });
+			out.push({ name: id, factory: (pi) => rec.mod.default(this.wrapPi(pi, rec, false, conversation), scopedApi) });
 		}
 		return out;
 	}
 
-	wrapPi(pi, rec, record) {
+	// A course extension gets the original grant intersected with its course.
+	// Resolve lecture membership from the host, never from plugin arguments.
+	courseApi(rec, course) {
+		const installation = this.state.plugins[rec.manifest.id];
+		const allowed = () => this.loaded.get(rec.manifest.id) === rec && !rec.error &&
+			this.state.plugins[rec.manifest.id] === installation && installation?.enabled &&
+			rec.manifest.permissions.includes("library.read") && installation.granted.includes("library.read");
+		// Only the filtering closure receives this transport. Activation and
+		// registration retain a handle that cannot call course routes.
+		const daemon = this.coursiveApi(rec, course).daemon;
+		const lectures = `/api/courses/${encodeURIComponent(course)}/lectures`;
+		const scoped = (method) => async (path, body) => {
+			if (!allowed() || !daemonRoute(method, path, course)) throw bad("课程权限不足", 403);
+			const route = path.split("?")[0];
+			if (route === "/api/courses") {
+				const rows = await daemon.get(route);
+				return rows.filter(row => row.id === course);
+			}
+			if (route === lectures) return daemon.get(route);
+			const match = /^\/api\/lectures\/([^/]+)/.exec(route);
+			if (!match || !(await daemon.get(lectures)).lectures.some(row => row.id === decodeURIComponent(match[1])) ||
+				!allowed()) throw bad("超出课程范围", 403);
+			return daemon[method.toLowerCase()](path, body);
+		};
+		return Object.freeze({
+			...rec.coursive,
+			get currentCourseId() { if (allowed()) return course; },
+			get courseId() { if (allowed()) return course; },
+			get spaceId() { if (allowed()) return `course:${course}`; },
+			daemon: Object.freeze(Object.fromEntries(Object.keys(DAEMON_ROUTES).map(method => [method.toLowerCase(), scoped(method)]))),
+		});
+	}
+
+	wrapPi(pi, rec, record, conversation) {
 		const id = rec.manifest.id;
 		const host = this;
 		const blocked = new Set(["registerProvider", "unregisterProvider", "registerVirtualModel", "registerMcpServer", "unregisterMcpServer", "setModel", "setThinkingLevel", "setActiveTools"]);
@@ -979,7 +1140,7 @@ export class PluginHost {
 							label,
 							exposure: "deferred",
 							namespace: { name: id, description: rec.manifest.title },
-							execute: host.guardedExecute(rec, name, def.execute),
+							execute: host.guardedExecute(rec, name, def.execute, conversation),
 						});
 					};
 				}
@@ -999,24 +1160,31 @@ export class PluginHost {
 	 * Scheduled task runs (conv.writes set) only get plugins with read-only
 	 * permissions, and their tools cannot write the plugin's storage.
 	 */
-	guardedExecute(rec, name, execute) {
+	guardedExecute(rec, name, execute, conversation) {
 		return async (callId, params, signal, onUpdate, ctx) => {
 			const conv = this.convOf(ctx?.sessionManager?.getSessionId?.());
-			if (conv?.writes && rec.manifest.permissions.some((p) => !READ_ONLY.has(p))) {
+			if ((conv?.writes || conv?.replaying) && rec.manifest.permissions.some((p) => !READ_ONLY.has(p))) {
 				throw new Error(`定时任务里不能使用会写入或连接外部的插件工具 ${name}。不要再尝试，把结果写在总结里。`);
 			}
 			const tool = { name, execute: conv?.writes ? (...a) => taskScope.run(true, () => execute(...a)) : execute };
-			return (conv ? this.guard(conv, tool) : tool).execute(callId, params, signal, onUpdate, ctx);
+			const active = conv ?? conversation;
+			const scope = active?.kind === "course" ? active.course_id : null;
+			return toolCourse.run(scope, () =>
+				(conv ? this.guard(conv, tool) : tool).execute(callId, params, signal, onUpdate, ctx));
 		};
 	}
 
-	coursiveApi(rec) {
+	coursiveApi(rec, course) {
 		const m = rec.manifest;
 		const id = m.id;
 		const host = this;
 		const granted = () => host.state.plugins[id]?.granted ?? [];
 		const need = (p) => {
-			if (!m.permissions.includes(p) || !granted().includes(p)) throw new Error(`插件 ${m.title} 没有「${PERMISSIONS[p]}」权限`);
+			if (p === "library.read" || p === "library.write") {
+				const active = toolCourse.getStore();
+				if (active !== undefined && (active ?? null) !== (course ?? null)) throw bad("超出课程范围", 403);
+			}
+			if (host.state.plugins[id] !== installation || !installation?.enabled || host.loaded.get(id) !== rec || rec.error || !m.permissions.includes(p) || !granted().includes(p)) throw new Error(`插件 ${m.title} 没有「${PERMISSIONS[p]}」权限`);
 		};
 		const settings = () => host.state.plugins[id]?.settings ?? {};
 		const dataDir = join(host.root, "data", id);
@@ -1039,7 +1207,7 @@ export class PluginHost {
 		const write = (method) => (path, body) => {
 			checkNotTimedOut();
 			need("library.write");
-			if (!daemonRoute(method, path)) throw new Error(`插件不能写入 ${method} ${path}`);
+			if (!daemonRoute(method, path, course)) throw new Error(`插件不能写入 ${method} ${path}`);
 			return host.daemon(method, path, body);
 		};
 		return Object.freeze({
@@ -1050,7 +1218,7 @@ export class PluginHost {
 				get: (path) => {
 					checkNotTimedOut();
 					need("library.read");
-					if (!daemonRoute("GET", path)) throw new Error(`插件不能读取 ${path}`);
+					if (!daemonRoute("GET", path, course)) throw new Error(`插件不能读取 ${path}`);
 					return host.daemon("GET", path);
 				},
 				post: write("POST"),
@@ -1116,7 +1284,7 @@ export class PluginHost {
 			spawn(command, args = [], opts = {}) {
 				checkNotTimedOut();
 				need("exec");
-				if (!m.exec.includes(command)) throw new Error(`插件没有声明命令 ${command}`);
+				if (!m.exec.includes(command) || !Array.isArray(installation.exec) || !installation.exec.includes(command)) throw new Error(`插件没有声明命令 ${command}`);
 				const child = spawnProcess(command, args, { cwd: opts.cwd, env: { ...process.env, COURSIVE_TOKEN: "", ...(opts.env ?? {}) }, stdio: opts.stdio ?? "pipe", shell: false });
 				rec.effects.push(() => child.exitCode === null && child.kill());
 				return child;
@@ -1130,11 +1298,11 @@ export class PluginHost {
 					if (!ports().has(Number(u.port))) throw new Error(`插件设置中没有端口 ${u.port}`);
 				} else {
 					need("network");
-					if (!m.hosts.includes(u.hostname)) throw new Error(`插件没有声明域名 ${u.hostname}`);
+					if (!m.hosts.includes(u.hostname) || !Array.isArray(installation.hosts) || !installation.hosts.includes(u.hostname)) throw new Error(`插件没有声明域名 ${u.hostname}`);
 				}
 				const action = actionScope.getStore();
 				const signal = init?.signal ?? AbortSignal.timeout(30_000);
-				return fetch(u, { ...init, signal: action ? AbortSignal.any([signal, action]) : signal });
+				return fetch(u, { ...init, redirect: "error", signal: action ? AbortSignal.any([signal, action]) : signal });
 			},
 			notify(text) {
 				checkNotTimedOut();
@@ -1185,7 +1353,68 @@ export class PluginHost {
 		// The daemon encodes an empty map as null; a handler always gets objects.
 		const object = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
 		const extra = { state: object(state), viewId, instanceId, ...(approved ? { approved: String(approved) } : {}) };
-		return bridgeResult(await invoke(handler, object(args), extra, timeoutMs));
+		let active = true;
+		if (args?.study_request && approved && action.permission === "library.write" && rec.manifest.permissions.includes("library.read") && this.assist) {
+			const {prompt,png} = args.study_request;
+			let used = false;
+			extra.assist = async () => {
+				const signal = actionScope.getStore();
+				if (!active || used || !signal || signal.aborted || this.enabled(id) !== rec) throw bad("请求已失效",409);
+				used = true;
+				return this.assist({prompt,png},signal);
+			};
+		}
+		try {
+			return bridgeResult(await invoke(handler, object(args), extra, timeoutMs));
+		} finally {
+			active = false;
+		}
+	}
+
+	inkHandlers() {
+		const handlers = [];
+		for (const [id, rec] of this.loaded) {
+			const m = rec.manifest;
+			if (m?.schema !== 3 || !this.state.plugins[id]?.enabled || !this.state.plugins[id].granted.includes("library.read") || rec.error || !m.permissions.includes("library.read") ||
+					m.permissions.some(p => ["network", "exec"].includes(p))) continue;
+			const action = m.contributes.actions.find(a => a.id === "on_card_ink" && !a.write && a.permission === "library.read");
+			if (!action) continue;
+			const handler = rec.actions.get(action.action);
+			if (handler) handlers.push(handler);
+		}
+		return handlers;
+	}
+
+	async emitCardInk(event) {
+		const {schema, traceId, scope, timeout_ms, cards} = event;
+		if (schema !== "canvas.card.ink@1" || typeof traceId !== "string" || !/^[a-f0-9]{64}$/.test(scope) ||
+				!Array.isArray(cards) || cards.length > 4000 || !Number.isInteger(timeout_ms) || timeout_ms < 1 || timeout_ms > 3000) {
+			throw bad("无效的笔迹事件", 400);
+		}
+		const rows = cards.map(({card_id, added, erased, last_active_ms}) => {
+			if (typeof card_id !== "string" || !/^[a-zA-Z0-9._:-]{1,100}$/.test(card_id) ||
+					![added, erased, last_active_ms].every(n => Number.isSafeInteger(n) && n >= 0)) throw bad("笔迹摘要无效", 400);
+			return {card_id, added, erased, last_active_ms};
+		});
+		const calls = this.inkHandlers().map(handler =>
+			invoke(handler, {schema, traceId, scope, timeout_ms, cards: structuredClone(rows)}, {}, timeout_ms));
+		await Promise.allSettled(calls);
+		return {observers: calls.length};
+	}
+
+	async parsePage(id, {page, png, version}) {
+		const m = this.enabled(id).manifest;
+		if (m.schema !== 3 || m.permissions.length !== 1 || m.permissions[0] !== "library.read" ||
+				!/^1(?:\.|$)/.test(version) || !m.provides.some(p => p.service === "document.parse" && p.version === version) ||
+				!m.contributes.actions.some(a => a.id === "parse_page" && !a.write && a.permission === "library.read")) {
+			throw bad("本地解析器不可用", 403);
+		}
+		if (!Number.isInteger(page) || page < 1 || page > 5000 || typeof png !== "string" ||
+				!png.startsWith("iVBORw0KGgo") || Buffer.byteLength(png, "base64") > (8 << 20)) throw bad("无效的页面", 400);
+		const result = await this.bridgeAction(id, "parse_page", { args: { page, png }, viewId: "document.parse" });
+		const patch = result.viewPatch?.patch;
+		if (patch?.page !== page || typeof patch.markdown !== "string") throw bad("无效的解析结果", 502);
+		return {page, markdown:patch.markdown};
 	}
 
 	/**
@@ -1211,7 +1440,7 @@ export class PluginHost {
 			title: page.title,
 			entry: page.entry,
 			styles: page.styles,
-			hosts: rec.manifest.hosts,
+			hosts: rec.manifest.hosts.filter(name => this.state.plugins[id].hosts?.includes(name)),
 			files: files.map((f) => ({ path: f.path, type: f.type, sha256: f.sha256, data: f.bytes.toString("base64") })),
 		};
 	}
@@ -1225,6 +1454,7 @@ export class PluginHost {
 
 	/** Runs every loaded plugin's cleanup (on reload and when the agent exits). */
 	async close() {
+		this.inkInterest(false);
 		for (const l of this.loaded.values()) await runEffects(l);
 		this.loaded = new Map();
 	}

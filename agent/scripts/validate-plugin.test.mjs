@@ -187,3 +187,10 @@ test("a usage or unreadable input exits 2 with a readable message", async () => 
 
 	assert.equal(run("--help").status, 0);
 });
+
+test("the CLI accepts learning slots and diagnoses a renderer mode mismatch", () => {
+	assert.equal(run(join(FIXTURES, "valid-learning.json")).status, 0);
+	const result = run(join(FIXTURES, "invalid-slot-mode.json"), "--json");
+	assert.equal(result.status, 1);
+	assert.equal(json(result).problems[0].path, "coursive.contributes.slots[0].mode");
+});

@@ -55,7 +55,8 @@ type lectureCanvasMeta struct {
 	UpdatedAt int64  `json:"updated_at,omitempty"`
 }
 
-const lectureCanvasMetaFile = "canvas-meta.json"
+// LectureCanvasMetaFile is the lecture canvas sidecar name.
+const LectureCanvasMetaFile = "canvas-meta.json"
 
 type canvasRef struct {
 	id, kind, raw, dir, title, course string
@@ -77,7 +78,7 @@ func SplitCanvasID(id string) (kind, raw string, err error) {
 
 func readLectureCanvasMeta(root *os.Root, dir string) (lectureCanvasMeta, error) {
 	var m lectureCanvasMeta
-	rel := dir + "/" + lectureCanvasMetaFile
+	rel := dir + "/" + LectureCanvasMetaFile
 	st, err := root.Lstat(rel)
 	if err != nil {
 		return m, err
@@ -452,7 +453,7 @@ func (l *Library) patchCanvasMeta(ctx context.Context, id string, p CanvasPatch)
 func writeCanvasMeta(root *os.Root, ref canvasRef, p CanvasPatch, title, course string) error {
 	rel := ref.dir + "/notebook.json"
 	if ref.kind == "lecture" {
-		rel = ref.dir + "/" + lectureCanvasMetaFile
+		rel = ref.dir + "/" + LectureCanvasMetaFile
 	}
 	// Patch the stored object so fields written by other versions survive.
 	fields := map[string]json.RawMessage{}
@@ -560,7 +561,7 @@ func (l *Library) DeleteCanvas(ctx context.Context, id string, onlyEmpty bool) e
 	} else if ref.kind == "notebook" {
 		err = root.RemoveAll(ref.dir)
 	} else {
-		for _, name := range []string{canvasfiles.Directory, legacyStudyFile, "study-drafts", lectureCanvasMetaFile} {
+		for _, name := range []string{canvasfiles.Directory, legacyStudyFile, "study-drafts", LectureCanvasMetaFile} {
 			if err = root.RemoveAll(ref.dir + "/" + name); err != nil {
 				break
 			}

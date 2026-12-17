@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import '../../core/api.dart';
 import '../../core/platform_drop_target.dart';
 import '../../core/mobile_platform.dart';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -110,7 +112,7 @@ class _CanvasGridState extends State<CanvasGrid> {
     try {
       await importCanvasFiles(context, files);
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showSnack(context, errorText(e));
     } finally {
       if (mounted) {
         setState(() => working = false);
@@ -124,7 +126,7 @@ class _CanvasGridState extends State<CanvasGrid> {
     try {
       file = await openFile(acceptedTypeGroups: [canvasBundleType]);
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showSnack(context, errorText(e));
       return;
     }
     if (file != null) await _importFiles([file]);
@@ -138,8 +140,12 @@ class _CanvasGridState extends State<CanvasGrid> {
     );
     final name = '$title.coursive';
     final android = !kIsWeb && Platform.isAndroid;
-    final staging = MobilePlatform.embedded ? await Directory.systemTemp.createTemp('coursive-bundle-') : null;
-    final target = staging != null ? path.join(staging.path, name) : android
+    final staging = MobilePlatform.embedded
+        ? await Directory.systemTemp.createTemp('coursive-bundle-')
+        : null;
+    final target = staging != null
+        ? path.join(staging.path, name)
+        : android
         ? '${(await AndroidBridge.info())['cacheDir']}/$name'
         : await pickSavePath(
             context,
@@ -158,11 +164,13 @@ class _CanvasGridState extends State<CanvasGrid> {
       }, File(target));
       if (!mounted) return;
       if (staging != null || android) {
-        final saved = staging != null ? await MobilePlatform.share(target) : await AndroidBridge.saveAs(
-          target,
-          name: name,
-          mime: 'application/zip',
-        );
+        final saved = staging != null
+            ? await MobilePlatform.share(target)
+            : await AndroidBridge.saveAs(
+                target,
+                name: name,
+                mime: 'application/zip',
+              );
         await File(target).delete().catchError((_) => File(target));
         if (mounted) {
           showSnack(
@@ -179,7 +187,7 @@ class _CanvasGridState extends State<CanvasGrid> {
         onAction: () => revealPath(target),
       );
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showSnack(context, errorText(e));
     } finally {
       if (staging != null) await staging.delete(recursive: true);
       if (mounted) setState(() => working = false);
@@ -193,7 +201,7 @@ class _CanvasGridState extends State<CanvasGrid> {
       await context.read<AppState>().api.patchCanvas(id, {'pinned': !pinned});
       refresh();
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showSnack(context, errorText(e));
     }
   }
 
@@ -230,7 +238,7 @@ class _CanvasGridState extends State<CanvasGrid> {
       await context.read<AppState>().api.patchCanvas(id, {'title': next});
       refresh();
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showSnack(context, errorText(e));
     }
   }
 
@@ -268,7 +276,7 @@ class _CanvasGridState extends State<CanvasGrid> {
       await context.read<AppState>().api.deleteCanvas(id);
       refresh();
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showSnack(context, errorText(e));
     }
   }
 
@@ -706,7 +714,7 @@ class _CanvasPreviewCardState extends State<_CanvasPreviewCard> {
       ),
       items: _menu(Theme.of(context).colorScheme),
     );
-    if (action != null) _handleAction(action);
+    if (mounted && action != null) _handleAction(action);
   }
 
   @override
@@ -809,6 +817,7 @@ class _CanvasPreviewCardState extends State<_CanvasPreviewCard> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
+        onLongPressStart: (d) => _showContextMenu(context, d.globalPosition),
         onSecondaryTapUp: (d) => _showContextMenu(context, d.globalPosition),
         child: AnimatedScale(
           scale: _down ? 0.97 : 1,
@@ -914,29 +923,26 @@ class _CanvasPreviewCardState extends State<_CanvasPreviewCard> {
                                     top: Space.xs,
                                     right: Space.xs,
                                     child: AnimatedOpacity(
-                                      opacity: h,
-                                      duration: Duration.zero,
-                                      child: IgnorePointer(
-                                        ignoring: !_hover,
-                                        child: Material(
-                                          color: cs.surfaceContainerLowest
-                                              .withValues(alpha: 0.92),
-                                          shape: const CircleBorder(),
-                                          clipBehavior: Clip.antiAlias,
-                                          child: PopupMenuButton<String>(
-                                            tooltip: l10n.commonMore,
-                                            padding: EdgeInsets.zero,
-                                            iconSize: 18,
-                                            constraints: const BoxConstraints(
-                                              minWidth: 28,
-                                              minHeight: 28,
-                                            ),
-                                            onSelected: _handleAction,
-                                            itemBuilder: (_) => _menu(cs),
-                                            icon: Icon(
-                                              Icons.more_horiz_rounded,
-                                              color: cs.onSurfaceVariant,
-                                            ),
+                                      opacity: 0.72 + 0.28 * h,
+                                      duration: Motion.short4,
+                                      child: Material(
+                                        color: cs.surfaceContainerLowest
+                                            .withValues(alpha: 0.92),
+                                        shape: const CircleBorder(),
+                                        clipBehavior: Clip.antiAlias,
+                                        child: PopupMenuButton<String>(
+                                          tooltip: l10n.commonMore,
+                                          padding: EdgeInsets.zero,
+                                          iconSize: 18,
+                                          constraints: const BoxConstraints(
+                                            minWidth: 28,
+                                            minHeight: 28,
+                                          ),
+                                          onSelected: _handleAction,
+                                          itemBuilder: (_) => _menu(cs),
+                                          icon: Icon(
+                                            Icons.more_horiz_rounded,
+                                            color: cs.onSurfaceVariant,
                                           ),
                                         ),
                                       ),

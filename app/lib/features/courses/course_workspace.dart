@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
+import '../../core/api.dart';
+import '../../core/space.dart' as domain;
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
 import '../library/canvas_folder_browser.dart';
@@ -43,12 +45,35 @@ class _CourseDocumentsState extends State<CourseDocuments> {
     });
   }
 
+  // Explicit ownership can differ from the notebook's original pack links.
+  Future<List<Map>> _canvases(AppState app) async {
+    final api = app.api;
+    if (app.connected) {
+      try {
+        final spaces = await api.spaces();
+        final course = spaces
+            .where((s) => s.courseId == widget.courseId)
+            .firstOrNull;
+        if (course != null) {
+          final ids = {...course.canvases, ...course.linkedCanvases};
+          if (ids.isEmpty) return [];
+          final all = (await api.listCanvases() as List).cast<Map>();
+          return all.where((row) => ids.contains(row['id'])).toList();
+        }
+      } on ApiError catch (error) {
+        if (error.status != 404) rethrow;
+      }
+    }
+    return (await api.listCanvases(packId: widget.courseId) as List)
+        .cast<Map>();
+  }
+
   Future<List<Map>> load() async {
     final api = context.read<AppState>().api;
     final q = {'course_id': widget.courseId};
     final lists = await Future.wait([
       api.get('/api/notes', q),
-      api.listCanvases(packId: widget.courseId),
+      _canvases(context.read<AppState>()),
     ]);
     return [
       for (final n in lists[1] as List? ?? []) {...n as Map, 'canvas': true},

@@ -35,7 +35,9 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/localasr"
 	"github.com/walkerkiller/coursive/daemon/internal/mineru"
 	"github.com/walkerkiller/coursive/daemon/internal/notify"
+	"github.com/walkerkiller/coursive/daemon/internal/notion"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginbridge"
+	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
 	"github.com/walkerkiller/coursive/daemon/internal/sources"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
@@ -44,7 +46,10 @@ import (
 var Version = "0.1.0"
 
 type Server struct {
-	Token string
+	Speech pluginfabric.Speech
+	// Returns currently enabled and granted local OCR bindings.
+	DocumentParsers func(context.Context) []pluginfabric.LocalDocumentParser
+	Token           string
 	// HostKey is private to the supervised assistant process; see hostOnly.
 	HostKey        string
 	ScheduledToken string
@@ -72,6 +77,8 @@ type Server struct {
 	Notes *notify.Feed
 	// LMS keeps learning-platform data from sources that announce lms.
 	LMS *lms.Service
+	// Notion syncs notes and transcripts into a Notion workspace.
+	Notion *notion.Service
 	// Data makes backups and syncs the library over WebDAV.
 	Data *datasync.Service
 	// PluginActions answers declarative UI actions. A nil bridge answers
@@ -94,6 +101,12 @@ type Server struct {
 	web                      webSessions
 	watchOnceInit            sync.Once
 	w                        *watchState
+
+	obsidianMu      sync.Mutex
+	obsidianTimer   *time.Timer
+	obsidianRunning bool // an automatic export is in progress
+	obsidianPending bool // notes changed during it; export again after
+	notionTimer     *time.Timer
 }
 
 func (s *Server) Handler() http.Handler {
@@ -117,6 +130,12 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 	h("GET /api/health", s.health)
+	h("POST /api/attachments", s.attach)
+	h("DELETE /api/attachments/{id}", s.deleteAttachment)
+	h("POST /api/attachments/{action}", s.attachment)
+	h("GET /api/attachments/draft", s.attachment)
+	h("POST /api/speech/speak", s.speak)
+	h("GET /api/plugins/resolved", s.pluginCatalog)
 	h("GET /api/profile", s.profile)
 	h("PUT /api/profile", s.profile)
 	h("GET /api/profile/avatar", s.profileAvatar)
@@ -142,8 +161,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/plugin-web/sessions/{id}/messages", s.pluginWebMessage)
 	mux.HandleFunc("DELETE /api/plugin-web/sessions/{id}", s.pluginWebClose)
 	s.sourceRoutes(h)
+	h("GET /api/sources/links", s.linkProviders)
+	h("POST /api/sources/links", s.importLink)
+	mux.HandleFunc("GET /api/sources/links/stream", s.linkStream)
 	s.lmsRoutes(h)
 
+	h("GET /api/spaces", s.spaces)
+	h("POST /api/spaces/{id}", s.spaces)
 	h("GET /api/courses", s.courses)
 	h("POST /api/local-courses", s.createLocalCourse)
 	h("POST /api/courses/{id}/local-videos", s.importLocalVideo)
@@ -292,6 +316,13 @@ func (s *Server) Handler() http.Handler {
 		return map[string]int{"indexed": n}, err
 	})
 	h("POST /api/library/export", s.export)
+	h("POST /api/library/obsidian", s.exportObsidian)
+	h("GET /api/notion", s.notionStatus)
+	h("PUT /api/notion", s.notionConfigure)
+	h("POST /api/notion/connect", s.notionConnect)
+	h("POST /api/notion/disconnect", s.notionDisconnect)
+	h("GET /api/notion/pages", s.notionPages)
+	h("POST /api/notion/sync", s.notionSync)
 	h("GET /api/asr", func(http.ResponseWriter, *http.Request) (any, error) {
 		cfg, chans, events := s.Jobs.ASR.Status()
 		return map[string]any{"config": cfg, "channels": chans, "events": events}, nil
@@ -363,7 +394,15 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/schedule", s.schedule)
 	h("GET /api/schedule/{id}", s.scheduleItem)
 	h("POST /api/schedule", s.addSchedule)
+	h("POST /api/schedule/import", s.importSchedule)
 	h("PATCH /api/schedule/{id}", s.patchSchedule)
+	h("PATCH /api/lms/items/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		id := r.PathValue("id")
+		if s.LMS == nil || !lms.IsItem(id) {
+			return nil, badRequest("学习平台作业无效")
+		}
+		return s.patchLMSItem(r, id)
+	})
 	h("DELETE /api/schedule/{id}", s.deleteSchedule)
 	h("POST /api/schedule/{id}/confirmed-delete", s.deleteConfirmedSchedule)
 
@@ -1065,6 +1104,9 @@ func (s *Server) putSettings(_ http.ResponseWriter, r *http.Request) (any, error
 		return nil, badRequest(err.Error())
 	}
 	s.ApplySettings(r.Context())
+	if _, ok := kv["knowledge.scope"]; ok {
+		s.refreshKnowledgeExports()
+	}
 	s.Bus.Publish("settings_changed", kv)
 	return s.St.Settings(r.Context())
 }
@@ -1088,10 +1130,97 @@ func (s *Server) export(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return map[string]any{"exported": n, "root": in.Root}, err
 }
 
-// knowledgeChanged queues device sync after notes change.
-func (s *Server) knowledgeChanged() {
-	if s.Data != nil {
-		s.Data.Soon(s.Ctx)
+// obsidianTarget reads the saved Obsidian export settings.
+func (s *Server) obsidianTarget(ctx context.Context) (vault, folder string, auto bool) {
+	kv, err := s.St.Settings(ctx)
+	if err != nil {
+		return "", "", false
+	}
+	json.Unmarshal(kv["obsidian.vault"], &vault)
+	json.Unmarshal(kv["obsidian.folder"], &folder)
+	json.Unmarshal(kv["obsidian.auto"], &auto)
+	return vault, folder, auto
+}
+
+// knowledgeScope reads what the Obsidian and Notion exports carry
+// (setting knowledge.scope). An unreadable value exports everything.
+func (s *Server) knowledgeScope(ctx context.Context) library.KnowledgeScope {
+	var scope library.KnowledgeScope
+	if kv, err := s.St.Settings(ctx); err == nil {
+		json.Unmarshal(kv["knowledge.scope"], &scope)
+	}
+	return scope
+}
+
+// exportObsidian refreshes the Obsidian export, into the vault named in the
+// body or else the saved one.
+func (s *Server) exportObsidian(_ http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		Vault  string `json:"vault"`
+		Folder string `json:"folder"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	if in.Vault == "" {
+		in.Vault, in.Folder, _ = s.obsidianTarget(r.Context())
+	}
+	if _, err := s.Lib.ObsidianRoot(in.Vault, in.Folder); err != nil {
+		return nil, badRequest(err.Error())
+	}
+	return s.Lib.ExportObsidian(r.Context(), in.Vault, in.Folder, s.knowledgeScope(r.Context()))
+}
+
+// exportObsidianSoon refreshes the Obsidian export shortly after notes
+// change, when automatic export is on. Bursts of saves export once; while
+// an export runs, further changes queue a single follow-up instead of
+// piling up goroutines. Settings are read when the export starts, so
+// turning automatic export off or changing the vault takes effect at once.
+func (s *Server) exportObsidianSoon() {
+	if _, _, auto := s.obsidianTarget(context.Background()); !auto {
+		return
+	}
+	s.obsidianMu.Lock()
+	defer s.obsidianMu.Unlock()
+	if s.obsidianRunning {
+		s.obsidianPending = true
+		return
+	}
+	if s.obsidianTimer != nil {
+		s.obsidianTimer.Stop()
+	}
+	s.obsidianTimer = time.AfterFunc(3*time.Second, s.runObsidianExport)
+}
+
+func (s *Server) runObsidianExport() {
+	s.obsidianMu.Lock()
+	if s.obsidianRunning {
+		s.obsidianPending = true
+		s.obsidianMu.Unlock()
+		return
+	}
+	s.obsidianRunning = true
+	s.obsidianMu.Unlock()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	if vault, folder, auto := s.obsidianTarget(ctx); auto && vault != "" {
+		res, err := s.Lib.ExportObsidian(ctx, vault, folder, s.knowledgeScope(ctx))
+		event := map[string]any{"result": res}
+		if err != nil {
+			slog.Warn("obsidian export", "err", err)
+			event["error"] = err.Error()
+		}
+		s.Bus.Publish("obsidian_exported", event)
+	}
+	cancel()
+
+	s.obsidianMu.Lock()
+	s.obsidianRunning = false
+	again := s.obsidianPending
+	s.obsidianPending = false
+	s.obsidianMu.Unlock()
+	if again {
+		s.exportObsidianSoon()
 	}
 }
 

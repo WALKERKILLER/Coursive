@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
 	"io/fs"
 	"log"
 	"os"
@@ -36,12 +37,14 @@ type Templates struct {
 var DefaultTemplates = Templates{Course: "{title}", Lecture: "{date} {title}"}
 
 type Library struct {
-	Media media.MediaProvider
-	PDF   PDFProvider
-	Root  string
-	Store *store.Store
-	mu    sync.Mutex
-	tpl   Templates
+	attachmentPaths sync.Map // (canvas, digest) -> last verified relative material path
+	PublishInk      func(string, []pluginfabric.InkSummary)
+	Media           media.MediaProvider
+	PDF             PDFProvider
+	Root            string
+	Store           *store.Store
+	mu              sync.Mutex
+	tpl             Templates
 
 	// mirrorMu serializes mirrored writes, recovery and Reindex (mirror.go).
 	mirrorMu             sync.Mutex
@@ -53,6 +56,7 @@ type Library struct {
 
 	reviewMu        sync.Mutex
 	studyMu         sync.Mutex
+	spaceMu         sync.Mutex
 	materialMu      sync.Mutex
 	enrolledCourses map[string]bool
 	materialParses  sync.Map
@@ -476,7 +480,13 @@ func (l *Library) reindex(ctx context.Context, repair bool) (int, error) {
 	if err != nil {
 		return count, err
 	}
-	return count + l.reindexSchedule(ctx) + l.reindexActivity(ctx) + l.reindexQuizzes(ctx), nil
+	// The tail phases report a zero count instead of an error when the context
+	// is already dead, so a deadline landing here must still fail the reindex.
+	count += l.reindexSchedule(ctx) + l.reindexActivity(ctx) + l.reindexQuizzes(ctx)
+	if err := ctx.Err(); err != nil {
+		return count, err
+	}
+	return count, nil
 }
 
 // RemoveAsset deletes the local files of one artifact kind for a lecture and

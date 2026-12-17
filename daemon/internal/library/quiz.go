@@ -126,6 +126,9 @@ func (l *Library) reindexQuizzes(ctx context.Context) int {
 	}
 	n := 0
 	for _, entry := range files {
+		if ctx.Err() != nil {
+			break
+		}
 		id, isJSON := strings.CutSuffix(entry.Name(), ".json")
 		if !isJSON || id == "" || !entry.Type().IsRegular() {
 			continue

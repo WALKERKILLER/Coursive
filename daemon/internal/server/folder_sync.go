@@ -53,6 +53,8 @@ func (s *Server) MergeLearningState(ctx context.Context, b []byte) (bool, error)
 	changed, err := s.St.MergeLearningState(ctx, state.User, state.Activity)
 	if changed && err == nil {
 		s.homeStateChanged()
+		s.Bus.Publish("lecture_changed", map[string]string{"reason": "sync"})
+		s.Bus.Publish("activity_changed", map[string]string{"reason": "sync"})
 	}
 	return changed, err
 }

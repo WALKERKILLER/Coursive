@@ -114,6 +114,10 @@ func (s *Server) parseFolderPDF(_ http.ResponseWriter, r *http.Request) (any, er
 	if s.MinerU == nil {
 		return nil, apiError{503, "课件解析不可用"}
 	}
+	if s.Bus != nil {
+		s.Bus.Publish("material_parse", map[string]bool{"running": true})
+		defer s.Bus.Publish("material_parse", map[string]bool{"running": false})
+	}
 	info, err := s.Lib.PrepareFolderPDF(r.Context(), r.PathValue("id"), req.Path, s.MinerU)
 	return info, materialError(err)
 }

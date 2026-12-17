@@ -20,7 +20,7 @@ import { readFile, realpath, stat } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
-import { SCHEMA_ID, entryPaths, insidePackage, problems, satisfiesApi, trimDotSlash } from "../src/plugin-manifest.mjs";
+import { SCHEMA_ID, SLOT_TARGETS, SOURCE_CAPABILITIES, entryPaths, insidePackage, problems, hostSupportsApi, trimDotSlash } from "../src/plugin-manifest.mjs";
 
 const USAGE = `Usage: node agent/scripts/validate-plugin.mjs <plugin-dir | package.json> [options]
 
@@ -29,6 +29,10 @@ const USAGE = `Usage: node agent/scripts/validate-plugin.mjs <plugin-dir | packa
                   inside the package and do not resolve outside it
   --host <x.y.z>  also check that the host API version satisfies coursive.api
   -h, --help      show this usage
+
+Slots: ${Object.keys(SLOT_TARGETS).join(", ")}
+Source capabilities: ${SOURCE_CAPABILITIES.join(", ")}
+Required services accept domain.verb@major or a service/version object.
 
 Exit codes: 0 valid, 1 problems, 2 usage or unreadable input.`;
 
@@ -143,7 +147,7 @@ export async function validate(target, { files = false, host = "" } = {}) {
 		await checkFiles(packageDir, pkg, found);
 	}
 	const api = typeof pkg?.coursive?.api === "string" ? pkg.coursive.api : "";
-	if (host && api && !satisfiesApi(api, host)) {
+	if (host && api && !hostSupportsApi(api, host)) {
 		found.push({
 			code: "api-incompatible",
 			path: "coursive.api",
@@ -178,7 +182,7 @@ export function formatReport(report) {
 	return lines.join("\n");
 }
 
-async function main(argv) {
+export async function main(argv) {
 	const opts = parseArgs(argv);
 	if (opts.help) {
 		console.log(USAGE);

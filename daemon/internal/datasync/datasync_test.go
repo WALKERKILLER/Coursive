@@ -346,8 +346,13 @@ func TestRefreshRetryOnlyReopensTheFailedScope(t *testing.T) {
 		}
 		return want
 	}
-	if failed := d.RefreshFiles(t.Context(), all); failed != want {
-		t.Fatalf("failed scopes = %+v, want %+v", failed, want)
+	if err := d.WithLibraryWrite(func() error {
+		if failed := d.refreshFiles(t.Context(), all, syncIndexTimeout); failed != want {
+			t.Fatalf("failed scopes = %+v, want %+v", failed, want)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
 	}
 	if err := d.Disconnect(); err != nil {
 		t.Fatal(err)
@@ -357,7 +362,12 @@ func TestRefreshRetryOnlyReopensTheFailedScope(t *testing.T) {
 		t.Fatalf("pending refresh targeted a different library: %+v", scope)
 		return RefreshScope{}
 	}
-	other.RefreshFiles(t.Context(), RefreshScope{})
+	if err := other.WithLibraryWrite(func() error {
+		other.refreshFiles(t.Context(), RefreshScope{}, syncIndexTimeout)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	resumed := &device{Service: &Service{Roots: d.Roots, Seal: d.Seal, Unseal: d.Unseal}}
 	connect(t, resumed, davServer(t).URL, false)
 	calls := 0

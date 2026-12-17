@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/selection.dart';
 import '../../widgets/states.dart';
 import 'assistant_controller.dart';
 import 'assistant_presentation.dart';
@@ -121,12 +122,14 @@ class _TasksPageState extends State<TasksPage> {
   String? _selected;
   String _filter = 'all';
   StreamSubscription? _sub;
+  final _pick = SelectionController();
 
   TaskApi get _call => widget.api ?? _api(context);
 
   @override
   void initState() {
     super.initState();
+    _pick.addListener(() => setState(() {}));
     _load();
     if (widget.api == null) {
       _sub = context.read<AppState>().events.listen((e) {
@@ -138,6 +141,7 @@ class _TasksPageState extends State<TasksPage> {
   @override
   void dispose() {
     _sub?.cancel();
+    _pick.dispose();
     super.dispose();
   }
 
@@ -151,6 +155,7 @@ class _TasksPageState extends State<TasksPage> {
         _error = null;
         if (!_tasks!.any((t) => t['id'] == _selected)) _selected = null;
       });
+      _pick.retain(_tasks!.map((t) => '${t['id']}'));
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
@@ -173,6 +178,48 @@ class _TasksPageState extends State<TasksPage> {
     } catch (e) {
       if (mounted) showSnack(context, '$e');
     }
+  }
+
+  /// Enables, pauses or deletes the picked tasks.
+  Future<void> _bulk(String action) async {
+    final picked = [for (final t in _tasks ?? const <Map<String, dynamic>>[]) if (_pick.contains('${t['id']}')) t];
+    final targets = switch (action) {
+      'enable' => picked.where((t) => t['enabled'] != true),
+      'pause' => picked.where((t) => t['enabled'] == true),
+      _ => picked,
+    }.map((t) => '${t['id']}').toList();
+    if (targets.isEmpty) return;
+    if (action == 'delete' && !await confirmBulkDelete(context, targets.length, l10n.tasksBulkDeleteBody)) return;
+    final r = await runForEach(targets, (id) async {
+      if (action == 'delete') {
+        await _call('DELETE', '/agent/tasks/$id');
+      } else {
+        await _call('PUT', '/agent/tasks/$id', {'enabled': action == 'enable'});
+      }
+    });
+    if (!mounted) return;
+    _pick.end();
+    showBulkResult(context, switch (action) {
+      'enable' => l10n.commonEnabled,
+      'pause' => l10n.commonPaused,
+      _ => l10n.commonDeleted,
+    }, r);
+    _load();
+  }
+
+  Widget _row(Map<String, dynamic> t, DateTime now, {required bool card, Map<String, dynamic>? sel}) {
+    final id = '${t['id']}';
+    final picking = _pick.active;
+    return _TaskRow(
+      task: t,
+      now: now,
+      card: card,
+      picked: picking ? _pick.contains(id) : null,
+      selected: picking ? _pick.contains(id) : t == sel,
+      onTap: picking ? () => _pick.toggle(id) : card ? () => _open(t) : () => setState(() => _selected = id),
+      onLongPress: picking ? null : () => _pick.start(id),
+      onToggle: card && !picking ? (v) => _toggle(t, v) : null,
+    );
   }
 
   Future<void> _open(Map<String, dynamic> t) async {
@@ -208,7 +255,7 @@ class _TasksPageState extends State<TasksPage> {
                   for (final t in tasks)
                     Padding(
                       padding: const EdgeInsets.only(bottom: Space.sm),
-                      child: _TaskRow(task: t, now: now, onTap: () => _open(t), onToggle: (v) => _toggle(t, v)),
+                      child: _row(t, now, card: true),
                     ),
                 ]),
               ),
@@ -244,7 +291,7 @@ class _TasksPageState extends State<TasksPage> {
       child: Padding(
         padding: EdgeInsets.fromLTRB(pad, compact ? Space.xl : Space.xxl, pad, Space.lg),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(l10n.commonScheduledTasks, style: compact ? tt.headlineMedium : tt.displaySmall),
+          Text(l10n.commonScheduledTasks, style: context.pageTitleStyle),
           const SizedBox(height: Space.xs),
           Text(sub, style: tt.bodyLarge?.copyWith(color: cs.onSurfaceVariant)),
           const SizedBox(height: Space.lg),
@@ -259,10 +306,47 @@ class _TasksPageState extends State<TasksPage> {
               onSelectionChanged: (v) => setState(() => _view = v.first),
             ),
             const Spacer(),
+            if (_view == 0 && tasks != null && tasks.isNotEmpty && !_pick.active) ...[
+              SelectionStartButton(onPressed: _pick.start),
+              const SizedBox(width: Space.sm),
+            ],
             add,
           ]),
+          if (_view == 0 && _pick.active && tasks != null) ...[
+            const SizedBox(height: Space.md),
+            _selectionBar(tasks),
+          ],
         ]),
       ),
+    );
+  }
+
+  Widget _selectionBar(List<Map<String, dynamic>> tasks) {
+    final picked = [for (final t in tasks) if (_pick.contains('${t['id']}')) t];
+    final ids = tasks.map((t) => '${t['id']}');
+    return SelectionBar(
+      count: picked.length,
+      allSelected: picked.length == tasks.length,
+      onClose: _pick.end,
+      onToggleAll: () => _pick.toggleAll(ids),
+      actions: [
+        SelectionAction(
+          icon: Icons.play_arrow_rounded,
+          label: l10n.commonEnable,
+          onPressed: picked.any((t) => t['enabled'] != true) ? () => _bulk('enable') : null,
+        ),
+        SelectionAction(
+          icon: Icons.pause_rounded,
+          label: l10n.commonPause,
+          onPressed: picked.any((t) => t['enabled'] == true) ? () => _bulk('pause') : null,
+        ),
+        SelectionAction(
+          icon: Icons.delete_outline_rounded,
+          label: l10n.commonDelete,
+          destructive: true,
+          onPressed: picked.isEmpty ? null : () => _bulk('delete'),
+        ),
+      ],
     );
   }
 
@@ -280,7 +364,7 @@ class _TasksPageState extends State<TasksPage> {
               for (final t in tasks)
                 Padding(
                   padding: const EdgeInsets.only(bottom: Space.xs),
-                  child: _TaskRow(task: t, now: now, selected: t == sel, onTap: () => setState(() => _selected = '${t['id']}')),
+                  child: _row(t, now, card: false, sel: sel),
                 ),
             ]),
           ),
@@ -417,15 +501,22 @@ class _StatePill extends StatelessWidget {
   }
 }
 
-/// A task in the list. With [onToggle] it is a card with a switch (narrow
-/// windows); without, a selectable row beside the detail pane.
+/// A task in the list: a card with a switch on narrow windows, a selectable
+/// row beside the detail pane otherwise.
 class _TaskRow extends StatelessWidget {
-  const _TaskRow({required this.task, required this.now, required this.onTap, this.onToggle, this.selected = false});
+  const _TaskRow({required this.task, required this.now, required this.onTap, this.onLongPress, this.onToggle, this.card = false, this.selected = false, this.picked});
   final Map<String, dynamic> task;
   final DateTime now;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final ValueChanged<bool>? onToggle;
+
+  /// A card on narrow windows; a row beside the detail pane otherwise.
+  final bool card;
   final bool selected;
+
+  /// Whether the row is picked, while picking; null otherwise.
+  final bool? picked;
 
   @override
   Widget build(BuildContext context) {
@@ -440,7 +531,6 @@ class _TaskRow extends StatelessWidget {
       'queued' => l10n.commonQueued,
       _ => !enabled ? l10n.commonPaused : next == null ? l10n.tasksNoNextRun : l10n.tasksNextRun(fmtWhen(next, now)),
     };
-    final card = onToggle != null;
     return Semantics(
       selected: selected,
       child: Material(
@@ -449,10 +539,14 @@ class _TaskRow extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          onLongPress: onLongPress,
           child: Padding(
             padding: EdgeInsets.fromLTRB(Space.md, Space.md, card ? Space.sm : Space.md, Space.md),
             child: Row(children: [
-              _TaskGlyph(task: task),
+              AnimatedSwitcher(
+                duration: Motion.durationOf(context, Motion.short4),
+                child: picked != null ? SelectionMark(key: const ValueKey('pick'), selected: picked!) : _TaskGlyph(task: task),
+              ),
               const SizedBox(width: Space.md),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -468,7 +562,7 @@ class _TaskRow extends StatelessWidget {
               ),
               if (state == 'running')
                 const Padding(padding: EdgeInsets.all(Space.sm), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
-              if (card) Switch(value: enabled, onChanged: onToggle),
+              if (onToggle != null) Switch(value: enabled, onChanged: onToggle),
             ]),
           ),
         ),

@@ -67,6 +67,8 @@ func validTurnFocus(chips []StudyFocusChip) bool {
 }
 
 type StudyTurn struct {
+	RefFiles     []AttachmentRef   `json:"files,omitempty"`
+	ParentID     string            `json:"parentId,omitempty"`
 	AmbientFocus *StudyFocusChip   `json:"ambient_focus,omitempty"`
 	Chips        []StudyFocusChip  `json:"chips,omitempty"`
 	Attachments  []StudyAttachment `json:"attachments,omitempty"`
@@ -320,6 +322,9 @@ var (
 )
 
 type StudyConversation struct {
+	TurnOrder        []string            `json:"turnOrder,omitempty"`
+	ActiveLeafID     string              `json:"activeLeafId,omitempty"`
+	Inactive         []StudyTurn         `json:"inactiveTurns,omitempty"`
 	ContextScope     string              `json:"context_scope,omitempty"`
 	DraftAttachments []StudyAttachment   `json:"draft_attachments,omitempty"`
 	Version          int                 `json:"version"`
@@ -368,7 +373,7 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 	if e != nil || next == nil {
 		return old, e
 	}
-	if next.ID != id || (next.Version != 1 && next.Version != 2) || next.Version < old.Version || next.Revision < 0 || len(next.Draft) > 16000 || len(next.Turns) > 300 || len(next.Query.Objects) > maxStudyObjects {
+	if next.ID != id || (next.Version != 1 && next.Version != 2) || next.Version < old.Version || next.Revision < 0 || len(next.Draft) > 16000 || len(next.TurnOrder) > 300 || len(next.Turns)+len(next.Inactive) > 300 || len(next.Query.Objects) > maxStudyObjects {
 		return old, ErrStudyInvalid
 	}
 	if next.Revision != old.Revision {
@@ -390,7 +395,7 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 		return old, e
 	}
 	seen := map[string]bool{}
-	for _, t := range next.Turns {
+	for _, t := range append(append([]StudyTurn{}, next.Turns...), next.Inactive...) {
 		if a := t.AmbientFocus; a != nil && ((a.Kind != "card" && a.Kind != "passage") || !validTurnFocus([]StudyFocusChip{*a})) {
 			return old, ErrStudyInvalid
 		}
@@ -402,6 +407,18 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 		}
 		if next.Version == 1 && (len(t.Attachments) > 0 || t.ContextScope == "course") {
 			return old, ErrStudyInvalid
+		}
+		if len(t.RefFiles) > 12 {
+			return old, ErrStudyInvalid
+		}
+		for _, ref := range t.RefFiles {
+			canvas := "lec:" + lecture
+			if InNotebook(ctx, lecture) {
+				canvas = "nb:" + lecture
+			}
+			if ref.Owner != canvas || ref.Source != "canvas" || ref.MaterialID != "" || !attachmentHash.MatchString(ref.Hash) || !validMaterialPath(ref.Name, false) || path.Base(ref.Name) != ref.Name || ref.Size < 1 || ref.Size > StudyAssetLimit {
+				return old, ErrStudyInvalid
+			}
 		}
 		if e = validateStudyAttachments(root, dir, t.Attachments); e != nil {
 			return old, e
@@ -416,6 +433,19 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 		switch t.State {
 		case "preparing", "running", "done", "error", "cancelled", "interrupted", "pending", "applied":
 		default:
+			return old, ErrStudyInvalid
+		}
+	}
+	if next.ActiveLeafID != "" && (len(next.Turns) == 0 || next.Turns[len(next.Turns)-1].ID != next.ActiveLeafID) {
+		return old, ErrStudyInvalid
+	}
+	for i, turn := range next.Turns {
+		if turn.ParentID != "" && (i == 0 || next.Turns[i-1].ID != turn.ParentID) {
+			return old, ErrStudyInvalid
+		}
+	}
+	for _, turn := range next.Inactive {
+		if turn.ParentID != "" && !seen[turn.ParentID] {
 			return old, ErrStudyInvalid
 		}
 	}

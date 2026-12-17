@@ -44,7 +44,9 @@ func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string
 		if _, busy := l.artifactDownloads[lec.Dir+"/"+DownloadedVideoFilename]; busy {
 			return 0, fileChanged(lec.Dir + "/" + DownloadedVideoFilename)
 		}
-		// A canceled download can have a checkpoint before any asset is registered.
+		// A canceled download can have a checkpoint before any asset is registered,
+		// and a synced lecture can hold the standard file without one.
+		paths[lec.Dir+"/"+DownloadedVideoFilename] = struct{}{}
 		paths[lec.Dir+"/"+DownloadedVideoFilename+".part"] = struct{}{}
 		paths[lec.Dir+"/"+DownloadedVideoFilename+".part.json"] = struct{}{}
 	}

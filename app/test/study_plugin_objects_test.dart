@@ -1,3 +1,5 @@
+import 'package:coursive/l10n/l10n.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -16,6 +18,7 @@ import 'package:provider/provider.dart';
 
 import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart' show sheet;
+import 'support/study_plugins.dart';
 
 /// The shared canvas-object cases the daemon validates too
 /// (daemon/internal/pluginfabric/canvas_fixtures_test.go).
@@ -52,53 +55,44 @@ Map<String, dynamic> _apply(Map base, Map? set) {
   return out;
 }
 
-/// A valid object of [plugin] at [revision].
-Map<String, dynamic> object(
-  String id, {
-  String plugin = 'review-lab',
-  int revision = 1,
-  String title = '复习卡',
-  Rect rect = const Rect.fromLTWH(280, 320, 300, 120),
-}) => {
-  'id': id,
-  'type': '$plugin.card',
-  'schemaVersion': 1,
-  'geometry': {
-    'x': rect.left,
-    'y': rect.top,
-    'w': rect.width,
-    'h': rect.height,
-  },
-  'content': {
-    'title': title,
-    'text': '先展开定义，再代入。',
-    'data': {
-      'cards': [
-        {'front': 'Q1', 'back': 'A1'},
-      ],
-    },
-  },
-  'sourceAnchors': [
-    {
-      'kind': 'lecture',
-      'lectureId': 'fixture',
-      'startMs': 12000,
-      'endMs': 34000,
-    },
-  ],
-  'createdBy': {'pluginId': plugin, 'pluginVersion': '0.1.0'},
-  'revision': revision,
-  'interactionPolicy': {'mode': 'select'},
-};
-
-StudyDocument withObjects(List<Map<String, dynamic>> objects) =>
-    StudyDocument.fromJson({
-      ...sheet().json(),
-      'version': 5,
-      'plugin_objects': objects,
-    });
+class _ChangingStore extends PluginStore {
+  _ChangingStore(super.app);
+  void change(String? state) {
+    installed = [
+      if (state != null) {'id': 'review-lab', 'title': 'Lab', 'state': state},
+    ];
+    notifyListeners();
+  }
+}
 
 void main() {
+  testWidgets('disabled and removed renderers preserve a readable export', (
+    t,
+  ) async {
+    final store = _ChangingStore(AppState(DaemonService()))..change('enabled');
+    final api = fixture.FixtureApi(withObjects([object('deck-1')]).json());
+    final key = await fixture.open(
+      t,
+      api,
+      wrap: (app) =>
+          ChangeNotifierProvider<PluginStore>.value(value: store, child: app),
+    );
+    for (final state in ['disabled', null]) {
+      store.change(state);
+      await t.pumpAndSettle();
+      expect(find.text(l10n.pluginCanvasFallbackMissing), findsOneWidget);
+      final card = key.currentState!.document!.pluginObjects.single;
+      expect(card.fallback.summary, '先展开定义，再代入。');
+      final exported = jsonDecode(
+        const JsonEncoder.withIndent('  ').convert(card.json()),
+      );
+      expect(exported, object('deck-1'));
+    }
+    await fixture.close(t);
+    store.dispose();
+    store.app.dispose();
+  });
+
   test(
     'renaming a plugin card preserves its payload and participates in undo',
     () {
@@ -299,7 +293,7 @@ void main() {
     final key = await fixture.open(t, api);
     final d = key.currentState!.document!;
     // No plugin store here: the object is drawn through the fallback.
-    expect(find.text('插件已不可用，以下内容仍保留在本机'), findsOneWidget);
+    expect(find.text(l10n.pluginCanvasFallbackMissing), findsOneWidget);
     expect(find.text('复习卡'), findsOneWidget);
 
     await t.tap(find.byKey(const ValueKey('study-tool-pen')));
@@ -370,7 +364,9 @@ void main() {
       );
       final d = key.currentState!.document!;
 
-      await t.tap(find.byKey(const ValueKey('study-plugins')));
+      await t.tap(find.byKey(const ValueKey('study-menu')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('study-menu-plugins')));
       await t.pumpAndSettle();
       await t.tap(find.text('钉到画布 fixture'));
       await t.pumpAndSettle();

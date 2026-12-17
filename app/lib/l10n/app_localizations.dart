@@ -98,6 +98,1176 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @shelfUnfiled.
+  ///
+  /// In zh, this message translates to:
+  /// **'未归类资料'**
+  String get shelfUnfiled;
+
+  /// No description provided for @shelfUnfiledDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'未归类资料（默认）'**
+  String get shelfUnfiledDefault;
+
+  /// No description provided for @shelfImportDestination.
+  ///
+  /// In zh, this message translates to:
+  /// **'将资料导入到'**
+  String get shelfImportDestination;
+
+  /// No description provided for @shelfUnfiledCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 份未归类资料'**
+  String shelfUnfiledCount(int count);
+
+  /// No description provided for @shelfOpenFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开文件夹视图'**
+  String get shelfOpenFolder;
+
+  /// No description provided for @shelfMove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移入课程'**
+  String get shelfMove;
+
+  /// No description provided for @shelfMoved.
+  ///
+  /// In zh, this message translates to:
+  /// **'已移入「{title}」'**
+  String shelfMoved(Object title);
+
+  /// No description provided for @shelfMoveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动失败，请刷新资料后重试。'**
+  String get shelfMoveFailed;
+
+  /// No description provided for @shelfMoveConflict.
+  ///
+  /// In zh, this message translates to:
+  /// **'课程中已有同名文件，请先重命名再移动。'**
+  String get shelfMoveConflict;
+
+  /// No description provided for @shelfStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'从一份资料或一门课程开始'**
+  String get shelfStart;
+
+  /// No description provided for @shelfIndexFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法读取资料库索引，请重试。'**
+  String get shelfIndexFailed;
+
+  /// No description provided for @shelfReindexFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法重建索引，请检查资料库访问权限后重试。'**
+  String get shelfReindexFailed;
+
+  /// No description provided for @shelfSearchFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索暂时不可用，请重试。'**
+  String get shelfSearchFailed;
+
+  /// No description provided for @chatReadFailure.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法打开对话，请稍后重试。'**
+  String get chatReadFailure;
+
+  /// No description provided for @studyUndoFailure.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销失败，请检查连接后重试。'**
+  String get studyUndoFailure;
+
+  /// No description provided for @activityDownloading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在下载'**
+  String get activityDownloading;
+
+  /// No description provided for @activityRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'后台任务进行中'**
+  String get activityRunning;
+
+  /// No description provided for @scheduleImportFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'日程导入失败，请检查文件或来源后重试。'**
+  String get scheduleImportFailed;
+
+  /// No description provided for @chatBranchFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法切换回复版本，请稍后重试。'**
+  String get chatBranchFailed;
+
+  /// No description provided for @chatReferenceFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法读取资料，请检查访问权限后重试。'**
+  String get chatReferenceFailed;
+
+  /// No description provided for @chatBatchFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'部分操作未完成，请检查各项状态后重试。'**
+  String get chatBatchFailed;
+
+  /// No description provided for @suggestMaterialSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'总结一份资料的要点'**
+  String get suggestMaterialSummary;
+
+  /// No description provided for @suggestCanvasQuiz.
+  ///
+  /// In zh, this message translates to:
+  /// **'根据当前画布出几道练习题'**
+  String get suggestCanvasQuiz;
+
+  /// No description provided for @suggestStudyPlan.
+  ///
+  /// In zh, this message translates to:
+  /// **'整理本周待办与复习计划'**
+  String get suggestStudyPlan;
+
+  /// No description provided for @commonTryAgain.
+  ///
+  /// In zh, this message translates to:
+  /// **'操作未完成，请稍后重试。'**
+  String get commonTryAgain;
+
+  /// No description provided for @commonTimedOut.
+  ///
+  /// In zh, this message translates to:
+  /// **'请求超时，请检查网络后重试。'**
+  String get commonTimedOut;
+
+  /// No description provided for @commonConnectionFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法连接后台服务，请确认 Coursive 正在运行后重试。'**
+  String get commonConnectionFailed;
+
+  /// No description provided for @studyCheckFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'请检查文件格式与读取权限后重试。'**
+  String get studyCheckFile;
+
+  /// No description provided for @studyCheckDestination.
+  ///
+  /// In zh, this message translates to:
+  /// **'请检查保存位置与写入权限后重试。'**
+  String get studyCheckDestination;
+
+  /// No description provided for @spaceStorageIndex.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料库存储与索引'**
+  String get spaceStorageIndex;
+
+  /// No description provided for @studyInsertMedia.
+  ///
+  /// In zh, this message translates to:
+  /// **'插入或导入'**
+  String get studyInsertMedia;
+
+  /// No description provided for @studyLocalMedia.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地文件、图片或 PDF'**
+  String get studyLocalMedia;
+
+  /// No description provided for @studyOverlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示 {name} 浮层'**
+  String studyOverlay(Object name);
+
+  /// No description provided for @studyPlainLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅插入链接'**
+  String get studyPlainLink;
+
+  /// No description provided for @studyMediaFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法导入链接，请检查链接和来源后重试。'**
+  String get studyMediaFailed;
+
+  /// No description provided for @pluginCatalogFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法加载插件目录，请稍后重试。'**
+  String get pluginCatalogFailed;
+
+  /// No description provided for @galleryAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'用户添加的目录'**
+  String get galleryAdded;
+
+  /// No description provided for @scheduleStale.
+  ///
+  /// In zh, this message translates to:
+  /// **'已过期（保留）'**
+  String get scheduleStale;
+
+  /// No description provided for @attReleaseError.
+  ///
+  /// In zh, this message translates to:
+  /// **'附件已移除，但未能清理副本。请检查存储连接。'**
+  String get attReleaseError;
+
+  /// No description provided for @attDetachError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法移除附件，请刷新会话后重试。'**
+  String get attDetachError;
+
+  /// No description provided for @attTooLarge.
+  ///
+  /// In zh, this message translates to:
+  /// **'单个附件不能超过 300 MiB，请选择较小的文件。'**
+  String get attTooLarge;
+
+  /// No description provided for @accessSwitchBilling.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换后将停止使用账号订阅，后续请求按 API Key 计费。'**
+  String get accessSwitchBilling;
+
+  /// No description provided for @spaceImportFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法导入资料，请检查文件是否可读和存储空间是否充足。'**
+  String get spaceImportFailed;
+
+  /// No description provided for @spaceUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法读取资料，请检查资料库连接后重试。'**
+  String get spaceUnavailable;
+
+  /// No description provided for @spaceDamaged.
+  ///
+  /// In zh, this message translates to:
+  /// **'空间数据异常，请尝试从备份恢复后重试。'**
+  String get spaceDamaged;
+
+  /// No description provided for @exampleJAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取标题，向授权目标发送数据'**
+  String get exampleJAccess;
+
+  /// No description provided for @exampleJAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认后把标题发往已连接的清单'**
+  String get exampleJAfter;
+
+  /// No description provided for @exampleJBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'选中的资料标题'**
+  String get exampleJBefore;
+
+  /// No description provided for @exampleJAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料的分享菜单'**
+  String get exampleJAt;
+
+  /// No description provided for @exampleJName.
+  ///
+  /// In zh, this message translates to:
+  /// **'阅读清单同步连接器'**
+  String get exampleJName;
+
+  /// No description provided for @exampleIAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取卡片，发送本地通知'**
+  String get exampleIAccess;
+
+  /// No description provided for @exampleIAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'定时列出到期卡片'**
+  String get exampleIAfter;
+
+  /// No description provided for @exampleIBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动查找待复习卡片'**
+  String get exampleIBefore;
+
+  /// No description provided for @exampleIAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置中的自动化'**
+  String get exampleIAt;
+
+  /// No description provided for @exampleIName.
+  ///
+  /// In zh, this message translates to:
+  /// **'复习提醒'**
+  String get exampleIName;
+
+  /// No description provided for @exampleHAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取所选页面，运行本地计算'**
+  String get exampleHAccess;
+
+  /// No description provided for @exampleHAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成可搜索的文字层'**
+  String get exampleHAfter;
+
+  /// No description provided for @exampleHBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'不可搜索的扫描页'**
+  String get exampleHBefore;
+
+  /// No description provided for @exampleHAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'PDF 页面的文字识别菜单'**
+  String get exampleHAt;
+
+  /// No description provided for @exampleHName.
+  ///
+  /// In zh, this message translates to:
+  /// **'文档识字'**
+  String get exampleHName;
+
+  /// No description provided for @exampleGAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'访问所选链接，确认后写入资料'**
+  String get exampleGAccess;
+
+  /// No description provided for @exampleGAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看可导入的视频与字幕'**
+  String get exampleGAfter;
+
+  /// No description provided for @exampleGBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'一个视频链接'**
+  String get exampleGBefore;
+
+  /// No description provided for @exampleGAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入资料中的链接入口'**
+  String get exampleGAt;
+
+  /// No description provided for @exampleGName.
+  ///
+  /// In zh, this message translates to:
+  /// **'在线视频字幕导入源'**
+  String get exampleGName;
+
+  /// No description provided for @exampleFAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'网络访问，使用独立的来源凭据'**
+  String get exampleFAccess;
+
+  /// No description provided for @exampleFAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接后预览录播和课件'**
+  String get exampleFAfter;
+
+  /// No description provided for @exampleFBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'未连接课程平台'**
+  String get exampleFBefore;
+
+  /// No description provided for @exampleFAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料源与课程导入'**
+  String get exampleFAt;
+
+  /// No description provided for @exampleFName.
+  ///
+  /// In zh, this message translates to:
+  /// **'教学录播与课件源'**
+  String get exampleFName;
+
+  /// No description provided for @exampleEAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'网络访问，使用独立的来源凭据'**
+  String get exampleEAccess;
+
+  /// No description provided for @exampleEAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'授权后预览课程和作业截止日期'**
+  String get exampleEAfter;
+
+  /// No description provided for @exampleEBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地课程列表'**
+  String get exampleEBefore;
+
+  /// No description provided for @exampleEAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料源与课程导入'**
+  String get exampleEAt;
+
+  /// No description provided for @exampleEName.
+  ///
+  /// In zh, this message translates to:
+  /// **'高校课程与作业源'**
+  String get exampleEName;
+
+  /// No description provided for @exampleDAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取已选文字'**
+  String get exampleDAccess;
+
+  /// No description provided for @exampleDAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看释义并保留例句'**
+  String get exampleDAfter;
+
+  /// No description provided for @exampleDBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'原文中的生词'**
+  String get exampleDBefore;
+
+  /// No description provided for @exampleDAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'选中文字后的操作菜单'**
+  String get exampleDAt;
+
+  /// No description provided for @exampleDName.
+  ///
+  /// In zh, this message translates to:
+  /// **'划词词典'**
+  String get exampleDName;
+
+  /// No description provided for @exampleCAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'只读当前资料'**
+  String get exampleCAccess;
+
+  /// No description provided for @exampleCAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击章节跳至关联段落'**
+  String get exampleCAfter;
+
+  /// No description provided for @exampleCBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'按页阅读'**
+  String get exampleCBefore;
+
+  /// No description provided for @exampleCAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料阅读器的视图菜单'**
+  String get exampleCAt;
+
+  /// No description provided for @exampleCName.
+  ///
+  /// In zh, this message translates to:
+  /// **'章节地图'**
+  String get exampleCName;
+
+  /// No description provided for @exampleBAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取选区，确认后写入卡片'**
+  String get exampleBAccess;
+
+  /// No description provided for @exampleBAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'翻转卡片自测，保留出处'**
+  String get exampleBAfter;
+
+  /// No description provided for @exampleBBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'一段定义'**
+  String get exampleBBefore;
+
+  /// No description provided for @exampleBAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布卡片菜单'**
+  String get exampleBAt;
+
+  /// No description provided for @exampleBName.
+  ///
+  /// In zh, this message translates to:
+  /// **'复习闪卡'**
+  String get exampleBName;
+
+  /// No description provided for @exampleAAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'无需额外权限'**
+  String get exampleAAccess;
+
+  /// No description provided for @exampleAAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'逐步回答提示问题，再复述证明'**
+  String get exampleAAfter;
+
+  /// No description provided for @exampleABefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'直接询问一道证明题'**
+  String get exampleABefore;
+
+  /// No description provided for @exampleAAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'小 C 输入框的加号菜单'**
+  String get exampleAAt;
+
+  /// No description provided for @exampleAName.
+  ///
+  /// In zh, this message translates to:
+  /// **'引导式提问'**
+  String get exampleAName;
+
+  /// No description provided for @galleryConnector.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接器'**
+  String get galleryConnector;
+
+  /// No description provided for @galleryAutomation.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动化'**
+  String get galleryAutomation;
+
+  /// No description provided for @galleryCompute.
+  ///
+  /// In zh, this message translates to:
+  /// **'计算服务'**
+  String get galleryCompute;
+
+  /// No description provided for @gallerySource.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料源'**
+  String get gallerySource;
+
+  /// No description provided for @gallerySelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'选区动作'**
+  String get gallerySelection;
+
+  /// No description provided for @galleryView.
+  ///
+  /// In zh, this message translates to:
+  /// **'视图'**
+  String get galleryView;
+
+  /// No description provided for @galleryCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'卡片'**
+  String get galleryCard;
+
+  /// No description provided for @gallerySkill.
+  ///
+  /// In zh, this message translates to:
+  /// **'小 C 工作流（Skill）'**
+  String get gallerySkill;
+
+  /// No description provided for @galleryCompatible.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前运行环境兼容'**
+  String get galleryCompatible;
+
+  /// No description provided for @galleryDesktop.
+  ///
+  /// In zh, this message translates to:
+  /// **'桌面和 Android 以本地运行环境检测为准。iPad 暂不支持此原生来源。'**
+  String get galleryDesktop;
+
+  /// No description provided for @galleryUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'尚无已验证的兼容包'**
+  String get galleryUnknown;
+
+  /// No description provided for @galleryPlatforms.
+  ///
+  /// In zh, this message translates to:
+  /// **'平台兼容性'**
+  String get galleryPlatforms;
+
+  /// No description provided for @galleryVerified.
+  ///
+  /// In zh, this message translates to:
+  /// **'已验证的目录'**
+  String get galleryVerified;
+
+  /// No description provided for @galleryBundle.
+  ///
+  /// In zh, this message translates to:
+  /// **'随应用提供'**
+  String get galleryBundle;
+
+  /// No description provided for @galleryConfig.
+  ///
+  /// In zh, this message translates to:
+  /// **'示例配置'**
+  String get galleryConfig;
+
+  /// No description provided for @galleryTree.
+  ///
+  /// In zh, this message translates to:
+  /// **'示例包文件树'**
+  String get galleryTree;
+
+  /// No description provided for @galleryAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用后'**
+  String get galleryAfter;
+
+  /// No description provided for @galleryBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用前'**
+  String get galleryBefore;
+
+  /// No description provided for @galleryEntry.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装后的位置'**
+  String get galleryEntry;
+
+  /// No description provided for @galleryAvailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'可安装'**
+  String get galleryAvailable;
+
+  /// No description provided for @galleryUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前平台暂不支持'**
+  String get galleryUnsupported;
+
+  /// No description provided for @galleryOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅预览'**
+  String get galleryOnly;
+
+  /// No description provided for @galleryBoth.
+  ///
+  /// In zh, this message translates to:
+  /// **'对照可安装的插件'**
+  String get galleryBoth;
+
+  /// No description provided for @galleryLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'示例介绍插件的用法。安装前仍需核实来源、设备兼容性和权限。'**
+  String get galleryLocal;
+
+  /// No description provided for @galleryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'插件示例'**
+  String get galleryTitle;
+
+  /// No description provided for @scheduleEmptyChanges.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有可导入的日程'**
+  String get scheduleEmptyChanges;
+
+  /// No description provided for @scheduleWindow.
+  ///
+  /// In zh, this message translates to:
+  /// **'未指定结束日期的重复日程只导入从首次发生起的两年。'**
+  String get scheduleWindow;
+
+  /// No description provided for @scheduleFileLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'日历文件不能超过 2 MB'**
+  String get scheduleFileLimit;
+
+  /// No description provided for @scheduleConflict.
+  ///
+  /// In zh, this message translates to:
+  /// **'保留本地修改'**
+  String get scheduleConflict;
+
+  /// No description provided for @scheduleCancelled.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get scheduleCancelled;
+
+  /// No description provided for @scheduleSkipped.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过'**
+  String get scheduleSkipped;
+
+  /// No description provided for @scheduleAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'新增'**
+  String get scheduleAdded;
+
+  /// No description provided for @scheduleUpdates.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新'**
+  String get scheduleUpdates;
+
+  /// No description provided for @scheduleApply.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用变更'**
+  String get scheduleApply;
+
+  /// No description provided for @scheduleReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认日程变更'**
+  String get scheduleReview;
+
+  /// No description provided for @scheduleTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择所属空间'**
+  String get scheduleTarget;
+
+  /// No description provided for @scheduleLMS.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步课程作业'**
+  String get scheduleLMS;
+
+  /// No description provided for @scheduleICS.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入 .ics 日历'**
+  String get scheduleICS;
+
+  /// No description provided for @scheduleImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入与同步'**
+  String get scheduleImport;
+
+  /// No description provided for @attSendHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'将发送给当前模型。部分模型不支持图片或扫描页。'**
+  String get attSendHint;
+
+  /// No description provided for @attNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一页'**
+  String get attNext;
+
+  /// No description provided for @attPrev.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一页'**
+  String get attPrev;
+
+  /// No description provided for @attPlaced.
+  ///
+  /// In zh, this message translates to:
+  /// **'已放进画布'**
+  String get attPlaced;
+
+  /// No description provided for @attSelect.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择目标画布'**
+  String get attSelect;
+
+  /// No description provided for @attUpload.
+  ///
+  /// In zh, this message translates to:
+  /// **'附件尚未上传完成，请重试或移除'**
+  String get attUpload;
+
+  /// No description provided for @attLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'每次最多 12 份附件'**
+  String get attLimit;
+
+  /// No description provided for @attUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'此格式暂不支持预览和发送，可先保存为资料。'**
+  String get attUnsupported;
+
+  /// No description provided for @attMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'附件尚未同步、已失效或无法读取。同步后可重试。'**
+  String get attMissing;
+
+  /// No description provided for @attLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'超过 20 MiB，仅保存在此设备，不随聊天同步。'**
+  String get attLocal;
+
+  /// No description provided for @attView.
+  ///
+  /// In zh, this message translates to:
+  /// **'在资料库中查看'**
+  String get attView;
+
+  /// No description provided for @attLocate.
+  ///
+  /// In zh, this message translates to:
+  /// **'在画布中定位'**
+  String get attLocate;
+
+  /// No description provided for @attPlace.
+  ///
+  /// In zh, this message translates to:
+  /// **'放进当前画布'**
+  String get attPlace;
+
+  /// No description provided for @attSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存到当前空间资料'**
+  String get attSave;
+
+  /// No description provided for @attPick.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加附件'**
+  String get attPick;
+
+  /// No description provided for @chatUndoBatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销本轮更改'**
+  String get chatUndoBatch;
+
+  /// No description provided for @chatBatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查并应用所选更改'**
+  String get chatBatch;
+
+  /// No description provided for @chatReference.
+  ///
+  /// In zh, this message translates to:
+  /// **'引用资料或画布'**
+  String get chatReference;
+
+  /// No description provided for @chatRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新当前对话'**
+  String get chatRefresh;
+
+  /// No description provided for @chatEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑问题'**
+  String get chatEdit;
+
+  /// No description provided for @chatNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下个版本'**
+  String get chatNext;
+
+  /// No description provided for @chatPrevious.
+  ///
+  /// In zh, this message translates to:
+  /// **'上个版本'**
+  String get chatPrevious;
+
+  /// No description provided for @accessConnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已连接'**
+  String get accessConnected;
+
+  /// No description provided for @accessOffline.
+  ///
+  /// In zh, this message translates to:
+  /// **'未连接，请先选择连接方式。'**
+  String get accessOffline;
+
+  /// No description provided for @accessSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换到已保存的 API Key'**
+  String get accessSaved;
+
+  /// No description provided for @accessDisconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出账号'**
+  String get accessDisconnect;
+
+  /// No description provided for @accessBilling.
+  ///
+  /// In zh, this message translates to:
+  /// **'额度未知。使用密钥时，服务商可能按用量单独计费。'**
+  String get accessBilling;
+
+  /// No description provided for @accessQuota.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅额度未知。账号失效或限流时请重连，不会自动使用付费密钥。'**
+  String get accessQuota;
+
+  /// No description provided for @accessKey.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用 API Key'**
+  String get accessKey;
+
+  /// No description provided for @accessAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'账号订阅登录'**
+  String get accessAccount;
+
+  /// No description provided for @spaceOCR.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在解析文档'**
+  String get spaceOCR;
+
+  /// No description provided for @spaceJobs.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载'**
+  String get spaceJobs;
+
+  /// No description provided for @spaceAutomation.
+  ///
+  /// In zh, this message translates to:
+  /// **'定时任务'**
+  String get spaceAutomation;
+
+  /// No description provided for @spaceLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'单个视频不超过 4 GiB'**
+  String get spaceLimit;
+
+  /// No description provided for @spaceLessons.
+  ///
+  /// In zh, this message translates to:
+  /// **'按视频生成课次'**
+  String get spaceLessons;
+
+  /// No description provided for @spaceAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加资料'**
+  String get spaceAdd;
+
+  /// No description provided for @spaceImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入资料'**
+  String get spaceImport;
+
+  /// No description provided for @spacePersonal.
+  ///
+  /// In zh, this message translates to:
+  /// **'个人空间'**
+  String get spacePersonal;
+
+  /// No description provided for @studyPasteLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴媒体链接'**
+  String get studyPasteLink;
+
+  /// No description provided for @studyNoLinkSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先在插件中启用支持链接导入的来源。'**
+  String get studyNoLinkSource;
+
+  /// No description provided for @studyLinkInput.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频链接或编号'**
+  String get studyLinkInput;
+
+  /// No description provided for @studyLinkCloud.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有字幕时允许使用已配置的云端转写'**
+  String get studyLinkCloud;
+
+  /// No description provided for @studyLinkVideo.
+  ///
+  /// In zh, this message translates to:
+  /// **'在本机缓存完整视频'**
+  String get studyLinkVideo;
+
+  /// No description provided for @studyReplayCue.
+  ///
+  /// In zh, this message translates to:
+  /// **'复读片段'**
+  String get studyReplayCue;
+
+  /// No description provided for @studyLoopCue.
+  ///
+  /// In zh, this message translates to:
+  /// **'循环播放片段'**
+  String get studyLoopCue;
+
+  /// No description provided for @studyLinkSubmit.
+  ///
+  /// In zh, this message translates to:
+  /// **'获取字幕'**
+  String get studyLinkSubmit;
+
+  /// No description provided for @studyInkMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'卡片范围内没有可用的笔迹，请缩小书写区域后再试。'**
+  String get studyInkMissing;
+
+  /// No description provided for @studyAskModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许将以下内容发送给所选模型？'**
+  String get studyAskModel;
+
+  /// No description provided for @studyAskContinue.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续审批'**
+  String get studyAskContinue;
+
+  /// No description provided for @studyVoiceUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'此设备没有可用的离线语音。'**
+  String get studyVoiceUnavailable;
+
+  /// No description provided for @studyConvertMarkdown.
+  ///
+  /// In zh, this message translates to:
+  /// **'转为 Markdown 卡片'**
+  String get studyConvertMarkdown;
+
+  /// No description provided for @studyParseRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'页码或范围，如 2 或 2-5'**
+  String get studyParseRange;
+
+  /// No description provided for @studyParseFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'解析未完成，请检查页码和解析设置。'**
+  String get studyParseFailed;
+
+  /// No description provided for @studyParseStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始解析'**
+  String get studyParseStart;
+
+  /// No description provided for @studyParseApprove.
+  ///
+  /// In zh, this message translates to:
+  /// **'同意本次请求'**
+  String get studyParseApprove;
+
+  /// No description provided for @studyParseCloud.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地解析不可用或已选择云端。是否向 MinerU 申请上传地址？下一步会逐页确认。'**
+  String get studyParseCloud;
+
+  /// No description provided for @studyParseUpload.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅上传下列原始页图像，不含手写批注。'**
+  String get studyParseUpload;
+
+  /// No description provided for @studyPdfAnnotate.
+  ///
+  /// In zh, this message translates to:
+  /// **'旁白批注'**
+  String get studyPdfAnnotate;
+
+  /// No description provided for @studyPdfAsk.
+  ///
+  /// In zh, this message translates to:
+  /// **'问小 C'**
+  String get studyPdfAsk;
+
+  /// No description provided for @studyPdfLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'引用连线'**
+  String get studyPdfLink;
+
+  /// No description provided for @studyPdfScanHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这页没有文字层。可框选截图问小 C，或将扫描页转为 Markdown。'**
+  String get studyPdfScanHint;
+
   /// No description provided for @workspaceModelVision.
   ///
   /// In zh, this message translates to:
@@ -695,7 +1865,7 @@ abstract class AppLocalizations {
   /// No description provided for @daemonNotFound.
   ///
   /// In zh, this message translates to:
-  /// **'找不到后台服务 coursive-daemon。开发环境请先构建：cd daemon && go build -o bin/coursive-daemon ./cmd/coursive-daemon'**
+  /// **'找不到后台服务，请尝试重新安装应用。从源码运行时，请先构建：cd daemon && go build -o bin/coursive-daemon ./cmd/coursive-daemon'**
   String get daemonNotFound;
 
   /// No description provided for @daemonCannotReadAppDir.
@@ -1145,7 +2315,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeFirstCourseTitle.
   ///
   /// In zh, this message translates to:
-  /// **'连上我的课程'**
+  /// **'从一份资料开始'**
   String get homeFirstCourseTitle;
 
   /// No description provided for @deskTrustTitle.
@@ -1253,7 +2423,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardExplore.
   ///
   /// In zh, this message translates to:
-  /// **'先逛逛'**
+  /// **'先随便逛逛'**
   String get onboardExplore;
 
   /// No description provided for @onboardReopen.
@@ -1283,19 +2453,19 @@ abstract class AppLocalizations {
   /// No description provided for @homeFirstCourseBody.
   ///
   /// In zh, this message translates to:
-  /// **'从本机导入课堂录像，或连接学校的课程平台，就能开始看课、记笔记和复习。'**
+  /// **'导入讲义、论文或音视频，也可以直接在空白画布上写下想法。'**
   String get homeFirstCourseBody;
 
   /// No description provided for @homeFirstCourseConnect.
   ///
   /// In zh, this message translates to:
-  /// **'查找课程源插件'**
+  /// **'连接外部来源'**
   String get homeFirstCourseConnect;
 
   /// No description provided for @homeFirstCourseLocal.
   ///
   /// In zh, this message translates to:
-  /// **'录像、转写和笔记都保存在本机'**
+  /// **'资料、画布和笔记都保存在本机'**
   String get homeFirstCourseLocal;
 
   /// No description provided for @commonLibrary.
@@ -2693,7 +3863,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryLayoutHint.
   ///
   /// In zh, this message translates to:
-  /// **'每节课一个文件夹：video.mp4、slides/、courseware/、transcript.md/.srt、lecture.json。根目录的 README.md 说明了结构，方便 AI 工具直接阅读；library.db 是可重建的索引。'**
+  /// **'每节课的录像、课件和文字稿保存在同一个文件夹。资料库索引可以随时重建。'**
   String get libraryLayoutHint;
 
   /// No description provided for @commonOpenFolder.
@@ -2707,12 +3877,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已重建索引，{value} 节课'**
   String libraryReindexed(Object value);
-
-  /// No description provided for @libraryReindexFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'重建失败：{e}'**
-  String libraryReindexFailed(Object e);
 
   /// No description provided for @libraryReindex.
   ///
@@ -2893,12 +4057,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'小 C'**
   String get botDefaultName;
-
-  /// No description provided for @chatOpenFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'无法打开对话：{e}'**
-  String chatOpenFailed(Object e);
 
   /// No description provided for @scheduleDaily.
   ///
@@ -3395,7 +4553,7 @@ abstract class AppLocalizations {
   /// No description provided for @runtimeIntro.
   ///
   /// In zh, this message translates to:
-  /// **'助手运行在 Node.js 上，并使用 Pi SDK。缺少的部分会安装到 Coursive 的数据目录，不改动系统；安装包会按官方发布的 SHA-256 校验。'**
+  /// **'缺少的助手组件会安装到应用数据目录，安装前会核对文件完整性。'**
   String get runtimeIntro;
 
   /// No description provided for @runtimeReadFailed.
@@ -3425,7 +4583,7 @@ abstract class AppLocalizations {
   /// No description provided for @runtimeDeps.
   ///
   /// In zh, this message translates to:
-  /// **'助手依赖（Pi SDK）'**
+  /// **'助手组件'**
   String get runtimeDeps;
 
   /// No description provided for @commonInstalled.
@@ -4355,7 +5513,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantSetupModelBody.
   ///
   /// In zh, this message translates to:
-  /// **'助手通过 Pi SDK 调用你自己的模型服务。填入 API Key，或导入 Pi CLI 的配置。'**
+  /// **'连接模型后，就能请小 C 解释资料、梳理笔记或出题复习。'**
   String get assistantSetupModelBody;
 
   /// No description provided for @assistantSetupModelAction.
@@ -4387,12 +5545,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'记住：我更喜欢先给结论的简短回答'**
   String get suggestRemember;
-
-  /// No description provided for @suggestWeeklyReview.
-  ///
-  /// In zh, this message translates to:
-  /// **'每周日晚上帮我复习本周的课'**
-  String get suggestWeeklyReview;
 
   /// No description provided for @suggestPauseDownloads.
   ///
@@ -4463,7 +5615,7 @@ abstract class AppLocalizations {
   /// No description provided for @botIntroBody.
   ///
   /// In zh, this message translates to:
-  /// **'我会记住你告诉我的事，也能替你在应用里动手：下载、调设置、整理课程、安排定时任务，做完都可以撤销。想先过目，就在输入框旁切到「询问」；删除文件总会先问你。'**
+  /// **'我能帮你整理资料、安排复习，也会记住你的偏好。想先过目，可以切换到「询问」模式。删除文件前我会先问你。'**
   String get botIntroBody;
 
   /// No description provided for @courseAssistantTitle.
@@ -4493,7 +5645,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatWelcomeBody.
   ///
   /// In zh, this message translates to:
-  /// **'我能读取课表、文字稿和笔记，帮你整理内容、定位知识点。下载由你点按钮决定。'**
+  /// **'我可以帮你梳理资料、定位知识点，也可以根据笔记出题。'**
   String get chatWelcomeBody;
 
   /// No description provided for @chatSwitchCourse.
@@ -4805,7 +5957,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelsImportPi.
   ///
   /// In zh, this message translates to:
-  /// **'导入 Pi CLI 配置'**
+  /// **'导入本机模型配置'**
   String get modelsImportPi;
 
   /// No description provided for @modelsCatalogUpdated.
@@ -4835,7 +5987,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelsAssistantNotStartedBody.
   ///
   /// In zh, this message translates to:
-  /// **'启动后才能读取 Pi SDK 的模型注册表'**
+  /// **'请先启动小 C，再查看模型列表。'**
   String get modelsAssistantNotStartedBody;
 
   /// No description provided for @modelsConfigError.
@@ -5327,7 +6479,7 @@ abstract class AppLocalizations {
   /// No description provided for @providerBuiltIn.
   ///
   /// In zh, this message translates to:
-  /// **'Pi SDK 内置服务商'**
+  /// **'内置服务商'**
   String get providerBuiltIn;
 
   /// No description provided for @commonConnect.
@@ -5402,6 +6554,12 @@ abstract class AppLocalizations {
   /// **'本地标识，字母数字及 . _ -'**
   String get providerIdHelper;
 
+  /// No description provided for @providerIdInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务 ID 只能包含字母、数字和 . _ -，并以字母或数字开头'**
+  String get providerIdInvalid;
+
   /// No description provided for @providerTestsOnSave.
   ///
   /// In zh, this message translates to:
@@ -5423,7 +6581,7 @@ abstract class AppLocalizations {
   /// No description provided for @providerBuiltInHint.
   ///
   /// In zh, this message translates to:
-  /// **'Pi SDK 已内置这家的模型目录，填好密钥即可使用。点模型可设为助手默认。'**
+  /// **'连接后，点选一个可用模型作为小 C 的默认模型。'**
   String get providerBuiltInHint;
 
   /// No description provided for @providerMoreModels.
@@ -5573,7 +6731,7 @@ abstract class AppLocalizations {
   /// No description provided for @addProviderBuiltInKeyOnly.
   ///
   /// In zh, this message translates to:
-  /// **'Pi SDK 内置，只需密钥'**
+  /// **'内置服务商'**
   String get addProviderBuiltInKeyOnly;
 
   /// No description provided for @asrChannelSlots.
@@ -7445,7 +8603,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAccountHint.
   ///
   /// In zh, this message translates to:
-  /// **'个人资料、来源插件'**
+  /// **'个人资料与课程来源'**
   String get settingsAccountHint;
 
   /// No description provided for @settingsProfileKeyword.
@@ -7721,7 +8879,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKnowledgeHint.
   ///
   /// In zh, this message translates to:
-  /// **'课程库位置、文件夹命名和导出'**
+  /// **'Obsidian、Notion 同步与课程库位置'**
   String get settingsKnowledgeHint;
 
   /// No description provided for @settingsLibraryLocation.
@@ -7958,12 +9116,6 @@ abstract class AppLocalizations {
   /// **'有新版本 {version}（{when}发布）'**
   String aboutNewVersion(Object version, Object when);
 
-  /// No description provided for @aboutDownload.
-  ///
-  /// In zh, this message translates to:
-  /// **'下载 {version}'**
-  String aboutDownload(Object version);
-
   /// No description provided for @aboutReleaseNotes.
   ///
   /// In zh, this message translates to:
@@ -8093,13 +9245,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRuntimeReady.
   ///
   /// In zh, this message translates to:
-  /// **'Node.js 与 Pi SDK 已就绪'**
+  /// **'小 C 已就绪'**
   String get settingsRuntimeReady;
 
   /// No description provided for @settingsRuntimeMissing.
   ///
   /// In zh, this message translates to:
-  /// **'助手未运行 · 检查或安装 Node.js 与 Pi SDK'**
+  /// **'检查或安装小 C 所需组件'**
   String get settingsRuntimeMissing;
 
   /// No description provided for @settingsUsageHint.
@@ -8453,7 +9605,7 @@ abstract class AppLocalizations {
   /// No description provided for @scheduleEmptyBody.
   ///
   /// In zh, this message translates to:
-  /// **'老师在课上说到带日期的作业、考试或活动时，助手可以把它标记进来，并附上原话和录像时间点。也可以自己添加。'**
+  /// **'手动新建日程、导入 .ics 日历，或同步课程作业。小 C 提取的日期会先请你确认。'**
   String get scheduleEmptyBody;
 
   /// No description provided for @scheduleAdd.
@@ -8644,7 +9796,7 @@ abstract class AppLocalizations {
   /// No description provided for @scheduleNote.
   ///
   /// In zh, this message translates to:
-  /// **'备注'**
+  /// **'本地备注'**
   String get scheduleNote;
 
   /// No description provided for @scheduleNoteHint.
@@ -9792,7 +10944,7 @@ abstract class AppLocalizations {
   /// No description provided for @studyPlugins.
   ///
   /// In zh, this message translates to:
-  /// **'插件'**
+  /// **'插件与扩展'**
   String get studyPlugins;
 
   /// No description provided for @studyPluginsNoTools.
@@ -10017,12 +11169,6 @@ abstract class AppLocalizations {
   /// **'搜索插件'**
   String get pluginsSearch;
 
-  /// No description provided for @pluginsCatalogErrors.
-  ///
-  /// In zh, this message translates to:
-  /// **'有 {length} 个插件目录无法加载'**
-  String pluginsCatalogErrors(Object length);
-
   /// No description provided for @pluginsNoMatch.
   ///
   /// In zh, this message translates to:
@@ -10164,7 +11310,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsCatalogHint.
   ///
   /// In zh, this message translates to:
-  /// **'owner/repo 或 https://…/coursive-catalog.json'**
+  /// **'输入仓库名称或目录网址'**
   String get pluginsCatalogHint;
 
   /// No description provided for @pluginsFetching.
@@ -10250,6 +11396,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'它将可以'**
   String get pluginsWillBeAble;
+
+  /// No description provided for @pluginsReviewAdditionalPermissions.
+  ///
+  /// In zh, this message translates to:
+  /// **'请确认本次更新新增的权限'**
+  String get pluginsReviewAdditionalPermissions;
 
   /// No description provided for @pluginsNewPermissions.
   ///
@@ -10640,30 +11792,6 @@ abstract class AppLocalizations {
   /// **'{start}-{end}：{title}'**
   String outlineChapterLine(Object start, Object end, Object title);
 
-  /// No description provided for @downloadsSelectJobs.
-  ///
-  /// In zh, this message translates to:
-  /// **'选择任务'**
-  String get downloadsSelectJobs;
-
-  /// No description provided for @downloadsSelectedCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'已选 {n} 项'**
-  String downloadsSelectedCount(Object n);
-
-  /// No description provided for @downloadsExitSelection.
-  ///
-  /// In zh, this message translates to:
-  /// **'退出选择'**
-  String get downloadsExitSelection;
-
-  /// No description provided for @downloadsSelectNone.
-  ///
-  /// In zh, this message translates to:
-  /// **'全不选'**
-  String get downloadsSelectNone;
-
   /// No description provided for @downloadsCancelTitle.
   ///
   /// In zh, this message translates to:
@@ -10907,7 +12035,7 @@ abstract class AppLocalizations {
   /// No description provided for @catalogSearchHint.
   ///
   /// In zh, this message translates to:
-  /// **'搜索文件名；同时检索文字稿与笔记正文'**
+  /// **'搜索课程、资料、文字稿或笔记…'**
   String get catalogSearchHint;
 
   /// No description provided for @catalogTitle.
@@ -10915,12 +12043,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'资料 · {count} 项'**
   String catalogTitle(int count);
-
-  /// No description provided for @catalogLoadFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'无法读取资料列表：{error}'**
-  String catalogLoadFailed(String error);
 
   /// No description provided for @reviewStart.
   ///
@@ -11573,7 +12695,7 @@ abstract class AppLocalizations {
   /// No description provided for @localCourseTeacher.
   ///
   /// In zh, this message translates to:
-  /// **'讲师或出处（选填）'**
+  /// **'任课教师（可选）'**
   String get localCourseTeacher;
 
   /// No description provided for @localVideosChoose.
@@ -11591,7 +12713,7 @@ abstract class AppLocalizations {
   /// No description provided for @localVideosPartialSaved.
   ///
   /// In zh, this message translates to:
-  /// **'课程和已导入的课次都已保留。继续导入会从这个视频开始。'**
+  /// **'课程和已导入的资料都已保留。继续时将从此文件开始。'**
   String get localVideosPartialSaved;
 
   /// No description provided for @localVideoLimit.
@@ -12304,13 +13426,13 @@ abstract class AppLocalizations {
   /// No description provided for @coursesEmptyTitle.
   ///
   /// In zh, this message translates to:
-  /// **'还没有课程'**
+  /// **'还没有学习资料'**
   String get coursesEmptyTitle;
 
   /// No description provided for @coursesEmptyBody.
   ///
   /// In zh, this message translates to:
-  /// **'新建一门课程，从本机导入课堂录像，就能开始看课、记笔记和复习。'**
+  /// **'不用先建课，直接导入 PDF、讲义、论文或视频。以后随时可以把它们移入课程。'**
   String get coursesEmptyBody;
 
   /// No description provided for @coursesAllHidden.
@@ -12328,7 +13450,7 @@ abstract class AppLocalizations {
   /// No description provided for @localCourseCreateBody.
   ///
   /// In zh, this message translates to:
-  /// **'课程保存在本机。课堂录像可以现在导入，也可以稍后添加。'**
+  /// **'只需填写名称。你可以现在添加资料，也可以稍后导入。'**
   String get localCourseCreateBody;
 
   /// No description provided for @localCourseNameHint.
@@ -12346,7 +13468,7 @@ abstract class AppLocalizations {
   /// No description provided for @localCourseSubmitWithVideos.
   ///
   /// In zh, this message translates to:
-  /// **'{count, plural, other{创建并导入 {count} 个视频}}'**
+  /// **'创建并导入 {count} 个文件'**
   String localCourseSubmitWithVideos(int count);
 
   /// No description provided for @localCourseCreateFailed.
@@ -12364,7 +13486,7 @@ abstract class AppLocalizations {
   /// No description provided for @localVideosSectionHint.
   ///
   /// In zh, this message translates to:
-  /// **'视频按文件名顺序导入，每个视频成为一个课次。单个视频不超过 4 GiB。'**
+  /// **'添加视频并按文件名顺序生成课次。'**
   String get localVideosSectionHint;
 
   /// No description provided for @localVideosRechoose.
@@ -12376,7 +13498,7 @@ abstract class AppLocalizations {
   /// No description provided for @localVideosSummary.
   ///
   /// In zh, this message translates to:
-  /// **'{count} 个视频 · 共 {size}'**
+  /// **'{count} 个文件 · 共 {size}'**
   String localVideosSummary(Object count, Object size);
 
   /// No description provided for @localVideosSubmit.
@@ -12400,7 +13522,7 @@ abstract class AppLocalizations {
   /// No description provided for @localVideosPickFailed.
   ///
   /// In zh, this message translates to:
-  /// **'无法选择视频：{error}'**
+  /// **'无法选择资料：{error}'**
   String localVideosPickFailed(Object error);
 
   /// No description provided for @localVideosResume.
@@ -15256,7 +16378,7 @@ abstract class AppLocalizations {
   /// No description provided for @drawerNewChatConfirmBody.
   ///
   /// In zh, this message translates to:
-  /// **'将清空当前画布的对话记录（已贴到画布的卡片与原讲义不受影响）。'**
+  /// **'当前对话会保留。新对话不会带入这段历史，已保存的改动也会保留。'**
   String get drawerNewChatConfirmBody;
 
   /// No description provided for @drawerResize.
@@ -16770,6 +17892,528 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'请检查服务地址和网络连接，然后重试。'**
   String get providerTestNetwork;
+
+  /// No description provided for @navDownloadsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载、转写与解析的进度'**
+  String get navDownloadsHint;
+
+  /// No description provided for @navTasksHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'按计划运行的助手任务'**
+  String get navTasksHint;
+
+  /// No description provided for @navPluginsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现、安装与管理插件'**
+  String get navPluginsHint;
+
+  /// No description provided for @knowledgeScopeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步内容'**
+  String get knowledgeScopeTitle;
+
+  /// No description provided for @knowledgeScopeAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部课程'**
+  String get knowledgeScopeAll;
+
+  /// No description provided for @knowledgeScopeSome.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {count} 门课程'**
+  String knowledgeScopeSome(int count);
+
+  /// No description provided for @knowledgeScopeChosen.
+  ///
+  /// In zh, this message translates to:
+  /// **'指定课程'**
+  String get knowledgeScopeChosen;
+
+  /// No description provided for @knowledgeScopeAllHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'包括以后新增的课程'**
+  String get knowledgeScopeAllHint;
+
+  /// No description provided for @knowledgeScopeNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'至少选择一门课程'**
+  String get knowledgeScopeNone;
+
+  /// No description provided for @knowledgeScopePickTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择要同步的课程'**
+  String get knowledgeScopePickTitle;
+
+  /// No description provided for @knowledgeScopeTranscripts.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含转写稿'**
+  String get knowledgeScopeTranscripts;
+
+  /// No description provided for @knowledgeScopeTranscriptsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'转写稿篇幅较长，关闭后只同步笔记'**
+  String get knowledgeScopeTranscriptsHint;
+
+  /// No description provided for @knowledgeScopeFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'同时适用于 Obsidian 和 Notion。缩小范围后，之前同步且未在那边改过的页面会被移除。'**
+  String get knowledgeScopeFooter;
+
+  /// No description provided for @selectionStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择'**
+  String get selectionStart;
+
+  /// No description provided for @selectionExit.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出选择'**
+  String get selectionExit;
+
+  /// No description provided for @selectionNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'全不选'**
+  String get selectionNone;
+
+  /// No description provided for @selectionCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {count} 项'**
+  String selectionCount(int count);
+
+  /// No description provided for @selectionDeleteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除 {count} 项？'**
+  String selectionDeleteTitle(int count);
+
+  /// No description provided for @selectionDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'{action} {count} 项'**
+  String selectionDone(String action, int count);
+
+  /// No description provided for @selectionPartial.
+  ///
+  /// In zh, this message translates to:
+  /// **'{action} {ok} 项，{failed} 项失败：{error}'**
+  String selectionPartial(String action, int ok, int failed, String error);
+
+  /// No description provided for @selectionMarkDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'标为完成'**
+  String get selectionMarkDone;
+
+  /// No description provided for @scheduleMarkedUndone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已标为未完成'**
+  String get scheduleMarkedUndone;
+
+  /// No description provided for @scheduleBulkDeleteBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'自己添加的日程会被删除，学习平台的作业会从日程隐藏。可以在提示里撤销。'**
+  String get scheduleBulkDeleteBody;
+
+  /// No description provided for @tasksBulkDeleteBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务和它们的计划会被删除，已有的运行记录保留。'**
+  String get tasksBulkDeleteBody;
+
+  /// No description provided for @downloadsPickedFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 节课的文件（{size}）'**
+  String downloadsPickedFiles(int count, String size);
+
+  /// No description provided for @pluginsUninstalled.
+  ///
+  /// In zh, this message translates to:
+  /// **'已卸载'**
+  String get pluginsUninstalled;
+
+  /// No description provided for @asrBalancedHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'每段交给当前最空闲、近期用量最少的渠道。'**
+  String get asrBalancedHint;
+
+  /// No description provided for @asrPreferHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'有空位时先交给{name}，忙碌或冷却时由其他渠道接手。'**
+  String asrPreferHint(String name);
+
+  /// Heading of the outline of groups beside a wide settings pane
+  ///
+  /// In zh, this message translates to:
+  /// **'本页内容'**
+  String get settingsOnThisPage;
+
+  /// No description provided for @aboutWebsite.
+  ///
+  /// In zh, this message translates to:
+  /// **'官网'**
+  String get aboutWebsite;
+
+  /// No description provided for @aboutChannel.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新通道'**
+  String get aboutChannel;
+
+  /// No description provided for @aboutChannelStable.
+  ///
+  /// In zh, this message translates to:
+  /// **'正式版'**
+  String get aboutChannelStable;
+
+  /// No description provided for @aboutChannelBeta.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试版'**
+  String get aboutChannelBeta;
+
+  /// No description provided for @aboutChannelStableHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'只接收正式发布的版本，适合日常使用。'**
+  String get aboutChannelStableHint;
+
+  /// No description provided for @aboutChannelBetaHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'更早用上新功能，也可能遇到问题；随时可以换回正式版，等它追上时再更新。'**
+  String get aboutChannelBetaHint;
+
+  /// No description provided for @aboutAutoCheck.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动检查更新'**
+  String get aboutAutoCheck;
+
+  /// No description provided for @aboutAutoCheckHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开应用时检查，每天最多一次；有新版本时提醒一次'**
+  String get aboutAutoCheckHint;
+
+  /// No description provided for @aboutUpdateFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'Coursive {version} 可以更新了'**
+  String aboutUpdateFound(Object version);
+
+  /// No description provided for @aboutRoutesVia.
+  ///
+  /// In zh, this message translates to:
+  /// **'经 {name}'**
+  String aboutRoutesVia(Object name);
+
+  /// No description provided for @aboutRoutesTesting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在测速…'**
+  String get aboutRoutesTesting;
+
+  /// No description provided for @aboutRoutesTest.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新测速'**
+  String get aboutRoutesTest;
+
+  /// No description provided for @aboutRoutesManage.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理线路'**
+  String get aboutRoutesManage;
+
+  /// No description provided for @aboutRoutesAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'按测速结果从最快的线路下载'**
+  String get aboutRoutesAuto;
+
+  /// No description provided for @aboutRoutesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'无论经哪条线路，安装包都要与 GitHub 记录的大小和 SHA-256 一致，否则自动换下一条。线路与插件下载共用。'**
+  String get aboutRoutesHint;
+
+  /// No description provided for @aboutRouteTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'超时'**
+  String get aboutRouteTimeout;
+
+  /// No description provided for @aboutRouteUnreachable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法连接'**
+  String get aboutRouteUnreachable;
+
+  /// No description provided for @aboutRouteMismatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'内容与 GitHub 记录不一致'**
+  String get aboutRouteMismatch;
+
+  /// No description provided for @aboutRouteBroken.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载中断'**
+  String get aboutRouteBroken;
+
+  /// No description provided for @aboutDownloadInstall.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载并安装（{size}）'**
+  String aboutDownloadInstall(Object size);
+
+  /// No description provided for @aboutDownloadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有线路下载到完整的安装包，请检查网络后重试。'**
+  String get aboutDownloadFailed;
+
+  /// No description provided for @aboutVerified.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装包已下载并通过校验'**
+  String get aboutVerified;
+
+  /// No description provided for @aboutInstall.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装'**
+  String get aboutInstall;
+
+  /// No description provided for @aboutInstallRestart.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装并重启'**
+  String get aboutInstallRestart;
+
+  /// No description provided for @aboutInstallOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开安装包'**
+  String get aboutInstallOpen;
+
+  /// No description provided for @aboutInstallAndroidHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统会请你确认安装，数据会保留。'**
+  String get aboutInstallAndroidHint;
+
+  /// No description provided for @aboutInstallWindowsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'Coursive 会退出并打开安装程序，装好后重新打开。'**
+  String get aboutInstallWindowsHint;
+
+  /// No description provided for @aboutInstallMacHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在打开的窗口里把 Coursive 拖到“应用程序”替换旧版本，然后重新打开。'**
+  String get aboutInstallMacHint;
+
+  /// No description provided for @aboutInstallAppImageHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'新版本会替换当前的 AppImage 文件，然后重新启动。'**
+  String get aboutInstallAppImageHint;
+
+  /// No description provided for @aboutInstallPermission.
+  ///
+  /// In zh, this message translates to:
+  /// **'请允许 Coursive 安装应用，返回后再点一次安装'**
+  String get aboutInstallPermission;
+
+  /// No description provided for @aboutInstallFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法安装：{e}'**
+  String aboutInstallFailed(Object e);
+
+  /// No description provided for @aboutGetPackage.
+  ///
+  /// In zh, this message translates to:
+  /// **'前往发布页'**
+  String get aboutGetPackage;
+
+  /// No description provided for @aboutGetPackageHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这种安装方式由系统的软件包管理，请在发布页选择对应的安装包。'**
+  String get aboutGetPackageHint;
+
+  /// No description provided for @aboutVerifying.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在校验安装包…'**
+  String get aboutVerifying;
+
+  /// No description provided for @aboutDownloadProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载进度'**
+  String get aboutDownloadProgress;
+
+  /// No description provided for @aboutEta.
+  ///
+  /// In zh, this message translates to:
+  /// **'剩余 {time}'**
+  String aboutEta(Object time);
+
+  /// No description provided for @aboutEtaSeconds.
+  ///
+  /// In zh, this message translates to:
+  /// **'{n} 秒'**
+  String aboutEtaSeconds(int n);
+
+  /// No description provided for @aboutRouteDropped.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} 没能送来完整的安装包，已换下一条线路'**
+  String aboutRouteDropped(Object name);
+
+  /// No description provided for @aboutSupportTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'支持 Coursive'**
+  String get aboutSupportTitle;
+
+  /// No description provided for @aboutSupportBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'Coursive 免费开源。如果它帮到了你，可以请作者喝杯咖啡。'**
+  String get aboutSupportBody;
+
+  /// No description provided for @aboutRewardScan.
+  ///
+  /// In zh, this message translates to:
+  /// **'微信扫一扫'**
+  String get aboutRewardScan;
+
+  /// No description provided for @modelsConnectedCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个已连接'**
+  String modelsConnectedCount(int count);
+
+  /// No description provided for @modelsPendingHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'待完成 · 补上密钥或登录后即可使用'**
+  String get modelsPendingHint;
+
+  /// No description provided for @modelsPreferences.
+  ///
+  /// In zh, this message translates to:
+  /// **'助手偏好'**
+  String get modelsPreferences;
+
+  /// No description provided for @modelsQuickStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'从常用服务商开始'**
+  String get modelsQuickStart;
+
+  /// No description provided for @modelsBrowseAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'浏览全部服务商'**
+  String get modelsBrowseAll;
+
+  /// No description provided for @modelsSelectedUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个模型现在用不了：密钥可能失效或模型已下线。重新连接，或换一个模型。'**
+  String get modelsSelectedUnavailable;
+
+  /// No description provided for @addProviderIntro.
+  ///
+  /// In zh, this message translates to:
+  /// **'「仅需 Key」的服务商填好密钥就能用；「兼容接口」已预填好地址。'**
+  String get addProviderIntro;
+
+  /// No description provided for @addProviderKeyOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅需 Key'**
+  String get addProviderKeyOnly;
+
+  /// No description provided for @addProviderAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'已添加'**
+  String get addProviderAdded;
+
+  /// No description provided for @providerNotConnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'未连接'**
+  String get providerNotConnected;
+
+  /// No description provided for @providerStepTest.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试连接'**
+  String get providerStepTest;
+
+  /// No description provided for @providerTestIdle.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存后，用推荐的文本模型发一条测试消息，确认密钥和地址都能用。'**
+  String get providerTestIdle;
+
+  /// No description provided for @providerTesting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在测试连接…'**
+  String get providerTesting;
+
+  /// No description provided for @providerRetest.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新测试'**
+  String get providerRetest;
+
+  /// No description provided for @providerTestIdleSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接已保存。随时可以重新测试，确认它仍然可用。'**
+  String get providerTestIdleSaved;
+
+  /// No description provided for @providerTongji.
+  ///
+  /// In zh, this message translates to:
+  /// **'同济大学人工智能服务平台'**
+  String get providerTongji;
+
+  /// No description provided for @providerTongjiBlurb.
+  ///
+  /// In zh, this message translates to:
+  /// **'需在同济校园网或 VPN 内访问'**
+  String get providerTongjiBlurb;
 }
 
 class _AppLocalizationsDelegate

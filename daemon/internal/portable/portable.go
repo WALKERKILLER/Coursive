@@ -45,6 +45,9 @@ type Converter struct {
 	// Use records a library file a converted document links to, so the
 	// exporter can copy it.
 	Use func(rel string)
+	// NoDeepLinks keeps timestamps and lecture links as plain text, for
+	// targets that only accept web links (Notion).
+	NoDeepLinks bool
 }
 
 // Doc identifies the document being converted.
@@ -167,7 +170,7 @@ func (c *Converter) links(s string, doc Doc) string {
 		g := coursiveLink.FindStringSubmatch(m)
 		return c.link(g[1] == "!", g[2], g[3], doc)
 	})
-	if doc.LectureID == "" {
+	if doc.LectureID == "" || c.NoDeepLinks {
 		return s
 	}
 	var b strings.Builder
@@ -232,7 +235,7 @@ func (c *Converter) link(image bool, label, raw string, doc Doc) string {
 			id = seg[0]
 		}
 		sec, err := strconv.ParseInt(q.Get("t"), 10, 64)
-		if id == "" || err != nil {
+		if id == "" || err != nil || c.NoDeepLinks {
 			return label
 		}
 		return fmt.Sprintf("[%s](%s)", label, LectureLink(id, sec))

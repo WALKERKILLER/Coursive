@@ -174,6 +174,12 @@ export const zhTW: Dict = {
     title: '下載 Coursive',
     version: '版本 {v} · {date}',
     preview: '預覽版',
+    channel: {
+      label: '版本通道',
+      stable: '正式版',
+      beta: '測試版',
+      note: '測試版包含還在驗證中的改動。需要一切穩定可用的話，請留在正式版。',
+    },
     routeAuto: '從 {name} 下載（對你最快）',
     routeManual: '從 {name} 下載',
     testing: '正在找最快的下載線路…',
@@ -185,6 +191,9 @@ export const zhTW: Dict = {
     more: '其他格式（{n}）',
     recommended: '推薦',
     all: '在 GitHub 上查看所有版本',
+    qrLabel: '顯示 Android 安裝包的 QR Code',
+    qrTitle: '用手機掃碼下載',
+    qrHint: '掃到的就是這個頁面上的那個 Android 安裝包。',
     unavailableRelease: '暫時讀不到最新版本，請到 GitHub 下載。',
     platforms: {
       windows: { name: 'Windows', note: '' },

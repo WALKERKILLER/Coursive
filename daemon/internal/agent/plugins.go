@@ -76,16 +76,20 @@ func callHost(ctx context.Context, send func(*http.Request) (*http.Response, err
 	return json.Unmarshal(data, out)
 }
 
-// Plugins backs the plugin action bridge with the assistant host until the
-// Plugin Fabric store owns plugin state (docs/decisions/0034): the host's
-// plugin list is the registry, its bridge route runs read actions and approved
-// writes, and its prefs give the approval mode. Only
-// v3 plugins declare bridge actions; a v1 plugin keeps its own action route.
-// Contract: docs/specs/0032-ui-extension-protocol.md (Action bridge and UI state).
-type Plugins struct{ Agent AgentTransport }
+// Plugins supplies the resolved catalog to the app, inspector and bridge.
+type Plugins struct {
+	Agent    AgentTransport
+	Builtins func() []pluginfabric.Provider
+}
 
 // hostPlugin is the part of the host's plugin view the bridge reads.
 type hostPlugin struct {
+	Title    string                     `json:"title"`
+	Requires []pluginfabric.Requirement `json:"requires"`
+	Provides []struct {
+		Service string `json:"service"`
+		Version string `json:"version"`
+	} `json:"provides"`
 	ID          string `json:"id"`
 	Schema      int    `json:"schema"`
 	State       string `json:"state"`
@@ -96,6 +100,10 @@ type hostPlugin struct {
 		ID string `json:"id"`
 	} `json:"needs_permissions"`
 	Contributes struct {
+		Slots []struct {
+			ID     string `json:"id"`
+			Target string `json:"target"`
+		} `json:"slots"`
 		Actions []struct {
 			ID         string               `json:"id"`
 			Title      string               `json:"title"`
@@ -116,13 +124,11 @@ var hostStates = map[string]string{
 
 // Plugin reads one plugin's state, granted permissions and v3 actions.
 func (p *Plugins) Plugin(ctx context.Context, id string) (pluginbridge.Plugin, bool, error) {
-	var list struct {
-		Plugins []hostPlugin `json:"plugins"`
-	}
-	if err := p.Agent.Call(ctx, http.MethodGet, "/plugins", nil, &list); err != nil {
+	list, err := p.Resolved(ctx)
+	if err != nil {
 		return pluginbridge.Plugin{}, false, err
 	}
-	for _, h := range list.Plugins {
+	for _, h := range list.entries {
 		if h.ID != id {
 			continue
 		}
@@ -130,17 +136,17 @@ func (p *Plugins) Plugin(ctx context.Context, id string) (pluginbridge.Plugin, b
 		if !ok {
 			state = pluginbridge.StateFailed
 		}
-		missing := map[string]bool{}
-		for _, m := range h.NeedsPermissions {
-			missing[m.ID] = true
-		}
-		out := pluginbridge.Plugin{ID: h.ID, State: state}
-		for _, perm := range h.Permissions {
-			if !missing[perm.ID] {
-				out.Permissions = append(out.Permissions, perm.ID)
-			}
-		}
+		out := pluginbridge.Plugin{ID: h.ID, State: state, Permissions: h.grants()}
 		if h.Schema == 3 {
+			for _, r := range h.Requires {
+				if r.Service == "speech.speak" {
+					out.Speech = true
+				}
+			}
+			out.Slots = map[string]string{}
+			for _, slot := range h.Contributes.Slots {
+				out.Slots[slot.ID] = slot.Target
+			}
 			for _, a := range h.Contributes.Actions {
 				out.Actions = append(out.Actions, pluginbridge.Action{ID: a.ID, Title: a.Title,
 					Permission: a.Permission, Write: a.Write, Params: a.Params})
@@ -228,4 +234,16 @@ func hostActionErr(call pluginbridge.Call, he *HostError) *pluginbridge.Error {
 		e.Message = he.Error()
 	}
 	return e
+}
+
+// PublishInk uses the active process's subscription hint only to suppress
+// traffic. The host rechecks the grants and handlers at delivery.
+func (s *Supervisor) PublishInk(ctx context.Context, event pluginfabric.InkEvent) {
+	s.mu.Lock()
+	observers, st := s.inkObservers, s.status
+	s.mu.Unlock()
+	if observers == nil || !observers.Load() || st.State != "ready" || st.Port == 0 {
+		return
+	}
+	_ = callHost(ctx, http.DefaultClient.Do, fmt.Sprintf("http://127.0.0.1:%d", st.Port), s.Token, http.MethodPost, "/events/card-ink", event, nil)
 }

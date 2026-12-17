@@ -107,8 +107,8 @@ export function commitTaskIndex(revision, content) {
 }
 
 /** Fetch binary content (an image) from daemon. */
-export async function fetchBytes(path, { maxBytes = Infinity, signal } = {}) {
-	const res = await fetch(BASE + path, { headers: { Authorization: `Bearer ${requestToken()}` }, signal: AbortSignal.any([signal ?? new AbortController().signal, AbortSignal.timeout(60_000)]) });
+export async function fetchBytes(path, { maxBytes = Infinity, signal, post } = {}) {
+	const res = await fetch(BASE + path, { ...(post?{method:"POST",body:JSON.stringify(post)}:{}), headers: { Authorization: `Bearer ${requestToken()}` }, signal: AbortSignal.any([signal ?? new AbortController().signal, AbortSignal.timeout(60_000)]) });
 	await requireSuccess(res);
 	const chunks = [];
 	let size = 0;
@@ -214,7 +214,7 @@ export const bindCanvasSession = (id,session) => hostApi("PUT",canvasPath(id)+"/
 // Card notes kept with a canvas; never a source to cite.
 export const canvasMemory = (id) => get(canvasPath(id) + '/memory');
 export const patchCardMemory = (id, card, patch) => api('PATCH', canvasPath(id) + '/memory/cards/' + encodeURIComponent(card), patch);
-export const unifiedSearch = (q, { canvasId, packId, limit } = {}) => get('/api/unified-search?' + searchParams({ q, canvas_id: canvasId, pack_id: packId, limit }));
+export const unifiedSearch = (q, { canvasId, packId, limit, folders = false } = {}) => get('/api/unified-search?' + searchParams({ q, folders: folders ? 1 : undefined, canvas_id: canvasId, pack_id: packId, limit }));
 // .coursive packages: export returns the zip bytes, import opens one as a new notebook.
 export async function exportCanvasBundle(id, { media = false } = {}) {
 	const res = await fetch(`${BASE}${canvasPath(id)}/bundle${media ? '?media=1' : ''}`, { headers: { Authorization: `Bearer ${requestToken()}` }, signal: AbortSignal.timeout(600_000) });
@@ -237,3 +237,14 @@ export async function importNotebookAsset(id, name, bytes, {paged = false} = {})
 
 // Keep object metadata such as content_scale and position_locked when
 // forwarding the complete canvas document.
+
+// The assistant may report progress. Only the app presents a destination
+// challenge and approves uploads. Keep both the challenge and page text local.
+export async function documentParseProgress(canvas, task) {
+ const status = await get(`${canvasPath(canvas)}/media/${encodeURIComponent(task)}`);
+ return {state: status.state, awaitingReview: Boolean(status.review)};
+}
+
+export const listSpaces = () => get("/api/spaces");
+export const changeSpace = (id, action, options = {}) =>
+ api("POST", `/api/spaces/${encodeURIComponent(id)}`, {action, canvasId: options.canvasId, path: options.path, confirm: options.confirm === true});

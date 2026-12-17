@@ -382,16 +382,14 @@ extension _StudyToolbars on StudyCanvasState {
       ),
       _divider(false, compact: true),
       _topAction('插入文字笔记', Icons.text_fields, () => _text()),
-      _topAction('插入图片、PDF 或文件', Icons.image_outlined, () => _import()),
+      _topAction(
+        l10n.studyInsertMedia,
+        Icons.add,
+        _chooseImport,
+        key: const ValueKey('study-insert'),
+      ),
       _divider(false, compact: true),
       _topAction(l10n.studyLayers, Icons.layers_outlined, _layers),
-      if (_pluginsOffered)
-        _topAction(
-          l10n.studyPlugins,
-          Icons.extension_outlined,
-          _plugins,
-          key: const ValueKey('study-plugins'),
-        ),
       _topAction('纸张背景', Icons.wallpaper_outlined, _paperSettings),
       if (_remotePending) ...[
         TextButton(
@@ -407,6 +405,7 @@ extension _StudyToolbars on StudyCanvasState {
   }
 
   Widget _canvasMenu() => PopupMenuButton<String>(
+    key: const ValueKey('study-menu'),
     tooltip: _saveError == null ? '画布菜单' : l10n.studySaveFailed,
     padding: EdgeInsets.zero,
     style:
@@ -425,6 +424,8 @@ extension _StudyToolbars on StudyCanvasState {
     icon: const Icon(Icons.more_horiz, size: 20),
     onSelected: (v) {
       switch (v) {
+        case 'plugins':
+          _plugins();
         case 'sessions':
           unawaited(_manageDeskSessions());
         case 'desk':
@@ -434,7 +435,9 @@ extension _StudyToolbars on StudyCanvasState {
         case 'fit':
           _fit();
         case 'record':
-          unawaited(_recordingCard == null ? _startRecording() : _finishRecording());
+          unawaited(
+            _recordingCard == null ? _startRecording() : _finishRecording(),
+          );
         case 'paste':
           unawaited(_import(fromClipboard: true));
         case 'fork':
@@ -460,18 +463,35 @@ extension _StudyToolbars on StudyCanvasState {
         PopupMenuItem(value: 'save', child: Text(l10n.studySaveFailed))
       else if (_status != l10n.studySaved)
         PopupMenuItem(enabled: false, child: Text(_status)),
+      PopupMenuItem(
+        value: 'plugins',
+        key: const ValueKey('study-menu-plugins'),
+        child: Text(l10n.studyPlugins),
+      ),
       PopupMenuItem(value: 'sessions', child: Text(l10n.bridgeSessions)),
-      PopupMenuItem(value: 'desk', child: Text(_deskRun == null ? '整理当前画布' : '查看整理进度')),
+      PopupMenuItem(
+        value: 'desk',
+        child: Text(_deskRun == null ? '整理当前画布' : '查看整理进度'),
+      ),
       if (!_showZoomControls)
         PopupMenuItem(value: 'fit', child: Text(l10n.studyFit)),
-      PopupMenuItem(value:'record', enabled: !_recordingTransition, child:Text(_recordingCard == null ? l10n.studyRecordStart : l10n.studyRecordStop)),
+      PopupMenuItem(
+        value: 'record',
+        enabled: !_recordingTransition,
+        child: Text(
+          _recordingCard == null ? l10n.studyRecordStart : l10n.studyRecordStop,
+        ),
+      ),
       PopupMenuItem(value: 'paste', child: Text(l10n.commonPaste)),
       PopupMenuItem(value: 'fork', child: Text(l10n.studyForkCard)),
       const PopupMenuItem(value: 'brush', child: Text('画笔与橡皮设置')),
       const PopupMenuItem(value: 'links', child: Text('管理知识关联')),
       const PopupMenuItem(value: 'export', child: Text('导出画布副本')),
       if (widget.onNewCanvas != null)
-        PopupMenuItem(value: 'new-canvas', child: Text(l10n.studyCreateBlankCanvas)),
+        PopupMenuItem(
+          value: 'new-canvas',
+          child: Text(l10n.studyCreateBlankCanvas),
+        ),
     ],
   );
 
@@ -610,10 +630,15 @@ extension _StudyToolbars on StudyCanvasState {
                               : Icons.description_outlined,
                         ),
                         title: Text(
-                          _cardHeader(card).isEmpty ? card.type : _cardHeader(card),
+                          _cardHeader(card).isEmpty
+                              ? card.type
+                              : _cardHeader(card),
                           maxLines: 2,
                         ),
-                        onTap: () => Navigator.pop<VoidCallback>(c, () => _locateMaterial(card)),
+                        onTap: () => Navigator.pop<VoidCallback>(
+                          c,
+                          () => _locateMaterial(card),
+                        ),
                       ),
                   ],
                 ),
@@ -644,7 +669,7 @@ class _MacWindowDragStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.only(left: 80),
-        child: DragToMoveArea(child: SizedBox.expand()),
-      );
+    padding: EdgeInsets.only(left: 80),
+    child: DragToMoveArea(child: SizedBox.expand()),
+  );
 }

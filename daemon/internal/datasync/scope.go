@@ -74,7 +74,7 @@ var dataFiles = []string{
 	"agent/usage.jsonl",
 }
 
-var dataDirs = []string{"agent/sessions", "agent/bot", "profile"}
+var dataDirs = []string{"agent/sessions", "agent/bot", "profile", "agent/attachments"}
 
 // File is one file of the data set.
 type File struct {
@@ -113,6 +113,9 @@ func (r Roots) Abs(p string) (string, bool) {
 }
 
 func dataAllowed(rel string) bool {
+	if strings.HasPrefix(rel, pool) {
+		return validAttachmentPath(rel)
+	}
 	if name, ok := strings.CutPrefix(rel, "profile/"); ok {
 		return dp.Allowed(name)
 	}
@@ -194,6 +197,9 @@ func (r Roots) ScanLibrary(withMedia bool) ([]File, error) {
 		if err != nil {
 			return err
 		}
+		if strings.Contains(rel, "/study-assets/chat-attachments/") && fi.Size() > 20<<20 {
+			return nil
+		}
 		out = append(out, File{Path: "library/" + rel, Abs: p, Size: fi.Size(), ModTime: fi.ModTime()})
 		return nil
 	})
@@ -216,7 +222,7 @@ func (r Roots) ScanData() ([]File, error) {
 		if err != nil {
 			return err
 		}
-		if fi.Mode().IsRegular() {
+		if fi.Mode().IsRegular() && !(strings.HasPrefix(rel, blobs) && fi.Size() > 20<<20) {
 			out = append(out, File{Path: "data/" + rel, Abs: p, Size: fi.Size(), ModTime: fi.ModTime()})
 		}
 		return nil
@@ -267,6 +273,13 @@ func (r Roots) ScanData() ([]File, error) {
 			rel, err := filepath.Rel(r.Data, p)
 			if err != nil {
 				return err
+			}
+			if e.IsDir() && d == "agent/attachments" {
+				key := filepath.ToSlash(rel) + "/"
+				if p == root || key == blobs || strings.HasPrefix(key, blobs) && shardName.MatchString(strings.TrimSuffix(strings.TrimPrefix(key, blobs), "/")) {
+					return nil
+				}
+				return filepath.SkipDir
 			}
 			if e.IsDir() && p != root && !dataAllowed(filepath.ToSlash(rel)+"/") {
 				return filepath.SkipDir

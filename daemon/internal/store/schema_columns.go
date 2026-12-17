@@ -3,6 +3,7 @@ package store
 // ensureColumns adds columns that CREATE TABLE leaves unchanged on an existing index.
 func (s *Store) ensureColumns() error {
 	for _, c := range []struct{ table, name, ddl string }{
+		{"schedule", "import_hash", `ALTER TABLE schedule ADD COLUMN import_hash TEXT NOT NULL DEFAULT ''`},
 		{"quizzes", "canvas_id", `ALTER TABLE quizzes ADD COLUMN canvas_id TEXT NOT NULL DEFAULT ''`},
 		{"courses", "prefs_updated_at", `ALTER TABLE courses ADD COLUMN prefs_updated_at INTEGER NOT NULL DEFAULT 0`},
 		{"courses", "description", `ALTER TABLE courses ADD COLUMN description TEXT NOT NULL DEFAULT ''`},

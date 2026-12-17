@@ -1,7 +1,19 @@
 part of 'study_canvas.dart';
 
 extension _StudyMaterialReader on StudyCanvasState {
-  Widget _cardBody(StudyDocument d, StudyCard c) => switch (c.type) {
+  Widget _cardBody(StudyDocument d, StudyCard c) {
+    if (c.transcript == null) return _cardContent(d, c);
+    if (c.blocks.isEmpty) return _transcriptBody(c);
+    return Column(
+      children: [
+        Expanded(child: _cardContent(d, c)),
+        const Divider(height: 1),
+        Expanded(child: _transcriptBody(c)),
+      ],
+    );
+  }
+
+  Widget _cardContent(StudyDocument d, StudyCard c) => switch (c.type) {
     _ when _textCard == c && _focusedMaterial != c => _textEditor(c),
     'lecture' || 'video' || 'pdfdoc' => _cardMaterial(c),
     _ when _readerHostsAside(c) => const SizedBox.shrink(),
@@ -19,7 +31,8 @@ extension _StudyMaterialReader on StudyCanvasState {
         }
       }, icon: const Icon(Icons.open_in_new), label: Text(c.text, maxLines: 1, overflow: TextOverflow.ellipsis))),
     'pdf' when _pdfPageCard(c) => _cardMaterial(c),
-    'image' || 'pdf' => Image(
+    'pdf' => _flatPaper(c),
+    'image' => Image(
       image: ResizeImage(
         NetworkImage(widget.api.fileUrl(c.path)),
         width: 1500,
@@ -264,7 +277,10 @@ extension _StudyMaterialReader on StudyCanvasState {
         ],
         title: Text(_cardHeader(card), maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
-      body: card.type == 'pdfdoc' || card.type == 'pdf' ? _paperReader(d, card, body) : body,
+      body: card.type == 'pdfdoc' || card.type == 'pdf' ? _paperReader(d, card, body)
+          : player != null && player.segments.isNotEmpty
+              ? Column(children: [Expanded(child: body), _liveCaption(card, player)])
+              : body,
     );
   }
 
@@ -607,30 +623,42 @@ extension _StudyMaterialReader on StudyCanvasState {
           if (_activeLocalVideo == card.id) _publishPosition(card.sourceLectureId, ms);
         },
       ),
-      'pdfdoc' when _inlinePDF => _CanvasPdf(
-        key: _pdfBodies.putIfAbsent(
-          card.id,
-          () => GlobalKey<_CanvasPdfState>(),
-        ),
-        owner: this,
-        card: card,
-      ),
+      'pdfdoc' when _inlinePDF => _inlinePaper(card),
       'pdfdoc' => _PDFBody(owner: this, card: card),
-      'pdf' when _pdfPageCard(card) => _CanvasPdf(
-        key: _pdfBodies.putIfAbsent(
-          card.id,
-          () => GlobalKey<_CanvasPdfState>(),
-        ),
-        owner: this,
-        card: card,
-        root: document!.cards.firstWhere((p) => p.id == card.pdfColumn),
-      ),
-      'pdf' => Image.network(
-        widget.api.fileUrl(card.path),
-        fit: BoxFit.contain,
-      ),
+      'pdf' when _pdfPageCard(card) => _inlinePaper(card, root: document!.cardById(card.pdfColumn)),
+      'pdf' => _flatPaper(card),
       _ => _textReadingBody(card),
     },
+  );
+
+  Widget _flatPaper(StudyCard card) => Stack(
+    fit: StackFit.expand,
+    children: [
+      Image(
+        image: ResizeImage(
+          NetworkImage(widget.api.fileUrl(card.path)),
+          width: 1500,
+          height: 1500,
+          policy: ResizeImagePolicy.fit,
+        ),
+        fit: BoxFit.contain,
+        errorBuilder: (_, error, stack) => Center(child: Text(l10n.studyImageFailed)),
+      ),
+      if (card.pageAspect > 0 && _tool == StudyTool.select)
+        Center(
+          child: AspectRatio(
+            aspectRatio: card.pageAspect,
+            child: _pdfTextLayer(card, math.max(1, card.page)),
+          ),
+        ),
+    ],
+  );
+
+  Widget _inlinePaper(StudyCard card, {StudyCard? root}) => _CanvasPdf(
+    key: _pdfBodies.putIfAbsent(card.id, GlobalKey<_CanvasPdfState>.new),
+    owner: this,
+    card: card,
+    root: root,
   );
 
   Widget _textReadingBody(StudyCard card, {bool sidebar = false}) {
