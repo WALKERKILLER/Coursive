@@ -16,6 +16,7 @@ import (
 )
 
 type change struct {
+	Origin        string            `json:"origin,omitempty"`
 	UpdatedAt     int64             `json:"updated_at,omitempty"`
 	SchemaVersion int               `json:"schemaVersion,omitempty"`
 	Version       int               `json:"version,omitempty"`
@@ -142,7 +143,7 @@ func history(root *os.Root) ([]revision, bool, error) {
 			return nil, false, e
 		}
 		var c change
-		if digest(b) != id || json.Unmarshal(b, &c) != nil || (c.SchemaVersion < 1 && c.Version != 1) || len(c.Parts) > 50000 || len(c.Parents) > 4096 {
+		if digest(b) != id || json.Unmarshal(b, &c) != nil || (c.Origin != "" && !validHash(c.Origin)) || (c.SchemaVersion < 1 && c.Version != 1) || len(c.Parts) > 50000 || len(c.Parents) > 4096 {
 			delayed = true
 			continue
 		}
@@ -280,7 +281,7 @@ func ReadAt(root *os.Root, target string) (View, error) {
 			winner := index[ids[0]]
 			for _, id := range ids[1:] {
 				other := index[id]
-				if other.UpdatedAt > winner.UpdatedAt || other.UpdatedAt == winner.UpdatedAt && other.id > winner.id {
+				if other.winsOver(winner) {
 					winner = other
 				}
 			}

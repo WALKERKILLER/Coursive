@@ -1,0 +1,227 @@
+package upgrade
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
+	"github.com/walkerkiller/coursive/daemon/internal/testfixture/v4"
+	"github.com/walkerkiller/coursive/daemon/internal/upgrade/internal/legacy"
+)
+
+func stageFixture(t *testing.T) (string, string, Ledger) {
+	t.Helper()
+	source := v4.Build(t)
+	l, err := Stage(t.Context(), source, source, "shared-library", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(source + ".migrating") })
+	if _, err := Verify(t.Context(), source, source+".migrating"); err != nil {
+		t.Fatal(err)
+	}
+	return source, source + ".migrating", l
+}
+
+func TestUpgradeDeterministic(t *testing.T) {
+	_, first, a := stageFixture(t)
+	_, second, b := stageFixture(t)
+	if a.MappingDigest != b.MappingDigest || !reflect.DeepEqual(a.Outputs, b.Outputs) {
+		t.Fatal("roots disagree")
+	}
+	x, err := os.ReadFile(filepath.Join(first, ledgerName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	y, err := os.ReadFile(filepath.Join(second, ledgerName))
+	if err != nil || !bytes.Equal(x, y) {
+		t.Fatal("non-deterministic ledger", err)
+	}
+	if a.Counts.Canvases != 2 || a.Counts.Conversations != 1 || a.Counts.Cards != 5 || a.Counts.Strokes != 1 {
+		t.Fatal(a.Counts)
+	}
+	if err := filepath.WalkDir(first, func(name string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if strings.Contains(d.Name(), ":") || d.Name() == "notebook.json" || d.Name() == "study-canvas.json" {
+			return errors.New(name)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUpgradeAnchorClosure(t *testing.T) {
+	source, dst, l := stageFixture(t)
+	if l.Counts.Anchors < 6 || l.Counts.Links < 8 {
+		t.Fatal(l.Counts)
+	}
+	for _, item := range l.Inputs {
+		if item.Role != "chat" {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(dst, item.To))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"unfinished", "缓存失效复习", "写回策略", "coursive://material/", "[^e2]", "stroke_ids", "?ink=1"} {
+			if !bytes.Contains(raw, []byte(want)) {
+				t.Fatalf("missing %q", want)
+			}
+		}
+		if bytes.Contains(raw, []byte("outline_proposal")) {
+			t.Fatal("runtime outline survived")
+		}
+	}
+	note := filepath.Join(source, "courses/c/l/notes/Review-n.md")
+	if err := os.WriteFile(note, []byte("changed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Verify(t.Context(), source, dst); err == nil {
+		t.Fatal("accepted stale candidate")
+	}
+}
+
+func TestUpgradeMediaDedup(t *testing.T) {
+	src, dst, l := stageFixture(t)
+	count := 0
+	for _, f := range l.Outputs {
+		if strings.HasSuffix(f.Name, ".mp4") {
+			count++
+		}
+	}
+	if count != 1 || l.Counts.Deduplicated < 2 {
+		t.Fatalf("media copies=%d %+v", count, l.Counts)
+	}
+	root, err := os.OpenRoot(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	g, err := spaces.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range g.Materials {
+		if strings.HasSuffix(m.Path, ".mp4") {
+			if err := root.WriteFile(g.Spaces[m.SpaceID].Dir()+"/"+m.Path, []byte("damaged"), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if _, err := Verify(t.Context(), src, dst); err == nil {
+		t.Fatal("media tampering accepted")
+	}
+}
+
+func TestUpgradeCrashMatrix(t *testing.T) {
+	for _, stage := range []string{"inventory", "canvases", "files", "verify"} {
+		t.Run(stage, func(t *testing.T) {
+			root := v4.Build(t)
+			source, err := os.OpenRoot(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer source.Close()
+			before, err := legacy.Scan(t.Context(), source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			_, err = Stage(ctx, root, root, "shared-library", func(s string, i, total int) {
+				if s == stage {
+					cancel()
+				}
+			})
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("unexpected interrupt: %v", err)
+			}
+			after, err := legacy.Scan(t.Context(), source)
+			if err != nil || !reflect.DeepEqual(before, after) {
+				t.Fatal("source modified", err)
+			}
+			if _, err = os.Stat(root + ".migrating"); !os.IsNotExist(err) {
+				t.Fatal("stale shadow", err)
+			}
+		})
+	}
+}
+func TestUnresolvedReferenceAborts(t *testing.T) {
+	for _, by := range []string{"link", "stroke"} {
+		t.Run(by, func(t *testing.T) {
+			src := v4.Build(t)
+			name := filepath.Join(src, "courses/c/l/study-conversations/chat.json")
+			data, err := os.ReadFile(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if by == "link" {
+				data = bytes.ReplaceAll(data, []byte("lecture/L?"), []byte("lecture/absent?"))
+			} else {
+				data = bytes.ReplaceAll(data, []byte(`"stroke"`), []byte(`"removed"`))
+			}
+			if err := os.WriteFile(name, data, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Stage(t.Context(), src, src, "shared-library", nil); err == nil || !strings.Contains(err.Error(), "unresolved") {
+				t.Fatalf("expected broken reference: %v", err)
+			}
+		})
+	}
+}
+
+func TestSessionOwnershipAndLocalConversationIDs(t *testing.T) {
+	src := v4.Build(t)
+	nb := "notebooks/0123456789abcdef0123456789abcdef"
+	for rel, body := range map[string]string{
+		nb + "/study-conversations/chat.json": `{"id":"chat","draft":"second","turns":[]}`,
+		"agent/sessions/old_assistant.jsonl":  "{\"type\":\"session\",\"id\":\"assistant\"}\n{\"text\":\"[Watch](coursive://lecture/L?t=2)\"}\n",
+	} {
+		name := filepath.Join(src, rel)
+		if err := os.MkdirAll(filepath.Dir(name), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dst := filepath.Join(t.TempDir(), "library")
+	l, err := Stage(t.Context(), src, dst, "shared-library", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.Counts.Conversations != 3 {
+		t.Fatalf("missing conversation: %+v", l.Counts)
+	}
+	if _, err = Verify(t.Context(), src, dst+".migrating"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestExistingBackupAndShadowAreUntouched(t *testing.T) {
+	src := v4.Build(t)
+	shadow := src + ".migrating"
+	if err := os.Mkdir(shadow, 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(shadow) })
+	if err := os.WriteFile(filepath.Join(shadow, "owned"), []byte("private"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Stage(t.Context(), src, src, "shared-library", nil); !errors.Is(err, fs.ErrExist) {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(shadow, "owned")); err != nil || string(got) != "private" {
+		t.Fatal("existing shadow was modified")
+	}
+}
