@@ -626,7 +626,7 @@ func TestRestoreRejectsEscapingPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pv.Files != 1 || pv.Skipped != 3 {
+	if pv.Files != 1 || pv.Skipped != 4 {
 		t.Fatalf("preview = %+v", pv)
 	}
 	if _, err := d.Restore(ctx, pv.ID, "overwrite"); err != nil {
@@ -635,8 +635,10 @@ func TestRestoreRejectsEscapingPaths(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(filepath.Dir(d.Roots.Library), "evil.txt")); err == nil {
 		t.Fatal("zip slip")
 	}
-	if _, err := os.Stat(filepath.Join(d.Roots.Data, "seal.key")); err == nil {
-		t.Fatal("restored a key")
+	for _, rel := range []string{"seal.key", "agent/keys.json", "agent/sessions/1.jsonl"} {
+		if _, err := os.Stat(filepath.Join(d.Roots.Data, rel)); !os.IsNotExist(err) {
+			t.Fatalf("unexpected private or obsolete entry %s: %v", rel, err)
+		}
 	}
 	if d.read("library/"+testContent+"ok.md") != "x" {
 		t.Fatal("valid entry not restored")
