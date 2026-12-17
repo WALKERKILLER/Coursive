@@ -1,7 +1,6 @@
 package datasync
 
 import (
-	"bufio"
 	"bytes"
 	dp "github.com/walkerkiller/coursive/daemon/internal/displayprofile"
 
@@ -137,29 +136,6 @@ func ReadFolderIndex(p string, v any) (err error) {
 	return decoder.Decode(v)
 }
 
-func folderSessionID(p string) (id string, err error) {
-	defer func() {
-		if err != nil {
-			err = fmt.Errorf("读取助手会话 %s：%w", p, err)
-		}
-	}()
-	f, err := os.Open(p)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	scan := bufio.NewScanner(f)
-	scan.Buffer(make([]byte, 4096), 1<<20)
-	var h struct {
-		Type string `json:"type"`
-		ID   string `json:"id"`
-	}
-	if !scan.Scan() || json.Unmarshal(scan.Bytes(), &h) != nil || h.Type != "session" || h.ID == "" {
-		return "", errors.New("助手会话头无效，无法确认归属")
-	}
-	return h.ID, nil
-}
-
 // ReadFolderSessionMetadata rejects missing/null entries instead of treating
 // a damaged ownership index as instructions to release sessions.
 func ReadFolderSessionMetadata(p string) (map[string]map[string]any, error) {
@@ -185,7 +161,6 @@ func (e *indexConflict) Error() string { return fmt.Sprintf("%s：%s, %s", e.mes
 // Validate the projected library before installing its first file. The source
 // is either the verified staging object or the existing device file.
 func validateIndexes(library string, files map[string]folderEntry, source func(string) string) error {
-	sessions := map[string]string{}
 	for p, e := range files {
 		if e.Deleted != 0 {
 			continue
@@ -207,15 +182,6 @@ func validateIndexes(library string, files map[string]folderEntry, source func(s
 			if _, err := ReadFolderSessionMetadata(abs); err != nil {
 				return fmt.Errorf("%s: %w", p, err)
 			}
-		case strings.HasPrefix(p, "data/agent/sessions/") && strings.HasSuffix(p, ".jsonl"):
-			id, err := folderSessionID(abs)
-			if err != nil {
-				return fmt.Errorf("%s: %w", p, err)
-			}
-			if old, exists := sessions[id]; exists {
-				return &indexConflict{old, p, "会话标识重复"}
-			}
-			sessions[id] = p
 		case strings.Contains(p, "/quizzes/") && strings.HasSuffix(p, ".json"):
 			var doc map[string]json.RawMessage
 			if err := ReadFolderIndex(abs, &doc); err != nil {

@@ -10,10 +10,10 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"github.com/walkerkiller/coursive/daemon/internal/upgrade/internal/legacy"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 // The generation controller owns exclusive access to these transitions.
@@ -72,14 +72,14 @@ func (s slot) clear() error {
 // Activate revalidates after quiescence and after all database handles close.
 // Once the old root moves, cancellation cannot interrupt the second rename.
 func Activate(ctx context.Context, source, active string, p Progress) (Ledger, error) {
-	return activate(ctx, source, active, 0, p, nil)
+	return Inputs{}.activate(ctx, source, active, 0, p, nil)
 }
 
 // Replace preserves earlier backups, including any original pre-upgrade root.
 func Replace(ctx context.Context, source, active string, p Progress) (Ledger, uint64, error) {
 	for i := uint64(1); i > 0; i++ {
 		if _, err := os.Lstat(previous(active, i)); errors.Is(err, fs.ErrNotExist) {
-			l, err := activate(ctx, source, active, i, p, nil)
+			l, err := Inputs{}.activate(ctx, source, active, i, p, nil)
 			return l, i, err
 		} else if err != nil {
 			return Ledger{}, 0, err
@@ -92,10 +92,13 @@ func previous(name string, i uint64) string { return name + ".previous-" + strco
 // ActivateJoined reconciles a verified shadow with a read-only exchange.
 // Both the independent conversion audit and the merged inventory are retained.
 func ActivateJoined(ctx context.Context, active string, p Progress, join func(context.Context, string, Ledger) error) (Ledger, error) {
-	return activate(ctx, active, active, 0, p, join)
+	return Inputs{}.activate(ctx, active, active, 0, p, join)
 }
 
-func activate(ctx context.Context, source, active string, prior uint64, p Progress, join func(context.Context, string, Ledger) error) (Ledger, error) {
+func (in Inputs) Activate(ctx context.Context, active string, p Progress, join func(context.Context, string, Ledger) error) (Ledger, error) {
+	return in.activate(ctx, active, active, 0, p, join)
+}
+func (in Inputs) activate(ctx context.Context, source, active string, prior uint64, p Progress, join func(context.Context, string, Ledger) error) (Ledger, error) {
 	var l Ledger
 	s, err := openSlot(active)
 	if prior != 0 {
@@ -122,12 +125,12 @@ func activate(ctx context.Context, source, active string, prior uint64, p Progre
 			return l, fmt.Errorf("missing %q", name)
 		}
 	}
-	l, err = Verify(ctx, source, filepath.Join(s.parent.Name(), s.shadow))
+	l, err = in.Verify(ctx, source, filepath.Join(s.parent.Name(), s.shadow))
 	if err != nil {
 		return l, err
 	}
 	if join != nil {
-		if err = s.join(ctx, source, &l, join); err != nil {
+		if err = s.join(ctx, source, &l, join, in); err != nil {
 			return l, err
 		}
 	}
@@ -296,7 +299,7 @@ func RetainShadow(active string) error {
 	}
 }
 
-func (s slot) join(ctx context.Context, source string, l *Ledger, merge func(context.Context, string, Ledger) error) error {
+func (s slot) join(ctx context.Context, source string, l *Ledger, merge func(context.Context, string, Ledger) error, in Inputs) error {
 	shadow := filepath.Join(s.parent.Name(), s.shadow)
 	if err := merge(ctx, shadow, *l); err != nil {
 		return err
@@ -326,10 +329,12 @@ func (s slot) join(ctx context.Context, source string, l *Ledger, merge func(con
 		return err
 	}
 	defer src.Close()
-	now, err := legacy.Scan(ctx, src)
+	tree, closeSource, err := in.discover(ctx, src, l.LibraryID)
 	if err != nil {
 		return err
 	}
+	defer closeSource()
+	now := tree.Files
 	if len(now) != len(l.Inputs) {
 		return spaces.ErrGraph
 	}

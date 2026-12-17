@@ -66,6 +66,10 @@ func shadowPath(source, active string) (string, error) {
 // Stage requires an explicit lineage, supplied by the sync marker or local
 // library metadata. An existing shadow belongs to crash recovery.
 func Stage(ctx context.Context, source, active, libraryID string, p Progress) (Ledger, error) {
+	return Inputs{}.Stage(ctx, source, active, libraryID, p)
+}
+
+func (in Inputs) Stage(ctx context.Context, source, active, libraryID string, p Progress) (Ledger, error) {
 	var ledger Ledger
 	shadow, err := shadowPath(source, active)
 	if err != nil {
@@ -77,10 +81,11 @@ func Stage(ctx context.Context, source, active, libraryID string, p Progress) (L
 	}
 	defer src.Close()
 	progress(p, "inventory", 0, 0)
-	tree, err := legacy.Discover(ctx, src, libraryID)
+	tree, closeSource, err := in.discover(ctx, src, libraryID)
 	if err != nil {
 		return ledger, err
 	}
+	defer closeSource()
 	plan, err := tree.Plan()
 	if err != nil {
 		return ledger, err
@@ -232,7 +237,7 @@ func writeTarget(ctx context.Context, t *legacy.Tree, dst *os.Root, item legacy.
 	if item.Size > 128<<20 {
 		return fmt.Errorf("oversize text record")
 	}
-	data, err := t.Root.ReadFile(item.Name)
+	data, err := t.Source(item.Name).ReadFile(item.Name)
 	if err != nil {
 		return err
 	}
@@ -240,16 +245,7 @@ func writeTarget(ctx context.Context, t *legacy.Tree, dst *os.Root, item legacy.
 	case ".json":
 		data, err = t.Rewrite(item.Board, data)
 	case ".jsonl":
-		lines := bytes.Split(data, []byte{'\n'})
-		for i, line := range lines {
-			if len(bytes.TrimSpace(line)) == 0 {
-				continue
-			}
-			if lines[i], err = t.Rewrite(item.Board, line); err != nil {
-				return err
-			}
-		}
-		data = bytes.Join(lines, []byte{'\n'})
+		data, err = rewriteLog(t, item.Board, data)
 	default:
 		var text string
 		text, err = t.Links.Rewrite(string(data))
@@ -279,4 +275,18 @@ func writeTarget(ctx context.Context, t *legacy.Tree, dst *os.Root, item legacy.
 	}
 	defer dir.Close()
 	return vault.Publish(dir, path.Base(item.To), data)
+}
+
+func rewriteLog(t *legacy.Tree, board *legacy.Board, data []byte) ([]byte, error) {
+	var err error
+	lines := bytes.Split(data, []byte{'\n'})
+	for i, line := range lines {
+		if len(bytes.TrimSpace(line)) == 0 {
+			continue
+		}
+		if lines[i], err = t.Rewrite(board, line); err != nil {
+			return nil, err
+		}
+	}
+	return bytes.Join(lines, []byte{'\n'}), nil
 }

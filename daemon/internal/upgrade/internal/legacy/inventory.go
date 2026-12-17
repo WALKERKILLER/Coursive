@@ -33,6 +33,8 @@ type Board struct {
 	Lecture        string
 }
 type Tree struct {
+	device   *os.Root
+	external map[string]bool
 	Root     *os.Root
 	Format   spaces.Format
 	Files    []File

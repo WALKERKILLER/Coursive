@@ -166,14 +166,14 @@ func TestScopeKeepsSecretsAndScratchOut(t *testing.T) {
 	for _, p := range []string{
 		"library/../x", "library/.cache/1.mp4", "library/library.db", "library/a/video.mp4.part",
 		"library/" + testContent + "courses/course/lecture/video.mp4.part.json", "library/" + testContent + "courses/course/lecture/courseware/original.pdf.part.json",
-		"data/seal.key", "data/session.json", "data/agent/keys.json", "data/agent/auth.json", "data/agent/models.json",
+		"data/agent/sessions/1.jsonl", "data/seal.key", "data/session.json", "data/agent/keys.json", "data/agent/auth.json", "data/agent/models.json",
 		"data/agent/plugins/x/storage.json", "/etc/passwd", "library//a", "library/a/../../b",
 	} {
 		if _, ok := r.Abs(p); ok {
 			t.Errorf("%s accepted", p)
 		}
 	}
-	for _, p := range []string{"library/" + testContent + "courses/海洋/笔记.md", "data/agent/sessions/1.jsonl", "data/agent/bot/memory/a.md", "data/agent/tasks.json"} {
+	for _, p := range []string{"library/" + testContent + "courses/海洋/笔记.md", "library/" + testTranscript("1"), "data/agent/bot/memory/a.md", "data/agent/tasks.json"} {
 		if _, ok := r.Abs(p); !ok {
 			t.Errorf("%s rejected", p)
 		}
@@ -191,9 +191,9 @@ func TestWebDAVRefreshesLocallyMergedLogEvenWhenUploadIsCanceled(t *testing.T) {
 			a, b := newDevice(t), newDevice(t)
 			connect(t, a, url, false)
 			connect(t, b, url, false)
-			const file = "data/agent/sessions/focus.jsonl"
+			file := "library/" + testTranscript("first")
 			const before = "{\"id\":\"first\",\"type\":\"session\"}\n"
-			a.write(t, file, before, time.Hour)
+			putTranscript(t, a.Roots.Library, "first", before)
 			a.sync(t)
 			b.sync(t)
 			a.write(t, file, before+"{\"id\":\"peer\"}\n", 5*time.Minute)
@@ -214,7 +214,7 @@ func TestWebDAVRefreshesLocallyMergedLogEvenWhenUploadIsCanceled(t *testing.T) {
 			refreshes := 0
 			b.Changed = func(ctx context.Context, scope RefreshScope) RefreshScope {
 				refreshes++
-				if ctx.Err() != nil || scope.Library || !scope.Assistant || b.read(file) != want {
+				if ctx.Err() != nil || !scope.Library || !scope.Assistant || b.read(file) != want {
 					t.Errorf("refresh saw the wrong change: scope=%+v err=%v body=%q", scope, ctx.Err(), b.read(file))
 				}
 				if _, ok := ctx.Deadline(); !ok {
@@ -398,13 +398,13 @@ func TestWebDAVSyncBetweenDevices(t *testing.T) {
 	a.write(t, "library/"+testContent+"notes/一.md", "first", time.Hour)
 	a.write(t, "library/"+testContent+"notes/二.md", "second", time.Hour)
 	a.write(t, "library/"+testContent+"courses/c/l/video.mp4", "big", time.Hour)
-	a.write(t, "data/agent/sessions/s1.jsonl", "{\"type\":\"session\",\"id\":\"s1\"}\n", time.Hour)
+	putTranscript(t, a.Roots.Library, "s1", "{\"type\":\"session\",\"id\":\"s1\"}\n")
 	os.MkdirAll(filepath.Join(a.Roots.Library, ".cache"), 0o755)
 	os.WriteFile(filepath.Join(a.Roots.Library, ".cache", "x.mp3"), []byte("scratch"), 0o644)
-	if res := a.sync(t); res.Uploaded != 4 {
+	if res := a.sync(t); res.Uploaded != 5 {
 		t.Fatalf("first upload = %+v", res)
 	}
-	if res := b.sync(t); res.Downloaded != 3 || b.changedLib != 1 || b.changedData != 1 {
+	if res := b.sync(t); res.Downloaded != 4 || b.changedLib != 1 || b.changedData != 1 {
 		t.Fatalf("first download = %+v lib=%d data=%d", res, b.changedLib, b.changedData)
 	}
 	if b.read("library/"+testContent+"notes/一.md") != "first" || b.read("library/"+testContent+"courses/c/l/video.mp4") != "<missing>" {
@@ -617,7 +617,7 @@ func TestRestoreRejectsEscapingPaths(t *testing.T) {
 	zw := zip.NewWriter(&buf)
 	w, _ := zw.Create(manifestName)
 	w.Write([]byte(`{"format":"coursive-backup","version":1}`))
-	for _, name := range []string{"library/../../evil.txt", "data/seal.key", "data/agent/keys.json", "library/" + testContent + "ok.md"} {
+	for _, name := range []string{"library/../../evil.txt", "data/agent/sessions/1.jsonl", "data/seal.key", "data/agent/keys.json", "library/" + testContent + "ok.md"} {
 		w, _ := zw.Create(name)
 		w.Write([]byte("x"))
 	}

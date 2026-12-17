@@ -181,11 +181,10 @@ func validSessionID(id string) bool {
 
 func (s *Server) editAgentSession(_ http.ResponseWriter, r *http.Request) (any, error) {
 	id := r.PathValue("session")
-	if !validSessionID(id) {
+	if id == "" || len(id) > 1024 || strings.ContainsAny(id, "\x00\r\n") {
 		return nil, badRequest("会话标识无效")
 	}
 	var kind *datasync.SessionKind
-	logName := ""
 	if r.Method == http.MethodPut {
 		kind = &datasync.SessionKind{}
 		if err := decode(r, kind); err != nil {
@@ -196,11 +195,11 @@ func (s *Server) editAgentSession(_ http.ResponseWriter, r *http.Request) (any, 
 		default:
 			return nil, badRequest("未知会话类型")
 		}
-	} else {
-		logName = r.URL.Query().Get("log")
+	} else if r.URL.Query().Has("log") {
+		return nil, apiError{409, "请使用会话标识和版本删除会话"}
 	}
-	if err := s.Data.EditSessionKind(r.Context(), id, kind, logName); err != nil {
-		if errors.Is(err, datasync.ErrSessionLogMismatch) || errors.Is(err, datasync.ErrSessionOwner) {
+	if err := s.Data.EditSessionKind(r.Context(), id, kind); err != nil {
+		if errors.Is(err, datasync.ErrSessionOwner) {
 			return nil, apiError{http.StatusConflict, err.Error()}
 		}
 		return nil, dataErr(err)

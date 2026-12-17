@@ -3,7 +3,7 @@ import {migrateSocratic,skillPrompt} from "./builtin-skills.mjs";
 // daemon starts this process, reads "AGENT_READY <port>" and proxies /agent/*.
 import { createServer } from "node:http";
 import { mkdir } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import {
 	createAgentSession,
 	createExtensionRuntime,
@@ -40,9 +40,7 @@ import { Sessions } from "./sessions.mjs";
 
 const TOKEN = process.env.COURSIVE_TOKEN ?? "";
 const CWD = process.env.LIBRARY_ROOT ?? process.cwd();
-const SESSIONS = join(DATA_DIR, "sessions");
-await mkdir(SESSIONS, { recursive: true });
-const sessions = new Sessions(SESSIONS, CWD);
+const sessions = new Sessions(CWD);
 
 const pipeline = new ModelPipeline();
 await pipeline.init();
@@ -51,7 +49,7 @@ pipeline.usage = usage;
 const transcriptReviewer = new TranscriptReviewer(pipeline);
 
 try {
-	await usage.backfill(SESSIONS);
+	await usage.backfill(sessions);
 	await usage.prune();
 } catch (e) {
 	console.error(`usage backfill: ${e.message}`);
@@ -318,14 +316,9 @@ async function openConversation(id, init = { kind: "chat" }) {
 		c.used = Date.now();
 		return c;
 	}
-	let sessionManager;
-	if (id) {
-		const path = await sessions.find(id);
-		if (!path) throw httpError(404, "会话不存在");
-		sessionManager = sessions.open(path);
-	} else {
-		sessionManager = sessions.create();
-	}
+	const row = id ? await sessions.find(id) : null;
+	if (id && !row) throw httpError(404, "会话不存在");
+	const sessionManager = row ? sessions.open(row) : sessions.create(init.course_id);
 	const model = await pipeline.currentModel();
 	if (!model) throw httpError(409, "所选模型不可用。请在设置中检查对应服务的登录或重新选择模型。");
 	const conv = {
@@ -339,7 +332,8 @@ async function openConversation(id, init = { kind: "chat" }) {
 		// Ledger attribution; scheduled runs set purpose "task" and taskId.
 		purpose: "chat",
 		taskId: null,
-		...(id ? bot.kindOf(id) : init),
+		...(id ? sessionKind(id, row) : init),
+		spaceId: row?.spaceId, canvasId: row?.canvasId,
 		// find_tools: declare more tools from the next model call on.
 		load(names) {
 			const active = conv.session.getActiveToolNames();
@@ -389,6 +383,8 @@ function recordUsage(conv) {
 	let started = 0;
 	let ttft = null;
 	conv.session.subscribe((ev) => {
+		// A final awaited save also reports any failed checkpoint to the caller.
+		if (ev.type === "message_end") sessions.save(conv.session.sessionManager).catch(() => {});
 		if (ev.type === "message_start" && ev.message?.role === "assistant") {
 			started = Date.now();
 			ttft = null;
@@ -450,7 +446,7 @@ function messageView(m) {
 	if (m.role === "assistant") {
 		return {
 			role: "assistant",
-			blocks: m.content.map((c) =>
+			blocks: (Array.isArray(m.content) ? m.content : [{ type: "text", text: m.content ?? "" }]).map((c) =>
 				c.type === "text"
 					? { type: "text", text: c.text }
 					: c.type === "thinking"
@@ -580,6 +576,11 @@ route("POST", "/timeline", async (req, _m, res) => {
 	return { chapters: await generateTimeline(pipeline, lecture_id, ac.signal, detail === "detailed" ? "detailed" : "concise", base) };
 });
 
+function sessionKind(id, row) {
+	const owner = bot.kindOf(id);
+	return owner.kind === "chat" && row?.courseId ? { kind: "course", course_id: row.courseId } : owner;
+}
+
 function sessionTitle(s) {
 	return s.name || s.firstMessage.replace(/^<context>[\s\S]*?<\/context>\s*/, "").slice(0, 60) || "新对话";
 }
@@ -611,9 +612,9 @@ route("GET", "/sessions", async () => {
 		.sort((a, b) => b.modified - a.modified)
 		.slice(0, 200)
 		.map((s) => {
-			const k = bot.kindOf(s.id);
+			const k = sessionKind(s.id, s);
 			return {
-				id: s.id,
+				id: s.id, spaceId: s.spaceId, canvasId: s.canvasId,
 				title: sessionTitle(s),
 				modified: s.modified,
 				messages: s.messageCount,
@@ -644,6 +645,7 @@ route("POST", "/sessions/([^/]+)/detach",async(req,[id])=>{
  const conv=await openConversation(id);
  if(conv.busy)throw httpError(409,"正在回复");
  detachFile(conv.session.sessionManager,input);
+ await sessions.save(conv.session.sessionManager);
  return branchState(conv.session);
 });
 route("POST", "/sessions/([^/]+)/branch", async (req,[id])=>{
@@ -653,14 +655,28 @@ route("POST", "/sessions/([^/]+)/branch", async (req,[id])=>{
  conv.busy=true;
  try{
   await selectBranch(conv.session,leaf,expected);
+  await sessions.save(conv.session.sessionManager);
   return branchState(conv.session);
  }finally{conv.busy=false;}
 });
+// Reading a saved conversation requires no model selection or external call.
 route("GET", "/sessions/([^/]+)", async (_req, [id]) => {
-	const conv = await openConversation(id);
+	let conv = live.get(id);
+	if (!conv) {
+		const row = await sessions.find(id);
+		if (!row) throw httpError(404, "会话不存在");
+		const manager = sessions.open(row);
+		const owner = sessionKind(id, row);
+		conv = {
+			...owner, spaceId: row.spaceId, canvasId: row.canvasId,
+			course: owner.course_id ? (await courseNames()).get(owner.course_id) : undefined,
+			busy: false,
+			session: { sessionManager: manager, sessionId: id, messages: manager.buildSessionContext().messages },
+		};
+	}
 	const s = conv.session;
 	return {
-		id: s.sessionId,
+		id: s.sessionId, spaceId: conv.spaceId, canvasId: conv.canvasId,
 		kind: conv.kind,
 		course_id: conv.course_id ?? null,
 		course: conv.course ?? null,
@@ -677,6 +693,7 @@ route("POST", "/sessions/([^/]+)/compact", async (_req, [id]) => {
 	conv.busy = true;
 	try {
 		await conv.session.compact();
+		await sessions.save(conv.session.sessionManager);
 	} finally {
 		conv.busy = false;
 	}
@@ -684,13 +701,18 @@ route("POST", "/sessions/([^/]+)/compact", async (_req, [id]) => {
 });
 route("DELETE", "/sessions/([^/]+)", async (_req, [id]) => {
 	const c = live.get(id);
-	if (c) {
-		await c.session.abort().catch(() => {});
-		c.session.dispose();
-		live.delete(id);
+	if (c?.busy) throw httpError(409, "请先停止正在进行的回复");
+	if (c) c.busy = true;
+	try {
+		await sessions.remove(id, c?.session.sessionManager);
+		if (c) {
+			c.session.dispose();
+			live.delete(id);
+		}
+	} finally {
+		if (c) c.busy = false;
 	}
-	const path = await sessions.find(id);
-	await bot.forget(id, path ? basename(path) : undefined);
+	await bot.forget(id);
 	return { ok: true };
 });
 route("POST", "/sessions/([^/]+)/abort", async (_req, [id]) => {
@@ -779,10 +801,16 @@ route("POST", "/chat", async (req, _m, res) => {
 	};
 	res.on("close", onClose);
 	try {
-		await s.prompt(contextBlock(context) + message.trim());
+		try {
+			await s.prompt(contextBlock(context) + message.trim());
+		} catch (error) {
+			await sessions.save(s.sessionManager);
+			throw error;
+		}
 		if (pipeline.prefs.autoTitle && !s.sessionManager?.getSessionName?.() && s.messages.length <= 4) {
 			s.setSessionName(message.trim().replace(/\s+/g, " ").slice(0, 40));
 		}
+		await sessions.save(s.sessionManager);
 		emit("done", { stats: sessionStats(s),...branchState(s) });
 		if (conv.kind === "bot" || bot.state.memory.learn_from_courses) consolidator.touch().catch(() => {});
 	} catch (e) {
@@ -875,6 +903,8 @@ async function runTask(task, signal) {
 		clearTimeout(timer);
 		signal.removeEventListener("abort", stop);
 		unsub();
+		try { await sessions.save(s.sessionManager); }
+		catch (error) { failure = String(error?.message ?? error); }
 		conv.busy = false;
 	}
 	const last = [...s.messages].reverse().find((m) => m.role === "assistant");
@@ -928,7 +958,9 @@ async function consolidationCandidates() {
 		const k = bot.kindOf(info.id);
 		if (k.kind === "task" || (k.kind !== "bot" && !learn)) continue;
 		if (live.get(info.id)?.busy) continue;
-		const sm = sessions.open(info.path);
+		const row = await sessions.find(info.id);
+		if (!row) continue;
+		const sm = sessions.open(row);
 		const messages = sm.getBranch().filter((e) => e.type === "message").map((e) => e.message);
 		const from = bot.mark(info.id);
 		const turns = turnsOf(messages).slice(from);
@@ -1061,7 +1093,9 @@ const server = createServer(async (req, res) => {
 		const m = r.method === req.method && url.pathname.match(r.re);
 		if (!m) continue;
 		try {
-			const out = await r.fn(req, m.slice(1), res);
+			const params = m.slice(1);
+			if (params.length && url.pathname.startsWith("/sessions/")) params[0] = decodeURIComponent(params[0]);
+			const out = await r.fn(req, params, res);
 			if (out !== undefined && !res.headersSent) send(res, 200, out);
 		} catch (e) {
 			replyError(req, res, e);

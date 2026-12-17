@@ -65,6 +65,8 @@ class ChatMessage {
 class ChatSession {
   ChatSession(this.j);
   final Map<String, dynamic> j;
+  String? get spaceId => j['spaceId'] as String?;
+  String? get canvasId => j['canvasId'] as String?;
   String get id => '${j['id']}';
   String get title => '${j['title'] ?? l10n.chatNew}';
   String get kind => '${j['kind'] ?? 'chat'}';
@@ -105,11 +107,14 @@ class AssistantController extends ChangeNotifier {
     loadingSession = true;
     notifyListeners();
     try {
-      final next = await app.api.post('/agent/sessions/$id/detach', {
-        'turnId': turn['id'],
-        'expected': core.store.activeLeafId,
-        'hash': file['sha256'] ?? file['materialId'],
-      });
+      final next = await app.api.post(
+        '/agent/sessions/${Uri.encodeComponent(id)}/detach',
+        {
+          'turnId': turn['id'],
+          'expected': core.store.activeLeafId,
+          'hash': file['sha256'] ?? file['materialId'],
+        },
+      );
       if (id == sessionId && !_disposed) {
         core.store.restore(next as Map);
         user.files = List<Map>.from(branchOf(user)?['files'] ?? []);
@@ -129,7 +134,7 @@ class AssistantController extends ChangeNotifier {
     loadingSession = true;
     notifyListeners();
     try {
-      await app.api.post('/agent/sessions/$id/branch', {
+      await app.api.post('/agent/sessions/${Uri.encodeComponent(id)}/branch', {
         'leaf': leaf,
         'expected': core.store.activeLeafId,
       });
@@ -724,8 +729,9 @@ class AssistantController extends ChangeNotifier {
     messages = [];
     notifyListeners();
     try {
-      final r = (await app.api.get('/agent/sessions/$id') as Map)
-          .cast<String, dynamic>();
+      final r = (await app.api.get(
+        '/agent/sessions/${Uri.encodeComponent(id)}',
+      ) as Map).cast<String, dynamic>();
       if (selection != _selection || _disposed) return;
       core.store.restore(r);
       messages = _fromHistory(jsonList(r['messages']));
@@ -743,7 +749,7 @@ class AssistantController extends ChangeNotifier {
   }
 
   Future<void> deleteSession(String id) async {
-    await app.api.delete('/agent/sessions/$id');
+    await app.api.delete('/agent/sessions/${Uri.encodeComponent(id)}');
     sessions.removeWhere((s) => s.id == id);
     if (sessionId == id) newPlainChat();
     notifyListeners();
@@ -1013,7 +1019,7 @@ class AssistantController extends ChangeNotifier {
     final id = sessionId;
     if (id != null) {
       try {
-        await app.api.post('/agent/sessions/$id/abort');
+        await app.api.post('/agent/sessions/${Uri.encodeComponent(id)}/abort');
       } catch (_) {}
     }
     await _stream?.cancel();
@@ -1027,7 +1033,9 @@ class AssistantController extends ChangeNotifier {
     compacting = true;
     notifyListeners();
     try {
-      final r = await app.api.post('/agent/sessions/$id/compact') as Map;
+      final r = await app.api.post(
+        '/agent/sessions/${Uri.encodeComponent(id)}/compact',
+      ) as Map;
       stats = (r['stats'] as Map?)?.cast<String, dynamic>();
     } finally {
       compacting = false;

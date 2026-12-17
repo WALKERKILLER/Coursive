@@ -3,6 +3,8 @@ import { join } from "node:path";
 
 const runtime = /^(?!daemon\/internal\/upgrade\/)(daemon\/internal|app\/lib|agent\/src)\//;
 const rules = [
+  [runtime, /["'](?:data\/)?agent\/sessions(?:["']|\/)|["']agent["'],\s*["']sessions["']\s*[,)]/, "retired device transcript directory"],
+  [/^agent\/src\//, /\bSessionManager\.(?:open|create|listAll|findById)\s*\(/, "assistant transcripts must use native conversations"],
   [runtime, /\b(?:prepare_course_review|review-handout|outline_proposal|propose_outline|assembleOutline|validStudyOutline|handout_picker)\b/, "retired outline or handout pipeline"],
   [runtime, /\b(?:manifestV1|engineSatisfied)\b|PLUGIN_API_VERSION\s*=\s*["']1\./, "obsolete plugin contract"],
   [runtime, /(?:split|match|RegExp|replace|substringAfter|Cut|MustCompile)\([^\n)]{0,100}["'\`^](?:lec|nb|course):|\^\((?:\?:)?(?:lec|nb|course)(?:\|(?:lec|nb|course))+\):/, "opaque id parser"],

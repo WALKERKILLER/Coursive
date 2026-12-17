@@ -19,14 +19,14 @@ type sessionMeta struct {
 
 func (t *Tree) sessions() (map[string]sessionMeta, error) {
 	var out map[string]sessionMeta
-	if err := spaces.Read(t.Root, "agent/sessions-meta.json", &out); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := spaces.Read(t.Source("agent/sessions-meta.json"), "agent/sessions-meta.json", &out); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
 	return out, nil
 }
 
 func (t *Tree) session(file File, owners map[string]sessionMeta) (Target, error) {
-	f, err := vault.OpenFile(t.Root, file.Name)
+	f, err := vault.OpenFile(t.Source(file.Name), file.Name)
 	if err != nil {
 		return Target{}, err
 	}

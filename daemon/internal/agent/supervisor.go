@@ -278,6 +278,8 @@ func (s *Supervisor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, `{"error":%q,"state":%q}`, strings.TrimSpace("助手未就绪 "+st.Error), st.State)
 		return
 	}
+	// Preserve escaped slashes inside opaque session and tool identifiers.
+	r.URL.RawPath = strings.TrimPrefix(r.URL.EscapedPath(), "/agent")
 	r.URL.Path = strings.TrimPrefix(r.URL.Path, "/agent")
 	if bridgeRoute.MatchString(r.URL.Path) {
 		// Only the daemon's action bridge calls this, after its own checks and,

@@ -164,12 +164,16 @@ func (h *DaemonHost) prepare(source string, startup bool, peer *datasync.Upgrade
 	if err = upgrade.RetainShadow(h.root); err != nil {
 		return err
 	}
-	_, err = upgrade.Stage(h.ctx, source, h.root, inv.LibraryID, h.progress)
+	var inputs upgrade.Inputs
+	if startup {
+		inputs.DataDir = h.opts.DataDir
+	}
+	_, err = inputs.Stage(h.ctx, source, h.root, inv.LibraryID, h.progress)
 	if err != nil {
 		return err
 	}
 	h.progress("verifying", 0, 1)
-	_, err = upgrade.Verify(h.ctx, source, h.root+".migrating")
+	_, err = inputs.Verify(h.ctx, source, h.root+".migrating")
 	return err
 }
 
@@ -213,12 +217,12 @@ func (h *DaemonHost) migrate(source string, startup bool) {
 	var err error
 	if startup {
 		if peer != nil && peer.Native() {
-			_, err = upgrade.ActivateJoined(h.ctx, h.root, h.progress, func(ctx context.Context, shadow string, l upgrade.Ledger) error {
+			_, err = (upgrade.Inputs{DataDir: h.opts.DataDir}).Activate(h.ctx, h.root, h.progress, func(ctx context.Context, shadow string, l upgrade.Ledger) error {
 				h.progress("reconciling", 0, 1)
 				return peer.Join(ctx, shadow, replicationMap(l))
 			})
 		} else {
-			_, err = upgrade.Activate(h.ctx, source, h.root, h.progress)
+			_, err = (upgrade.Inputs{DataDir: h.opts.DataDir}).Activate(h.ctx, h.root, h.progress, nil)
 		}
 	} else {
 		if !h.quiesce() {

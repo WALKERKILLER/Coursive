@@ -422,7 +422,7 @@ func TestFolderImportReindexesFilesSessionsAndUserState(t *testing.T) {
 	putFolderIntegration(t, a.Lib.Root, a.Lib.Native.Snapshot().Spaces[a.courseTarget("pilot")].Dir()+"/quizzes/q1.json", quiz)
 	putFolderIntegration(t, a.Data.Roots.Data, "agent/sessions-meta.json", `{"s1":{"kind":"course","course_id":"pilot"}}`)
 	session := "{\"type\":\"session\",\"id\":\"s1\"}\n"
-	putFolderIntegration(t, a.Data.Roots.Data, "agent/sessions/s1.jsonl", session)
+	path := putAssistantLog(t, a, "s1", session)
 	putFolderIntegration(t, b.Data.Roots.Data, "agent/sessions-meta.json", `{"private":{"kind":"chat"}}`)
 	if _, err := a.Lib.Reindex(a.Ctx); err != nil {
 		t.Fatal(err)
@@ -460,7 +460,7 @@ func TestFolderImportReindexesFilesSessionsAndUserState(t *testing.T) {
 	if meta["s1"]["course_id"] != "pilot" || meta["private"]["kind"] != "chat" {
 		t.Fatalf("metadata: %s", raw)
 	}
-	assertIntegrationBytes(t, b.Data.Roots.Data, "agent/sessions/s1.jsonl", session)
+	assertIntegrationBytes(t, b.Lib.Root, path, session)
 	assertIntegrationBytes(t, b.Lib.Root, b.Lib.Native.Snapshot().Spaces[b.courseTarget("pilot")].Dir()+"/quizzes/q1.json", quiz)
 }
 

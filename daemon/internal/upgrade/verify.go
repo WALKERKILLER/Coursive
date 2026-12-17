@@ -43,6 +43,10 @@ type auditState struct {
 // Verify starts with fresh directory handles. Any edit to either side since
 // staging invalidates the candidate, including an added or deleted file.
 func Verify(ctx context.Context, source, shadow string) (Ledger, error) {
+	return Inputs{}.Verify(ctx, source, shadow)
+}
+
+func (in Inputs) Verify(ctx context.Context, source, shadow string) (Ledger, error) {
 	var l Ledger
 	src, err := os.OpenRoot(source)
 	if err != nil {
@@ -57,10 +61,11 @@ func Verify(ctx context.Context, source, shadow string) (Ledger, error) {
 	if err = spaces.Read(dst, ledgerName, &l); err != nil {
 		return l, err
 	}
-	t, err := legacy.Discover(ctx, src, l.LibraryID)
+	t, closeSource, err := in.discover(ctx, src, l.LibraryID)
 	if err != nil {
 		return l, err
 	}
+	defer closeSource()
 	plan, err := t.Plan()
 	if err != nil {
 		return l, err
@@ -87,12 +92,8 @@ func Verify(ctx context.Context, source, shadow string) (Ledger, error) {
 
 func audit(ctx context.Context, t *legacy.Tree, dst *os.Root, l Ledger) (Counts, error) {
 	var empty Counts
-	sources, err := legacy.Scan(ctx, t.Root)
-	if err != nil {
+	if err := t.CheckInputs(ctx); err != nil {
 		return empty, err
-	}
-	if !slices.Equal(sources, t.Files) {
-		return empty, errors.New("source changed during staging")
 	}
 	outputs, err := legacy.Scan(ctx, dst)
 	if err != nil {
@@ -121,7 +122,7 @@ func audit(ctx context.Context, t *legacy.Tree, dst *os.Root, l Ledger) (Counts,
 		return empty, errors.New("alias table mismatch")
 	}
 	state := auditState{graph: g, links: t.Links, boards: map[string]*legacy.Board{}, objects: map[string]map[string]bool{}, strokes: map[string]map[string]bool{}}
-	state.Files = len(sources)
+	state.Files = len(t.Files)
 	media := map[string]string{}
 	for _, m := range g.Materials {
 		name := g.Spaces[m.SpaceID].Dir() + "/" + m.Path
@@ -206,6 +207,19 @@ func audit(ctx context.Context, t *legacy.Tree, dst *os.Root, l Ledger) (Counts,
 		data, err := dst.ReadFile(item.To)
 		if err != nil {
 			return empty, err
+		}
+		if item.Role == "session" {
+			src, err := t.Source(item.Name).ReadFile(item.Name)
+			if err != nil {
+				return empty, err
+			}
+			expected, err := rewriteLog(t, item.Board, src)
+			if err != nil || !bytes.Equal(expected, data) {
+				return empty, fmt.Errorf("assistant transcript changed: %s", item.Name)
+			}
+			if err := spaces.ValidateAssistantLog(item.Chat.ID, data); err != nil {
+				return empty, err
+			}
 		}
 		if item.Role == "chat" {
 			src, err := t.Root.ReadFile(item.Name)

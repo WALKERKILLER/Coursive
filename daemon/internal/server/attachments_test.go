@@ -64,11 +64,11 @@ func TestAttachmentExchangePromotionAndDeletion(t *testing.T) {
 	if e != nil || len(listing.Items) > 0 {
 		t.Fatal(listing, e)
 	}
-	session := "agent/sessions/example.jsonl"
+
 	raw, _ := json.Marshal([]library.AttachmentRef{ref, photo})
 	log := `{"type":"session","id":"example"}
 {"type":"custom","customType":"coursive.run","data":{"runId":"r1","files":` + string(raw) + "}}\n"
-	putFolderIntegration(t, root, session, log)
+	session := putAssistantLog(t, a, "example", log)
 	if _, e = b.Lib.OpenAttachment(ctx, b.Data.Roots.Data, ref); !os.IsNotExist(e) {
 		t.Fatal(e)
 	}
@@ -126,7 +126,7 @@ func TestAttachmentExchangePromotionAndDeletion(t *testing.T) {
 	request("DELETE", ref.Hash, "", true, 409)
 	// This is the append-only marker emitted by the SDK detach route.
 	marker, _ := json.Marshal(map[string]any{"type": "custom", "customType": "coursive.detach", "data": map[string]string{"runId": "r1", "hash": ref.Hash}})
-	putFolderIntegration(t, root, session, log+string(marker)+"\n")
+	putFolderIntegration(t, a.Lib.Root, session, log+string(marker)+"\n")
 	request("POST", "draft", `{"target":"example","files":`+string(raw)+"}", true, 200)
 	request("DELETE", ref.Hash, "", true, 409)
 	request("POST", "draft", `{"target":"example","files":[]}`, true, 200)

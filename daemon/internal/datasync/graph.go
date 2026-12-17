@@ -2,6 +2,8 @@ package datasync
 
 import (
 	"fmt"
+	"io"
+	"os"
 	"path"
 	"slices"
 	"strings"
@@ -72,6 +74,20 @@ func validateGraph(id string, files map[string]folderEntry, source func(string) 
 		name := "library/" + c.Dir(g.Format, g.Spaces[c.SpaceID]) + "/" + file
 		if v, ok := files[name]; !ok || v.Deleted != 0 {
 			return fmt.Errorf("missing conversation %s", name)
+		}
+		if c.Kind == "assistant" {
+			f, err := os.Open(source(name))
+			if err != nil {
+				return err
+			}
+			raw, err := io.ReadAll(io.LimitReader(f, spaces.AssistantLimit+1))
+			f.Close()
+			if err != nil {
+				return err
+			}
+			if err = spaces.ValidateAssistantLog(c.ID, raw); err != nil {
+				return fmt.Errorf("invalid transcript %s: %w", name, err)
+			}
 		}
 	}
 	return nil

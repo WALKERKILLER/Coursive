@@ -104,7 +104,7 @@ var dataFiles = []string{
 	"agent/usage.jsonl",
 }
 
-var dataDirs = []string{"agent/sessions", "agent/bot", "profile", "agent/attachments"}
+var dataDirs = []string{"agent/bot", "profile", "agent/attachments"}
 
 // File is one file of the data set.
 type File struct {
@@ -144,9 +144,6 @@ func (r Roots) Abs(p string) (string, bool) {
 }
 
 func dataAllowed(rel string) bool {
-	if strings.HasPrefix(rel, "agent/sessions/") && !strings.HasSuffix(rel, ".jsonl") {
-		return false
-	}
 	if strings.HasPrefix(rel, pool) {
 		return validAttachmentPath(rel)
 	}
@@ -169,9 +166,6 @@ func dataAllowed(rel string) bool {
 		if strings.HasPrefix(part, ".") {
 			return false
 		}
-	}
-	if strings.HasPrefix(rel, "agent/sessions/") {
-		return strings.Count(rel, "/") == 2 && strings.HasSuffix(rel, ".jsonl")
 	}
 	if strings.HasPrefix(rel, "agent/bot/memory/") {
 		return strings.HasSuffix(rel, ".md") || strings.HasSuffix(rel, ".md.edited")

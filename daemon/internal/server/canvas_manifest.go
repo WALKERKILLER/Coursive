@@ -48,6 +48,11 @@ func (s *Server) canvasSessions(_ http.ResponseWriter, r *http.Request) (any, er
 	if !validSessionID(session) {
 		return nil, badRequest("会话标识无效")
 	}
+	for _, chat := range s.Lib.Native.Snapshot().Conversations {
+		if chat.Kind == "assistant" && chat.ID == session && chat.CanvasID != id {
+			return nil, apiError{409, datasync.ErrSessionOwner.Error()}
+		}
+	}
 	course := ""
 	if len(canvas.PackIDs) > 0 {
 		course = canvas.PackIDs[0]

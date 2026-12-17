@@ -116,11 +116,18 @@ func (l *Library) Spaces(ctx context.Context, sessions map[string]SessionOwner, 
 			}
 		}
 	}
+	native := make(map[string]bool)
 	for _, chat := range g.Conversations {
+		if chat.Kind == "assistant" {
+			native[chat.ID] = true
+		}
 		dest := owner(chat.SpaceID)
 		dest.Conversations = append(dest.Conversations, chat.ID)
 	}
 	for key, session := range sessions {
+		if native[key] {
+			continue
+		}
 		dest := canvasOwners[session.Canvas]
 		if dest == nil {
 			s, _ := g.Course(session.Course)

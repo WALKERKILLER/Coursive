@@ -1,8 +1,6 @@
 package datasync
 
 import (
-	"context"
-
 	"errors"
 	"fmt"
 	"os"
@@ -63,24 +61,4 @@ func safeWorkingPath(abs, root string) error {
 		}
 	}
 	return nil
-}
-
-func (s *Service) folderSessionHeaders(ctx context.Context) (map[string]string, map[string]error, error) {
-	paths, err := folderPaths(s.Roots.Data, filepath.Join("agent", "sessions"), ".jsonl")
-	if err != nil {
-		return nil, nil, err
-	}
-	headers, invalid := map[string]string{}, map[string]error{}
-	for _, p := range paths {
-		if err := ctx.Err(); err != nil {
-			return nil, nil, err
-		}
-		id, err := folderSessionID(p)
-		if err != nil {
-			invalid[p] = err
-		} else {
-			headers[p] = id
-		}
-	}
-	return headers, invalid, nil
 }

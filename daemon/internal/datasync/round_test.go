@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
-	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 func TestSyncSlowTransferConcurrentWrites(t *testing.T) {
@@ -60,6 +60,8 @@ func TestSyncSlowTransferConcurrentWrites(t *testing.T) {
 	format := spaces.Format{Version: 5, LibraryID: testLineage}
 	space := format.NewSpace("personal", "个人空间")
 	chat := spaces.Conversation{ID: "thread", CanvasID: "test-board", SpaceID: space.ID, Kind: "canvas"}
+	session := spaces.Conversation{ID: "session", SpaceID: space.ID, Kind: "assistant"}
+	sessionKey := "library/" + session.Dir(format, space) + "/turns.jsonl"
 	profile, want := "", map[string]string{}
 	commands := []struct {
 		name  string
@@ -97,7 +99,19 @@ func TestSyncSlowTransferConcurrentWrites(t *testing.T) {
 		{"tasks", func() error {
 			return b.PublishTaskIndex(ctx, "", []byte(`{"schema":"coursive/tasks@1","tasks":[{"id":"work"}]}`))
 		}},
-		{"sessions", func() error { return b.EditSessionKind(ctx, "session", &SessionKind{Kind: "chat"}, "") }},
+		{"session metadata", func() error { return b.EditSessionKind(ctx, "session", &SessionKind{Kind: "chat"}) }},
+		{"sessions", func() error {
+			return b.WaitForLibraryWrite(ctx, func() error {
+				catalog, err := spaces.Load(root)
+				if err != nil {
+					return err
+				}
+				_, err = catalog.ChangeAssistant(root, session.ID, "", "", []byte(`{"type":"session","id":"session","version":3}
+{"type":"message","id":"entry","parentId":null,"message":{"role":"user","content":"edited while offline"}}
+`))
+				return err
+			})
+		}},
 	}
 	for _, cmd := range commands {
 		start := time.Now()
@@ -112,7 +126,7 @@ func TestSyncSlowTransferConcurrentWrites(t *testing.T) {
 	}
 	want[note] = "edited locally"
 	want[profilePath] = profile
-	for _, key := range []string{"data/" + taskIndexRelative, "data/" + sessionIndexRelative, "library/" + chat.Dir(format, space) + "/tree.json"} {
+	for _, key := range []string{sessionKey, "data/" + taskIndexRelative, "data/" + sessionIndexRelative, "library/" + chat.Dir(format, space) + "/tree.json"} {
 		want[key] = b.read(key)
 		if want[key] == "<missing>" {
 			t.Fatal(key)
@@ -141,7 +155,7 @@ func TestSyncSlowTransferConcurrentWrites(t *testing.T) {
 	if result := b.sync(t); result.Partial {
 		t.Fatal(result)
 	}
-	if b.read(note) != "edited locally" {
+	if b.read(note) != "edited locally" || b.read(sessionKey) != want[sessionKey] {
 		t.Fatal("follow-up overwrote a dirty edit")
 	}
 }

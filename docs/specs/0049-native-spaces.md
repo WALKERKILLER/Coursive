@@ -14,6 +14,8 @@ The root marker `library-format.json` carries version 5 and stable libraryId. Un
 
 Materials keep native bytes once per Space in materials/. Same-Space references are relative. Canvas directories canvases/<canvas-key>/ contain canvas.json with opaque canvasId, title and timestamps, plus study-parts/ history. Conversations live in conversations/ with conversationId, spaceId, optional canvasId, kind and branch history. Keys are portable path components derived independently of display names. Runtime clients never infer kind from ID spelling.
 
+The daemon owns assistant transcripts in conversations/<conversation-key>/turns.jsonl. The supervised host reconstructs the session tree in memory. A checkpoint compares its acknowledged SHA-256 revision before publication. Assistant IDs are unique across Spaces. Canvas threads are scoped by canvasId. Automatic startup imports device transcripts and their ownership metadata. Manual import reads only the selected source.
+
 All persistent library mutations pass through a rooted vault. PREPARED retains preimages, FILES_COMMITTED certifies durable postimages by hash, INDEXED records index catch-up and CLEANED retires recovery state. Recovery keeps committed bytes even without SQLite. Unexpected bytes stop recovery for inspection. Acquire generation, Space structure, sorted entity keys, vault commit and index transaction in that order. Keep scans and transport outside commit sections.
 
 device.db holds private settings, persistent jobs and viewports outside replication and index rebuild. Disk records preserve playback, bookmarks and canvas visits by opaque identity. Rebuilding library.db reproduces all normalized domain rows.

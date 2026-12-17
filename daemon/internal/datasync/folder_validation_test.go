@@ -122,18 +122,18 @@ func TestFolderCourseRecordsRoundTrip(t *testing.T) {
 	chat := "{\"type\":\"session\",\"id\":\"shared\"}\n{\"id\":\"first\"}\n"
 	writeFolderTest(t, ar, testSpace+"quizzes/shared.json", quiz)
 	writeFolderTest(t, a.Roots.Data, "agent/sessions-meta.json", `{"shared":{"course_id":"local-pilot","kind":"course"}}`)
-	writeFolderTest(t, a.Roots.Data, "agent/sessions/shared.jsonl", chat)
+	putTranscript(t, ar, "shared", chat)
 	configureTest(t, a, remote)
 	configureTest(t, b, remote)
 	runFolderTest(t, a)
 	runFolderTest(t, b)
 	runFolderTest(t, b)
 	assertFolderBytes(t, br, testSpace+"quizzes/shared.json", quiz)
-	assertFolderBytes(t, b.Roots.Data, "agent/sessions/shared.jsonl", chat)
-	writeFolderTest(t, a.Roots.Data, "agent/sessions/shared-other.jsonl", "{\"type\":\"session\",\"id\":\"other\"}\n")
+	assertFolderBytes(t, br, testTranscript("shared"), chat)
+	putTranscript(t, ar, "other", "{\"type\":\"session\",\"id\":\"other\"}\n")
 	runFolderTest(t, a)
 	runFolderTest(t, b)
-	assertFolderBytes(t, b.Roots.Data, "agent/sessions/shared-other.jsonl", "{\"type\":\"session\",\"id\":\"other\"}\n")
+	assertFolderBytes(t, br, testTranscript("other"), "{\"type\":\"session\",\"id\":\"other\"}\n")
 }
 
 func TestFolderScanFailureDoesNotPublishDeletion(t *testing.T) {
@@ -161,7 +161,7 @@ func TestFolderScanFailureDoesNotPublishDeletion(t *testing.T) {
 			case "quizzes directory":
 				blocked = filepath.Join(ar, testSpace+"quizzes")
 			case "sessions directory":
-				blocked = filepath.Join(a.Roots.Data, "agent", "sessions")
+				blocked = filepath.Join(ar, testSpace, "conversations")
 			}
 			if blockedKind != "note file" {
 				if err := os.MkdirAll(blocked, 0700); err != nil {

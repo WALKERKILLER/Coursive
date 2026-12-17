@@ -180,14 +180,14 @@ func TestFolderConcurrentNewChatsKeepBothSessions(t *testing.T) {
 		id := []string{"new-a", "new-b"}[i]
 		meta := `{"s1":{"course_id":"local-pilot","kind":"course"},"` + id + `":{"course_id":"local-pilot","kind":"course"}}`
 		writeFolderTest(t, s.Roots.Data, "agent/sessions-meta.json", meta)
-		writeFolderTest(t, s.Roots.Data, "agent/sessions/"+id+".jsonl", `{"type":"session","id":"`+id+`"}`+"\n")
+		putTranscript(t, s.Roots.Library, id, `{"type":"session","id":"`+id+`"}`+"\n")
 	}
 	runFolderTest(t, a)
 	runFolderTest(t, b)
 	runFolderTest(t, a)
 	for _, s := range []*Service{a, b} {
 		for _, id := range []string{"new-a", "new-b"} {
-			assertFolderBytes(t, s.Roots.Data, "agent/sessions/"+id+".jsonl", `{"type":"session","id":"`+id+`"}`+"\n")
+			assertFolderBytes(t, s.Roots.Library, testTranscript(id), `{"type":"session","id":"`+id+`"}`+"\n")
 		}
 	}
 }

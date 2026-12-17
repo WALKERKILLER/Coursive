@@ -176,6 +176,7 @@ func Validate(f Format, read func(string, any) error, walk func(string, string, 
 	if f.Version != Version || !validID(f.LibraryID) {
 		return nil, ErrGraph
 	}
+	assistantIDs := map[string]bool{}
 	g := &Graph{f, map[string]Space{}, map[string]Canvas{}, map[string]Material{}, map[string]Conversation{}}
 	err := walk("spaces", "space.json", func(name string) error {
 		var s Space
@@ -223,7 +224,20 @@ func Validate(f Format, read func(string, any) error, walk func(string, string, 
 			if err := read(name, &c); err != nil {
 				return err
 			}
-			if !validID(c.ID) || c.SpaceID != s.ID || c.Kind == "" || c.Dir(f, s) != path.Dir(name) || g.Conversations[c.Key(f)].ID != "" || c.CanvasID != "" && g.Canvases[c.CanvasID].SpaceID != s.ID {
+			if !validID(c.ID) || c.SpaceID != s.ID || c.Dir(f, s) != path.Dir(name) || g.Conversations[c.Key(f)].ID != "" || c.CanvasID != "" && g.Canvases[c.CanvasID].SpaceID != s.ID {
+				return ErrGraph
+			}
+			switch c.Kind {
+			case "assistant":
+				if assistantIDs[c.ID] {
+					return ErrGraph
+				}
+				assistantIDs[c.ID] = true
+			case "canvas":
+				if c.CanvasID == "" {
+					return ErrGraph
+				}
+			default:
 				return ErrGraph
 			}
 			g.Conversations[c.Key(f)] = c

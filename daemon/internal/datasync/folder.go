@@ -204,6 +204,11 @@ func (scope *RefreshScope) recordFile(p string) {
 	switch {
 	case strings.HasPrefix(p, "data/"):
 		scope.Assistant = true
+	case len(parts) == 6 && parts[0] == "library" && parts[1] == "spaces" && parts[3] == "conversations":
+		scope.Library = true
+		if parts[5] == "turns.jsonl" {
+			scope.Assistant = true
+		}
 	case isCanvas:
 		scope.Canvases = true
 	default:

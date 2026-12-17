@@ -84,7 +84,7 @@ func TestCanvasManifestWireBudgetAndOwnership(t *testing.T) {
 		t.Fatal("manifest created a material directory", err)
 	}
 	putFolderIntegration(t, s.Data.Roots.Data, "agent/sessions-meta.json", `{"existing":{"kind":"chat","extra":true}}`)
-	putFolderIntegration(t, s.Data.Roots.Data, "agent/sessions/legacy.jsonl", "{\"type\":\"session\",\"id\":\"legacy\"}\n")
+	putAssistantLog(t, s, "legacy", "{\"type\":\"session\",\"id\":\"legacy\"}\n")
 	if got := send("PUT", base+"/sessions/no-key", false); got.Code != 403 {
 		t.Fatal(got.Code)
 	}

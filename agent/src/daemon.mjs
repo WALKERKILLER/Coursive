@@ -93,12 +93,19 @@ export async function saveConfirmedTimeline(request, id, text, base) {
 	}
 }
 
+const conversationPath = (id) => "/api/agent/conversations/" + encodeURIComponent(id);
+export const conversationStore = {
+	list: () => hostApi("GET", "/api/agent/conversations"),
+	read: (id) => hostApi("GET", conversationPath(id)),
+	write: (id, update) => hostApi("PUT", conversationPath(id), update),
+	remove: (id, revision) => hostApi("DELETE", conversationPath(id) + "?revision=" + encodeURIComponent(revision)),
+};
+
 // The daemon serializes a single conversation change with sync and restore.
-export function commitSessionKind(id, kind, logName) {
+export function commitSessionKind(id, kind) {
 	const path = `/api/agent/session-metadata/${encodeURIComponent(id)}`;
 	if (kind) return hostApi("PUT", path, kind);
-	const query = logName ? `?log=${encodeURIComponent(logName)}` : "";
-	return hostApi("DELETE", path + query);
+	return hostApi("DELETE", path);
 }
 
 export function commitTaskIndex(revision, content) {
