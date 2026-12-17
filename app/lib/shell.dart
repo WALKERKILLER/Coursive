@@ -19,7 +19,9 @@ import 'features/assistant/task_inbox.dart';
 import 'features/assistant/tasks_page.dart';
 import 'features/materials/materials_page.dart';
 import 'features/downloads/downloads_page.dart';
+import 'features/settings/app_update.dart';
 import 'features/settings/library_sync_page.dart';
+import 'features/settings/settings_focus.dart';
 import 'features/home/home_page.dart';
 import 'features/home/external_action_inbox.dart';
 import 'features/library/notebooks.dart';
@@ -104,6 +106,19 @@ class _AppShellState extends State<AppShell> {
             onAction: () => openNotification(context, n),
           );
         });
+    // A new version, once a day at most (docs/specs/draft-in-app-updates.md).
+    context.read<AppUpdater?>()?.checkWhenReady(context.read<AppState>(), (r) {
+      if (!mounted) return;
+      showSnack(
+        context,
+        l10n.aboutUpdateFound(r.version),
+        action: l10n.commonView,
+        onAction: () {
+          ShellNav.goTo(Tabs.settings);
+          context.read<SettingsFocus>().value = 'about';
+        },
+      );
+    });
     _prefs.addListener(_pushPrefs);
     _pushPrefs();
   }

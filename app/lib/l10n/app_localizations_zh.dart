@@ -10056,6 +10056,39 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navPluginsHint => '发现、安装与管理插件';
 
   @override
+  String get knowledgeScopeTitle => '同步内容';
+
+  @override
+  String get knowledgeScopeAll => '全部课程';
+
+  @override
+  String knowledgeScopeSome(int count) {
+    return '已选 $count 门课程';
+  }
+
+  @override
+  String get knowledgeScopeChosen => '指定课程';
+
+  @override
+  String get knowledgeScopeAllHint => '包括以后新增的课程';
+
+  @override
+  String get knowledgeScopeNone => '至少选择一门课程';
+
+  @override
+  String get knowledgeScopePickTitle => '选择要同步的课程';
+
+  @override
+  String get knowledgeScopeTranscripts => '包含转写稿';
+
+  @override
+  String get knowledgeScopeTranscriptsHint => '转写稿篇幅较长，关闭后只同步笔记';
+
+  @override
+  String get knowledgeScopeFooter =>
+      '同时适用于 Obsidian 和 Notion。缩小范围后，之前同步且未在那边改过的页面会被移除。';
+
+  @override
   String get selectionStart => '选择';
 
   @override
@@ -10116,40 +10149,140 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsOnThisPage => '本页内容';
 
   @override
-  String aboutDownload(Object version) {
-    return '下载 $version';
+  String get aboutWebsite => '官网';
+
+  @override
+  String get aboutChannel => '更新通道';
+
+  @override
+  String get aboutChannelStable => '正式版';
+
+  @override
+  String get aboutChannelBeta => '测试版';
+
+  @override
+  String get aboutChannelStableHint => '只接收正式发布的版本，适合日常使用。';
+
+  @override
+  String get aboutChannelBetaHint => '更早用上新功能，也可能遇到问题；随时可以换回正式版，等它追上时再更新。';
+
+  @override
+  String get aboutAutoCheck => '自动检查更新';
+
+  @override
+  String get aboutAutoCheckHint => '打开应用时检查，每天最多一次；有新版本时提醒一次';
+
+  @override
+  String aboutUpdateFound(Object version) {
+    return 'Coursive $version 可以更新了';
   }
 
   @override
-  String get knowledgeScopeTitle => '同步内容';
-
-  @override
-  String get knowledgeScopeAll => '全部课程';
-
-  @override
-  String knowledgeScopeSome(int count) {
-    return '已选 $count 门课程';
+  String aboutRoutesVia(Object name) {
+    return '经 $name';
   }
 
   @override
-  String get knowledgeScopeChosen => '指定课程';
+  String get aboutRoutesTesting => '正在测速…';
 
   @override
-  String get knowledgeScopeAllHint => '包括以后新增的课程';
+  String get aboutRoutesTest => '重新测速';
 
   @override
-  String get knowledgeScopeNone => '至少选择一门课程';
+  String get aboutRoutesManage => '管理线路';
 
   @override
-  String get knowledgeScopePickTitle => '选择要同步的课程';
+  String get aboutRoutesAuto => '按测速结果从最快的线路下载';
 
   @override
-  String get knowledgeScopeTranscripts => '包含转写稿';
+  String get aboutRoutesHint =>
+      '无论经哪条线路，安装包都要与 GitHub 记录的大小和 SHA-256 一致，否则自动换下一条。线路与插件下载共用。';
 
   @override
-  String get knowledgeScopeTranscriptsHint => '转写稿篇幅较长，关闭后只同步笔记';
+  String get aboutRouteTimeout => '超时';
 
   @override
-  String get knowledgeScopeFooter =>
-      '同时适用于 Obsidian 和 Notion。缩小范围后，之前同步且未在那边改过的页面会被移除。';
+  String get aboutRouteUnreachable => '无法连接';
+
+  @override
+  String get aboutRouteMismatch => '内容与 GitHub 记录不一致';
+
+  @override
+  String get aboutRouteBroken => '下载中断';
+
+  @override
+  String aboutDownloadInstall(Object size) {
+    return '下载并安装（$size）';
+  }
+
+  @override
+  String get aboutDownloadFailed => '没有线路下载到完整的安装包，请检查网络后重试。';
+
+  @override
+  String get aboutVerified => '安装包已下载并通过校验';
+
+  @override
+  String get aboutInstall => '安装';
+
+  @override
+  String get aboutInstallRestart => '安装并重启';
+
+  @override
+  String get aboutInstallOpen => '打开安装包';
+
+  @override
+  String get aboutInstallAndroidHint => '系统会请你确认安装，数据会保留。';
+
+  @override
+  String get aboutInstallWindowsHint => 'Coursive 会退出并打开安装程序，装好后重新打开。';
+
+  @override
+  String get aboutInstallMacHint => '在打开的窗口里把 Coursive 拖到“应用程序”替换旧版本，然后重新打开。';
+
+  @override
+  String get aboutInstallAppImageHint => '新版本会替换当前的 AppImage 文件，然后重新启动。';
+
+  @override
+  String get aboutInstallPermission => '请允许 Coursive 安装应用，返回后再点一次安装';
+
+  @override
+  String aboutInstallFailed(Object e) {
+    return '无法安装：$e';
+  }
+
+  @override
+  String get aboutGetPackage => '前往发布页';
+
+  @override
+  String get aboutGetPackageHint => '这种安装方式由系统的软件包管理，请在发布页选择对应的安装包。';
+
+  @override
+  String get aboutVerifying => '正在校验安装包…';
+
+  @override
+  String get aboutDownloadProgress => '下载进度';
+
+  @override
+  String aboutEta(Object time) {
+    return '剩余 $time';
+  }
+
+  @override
+  String aboutEtaSeconds(int n) {
+    return '$n 秒';
+  }
+
+  @override
+  String aboutRouteDropped(Object name) {
+    return '$name 没能送来完整的安装包，已换下一条线路';
+  }
+
+  @override
+  String get aboutSupportTitle => '支持 Coursive';
+
+  @override
+  String get aboutSupportBody => 'Coursive 免费开源。如果它帮到了你，可以请作者喝杯咖啡。';
+
+  @override
+  String get aboutRewardScan => '微信扫一扫';
 }

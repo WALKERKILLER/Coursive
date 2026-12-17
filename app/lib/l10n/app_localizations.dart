@@ -17911,6 +17911,66 @@ abstract class AppLocalizations {
   /// **'发现、安装与管理插件'**
   String get navPluginsHint;
 
+  /// No description provided for @knowledgeScopeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步内容'**
+  String get knowledgeScopeTitle;
+
+  /// No description provided for @knowledgeScopeAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部课程'**
+  String get knowledgeScopeAll;
+
+  /// No description provided for @knowledgeScopeSome.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {count} 门课程'**
+  String knowledgeScopeSome(int count);
+
+  /// No description provided for @knowledgeScopeChosen.
+  ///
+  /// In zh, this message translates to:
+  /// **'指定课程'**
+  String get knowledgeScopeChosen;
+
+  /// No description provided for @knowledgeScopeAllHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'包括以后新增的课程'**
+  String get knowledgeScopeAllHint;
+
+  /// No description provided for @knowledgeScopeNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'至少选择一门课程'**
+  String get knowledgeScopeNone;
+
+  /// No description provided for @knowledgeScopePickTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择要同步的课程'**
+  String get knowledgeScopePickTitle;
+
+  /// No description provided for @knowledgeScopeTranscripts.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含转写稿'**
+  String get knowledgeScopeTranscripts;
+
+  /// No description provided for @knowledgeScopeTranscriptsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'转写稿篇幅较长，关闭后只同步笔记'**
+  String get knowledgeScopeTranscriptsHint;
+
+  /// No description provided for @knowledgeScopeFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'同时适用于 Obsidian 和 Notion。缩小范围后，之前同步且未在那边改过的页面会被移除。'**
+  String get knowledgeScopeFooter;
+
   /// No description provided for @selectionStart.
   ///
   /// In zh, this message translates to:
@@ -18007,71 +18067,251 @@ abstract class AppLocalizations {
   /// **'本页内容'**
   String get settingsOnThisPage;
 
-  /// No description provided for @aboutDownload.
+  /// No description provided for @aboutWebsite.
   ///
   /// In zh, this message translates to:
-  /// **'下载 {version}'**
-  String aboutDownload(Object version);
+  /// **'官网'**
+  String get aboutWebsite;
 
-  /// No description provided for @knowledgeScopeTitle.
+  /// No description provided for @aboutChannel.
   ///
   /// In zh, this message translates to:
-  /// **'同步内容'**
-  String get knowledgeScopeTitle;
+  /// **'更新通道'**
+  String get aboutChannel;
 
-  /// No description provided for @knowledgeScopeAll.
+  /// No description provided for @aboutChannelStable.
   ///
   /// In zh, this message translates to:
-  /// **'全部课程'**
-  String get knowledgeScopeAll;
+  /// **'正式版'**
+  String get aboutChannelStable;
 
-  /// No description provided for @knowledgeScopeSome.
+  /// No description provided for @aboutChannelBeta.
   ///
   /// In zh, this message translates to:
-  /// **'已选 {count} 门课程'**
-  String knowledgeScopeSome(int count);
+  /// **'测试版'**
+  String get aboutChannelBeta;
 
-  /// No description provided for @knowledgeScopeChosen.
+  /// No description provided for @aboutChannelStableHint.
   ///
   /// In zh, this message translates to:
-  /// **'指定课程'**
-  String get knowledgeScopeChosen;
+  /// **'只接收正式发布的版本，适合日常使用。'**
+  String get aboutChannelStableHint;
 
-  /// No description provided for @knowledgeScopeAllHint.
+  /// No description provided for @aboutChannelBetaHint.
   ///
   /// In zh, this message translates to:
-  /// **'包括以后新增的课程'**
-  String get knowledgeScopeAllHint;
+  /// **'更早用上新功能，也可能遇到问题；随时可以换回正式版，等它追上时再更新。'**
+  String get aboutChannelBetaHint;
 
-  /// No description provided for @knowledgeScopeNone.
+  /// No description provided for @aboutAutoCheck.
   ///
   /// In zh, this message translates to:
-  /// **'至少选择一门课程'**
-  String get knowledgeScopeNone;
+  /// **'自动检查更新'**
+  String get aboutAutoCheck;
 
-  /// No description provided for @knowledgeScopePickTitle.
+  /// No description provided for @aboutAutoCheckHint.
   ///
   /// In zh, this message translates to:
-  /// **'选择要同步的课程'**
-  String get knowledgeScopePickTitle;
+  /// **'打开应用时检查，每天最多一次；有新版本时提醒一次'**
+  String get aboutAutoCheckHint;
 
-  /// No description provided for @knowledgeScopeTranscripts.
+  /// No description provided for @aboutUpdateFound.
   ///
   /// In zh, this message translates to:
-  /// **'包含转写稿'**
-  String get knowledgeScopeTranscripts;
+  /// **'Coursive {version} 可以更新了'**
+  String aboutUpdateFound(Object version);
 
-  /// No description provided for @knowledgeScopeTranscriptsHint.
+  /// No description provided for @aboutRoutesVia.
   ///
   /// In zh, this message translates to:
-  /// **'转写稿篇幅较长，关闭后只同步笔记'**
-  String get knowledgeScopeTranscriptsHint;
+  /// **'经 {name}'**
+  String aboutRoutesVia(Object name);
 
-  /// No description provided for @knowledgeScopeFooter.
+  /// No description provided for @aboutRoutesTesting.
   ///
   /// In zh, this message translates to:
-  /// **'同时适用于 Obsidian 和 Notion。缩小范围后，之前同步且未在那边改过的页面会被移除。'**
-  String get knowledgeScopeFooter;
+  /// **'正在测速…'**
+  String get aboutRoutesTesting;
+
+  /// No description provided for @aboutRoutesTest.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新测速'**
+  String get aboutRoutesTest;
+
+  /// No description provided for @aboutRoutesManage.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理线路'**
+  String get aboutRoutesManage;
+
+  /// No description provided for @aboutRoutesAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'按测速结果从最快的线路下载'**
+  String get aboutRoutesAuto;
+
+  /// No description provided for @aboutRoutesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'无论经哪条线路，安装包都要与 GitHub 记录的大小和 SHA-256 一致，否则自动换下一条。线路与插件下载共用。'**
+  String get aboutRoutesHint;
+
+  /// No description provided for @aboutRouteTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'超时'**
+  String get aboutRouteTimeout;
+
+  /// No description provided for @aboutRouteUnreachable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法连接'**
+  String get aboutRouteUnreachable;
+
+  /// No description provided for @aboutRouteMismatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'内容与 GitHub 记录不一致'**
+  String get aboutRouteMismatch;
+
+  /// No description provided for @aboutRouteBroken.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载中断'**
+  String get aboutRouteBroken;
+
+  /// No description provided for @aboutDownloadInstall.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载并安装（{size}）'**
+  String aboutDownloadInstall(Object size);
+
+  /// No description provided for @aboutDownloadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有线路下载到完整的安装包，请检查网络后重试。'**
+  String get aboutDownloadFailed;
+
+  /// No description provided for @aboutVerified.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装包已下载并通过校验'**
+  String get aboutVerified;
+
+  /// No description provided for @aboutInstall.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装'**
+  String get aboutInstall;
+
+  /// No description provided for @aboutInstallRestart.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装并重启'**
+  String get aboutInstallRestart;
+
+  /// No description provided for @aboutInstallOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开安装包'**
+  String get aboutInstallOpen;
+
+  /// No description provided for @aboutInstallAndroidHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统会请你确认安装，数据会保留。'**
+  String get aboutInstallAndroidHint;
+
+  /// No description provided for @aboutInstallWindowsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'Coursive 会退出并打开安装程序，装好后重新打开。'**
+  String get aboutInstallWindowsHint;
+
+  /// No description provided for @aboutInstallMacHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在打开的窗口里把 Coursive 拖到“应用程序”替换旧版本，然后重新打开。'**
+  String get aboutInstallMacHint;
+
+  /// No description provided for @aboutInstallAppImageHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'新版本会替换当前的 AppImage 文件，然后重新启动。'**
+  String get aboutInstallAppImageHint;
+
+  /// No description provided for @aboutInstallPermission.
+  ///
+  /// In zh, this message translates to:
+  /// **'请允许 Coursive 安装应用，返回后再点一次安装'**
+  String get aboutInstallPermission;
+
+  /// No description provided for @aboutInstallFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法安装：{e}'**
+  String aboutInstallFailed(Object e);
+
+  /// No description provided for @aboutGetPackage.
+  ///
+  /// In zh, this message translates to:
+  /// **'前往发布页'**
+  String get aboutGetPackage;
+
+  /// No description provided for @aboutGetPackageHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这种安装方式由系统的软件包管理，请在发布页选择对应的安装包。'**
+  String get aboutGetPackageHint;
+
+  /// No description provided for @aboutVerifying.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在校验安装包…'**
+  String get aboutVerifying;
+
+  /// No description provided for @aboutDownloadProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载进度'**
+  String get aboutDownloadProgress;
+
+  /// No description provided for @aboutEta.
+  ///
+  /// In zh, this message translates to:
+  /// **'剩余 {time}'**
+  String aboutEta(Object time);
+
+  /// No description provided for @aboutEtaSeconds.
+  ///
+  /// In zh, this message translates to:
+  /// **'{n} 秒'**
+  String aboutEtaSeconds(int n);
+
+  /// No description provided for @aboutRouteDropped.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} 没能送来完整的安装包，已换下一条线路'**
+  String aboutRouteDropped(Object name);
+
+  /// No description provided for @aboutSupportTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'支持 Coursive'**
+  String get aboutSupportTitle;
+
+  /// No description provided for @aboutSupportBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'Coursive 免费开源。如果它帮到了你，可以请作者喝杯咖啡。'**
+  String get aboutSupportBody;
+
+  /// No description provided for @aboutRewardScan.
+  ///
+  /// In zh, this message translates to:
+  /// **'微信扫一扫'**
+  String get aboutRewardScan;
 }
 
 class _AppLocalizationsDelegate
