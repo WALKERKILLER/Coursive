@@ -29,7 +29,11 @@ func TestSnapshotImmutabilityAndConversationV2(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
 	pngBytes := snapshotPNG(t)
-	selection := StudySnapshotSelection{Bounds: []float64{10, 20, 240, 160}, Sources: []StudyAnchor{{WorkspaceID: "one", ID: "a", ObjectID: "old-card"}, {WorkspaceID: "one", ID: "b", ObjectID: "second-card"}}}
+	canvas, err := l.CanvasForLecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	selection := StudySnapshotSelection{Bounds: []float64{10, 20, 240, 160}, Sources: []StudyAnchor{{WorkspaceID: canvas, ID: "a", ObjectID: "old-card"}, {WorkspaceID: canvas, ID: "b", ObjectID: "second-card"}}}
 	a, e := l.SaveStudyAttachment(ctx, "one", bytes.NewReader(pngBytes), selection)
 	if e != nil {
 		t.Fatal(e)
@@ -52,7 +56,8 @@ func TestSnapshotImmutabilityAndConversationV2(t *testing.T) {
 		t.Fatal(e)
 	}
 	lec, _ := l.Store.Lecture(ctx, "one")
-	original, _ := os.ReadFile(l.Abs(lec.Dir + "/study-conversations/test.json"))
+	_, location, _ := l.Native.Snapshot().Conversation(lectureBoard(t, l, lec.ID), "test")
+	original, _ := os.ReadFile(l.Abs(location + "/tree.json"))
 	c.Version = 2
 	c.ContextScope = "course"
 	c.DraftAttachments = []StudyAttachment{a}
@@ -60,7 +65,7 @@ func TestSnapshotImmutabilityAndConversationV2(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	backup, e := os.ReadFile(l.Abs(lec.Dir + "/study-conversations/test.pre-v2.json"))
+	backup, e := os.ReadFile(l.Abs(location + "/tree.pre-v2.json"))
 	if e != nil || !bytes.Equal(backup, original) {
 		t.Fatal("backup", e)
 	}

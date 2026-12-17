@@ -326,8 +326,8 @@ extension _StudyMaterialReader on StudyCanvasState {
       check();
       final name = 'frame-$ms.png';
       final result = widget.standalone
-          ? await widget.api.upload('${widget.api.notebookCanvasPath(widget.notebookId!)}/assets', {'name': name}, Stream.value(bytes), bytes.length)
-          : await widget.api.importStudyAsset(widget.ctl.lectureId, name, Stream.value(bytes), bytes.length);
+          ? await widget.api.upload('${widget.canvasPath}/assets', {'name': name}, Stream.value(bytes), bytes.length)
+          : await widget.api.importStudyAsset(widget.canvasId, name, Stream.value(bytes), bytes.length);
       check();
       final card = StudyCard.fromJson(
         (result['objects'] as List).single as Map,
@@ -605,7 +605,7 @@ extension _StudyMaterialReader on StudyCanvasState {
           () => GlobalKey<_LocalVideoState>(),
         ),
         url: card.path.isEmpty
-            ? widget.api.studyMediaUrl(widget.notebookId ?? widget.ctl.lectureId, card.id)
+            ? widget.api.studyMediaUrl(widget.canvasId, card.id)
             : widget.api.fileUrl(card.path),
         api: widget.api,
         title: card.title,

@@ -2,9 +2,8 @@ part of 'study_canvas.dart';
 
 extension _StudySelectionExport on StudyCanvasState {
   CanvasRef _exportReference(String id, {bool ink = false}) => CanvasRef(
-    widget.notebookId ?? widget.apiWorkspace,
+    widget.canvasId,
     id,
-    notebook: widget.standalone,
     ink: ink,
   );
 

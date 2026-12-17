@@ -30,7 +30,7 @@ const track = {
 
 class _Api extends fixture.FixtureApi {
   _Api() : super(sheet().json()) {
-    responses['${notebookCanvasPath('fixture')}/document'] = doc;
+    responses['${canvasPath('fixture')}/document'] = doc;
     responses['/api/sources/links'] = [
       {'id': 'demo/source', 'title': 'Demo'},
     ];
@@ -406,7 +406,7 @@ void main() {
       expect(data!['lecture_id'], '');
       expect(
         data!['scope'],
-        'e6365663b3c633cbdba13c8f02ec45e68d38210ad49adc134a392496c03e6bc1',
+        'f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d',
       );
       await fixture.close(t);
     },

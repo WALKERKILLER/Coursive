@@ -27,7 +27,7 @@ const pageSource = (page, material = false) => ({
   image_path: "cache/page-" + page + ".png",
   anchor: {
     id: material ? "material" : "object-" + card,
-    object_id: material ? "" : card,
+    objectId: material ? "" : card,
     original_path: material ? pdf : "",
     kind: "pdf",
     page,
@@ -105,7 +105,7 @@ test("drawer worksheet follows a card, discovers a different page, and resumes f
     turns.push(turn);
     inspect = model;
     const job = await runner.start({
-      notebook_id: notebook,
+      notebook_id: canvas, canvas_id:canvas,
       question,
       turn_id: id,
       conversation_id: session,
@@ -151,7 +151,7 @@ test("drawer worksheet follows a card, discovers a different page, and resumes f
       return ask("read_canvas_card", { card_id: card, page: 2, include_image: true });
     return cite(input, 2);
   });
-  assert.equal(b.evidence[0].anchor.object_id, card);
+  assert.equal(b.evidence[0].anchor.objectId, card);
   assert.equal(b.source_coordinates[0].page, 2);
   const c = await run("那下一页第 3 题呢？", [], (input) => {
     if (input.messages.at(-1).role === "user") {
@@ -237,7 +237,7 @@ test("a learner edit during a run refreshes card reads without changing the prop
       assert.equal(name, "read_canvas_card");
       revisions.push(args.revision);
       return { revision, source_token: "proof-" + revision,
-        source: { id: "note", kind: "text", label: "Note", text, anchor: { object_id: "note", fingerprint: "v" + revision } } };
+        source: { id: "note", kind: "text", label: "Note", text, anchor: { objectId: "note", fingerprint: "v" + revision } } };
     },
   );
   const read = async () => JSON.parse((await workspace.execute("read_canvas_card", { card_id: "note" }, scope)).content[0].text);

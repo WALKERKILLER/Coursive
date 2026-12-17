@@ -25,7 +25,7 @@ func TestCanvasListPatchAndDelete(t *testing.T) {
 		t.Fatal("lecture without a saved canvas listed", v)
 	}
 	nb, e := l.CreateCanvas(ctx, "", []string{"os"})
-	if e != nil || nb.Kind != "notebook" || nb.Title != UntitledCanvas || len(nb.PackIDs) != 1 || nb.PackIDs[0] != "os" || !strings.HasPrefix(nb.ID, "nb:") {
+	if e != nil || nb.Kind != "notebook" || nb.Title != UntitledCanvas || len(nb.PackIDs) != 1 || nb.PackIDs[0] != "os" || nb.ID == "" || nb.SpaceID == "" {
 		t.Fatal(e, nb)
 	}
 	if _, e = l.CreateCanvas(ctx, "x", []string{"missing"}); !errors.Is(e, ErrStudyInvalid) {
@@ -43,20 +43,20 @@ func TestCanvasListPatchAndDelete(t *testing.T) {
 		t.Fatal(v)
 	}
 	title, pinned := "复习", true
-	lec, e := l.PatchCanvas(ctx, "lec:one", CanvasPatch{Title: &title, Pinned: &pinned})
+	lec, e := l.PatchCanvas(ctx, lectureBoard(t, l, "one"), CanvasPatch{Title: &title, Pinned: &pinned})
 	if e != nil || lec.Title != "复习" || !lec.Pinned || lec.CardCount == 0 {
 		t.Fatal(e, lec)
 	}
-	if v := list(); v[0].ID != "lec:one" {
+	if v := list(); v[0].ID != lectureBoard(t, l, "one") {
 		t.Fatal("pinned canvas not first", v)
 	}
-	if _, e = l.PatchCanvas(ctx, "lec:one", CanvasPatch{PackIDs: &[]string{}}); !errors.Is(e, ErrStudyInvalid) {
+	if _, e = l.PatchCanvas(ctx, lectureBoard(t, l, "one"), CanvasPatch{PackIDs: &[]string{}}); !errors.Is(e, ErrStudyInvalid) {
 		t.Fatal(e)
 	}
 
 	// Fields this version does not know survive a patch.
-	raw := strings.TrimPrefix(nb.ID, "nb:")
-	rel := "notebooks/" + raw + "/notebook.json"
+	raw := nb.ID
+	rel := boardDir(t, l, raw) + "/canvas.json"
 	b, e := os.ReadFile(l.Abs(rel))
 	if e != nil {
 		t.Fatal(e)
@@ -77,20 +77,20 @@ func TestCanvasListPatchAndDelete(t *testing.T) {
 	if e != nil || !got.Pinned || got.LastOpenedAt == 0 {
 		t.Fatal(e, got)
 	}
-	if b, _ = os.ReadFile(l.Abs(rel)); !strings.Contains(string(b), `"future":"kept"`) {
+	if b, _ = os.ReadFile(l.Abs(rel)); json.Unmarshal(b, &fields) != nil || fields["future"] != "kept" {
 		t.Fatal(string(b))
 	}
 	if v := list(); v[0].ID != nb.ID {
 		t.Fatal("recently opened pinned canvas not first", v)
 	}
 
-	if e = l.DeleteCanvas(ctx, "lec:one", true); !errors.Is(e, ErrStudyConflict) {
+	if e = l.DeleteCanvas(ctx, lectureBoard(t, l, "one"), true); !errors.Is(e, ErrStudyConflict) {
 		t.Fatal(e)
 	}
 	if e = l.DeleteCanvas(ctx, nb.ID, true); e != nil {
 		t.Fatal(e)
 	}
-	if e = l.DeleteCanvas(ctx, "lec:one", false); e != nil {
+	if e = l.DeleteCanvas(ctx, lectureBoard(t, l, "one"), false); e != nil {
 		t.Fatal(e)
 	}
 	if v := list(); len(v) != 0 {
@@ -99,7 +99,7 @@ func TestCanvasListPatchAndDelete(t *testing.T) {
 	if _, e = l.Store.Lecture(ctx, "one"); e != nil {
 		t.Fatal("lecture removed with its canvas", e)
 	}
-	if _, e = l.CanvasSummaryOf(ctx, "bad"); !errors.Is(e, ErrStudyInvalid) {
+	if _, e = l.CanvasSummaryOf(ctx, "bad"); !errors.Is(e, os.ErrNotExist) {
 		t.Fatal(e)
 	}
 }
@@ -108,7 +108,7 @@ func TestUnifiedSearchRanksCanvasCourseFirst(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
 	for _, q := range []string{"TLB", "地址"} {
-		hits, e := l.UnifiedSearch(ctx, q, "lec:one", "", 0)
+		hits, e := l.UnifiedSearch(ctx, q, lectureBoard(t, l, "one"), "", 0)
 		if e != nil || len(hits) == 0 || hits[0].Kind != "transcript" || hits[0].Tier != 3 || hits[0].LectureID != "one" {
 			t.Fatal(q, e, hits)
 		}
@@ -128,7 +128,7 @@ func TestUnifiedSearchFindsCardsNearestFirst(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	raw := strings.TrimPrefix(nb.ID, "nb:")
+	raw := nb.ID
 	card := func(id, text string) StudyObject {
 		return StudyObject{ID: id, Type: "text", Layer: "main", Text: text, X: 1, Y: 1, W: 200, H: 100}
 	}
@@ -162,7 +162,7 @@ func TestUnifiedSearchFindsCardsNearestFirst(t *testing.T) {
 		}
 		return out
 	}
-	if got := cards("快表", nb.ID); strings.Join(got, " ") != nb.ID+"/nb-card/1 lec:one/lec-card/2" {
+	if got := cards("快表", nb.ID); strings.Join(got, " ") != nb.ID+"/nb-card/1 "+lectureBoard(t, l, "one")+"/lec-card/2" {
 		t.Fatal(got)
 	}
 	if got := cards("快表", ""); len(got) != 2 || !strings.HasSuffix(got[0], "/4") {
@@ -173,10 +173,10 @@ func TestUnifiedSearchFindsCardsNearestFirst(t *testing.T) {
 	if _, e = l.SaveStudyCanvas(ctx, "one", lec); e != nil {
 		t.Fatal(e)
 	}
-	if got := cards("快表", "lec:one"); strings.Join(got, " ") != nb.ID+"/nb-card/2" {
+	if got := cards("快表", lectureBoard(t, l, "one")); strings.Join(got, " ") != nb.ID+"/nb-card/2" {
 		t.Fatal(got)
 	}
-	if got := cards("后备缓冲", "lec:one"); strings.Join(got, " ") != "lec:one/lec-card/1" {
+	if got := cards("后备缓冲", lectureBoard(t, l, "one")); strings.Join(got, " ") != lectureBoard(t, l, "one")+"/lec-card/1" {
 		t.Fatal(got)
 	}
 	if e = l.DeleteCanvas(ctx, nb.ID, false); e != nil {

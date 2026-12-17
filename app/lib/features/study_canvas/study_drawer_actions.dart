@@ -34,7 +34,7 @@ extension _DrawerActions on StudyCanvasState {
 
   Future<void> _drawerCitation(Map evidence) async {
     final anchor = evidence['anchor'] as Map?;
-    if (anchor != null && anchor['kind'] == 'pdf' && (anchor['object_id'] ?? '') == '' && anchor['original_path'] is String) {
+    if (anchor != null && anchor['kind'] == 'pdf' && (anchor['objectId'] ?? '') == '' && anchor['original_path'] is String) {
       try {
         final preview = await widget.api.get('${widget.api.canvasPath(_canvasId)}/folder/page', {
           if (anchor['source_lecture_id'] is String) 'lecture_id': anchor['source_lecture_id'] as String,
@@ -50,7 +50,7 @@ extension _DrawerActions on StudyCanvasState {
     }
     if (anchor == null ||
         !('${evidence['source_id']}'.startsWith('file-')) ||
-        (anchor['object_id'] ?? '') != '' ||
+        (anchor['objectId'] ?? '') != '' ||
         (anchor['original_path'] ?? '') == '') {
       await _followEvidence(evidence);
       return;
@@ -105,7 +105,7 @@ extension _DrawerActions on StudyCanvasState {
     if (d == null || !d.editable(d.activeLayer)) return;
     final id = turn['id'] as String, answer = turn['answer'] as String;
     final title = '${turn['question']}'.characters.take(60).toString();
-    final anchors = studyAnswerSources(turn, d.cards, widget.workspaceId);
+    final anchors = studyAnswerSources(turn, d.cards, widget.canvasId);
     final first = anchors.firstOrNull;
     final source = first == null
         ? null

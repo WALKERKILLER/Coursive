@@ -538,7 +538,7 @@ class _ConversationCardViewState extends State<_ConversationCardView> {
     final sources = widget.sources.cast<Map>().where(
       (s) =>
           passage == null ||
-          (s['anchor'] as Map?)?['object_id'] != passage.objectId,
+          (s['anchor'] as Map?)?['objectId'] != passage.objectId,
     );
     final showScope =
         passage == null &&
@@ -618,7 +618,7 @@ class _ConversationCardViewState extends State<_ConversationCardView> {
                 loading: widget.loading,
                 reading: _readingNow(widget.live, widget.sources),
                 build: (s, {required bool row}) {
-                  final id = '${(s['anchor'] as Map?)?['object_id']}';
+                  final id = '${(s['anchor'] as Map?)?['objectId']}';
                   final reading = _readingNow(
                     widget.live,
                     widget.sources,

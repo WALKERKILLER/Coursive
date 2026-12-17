@@ -16,7 +16,7 @@ func TestClipCacheRetainsFrameAndTranscriptAndRebuildsMissingFrame(t *testing.T)
 		t.Fatal(err)
 	}
 	id := n.ID
-	raw := strings.TrimPrefix(id, "nb:")
+	raw := id
 	if _, err = l.UploadFolderMaterial(ctx, id, "clip.mp4", strings.NewReader("recording")); err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestClipCacheRetainsFrameAndTranscriptAndRebuildsMissingFrame(t *testing.T)
 	calls := 0
 	prepare := func(frame, speech bool) StudyMediaClip {
 		t.Helper()
-		clip, err := l.PrepareStudyClip(WithNotebook(ctx, raw), raw, card.ID, 0, 1000, frame, speech, func(ctx context.Context, f *os.File, dir string) (StudyMediaClip, error) {
+		clip, err := l.PrepareStudyClip(StandaloneContext(ctx, raw), raw, card.ID, 0, 1000, frame, speech, func(ctx context.Context, f *os.File, dir string) (StudyMediaClip, error) {
 			calls++
 			clip := StudyMediaClip{}
 			if frame {

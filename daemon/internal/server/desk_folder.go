@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"path/filepath"
-	"strings"
 
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 )
@@ -112,7 +111,11 @@ func (s *Server) applyDeskFolder(ctx context.Context, a *appAction) error {
 	setFolderReceipt(a, receipt)
 	if a.Name == "attach_lecture_materials" {
 		a.Receipt["materials"] = links
-		a.Receipt["lecture_id"] = strings.TrimPrefix(a.Target, "lec:")
+		_, lecture, err := s.Lib.ResolveCanvas(a.Target)
+		if err != nil {
+			return err
+		}
+		a.Receipt["lecture_id"] = lecture
 	}
 	if e != nil {
 		a.Receipt["partial"] = true
@@ -150,5 +153,5 @@ func (s *Server) folderUndoHistory(_ http.ResponseWriter, r *http.Request) (any,
 	if _, e := deskCtx(r.Context(), kind, id); e != nil {
 		return nil, e
 	}
-	return s.Lib.DeskFolderHistory(r.Context(), focusCanvas(deskFocus{kind: kind, id: id}))
+	return s.Lib.DeskFolderHistory(r.Context(), s.focusCanvas(deskFocus{kind: kind, id: id}))
 }

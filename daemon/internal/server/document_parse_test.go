@@ -160,7 +160,7 @@ func TestParseNotebookPagesAndReviewFallback(t *testing.T) {
 			if len(pages) != 2 || pages[0].(map[string]any)["markdown"] != "first page" || pages[1].(map[string]any)["markdown"] != "verified preparation" || count.Load() != 2 || reviews != 2 || cloud.bytes.Load() == 0 {
 				t.Fatal(status)
 			}
-			f, e := lib.StudySource(library.WithNotebook(ctx, book.ID), book.ID, card.Source)
+			f, e := lib.StudySource(library.StandaloneContext(ctx, book.ID), book.ID, card.Source)
 			if e != nil {
 				t.Fatal(e)
 			}

@@ -311,7 +311,7 @@ extension _StudySelectionTools on StudyCanvasState {
     final sources = await _selectionSources(query);
     _checkSelectionEdit(d, edit);
     final imported = await widget.api.importStudyAsset(
-      widget.ctl.lectureId,
+      widget.canvasId,
       'selection-${studyId()}.png',
       Stream.value(bytes),
       bytes.length,

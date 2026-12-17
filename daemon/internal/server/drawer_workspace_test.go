@@ -256,17 +256,9 @@ func TestDrawerCourseResourcesRespectCanvasPacks(t *testing.T) {
 	ctx := s.Ctx
 	for _, course := range []string{"selected", "other"} {
 		lecture := course + "-lesson"
-		dir := "courses/" + course
-		file := dir + "/slides.pdf"
-		if err := s.St.UpsertCourse(ctx, store.Course{ID: course, Title: course}); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.St.SetCourseDir(ctx, course, dir); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.St.UpsertLectures(ctx, []store.Lecture{{ID: lecture, CourseID: course, Title: "演示课"}}); err != nil {
-			t.Fatal(err)
-		}
+		seedCourse(t, s, course, course)
+		lec := seedLecture(t, s, course, lecture, "演示课")
+		file := lec.Dir + "/slides.pdf"
 		if err := s.St.PutAsset(ctx, store.Asset{LectureID: lecture, Kind: "courseware", Path: file}); err != nil {
 			t.Fatal(err)
 		}

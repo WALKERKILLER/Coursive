@@ -232,7 +232,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
                 for (final space in spaces.where((s) => s.state == 'active'))
                   ExpansionTile(
                     title: Text(
-                      space.id == domain.Space.personal
+                      space.personal
                           ? l10n.spacePersonal
                           : space.title,
                     ),
@@ -1114,9 +1114,9 @@ class _AssistantPanelState extends State<AssistantPanel> {
     );
   }
 
-  String _space(AssistantController a) {
+  String? _space(AssistantController a) {
     final id = a.course?.id ?? a.pendingCourse?.id;
-    return id == null ? domain.Space.personal : 'course:$id';
+    return context.read<AppState>().courses.where((c)=>c.id==id).firstOrNull?.spaceId;
   }
 
   Widget _composer(BuildContext context, AssistantController a) {

@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"errors"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"maps"
 	"os"
 	"path"
@@ -13,6 +14,44 @@ import (
 )
 
 func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string) (int64, error) {
+	// Hash before entering publication. A user replacement does not belong
+	// to the download, even if its filename and length still match.
+	preserved := map[string]bool{}
+	if kind == "video" {
+		g := l.Native.Snapshot()
+		if b, ok := g.Lecture(lectureID); ok {
+			s := g.Spaces[b.SpaceID]
+			root, e := os.OpenRoot(l.Root)
+			if e != nil {
+				return 0, e
+			}
+			defer root.Close()
+			assets, e := l.Store.Assets(ctx, lectureID)
+			if e != nil {
+				return 0, e
+			}
+			for _, asset := range assets {
+				if asset.Kind != "video" {
+					continue
+				}
+				rel := strings.TrimPrefix(asset.Path, s.Dir()+"/")
+				m, e := g.ResolveMaterial(b.ID, rel)
+				if e != nil {
+					continue
+				}
+				hash, n, e := vault.Digest(ctx, root, asset.Path)
+				if errors.Is(e, os.ErrNotExist) {
+					continue
+				}
+				if e != nil {
+					return 0, e
+				}
+				if n != m.Size || hash != m.Hash {
+					preserved[asset.Path] = true
+				}
+			}
+		}
+	}
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
@@ -29,7 +68,7 @@ func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string
 	if err != nil {
 		return 0, err
 	}
-	if !hasCleanCoursePath(course, lec.Dir) || path.Dir(lec.Dir) != course.Dir {
+	if !hasCleanCoursePath(course, lec.Dir) || path.Dir(lec.Dir) != course.Dir+"/materials" {
 		return 0, ErrStudyInvalid
 	}
 	assets, err := l.Store.Assets(ctx, lectureID)
@@ -54,7 +93,7 @@ func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string
 		if asset.Kind != kind {
 			continue
 		}
-		if !hasCleanCoursePath(course, asset.Path) || !strings.HasPrefix(asset.Path, lec.Dir+"/") {
+		if !hasCleanCoursePath(course, asset.Path) || !strings.HasPrefix(asset.Path, course.Dir+"/materials/") {
 			return 0, ErrStudyInvalid
 		}
 		changes = append(changes, store.CourseAssetChange{Before: &asset})
@@ -69,14 +108,6 @@ func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string
 		return 0, err
 	}
 	defer root.Close()
-	if kind == "video" {
-		// A downloaded video is also published as a course material under
-		// materials/录像; leaving that copy keeps the disk space and the
-		// video in the course materials list.
-		if err := l.addPublishedVideoCopy(root, course, lec, paths); err != nil {
-			return 0, err
-		}
-	}
 	if err := checkedStudyDir(root, lec.Dir, false); errors.Is(err, os.ErrNotExist) {
 		return 0, l.Store.CommitMediaRemoval(ctx, "", lectureID, kind, nil)
 	} else if err != nil {
@@ -91,6 +122,9 @@ func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string
 			return 0, fileChanged(lec.Dir + "/" + slideDirectory)
 		}
 		defer lease.Close()
+	}
+	for name := range preserved {
+		delete(paths, name)
 	}
 	files, err := lectureMediaRemovalFiles(root, lec.Dir, paths, kind == "slides")
 	if err != nil {
@@ -113,65 +147,13 @@ func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string
 	})
 }
 
-// addPublishedVideoCopy queues the course-material copy published from the
-// lecture's video, plus its receipt, so removing the video frees that space
-// too. Only the copy the receipt describes is touched: a file the learner
-// replaced or edited is left alone.
-func (l *Library) addPublishedVideoCopy(root *os.Root, course store.Course, lec store.Lecture, paths map[string]struct{}) error {
-	if !strings.HasPrefix(lec.Dir, course.Dir+"/") {
-		return nil
-	}
-	inner := strings.TrimPrefix(lec.Dir, course.Dir+"/") + "/" + DownloadedVideoFilename
-	courseRoot, err := openMaterialDirectory(root, course.Dir)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		return err
-	}
-	defer courseRoot.Close()
-	state, err := openMaterialDirectory(courseRoot, "canvas-material-receipts")
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		return err
-	}
-	defer state.Close()
-	key := studyHash(inner)
-	var receipt materialReceipt
-	if err := readMaterialReceipt(state, key+".json", &receipt); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		return err
-	}
-	if !validMaterialPath(receipt.Destination, false) || path.Dir(receipt.Destination) != "录像" {
-		return nil
-	}
-	copyPath := course.Dir + "/materials/" + receipt.Destination
-	info, err := root.Lstat(copyPath)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		return err
-	}
-	if !info.Mode().IsRegular() || info.Size() != receipt.Size {
-		return nil
-	}
-	paths[copyPath] = struct{}{}
-	paths[course.Dir+"/canvas-material-receipts/"+key+".json"] = struct{}{}
-	return nil
-}
-
 func lectureMediaRemovalFiles(root *os.Root, dir string, paths map[string]struct{}, slides bool) ([]assetRemovalFile, error) {
 	var files []assetRemovalFile
 	covered := make(map[string]bool)
 nextPath:
 	for _, rel := range slices.Sorted(maps.Keys(paths)) {
 		if slides {
-			for p := path.Dir(rel); p != dir; p = path.Dir(p) {
+			for p := path.Dir(rel); p != dir && p != "." && p != "/"; p = path.Dir(p) {
 				if covered[p] {
 					continue nextPath // The whole slide tree will move as one unit.
 				}

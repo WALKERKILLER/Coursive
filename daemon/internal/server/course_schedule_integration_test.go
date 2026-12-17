@@ -45,7 +45,7 @@ func TestCourseScheduleHTTP(t *testing.T) {
 		t.Helper()
 		in := map[string]string{"kind": kind}
 		if kind == "ics" {
-			in["spaceId"] = "course:" + course.ID
+			in["spaceId"] = s.courseTarget(course.ID)
 			in["data"] = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Reading//EN\r\nBEGIN:VEVENT\r\nUID:exam\r\nDTSTART;TZID=Asia/Shanghai:20270101T110000\r\nSUMMARY:Review\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
 		}
 		var view lms.AssignmentReview

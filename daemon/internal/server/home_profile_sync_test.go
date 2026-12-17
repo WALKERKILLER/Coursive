@@ -52,9 +52,9 @@ func TestHomeStateAcrossThreeReplicasAndBackup(t *testing.T) {
 		return s
 	}
 	a, b, c := device(), device(), device()
-	putFolderIntegration(t, a.Lib.Root, "courses/pilot/course.json", `{"id":"pilot","title":"Pilot"}`)
-	putFolderIntegration(t, a.Lib.Root, "courses/pilot/one/lecture.json", `{"id":"one","course_id":"pilot","title":"One"}`)
-	putFolderIntegration(t, a.Lib.Root, "courses/alpha/course.json", `{"id":"alpha","title":"Alpha"}`)
+	seedCourse(t, a, "pilot", "Pilot")
+	seedLecture(t, a, "pilot", "one", "One")
+	seedCourse(t, a, "alpha", "Alpha")
 	if _, err := a.Lib.Reindex(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestHomeStateAcrossThreeReplicasAndBackup(t *testing.T) {
 	visit := func(s *Server, id string) {
 		homeJSON(t, s, "PATCH", "/api/canvases/"+id, map[string]int{"last_opened_at": 1}, nil)
 	}
-	visit(a, "lec:one")
+	visit(a, syncCanvasID(t, a, "one"))
 	visit(a, notebook.ID)
 	p := dp.Default()
 	p.Nickname = "Sky"

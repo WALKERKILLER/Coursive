@@ -33,9 +33,7 @@ extension _StudyShelf on StudyCanvasState {
   Future<void> _openMaterialFolder() async {
     final d = document;
     if (d == null) return;
-    final canvas = widget.standalone
-        ? 'nb:${widget.notebookId}'
-        : 'lec:${widget.ctl.lectureId}';
+    final canvas = widget.canvasId;
     final relative = await showDialog<String>(
       context: context,
       builder: (route) => Align(

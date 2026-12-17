@@ -49,8 +49,7 @@ extension _StudySourceNavigation on StudyCanvasState {
   }
 
   bool _followCanvasReference(CoursiveRef ref, String lecture) {
-    if (ref is CanvasRef && ref.notebook == widget.standalone &&
-        ref.lectureId == (widget.notebookId ?? lecture)) {
+    if (ref is CanvasRef && ref.canvasId == widget.canvasId) {
       return _showExportTarget(ref.targetId);
     }
     if (ref is TimeRef && ref.quote == null) {
@@ -119,7 +118,7 @@ extension _StudySourceNavigation on StudyCanvasState {
     final d = document!;
     try {
       final source = Map<String, dynamic>.from(
-        await widget.api.resolveStudySource(widget.ctl.lectureId, cited) as Map,
+        await widget.api.resolveStudySource(widget.canvasId, cited) as Map,
       );
       if (!mounted || document != d) return;
       final text = '${source['text'] ?? ''}';
@@ -176,7 +175,7 @@ extension _StudySourceNavigation on StudyCanvasState {
           );
         } else {
           final imported = await widget.api.importStudyMaterial(
-            widget.ctl.lectureId,
+            widget.canvasId,
             path,
           );
           if (!mounted || document != d) return;
@@ -201,7 +200,7 @@ extension _StudySourceNavigation on StudyCanvasState {
         // otherwise the page itself is the citation.
         final shown = card.page == page
             ? card.text
-            : '${(await widget.api.studyPDFPage(widget.ctl.lectureId, card.source, page) as Map)['text']}';
+            : '${(await widget.api.studyPDFPage(widget.canvasId, card.source, page) as Map)['text']}';
         if (!mounted || document != d) return;
         final words = text.trim();
         final at = words.isEmpty ? -1 : shown.indexOf(words);
@@ -217,7 +216,7 @@ extension _StudySourceNavigation on StudyCanvasState {
             id: '${evidence['id']}',
             objectId: card.id,
             kind: 'text',
-            workspaceId: widget.ctl.lectureId,
+            workspaceId: widget.canvasId,
             sourceLectureId: lecture,
             originalPath: path,
             quote: text.substring(0, math.min(2000, text.length)),
@@ -241,7 +240,7 @@ extension _StudySourceNavigation on StudyCanvasState {
               : exactPDF
               ? 'pdf'
               : 'text',
-          workspaceId: widget.ctl.lectureId,
+          workspaceId: widget.canvasId,
           sourceLectureId: lecture,
           originalPath: path,
           page: page,

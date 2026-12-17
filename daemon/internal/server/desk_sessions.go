@@ -37,7 +37,7 @@ func deskCtx(ctx context.Context, kind, id string) (context.Context, error) {
 	case "lecture":
 		return ctx, nil
 	case "notebook":
-		return library.WithNotebook(ctx, id), nil
+		return library.StandaloneContext(ctx, id), nil
 	}
 	return ctx, badRequest("无效的画布类型")
 }
@@ -134,7 +134,7 @@ func (s *Server) deskDecision(_ http.ResponseWriter, r *http.Request) (any, erro
 	defer s.bridge.mu.Unlock()
 	state, e := s.decideDesk(ctx, kind, id, r.PathValue("task"), r.PathValue("action"))
 	if e == nil && state.State == "accepted" && s.bridge.trustPath != "" {
-		canvas := canvasForDesk(kind, id)
+		canvas := s.canvasForDesk(kind, id)
 		rows, _, err := s.receiptsMatching(func(r deskReceipt) bool {
 			return r.Name == "propose" && r.Canvas == canvas && r.PendingTask == state.ID && r.Result == nil
 		})
@@ -150,7 +150,7 @@ func (s *Server) deskDecision(_ http.ResponseWriter, r *http.Request) (any, erro
 		}
 	}
 	if e == nil && state.ExternalChange {
-		s.bridge.audit.record("propose", focusCanvas(deskFocus{kind: kind, id: id}), state.State, "")
+		s.bridge.audit.record("propose", s.focusCanvas(deskFocus{kind: kind, id: id}), state.State, "")
 	}
 	if e == nil && s.Bus != nil {
 		s.Bus.Publish("desk_changed", map[string]any{"kind": kind, "id": id, "task": state.ID, "state": state.State})
@@ -253,7 +253,7 @@ func (s *Server) runDeskTool(w http.ResponseWriter, r *http.Request, ctx context
 		if e != nil {
 			return nil, e
 		}
-		return deskCanvasMap(d, g, q.Offset, ""), nil
+		return s.deskCanvasMap(d, g, q.Offset, ""), nil
 	case "source_slice", "locate":
 		var q struct {
 			Card     string    `json:"card"`
@@ -317,10 +317,7 @@ func (s *Server) runDeskTool(w http.ResponseWriter, r *http.Request, ctx context
 		}
 		src.ImagePath = ""
 		if r.PathValue("tool") == "source_slice" && src.Text != "" && src.Anchor.Fingerprint != "" {
-			canvas := "lec:" + g.ID
-			if g.Kind == "notebook" {
-				canvas = "nb:" + g.ID
-			}
+			canvas := s.canvasForDesk(g.Kind, g.ID)
 			token, e := s.bridge.proofs.issue(g.Session, g.Task, g.Expires, evidenceRead{Tool: "source_slice", Canvas: canvas, Selection: &query, Version: digest([]byte(src.Text)), Anchor: src.Anchor})
 			if e != nil {
 				return nil, e
@@ -414,7 +411,7 @@ func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx cont
 		if q.RequestID == "" {
 			g.Task = digest([]byte(library.NewID()))[:32]
 		} else {
-			g.Task = digest([]byte(canvasForDesk(g.Kind, g.ID) + "|propose|" + q.RequestID))[:32]
+			g.Task = digest([]byte(s.canvasForDesk(g.Kind, g.ID) + "|propose|" + q.RequestID))[:32]
 		}
 	}
 	if r.PathValue("tool") == "propose_canvas_changes" {
@@ -458,7 +455,7 @@ func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx cont
 		out["base"], out["object_ids"], out["receipt_id"] = doc.BaseHash, ids, g.Task
 	}
 	if e == nil && g.Session != "" {
-		s.bridge.audit.record("propose", focusCanvas(deskFocus{kind: g.Kind, id: g.ID}), draft.Decision.State, fmt.Sprintf("%d 项卡片或连线操作", len(q.Operations)))
+		s.bridge.audit.record("propose", s.focusCanvas(deskFocus{kind: g.Kind, id: g.ID}), draft.Decision.State, fmt.Sprintf("%d 项卡片或连线操作", len(q.Operations)))
 	}
 	if e == nil && s.Bus != nil {
 		s.Bus.Publish("desk_changed", map[string]any{"kind": g.Kind, "id": g.ID, "task": g.Task, "state": draft.Decision.State})

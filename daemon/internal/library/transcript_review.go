@@ -55,7 +55,7 @@ func (l *Library) reviewRoot(ctx context.Context, id string) (*os.Root, string, 
 	if err != nil {
 		return nil, "", nil, err
 	}
-	if lec.Dir == "" || path.Clean(lec.Dir) != lec.Dir || !strings.HasPrefix(lec.Dir, "courses/") {
+	if lec.Dir == "" || path.Clean(lec.Dir) != lec.Dir || !strings.HasPrefix(lec.Dir, "spaces/") {
 		return nil, "", nil, fmt.Errorf("课次尚无本机目录")
 	}
 	segs, err := l.Store.Segments(ctx, id, 0, 0)

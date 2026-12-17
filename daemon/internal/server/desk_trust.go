@@ -143,7 +143,7 @@ func (s *Server) deskTrustSettings(w http.ResponseWriter, r *http.Request) (any,
 		return nil, apiError{503, "本机助手连接未启动"}
 	}
 	s.refreshDeskPolicy()
-	canvas := focusCanvas(s.activeDesk())
+	canvas := s.focusCanvas(s.activeDesk())
 	if b.trust.Canvas != "" {
 		canvas = b.trust.Canvas
 	}

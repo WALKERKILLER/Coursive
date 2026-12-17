@@ -16,11 +16,22 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 )
 
-func canvasForDesk(kind, id string) string {
+func (s *Server) canvasForDesk(kind, id string) string {
 	if kind == "notebook" {
-		return "nb:" + id
+		return id
 	}
-	return "lec:" + id
+	if kind != "lecture" || id == "" {
+		return ""
+	}
+	b, _ := s.Lib.Native.Snapshot().Lecture(id)
+	return b.ID
+}
+func (s *Server) courseTarget(id string) string {
+	if id == "" {
+		return ""
+	}
+	sp, _ := s.Lib.Native.Snapshot().Course(id)
+	return sp.ID
 }
 func (s *evidenceStore) lookup(session, task, canvas, token string) (evidenceRead, error) {
 	s.mu.Lock()
@@ -44,7 +55,7 @@ func (s *Server) verifyDeskRead(ctx context.Context, p evidenceRead) (string, er
 		return page.Text, nil
 	}
 	if p.Tool == "source_slice" {
-		kind, id, e := library.SplitCanvasID(p.Canvas)
+		kind, id, e := s.Lib.ResolveCanvas(p.Canvas)
 		if e != nil || p.Selection == nil {
 			return "", changed
 		}
@@ -88,7 +99,7 @@ func (s *Server) verifyDeskRead(ctx context.Context, p evidenceRead) (string, er
 }
 
 func (s *Server) describeRichOperations(ctx context.Context, g deskGrant, ops []library.DeskOperation) error {
-	canvas := canvasForDesk(g.Kind, g.ID)
+	canvas := s.canvasForDesk(g.Kind, g.ID)
 	for i := range ops {
 		op := &ops[i]
 		if len(op.SourceTokens) > 16 || (len(op.SourceTokens) > 0 && op.Op != "add" && op.Op != "update") {
@@ -176,7 +187,7 @@ func deskFileHash(r io.Reader) (string, error) {
 // Conversion receives an immutable approved copy. An adjacent replacement
 // cannot change the bytes delivered to the native PDF/image/video importer.
 func (s *Server) snapshotDeskMaterial(ctx context.Context, kind, id string, op *library.DeskOperation, files map[string]*os.File) error {
-	canvas := canvasForDesk(kind, id)
+	canvas := s.canvasForDesk(kind, id)
 	f, e := s.Lib.OpenFolderMaterial(ctx, canvas, op.Path)
 	if e != nil {
 		return e
@@ -210,7 +221,7 @@ func (s *Server) prepareDeskAcceptance(ctx context.Context, kind, id string, d *
 		op := &d.Operations[i]
 		for _, proof := range op.Verified {
 			var p evidenceRead
-			if json.Unmarshal(proof.Read, &p) != nil || p.Canvas != canvasForDesk(kind, id) {
+			if json.Unmarshal(proof.Read, &p) != nil || p.Canvas != s.canvasForDesk(kind, id) {
 				return library.ErrStudyInvalid
 			}
 			if _, e := s.verifyDeskRead(ctx, p); e != nil {
@@ -223,7 +234,7 @@ func (s *Server) prepareDeskAcceptance(ctx context.Context, kind, id string, d *
 				return e
 			}
 		case "add_quiz_card":
-			q, e := s.scopedQuiz(ctx, canvasForDesk(kind, id), op.QuizID)
+			q, e := s.scopedQuiz(ctx, s.canvasForDesk(kind, id), op.QuizID)
 			if e != nil {
 				return e
 			}
@@ -235,7 +246,7 @@ func (s *Server) prepareDeskAcceptance(ctx context.Context, kind, id string, d *
 			if e != nil {
 				return e
 			}
-			if e = s.checkCourse(ctx, canvasForDesk(kind, id), lec.CourseID); e != nil {
+			if e = s.checkCourse(ctx, s.canvasForDesk(kind, id), lec.CourseID); e != nil {
 				return e
 			}
 			op.Materialized = &library.StudyObject{Type: "video", Generation: "desk-lecture", DocumentID: lec.ID, W: 640, H: 400, Title: op.Title}
@@ -261,7 +272,7 @@ func (s *Server) deskSourceLocation(_ http.ResponseWriter, r *http.Request) (any
 						continue
 					}
 					var p evidenceRead
-					if json.Unmarshal(proof.Read, &p) != nil || p.Canvas != canvasForDesk(kind, id) {
+					if json.Unmarshal(proof.Read, &p) != nil || p.Canvas != s.canvasForDesk(kind, id) {
 						return nil, library.ErrStudyInvalid
 					}
 					body, e := s.verifyDeskRead(ctx, p)
@@ -294,7 +305,7 @@ func (s *Server) previewDeskMaterial(w http.ResponseWriter, r *http.Request) (an
 			if op.ID != r.PathValue("card") || op.Op != "add_material_card" {
 				continue
 			}
-			f, e := s.Lib.OpenFolderMaterial(ctx, canvasForDesk(kind, id), op.Path)
+			f, e := s.Lib.OpenFolderMaterial(ctx, s.canvasForDesk(kind, id), op.Path)
 			if e != nil {
 				return nil, materialError(e)
 			}

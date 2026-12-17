@@ -230,7 +230,7 @@ func studyPDFCacheDir(canvasDir, source string) string {
 
 func (l *Library) canvasPDFPage(ctx context.Context, id, source string, page int, notebook bool) (StudyPDFPage, error) {
 	var out StudyPDFPage
-	if page < 1 || page > 5000 || path.Base(source) != "source.pdf" {
+	if page < 1 || page > 5000 || !strings.EqualFold(path.Ext(source), ".pdf") {
 		return out, ErrStudyInvalid
 	}
 	var root *os.Root
@@ -247,7 +247,7 @@ func (l *Library) canvasPDFPage(ctx context.Context, id, source string, page int
 		return out, e
 	}
 	defer root.Close()
-	if !strings.HasPrefix(source, canvasDir+"/study-assets/") {
+	if !strings.HasPrefix(source, "materials/") && !strings.HasPrefix(source, canvasDir+"/study-assets/") {
 		return out, ErrStudyInvalid
 	}
 	f, e := openStudySource(root, canvasDir, source)

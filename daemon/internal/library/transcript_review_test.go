@@ -125,3 +125,29 @@ func TestTranscriptReviewRejectsUnanchoredAndOverlappingGuesses(t *testing.T) {
 		t.Fatal("ambiguous occurrence accepted")
 	}
 }
+
+func reopenNative(t *testing.T, l *Library) *Library {
+	t.Helper()
+	other, e := Open(l.Root, l.Store)
+	if e != nil {
+		t.Fatal(e)
+	}
+	return other
+}
+func lectureBoard(t *testing.T, l *Library, id string) string {
+	t.Helper()
+	board, err := l.CanvasForLecture(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return board
+}
+func boardDir(t *testing.T, l *Library, id string) string {
+	t.Helper()
+	g := l.Native.Snapshot()
+	b, ok := g.Canvases[id]
+	if !ok {
+		t.Fatalf("missing canvas %q", id)
+	}
+	return b.Dir(g.Spaces[b.SpaceID])
+}

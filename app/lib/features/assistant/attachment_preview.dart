@@ -177,7 +177,7 @@ class _PreviewState extends State<AttachmentPreview> {
           ),
         );
       } else if (library) {
-        var space = widget.space ?? domain.Space.personal;
+        var space = widget.space ?? await api.spaceIdFor();
         if (widget.canvas != null) {
           final spaces = await api.spaces();
           space =

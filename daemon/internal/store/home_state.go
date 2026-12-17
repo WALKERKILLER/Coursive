@@ -36,14 +36,14 @@ func validCourseField(key string, v any) bool {
 }
 
 func (s *Store) exportHomeState(ctx context.Context, st *UserState) error {
-	rows, err := s.DB.QueryContext(ctx, `SELECT kind,id,CASE WHEN opened_at<100000000000 THEN opened_at*1000 ELSE opened_at END FROM canvas_visits ORDER BY kind,id`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT canvas_id,kind,id,CASE WHEN opened_at<100000000000 THEN opened_at*1000 ELSE opened_at END FROM canvas_visits ORDER BY kind,id`)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var v CanvasVisit
-		if err := rows.Scan(&v.Kind, &v.ID, &v.OpenedAt); err != nil {
+		if err := rows.Scan(&v.CanvasID, &v.Kind, &v.ID, &v.OpenedAt); err != nil {
 			return err
 		}
 		st.CanvasVisits = append(st.CanvasVisits, v)
@@ -73,7 +73,7 @@ func mergeHomeState(ctx context.Context, tx *sql.Tx, in UserState) (bool, error)
 	changed := false
 	ceiling := time.Now().Add(24 * time.Hour).UnixMilli()
 	for _, v := range in.CanvasVisits {
-		if (v.Kind != "lecture" && v.Kind != "notebook") || v.ID == "" || len(v.ID) > 256 || strings.ContainsAny(v.ID, "/\\\x00\r\n") || v.OpenedAt <= 0 {
+		if v.CanvasID == "" || len(v.CanvasID) > 1024 || strings.ContainsAny(v.CanvasID, "\x00\r\n") || (v.Kind != "lecture" && v.Kind != "notebook") || v.ID == "" || len(v.ID) > 256 || strings.ContainsAny(v.ID, "/\\\x00\r\n") || v.OpenedAt <= 0 {
 			continue
 		}
 		if v.OpenedAt < 100000000000 {
@@ -82,7 +82,7 @@ func mergeHomeState(ctx context.Context, tx *sql.Tx, in UserState) (bool, error)
 		if v.OpenedAt > ceiling {
 			continue
 		}
-		res, err := tx.ExecContext(ctx, `INSERT INTO canvas_visits(canvas_id,kind,id,opened_at) VALUES(?,?,?,?) ON CONFLICT(canvas_id) DO UPDATE SET opened_at=excluded.opened_at WHERE excluded.opened_at>CASE WHEN canvas_visits.opened_at<100000000000 THEN canvas_visits.opened_at*1000 ELSE canvas_visits.opened_at END `, visitKey(v.Kind, v.ID), v.Kind, v.ID, v.OpenedAt)
+		res, err := tx.ExecContext(ctx, `INSERT INTO canvas_visits(canvas_id,kind,id,opened_at) VALUES(?,?,?,?) ON CONFLICT(canvas_id) DO UPDATE SET opened_at=excluded.opened_at WHERE excluded.opened_at>CASE WHEN canvas_visits.opened_at<100000000000 THEN canvas_visits.opened_at*1000 ELSE canvas_visits.opened_at END `, v.CanvasID, v.Kind, v.ID, v.OpenedAt)
 		if err != nil {
 			return false, err
 		}

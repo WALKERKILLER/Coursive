@@ -21,8 +21,8 @@ type StudyAnchor struct {
 	SourceLectureID string    `json:"source_lecture_id,omitempty"`
 	OriginalPath    string    `json:"original_path,omitempty"`
 	ID              string    `json:"id"`
-	WorkspaceID     string    `json:"workspace_id"`
-	ObjectID        string    `json:"object_id"`
+	WorkspaceID     string    `json:"canvasId"`
+	ObjectID        string    `json:"objectId"`
 	Kind            string    `json:"kind"`
 	DocumentID      string    `json:"document_id,omitempty"`
 	Page            int       `json:"page,omitempty"`
@@ -35,6 +35,8 @@ type StudyAnchor struct {
 	Region          []float64 `json:"region,omitempty"`
 	InkRegion       []float64 `json:"ink_region,omitempty"`
 	StrokeIDs       []string  `json:"stroke_ids,omitempty"`
+	SpaceID         string    `json:"spaceId,omitempty"`
+	MaterialID      string    `json:"materialId,omitempty"`
 }
 type StudyBrush struct {
 	Family    string  `json:"family"`
@@ -257,13 +259,20 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 	if q.TextOffset < 0 || (q.TextOffset > 0 && len(q.Objects) != 1) {
 		return out, ErrStudyInvalid
 	}
-	if InNotebook(ctx, id) && q.IncludeVideo {
+	if IsStandalone(ctx, id) && q.IncludeVideo {
 		return out, ErrStudyInvalid
 	}
 	d, e := l.StudyCanvas(ctx, id)
 	if e != nil {
 		return out, e
 	}
+	g := l.Native.Snapshot()
+	if !IsStandalone(ctx, id) {
+		if board, ok := g.Lecture(id); ok {
+			out.WorkspaceID = board.ID
+		}
+	}
+	owner := g.Canvases[out.WorkspaceID].SpaceID
 	out.Revision = d.Revision
 	if q.Revision != d.Revision {
 		return out, ErrStudyConflict
@@ -300,7 +309,7 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 			return out, ErrStudyInvalid
 		}
 		if o.Type == "text" && o.Generation == "linked-note" {
-			if InNotebook(ctx, id) {
+			if IsStandalone(ctx, id) {
 				return out, ErrStudyInvalid
 			}
 			note, err := l.Store.Note(ctx, o.DocumentID)
@@ -344,7 +353,7 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 		var boxes []StudyTextBox
 		missingMedia := false
 		if o.Type == "pdfdoc" {
-			page, err := l.canvasPDFPage(ctx, id, o.Source, o.Page, InNotebook(ctx, id))
+			page, err := l.canvasPDFPage(ctx, id, o.Source, o.Page, IsStandalone(ctx, id))
 			if err != nil {
 				if !errors.Is(err, os.ErrNotExist) {
 					return out, err
@@ -383,7 +392,7 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 			selection = scoped
 		}
 		text := studyText(o)
-		anchor := StudyAnchor{ID: "object-" + o.ID, WorkspaceID: id, ObjectID: o.ID, Kind: o.Type, DocumentID: o.DocumentID, Page: o.Page, SourceLectureID: o.SourceLectureID, OriginalPath: o.OriginalPath, Fingerprint: studyHash(text)}
+		anchor := StudyAnchor{ID: "object-" + o.ID, WorkspaceID: out.WorkspaceID, SpaceID: owner, ObjectID: o.ID, Kind: o.Type, DocumentID: o.DocumentID, Page: o.Page, SourceLectureID: o.SourceLectureID, OriginalPath: o.OriginalPath, Fingerprint: studyHash(text)}
 		// Paged PDF cards still use the PDF source-anchor contract.
 		if anchor.Kind == "pdfdoc" {
 			anchor.Kind = "pdf"
@@ -507,7 +516,7 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 			return out, ErrStudyInvalid
 		}
 		raw, _ := json.Marshal(selected)
-		a := StudyAnchor{ID: "selected-ink", WorkspaceID: id, ObjectID: q.Selection.ObjectID, Kind: "ink", Region: q.Selection.Region, StrokeIDs: q.Selection.StrokeIDs, Fingerprint: studyHash(string(raw))}
+		a := StudyAnchor{ID: "selected-ink", WorkspaceID: out.WorkspaceID, SpaceID: owner, ObjectID: q.Selection.ObjectID, Kind: "ink", Region: q.Selection.Region, StrokeIDs: q.Selection.StrokeIDs, Fingerprint: studyHash(string(raw))}
 		if len(selected) > 0 {
 			a.Page = selected[0].Page
 		}
@@ -549,7 +558,7 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 				fingerprint = clip.Fingerprint
 			}
 		}
-		a := StudyAnchor{ID: "lecture-video", WorkspaceID: id, ObjectID: "lecture", Kind: "video", TimeStartMs: from, TimeEndMs: to, Fingerprint: fingerprint}
+		a := StudyAnchor{ID: "lecture-video", WorkspaceID: out.WorkspaceID, SpaceID: owner, ObjectID: "lecture", Kind: "video", TimeStartMs: from, TimeEndMs: to, Fingerprint: fingerprint}
 		out.Sources = append(out.Sources, StudyContextSource{ID: a.ID, Label: "当前课程视频的邻近讲解", Kind: "video", Availability: availability, Text: text, ImagePath: image, Anchor: a})
 	}
 	return out, nil

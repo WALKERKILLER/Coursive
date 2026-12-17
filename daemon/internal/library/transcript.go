@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path"
-	"path/filepath"
+
 	"regexp"
 	"strconv"
 	"strings"
@@ -260,7 +260,7 @@ func srtMs(h, mi, se, frac string) int64 {
 // It once parsed with fmt.Sscan, which takes a leading zero as octal: 08
 // and 09 read as 0, so cues in minutes 8 and 9, or at seconds 8 and 9, moved
 // back in time whenever the index was rebuilt from files.
-// [Library.RepairTranscripts] fixes lectures indexed that way.
+
 func ParseSRT(s string) []store.Segment {
 	var out []store.Segment
 	blocks := regexp.MustCompile(`\r?\n\r?\n`).Split(strings.TrimSpace(s), -1)
@@ -277,29 +277,4 @@ func ParseSRT(s string) []store.Segment {
 		}
 	}
 	return out
-}
-
-// RepairTranscripts re-reads transcript.srt for lectures whose indexed
-// segments run backwards in time, the mark of the old octal parse, and
-// returns how many it repaired.
-func (l *Library) RepairTranscripts(ctx context.Context) (int, error) {
-	ids, err := l.Store.DisorderedTranscripts(ctx)
-	if err != nil || len(ids) == 0 {
-		return 0, err
-	}
-	n := 0
-	for _, id := range ids {
-		lec, err := l.Store.Lecture(ctx, id)
-		if err != nil || lec.Dir == "" {
-			continue
-		}
-		raw, err := os.ReadFile(filepath.Join(l.Abs(lec.Dir), "transcript.srt"))
-		if err != nil {
-			continue
-		}
-		if segs := ParseSRT(string(raw)); len(segs) > 0 && l.Store.ReplaceSegments(ctx, id, segs) == nil {
-			n++
-		}
-	}
-	return n, nil
 }

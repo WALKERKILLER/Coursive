@@ -196,8 +196,8 @@ func TestPendingReadersRecoverBeforeExchangeAccess(t *testing.T) {
 		want RefreshScope
 	}{
 		{"notes/new.md", RefreshScope{Library: true}},
-		{"notebooks/book/notebook.json", RefreshScope{Canvases: true}},
-		{"courses/course/lesson/canvas-meta.json", RefreshScope{Canvases: true}},
+		{"spaces/home/canvases/book/notebook.json", RefreshScope{Canvases: true}},
+		{"spaces/course/canvases/lesson/canvas.json", RefreshScope{Canvases: true}},
 	} {
 		t.Run(tc.file, func(t *testing.T) {
 			b, _ := folderWithIncomingFile(t, tc.file)

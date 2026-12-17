@@ -18,7 +18,7 @@ func TestDeskDraft20CardsSurvivesEditsAndRepeatedActions(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	ctx := WithNotebook(t.Context(), n.ID)
+	ctx := StandaloneContext(t.Context(), n.ID)
 	d, e := l.StudyCanvas(ctx, n.ID)
 	if e != nil {
 		t.Fatal(e)
@@ -111,7 +111,7 @@ func TestDeskHistoryListsDecisionsFromTheLatest(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	ctx := WithNotebook(t.Context(), n.ID)
+	ctx := StandaloneContext(t.Context(), n.ID)
 	d, e := l.StudyCanvas(ctx, n.ID)
 	if e != nil {
 		t.Fatal(e)
@@ -175,7 +175,7 @@ func TestVersionedDeskNotesRestartAndReaderFixture(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	ctx := WithNotebook(t.Context(), n.ID)
+	ctx := StandaloneContext(t.Context(), n.ID)
 	d, e := l.StudyCanvas(ctx, n.ID)
 	if e != nil {
 		t.Fatal(e)
@@ -191,7 +191,7 @@ func TestVersionedDeskNotesRestartAndReaderFixture(t *testing.T) {
 	if e != nil || saved.Operations[0].Format != "markdown" {
 		t.Fatal(saved, e)
 	}
-	restart := &Library{Root: l.Root, Store: l.Store}
+	restart := reopenNative(t, l)
 	if _, e = restart.StageDeskDraft(ctx, n.ID, task, p); e != nil {
 		t.Fatal("retry", e)
 	}
@@ -251,7 +251,7 @@ func TestLegacyDeskNotePendingAndAcceptedRemainUndoable(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			ctx := WithNotebook(t.Context(), n.ID)
+			ctx := StandaloneContext(t.Context(), n.ID)
 			d, e := l.StudyCanvas(ctx, n.ID)
 			if e != nil {
 				t.Fatal(e)
@@ -277,7 +277,7 @@ func TestLegacyDeskNotePendingAndAcceptedRemainUndoable(t *testing.T) {
 			if _, e = l.DecideDeskDraft(ctx, n.ID, task, "accepted"); e != nil {
 				t.Fatal(e)
 			}
-			l = &Library{Root: l.Root, Store: l.Store}
+			l = reopenNative(t, l)
 			d, e = l.StudyCanvas(ctx, n.ID)
 			if e != nil || d.Objects[0].Format != "" || d.Objects[0].W != 360 || d.Objects[0].H != 180 {
 				t.Fatal(d.Objects, e)

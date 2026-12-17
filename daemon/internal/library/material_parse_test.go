@@ -42,7 +42,7 @@ func TestFolderPDFPreparationIsExplicitSharedAndRebuildable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = os.Stat(l.Abs("notebooks/" + strings.TrimPrefix(n.ID, "nb:") + "/.coursive/mineru")); !errors.Is(err, os.ErrNotExist) {
+	if _, err = os.Stat(l.Abs("notebooks/" + n.ID + "/.coursive/mineru")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("eager parse", err)
 	}
 	parser := new(fixtureParser)

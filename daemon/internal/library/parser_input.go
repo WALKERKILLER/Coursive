@@ -5,12 +5,11 @@ import (
 	"errors"
 	"io"
 	"os"
-	"path/filepath"
 )
 
 // The caller supplies an already-validated descriptor. Published snapshots
 // never share mutable file data with the original.
-func copyMaterialSnapshot(ctx context.Context, source *os.File, dest *os.Root, name string) error {
+func stageParserInput(ctx context.Context, source *os.File, dest *os.Root, name string) error {
 	before, err := source.Stat()
 	if err != nil {
 		return err
@@ -21,9 +20,7 @@ func copyMaterialSnapshot(ctx context.Context, source *os.File, dest *os.Root, n
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if cloned, err := cloneMaterialSnapshot(source, dest, name); err != nil {
-		return err
-	} else if !cloned {
+	{
 		f, err := dest.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if err != nil {
 			return err
@@ -52,21 +49,4 @@ func copyMaterialSnapshot(ctx context.Context, source *os.File, dest *os.Root, n
 		dest.Remove(name)
 	}
 	return err
-}
-
-func (l *Library) PlaceFolderMaterial(ctx context.Context, id, rel string) (StudyImport, error) {
-	file, err := l.OpenFolderMaterial(ctx, id, rel)
-	if err != nil {
-		return StudyImport{}, err
-	}
-	defer file.Close()
-	name := filepath.Base(rel)
-	kind, raw, err := SplitCanvasID(id)
-	if err != nil {
-		return StudyImport{}, err
-	}
-	if kind == "notebook" {
-		return l.ImportNotebookAsset(ctx, raw, name, file, true)
-	}
-	return l.ImportStudyAsset(ctx, raw, name, file)
 }

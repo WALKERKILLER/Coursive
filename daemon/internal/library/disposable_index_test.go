@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/upgrade"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -136,7 +137,7 @@ func domainSnapshot(t *testing.T, l *Library) map[string][]string {
 }
 
 func TestReindexFromEmptyDB(t *testing.T) {
-	l := reopenIndex(t, v4.Build(t))
+	l := reopenIndex(t, upgradedFixture(t))
 	ctx := t.Context()
 	st := l.Store
 	must := func(err error) {
@@ -150,7 +151,7 @@ func TestReindexFromEmptyDB(t *testing.T) {
 	must(st.PutSettings(ctx, map[string]json.RawMessage{"theme": json.RawMessage(`"dark"`)}))
 	must(st.SaveDeskViewport(ctx, "opaque:key", store.DeskViewport{1, 2, 3, 4}))
 	must(st.PutJob(ctx, store.Job{ID: "queue", State: "queued", Kind: "video", CourseID: "C", LectureID: "L"}))
-	must(st.VisitCanvas(ctx, "canvas", "opaque:key"))
+	must(st.VisitCanvas(ctx, "canvas", "opaque:key", "opaque:key"))
 	must(st.SavePlayback(ctx, "L", store.Playback{PositionMs: 1250, DurationMs: 4000, Speed: 1.25}))
 	_, err := st.AddBookmark(ctx, store.Bookmark{LectureID: "L", TMs: 1275, Label: "Review"})
 	must(err)
@@ -185,7 +186,7 @@ func assertRebuild(t *testing.T, l *Library) {
 // Exercise deletes, renames, duplicate identities and retained history with a
 // reproducible operation stream. Snapshot the live index before any reindex.
 func TestReindexMutationSequence(t *testing.T) {
-	l := reopenIndex(t, v4.Build(t))
+	l := reopenIndex(t, upgradedFixture(t))
 	ctx := t.Context()
 	r := rand.New(rand.NewPCG(5, 18))
 	live := map[string]bool{}
@@ -210,7 +211,7 @@ func TestReindexMutationSequence(t *testing.T) {
 		case 5:
 			err = l.Store.SavePlayback(ctx, "L", store.Playback{PositionMs: int64(r.IntN(4000)), DurationMs: 4000, Speed: 1})
 		case 6:
-			err = l.Store.VisitCanvas(ctx, "canvas", "opaque:"+id)
+			err = l.Store.VisitCanvas(ctx, "canvas", "opaque:"+id, "opaque:"+id)
 		case 7:
 			var bookmark int64
 			bookmark, err = l.Store.AddBookmark(ctx, store.Bookmark{LectureID: "L", Label: id, TMs: int64(i)})
@@ -230,4 +231,17 @@ func TestReindexMutationSequence(t *testing.T) {
 		t.Fatal("unsettled journals")
 	}
 	assertRebuild(t, l)
+}
+
+func upgradedFixture(t *testing.T) string {
+	t.Helper()
+	root := v4.Build(t)
+	if _, e := upgrade.Stage(t.Context(), root, root, "catalog", nil); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := upgrade.Activate(t.Context(), root, root, nil); e != nil {
+		t.Fatal(e)
+	}
+	t.Cleanup(func() { os.RemoveAll(root + ".v4.bak") })
+	return root
 }

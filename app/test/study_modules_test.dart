@@ -133,7 +133,7 @@ void main() {
     var created = 0;
     for (final notebook in [false, true]) {
       final api = AnswerApi(StudyDocument().json());
-      api.responses['${api.notebookCanvasPath('fixture')}/document'] = api.doc;
+      api.responses['${api.canvasPath('fixture')}/document'] = api.doc;
       await fixture.open(
         t,
         api,
@@ -240,7 +240,7 @@ void main() {
       final api = AnswerApi(
         doc.json(),
         sources: [
-          {'kind': 'text', 'object_id': 'text', 'quote': '课程原文'},
+          {'kind': 'text', 'objectId': 'text', 'quote': '课程原文'},
         ],
       );
       final key = await fixture.open(t, api);

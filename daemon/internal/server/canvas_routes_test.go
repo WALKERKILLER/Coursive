@@ -43,30 +43,14 @@ func TestCanvasRouteContract(t *testing.T) {
 		for _, op := range rows {
 			method, name, _ := strings.Cut(op, " ")
 			check(method, "/api/canvases/{id}/"+name)
-			suffix := "/" + name
-			if name == "document" {
-				suffix = ""
-			}
-			check(method, "/api/lectures/{id}/study-canvas"+suffix)
 		}
-	}
-	for _, op := range fixture.Shared {
-		method, name, _ := strings.Cut(op, " ")
-		path := "/api/notebooks/{id}/canvas/" + name
-		switch name {
-		case "document":
-			path = "/api/notebooks/{id}/canvas"
-		case "assets", "pdf-page":
-			path = "/api/notebooks/{id}/" + name
-		}
-		check(method, path)
 	}
 	if len(routes) != 0 {
 		t.Fatal("undocumented registrations", routes)
 	}
 }
 
-func TestCanvasAliasesShareDocumentAndKeepIdenticalRawIDsSeparate(t *testing.T) {
+func TestCanvasIDsKeepIdenticalExternalIDsSeparate(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
 	st, err := store.Open(filepath.Join(dir, "library.db"))
@@ -108,16 +92,15 @@ func TestCanvasAliasesShareDocumentAndKeepIdenticalRawIDsSeparate(t *testing.T) 
 		}
 		return d
 	}
-	for _, tc := range []struct{ kind, legacy string }{
-		{"nb", "/api/notebooks/" + nb.ID + "/canvas"},
-		{"lec", "/api/lectures/" + nb.ID + "/study-canvas"},
-	} {
-		canonical := "/api/canvases/" + tc.kind + "%3A" + nb.ID + "/document"
-		prev := decode(call("GET", tc.legacy, "", 200))
+	lectureID, err := lib.CanvasForLecture(ctx, nb.ID)
+	if err != nil || lectureID == nb.ID {
+		t.Fatal("canvas identity collision", err)
+	}
+	call("GET", "/api/notebooks/"+nb.ID+"/canvas", "", 404)
+	call("GET", "/api/lectures/"+nb.ID+"/study-canvas", "", 404)
+	for _, tc := range []struct{ kind, id string }{{"notebook", nb.ID}, {"lecture", lectureID}} {
+		canonical := "/api/canvases/" + url.PathEscape(tc.id) + "/document"
 		before := decode(call("GET", canonical, "", 200))
-		if before.BaseHash != prev.BaseHash || before.Revision != prev.Revision {
-			t.Fatal("different revisions for aliases")
-		}
 		for _, obj := range before.Objects {
 			if obj.ID == "contract-card" {
 				t.Fatal("cross-canvas read", tc.kind)
@@ -129,16 +112,25 @@ func TestCanvasAliasesShareDocumentAndKeepIdenticalRawIDsSeparate(t *testing.T) 
 			t.Fatal(err)
 		}
 		saved := decode(call("PUT", canonical, string(payload), 200))
-		seen := decode(call("GET", tc.legacy, "", 200))
+		seen := decode(call("GET", canonical, "", 200))
 		if saved.BaseHash != seen.BaseHash || seen.Objects[len(seen.Objects)-1].Title != tc.kind {
-			t.Fatal("legacy read lost write", tc.kind)
+			t.Fatal("read lost write", tc.kind)
 		}
-		call("PUT", tc.legacy, string(payload), 409)
+		call("PUT", canonical, string(payload), 409)
 		var short map[string]any
 		if err := json.Unmarshal(call("GET", canonical+"?known="+url.QueryEscape(seen.BaseHash), "", 200), &short); err != nil || len(short) != 1 || short["base_hash"] != seen.BaseHash {
 			t.Fatal("known revision", short, err)
 		}
 	}
-	call("GET", "/api/canvases/no-kind/document", "", 400)
-	call("POST", "/api/canvases/nb:"+nb.ID+"/sources/search", "{}", 404)
+	call("GET", "/api/canvases/no-kind/document", "", 404)
+	call("POST", "/api/canvases/"+nb.ID+"/sources/search", "{}", 404)
+}
+
+func lectureBoardPath(t *testing.T, l *library.Library, id string) string {
+	t.Helper()
+	canvas, err := l.CanvasForLecture(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return "/api/canvases/" + url.PathEscape(canvas)
 }

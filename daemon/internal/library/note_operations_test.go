@@ -34,7 +34,7 @@ func TestNoteOperationRollsBackAndKeepsLaterUserEdits(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	if err := checkUnindexedNoteCreation(root, "notes", op.id); err != nil {
+	if err := checkUnindexedNoteCreation(root, l.Native.Snapshot().Personal().Dir()+"/materials/notes", op.id); err != nil {
 		t.Fatalf("rejected commit left a Markdown file: %v", err)
 	}
 	allowCommit()

@@ -31,8 +31,9 @@ type journal = vault.Journal
 
 // mirrorTx journals the file changes of one index transaction.
 type mirrorTx struct {
-	l *Library
-	j journal
+	catalogCommit func(bool)
+	l             *Library
+	j             journal
 }
 
 func (l *Library) beginMirror() *mirrorTx {
@@ -237,10 +238,13 @@ func writeMirrorJournal(dir *os.Root, name string, j journal) error {
 func (m *mirrorTx) finish(ctx context.Context, err error) {
 	// SQLite may report cancellation after files were published.
 	ctx = context.WithoutCancel(ctx)
+	committed := err == nil
+	if m.catalogCommit != nil {
+		defer func() { m.catalogCommit(committed) }()
+	}
 	if len(m.j.Entries) == 0 && m.j.CoursewareStage == "" {
 		return
 	}
-	committed := err == nil
 	if !committed {
 		ok, qerr := m.l.Store.MirrorCommitted(ctx, m.j.Token)
 		if qerr != nil {

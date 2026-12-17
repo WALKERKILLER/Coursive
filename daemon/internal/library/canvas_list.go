@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"io"
+
 	"io/fs"
 	"os"
 	"slices"
@@ -14,19 +14,16 @@ import (
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 )
-
-// Canvases of the library under one identity: nb:<hex> for notebooks and
-// lec:<lecture id> for lecture canvases. A lecture canvas keeps its own title
-// and pin in canvas-meta.json; recent use follows the latest explicit visit in the library.
-// Contract: docs/specs/0038-local-canvas-files.md
 
 // UntitledCanvas names a canvas started without a title.
 const UntitledCanvas = "未命名画布"
 
 type CanvasSummary struct {
 	ID            string   `json:"id"`
+	SpaceID       string   `json:"spaceId"`
+	LectureID     string   `json:"lectureId,omitempty"`
 	Kind          string   `json:"kind"`
 	Title         string   `json:"title"`
 	PackIDs       []string `json:"pack_ids"`
@@ -47,102 +44,15 @@ type CanvasPatch struct {
 	LastOpenedAt *int64    `json:"last_opened_at"`
 }
 
-// lectureCanvasMeta is the lecture canvas sidecar.
-type lectureCanvasMeta struct {
-	ID        string `json:"id"`
-	Title     string `json:"title,omitempty"`
-	Pinned    bool   `json:"pinned,omitempty"`
-	UpdatedAt int64  `json:"updated_at,omitempty"`
-}
-
-// LectureCanvasMetaFile is the lecture canvas sidecar name.
-const LectureCanvasMetaFile = "canvas-meta.json"
-
 type canvasRef struct {
-	id, kind, raw, dir, title, course string
-	packs                             []string
-	pinned                            bool
-	metaUpdated                       int64
+	id, space, kind, raw, dir, title, course string
+	packs                                    []string
+	pinned                                   bool
+	metaUpdated                              int64
 }
 
-// SplitCanvasID resolves the typed identity used by canvas endpoints.
-func SplitCanvasID(id string) (kind, raw string, err error) {
-	if raw, ok := strings.CutPrefix(id, "nb:"); ok && notebookID.MatchString(raw) {
-		return "notebook", raw, nil
-	}
-	if raw, ok := strings.CutPrefix(id, "lec:"); ok && raw != "" && len(raw) <= 512 {
-		return "lecture", raw, nil
-	}
-	return "", "", ErrStudyInvalid
-}
-
-func readLectureCanvasMeta(root *os.Root, dir string) (lectureCanvasMeta, error) {
-	var m lectureCanvasMeta
-	rel := dir + "/" + LectureCanvasMetaFile
-	st, err := root.Lstat(rel)
-	if err != nil {
-		return m, err
-	}
-	if !st.Mode().IsRegular() || st.Size() > 8192 {
-		return m, ErrStudyInvalid
-	}
-	f, err := root.Open(rel)
-	if err != nil {
-		return m, err
-	}
-	defer f.Close()
-	err = json.NewDecoder(io.LimitReader(f, 8192)).Decode(&m)
-	return m, err
-}
-
-// canvasRefLocked resolves id without creating directories. The caller holds studyMu.
-func (l *Library) canvasRefLocked(ctx context.Context, root *os.Root, id string) (canvasRef, error) {
-	kind, raw, err := SplitCanvasID(id)
-	if err != nil {
-		return canvasRef{}, err
-	}
-	if kind == "notebook" {
-		n, err := readNotebook(root, raw)
-		if err != nil {
-			return canvasRef{}, err
-		}
-		return canvasRef{id: "nb:" + raw, kind: kind, raw: raw, dir: "notebooks/" + raw, title: n.Title, course: n.CourseID, packs: n.PackIDs, pinned: n.Pinned, metaUpdated: n.UpdatedAt}, nil
-	}
-	lec, err := l.Store.Lecture(ctx, raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		return canvasRef{}, os.ErrNotExist
-	}
-	if err != nil {
-		return canvasRef{}, err
-	}
-	ref := canvasRef{id: "lec:" + raw, kind: kind, raw: raw, dir: lec.Dir, title: lec.Title, course: lec.CourseID}
-	if lec.CourseID != "" {
-		ref.packs = []string{lec.CourseID}
-	}
-	if lec.Dir == "" {
-		return ref, os.ErrNotExist
-	}
-	if err := checkedStudyDir(root, lec.Dir, false); err != nil {
-		return ref, err
-	}
-	m, err := readLectureCanvasMeta(root, lec.Dir)
-	if err == nil && m.ID == ref.id {
-		if m.Title != "" {
-			ref.title = m.Title
-		}
-		ref.pinned, ref.metaUpdated = m.Pinned, m.UpdatedAt
-	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
-		var syntax *json.SyntaxError
-		if !errors.As(err, &syntax) && !errors.Is(err, ErrStudyInvalid) {
-			return ref, err
-		}
-	}
-	return ref, nil
-}
-
-// hasCanvas reports whether dir holds a saved canvas in either format.
 func hasCanvas(root *os.Root, dir string) (bool, error) {
-	for _, name := range []string{canvasfiles.Directory, legacyStudyFile} {
+	for _, name := range []string{canvasfiles.Directory} {
 		if _, err := root.Lstat(dir + "/" + name); err == nil {
 			return true, nil
 		} else if !errors.Is(err, os.ErrNotExist) {
@@ -155,7 +65,7 @@ func hasCanvas(root *os.Root, dir string) (bool, error) {
 // canvasUpdated is the newest of the metadata time and the canvas files' times, in seconds.
 func canvasUpdated(root *os.Root, ref canvasRef) int64 {
 	at := ref.metaUpdated
-	for _, rel := range []string{canvasfiles.Directory + "/changes", canvasfiles.Directory, legacyStudyFile, "notebook.json"} {
+	for _, rel := range []string{canvasfiles.Directory + "/changes", canvasfiles.Directory, "canvas.json"} {
 		if st, err := root.Lstat(ref.dir + "/" + rel); err == nil {
 			at = max(at, st.ModTime().Unix())
 		}
@@ -187,6 +97,10 @@ func pendingDeskDrafts(root *os.Root, dir string, d StudyDocument) (int, error) 
 
 func (l *Library) canvasSummaryLocked(root *os.Root, ref canvasRef, visits map[string]int64) (CanvasSummary, error) {
 	s := CanvasSummary{ID: ref.id, Kind: ref.kind, Title: ref.title, PackIDs: []string{}, Pinned: ref.pinned, openedMillis: visits[ref.kind+"/"+ref.raw], LastOpenedAt: visits[ref.kind+"/"+ref.raw] / 1000}
+	s.SpaceID = ref.space
+	if ref.kind == "lecture" {
+		s.LectureID = ref.raw
+	}
 	s.PackIDs = append(s.PackIDs, ref.packs...)
 	d, err := readStudy(root, ref.dir)
 	if err != nil {
@@ -220,36 +134,16 @@ func skippedCanvas(err error) bool {
 		errors.Is(err, ErrStudyConflict) || errors.As(err, &syntax) || errors.As(err, &typ)
 }
 
-// canvasIDs lists notebook ids and the ids of lectures with a folder, in pack
-// when it is set. Which of them hold a saved canvas is decided under studyMu.
 func (l *Library) canvasIDs(ctx context.Context, pack string) ([]string, error) {
-	notebooks, err := l.Notebooks(pack)
-	if err != nil {
-		return nil, err
-	}
-	ids := make([]string, 0, len(notebooks))
-	for _, n := range notebooks {
-		ids = append(ids, "nb:"+n.ID)
-	}
-	courses, err := l.Store.Courses(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, c := range courses {
-		if pack != "" && c.ID != pack {
-			continue
-		}
-		ls, err := l.Store.Lectures(ctx, c.ID)
-		if err != nil {
-			return nil, err
-		}
-		for _, lec := range ls {
-			if lec.Dir != "" {
-				ids = append(ids, "lec:"+lec.ID)
-			}
+	g := l.Native.Snapshot()
+	ids := make([]string, 0, len(g.Canvases))
+	for id, b := range g.Canvases {
+		if pack == "" || slices.Contains(canvasPacks(g, b), pack) {
+			ids = append(ids, id)
 		}
 	}
-	return ids, nil
+	slices.Sort(ids)
+	return ids, ctx.Err()
 }
 
 // canvasRefsLocked resolves ids to canvases that hold a saved canvas, leaving
@@ -382,7 +276,7 @@ func (l *Library) CreateCanvas(ctx context.Context, title string, packs []string
 		}
 		return CanvasSummary{}, err
 	}
-	return l.CanvasSummaryOf(ctx, "nb:"+n.ID)
+	return l.CanvasSummaryOf(ctx, n.ID)
 }
 
 func (l *Library) CreateDeskCanvas(ctx context.Context, operation, title string, packs []string) (CanvasSummary, error) {
@@ -390,10 +284,10 @@ func (l *Library) CreateDeskCanvas(ctx context.Context, operation, title string,
 	if e != nil {
 		return CanvasSummary{}, e
 	}
-	return l.CanvasSummaryOf(ctx, "nb:"+n.ID)
+	return l.CanvasSummaryOf(ctx, n.ID)
 }
 func (l *Library) PatchCanvas(ctx context.Context, id string, p CanvasPatch) (CanvasSummary, error) {
-	kind, raw, err := SplitCanvasID(id)
+	kind, raw, err := l.ResolveCanvas(id)
 	if err != nil {
 		return CanvasSummary{}, err
 	}
@@ -416,7 +310,7 @@ func (l *Library) PatchCanvas(ctx context.Context, id string, p CanvasPatch) (Ca
 func (l *Library) patchCanvasMeta(ctx context.Context, id string, p CanvasPatch) error {
 	course := ""
 	if p.PackIDs != nil {
-		if strings.HasPrefix(id, "lec:") {
+		if kind, _, e := l.ResolveCanvas(id); e != nil || kind == "lecture" {
 			return ErrStudyInvalid
 		}
 		if err := l.validateCanvasCourses(ctx, *p.PackIDs); err != nil {
@@ -447,55 +341,34 @@ func (l *Library) patchCanvasMeta(ctx context.Context, id string, p CanvasPatch)
 	if err != nil {
 		return err
 	}
-	return writeCanvasMeta(root, ref, p, title, course)
+	return l.writeCanvasMeta(ctx, root, ref, p, title, course)
 }
 
-func writeCanvasMeta(root *os.Root, ref canvasRef, p CanvasPatch, title, course string) error {
-	rel := ref.dir + "/notebook.json"
-	if ref.kind == "lecture" {
-		rel = ref.dir + "/" + LectureCanvasMetaFile
-	}
-	// Patch the stored object so fields written by other versions survive.
-	fields := map[string]json.RawMessage{}
-	if b, err := root.ReadFile(rel); err == nil {
-		if err := json.Unmarshal(b, &fields); err != nil && ref.kind == "notebook" {
+func (l *Library) writeCanvasMeta(ctx context.Context, root *os.Root, ref canvasRef, p CanvasPatch, title, course string) error {
+	var links []string
+	if p.PackIDs != nil {
+		var err error
+		links, err = l.linkCourses(ctx, *p.PackIDs)
+		if err != nil {
 			return err
 		}
-	} else if !errors.Is(err, os.ErrNotExist) || ref.kind == "notebook" {
-		return err
+		links = slices.DeleteFunc(links, func(id string) bool { return id == ref.space })
 	}
-	if ref.kind == "lecture" {
-		var stored string
-		if json.Unmarshal(fields["id"], &stored) != nil || stored != ref.id {
-			fields = map[string]json.RawMessage{}
+	return l.Native.UpdateCanvas(root, ref.id, func(c *spaces.Canvas) error {
+		if p.Title != nil {
+			c.Title = title
 		}
-	}
-	set := func(key string, v any) error {
-		b, err := json.Marshal(v)
-		fields[key] = b
-		return err
-	}
-	errs := []error{set("id", ref.id), set("updated_at", time.Now().Unix())}
-	if ref.kind == "notebook" {
-		errs[0] = set("id", ref.raw)
-	}
-	if p.Title != nil {
-		errs = append(errs, set("title", title))
-	}
-	if p.PackIDs != nil {
-		errs = append(errs, set("course_id", course), set("pack_ids", *p.PackIDs))
-	}
-	if p.Pinned != nil {
-		errs = append(errs, set("pinned", *p.Pinned))
-	}
-	if err := errors.Join(errs...); err != nil {
-		return err
-	}
-	b, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	return filecommit.PrivateBytes(root, rel, b)
+		if p.Pinned != nil {
+			c.Pinned = *p.Pinned
+		}
+		if p.PackIDs != nil {
+			v := slices.Clone(*p.PackIDs)
+			c.PackIDs = &v
+			c.LinkedSpaces = links
+		}
+		c.Updated = time.Now().Unix()
+		return nil
+	})
 }
 
 // DeleteCanvas removes a notebook with its files, or a lecture canvas's
@@ -514,6 +387,11 @@ func (l *Library) DeleteCanvas(ctx context.Context, id string, onlyEmpty bool) e
 		return err
 	}
 	if onlyEmpty {
+		for _, conv := range l.Native.Snapshot().Conversations {
+			if conv.CanvasID == id {
+				return ErrStudyConflict
+			}
+		}
 		if ref.kind != "notebook" || ref.title != UntitledCanvas {
 			return ErrStudyConflict
 		}
@@ -524,7 +402,7 @@ func (l *Library) DeleteCanvas(ctx context.Context, id string, onlyEmpty bool) e
 		if d.Revision != 0 || len(d.Objects)+len(d.PluginObjects)+len(d.Strokes) != 0 {
 			return ErrStudyConflict
 		}
-		for _, name := range []string{"study-assets", "study-drafts", "study-conversations", legacyStudyFile} {
+		for _, name := range []string{"study-assets", "study-drafts", "study-conversations"} {
 			if _, err := root.Lstat(ref.dir + "/" + name); err == nil {
 				return ErrStudyConflict
 			} else if !errors.Is(err, os.ErrNotExist) {
@@ -551,7 +429,7 @@ func (l *Library) DeleteCanvas(ctx context.Context, id string, onlyEmpty bool) e
 			return errors.Join(err, root.Rename(stage, ref.dir))
 		}
 		for _, entry := range entries {
-			if entry.Name() != canvasfiles.Directory && entry.Name() != "notebook.json" {
+			if entry.Name() != canvasfiles.Directory && entry.Name() != "canvas.json" {
 				return errors.Join(ErrStudyConflict, root.Rename(stage, ref.dir))
 			}
 		}
@@ -559,9 +437,9 @@ func (l *Library) DeleteCanvas(ctx context.Context, id string, onlyEmpty bool) e
 			return err
 		}
 	} else if ref.kind == "notebook" {
-		err = root.RemoveAll(ref.dir)
+		err = l.Native.RemoveBoard(root, ref.id)
 	} else {
-		for _, name := range []string{canvasfiles.Directory, legacyStudyFile, "study-drafts", LectureCanvasMetaFile} {
+		for _, name := range []string{canvasfiles.Directory, "study-drafts"} {
 			if err = root.RemoveAll(ref.dir + "/" + name); err != nil {
 				break
 			}
@@ -570,6 +448,9 @@ func (l *Library) DeleteCanvas(ctx context.Context, id string, onlyEmpty bool) e
 	if err != nil {
 		return err
 	}
-	_, err = l.Store.DB.ExecContext(ctx, "DELETE FROM canvas_visits WHERE kind=? AND id=?", ref.kind, ref.raw)
+	if onlyEmpty && ref.kind == "notebook" {
+		l.Native.ForgetCanvas(ref.id)
+	}
+	_, err = l.Store.DB.ExecContext(ctx, "DELETE FROM canvas_visits WHERE canvas_id=?", ref.id)
 	return err
 }

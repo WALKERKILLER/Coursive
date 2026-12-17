@@ -149,11 +149,12 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 			t.Fatal("revoked grant", w.Code)
 		}
 	})
-	p := "/api/lectures/l/study-canvas"
-	if w := call("GET", p, "", "wrong"); w.Code != 401 {
+	p := lectureBoardPath(t, lib, "l")
+	other := lectureBoardPath(t, lib, "other")
+	if w := call("GET", p+"/document", "", "wrong"); w.Code != 401 {
 		t.Fatal(w.Code)
 	}
-	w := call("GET", p, "", "fixture")
+	w := call("GET", p+"/document", "", "fixture")
 	if w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
@@ -178,11 +179,11 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 	}
 	d.Connections = append(d.Connections, link)
 	b, _ := json.Marshal(d)
-	if w = call("PUT", p, string(b), "fixture"); w.Code != 200 {
+	if w = call("PUT", p+"/document", string(b), "fixture"); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	t.Run("fit_content survives a canvas save and read", func(t *testing.T) {
-		read := call("GET", p, "", "fixture")
+		read := call("GET", p+"/document", "", "fixture")
 		var saved library.StudyDocument
 		if read.Code != http.StatusOK || json.Unmarshal(read.Body.Bytes(), &saved) != nil {
 			t.Fatal(read.Code, read.Body.String())
@@ -243,25 +244,25 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &scope) != nil || len(scope.Sources) != 1 || scope.Sources[0].Text != "local" {
 		t.Fatal("actual selection", w.Code, w.Body.String())
 	}
-	if w = call("POST", "/api/lectures/other/study-canvas/context", string(q), "fixture"); w.Code != 409 {
+	if w = call("POST", other+"/context", string(q), "fixture"); w.Code != 409 {
 		t.Fatal("cross-lecture context", w.Code)
 	}
 	if w = call("POST", p+"/context", `{"revision":0}`, "fixture"); w.Code != 409 {
 		t.Fatal("stale context", w.Code)
 	}
-	if w = call("PUT", p, string(b), "fixture"); w.Code != 409 {
+	if w = call("PUT", p+"/document", string(b), "fixture"); w.Code != 409 {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	if w = call("PUT", p, `{"broken":`, "fixture"); w.Code != 400 {
+	if w = call("PUT", p+"/document", `{"broken":`, "fixture"); w.Code != 400 {
 		t.Fatal(w.Code)
 	}
 	if w = call("POST", p+"/assets?path=../../outside", "", "fixture"); w.Code != 400 {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	if w = call("POST", "/api/lectures/other/study-canvas/assets?path="+imported.Objects[0].Source, "", "fixture"); w.Code != 400 {
-		t.Fatal("cross-lecture asset accepted", w.Code, w.Body.String())
+	if w = call("POST", other+"/assets?path="+imported.Objects[0].Source, "", "fixture"); w.Code != 200 {
+		t.Fatal("same-space material unavailable", w.Code, w.Body.String())
 	}
-	if w = call("GET", "/api/lectures/missing/study-canvas", "", "fixture"); w.Code != 404 {
+	if w = call("GET", "/api/canvases/missing/document", "", "fixture"); w.Code != 404 {
 		t.Fatal(w.Code)
 	}
 
@@ -275,13 +276,13 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 	if w = call("GET", conversation, "", "fixture"); w.Code != 200 || !strings.Contains(w.Body.String(), "my draft") {
 		t.Fatal("chat restore", w.Body.String())
 	}
-	if w = call("GET", "/api/lectures/other/study-canvas/conversations/chat", "", "fixture"); w.Code != 200 || strings.Contains(w.Body.String(), "my draft") {
+	if w = call("GET", other+"/conversations/chat", "", "fixture"); w.Code != 200 || strings.Contains(w.Body.String(), "my draft") {
 		t.Fatal("chat scope", w.Body.String())
 	}
 	if w = call("POST", p+"/media", `{"object_id":"lecture","from_ms":0,"to_ms":180001}`, "fixture"); w.Code != 400 {
 		t.Fatal("unbounded media request", w.Code)
 	}
-	w = call("GET", "/api/lectures/other/study-canvas", "", "fixture")
+	w = call("GET", other+"/document", "", "fixture")
 	if w.Code != 200 || strings.Contains(w.Body.String(), "local text") {
 		t.Fatal("lecture state leaked", w.Code, w.Body.String())
 	}
@@ -323,11 +324,11 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 			}
 		}
 	}
-	var n library.Notebook
-	call(t, "POST", "/api/notebooks", `{"title":"进程与线程","course_id":"os"}`, 200, &n)
-	base := "/api/notebooks/" + n.ID
+	var n library.CanvasSummary
+	call(t, "POST", "/api/canvases", `{"title":"进程与线程","pack_ids":["os"]}`, 200, &n)
+	base := "/api/canvases/" + n.ID
 	var d library.StudyDocument
-	call(t, "GET", base+"/canvas", "", 200, &d)
+	call(t, "GET", base+"/document", "", 200, &d)
 	if len(d.Objects) != 0 {
 		t.Fatal("expected empty canvas")
 	}
@@ -337,32 +338,41 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 	d.Strokes = []library.StudyStroke{{ID: "a", Layer: "main", Tool: "pen", Width: 2, Points: [][3]float64{{1, 2, 1}, {3, 4, 1}}}}
 	d.Camera = library.StudyCamera{X: 95, Y: -23, Z: 1.5}
 	data, _ := json.Marshal(d)
-	call(t, "PUT", base+"/canvas", string(data), 200, nil)
-	call(t, "PUT", base+"/canvas", string(data), 409, nil)
+	call(t, "PUT", base+"/document", string(data), 200, nil)
+	call(t, "PUT", base+"/document", string(data), 409, nil)
 	h = handler()
 	var reopened library.StudyDocument
-	call(t, "GET", base+"/canvas", "", 200, &reopened)
+	call(t, "GET", base+"/document", "", 200, &reopened)
 	if reopened.Camera == d.Camera || len(reopened.Strokes) != 1 || reopened.Objects[0].Text != "class notes" {
 		t.Fatal("lost document state")
 	}
 	var items []library.CatalogItem
-	call(t, "GET", "/api/library/catalog?course_id=os", "", 200, &items)
-	if len(items) != 1 || items[0].CanvasID != n.ID {
+	call(t, "GET", "/api/library/catalog?pack_id=os", "", 200, &items)
+	count := 0
+	for _, item := range items {
+		if item.CanvasID == n.ID {
+			count++
+		}
+		if strings.Contains(item.Path, "/study-parts/") {
+			t.Fatal("internal part exposed")
+		}
+	}
+	if count != 1 {
 		t.Fatal(items)
 	}
-	var docs []library.Notebook
-	call(t, "GET", "/api/notebooks?course_id=os", "", 200, &docs)
-	if len(docs) != 1 || !reflect.DeepEqual(docs[0], n) {
+	var docs []library.CanvasSummary
+	call(t, "GET", "/api/canvases?pack_id=os", "", 200, &docs)
+	if len(docs) != 1 || docs[0].ID != n.ID || docs[0].SpaceID != n.SpaceID || docs[0].CardCount != len(reopened.Objects) {
 		t.Fatal(docs)
 	}
-	call(t, "GET", "/api/notebooks?course_id=other", "", 200, &docs)
+	call(t, "GET", "/api/canvases?pack_id=other", "", 200, &docs)
 	if len(docs) != 0 {
 		t.Fatal(docs)
 	}
 	t.Run("handout binding and timestamp URI survive notebook save and reopen", func(t *testing.T) {
-		var book library.Notebook
-		call(t, "POST", "/api/notebooks", `{"title":"Handout bindings"}`, http.StatusOK, &book)
-		path := "/api/canvases/nb%3A" + book.ID + "/document"
+		var book library.CanvasSummary
+		call(t, "POST", "/api/canvases", `{"title":"Handout bindings"}`, http.StatusOK, &book)
+		path := "/api/canvases/" + book.ID + "/document"
 		var doc library.StudyDocument
 		call(t, "GET", path, "", http.StatusOK, &doc)
 		const text = "[12:48] note and [20:00](coursive://lecture/other?t=1200)"
@@ -402,9 +412,9 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		call(t, "PUT", base+"/canvas", string(canvas), 200, nil)
+		call(t, "PUT", base+"/document", string(canvas), 200, nil)
 		var restored library.StudyDocument
-		call(t, "GET", base+"/canvas", "", 200, &restored)
+		call(t, "GET", base+"/document", "", 200, &restored)
 		object := restored.Objects[len(restored.Objects)-1]
 		if object.Type != "pdfdoc" || object.Source != result.Objects[0].Source {
 			t.Fatalf("paged PDF lost during canvas round-trip: %+v", object)
@@ -415,8 +425,8 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 		if page.Count != 2 || !strings.Contains(page.Text, "Second page") {
 			t.Fatalf("unexpected page: %+v", page)
 		}
-		var other library.Notebook
-		call(t, "POST", "/api/notebooks", `{"title":"Other"}`, 200, &other)
-		call(t, "GET", "/api/notebooks/"+other.ID+query, "", 400, nil)
+		var other library.CanvasSummary
+		call(t, "POST", "/api/canvases", `{"title":"Other"}`, 200, &other)
+		call(t, "GET", "/api/canvases/"+other.ID+query, "", 400, nil)
 	})
 }

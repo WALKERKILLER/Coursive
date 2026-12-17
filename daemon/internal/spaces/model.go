@@ -53,6 +53,7 @@ type Material struct {
 }
 
 type Space struct {
+	MergedInto   string            `json:"mergedInto,omitempty"`
 	ID           string            `json:"spaceId"`
 	Key          string            `json:"spaceKey"`
 	Title        string            `json:"title"`
@@ -74,11 +75,16 @@ type Canvas struct {
 	Created      int64             `json:"createdAt"`
 	Updated      int64             `json:"updatedAt"`
 	Pinned       bool              `json:"pinned,omitempty"`
+	PackIDs      *[]string         `json:"courseIds,omitempty"`
 	LinkedSpaces []string          `json:"linkedSpaces,omitempty"`
 	Revisions    map[string]string `json:"revisionAliases,omitempty"`
 }
 
 func (c Canvas) Dir(s Space) string { return s.Dir() + "/canvases/" + c.Key }
+
+// SourceDir holds the original files managed by an external source. The
+// board itself is a sibling under canvases and can be removed independently.
+func (c Canvas) SourceDir(s Space) string { return s.Dir() + "/materials/" + c.Key }
 
 type Conversation struct {
 	ID       string `json:"conversationId"`
@@ -229,6 +235,11 @@ func Open(root *os.Root) (*Graph, error) {
 }
 func visit(root *os.Root, dir, file string, read func(string) error) error {
 	d, err := vault.Directory(root, dir, false)
+	// File transports omit empty directories. A referenced but missing child
+	// still fails the source and conversation closure checks in Open.
+	if errors.Is(err, fs.ErrNotExist) && dir != "spaces" {
+		return nil
+	}
 	if err != nil {
 		return err
 	}

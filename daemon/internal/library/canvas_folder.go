@@ -89,19 +89,17 @@ func openMaterialDirectory(root *os.Root, rel string) (*os.Root, error) {
 
 // The caller holds studyMu. Material operations never publish a canvas edit.
 func (l *Library) materialOwner(ctx context.Context, root *os.Root, id string) (canvasRef, error) {
-	if id == PersonalSpace {
-		dir, err := childMaterialDirectory(root, "personal")
-		if err != nil {
-			return canvasRef{}, err
-		}
-		dir.Close()
-		return canvasRef{id: id, dir: "personal"}, nil
+	g := l.Native.Snapshot()
+	if s, ok := g.Spaces[id]; ok {
+		course, _ := l.SpaceCourse(s.ID)
+		return canvasRef{id: id, space: id, course: course, dir: s.Dir()}, nil
 	}
-	if course, ok := strings.CutPrefix(id, "course:"); ok && course != "" {
-		c, err := l.Store.Course(ctx, course)
-		return canvasRef{id: id, course: c.ID, dir: c.Dir}, err
+	ref, err := l.canvasRefLocked(ctx, root, id)
+	if err != nil {
+		return ref, err
 	}
-	return l.canvasRefLocked(ctx, root, id)
+	ref.dir = g.Spaces[ref.space].Dir()
+	return ref, nil
 }
 
 func (l *Library) canvasFolderRoot(ctx context.Context, id string) (*os.Root, string, error) {
@@ -118,27 +116,7 @@ func (l *Library) openCanvasFolderRoot(ctx context.Context, id string, initializ
 	if err != nil {
 		return nil, "", err
 	}
-	dir, owner, course := ref.dir, ref.id, ref.course
-	if course != "" {
-		c, err := l.Store.Course(ctx, course)
-		if err != nil {
-			return nil, "", err
-		}
-		dir = c.Dir
-		if dir == "" {
-			if !initialize {
-				return nil, "", os.ErrNotExist
-			}
-			dir, err = l.EnsureCourse(ctx, course)
-			if err != nil {
-				return nil, "", err
-			}
-		}
-		if !strings.HasPrefix(dir, "courses/") {
-			return nil, "", ErrStudyInvalid
-		}
-		owner = "course:" + course
-	}
+	dir, owner, course := ref.dir, ref.space, ref.course
 	if !validMaterialPath(dir, false) {
 		return nil, "", ErrStudyInvalid
 	}
@@ -300,25 +278,23 @@ func (l *Library) OpenFolderMaterial(ctx context.Context, id, rel string) (*os.F
 	return openRegularPath(root, rel)
 }
 
-// Legacy media viewers can keep their relative library URLs. A material path
-// receives the same per-component checks as the canvas-scoped file endpoint.
-func (l *Library) OpenLegacyFolderMaterial(rel string) (*os.File, bool, error) {
+// OpenSpaceFile recognizes only material roots registered by the library.
+func (l *Library) OpenSpaceFile(rel string) (*os.File, bool, error) {
 	parts := strings.Split(rel, "/")
-	at := -1
-	if len(parts) >= 3 && parts[0] == "notebooks" && notebookID.MatchString(parts[1]) && parts[2] == "materials" {
-		at = 2
-	}
-	if len(parts) >= 3 && parts[0] == "courses" {
-		for i := 2; i < len(parts); i++ {
-			if parts[i] == "materials" {
-				at = i
-				break
-			}
-		}
-	}
-	if at < 0 {
+	if len(parts) < 4 || parts[0] != "spaces" || parts[2] != "materials" {
 		return nil, false, nil
 	}
+	known := false
+	for _, s := range l.Native.Snapshot().Spaces {
+		if s.Key == parts[1] {
+			known = true
+			break
+		}
+	}
+	if !known {
+		return nil, true, ErrStudyInvalid
+	}
+	const at = 2
 	leaf := strings.Join(parts[at+1:], "/")
 	if !validMaterialPath(leaf, false) {
 		return nil, true, ErrStudyInvalid
@@ -471,7 +447,7 @@ func (l *Library) MoveFolderMaterial(ctx context.Context, id, from, to string) (
 func (l *Library) movePersonalMaterial(ctx context.Context, course, rel string) error {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	root, _, err := l.openCanvasFolderRoot(ctx, PersonalSpace, false)
+	root, _, err := l.openCanvasFolderRoot(ctx, l.PersonalSpace(), false)
 	if err != nil {
 		return err
 	}

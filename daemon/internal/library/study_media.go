@@ -33,7 +33,7 @@ func (l *Library) studyMediaFile(ctx context.Context, lecture, object string) (*
 			}
 			return l.StudySource(ctx, lecture, o.Path)
 		}
-		if o.Type == "lecture" && !InNotebook(ctx, lecture) {
+		if o.Type == "lecture" && !IsStandalone(ctx, lecture) {
 			assets, e := l.Store.Assets(ctx, lecture)
 			if e != nil {
 				return nil, e

@@ -102,6 +102,9 @@ func (t *Tree) Plan() ([]Target, error) {
 			target.Role, target.To = "record", name
 		case name == "schedule.json":
 			target.Role, target.To = "schedule", s.Dir()+"/space.json"
+		case strings.HasSuffix(name, ".md") && (strings.HasPrefix(name, "notes/") || strings.Contains(name, "/notes/")):
+			target.Role, target.To = "record", s.Dir()+"/materials/notes/"+spaces.Key(t.Format.LibraryID, "note", name)+"-"+safeLeaf(name)
+			t.Links.Aliases["file/"+name] = spaces.URI("space", s.ID)
 		case strings.HasPrefix(name, "quizzes/"):
 			var q struct {
 				Quiz struct {
@@ -164,6 +167,9 @@ func (t *Tree) Plan() ([]Target, error) {
 		if b.Lecture != "" && t.Links.Aliases["lecture/"+b.Lecture] == "" {
 			t.Links.Aliases["lecture/"+b.Lecture] = spaces.URI("canvas", b.Canvas.ID, "lecture")
 		}
+	}
+	if err := t.bindSources(); err != nil {
+		return nil, err
 	}
 	return targets, nil
 }

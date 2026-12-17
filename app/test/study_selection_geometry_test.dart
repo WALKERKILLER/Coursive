@@ -53,7 +53,7 @@ void main() {
   test('legacy paged PDF source anchors retain a persistable PDF kind', () {
     final anchor = StudyAnchor.fromJson({
       'id': 'object-page',
-      'object_id': 'page',
+      'objectId': 'page',
       'kind': 'pdfdoc',
       'page': 3,
     });

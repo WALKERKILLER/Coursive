@@ -3,7 +3,8 @@ package library
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
+
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -19,7 +20,7 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
-	"github.com/walkerkiller/coursive/daemon/internal/store"
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 )
 
 const StudyDocumentLimit = 32 << 20
@@ -128,7 +129,7 @@ func validStudyID(v string) bool {
 }
 
 func isStudyDir(rel string) bool {
-	return strings.HasPrefix(rel, "courses/") || strings.HasPrefix(rel, "notebooks/")
+	return strings.HasPrefix(rel, "spaces/")
 }
 
 // checkedStudyDir rejects symlinks, including those that remain inside the root.
@@ -140,121 +141,36 @@ func checkedStudyDir(root *os.Root, rel string, create bool) error {
 }
 
 func (l *Library) studyRoot(ctx context.Context, id string) (*os.Root, string, error) {
-	if InNotebook(ctx, id) {
+	if IsStandalone(ctx, id) {
 		return l.notebookRoot(id)
 	}
-	lec, e := l.Store.Lecture(ctx, id)
-	if e != nil {
-		return nil, "", e
-	}
-	root, e := os.OpenRoot(l.Root)
-	if e != nil {
-		return nil, "", e
-	}
-	fail := func(e error) (*os.Root, string, error) { root.Close(); return nil, "", e }
-	if lec.Dir != "" {
-		if e = checkedStudyDir(root, lec.Dir, true); e != nil {
-			return fail(e)
+	g := l.Native.Snapshot()
+	b, ok := g.Lecture(id)
+	if !ok {
+		if _, _, _, e := l.EnsureLecture(ctx, id); e != nil {
+			return nil, "", e
 		}
-		if _, e = root.Lstat(lec.Dir + "/lecture.json"); !os.IsNotExist(e) {
-			if e != nil {
-				return fail(e)
-			}
-			return root, lec.Dir, nil
+		g = l.Native.Snapshot()
+		b, ok = g.Lecture(id)
+		if !ok {
+			return nil, "", os.ErrNotExist
 		}
 	}
-	dir, e := l.ensureStudyLectureDir(ctx, root, id)
-	if e != nil {
-		return fail(e)
+	return l.boardRoot(b)
+}
+
+func (l *Library) boardRoot(b spaces.Canvas) (*os.Root, string, error) {
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return nil, "", err
+	}
+	dir := b.Dir(l.Native.Snapshot().Spaces[b.SpaceID])
+	if err = checkedStudyDir(root, dir, false); err != nil {
+		root.Close()
+		return nil, "", err
 	}
 	return root, dir, nil
 }
-
-// First use and library downloads must agree on which directory owns a lecture.
-// This follows the studyMu -> mirrorMu order used by ApplySyncFiles.
-func (l *Library) ensureStudyLectureDir(ctx context.Context, root *os.Root, id string) (string, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
-	if err := l.recoverMirrors(ctx); err != nil {
-		return "", err
-	}
-	lec, err := l.Store.Lecture(ctx, id)
-	if err != nil {
-		return "", err
-	}
-	if lec.Dir != "" {
-		if err := checkedStudyDir(root, lec.Dir, true); err != nil {
-			return "", err
-		}
-		// An unfinished download may have registered its directory without a manifest.
-		if _, err := root.Lstat(lec.Dir + "/lecture.json"); os.IsNotExist(err) {
-			return lec.Dir, l.writeLectureJSONLocked(ctx, id)
-		} else {
-			return lec.Dir, err
-		}
-	}
-	c, err := l.Store.Course(ctx, lec.CourseID)
-	if err != nil {
-		return "", err
-	}
-	if c.Dir == "" {
-		c.Dir = "courses/" + l.courseDirName(c) + "-" + fmt.Sprintf("%x", sha256.Sum256([]byte(c.ID)))[:12]
-		if err := checkedStudyDir(root, c.Dir, true); err != nil {
-			return "", err
-		}
-		manifest := struct {
-			store.Course
-			Schema string `json:"schema"`
-		}{Course: c, Schema: "coursive/course@1"}
-		if err := seedStudyManifest(root, c.Dir+"/course.json", c.ID, manifest); err != nil {
-			return "", err
-		}
-		if err := l.Store.SetCourseDir(ctx, c.ID, c.Dir); err != nil {
-			return "", err
-		}
-	}
-	lec.Dir = c.Dir + "/" + l.lectureDirName(lec) + "-" + fmt.Sprintf("%x", sha256.Sum256([]byte(lec.ID)))[:12]
-	if err := checkedStudyDir(root, lec.Dir, true); err != nil {
-		return "", err
-	}
-	if err := seedStudyManifest(root, lec.Dir+"/lecture.json", id, newLectureManifest(c, lec, nil)); err != nil {
-		return "", err
-	}
-	return lec.Dir, l.Store.SetLectureDir(ctx, id, lec.Dir)
-}
-
-// First-use manifests keep a streamed lecture discoverable when the SQLite index is rebuilt.
-func seedStudyManifest(root *os.Root, rel, id string, record any) error {
-	if st, statErr := root.Lstat(rel); statErr == nil {
-		if !st.Mode().IsRegular() {
-			return ErrStudyInvalid
-		}
-		f, e := root.Open(rel)
-		if e != nil {
-			return e
-		}
-		defer f.Close()
-		var old struct {
-			ID string `json:"id"`
-		}
-		if e := json.NewDecoder(io.LimitReader(f, 1<<20)).Decode(&old); e != nil || old.ID != id {
-			return ErrStudyInvalid
-		}
-		return nil
-	} else if !os.IsNotExist(statErr) {
-		return statErr
-	}
-	b, e := json.Marshal(record)
-	if e != nil {
-		return e
-	}
-	return filecommit.PrivateBytes(root, rel, b)
-}
-
-// legacyStudyFile is the single document that releases before the split file
-// set wrote. A canvas without a split file set opens from it; the first save
-// publishes the split set from that content and leaves the file in place.
-const legacyStudyFile = "study-canvas.json"
 
 func readStudy(root *os.Root, dir string) (StudyDocument, error) {
 	board, err := root.OpenRoot(dir)
@@ -262,65 +178,28 @@ func readStudy(root *os.Root, dir string) (StudyDocument, error) {
 		return StudyDocument{}, err
 	}
 	defer board.Close()
-	var raw []byte
-	token := ""
-	if _, err = board.Lstat(canvasfiles.Directory); errors.Is(err, os.ErrNotExist) {
-		if raw, err = readLegacyStudy(board); err != nil || raw == nil {
-			return emptyStudy(), err
-		}
-	} else {
-		view, err := canvasfiles.Current(board)
-		if errors.Is(err, os.ErrNotExist) {
-			return emptyStudy(), nil
-		}
-		if errors.Is(err, canvasfiles.ErrIncomplete) || err == nil && view.Document == nil {
-			return StudyDocument{}, errors.Join(ErrStudyConflict, canvasfiles.ErrIncomplete)
-		}
-		if err != nil {
-			return StudyDocument{}, err
-		}
-		raw, token = view.Document, view.Token
+	view, err := canvasfiles.Current(board)
+	if errors.Is(err, os.ErrNotExist) {
+		return emptyStudy(), nil
 	}
+	if errors.Is(err, canvasfiles.ErrIncomplete) || err == nil && view.Document == nil {
+		return StudyDocument{}, errors.Join(ErrStudyConflict, canvasfiles.ErrIncomplete)
+	}
+	if err != nil {
+		return StudyDocument{}, err
+	}
+	raw, token := view.Document, view.Token
 	var d StudyDocument
 	if err := json.Unmarshal(raw, &d); err != nil {
 		return d, fmt.Errorf("画布文件无法读取：%w", err)
 	}
 	d.Camera = emptyStudy().Camera
-	if strings.HasPrefix(dir, "notebooks/") {
-		d.Camera.Z = 1
-	}
 	d.BaseHash = token
 	return d, nil
 }
 
-// readLegacyStudy returns nil when the board has no legacy document.
-func readLegacyStudy(board *os.Root) ([]byte, error) {
-	st, err := board.Lstat(legacyStudyFile)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	if !st.Mode().IsRegular() {
-		return nil, ErrStudyInvalid
-	}
-	f, err := board.Open(legacyStudyFile)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	b, err := io.ReadAll(io.LimitReader(f, StudyDocumentLimit+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(b) > StudyDocumentLimit {
-		return nil, ErrStudyLimit
-	}
-	return b, nil
-}
 func (l *Library) StudyCanvas(ctx context.Context, id string) (StudyDocument, error) {
-	if InNotebook(ctx, id) {
+	if IsStandalone(ctx, id) {
 		return l.NotebookCanvas(ctx, id, nil)
 	}
 	l.studyMu.Lock()
@@ -340,6 +219,9 @@ const studyPositionLockFormat = 8
 const deskDecisionFormat = 9
 
 func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) error {
+	return validateStudyMaterials(d, root, dir, standalone, nil)
+}
+func validateStudyMaterials(d StudyDocument, root *os.Root, dir string, standalone bool, allowed map[string]bool) error {
 	invalid := func(s string) error { return fmt.Errorf("%w：%s", ErrStudyInvalid, s) }
 	if len(d.AppliedRuns) > 256 {
 		return ErrStudyLimit
@@ -368,6 +250,20 @@ func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) 
 	asset := func(p string, localCache bool) bool {
 		if p == "" {
 			return true
+		}
+		if allowed != nil {
+			return allowed[p]
+		}
+		if strings.HasPrefix(p, "materials/") {
+			if !canvasfiles.PortablePath(p) {
+				return false
+			}
+			prefix := path.Dir(path.Dir(dir))
+			if checkedLibraryDir(root, prefix+"/"+path.Dir(p), false) != nil {
+				return false
+			}
+			info, e := root.Lstat(prefix + "/" + p)
+			return e == nil && info.Mode().IsRegular()
 		}
 		if !canvasfiles.PortablePath(p) || (!strings.HasPrefix(p, dir+"/study-assets/") && !(localCache && strings.HasPrefix(p, dir+"/.study-cache/"))) {
 			return false
@@ -529,6 +425,10 @@ func (l *Library) saveStudy(ctx context.Context, r *os.Root, dir, id string, d S
 }
 
 func (l *Library) saveStudyDecision(ctx context.Context, r *os.Root, dir, id string, d StudyDocument, decision *DeskDecision, patches ...canvasfiles.DeskPatch) (StudyDocument, error) {
+	var boardMeta spaces.Canvas
+	if e := spaces.Read(r, dir+"/canvas.json", &boardMeta); e != nil {
+		return d, e
+	}
 	old, e := readStudy(r, dir)
 	if e != nil {
 		return d, e
@@ -554,6 +454,20 @@ func (l *Library) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 		}
 	}
 	for _, object := range d.Objects {
+		if object.Origin != nil {
+			if _, exists := l.Native.Snapshot().Canvases[object.Origin.CanvasID]; !exists {
+				retained := false
+				for _, prior := range old.Objects {
+					if prior.ID == object.ID && prior.Origin != nil && *prior.Origin == *object.Origin {
+						retained = true
+						break
+					}
+				}
+				if !retained {
+					return d, ErrStudyInvalid
+				}
+			}
+		}
 		if id == "" {
 			switch object.Type {
 			case "text", "pdf", "pdfdoc", "image", "video", "conversation":
@@ -568,7 +482,7 @@ func (l *Library) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 				return d, ErrStudyInvalid
 			}
 			for _, a := range object.Sources {
-				if (a.WorkspaceID != "" && a.WorkspaceID != path.Base(dir)) || a.SourceLectureID != "" || a.OriginalPath != "" {
+				if (a.WorkspaceID != "" && a.WorkspaceID != boardMeta.ID) || a.SourceLectureID != "" || a.OriginalPath != "" {
 					return d, ErrStudyInvalid
 				}
 			}
@@ -625,10 +539,7 @@ func (l *Library) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 	}
 	d.BaseHash = v.Token
 	if l.PublishInk != nil {
-		scope := "lec:" + id
-		if id == "" {
-			scope = "nb:" + path.Base(dir)
-		}
+		scope := boardMeta.ID
 		if delta := inkChanges(old, d); len(delta) > 0 {
 			l.PublishInk(studyHash(scope), delta)
 		}
@@ -665,7 +576,10 @@ func (l *Library) importStudyAsset(ctx context.Context, id, name string, reader 
 		return StudyImport{}, e
 	}
 	defer r.Close()
-	return l.importStudyAssetAt(ctx, r, dir, name, reader, paged, nil)
+	if !paged && strings.EqualFold(path.Ext(name), ".pdf") {
+		return l.importStudyAssetAt(ctx, r, dir, name, reader, false, nil)
+	}
+	return l.importMaterial(ctx, r, dir, name, reader)
 }
 
 // A draft records only newly published, private batches for rollback by its owning decision.
@@ -887,10 +801,43 @@ func (l *Library) StudySource(ctx context.Context, id, rel string) (*os.File, er
 		return nil, e
 	}
 	defer r.Close()
+	if strings.HasPrefix(rel, "spaces/") {
+		base := path.Dir(path.Dir(dir)) + "/"
+		if local, ok := strings.CutPrefix(rel, base); ok && strings.HasPrefix(local, "materials/") {
+			if !IsStandalone(ctx, id) {
+				assets, err := l.Store.Assets(ctx, id)
+				if err != nil {
+					return nil, err
+				}
+				for _, a := range assets {
+					if a.Path == rel {
+						return vault.OpenFile(r, rel)
+					}
+				}
+			}
+			return nil, ErrStudyInvalid
+		}
+	}
 	return openStudySource(r, dir, rel)
 }
 
 func openStudySource(r *os.Root, dir, rel string) (*os.File, error) {
+	if strings.HasPrefix(rel, "materials/") && canvasfiles.PortablePath(rel) {
+		var space spaces.Space
+		base := path.Dir(path.Dir(dir))
+		if err := spaces.Read(r, base+"/space.json", &space); err != nil {
+			return nil, err
+		}
+		if space.Dir() != base {
+			return nil, ErrStudyInvalid
+		}
+		for _, m := range space.Materials {
+			if m.Path == rel {
+				return vault.OpenFile(r, base+"/"+rel)
+			}
+		}
+		return nil, os.ErrNotExist
+	}
 	if !canvasfiles.PortablePath(rel) || !strings.HasPrefix(rel, dir+"/") {
 		return nil, ErrStudyInvalid
 	}

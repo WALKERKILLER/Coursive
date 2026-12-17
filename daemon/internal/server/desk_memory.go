@@ -96,7 +96,8 @@ func (s *Server) memoryTool(w http.ResponseWriter, r *http.Request, g appGrant, 
 			return nil, library.ErrStudyInvalid
 		}
 		files := []string{"preferences.md"}
-		if strings.HasPrefix(g.Canvas, "course:") {
+		_, spaceScope := s.Lib.SpaceCourse(g.Canvas)
+		if spaceScope {
 			files = append(files, courseMemoryFile(q.Course))
 		} else {
 			c, e := s.Lib.CanvasSummaryOf(r.Context(), g.Canvas)
@@ -121,7 +122,7 @@ func (s *Server) memoryTool(w http.ResponseWriter, r *http.Request, g appGrant, 
 			}
 		}
 		cards := map[string]library.CardMemory{}
-		if !strings.HasPrefix(g.Canvas, "course:") {
+		if !spaceScope {
 			m, e := s.Lib.CanvasMemory(r.Context(), g.Canvas)
 			if e != nil {
 				return nil, e

@@ -269,7 +269,7 @@ test("course context stays scoped and rechecks the library grant", async (t) => 
 		extension.factory({ registerTool: (def) => { execute = def.execute; } });
 		return () => execute("1", {}, undefined, undefined, {});
 	};
-	const scoped = host.courseApi(host.loaded.get("course-tutor"), "math");
+	const scoped = host.courseApi(host.loaded.get("course-tutor"), "math","math-space");
 	host.daemon = async (_, path) => {
 		if (path === "/api/courses") return [{id: "math"}, {id: "foreign"}];
 		if (path === "/api/courses/math/lectures") return {lectures: [{id: "allowed"}]};
@@ -279,7 +279,7 @@ test("course context stays scoped and rechecks the library grant", async (t) => 
 	assert.equal(await scoped.daemon.get("/api/lectures/allowed"), "/api/lectures/allowed");
 	await assert.rejects(scoped.daemon.get("/api/lectures/foreign"), /超出课程范围/);
 	assert.equal(scoped.courseId, "math");
-	assert.equal(scoped.spaceId, "course:math");
+	assert.equal(scoped.spaceId, "math-space");
 	await assert.rejects(scoped.daemon.get("/api/courses/other/lectures"), /超出课程范围/);
 	await assert.rejects(scoped.daemon.get("/api/search"), /超出课程范围/);
 	const readCourse = tool({ kind: "course", course_id: "math" });

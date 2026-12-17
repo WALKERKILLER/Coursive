@@ -16,7 +16,7 @@ export class CanvasSignalLearner {
  }
  submit(event){
   if(!event || !kinds.includes(event.kind) || !clean(event.event_id) || !clean(event.source_id) ||
-    typeof event.canvas_id!=="string" || !/^(?:lec|nb):.+$/u.test(event.canvas_id) ||
+    typeof event.canvas_id!=="string" || !canvasMemoryPath(event.canvas_id) ||
     typeof event.summary!=="string" || size(event.summary)>4096 ||
     (event.kind!=="proposal_accepted" && !clean(event.session_id))) throw error("学习事件无效");
   if (event.scope !== undefined && (event.kind !== "explicit_correction" || !["canvas","course"].includes(event.scope))) throw error("纠偏范围无效");
@@ -45,9 +45,7 @@ export class CanvasSignalLearner {
   if(map.canvas_id!==e.canvas_id)throw error("画布归属不符");
   let path=canvasMemoryPath(e.canvas_id),content;
   if(e.kind==="proposal_accepted"){
-   const at=e.canvas_id.indexOf(":");
-   const kind=e.canvas_id.startsWith("nb:")?"notebook":"lecture";
-   const drafts=await this.call("GET","/api/desk/"+kind+"/"+encodeURIComponent(e.canvas_id.slice(at+1))+"/drafts");
+   const drafts=await this.call("GET",base+"/drafts");
    const draft=(drafts.drafts??drafts).find(d=>d.id===e.source_id && d.decision?.state==="accepted");
    if(!draft || draft.origin==="scheduled")throw error("草稿尚未经确认");
    content=[draft.title,...draft.operations.filter(op=>op.op==="add").map(op=>op.text)].filter(Boolean).join("。");

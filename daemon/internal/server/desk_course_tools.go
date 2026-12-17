@@ -102,13 +102,17 @@ func (s *Server) attachLectureMaterials(w http.ResponseWriter, r *http.Request, 
 	if e != nil {
 		return nil, apiError{404, "课时不存在"}
 	}
-	if g.Canvas != "" && g.Canvas != "lec:"+lec.ID {
+	canvas, e := s.Lib.CanvasForLecture(r.Context(), lec.ID)
+	if e != nil {
+		return nil, e
+	}
+	if g.Canvas != "" && g.Canvas != canvas {
 		return nil, apiError{403, "请使用课时画布授权"}
 	}
 	if len(in.Paths) < 1 || len(in.Paths) > 32 {
 		return nil, library.ErrStudyLimit
 	}
-	g.Canvas = "lec:" + lec.ID
+	g.Canvas = canvas
 	src, e := library.PlanDeskImport(r.Context(), in.Paths, s.deskPrivateRoots())
 	if e != nil {
 		return nil, e

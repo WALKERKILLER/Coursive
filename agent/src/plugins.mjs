@@ -1081,7 +1081,7 @@ export class PluginHost {
 		for (const [id, rec] of this.loaded) {
 			if (rec.error || typeof rec.mod?.default !== "function") continue;
 			const scopedApi = conversation?.kind === "course" && conversation.course_id
-				? this.courseApi(rec, conversation.course_id)
+				? this.courseApi(rec, conversation.course_id, conversation.spaceId)
 				: rec.coursive;
 			out.push({ name: id, factory: (pi) => rec.mod.default(this.wrapPi(pi, rec, false, conversation), scopedApi) });
 		}
@@ -1090,7 +1090,7 @@ export class PluginHost {
 
 	// A course extension gets the original grant intersected with its course.
 	// Resolve lecture membership from the host, never from plugin arguments.
-	courseApi(rec, course) {
+	courseApi(rec, course, spaceId) {
 		const installation = this.state.plugins[rec.manifest.id];
 		const allowed = () => this.loaded.get(rec.manifest.id) === rec && !rec.error &&
 			this.state.plugins[rec.manifest.id] === installation && installation?.enabled &&
@@ -1116,7 +1116,7 @@ export class PluginHost {
 			...rec.coursive,
 			get currentCourseId() { if (allowed()) return course; },
 			get courseId() { if (allowed()) return course; },
-			get spaceId() { if (allowed()) return `course:${course}`; },
+			get spaceId() { if (allowed()) return spaceId; },
 			daemon: Object.freeze(Object.fromEntries(Object.keys(DAEMON_ROUTES).map(method => [method.toLowerCase(), scoped(method)]))),
 		});
 	}

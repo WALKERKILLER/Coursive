@@ -95,8 +95,8 @@ func TestReindexRepairsChangedMirrorAfterFileIsMovedAside(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	const name = "courses/outline.md"
-	const alreadyRestored = "courses/inventory.md"
+	const name = "spaces/.outline.md"
+	const alreadyRestored = "spaces/.inventory.md"
 	for _, rel := range []string{name, alreadyRestored} {
 		if err := root.WriteFile(rel, []byte("before"), 0600); err != nil {
 			t.Fatal(err)
@@ -135,13 +135,13 @@ func TestReindexRepairsChangedMirrorAfterFileIsMovedAside(t *testing.T) {
 	if err := root.WriteFile(alreadyRestored, []byte("later edit"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := root.Rename(name, "courses/outline-peer.md"); err != nil {
+	if err := root.Rename(name, "spaces/.outline-peer.md"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := l.RepairAndReindex(ctx); err != nil {
 		t.Fatal(err)
 	}
-	for rel, want := range map[string]string{name: "before", alreadyRestored: "later edit", "courses/outline-peer.md": "peer edit"} {
+	for rel, want := range map[string]string{name: "before", alreadyRestored: "later edit", "spaces/.outline-peer.md": "peer edit"} {
 		if data, err := root.ReadFile(rel); err != nil || string(data) != want {
 			t.Fatalf("%s after repair: %q, %v", rel, data, err)
 		}

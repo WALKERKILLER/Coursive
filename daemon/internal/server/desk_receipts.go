@@ -396,7 +396,7 @@ func (s *Server) reverseDeskReceipt(ctx context.Context, r deskReceipt) ([]strin
 	receipt, _ := r.Result["receipt"].(map[string]any)
 	switch r.Name {
 	case "propose":
-		k, id, e := library.SplitCanvasID(r.Canvas)
+		k, id, e := s.Lib.ResolveCanvas(r.Canvas)
 		if e != nil {
 			return nil, e
 		}
@@ -451,7 +451,7 @@ func (s *Server) reverseDeskReceipt(ctx context.Context, r deskReceipt) ([]strin
 				return nil, err
 			}
 		}
-		removed, e := s.Lib.UndoDeskCreation(ctx, kind, strings.TrimPrefix(id, "nb:"), hash, strings.TrimPrefix(r.ID, "receipt-"))
+		removed, e := s.Lib.UndoDeskCreation(ctx, kind, id, hash, strings.TrimPrefix(r.ID, "receipt-"))
 		if e != nil {
 			return nil, e
 		}
@@ -523,7 +523,7 @@ func (s *Server) reverseDeskReceipt(ctx context.Context, r deskReceipt) ([]strin
 		}
 		return []string{rel}, nil
 	case "open_canvas":
-		if r.Canvas != focusCanvas(s.activeDesk()) {
+		if r.Canvas != s.focusCanvas(s.activeDesk()) {
 			return []string{r.Canvas}, nil
 		}
 		s.restoreDeskNavigation(r)
@@ -534,7 +534,7 @@ func (s *Server) reverseDeskReceipt(ctx context.Context, r deskReceipt) ([]strin
 
 // The UI can safely pop only the route pushed on behalf of this action.
 func (s *Server) restoreDeskNavigation(r deskReceipt) {
-	if s.Bus != nil && r.Canvas == focusCanvas(s.activeDesk()) {
+	if s.Bus != nil && r.Canvas == s.focusCanvas(s.activeDesk()) {
 		s.Bus.Publish("desk_restore_canvas", map[string]any{"request_id": strings.TrimPrefix(r.ID, "receipt-")})
 	}
 }

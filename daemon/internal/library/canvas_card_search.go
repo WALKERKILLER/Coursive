@@ -25,7 +25,7 @@ type canvasCards struct {
 
 func canvasCardsKey(root *os.Root, ref canvasRef) string {
 	var b strings.Builder
-	for _, rel := range []string{canvasfiles.Directory + "/changes", legacyStudyFile} {
+	for _, rel := range []string{canvasfiles.Directory + "/changes"} {
 		if st, err := root.Lstat(ref.dir + "/" + rel); err == nil {
 			fmt.Fprintf(&b, "%d/%d;", st.ModTime().UnixNano(), st.Size())
 		} else {

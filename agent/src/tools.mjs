@@ -7,7 +7,7 @@
 // context of every request.
 import { createHash } from "node:crypto";
 import { Type } from "typebox";
-import { api, get, readStudyCanvas, readNotebookCanvas, withScheduledAccess, saveConfirmedTimeline, scheduleItemPath, timelinePath } from "./daemon.mjs";
+import { api, get, lectureCanvasId, readStudyCanvas, readNotebookCanvas, withScheduledAccess, saveConfirmedTimeline, scheduleItemPath, timelinePath } from "./daemon.mjs";
 import { checkQuiz, QUIZ_PLAYBOOK } from "./practice.mjs";
 import { TASK_WRITES } from "./tasks.mjs";
 import { draftTimeline } from "./timeline.mjs";
@@ -880,7 +880,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				id: Type.String(), title: Type.String(), text: Type.String(),
 			}),
 			execute: async (callId, {kind, id, title, text: body}) => {
-				const board = kind === "lecture" ? await readStudyCanvas(id) : await readNotebookCanvas(id);
+				const board = kind === "lecture" ? await readStudyCanvas(await lectureCanvasId(id)) : await readNotebookCanvas(id);
 				const layer = board.layers.find(layer => layer.visible && !layer.locked);
 				if (!layer) throw Error("画布没有可放置草稿的图层");
 				const task = createHash("sha256").update(conv.session.sessionId + "/" + callId).digest("hex").slice(0, 32);

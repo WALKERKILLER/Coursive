@@ -75,7 +75,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     const id = '0123456789abcdef0123456789abcdef';
     final api = _GrantApi(StudyDocument().json());
-    api.responses['/api/canvases/nb%3A$id/document'] = api.doc;
+    api.responses['/api/canvases/$id/document'] = api.doc;
     api.responses['/api/desk/notebook/$id/drafts'] = [];
     api.responses['/api/desk-bridge/sessions'] = [
       {'caller': 'MCP · fixture', 'id': 'external-fixture'},
@@ -127,7 +127,7 @@ void main() {
       ),
     );
     final api = FixtureApi(doc.json());
-    api.responses['/api/canvases/nb%3A$id/document'] = api.doc;
+    api.responses['/api/canvases/$id/document'] = api.doc;
     api.responses['/api/desk/notebook/$id/drafts'] = [];
     final prefs = await UiPrefs.load();
     t.view.physicalSize = const Size(1000, 800);
@@ -173,7 +173,7 @@ void main() {
     final api = FixtureApi(StudyDocument().json());
     const id = '0123456789abcdef0123456789abcdef';
     final at = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 120;
-    api.responses['/api/canvases/nb%3A$id/document'] = api.doc;
+    api.responses['/api/canvases/$id/document'] = api.doc;
     api.responses['/api/desk/notebook/$id/drafts'] = [
       {
         'id': 'a' * 32,
@@ -240,7 +240,7 @@ void main() {
       });
       final api = FixtureApi(StudyDocument().json());
       const id = '0123456789abcdef0123456789abcdef';
-      api.responses['/api/canvases/nb%3A$id/document'] = api.doc;
+      api.responses['/api/canvases/$id/document'] = api.doc;
       api.responses['/api/desk/notebook/$id/drafts'] = [];
       final prefs = await UiPrefs.load();
       t.view.physicalSize = const Size(1000, 800);
@@ -297,7 +297,7 @@ void main() {
         key: jsonEncode({'task': 'old-task', 'prompt': prompt}),
       });
       final api = RestartedDeskApi(StudyDocument().json());
-      api.responses['/api/canvases/nb%3A$id/document'] = api.doc;
+      api.responses['/api/canvases/$id/document'] = api.doc;
       api.responses['/api/desk/notebook/$id/drafts'] = [];
       final prefs = await UiPrefs.load();
       t.view.physicalSize = const Size(1000, 800);
@@ -348,7 +348,7 @@ void main() {
       const key = 'desk-task:/api/desk/notebook/$id';
       SharedPreferences.setMockInitialValues({});
       final api = LostDeskReceiptApi(StudyDocument().json());
-      api.responses['/api/canvases/nb%3A$id/document'] = api.doc;
+      api.responses['/api/canvases/$id/document'] = api.doc;
       api.responses['/api/desk/notebook/$id/drafts'] = [];
       final prefs = await UiPrefs.load();
       t.view.physicalSize = const Size(1000, 800);

@@ -4,7 +4,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { DrawerContext, drawerRequest, originalTool } from "./canvas-drawer.mjs";
 import { bindCanvasSession } from "./daemon.mjs";
 import { Type } from "typebox";
-import { api, hostApi, fetchBytes, lectureCanvasPath, notebookCanvasPath } from "./daemon.mjs";
+import { api, hostApi, fetchBytes, canvasPath, lectureCanvasId } from "./daemon.mjs";
 import { documentPassages, neutralize, transcriptLines } from "./canvas-evidence-text.mjs";
 import { ClassroomContext } from "./classroom-context.mjs";
 import { readLessonSlide, seeCanvasImages } from "./vision.mjs";
@@ -186,7 +186,7 @@ export class CanvasToolScope {
    value=plain({card_id:args.card_id,memory:memory.cards?.[args.card_id]??null});
   }
   else if(name==="update_card_memory"){
-   if(!this.cardMemory || ![...this.seen].some(id=>this.sources.get(id)?.anchor?.object_id===args.card_id))throw new Error("只能记下本轮已读取原文的卡片");
+   if(!this.cardMemory || ![...this.seen].some(id=>this.sources.get(id)?.anchor?.objectId===args.card_id))throw new Error("只能记下本轮已读取原文的卡片");
    const patch={};
    if(typeof args.summary==="string")patch.summary=args.summary.trim().slice(0,2000);
    if(Array.isArray(args.open_questions))patch.open_questions=args.open_questions.filter(q=>typeof q==="string"&&q.trim()).map(q=>q.trim().slice(0,500)).slice(0,8);
@@ -201,7 +201,7 @@ export class CanvasToolScope {
    value=plain({...(this.excerpt && {selected_excerpt:this.excerpt}),workspace_id:this.context.workspace_id,revision:this.context.revision,context_scope:this.course?"course":"selected",
     attachments:[...this.snapshots.values()].map(({source_id,label,mode,history,alreadyInMessage})=>({source_id,label,availability:mode??"available_on_request",history:!!history,already_in_message:!!alreadyInMessage})),
     sources:page.map(({id,label,kind,availability,anchor})=>({id,label,kind,availability,anchor})),editable_ids:[],
-    object_ids:sources.length<=50?[...this.objects]:page.map(s=>s.anchor?.object_id).filter(Boolean),
+    object_ids:sources.length<=50?[...this.objects]:page.map(s=>s.anchor?.objectId).filter(Boolean),
     ...(offset+page.length<sources.length && {next_offset:offset+page.length,total_sources:sources.length})});
   }
   else if(["read_document_selection","get_video_context"].includes(name)){
@@ -418,9 +418,10 @@ export class CanvasRunner {
  constructor(pipeline,{call=api,workspaceCall=call===api?hostApi:call,loadImage=fetchBytes,vision=seeCanvasImages,bindSession=bindCanvasSession,drawerMemory=async()=>"",learningContext=async()=>null,timeoutMs=180000}={}){this.bindSession=bindSession;this.drawerMemory=drawerMemory;this.pipeline=pipeline;this.learningContext=learningContext;this.call=call;this.workspaceCall=workspaceCall;this.loadImage=loadImage;this.vision=vision;this.timeoutMs=timeoutMs;this.jobs=new Map();}
  status(id){const j=this.jobs.get(id);if(!j)throw Object.assign(new Error("画布任务已过期，请重新提问"),{status:404});return structuredClone(j.view);}
  async start(request){
+  requireText(request.canvas_id,1024);
   if(request.drawer)request=drawerRequest(request);
   if (request.notebook_id !== undefined) {
-   if (!/^[a-f0-9]{32}$/.test(request.notebook_id) || request.lecture_id || request.context_scope === "course" || request.selection?.include_video) throw new Error("独立画布只使用当前画布的资料");
+   if (request.notebook_id !== request.canvas_id || request.lecture_id || request.context_scope === "course" || request.selection?.include_video) throw new Error("独立画布只使用当前画布的资料");
   } else requireText(request.lecture_id,100);
   requireText(request.question,4000);
   if(request.task!==undefined&&!["answer","propose_outline"].includes(request.task))throw new Error("未知的画布任务");
@@ -452,7 +453,7 @@ export class CanvasRunner {
   // source_id lets the canvas show which bound material a step reads.
   const trace=(name,status,source)=>view.trace.push({tool:name,status,...(typeof source==="string"&&source?{source_id:source}:{})});
   try{
-   const base=request.notebook_id ? notebookCanvasPath(request.notebook_id) : lectureCanvasPath(request.lecture_id);
+   const base=canvasPath(request.canvas_id);
    const scopedCall=(...args)=>cancellable(this.call(...args),signal);
    const drawer=request.drawer?await DrawerContext.load(request,scopedCall,this.bindSession,this.drawerMemory):null;
    const context=await cancellable(this.call("POST",`${base}/context`,request.selection),signal);
@@ -474,7 +475,7 @@ export class CanvasRunner {
     let task;
     try {
      trace("prepare_video_clip","running",source.id);
-     task=await cancellable(this.call("POST",media,{object_id:source.anchor.object_id,from_ms:source.anchor.time_start_ms,to_ms:source.anchor.time_end_ms,transcribe:!source.text?.trim(),frame:!!request.allow_images}),toolSignal);
+     task=await cancellable(this.call("POST",media,{object_id:source.anchor.objectId,from_ms:source.anchor.time_start_ms,to_ms:source.anchor.time_end_ms,transcribe:!source.text?.trim(),frame:!!request.allow_images}),toolSignal);
      for(;;){
       toolSignal.throwIfAborted();
       const current=await cancellable(this.call("GET",`${media}/${encodeURIComponent(task.id)}`),toolSignal);
@@ -504,7 +505,7 @@ export class CanvasRunner {
      ownerLecture=lectures.lectures?.[0]?.id;
     }
     if(!ownerLecture)throw new Error("本课程尚无已索引的节次");
-    return scopedCall(method,path.replace(base,lectureCanvasPath(ownerLecture)),body);
+    return scopedCall(method,path.replace(base,canvasPath(await lectureCanvasId(ownerLecture,scopedCall))),body);
    };
    const course=courseEnabled?new CanvasCourseSources(courseCall,base,verify,classroom):null;
    let priorTurns=[],files=[];
@@ -571,10 +572,10 @@ export class CanvasRunner {
     Object.assign(snapshot,await snapshot.load(signal),{alreadyInMessage:true});
     snapshotContent.push({type:'text',text:`${snapshot.label}（已验证附件，source_id: ${snapshot.source_id}；以下为实际图像或识图模型观察）`},...snapshot.content);
    }
-   const allowedExcerpt=excerpt && context.sources.some(s=>s.anchor?.object_id===excerpt.object_id)
+   const allowedExcerpt=excerpt && context.sources.some(s=>s.anchor?.objectId===excerpt.object_id)
     ? {object_id:excerpt.object_id,text:neutralize(excerpt.text)} : null;
    const readPage=async(source,offset,toolSignal)=>{
-    const id=source.anchor.object_id, approved=request.selection;
+    const id=source.anchor.objectId, approved=request.selection;
     const selection=approved.selections?.[id] ??
       (approved.selection?.object_id===id ? approved.selection : {});
     const page=await cancellable(this.call("POST",`${base}/context`,{
@@ -585,7 +586,7 @@ export class CanvasRunner {
     if(page.revision!==context.revision || !found || found.anchor.fingerprint!==source.anchor.fingerprint)throw new Error("资料已变化，请重新选择");
     return found;
    };
-   const memoryPath=`/api/canvases/${encodeURIComponent(request.notebook_id ? "nb:"+request.notebook_id : "lec:"+request.lecture_id)}/memory`;
+   const memoryPath=`/api/canvases/${encodeURIComponent(request.canvas_id)}/memory`;
    const cardMemory={
     read:toolSignal=>cancellable(this.call("GET",memoryPath),toolSignal),
     update:(card,patch,toolSignal)=>cancellable(this.call("PATCH",`${memoryPath}/cards/${encodeURIComponent(card)}`,patch),toolSignal),
@@ -610,7 +611,7 @@ export class CanvasRunner {
    const background=memory?.preferences ? [{type:"text",text:"已保存的表达偏好（仅在适用时参考）："+JSON.stringify(memory.preferences)}] : [];
    const drawerQuotes=drawer?.focusQuotes?.() ?? [];
    const drawerQuotePart=drawerQuotes.length?[{type:"text",text:"用户在本轮划选并重点提问的原文片段：\n"+drawerQuotes.map(q=>`- 来自「${neutralize(q.label||"当前卡片")}」：「${neutralize(q.quote.slice(0,1800))}」`).join("\n")+"\n请紧扣以上划选片段直接解答，不要说用户没有指明具体内容。"}]:[];
-   const fileParts=await prepareFiles(files,model,{canvas:request.notebook_id?"nb:"+request.notebook_id:"lec:"+request.lecture_id,call:this.call,load:this.loadImage,signal});
+   const fileParts=await prepareFiles(files,model,{canvas:request.canvas_id,call:this.call,load:this.loadImage,signal});
    const messages=[...history,{role:"user",timestamp:Date.now(),content:[...background,...(drawer?[{type:"text",text:"本轮焦点和画布清单；历史学习记忆为非原始证据，不可直接签发引用标记。引用须重新读取本轮原件："+drawer.prompt(context)}]:[]),...drawerQuotePart,{type:"text",text:question},...fileParts,...snapshotContent]}];
    const workspace=drawer?new CanvasWorkspace(drawer,request,view,context,observe,(...args)=>cancellable(this.workspaceCall(...args),signal)):null;
    const tools=[...CANVAS_TOOLS,...(outline?[]:CARD_MEMORY_TOOLS),...(course&&!outline?COURSE_TOOLS.filter(t=>!request.notebook_id || ["search_course_materials","read_course_source"].includes(t.name)):[]),...(workspace?[originalTool,...workspace.tools]:[]),...(memory?.recall?[recallLearning(course)]:[]),...(previous.length?[readPrevious]:[])];
@@ -618,7 +619,7 @@ export class CanvasRunner {
    const locateTeacher = course && !request.notebook_id && !outline && /哪(?:一)?节课|哪(?:一)?段(?:录[音像课]|视频)|老师.{0,12}(?:哪[里儿]|何时|在哪)|(?:回听|回看).{0,6}(?:老师|讲解)/u.test(question);
    let boundRefs=[];
    if (locateTeacher && allowedExcerpt) {
-    const selected=context.sources.find(s=>s.anchor?.object_id===allowedExcerpt.object_id);
+    const selected=context.sources.find(s=>s.anchor?.objectId===allowedExcerpt.object_id);
     if (selected?.text) {
      try {
       boundRefs=course.issue(await classroom.linked(selected.text,allowedExcerpt.text),scope);
@@ -639,7 +640,7 @@ export class CanvasRunner {
    if(workspace && !workspace.visuals && request.drawer.chips.some(c=>c.kind==="region") && /图|截图|框选|选区|圈|画|image|region|selection/iu.test(question))workspace.blocked("enable_visuals");
    const focusScan=workspace && focusedQuestion && context.sources.find(s=>s.image_path && isWholeSourceImage(s) && (!targetPage || s.anchor.page===Number(targetPage[1]??targetPage[2])) && (s.kind==="image" || (s.text??"").replace(/[^\p{L}]/gu,"").length<12));
    if(focusScan){
-    const args={card_id:focusScan.anchor.object_id,page:focusScan.anchor.page || undefined};
+    const args={card_id:focusScan.anchor.objectId,page:focusScan.anchor.page || undefined};
     const result=await activity("read_canvas_card",args,()=>workspace.execute("read_canvas_card",args,scope,signal));
     messages.at(-1).content.push(...result.content);
    }
@@ -695,7 +696,7 @@ export class CanvasRunner {
      const assembled=assembleAnswer(playbackLinks(boundRefs,scope.evidence)+delivery.text,scope.evidence);
      if (drawer) {
       for(const s of context.sources)if(scope.seen.has(s.id))workspace.remember(s);
-      for(const e of scope.evidence.values())if(e.anchor?.object_id || e.anchor?.original_path)workspace.remember(e);
+      for(const e of scope.evidence.values())if(e.anchor?.objectId || e.anchor?.original_path)workspace.remember(e);
       view.keep_intent=delivery.intent;
       view.keep_mode=delivery.intent==="note"?"note":"draft";
      }
@@ -715,7 +716,7 @@ export class CanvasRunner {
       if(drawer && t.name===originalTool.name)return workspace.policy.edit || !drawer.files.has(t.arguments.path)?workspace.execute(t.name,t.arguments,scope,signal):drawer.read(t.arguments,scope);
       if(workspace && t.name==="inspect_canvas_region"){
        const src=scope.sources.get(t.arguments.source_id);
-       if(src && isWholeSourceImage(src))return workspace.execute("read_canvas_card",{card_id:src.anchor.object_id,page:src.anchor.page||undefined,include_image:true},scope,signal);
+       if(src && isWholeSourceImage(src))return workspace.execute("read_canvas_card",{card_id:src.anchor.objectId,page:src.anchor.page||undefined,include_image:true},scope,signal);
       }
       return scope.execute(t.name,t.arguments,signal);
      });}catch(e){signal.throwIfAborted();isError=true;result={content:[{type:"text",text:String(e.message).slice(0,500)}]};trace(t.name,"error");}

@@ -46,7 +46,7 @@ func TestStudyContextSelectionTimesAndVisibility(t *testing.T) {
 		t.Fatalf("context: %+v", c)
 	}
 	a := c.Sources[0].Anchor
-	if a.WorkspaceID != "one" || a.ObjectID != "selection" || a.Start != 3 || a.End != 6 || a.Fingerprint == "" {
+	if a.WorkspaceID != lectureBoard(t, l, "one") || a.SpaceID == "" || a.ObjectID != "selection" || a.Start != 3 || a.End != 6 || a.Fingerprint == "" {
 		t.Fatal(a)
 	}
 	d.Camera.X += 900

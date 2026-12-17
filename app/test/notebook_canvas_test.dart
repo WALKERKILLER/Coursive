@@ -37,13 +37,13 @@ class _NotebookApi extends FixtureApi {
   _NotebookApi() : super(StudyDocument().json());
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
-    expect(path, '/api/canvases/nb%3A$bookId/document');
+    expect(path, '/api/canvases/$bookId/document');
     return doc;
   }
 
   @override
   Future<dynamic> put(String path, Object body) async {
-    expect(path, '/api/canvases/nb%3A$bookId/document');
+    expect(path, '/api/canvases/$bookId/document');
     return doc = {
       ...body as Map<String, dynamic>,
       'revision': (doc['revision'] as int) + 1,
@@ -61,7 +61,7 @@ class _ForkApi extends _NotebookApi {
     String? packId,
     int limit = 40,
   }) async => [
-    {'kind': 'card', 'canvas_id': 'nb:$bookId', 'card_id': 'self', 'title': '本画布'},
+    {'kind': 'card', 'canvas_id': '$bookId', 'card_id': 'self', 'title': '本画布'},
     {'kind': 'note', 'note_id': 'n1', 'title': '笔记'},
     {
       'kind': 'card',
@@ -245,7 +245,7 @@ void main() {
     await t.pumpAndSettle();
     expect(api.patches, [
       [
-        'nb:$bookId',
+        '$bookId',
         'card',
         {'mastery': 'mastered'},
       ],
@@ -294,7 +294,7 @@ void main() {
     await t.tap(find.text('页表图'));
     await t.pumpAndSettle();
     expect(api.forks, [
-      ['nb:$bookId', 'lec:one', 'figure'],
+      ['$bookId', 'lec:one', 'figure'],
     ]);
     final d = key.currentState!.document!;
     final card = d.cards.single;
@@ -308,7 +308,7 @@ void main() {
     await t.tap(find.text('打开来源卡片'));
     await t.pumpAndSettle();
     final ref = opened.single as CanvasRef;
-    expect([ref.lectureId, ref.cardId, ref.notebook], ['one', 'figure', false]);
+    expect([ref.canvasId, ref.cardId, ref.notebook], ['lec:one', 'figure', false]);
     await t.pumpWidget(const SizedBox());
   });
 

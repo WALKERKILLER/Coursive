@@ -214,9 +214,9 @@ void main() {
       );
       final anchor = (card['sources'] as List).single;
       final task = doc['desk_decisions'].single['id'];
-      final id = anchor['workspace_id'] as String;
+      final id = anchor['canvasId'] as String;
       final api = fixture.FixtureApi(doc);
-      api.responses['${api.notebookCanvasPath(id)}/document'] = doc;
+      api.responses['${api.canvasPath(id)}/document'] = doc;
       api.responses['/api/desk/notebook/$id/drafts/$task/sources/${anchor['id']}'] =
           data['source'];
       await fixture.open(t, api, notebookId: id);

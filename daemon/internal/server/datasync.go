@@ -78,8 +78,18 @@ func (s *Server) homeStateChanged() {
 // DataArrived refreshes what reads files that came from another device.
 func (s *Server) DataArrived(ctx context.Context, scope datasync.RefreshScope) datasync.RefreshScope {
 	var failed datasync.RefreshScope
-	if scope.Canvases {
-		s.canvasChanged("")
+	if scope.Canvases && !scope.Library {
+		{
+			r, e := os.OpenRoot(s.Lib.Root)
+			if e == nil {
+				e = s.Lib.Native.Refresh(r)
+				r.Close()
+			}
+			if e != nil {
+				failed.Canvases = true
+				return failed
+			}
+		}
 	}
 	if scope.Library {
 		if _, err := s.Lib.Reindex(ctx); err != nil {
@@ -91,6 +101,9 @@ func (s *Server) DataArrived(ctx context.Context, scope datasync.RefreshScope) d
 				s.Bus.Publish(kind, map[string]string{"reason": "sync"})
 			}
 		}
+	}
+	if scope.Canvases && !failed.Library {
+		s.canvasChanged("")
 	}
 	if scope.Assistant {
 		s.Bus.Publish("profile_changed", nil)

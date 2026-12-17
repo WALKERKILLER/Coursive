@@ -51,8 +51,8 @@ Set<String> _readingNow(Map? live, List sources) {
   final id = '${(trace.last as Map)['source_id'] ?? ''}';
   return {
     for (final s in sources.cast<Map>())
-      if ('${s['id']}' == id && (s['anchor'] as Map?)?['object_id'] != null)
-        '${(s['anchor'] as Map)['object_id']}',
+      if ('${s['id']}' == id && (s['anchor'] as Map?)?['objectId'] != null)
+        '${(s['anchor'] as Map)['objectId']}',
   };
 }
 
@@ -84,7 +84,7 @@ class _SourceTrayState extends State<_SourceTray> {
   bool _folded = false;
 
   bool _isReading(Map s) =>
-      widget.reading.contains('${(s['anchor'] as Map?)?['object_id']}');
+      widget.reading.contains('${(s['anchor'] as Map?)?['objectId']}');
 
   @override
   Widget build(BuildContext context) {

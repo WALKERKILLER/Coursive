@@ -136,6 +136,7 @@ func (t *Tree) transform(b *Board, value any) (any, error) {
 					return nil, err
 				}
 				v["answer"] = str(v["answer"]) + "\n\n" + text
+				result["archived"] = true
 				delete(result, "outline_proposal")
 			}
 		}
@@ -189,12 +190,27 @@ func readableOutline(p, result object) (string, error) {
 				return "", err
 			}
 			if a, ok := item["anchor"].(object); ok {
-				id := str(item["source_id"])
-				if id == "" {
-					id = str(item["id"])
+				source := str(item["source_id"])
+				if source == "" {
+					source = str(item["id"])
 				}
+				id := source
 				if refs[id] == nil {
-					ref := object{"id": id, "anchor": a, "kind": a["kind"], "label": item["text"], "status": "unverified", "source_id": id}
+					for i := 1; i <= 999; i++ {
+						candidate := fmt.Sprintf("e%d", i)
+						if refs[candidate] == nil {
+							id = candidate
+							break
+						}
+					}
+					if refs[id] != nil || id == "" {
+						return "", fmt.Errorf("evidence id limit")
+					}
+					label := str(item["text"])
+					if len(label) > 400 {
+						label = "待确认的引用"
+					}
+					ref := object{"id": id, "anchor": a, "kind": "visual_observation", "label": label, "status": "unavailable", "source_id": source}
 					refs[id] = ref
 					evidence = append(evidence, ref)
 				}

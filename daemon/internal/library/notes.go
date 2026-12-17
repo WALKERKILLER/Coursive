@@ -72,11 +72,11 @@ func (l *Library) saveNoteLocked(ctx context.Context, root *os.Root, n store.Not
 	var dir string
 	switch {
 	case n.LectureID != "":
-		c, _, d, err := l.ensureLectureLocked(ctx, n.LectureID)
+		c, _, _, err := l.ensureLectureLocked(ctx, n.LectureID)
 		if err != nil {
 			return n, err
 		}
-		dir, n.CourseID = d+"/notes", c.ID
+		dir, n.CourseID = c.Dir+"/materials/notes", c.ID
 	case n.CourseID != "":
 		c, err := l.Store.Course(ctx, n.CourseID)
 		if err != nil {
@@ -88,9 +88,9 @@ func (l *Library) saveNoteLocked(ctx context.Context, root *os.Root, n store.Not
 				return n, err
 			}
 		}
-		dir = c.Dir + "/notes"
+		dir = c.Dir + "/materials/notes"
 	default:
-		dir = "notes"
+		dir = l.Native.Snapshot().Personal().Dir() + "/materials/notes"
 	}
 	n.Path = dir + "/" + Sanitize(n.Title, "笔记") + "-" + n.ID + ".md"
 	if !isNotePath(n.Path) {
@@ -198,7 +198,7 @@ func indexedNoteBytes(root *os.Root, rel string) ([]byte, error) {
 func isNotePath(rel string) bool {
 	dir := path.Dir(rel)
 	return path.Clean(rel) == rel && !strings.Contains(rel, "\\") && strings.HasSuffix(rel, ".md") &&
-		(strings.HasPrefix(rel, "notes/") || strings.HasPrefix(dir, "courses/") && path.Base(dir) == "notes")
+		strings.HasPrefix(dir, "spaces/") && strings.Contains(dir, "/materials/notes") && (strings.HasSuffix(dir, "/materials/notes") || strings.Contains(dir, "/materials/notes/"))
 }
 
 func noteTitle(title string) string {
@@ -314,7 +314,8 @@ func (l *Library) reindexNotes(ctx context.Context) (int, error) {
 
 	// Keep the established walk precedence for IDs with no remaining binding.
 	// Existing files use their registered paths, even if a duplicate sorts later.
-	for _, dir := range []string{"notes", "courses"} {
+	for _, space := range l.Native.Snapshot().Spaces {
+		dir := space.Dir() + "/materials/notes"
 		base := l.Abs(dir)
 		err := filepath.WalkDir(base, func(name string, entry os.DirEntry, err error) error {
 			if name == base && errors.Is(err, os.ErrNotExist) {

@@ -190,14 +190,8 @@ func (s *Server) activeDesk() deskFocus {
 	}
 	return f
 }
-func focusCanvas(f deskFocus) string {
-	if f.kind == "notebook" {
-		return "nb:" + f.id
-	}
-	if f.kind == "lecture" {
-		return "lec:" + f.id
-	}
-	return ""
+func (s *Server) focusCanvas(f deskFocus) string {
+	return s.canvasForDesk(f.kind, f.id)
 }
 func (b *appBridge) expire(now time.Time) {
 	for k, g := range b.grants {
@@ -248,9 +242,9 @@ func (s *Server) workspaceGrant(session string, f deskFocus, trusted bool) (map[
 	binding := v.(map[string]any)
 	key := sha256.Sum256([]byte(binding["key"].(string)))
 	g := s.desk.keys[key]
-	s.bridge.grants[key] = appGrant{IssuedAt: g.IssuedAt, Trusted: trusted, Caps: catalogMetadata | requestReview | workspaceContent, Session: session, Canvas: focusCanvas(f), View: f.epoch, Task: g.Task, Until: g.Expires}
+	s.bridge.grants[key] = appGrant{IssuedAt: g.IssuedAt, Trusted: trusted, Caps: catalogMetadata | requestReview | workspaceContent, Session: session, Canvas: s.focusCanvas(f), View: f.epoch, Task: g.Task, Until: g.Expires}
 	binding["expires_at"] = s.slideWorkspace(key, now).Unix()
-	binding["canvas_id"] = focusCanvas(f)
+	binding["canvas_id"] = s.focusCanvas(f)
 	binding["view"] = f.epoch
 	return binding, nil
 }
@@ -301,7 +295,7 @@ func (s *Server) deskBridgeSessions(_ http.ResponseWriter, r *http.Request) (any
 	}
 	sessions := map[string]summary{}
 	now := time.Now()
-	if f.epoch != "" && r.URL.Query().Get("canvas_id") == focusCanvas(f) {
+	if f.epoch != "" && r.URL.Query().Get("canvas_id") == s.focusCanvas(f) {
 		for _, g := range s.bridge.grants {
 			if g.View == f.epoch && now.Before(g.Until) && g.Until.Unix() > sessions[g.Session].Expires {
 				sessions[g.Session] = summary{g.Session, "MCP · " + g.Session[:8], g.Until.Unix()}
@@ -363,7 +357,7 @@ func (s *Server) bindApp(w http.ResponseWriter, r *http.Request) {
 	}
 	authorized, trusted := b.trust.Mode == "full", false
 	for _, previous := range b.grants {
-		if previous.Session == g.Session && previous.View == f.epoch && previous.Canvas == focusCanvas(f) && previous.Caps&workspaceContent != 0 && time.Now().Before(previous.Until) {
+		if previous.Session == g.Session && previous.View == f.epoch && previous.Canvas == s.focusCanvas(f) && previous.Caps&workspaceContent != 0 && time.Now().Before(previous.Until) {
 			authorized = true
 			trusted = trusted || previous.Trusted
 		}
@@ -454,7 +448,7 @@ func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) 
 	case "list_material_pages", "read_material_page":
 		return s.inspectMaterial(w, r, g, name)
 	case "canvas_map", "get_canvas", "source_slice", "propose", "list_annotations", "read_canvas_region":
-		kind, id, err := library.SplitCanvasID(g.Canvas)
+		kind, id, err := s.Lib.ResolveCanvas(g.Canvas)
 		if err != nil {
 			return nil, err
 		}
@@ -520,7 +514,7 @@ func (s *Server) actionStatus(a *appAction) map[string]any {
 		out["reason"] = a.Failure
 	}
 	if a.State == "accepted" && a.Binding != nil {
-		if f := s.activeDesk(); a.Target == focusCanvas(f) && f.epoch == a.Binding["view"] {
+		if f := s.activeDesk(); a.Target == s.focusCanvas(f) && f.epoch == a.Binding["view"] {
 			raw, _ := a.Binding["key"].(string)
 			if g, ok := s.bridge.grants[sha256.Sum256([]byte(raw))]; ok && time.Now().Before(g.Until) {
 				binding := maps.Clone(a.Binding)
@@ -532,7 +526,7 @@ func (s *Server) actionStatus(a *appAction) map[string]any {
 	return out
 }
 func (s *Server) documentFor(ctx context.Context, canvas string) (library.StudyDocument, error) {
-	k, id, e := library.SplitCanvasID(canvas)
+	k, id, e := s.Lib.ResolveCanvas(canvas)
 	if e != nil {
 		return library.StudyDocument{}, e
 	}
@@ -587,7 +581,7 @@ func (s *Server) finishBridgeNavigation() {
 		return
 	}
 	for _, a := range b.actions {
-		if a.State != "pending" || !a.Approved || a.Target != focusCanvas(f) {
+		if a.State != "pending" || !a.Approved || a.Target != s.focusCanvas(f) {
 			continue
 		}
 		doc, err := s.documentFor(context.Background(), a.Target)
@@ -793,7 +787,7 @@ func (s *Server) decideAppAction(w http.ResponseWriter, r *http.Request) (any, e
 				a.Undone = true
 				return map[string]any{"undone": true, "retained_canvas": a.Target}, nil
 			}
-			if a.Target != "" && focusCanvas(s.activeDesk()) != a.Target {
+			if a.Target != "" && s.focusCanvas(s.activeDesk()) != a.Target {
 				return nil, library.ErrStudyConflict
 			}
 			a.Undone = true
@@ -854,7 +848,7 @@ func (s *Server) applyAppAction(ctx context.Context, a *appAction) error {
 		}
 	}
 	previous := s.activeDesk()
-	a.Previous = focusCanvas(previous)
+	a.Previous = s.focusCanvas(previous)
 	a.PreviousView = previous.epoch
 	if a.Name == "create_canvas" {
 		var packs []string
@@ -883,7 +877,7 @@ func (s *Server) applyAppAction(ctx context.Context, a *appAction) error {
 	a.Approved = true
 	a.Receipt = map[string]any{"canvas_id": a.Target, "base": doc.BaseHash}
 	if a.Name == "create_canvas" {
-		image, e := s.Lib.DeskCreationImage(ctx, "canvas", strings.TrimPrefix(a.Target, "nb:"))
+		image, e := s.Lib.DeskCreationImage(ctx, "canvas", a.Target)
 		if e != nil {
 			return e
 		}
@@ -891,7 +885,7 @@ func (s *Server) applyAppAction(ctx context.Context, a *appAction) error {
 	}
 	if a.Name == "create_canvas" && q.Open != nil && !*q.Open {
 		a.State = "accepted"
-	} else if a.Target == focusCanvas(previous) {
+	} else if a.Target == s.focusCanvas(previous) {
 		binding, e := s.workspaceGrant(a.Session, previous, a.Trusted)
 		if e != nil {
 			return e

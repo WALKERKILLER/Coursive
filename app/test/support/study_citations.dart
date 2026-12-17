@@ -24,8 +24,8 @@ Map<String, dynamic> evidence(
   'label': 'Card $object',
   'anchor': {
     'id': 'object-$object',
-    'workspace_id': 'fixture',
-    'object_id': object,
+    'canvasId': 'lec:fixture',
+    'objectId': object,
     'kind': 'text',
     'start': start,
     'end': end,

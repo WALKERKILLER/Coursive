@@ -127,7 +127,7 @@ func TestDeskFolderRetryAndReversibleReceipts(t *testing.T) {
 	if _, e = l.ApplyDeskFolder(ctx, c.ID, org, "", nil, ops, nil); e != nil {
 		t.Fatal(e)
 	}
-	reopened := &Library{Root: l.Root, Store: l.Store}
+	reopened := reopenNative(t, l)
 	r, e := reopened.UndoDeskFolder(ctx, org)
 	if e != nil || r.Changes[0].State != "undone" {
 		t.Fatalf("undo org %+v %v", r, e)

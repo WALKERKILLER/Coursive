@@ -72,7 +72,7 @@ class _AsideApi extends fixture.FixtureApi {
   Future<dynamic> studyContext(String id, Map<String, dynamic> query) async {
     final result = await super.studyContext(id, query) as Map;
     if ((query['objects'] as List?)?.contains('md') == true) {
-      (result['sources'] as List).single['anchor'] = {'object_id': 'md'};
+      (result['sources'] as List).single['anchor'] = {'objectId': 'md'};
     }
     return result;
   }
@@ -92,10 +92,10 @@ class _NotebookAsideApi extends _AsideApi {
   static const id = '0123456789abcdef0123456789abcdef';
   @override
   Future<dynamic> get(String path, [Map<String,String>? query]) async =>
-      path == '${notebookCanvasPath(id)}/document' ? doc : super.get(path, query);
+      path == '${canvasPath(id)}/document' ? doc : super.get(path, query);
   @override
   Future<dynamic> put(String path, Object body) async {
-    if (path == '${notebookCanvasPath(id)}/document') return saveStudyCanvas(id, (body as Map).cast());
+    if (path == '${canvasPath(id)}/document') return saveStudyCanvas(id, (body as Map).cast());
     return super.put(path,body);
   }
 }

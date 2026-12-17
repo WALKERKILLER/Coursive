@@ -84,7 +84,7 @@ func (s *Server) deskFocus(w http.ResponseWriter, r *http.Request) (any, error) 
 		return nil, badRequest("未知的画布窗口操作")
 	}
 	if q.Viewport != nil {
-		if err := s.St.SaveDeskViewport(ctx, canvasForDesk(kind, id), store.DeskViewport(q.Viewport)); err != nil {
+		if err := s.St.SaveDeskViewport(ctx, s.canvasForDesk(kind, id), store.DeskViewport(q.Viewport)); err != nil {
 			return nil, err
 		}
 	}

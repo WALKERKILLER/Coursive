@@ -56,7 +56,12 @@ func lectureManifestFiles(dir string, assets []store.Asset) []lectureManifestFil
 }
 
 func lectureManifestFileForAsset(dir string, a store.Asset) lectureManifestFile {
-	return lectureManifestFile{Kind: a.Kind, Path: strings.TrimPrefix(a.Path, dir+"/"), Bytes: a.Bytes, Meta: a.Meta}
+	base := path.Dir(path.Dir(dir))
+	rel := strings.TrimPrefix(a.Path, dir+"/")
+	if !strings.HasPrefix(a.Path, dir+"/") && strings.HasPrefix(a.Path, base+"/materials/") {
+		rel = strings.TrimPrefix(a.Path, base+"/")
+	}
+	return lectureManifestFile{Kind: a.Kind, Path: rel, Bytes: a.Bytes, Meta: a.Meta}
 }
 
 func newLectureManifest(course store.Course, lec store.Lecture, assets []store.Asset) lectureManifest {

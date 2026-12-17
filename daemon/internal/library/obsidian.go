@@ -133,7 +133,7 @@ func (l *Library) ExportObsidian(ctx context.Context, vault, folder string, scop
 		slides: map[string][]store.Slide{},
 		res:    ObsidianResult{Root: root, Conflicts: []string{}, Vault: vaultErr == nil},
 	}
-	e.conv = &portable.Converter{Lib: e, Place: placeInExport, Use: func(rel string) { e.copies[rel] = true }}
+	e.conv = &portable.Converter{Lib: e, Place: func(rel string) string { return e.names.place(rel) }, Use: func(rel string) { e.copies[rel] = true }}
 	if err := e.run(); err != nil {
 		return e.res, err
 	}
@@ -141,6 +141,7 @@ func (l *Library) ExportObsidian(ctx context.Context, vault, folder string, scop
 }
 
 type obsidianExport struct {
+	names  markdownNames
 	ctx    context.Context
 	lib    *Library
 	scope  KnowledgeScope
@@ -165,50 +166,6 @@ const (
 	looseNotesFolder  = "未归类笔记"
 )
 
-// courseOf splits a library path under courses/ into the course folder
-// name and the rest.
-func courseOf(rel string) (course, rest string, ok bool) {
-	r, ok := strings.CutPrefix(rel, "courses/")
-	if !ok {
-		return "", "", false
-	}
-	course, rest, _ = strings.Cut(r, "/")
-	return course, rest, course != ""
-}
-
-// placeInExport is where a library file a note links to goes: in the
-// attachment folder of its lecture's notes, keeping the file's path inside
-// the lecture folder (slides/..., courseware/...).
-func placeInExport(rel string) string {
-	course, rest, ok := courseOf(rel)
-	if !ok {
-		return looseNotesFolder + "/" + filesFolder + "/" + rel
-	}
-	lecture, inLecture, _ := strings.Cut(rest, "/")
-	if inLecture == "" {
-		return course + "/" + notesFolder + "/" + filesFolder + "/" + rest
-	}
-	return course + "/" + notesFolder + "/" + lecture + "/" + filesFolder + "/" + inLecture
-}
-
-func transcriptPage(lec store.Lecture) string {
-	return path.Base(path.Dir(lec.Dir)) + "/" + transcriptsFolder + "/" + path.Base(lec.Dir) + ".md"
-}
-
-// noteFolder is the export folder of a note stored at library path rel:
-// courses/<课程>/<节次>/notes/ goes to <课程>/笔记/<节次>/, the course's own
-// notes/ to <课程>/笔记/课程笔记/.
-func noteFolder(rel string) string {
-	course, rest, ok := courseOf(rel)
-	if !ok {
-		return looseNotesFolder
-	}
-	if lecture, _, _ := strings.Cut(rest, "/"); lecture != "notes" {
-		return course + "/" + notesFolder + "/" + lecture
-	}
-	return course + "/" + notesFolder + "/" + courseNotesFolder
-}
-
 func (e *obsidianExport) SlidePath(lectureID string, idx int) string {
 	sl, ok := e.slides[lectureID]
 	if !ok {
@@ -226,6 +183,9 @@ func (e *obsidianExport) SlidePath(lectureID string, idx int) string {
 // FileExists reports whether a note's link names a regular file inside the
 // library. Symbolic links are not followed out of it.
 func (e *obsidianExport) FileExists(rel string) bool {
+	if isVideoFile(rel) {
+		return false
+	}
 	p, ok := libraryPath(rel)
 	if !ok {
 		return false
@@ -259,7 +219,10 @@ func (e *obsidianExport) run() error {
 	if err != nil {
 		return err
 	}
-	notePaths := notePlaces(all)
+	if err := e.buildNames(courses); err != nil {
+		return err
+	}
+	notePaths := e.names.notePlaces(all)
 	notesIn := map[string][]store.Note{} // by lecture id, or "course:<id>" for course notes
 	var loose []store.Note
 	for _, n := range all {
@@ -294,6 +257,9 @@ func (e *obsidianExport) run() error {
 			fmt.Fprintf(&index, "- %s\n", link(n.Title, indexPage, notePaths[n.ID]))
 		}
 	}
+	if err := e.canvasPages(&index); err != nil {
+		return err
+	}
 	if err := e.put(indexPage, index.String()); err != nil {
 		return err
 	}
@@ -321,7 +287,7 @@ func (e *obsidianExport) run() error {
 // notePlaces gives every note an export path named after its title, next to
 // where it lives in the library. Older notes win a contested name; later
 // ones get a short id suffix, so paths stay stable across exports.
-func notePlaces(notes []store.Note) map[string]string {
+func (names markdownNames) notePlaces(notes []store.Note) map[string]string {
 	sorted := append([]store.Note(nil), notes...)
 	sort.Slice(sorted, func(i, j int) bool {
 		if sorted[i].CreatedAt != sorted[j].CreatedAt {
@@ -335,7 +301,7 @@ func notePlaces(notes []store.Note) map[string]string {
 		if n.Path == "" {
 			continue
 		}
-		dir := noteFolder(n.Path)
+		dir := names.note(n)
 		name := Sanitize(n.Title, "笔记")
 		p := dir + "/" + name + ".md"
 		if taken[strings.ToLower(p)] {
@@ -422,13 +388,15 @@ func (e *obsidianExport) transcript(c store.Course, lec store.Lecture, notes []s
 	if e.scope.SkipTranscripts {
 		return "", nil
 	}
-	raw, err := os.ReadFile(e.lib.Abs(lec.Dir + "/transcript.md"))
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
-	} else if err != nil {
+	segments, err := e.lib.Store.Segments(e.ctx, lec.ID, 0, 0)
+	if err != nil {
 		return "", err
 	}
-	page := transcriptPage(lec)
+	if len(segments) == 0 {
+		return "", nil
+	}
+	_, raw := renderTranscript(c, lec, segments, "")
+	page := e.names.transcript(lec)
 	var b strings.Builder
 	duration := ""
 	if lec.DurationS > 0 {
@@ -467,7 +435,7 @@ func (e *obsidianExport) transcript(c store.Course, lec store.Lecture, notes []s
 	cw, _ := e.lib.Courseware(e.ctx, lec.ID)
 	for _, a := range cw {
 		if e.copies[a.Path] {
-			files = append(files, "- "+link(path.Base(a.Path), page, placeInExport(a.Path)))
+			files = append(files, "- "+link(path.Base(a.Path), page, e.names.place(a.Path)))
 		} else {
 			files = append(files, "- "+path.Base(a.Path)+"（在 Coursive 中查看）")
 		}
@@ -699,7 +667,10 @@ func (e *obsidianExport) put(rel, content string) error {
 // copy places a library file in the export. An attachment changed in the
 // vault (or one the export did not write) is kept as it is.
 func (e *obsidianExport) copy(rel string) error {
-	dst := placeInExport(rel)
+	if isVideoFile(rel) {
+		return nil
+	}
+	dst := e.names.place(rel)
 	p, err := e.target(dst)
 	if err != nil {
 		return err

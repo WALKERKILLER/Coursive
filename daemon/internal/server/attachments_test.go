@@ -60,7 +60,7 @@ func TestAttachmentExchangePromotionAndDeletion(t *testing.T) {
 	var img bytes.Buffer
 	png.Encode(&img, image.NewRGBA(image.Rect(0, 0, 3, 3)))
 	photo := send("image.png", img.String(), "")
-	listing, e := a.Lib.CanvasFolder(ctx, library.PersonalSpace, "")
+	listing, e := a.Lib.CanvasFolder(ctx, a.Lib.PersonalSpace(), "")
 	if e != nil || len(listing.Items) > 0 {
 		t.Fatal(listing, e)
 	}
@@ -99,7 +99,7 @@ func TestAttachmentExchangePromotionAndDeletion(t *testing.T) {
 	}
 	var material library.AttachmentRef
 	for range 2 {
-		material, e = a.Lib.PromoteMaterial(ctx, root, ref, library.PersonalSpace)
+		material, e = a.Lib.PromoteMaterial(ctx, root, ref, a.Lib.PersonalSpace())
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -160,16 +160,16 @@ func TestAttachmentExchangePromotionAndDeletion(t *testing.T) {
 		}
 		t.Fatal("private copy retained", err)
 	}
-	_, id, _ := library.SplitCanvasID(canvas.ID)
+	_, id, _ := a.Lib.ResolveCanvas(canvas.ID)
 	doc, e := a.Lib.NotebookCanvas(ctx, id, nil)
 	if e != nil || len(doc.Objects) != 1 {
 		t.Fatal(doc, e)
 	}
-	src, e := os.ReadFile(filepath.Join(a.Lib.Root, doc.Objects[0].Source))
+	src, e := os.ReadFile(filepath.Join(a.Lib.Root, a.Lib.Native.Snapshot().Spaces[canvas.SpaceID].Dir(), doc.Objects[0].Source))
 	if e != nil || string(src) != pdf {
 		t.Fatal(doc.Objects, e)
 	}
-	listing, e = a.Lib.CanvasFolder(ctx, library.PersonalSpace, "")
+	listing, e = a.Lib.CanvasFolder(ctx, a.Lib.PersonalSpace(), "")
 	if e != nil || len(listing.Items) != 1 {
 		t.Fatal(listing, e)
 	}

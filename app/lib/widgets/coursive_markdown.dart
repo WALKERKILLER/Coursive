@@ -300,7 +300,7 @@ class CoursiveMarkdown extends StatelessWidget {
             LectureRef() => RefChip(icon: Icons.ondemand_video_rounded, label: d.label, onTap: () => onRef!(ref)),
             NoteRef() => RefChip(icon: Icons.description_outlined, label: d.label, onTap: () => onRef!(ref)),
             CanvasRef() => RefChip(icon: Icons.dashboard_outlined, label: d.label, onTap: () => onRef!(ref)),
-            FileRef() => RefChip(icon: Icons.attach_file_rounded, label: d.label, onTap: () => onRef!(ref)),
+            LibraryRef() || FileRef() => RefChip(icon: Icons.attach_file_rounded, label: d.label, onTap: () => onRef!(ref)),
           },
         );
       },
@@ -336,6 +336,7 @@ class CoursiveMarkdown extends StatelessWidget {
 String resolveImageUrl(BuildContext context, String url, String baseDir) {
   final api = context.read<AppState>().api;
   final ref = CoursiveRef.parse(url);
+  if(ref is LibraryRef && ref.uri.host=='material')return api.materialUrl(ref.uri.pathSegments.single);
   if (ref is SlideRef) return slideImageUrl(api.baseUrl, api.token, ref.lectureId, ref.idx);
   if (url.startsWith('coursive://file/')) return api.fileUrl(Uri.decodeFull(url.substring('coursive://file/'.length)));
   if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) return url;

@@ -59,7 +59,7 @@ func TestStudyConversationIsolationCASAndSplitHistory(t *testing.T) {
 		t.Fatal(e)
 	}
 	lec, _ := l.Store.Lecture(ctx, "one")
-	board, e := os.OpenRoot(filepath.Join(l.Root, lec.Dir))
+	board, e := os.OpenRoot(l.Abs(boardDir(t, l, lectureBoard(t, l, lec.ID))))
 	if e != nil {
 		t.Fatal(e)
 	}

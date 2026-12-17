@@ -234,7 +234,7 @@ func containsQuery(value, query string) bool {
 	return strings.Contains(strings.ToLower(value), strings.ToLower(strings.TrimSpace(query)))
 }
 func (s *Server) checkCourse(ctx context.Context, canvas, course string) error {
-	if course != "" && canvas == "course:"+course {
+	if course != "" && canvas != "" && canvas == s.courseTarget(course) {
 		_, e := s.St.Course(ctx, course)
 		return e
 	}
@@ -249,7 +249,7 @@ func (s *Server) checkCourse(ctx context.Context, canvas, course string) error {
 }
 func (s *Server) readEvidence(ctx context.Context, canvas, name string, q catalogInput) (evidenceRead, string, error) {
 	p := evidenceRead{Tool: name, Canvas: canvas, Args: q}
-	_, raw, e := library.SplitCanvasID(canvas)
+	_, raw, e := s.Lib.ResolveCanvas(canvas)
 	if e != nil {
 		return p, "", e
 	}

@@ -74,8 +74,8 @@ func (kind coursewareStageKind) stagePath(parent, id string) string {
 // Media can reserve scratch directly inside the lecture directory.
 func coursewareStageFor(j journal) (coursewareStageKind, error) {
 	parent := path.Dir(j.CoursewareStage)
-	if coursewareStageID.MatchString(j.Token) && strings.HasPrefix(parent, "courses/") {
-		lectureDir := strings.Count(parent, "/") == 2 && canvasfiles.PortablePath(parent)
+	if coursewareStageID.MatchString(j.Token) && strings.HasPrefix(parent, "spaces/") {
+		lectureDir := strings.Count(parent, "/") == 3 && path.Base(path.Dir(parent)) == "materials" && canvasfiles.PortablePath(parent)
 		if lectureDir && slideDownloadStage.stagePath(parent, j.Token) == j.CoursewareStage {
 			return slideDownloadStage, nil
 		}

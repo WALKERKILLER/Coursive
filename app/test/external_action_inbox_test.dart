@@ -161,7 +161,7 @@ void main() {
       );
       final inbox = ExternalActionInbox(app, shell);
       final api = fixture.FixtureApi(StudyDocument().json());
-      api.responses['${api.notebookCanvasPath('fixture')}/document'] = api.doc;
+      api.responses['${api.canvasPath('fixture')}/document'] = api.doc;
       for (final action in ['dismiss', 'accept']) {
         app.api.pending.add({
           'remember_canvas': action == 'accept',

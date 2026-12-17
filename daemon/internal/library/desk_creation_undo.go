@@ -13,6 +13,12 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
+func creationFile(kind string) string {
+	if kind == "course" {
+		return "space.json"
+	}
+	return kind + ".json"
+}
 func (l *Library) deskCreationImage(ctx context.Context, root *os.Root, kind, id string) (dir, hash string, err error) {
 	var v any
 	switch kind {
@@ -30,11 +36,13 @@ func (l *Library) deskCreationImage(ctx context.Context, root *os.Root, kind, id
 		}
 		dir, v = c.Dir, c
 	case "canvas":
-		n, e := readNotebook(root, id)
+		n, e := l.readNotebook(root, id)
 		if e != nil {
 			return "", "", e
 		}
-		dir, v = "notebooks/"+id, n
+		g := l.Native.Snapshot()
+		b := g.Canvases[id]
+		dir, v = b.Dir(g.Spaces[b.SpaceID]), n
 	default:
 		return "", "", ErrStudyInvalid
 	}
@@ -42,15 +50,12 @@ func (l *Library) deskCreationImage(ctx context.Context, root *os.Root, kind, id
 	if e != nil {
 		return "", "", e
 	}
-	manifest := kind + ".json"
-	if kind == "canvas" {
-		manifest = "notebook.json"
-	}
+	manifest := creationFile(kind)
 	original, e := readCanvasJSON(root, dir+"/"+manifest, 2<<20)
 	if e != nil {
 		return dir, "", e
 	}
-	return dir, materialHash(append(append(b, 0), original...)), nil
+	return dir, creationDigest(kind, b, original), nil
 }
 func (l *Library) DeskCreationImage(ctx context.Context, kind, id string) (string, error) {
 	root, e := os.OpenRoot(l.Root)
@@ -160,16 +165,32 @@ func (l *Library) UndoDeskCreation(ctx context.Context, kind, id, hash, operatio
 			if e != nil {
 				return e
 			}
-			raw, e := readCanvasJSON(root, dir+"/"+kind+".json", 2<<20)
+			raw, e := readCanvasJSON(root, dir+"/"+creationFile(kind), 2<<20)
 			if e != nil {
 				return e
 			}
-			if materialHash(append(append(b, 0), raw...)) != hash {
+			if creationDigest(kind, b, raw) != hash {
 				return store.ErrDeskCreationInUse
 			}
 		}
 		return untouchedDeskContainer(ctx, root, dir, kind, assetImages)
-	}, func() error { return m.move(root, dir, archive) })
+	}, func() error {
+		var err error
+		m.catalogCommit, err = l.Native.PrepareDetach(kind, id, m.publishJSON, func(board string) error {
+			entries, e := fs.ReadDir(root.FS(), board)
+			if e != nil {
+				return e
+			}
+			if len(entries) != 1 || entries[0].Name() != "canvas.json" {
+				return store.ErrDeskCreationInUse
+			}
+			return m.move(root, board, archive+"-board")
+		})
+		if err != nil {
+			return err
+		}
+		return m.move(root, dir, archive)
+	})
 	m.finish(ctx, e)
 	if errors.Is(e, store.ErrDeskCreationInUse) {
 		return false, nil
@@ -185,7 +206,7 @@ func untouchedDeskContainer(ctx context.Context, root *os.Root, dir, kind string
 	for _, ent := range entries {
 		name := ent.Name()
 		switch {
-		case name == kind+".json" || kind == "canvas" && name == "notebook.json":
+		case name == creationFile(kind):
 			if !ent.Type().IsRegular() {
 				return store.ErrDeskCreationInUse
 			}
@@ -220,6 +241,14 @@ func untouchedDeskContainer(ctx context.Context, root *os.Root, dir, kind string
 			if len(bindings) > 0 {
 				return store.ErrDeskCreationInUse
 			}
+		case kind == "course" && (name == "canvases" || name == "conversations" || name == "quizzes") && ent.IsDir():
+			children, err := fs.ReadDir(root.FS(), dir+"/"+name)
+			if err != nil {
+				return err
+			}
+			if len(children) > 0 {
+				return store.ErrDeskCreationInUse
+			}
 		case name == "materials" && ent.IsDir():
 			e := fs.WalkDir(root.FS(), dir+"/materials", func(p string, d fs.DirEntry, e error) error {
 				if e != nil {
@@ -245,4 +274,22 @@ func untouchedDeskContainer(ctx context.Context, root *os.Root, dir, kind string
 		}
 	}
 	return nil
+}
+
+// A Space contains independently undoable child records. Compare the course
+// metadata itself, then check child references and files under the transaction.
+func creationDigest(kind string, b, raw []byte) string {
+	if kind == "course" {
+		var owner struct {
+			Course   json.RawMessage   `json:"course"`
+			Title    string            `json:"title"`
+			State    string            `json:"state"`
+			Schedule []json.RawMessage `json:"schedule"`
+		}
+		if json.Unmarshal(raw, &owner) != nil {
+			return ""
+		}
+		raw, _ = json.Marshal(owner)
+	}
+	return materialHash(append(append(b, 0), raw...))
 }

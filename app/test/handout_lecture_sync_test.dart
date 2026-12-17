@@ -65,7 +65,7 @@ Finder inside(String id, Finder child) =>
 
 class _Board extends f.FixtureApi {
   _Board(StudyDocument d) : super(d.json()) {
-    responses['${notebookCanvasPath('fixture')}/document'] = doc;
+    responses['${canvasPath('fixture')}/document'] = doc;
     for (final id in ['a', 'b']) {
       responses['/api/lectures/$id'] = {
         'lecture': {'id': id, 'has_playback': true},
@@ -75,7 +75,7 @@ class _Board extends f.FixtureApi {
   }
   @override
   Future<dynamic> put(String path, Object body) async {
-    if (path != '${notebookCanvasPath('fixture')}/document') {
+    if (path != '${canvasPath('fixture')}/document') {
       return super.put(path, body);
     }
     final next = (body as Map).cast<String, dynamic>();
@@ -437,7 +437,7 @@ void main() {
         ),
       );
       api.responses['/api/lectures/$id'] = {
-        'lecture': {'id': id, 'title': 'Transcript lesson'},
+        'lecture': {'id': id, 'canvasId':'transcript-board','spaceId':'test-space','title': 'Transcript lesson'},
       };
       api.responses['/api/lectures/$id/media'] = {
         'transcript_only': true,

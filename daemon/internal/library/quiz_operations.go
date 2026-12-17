@@ -53,7 +53,7 @@ func (l *Library) SaveQuizOperation(ctx context.Context, operation string, q sto
 		q.ID, q.CreatedAt = id, time.Now().Unix()
 		m := l.beginMirror()
 		err := l.Store.PutQuizMirrored(ctx, m.token(), q, func(saved store.Quiz, attempts []store.QuizAttempt) error {
-			if err := m.writeJSON(quizFile(id), quizSnapshot(saved, attempts), true); err != nil {
+			if err := m.writeJSON(l.quizFile(saved), quizSnapshot(saved, attempts), true); err != nil {
 				return err
 			}
 			return m.writeJSON(op.path(), receipt, true)
@@ -75,10 +75,12 @@ func (l *Library) quizCreationItem(ctx context.Context, id string) (store.Quiz, 
 }
 
 func (l *Library) checkVacantQuizOperation(ctx context.Context, root *os.Root, id string) error {
-	if _, err := root.Lstat(quizFile(id)); err == nil {
-		return ErrCreationIncomplete
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return err
+	for _, s := range l.Native.Snapshot().Spaces {
+		if _, err := root.Lstat(s.Dir() + "/" + quizDir + "/" + id + ".json"); err == nil {
+			return ErrCreationIncomplete
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	if _, err := l.Store.Quiz(ctx, id); err == nil {
 		return ErrCreationIncomplete
@@ -155,7 +157,7 @@ func (l *Library) UndoDeskQuiz(ctx context.Context, operation, id string) (bool,
 		if e := m.writeJSON(".desk-actions/"+id+".quiz-backup", quizSnapshot(q, nil), true); e != nil {
 			return e
 		}
-		return m.publishJSON(quizFile(id), nil)
+		return m.publishJSON(l.quizFile(q), nil)
 	})
 	m.finish(ctx, e)
 	if errors.Is(e, sql.ErrNoRows) {

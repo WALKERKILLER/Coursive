@@ -33,7 +33,7 @@ void main() {
       await t.tap(find.byTooltip('返回').first);
       await t.pumpAndSettle();
       expect(find.byType(StudyCanvas), findsNothing);
-      expect(api.removed, ['nb:$fixtureNotebook']);
+      expect(api.removed, [fixtureNotebook]);
     },
   );
 
@@ -87,7 +87,7 @@ void main() {
     await t.pumpAndSettle();
     expect(api.created, ['Review']);
     expect(api.uploads, [
-      '/api/canvases/nb%3A$fixtureNotebook/assets Review.md',
+      '/api/canvases/$fixtureNotebook/assets Review.md',
     ]);
     await t.tap(find.byTooltip('返回').first);
     await t.pumpAndSettle();
@@ -111,7 +111,7 @@ void main() {
       t,
       const CanvasGrid(),
       canvases: [
-        canvas('nb:$fixtureNotebook', 'notebook', 'Exam map'),
+        canvas(fixtureNotebook, 'notebook', 'Exam map'),
         canvas('lec:fixture', 'lecture', 'Lecture'),
       ],
     );
@@ -181,7 +181,7 @@ void main() {
         {
           'kind': 'card',
           'tier': 4,
-          'canvas_id': 'nb:$fixtureNotebook',
+          'canvas_id': fixtureNotebook,
           'canvas_title': 'Exam map',
           'card_id': 'card',
           'title': '快表',

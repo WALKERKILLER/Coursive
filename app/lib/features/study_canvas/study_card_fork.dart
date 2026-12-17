@@ -3,9 +3,7 @@ part of 'study_canvas.dart';
 // A card copied from another canvas keeps a link to where it came from.
 
 extension _StudyCardFork on StudyCanvasState {
-  String get _canvasId => widget.standalone
-      ? 'nb:${widget.notebookId}'
-      : 'lec:${widget.ctl.lectureId}';
+  String get _canvasId => widget.canvasId;
 
   Future<void> _forkCard() async {
     final hit = await showDialog<Map>(
@@ -65,7 +63,7 @@ extension _StudyCardFork on StudyCanvasState {
 
   void _openOrigin(StudyOrigin origin) => openRef(
     context,
-    CanvasRef(origin.rawCanvasId, origin.cardId, notebook: origin.notebook),
+    CanvasRef(origin.canvasId, origin.cardId),
   );
 }
 

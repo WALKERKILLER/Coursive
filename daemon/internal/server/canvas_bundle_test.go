@@ -48,7 +48,7 @@ func TestCanvasRoutesBundleAndForkCards(t *testing.T) {
 	if got.Code != 200 || json.Unmarshal(got.Body.Bytes(), &s) != nil || s.Title != "复习 A" || s.ID == nb.ID {
 		t.Fatal(got.Code, got.Body.String())
 	}
-	if w = send("GET", "/api/canvases/nb:missing/bundle", ""); w.Code != http.StatusBadRequest {
+	if w = send("GET", "/api/canvases/nb:missing/bundle", ""); w.Code != http.StatusNotFound {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	if w = send("POST", "/api/canvases/import-bundle", "not a zip"); w.Code != http.StatusBadRequest {

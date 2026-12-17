@@ -20,7 +20,7 @@ import (
 // from the model's arguments. A fresh run gets its own evidence lease on retries.
 func (s *Server) drawerTool(w http.ResponseWriter, r *http.Request) (any, error) {
 	canvas := r.PathValue("id")
-	kind, id, err := library.SplitCanvasID(canvas)
+	kind, id, err := s.Lib.ResolveCanvas(canvas)
 	if err != nil {
 		return nil, studyError(err)
 	}
@@ -99,7 +99,7 @@ func (s *Server) drawerTool(w http.ResponseWriter, r *http.Request) (any, error)
 			return nil, studyError(e)
 		}
 		if name == "list_canvas_cards" {
-			result := deskCanvasMap(doc, g, q.Offset, strings.ToLower(strings.TrimSpace(q.Query)))
+			result := s.deskCanvasMap(doc, g, q.Offset, strings.ToLower(strings.TrimSpace(q.Query)))
 			end := q.Offset + len(result["cards"].([]map[string]any))
 			if end < result["total"].(int) {
 				result["next_offset"] = end

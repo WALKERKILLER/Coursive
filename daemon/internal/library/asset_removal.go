@@ -41,11 +41,22 @@ func (l *Library) commitAssetRemoval(ctx context.Context, root *os.Root, parent 
 				return err
 			}
 		}
-		return mirror.replaceRooted(root, manifest.path, manifest.before, manifest.after)
+		if err := mirror.replaceRooted(root, manifest.path, manifest.before, manifest.after); err != nil {
+			return err
+		}
+		paths := map[string]bool{}
+		for _, f := range files {
+			paths[f.path] = true
+		}
+		mirror.catalogCommit, err = l.Native.PrepareRemoval(paths, mirror.publishJSON)
+		return err
 	})
 	if err != nil {
 		mirror.finish(ctx, err)
 		return 0, err
+	}
+	if mirror.catalogCommit != nil {
+		defer mirror.catalogCommit(true)
 	}
 	// Account for freed bytes after the owned scratch has been removed.
 	if err := l.settleMirror(context.WithoutCancel(ctx), mirror.j, true); err != nil {

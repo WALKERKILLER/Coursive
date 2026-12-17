@@ -18,7 +18,7 @@ Map<String, dynamic> source() => {
   'text': '',
   'image_path': 'source/page-4.png',
   'anchor': {
-    'object_id': 'page',
+    'objectId': 'page',
     'page': 4,
     'region': [0.5, 0.0, 0.5, 1.0],
     'fingerprint': 'empty-text',

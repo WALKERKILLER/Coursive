@@ -39,9 +39,12 @@ func (c LinkCodec) Resolve(raw string) (string, error) {
 		key += "?file=" + q.Get("file")
 		q.Del("file")
 	case "notebook", "canvas":
-		id, obj, ok := strings.Cut(strings.TrimPrefix(u.Path, "/"), "/")
+		id, obj, e := segments(u)
+		if e != nil {
+			return "", e
+		}
 		key = u.Host + "/" + id
-		if ok {
+		if obj != "" {
 			suffix = "/" + url.PathEscape(obj)
 		}
 	case "lecture":
@@ -96,7 +99,10 @@ func (c LinkCodec) Check(text string, resolve func(host, id, object string) bool
 		if err != nil {
 			return err
 		}
-		id, obj, _ := strings.Cut(strings.TrimPrefix(u.Path, "/"), "/")
+		id, obj, e := segments(u)
+		if e != nil {
+			return e
+		}
 		if !validID(id) || !resolve(u.Host, id, obj) {
 			return fmt.Errorf("unresolved destination %q", raw)
 		}

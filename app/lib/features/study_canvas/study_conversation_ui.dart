@@ -689,7 +689,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
   }
 
   int _turnsOf(Map source) {
-    final objectId = (source['anchor'] as Map?)?['object_id'];
+    final objectId = (source['anchor'] as Map?)?['objectId'];
     return owner.document?.cards
             .where((c) => c.id == objectId)
             .firstOrNull
@@ -726,7 +726,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
 
   Future<void> removeSource(Map source) async {
     final q = query;
-    final id = source['anchor']['object_id'];
+    final id = source['anchor']['objectId'];
     if (source['id'] == 'lecture-video') q['include_video'] = false;
     q['objects'] = (q['objects'] as List? ?? []).where((v) => v != id).toList();
     if (source['id'] == 'selected-ink' ||
@@ -823,7 +823,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
           if (!visuals.containsKey(id) && region != null && region.isNotEmpty) {
             if (visuals.length >= 2)
               throw FormatException(l10n.studySelectionImageLimit);
-            final objectId = source['anchor']['object_id'];
+            final objectId = source['anchor']['objectId'];
             final card = owner.document!.cards
                 .where((c) => c.id == objectId)
                 .firstOrNull;
@@ -1266,7 +1266,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
     } else {
       q['video_ranges'] = {
         ...?q['video_ranges'] as Map?,
-        '${a['object_id']}': range,
+        '${a['objectId']}': range,
       };
     }
     data!['query'] = q;

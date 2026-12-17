@@ -29,7 +29,10 @@ func TestCourseWorkspacePlacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const owner = "course:course-b"
+	if _, e := s.Lib.EnsureCourse(ctx, "course-b"); e != nil {
+		t.Fatal(e)
+	}
+	owner := s.courseTarget("course-b")
 	if _, err := s.Lib.UploadFolderMaterial(ctx, owner, "handout.md", strings.NewReader("# Methods")); err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +53,7 @@ func TestCourseWorkspacePlacement(t *testing.T) {
 		}
 	}
 	check(0, []string{"course-a", "course-c"})
-	batches, _ := os.ReadDir(s.Lib.Abs("notebooks/" + strings.TrimPrefix(nb.ID, "nb:") + "/study-assets"))
+	batches, _ := os.ReadDir(s.Lib.Abs(canvasDir(t, s, nb.ID) + "/study-assets"))
 	if len(batches) != 0 {
 		t.Fatal("rejected placement retained asset batches", batches)
 	}
@@ -60,7 +63,7 @@ func TestCourseWorkspacePlacement(t *testing.T) {
 			t.Fatal(err)
 		}
 		raw := strings.TrimPrefix(full.ID, "nb:")
-		book := library.WithNotebook(ctx, raw)
+		book := library.StandaloneContext(ctx, raw)
 		doc, err := s.Lib.StudyCanvas(book, raw)
 		if err != nil {
 			t.Fatal(err)
@@ -72,10 +75,10 @@ func TestCourseWorkspacePlacement(t *testing.T) {
 		if _, err = s.Lib.SaveStudyCanvas(book, raw, doc); err != nil {
 			t.Fatal(err)
 		}
-		dir := s.Lib.Abs("notebooks/" + raw)
+		dir := s.Lib.Abs(canvasDir(t, s, raw))
 		readMeta := func() []byte {
 			t.Helper()
-			b, err := os.ReadFile(filepath.Join(dir, "notebook.json"))
+			b, err := os.ReadFile(filepath.Join(dir, "canvas.json"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -116,7 +119,7 @@ func TestCourseWorkspacePlacement(t *testing.T) {
 		}
 	}
 	folder, err := s.Lib.CanvasFolder(ctx, nb.ID, "")
-	if err != nil || folder.Owner != "course:course-a" {
+	if err != nil || folder.Owner != s.courseTarget("course-a") {
 		t.Fatalf("material folder rebound %+v %v", folder, err)
 	}
 }
@@ -135,12 +138,9 @@ func TestLocalCourseDiscoveryPublishesAfterIndexing(t *testing.T) {
 	events, stop := s.Bus.Subscribe()
 	defer stop()
 	var ids []string
-	dir := filepath.Join(s.Lib.Root, "courses", "incoming")
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "course.json"), []byte(`{"id":"arrived","title":"Incoming"}`), 0600); err != nil {
-		t.Fatal(err)
+	seedCourse(t, s, "arrived", "Incoming")
+	if _, e := s.St.DB.Exec("DELETE FROM courses WHERE id='arrived'"); e != nil {
+		t.Fatal(e)
 	}
 	s.refreshLocalCourses(ctx, &ids)
 	if len(events) != 1 || !strings.Contains(string(<-events), "library_changed") || !slices.Equal(ids, []string{"arrived"}) {

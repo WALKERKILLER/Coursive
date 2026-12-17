@@ -5,9 +5,9 @@ import { CanvasRunner, CanvasToolScope, CANVAS_TOOLS } from './canvas-agent.mjs'
 import { seeCanvasImages } from './vision.mjs';
 
 const context=()=>({workspace_id:'L',revision:7,object_ids:['pdf','generated'],editable_ids:['generated'],sources:[
- {id:'pdf-selection',label:'Real parser fixture · p3',kind:'pdf',availability:'text',text:'计算 cache miss 的代价。',anchor:{id:'pdf-selection',workspace_id:'L',object_id:'pdf',kind:'pdf',document_id:'doc',page:3,start:10,end:30,fingerprint:'abc'}},
- {id:'video-window',label:'Lecture',kind:'video',availability:'timestamped_transcript',text:'[512000–550000 ms] 缓存失效时需要读取主存。',anchor:{id:'video-window',workspace_id:'L',object_id:'lecture',kind:'video',time_start_ms:512000,time_end_ms:550000}},
- {id:'ink',label:'Handwriting',kind:'ink',availability:'vision_required',text:'',anchor:{id:'ink',workspace_id:'L',object_id:'pdf',kind:'ink',region:[.1,.2,.3,.3],stroke_ids:['stroke']}}
+ {id:'pdf-selection',label:'Real parser fixture · p3',kind:'pdf',availability:'text',text:'计算 cache miss 的代价。',anchor:{id:'pdf-selection',canvasId:'L',objectId:'pdf',kind:'pdf',document_id:'doc',page:3,start:10,end:30,fingerprint:'abc'}},
+ {id:'video-window',label:'Lecture',kind:'video',availability:'timestamped_transcript',text:'[512000–550000 ms] 缓存失效时需要读取主存。',anchor:{id:'video-window',canvasId:'L',objectId:'lecture',kind:'video',time_start_ms:512000,time_end_ms:550000}},
+ {id:'ink',label:'Handwriting',kind:'ink',availability:'vision_required',text:'',anchor:{id:'ink',canvasId:'L',objectId:'pdf',kind:'ink',region:[.1,.2,.3,.3],stroke_ids:['stroke']}}
 ]});
 const blocks=[{type:'heading',text:'缓存失效'},{type:'table',columns:['事件','操作'],rows:[['miss','读取主存']]},{type:'exercise',text:'为什么 miss 更慢？',hint:'比较访问路径',answer:'需要访问下一层存储。'}];
 test('scope exposes only reads and rejects every former canvas write tool',async()=>{
@@ -65,7 +65,7 @@ test('a general explanation can finish without citations even with course tools 
   return context();
  } });
  const start = await runner.start({
-  lecture_id: 'L', question: '虚拟地址是什么？', selection: {}, context_scope: 'course',
+  canvas_id:'lec:L',lecture_id: 'L', question: '虚拟地址是什么？', selection: {}, context_scope: 'course',
  });
  const result = await settled(runner, start.id);
  assert.equal(result.state, 'done');
@@ -83,7 +83,7 @@ test('tool loop keeps answers in chat and rejects hallucinated write calls',asyn
   assert(c.messages.some(m=>m.role==='toolResult'&&m.toolName==='create_canvas_card'&&m.isError));return message([{type:'text',text:'解释保留在对话中。'}],'stop');
  }}};
  const runner=new CanvasRunner(pipeline,{call:async(...args)=>{requests.push(args);return context();}});
- const start=await runner.start({lecture_id:'L',question:'结合老师讲解解释选区',selection:{revision:7}});
+ const start=await runner.start({canvas_id:'lec:L',lecture_id:'L',question:'结合老师讲解解释选区',selection:{revision:7}});
  const r=await settled(runner,start.id);assert.equal(r.state,'done');
  const wire=JSON.parse(JSON.stringify(r));
  assert.deepEqual(wire.operations,[]);assert.deepEqual(wire.editable_ids,[]);
@@ -96,12 +96,12 @@ test('cancellation aborts an active provider request without canvas operations',
   if(++calls===1)return message([tool('r','read_document_selection',{source_id:'pdf-selection'}),tool('n','create_canvas_card',{kind:'note',title:'pending',blocks,source_ids:['pdf-selection']})]);
   entered();await new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
  }}};
- const runner=new CanvasRunner(pipeline,{call:async()=>context()});const start=await runner.start({lecture_id:'L',question:'cancel fixture',selection:{}});
+ const runner=new CanvasRunner(pipeline,{call:async()=>context()});const start=await runner.start({canvas_id:'lec:L',lecture_id:'L',question:'cancel fixture',selection:{}});
  await active;const r=await runner.cancel(start.id);assert.equal(r.state,'cancelled');assert.deepEqual(r.operations,[]);
 });
 test('no configured model is an explicit error, and text-only vision never pretends to see',async()=>{
  const runner=new CanvasRunner({currentModel:async()=>null},{call:async()=>context()});
- const start=await runner.start({lecture_id:'L',question:'解释',selection:{}});const r=await settled(runner,start.id);
+ const start=await runner.start({canvas_id:'lec:L',lecture_id:'L',question:'解释',selection:{}});const r=await settled(runner,start.id);
  assert.equal(r.state,'error');assert.match(r.error,/重新选择模型/);assert.deepEqual(r.operations,[]);
  const vision=await seeCanvasImages({currentModel:async()=>({input:['text']}),visionModel:async()=>null},[{label:'selected pixels',img:{bytes:Buffer.from('pixels'),mimeType:'image/png'}}]);
  assert.equal(vision.mode,'unavailable');assert(vision.content.every(c=>c.type==='text'));
@@ -111,7 +111,7 @@ test('cancellation completes even if the provider ignores abort, and late output
  let entered,finish;const active=new Promise(r=>entered=r);
  const pipeline={currentModel:async()=>({id:'fixture'}),runtime:{completeSimple:async()=>{entered();return new Promise(r=>finish=r);}}};
  const runner=new CanvasRunner(pipeline,{call:async()=>context()});
- const start=await runner.start({lecture_id:'L',question:'cancel ignored signal',selection:{}});
+ const start=await runner.start({canvas_id:'lec:L',lecture_id:'L',question:'cancel ignored signal',selection:{}});
  await active;
  const cancelled=await Promise.race([runner.cancel(start.id),new Promise((_,reject)=>setTimeout(()=>reject(new Error('cancel stalled')),100))]);
  assert.equal(cancelled.state,'cancelled');assert.deepEqual(cancelled.operations,[]);
@@ -120,10 +120,10 @@ test('cancellation completes even if the provider ignores abort, and late output
 });
 test('provider errors never expose keys and tool budgets discard all staged changes',async()=>{
  const failing=new CanvasRunner({currentModel:async()=>({id:'fixture'}),runtime:{completeSimple:async()=>{throw new Error('secret-key-123 provider HTTP error');}}},{call:async()=>context()});
- const a=await failing.start({lecture_id:'L',question:'error fixture',selection:{}}),error=await settled(failing,a.id);
+ const a=await failing.start({canvas_id:'lec:L',lecture_id:'L',question:'error fixture',selection:{}}),error=await settled(failing,a.id);
  assert.equal(error.state,'error');assert(!JSON.stringify(error).includes('secret-key-123'));
  const looping=new CanvasRunner({currentModel:async()=>({id:'fixture'}),runtime:{completeSimple:async()=>message(Array.from({length:21},(_,i)=>tool(String(i),'get_canvas_context')))}},{call:async()=>context()});
- const b=await looping.start({lecture_id:'L',question:'budget fixture',selection:{}}),exceeded=await settled(looping,b.id);
+ const b=await looping.start({canvas_id:'lec:L',lecture_id:'L',question:'budget fixture',selection:{}}),exceeded=await settled(looping,b.id);
  assert.equal(exceeded.state,'error');assert.match(exceeded.error,/20次/);assert.deepEqual(exceeded.operations,[]);
 });
 
@@ -226,7 +226,7 @@ test('a run returns schema 2 evidence for what it read and replays history witho
  const conversation={turns:[{state:'done',context_key:'',question:'旧问题',answer:'旧回答 [[e:e1]]'}]};
  const runner=new CanvasRunner(pipeline,{call:async(method,path)=>path.includes('/conversations/')?conversation:context()});
  conversation.turns[0].context_key=canvasContextKey(context());
- const start=await runner.start({lecture_id:'L',question:'为什么',selection:{},conversation_id:'chat'});
+ const start=await runner.start({canvas_id:'lec:L',lecture_id:'L',question:'为什么',selection:{},conversation_id:'chat'});
  const r=await settled(runner,start.id);
  assert.equal(r.state,'done');assert.equal(history.content[0].text,'旧回答');
  assert.equal(r.schema_version,2);assert.deepEqual(r.evidence.map(e=>e.kind),['exact_text','timestamped_transcript']);
@@ -288,7 +288,7 @@ test('an outline run reads only bound sources, skips history and cites nothing u
  }}};
  const conversation={turns:[{state:'done',context_key:canvasContextKey(revoked),question:'旧',answer:'旧 [[e:e1]]'}]};
  const runner=new CanvasRunner(pipeline,{call:async(_m,path)=>path.includes('/conversations/')?conversation:revoked});
- const r=await settled(runner,(await runner.start({lecture_id:'L',question:'整理为复习提纲',selection:{},conversation_id:'chat',task:'propose_outline'})).id);
+ const r=await settled(runner,(await runner.start({canvas_id:'lec:L',lecture_id:'L',question:'整理为复习提纲',selection:{},conversation_id:'chat',task:'propose_outline'})).id);
  assert.equal(r.state,'done');assert.equal(r.task,'propose_outline');
  assert(seen.systemPrompt.includes('JSON'));assert(!seen.messages.some(m=>m.role==='assistant'&&m.content[0]?.text==='旧'));
  assert(seen.messages.some(m=>m.role==='toolResult'&&m.isError&&/来源不在/.test(m.content[0].text)));
@@ -298,13 +298,13 @@ test('an outline run reads only bound sources, skips history and cites nothing u
  assert.deepEqual(items[1].evidence_ids,['e1']);
  assert(r.evidence.every(e=>e.source_id!=='pdf-selection'));
  assert.equal(r.outline_proposal.turn_id,r.id);assert.deepEqual(r.operations,[]);
- await assert.rejects(runner.start({lecture_id:'L',question:'x',selection:{},task:'rewrite_notes'}),/未知/);
+ await assert.rejects(runner.start({canvas_id:'lec:L',lecture_id:'L',question:'x',selection:{},task:'rewrite_notes'}),/未知/);
  assert.equal(conversationMessages([{state:'done',task:'propose_outline',context_key:'k',question:'q',answer:'a'}],'k').length,0);
 });
 test('a malformed outline is an error, never a half-saved draft',async()=>{
  const pipeline={currentModel:async()=>({id:'protocol-fixture'}),runtime:{completeSimple:async()=>message([{type:'text',text:'我已经把提纲写进你的笔记了。'}],'stop')}};
  const runner=new CanvasRunner(pipeline,{call:async()=>context()});
- const r=await settled(runner,(await runner.start({lecture_id:'L',question:'整理',selection:{},task:'propose_outline'})).id);
+ const r=await settled(runner,(await runner.start({canvas_id:'lec:L',lecture_id:'L',question:'整理',selection:{},task:'propose_outline'})).id);
  assert.equal(r.state,'error');assert.match(r.error,/提纲/);assert.equal(r.outline_proposal,undefined);assert.equal(r.answer,'');
 });
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -325,14 +325,14 @@ test('the shared outline fixture is what the host produces',async()=>{
 test('canvas pins provider/model and never sends a mismatched choice', async()=>{
  let sent=false;
  const r=new CanvasRunner({currentModel:async()=>({provider:'other',id:'different'}),runtime:{completeSimple:async()=>{sent=true;}}},{call:async()=>context()});
- const s=await r.start({lecture_id:'L',question:'Question',selection:{},model_choice:{provider:'selected',model:'chosen'}});
+ const s=await r.start({canvas_id:'lec:L',lecture_id:'L',question:'Question',selection:{},model_choice:{provider:'selected',model:'chosen'}});
  const done=await settled(r,s.id);
  assert.equal(done.state,'error');assert.match(done.error,/模型选择/);assert.equal(sent,false);
 });
 test('provider failures have actionable errors without leaking SDK payloads', async()=>{
  for(const [failure,expected] of [[{status:401,message:'private-key'},/授权/],[{status:429,message:'private-key'},/额度/],[{message:'fetch failed private-key'},/网络/]]) {
   const r=new CanvasRunner({currentModel:async()=>({id:'fixture'}),runtime:{completeSimple:async()=>{throw failure;}}},{call:async()=>context()});
-  const s=await r.start({lecture_id:'L',question:'Question',selection:{}}),done=await settled(r,s.id);
+  const s=await r.start({canvas_id:'lec:L',lecture_id:'L',question:'Question',selection:{}}),done=await settled(r,s.id);
   assert.equal(done.state,'error');assert.match(done.error,expected);assert(!JSON.stringify(done).includes('private-key'));
  }
 });
@@ -365,7 +365,7 @@ test('a clarified question keeps the student wording and reads a cross-format qu
     return message([{type:'text',text:'单核可轮流推进两个线程，多核可同时执行。'}],'stop');
    }},
   },{call:async(_method,path)=>path.includes('/conversations/')?{turns:[past,{id:'now',question}]}:context()});
-  const request={lecture_id:'L',selection:{objects:['pdf']},turn_id:'now',conversation_id:'chat',question};
+  const request={canvas_id:'lec:L',lecture_id:'L',selection:{objects:['pdf']},turn_id:'now',conversation_id:'chat',question};
   if(legacy)request.question='「'+excerpt+'」\n'+question;
   else request.selected_excerpt={object_id:'pdf',text:excerpt};
   const result=await settled(runner,(await runner.start(request)).id);
@@ -392,7 +392,7 @@ test('selected-only conversations apply preferences and fetch profile only when 
    return message([{type:'text',text:'例子'}],'stop');
   }},
  },{call:async()=>context(),learningContext:async()=>({preferences:'先举例',recall:async kind=>{reads.push(kind);return '机械专业';}})});
- const done=await settled(runner,(await runner.start({lecture_id:'L',question:'用我的专业举例',selection:{objects:['pdf']},selected_excerpt:{object_id:'unbound',text:'未绑定的摘录'}})).id);
+ const done=await settled(runner,(await runner.start({canvas_id:'lec:L',lecture_id:'L',question:'用我的专业举例',selection:{objects:['pdf']},selected_excerpt:{object_id:'unbound',text:'未绑定的摘录'}})).id);
  assert.equal(done.state,'done',done.error);
  assert.deepEqual(done.evidence,[]);
  assert.deepEqual(reads,['profile']);
@@ -412,7 +412,7 @@ test('a linked recording remains clickable when the model cites only a chapter',
 test('the thirteenth selected card can be read past the preview and cited', async () => {
  const ids=Array.from({length:27},(_,i)=>`card-${i+1}`);
  const sources=ids.map(id=>({id:`object-${id}`,label:id,kind:'text',availability:'text',
-  text:'preview',next_text_offset:7,anchor:{id:`object-${id}`,object_id:id,kind:'text',start:0,end:24022,fingerprint:id}}));
+  text:'preview',next_text_offset:7,anchor:{id:`object-${id}`,objectId:id,kind:'text',start:0,end:24022,fingerprint:id}}));
  const selected={workspace_id:'L',revision:7,object_ids:ids,sources};
  let round=0;
  const runner=new CanvasRunner({currentModel:async()=>({id:'fixture'}),runtime:{completeSimple:async(_model,input)=>{
@@ -432,16 +432,16 @@ test('the thirteenth selected card can be read past the preview and cited', asyn
   assert.equal(q.text_offset,24000);
   return {...selected,sources:[{...sources[12],text:'第十三张卡的结尾',next_text_offset:0}]};
  }});
- const start=await runner.start({lecture_id:'L',question:'第十三张卡的结尾写了什么？',selection:{objects:ids,revision:7}});
+ const start=await runner.start({canvas_id:'lec:L',lecture_id:'L',question:'第十三张卡的结尾写了什么？',selection:{objects:ids,revision:7}});
  const result=await settled(runner,start.id);
  assert.equal(result.state,'done',result.error);
- assert.equal(result.evidence[0].anchor.object_id,'card-13');
+ assert.equal(result.evidence[0].anchor.objectId,'card-13');
  assert.equal(result.evidence[0].anchor.start,24000);
 });
 
 test('whole-card image permission resolves the selected original and excludes cropped regions', async () => {
- const whole={id:'object-image',kind:'image',image_path:'courses/L/original.png',label:'diagram',anchor:{id:'object-image',object_id:'image',kind:'image'}};
- const crop={...whole,id:'object-crop',anchor:{...whole.anchor,id:'object-crop',object_id:'crop',region:[0,0,.1,.1]}};
+ const whole={id:'object-image',kind:'image',image_path:'courses/L/original.png',label:'diagram',anchor:{id:'object-image',objectId:'image',kind:'image'}};
+ const crop={...whole,id:'object-crop',anchor:{...whole.anchor,id:'object-crop',objectId:'crop',region:[0,0,.1,.1]}};
  let calls=0;
  const loads=[];
  const runner=new CanvasRunner({currentModel:async()=>({id:'fixture'}),runtime:{completeSimple:async(_model,input)=>{
@@ -453,11 +453,11 @@ test('whole-card image permission resolves the selected original and excludes cr
  }}},{call:async()=>({workspace_id:'L',revision:1,object_ids:['image','crop'],sources:[whole,crop]}),
   loadImage:async path=>{loads.push(path);return {bytes:Buffer.from('entire image'),mimeType:'image/png'};},
   vision:async(_pipeline,images)=>{assert.equal(images[0].img.bytes.toString(),'entire image');return {mode:'image',content:[{type:'text',text:'原图中心有圆'}]};}});
- const start=await runner.start({lecture_id:'L',question:'图中央是什么？',selection:{revision:1,objects:['image','crop']},allow_source_images:true});
+ const start=await runner.start({canvas_id:'lec:L',lecture_id:'L',question:'图中央是什么？',selection:{revision:1,objects:['image','crop']},allow_source_images:true});
  const result=await settled(runner,start.id);
  assert.equal(result.state,'done',result.error);
  assert.deepEqual(loads,['/files/courses/L/original.png']);
- assert.equal(result.evidence[0].anchor.object_id,'image');
+ assert.equal(result.evidence[0].anchor.objectId,'image');
 });
 
 test('drawer delivery depends on a structured intent, not language or length', () => {
@@ -475,7 +475,7 @@ test('drawer binding reports a busy sync before contacting a model', async () =>
   const runner=new CanvasRunner({currentModel:async()=>({id:'fixture'}),runtime:{
    completeSimple:async()=>{completions++; throw new Error('unexpected completion');},
   }},{call:async()=>context(),bindSession:async()=>{bindings++;throw new Error(reason);}});
-  const start=await runner.start({lecture_id:'L',conversation_id:'thread',turn_id:'turn',question:'继续',
+  const start=await runner.start({canvas_id:'lec:L',lecture_id:'L',conversation_id:'thread',turn_id:'turn',question:'继续',
    selection:{revision:7},drawer:{canvas_id:'lec:L',session_id:'thread',turn_id:'turn',chips:[],viewport:[0,0,400,500]}});
   const result=await settled(runner,start.id);
   assert.equal(result.state,'error');

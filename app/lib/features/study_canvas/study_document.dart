@@ -429,24 +429,25 @@ class StudyCard {
 
 /// The card a copy was made from, at the source canvas's revision then.
 class PdfOrigin {
-  const PdfOrigin(this.cardId, this.source, this.first, this.last);
+  const PdfOrigin(this.cardId, this.source, this.first, this.last, {this.canvasId, this.spaceId, this.materialId});
+  final String? canvasId, spaceId, materialId;
   final String cardId, source;
   final int first, last;
 
   static PdfOrigin? read(Object? value) => switch (value) {
     {
-      'object_id': String id,
+      'objectId': String id,
       'source': String file,
       'first_page': int a,
       'last_page': int b,
     }
         when a > 0 && b >= a && b <= 5000 =>
-      PdfOrigin(id, file, a, b),
+      PdfOrigin(id, file, a, b, canvasId:value['canvasId'] as String?, spaceId:value['spaceId'] as String?,materialId:value['materialId'] as String?),
     _ => null,
   };
 
   Map<String, dynamic> json() => {
-    'object_id': cardId,
+    'objectId': cardId, 'spaceId':?spaceId,'materialId':?materialId,'canvasId':?canvasId,
     'source': source,
     'first_page': first,
     'last_page': last,
@@ -457,8 +458,6 @@ class StudyOrigin {
   const StudyOrigin(this.canvasId, this.cardId, this.revision, this.forkedAt);
   final String canvasId, cardId;
   final int revision, forkedAt;
-  bool get notebook => canvasId.startsWith('nb:');
-  String get rawCanvasId => canvasId.substring(canvasId.indexOf(':') + 1);
   static StudyOrigin? fromJson(Object? m) =>
       m is Map && m['canvas_id'] is String && m['card_id'] is String
       ? StudyOrigin(

@@ -88,7 +88,7 @@ func (l *Library) beginSlideDownload(ctx context.Context, root *os.Root, lecture
 	if err != nil {
 		return pending, err
 	}
-	if !hasCleanCoursePath(course, dir) || path.Dir(dir) != course.Dir {
+	if !hasCleanCoursePath(course, dir) || path.Dir(dir) != course.Dir+"/materials" {
 		return pending, ErrStudyInvalid
 	}
 	if err := checkedStudyDir(root, dir, false); err != nil {
@@ -182,7 +182,7 @@ func (l *Library) publishSlideDownload(ctx context.Context, root *os.Root, lectu
 	if err != nil {
 		return err
 	}
-	if !hasCleanCoursePath(course, lec.Dir) || path.Dir(lec.Dir) != course.Dir {
+	if !hasCleanCoursePath(course, lec.Dir) || path.Dir(lec.Dir) != course.Dir+"/materials" {
 		return ErrStudyInvalid
 	}
 

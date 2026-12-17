@@ -56,6 +56,7 @@ func now() int64 { return time.Now().Unix() }
 // ---- courses & lectures ----
 
 type Course struct {
+	SpaceID     string `json:"spaceId,omitempty"`
 	Description string `json:"description,omitempty"`
 	ID          string `json:"id"`
 	// Source is the id of the source the course came from; "" for courses
@@ -192,6 +193,8 @@ func (s *Store) SetCourseDir(ctx context.Context, id, dir string) error {
 }
 
 type Lecture struct {
+	SpaceID     string `json:"spaceId,omitempty"`
+	CanvasID    string `json:"canvasId,omitempty"`
 	Order       *int   `json:"order,omitempty"`
 	ID          string `json:"id"`
 	CourseID    string `json:"course_id"`

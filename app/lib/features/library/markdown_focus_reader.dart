@@ -90,7 +90,7 @@ class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
     if (ref is LectureRef ||
         ref is FileRef ||
         ref is NoteRef ||
-        ref is CanvasRef) {
+        ref is CanvasRef || ref is LibraryRef) {
       openRef(context, ref);
       return;
     }
@@ -386,7 +386,7 @@ class SourcePane extends StatelessWidget {
       CoursewareRef() when r.page!=null && r.indexRevision!=null => _ClassroomPage(ref:r,onClose:onClose),
       CoursewareRef() => CoursewareSource(lectureId: r.lectureId, file: r.file, query: r.query, verified: r.verified, page: r.page, indexRevision:r.indexRevision, onClose: onClose),
       // Lectures and files open in place of a pane (openRef).
-      LectureRef() || FileRef() || NoteRef() || CanvasRef() => const SizedBox.shrink(),
+      LibraryRef() || LectureRef() || FileRef() || NoteRef() || CanvasRef() => const SizedBox.shrink(),
     };
   }
 }

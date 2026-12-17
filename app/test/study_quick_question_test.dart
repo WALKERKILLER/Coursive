@@ -168,7 +168,7 @@ void main() {
           'sources': [
             {
               'id': 'source-p0',
-              'workspace_id': 'fixture',
+              'canvasId': 'lec:fixture',
               'kind': 'text',
               'object_id': 'p0',
               'start': 0,
@@ -312,7 +312,7 @@ void main() {
       expect(snapshot['bounds'], [200, 210, 560, 380]);
       expect(
         (snapshot['sources'] as List)
-            .map((s) => s['object_id'])
+            .map((s) => s['objectId'])
             .where((id) => id != ''),
         ids,
       );

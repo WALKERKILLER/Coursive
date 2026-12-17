@@ -130,13 +130,7 @@ func (l *Library) ShelfSearch(ctx context.Context, q string, limit int) ([]store
 	if err != nil {
 		return nil, err
 	}
-	dir, owners, err := l.spaceData()
-	if err != nil {
-		return nil, err
-	}
-	if dir != nil {
-		dir.Close()
-	}
+	g := l.Native.Snapshot()
 	library, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return nil, err
@@ -177,15 +171,16 @@ func (l *Library) ShelfSearch(ctx context.Context, q string, limit int) ([]store
 			return nil
 		})
 	}
-	if err = scan("personal/materials", ""); err != nil {
+	if err = scan(g.Personal().Dir()+"/materials", ""); err != nil {
 		return nil, err
 	}
 	for _, c := range courses {
 		if len(files) >= limit {
 			break
 		}
-		state := owners.States["course:"+c.ID]
-		if c.Hidden || (state != "" && state != "active" && state != "dissolved") || !strings.HasPrefix(c.Dir, "courses/") || !validMaterialPath(c.Dir, false) {
+		space, _ := g.Course(c.ID)
+		state := space.State
+		if c.Hidden || (state != "" && state != "active" && space.MergedInto == "") || !strings.HasPrefix(c.Dir, "spaces/") || !validMaterialPath(c.Dir, false) {
 			continue
 		}
 		if err = scan(path.Join(c.Dir, "materials"), c.ID); err != nil {

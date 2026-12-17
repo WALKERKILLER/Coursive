@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"strings"
 
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 )
@@ -14,7 +13,7 @@ import (
 // Called with bridge.mu held. A catalog credential alone never grants content access.
 func (s *Server) trustedDeskTarget(ctx context.Context, canvas string) bool {
 	p := s.bridge.trust
-	if id, course := strings.CutPrefix(canvas, "course:"); course {
+	if id, course := s.Lib.SpaceCourse(canvas); course {
 		return id != "" && (p.Mode == "full" || p.Mode == "canvas" && p.Course == id)
 	}
 	return canvas != "" && (p.Mode == "full" || p.Mode == "canvas" && (p.Canvas == canvas || p.Course != "" && s.checkCourse(ctx, canvas, p.Course) == nil))
@@ -47,7 +46,7 @@ func (s *Server) resolveDeskTarget(w http.ResponseWriter, r *http.Request, g app
 					if q, e := s.St.Quiz(r.Context(), id); e == nil {
 						target = q.CanvasID
 						if target == "" && q.LectureID != "" {
-							target = "lec:" + q.LectureID
+							target, _ = s.Lib.CanvasForLecture(r.Context(), q.LectureID)
 						}
 					}
 				}
@@ -57,15 +56,19 @@ func (s *Server) resolveDeskTarget(w http.ResponseWriter, r *http.Request, g app
 				_ = json.Unmarshal(body["course_id"], &course)
 				_ = json.Unmarshal(body["lecture_id"], &lesson)
 				if lesson != "" {
-					target = "lec:" + lesson
+					var err error
+					target, err = s.Lib.CanvasForLecture(r.Context(), lesson)
+					if err != nil {
+						return g, err
+					}
 				} else if course != "" {
 					name := r.PathValue("tool")
-					courseScope = body["card_id"] == nil && (name == "list_quizzes" || name == "read_learning_memory" || name == "note_learning_progress") && s.trustedDeskTarget(r.Context(), "course:"+course)
+					courseScope = body["card_id"] == nil && (name == "list_quizzes" || name == "read_learning_memory" || name == "note_learning_progress") && s.trustedDeskTarget(r.Context(), s.courseTarget(course))
 					if courseScope {
 						if _, e := s.St.Course(r.Context(), course); e != nil {
 							return g, apiError{404, "课程不存在"}
 						}
-						target = "course:" + course
+						target = s.courseTarget(course)
 					} else if rows, e := s.Lib.ListCanvases(r.Context(), course, "", 0); e == nil {
 						for _, c := range rows {
 							if s.trustedDeskTarget(r.Context(), c.ID) {
@@ -77,7 +80,7 @@ func (s *Server) resolveDeskTarget(w http.ResponseWriter, r *http.Request, g app
 				}
 			}
 			if target == "" {
-				target = focusCanvas(s.activeDesk())
+				target = s.focusCanvas(s.activeDesk())
 			}
 			if (target == "" || !s.trustedDeskTarget(r.Context(), target)) && s.bridge.trust.Mode == "canvas" {
 				target = s.bridge.trust.Canvas

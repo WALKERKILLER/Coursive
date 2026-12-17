@@ -71,7 +71,7 @@ class _Api extends ShellFixtureApi {
     if (failure != null) throw ApiError(failure!, 'internal error');
     return [
       {
-        'spaceId': 'space:personal',
+        'spaceId': 'space:personal','personal':true,
         'title': '',
         'state': 'active',
         'materialRoots': ['space:personal'],
@@ -116,7 +116,7 @@ class _Api extends ShellFixtureApi {
 class _Library extends AppState {
   _Library() : super(DaemonService()) {
     courses = [
-      Course({'id': 'os', 'title': 'Operating systems', 'teacher': 'Lin'}),
+      Course({'id': 'os','spaceId':'course:os', 'title': 'Operating systems', 'teacher': 'Lin'}),
     ];
   }
   @override

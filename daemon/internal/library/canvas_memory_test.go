@@ -7,7 +7,6 @@ import (
 	"os"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -18,7 +17,7 @@ func TestCanvasMemoryFollowsTheCardsAndTravelsInPackages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw := strings.TrimPrefix(nb.ID, "nb:")
+	raw := nb.ID
 	d, err := l.NotebookCanvas(ctx, raw, nil)
 	if err != nil {
 		t.Fatal(err)

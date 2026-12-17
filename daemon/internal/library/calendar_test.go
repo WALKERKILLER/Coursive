@@ -63,7 +63,7 @@ func TestCalendarSpacesReplayAndShrink(t *testing.T) {
 	ctx := t.Context()
 	parse := func(course, count string) []store.ScheduleItem {
 		feed := "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:lesson\r\nSUMMARY:Class\r\nDTSTART:20260901T080000Z\r\nRRULE:FREQ=WEEKLY;COUNT=" + count + "\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
-		rows, err := calendar.ParseInSpace(feed, time.UTC, course)
+		rows, err := calendar.ParseInSpace(feed, time.UTC, "scope-"+course, course)
 		if err != nil {
 			t.Fatal(err)
 		}

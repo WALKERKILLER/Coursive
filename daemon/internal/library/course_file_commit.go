@@ -331,7 +331,7 @@ func (l *Library) FormerCourseware(ctx context.Context, old string) (store.Asset
 }
 
 func (l *Library) formerCourseware(ctx context.Context, old string) (store.Asset, error) {
-	if !strings.HasPrefix(old, "courses/") || path.Clean(old) != old || strings.Contains(old, "\\") {
+	if !strings.HasPrefix(old, "spaces/") || path.Clean(old) != old || strings.Contains(old, "\\") {
 		return store.Asset{}, ErrStudyInvalid
 	}
 	a, err := l.Store.CoursewareAlias(ctx, old)
@@ -354,7 +354,7 @@ func (l *Library) formerCourseware(ctx context.Context, old string) (store.Asset
 }
 
 func (l *Library) currentCoursewarePath(ctx context.Context, rel string) string {
-	if !strings.HasPrefix(rel, "courses/") || path.Clean(rel) != rel || strings.Contains(rel, "\\") {
+	if !strings.HasPrefix(rel, "spaces/") || path.Clean(rel) != rel || strings.Contains(rel, "\\") {
 		return rel
 	}
 	if _, err := os.Lstat(l.Abs(rel)); errors.Is(err, os.ErrNotExist) {

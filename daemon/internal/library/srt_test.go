@@ -21,7 +21,7 @@ func TestParseSRTReadsLeadingZerosAsDecimal(t *testing.T) {
 	}
 }
 
-func TestRepairTranscriptsRereadsMisplacedCues(t *testing.T) {
+func TestReindexRereadsMisplacedCues(t *testing.T) {
 	lib, _ := reviewFixture(t)
 	ctx := context.Background()
 	segs := []store.Segment{
@@ -39,16 +39,15 @@ func TestRepairTranscriptsRereadsMisplacedCues(t *testing.T) {
 	if e := lib.Store.ReplaceSegments(ctx, "one", bad); e != nil {
 		t.Fatal(e)
 	}
-	n, e := lib.RepairTranscripts(ctx)
-	if e != nil || n != 1 {
-		t.Fatalf("repaired %d, %v", n, e)
+	if _, e := lib.Reindex(ctx); e != nil {
+		t.Fatal(e)
 	}
 	got, _ := lib.Store.Segments(ctx, "one", 0, 0)
 	if !reflect.DeepEqual(got, segs) {
 		t.Fatalf("got %+v", got)
 	}
-	if n, _ := lib.RepairTranscripts(ctx); n != 0 {
-		t.Fatalf("repaired a sound transcript again: %d", n)
+	if _, e := lib.Reindex(ctx); e != nil {
+		t.Fatal(e)
 	}
 }
 

@@ -27,7 +27,7 @@ func (l *Library) canvasEntry(ctx context.Context, root *os.Root, kind, id strin
 		entry.Lecture = &lecture
 		return entry, err
 	case "notebook":
-		n, err := readNotebook(root, id)
+		n, err := l.readNotebook(root, id)
 		entry.Notebook = &n
 		return entry, err
 	default:
@@ -44,7 +44,14 @@ func (l *Library) VisitCanvas(ctx context.Context, kind, id string) error {
 	if _, err = l.canvasEntry(ctx, root, kind, id); err != nil {
 		return err
 	}
-	return l.Store.VisitCanvas(ctx, kind, id)
+	canvas := id
+	if kind == "lecture" {
+		canvas, err = l.CanvasForLecture(ctx, id)
+		if err != nil {
+			return err
+		}
+	}
+	return l.Store.VisitCanvas(ctx, kind, id, canvas)
 }
 
 func (l *Library) RecentCanvases(ctx context.Context, limit int) ([]RecentCanvas, error) {

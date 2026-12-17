@@ -112,10 +112,10 @@ func runHeadlessStudyTask(t *testing.T, edited bool) {
 	if len(doc.Objects) != 2 || doc.Objects[0].Text != "updated" || doc.Objects[1].Type != "practice" || len(doc.Objects[1].Blocks) != 1 || doc.Objects[1].DocumentID != quiz {
 		t.Fatal(doc.Objects)
 	}
-	if focusCanvas(f.server.activeDesk()) != other.ID {
+	if f.server.focusCanvas(f.server.activeDesk()) != other.ID {
 		t.Fatal("background task changed focus")
 	}
-	ctx := library.WithNotebook(t.Context(), strings.TrimPrefix(canvas, "nb:"))
+	ctx := library.StandaloneContext(t.Context(), strings.TrimPrefix(canvas, "nb:"))
 	if !edited {
 		f.restartBridge()
 		key = f.grant()["key"].(string)
@@ -502,7 +502,7 @@ func TestRememberedCanvasCannotInspectAnotherCourse(t *testing.T) {
 	for _, tool := range []string{"get_canvas", "read_learning_memory", "list_annotations", "read_canvas_region", "list_quizzes"} {
 		f.tool(key, tool, map[string]any{"canvas_id": other.ID}, 403)
 	}
-	if focusCanvas(f.server.activeDesk()) != other.ID {
+	if f.server.focusCanvas(f.server.activeDesk()) != other.ID {
 		t.Fatal("changed visible canvas")
 	}
 }

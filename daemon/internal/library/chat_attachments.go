@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"io"
 	"os"
 	"path"
@@ -227,6 +228,14 @@ func (l *Library) PromoteMaterial(ctx context.Context, data string, r Attachment
 		if _, e = l.UploadFolderMaterial(ctx, target, name, f); e != nil {
 			return AttachmentRef{}, e
 		}
+		g := l.Native.Snapshot()
+		spaceID := target
+		if b, ok := g.Canvases[target]; ok {
+			spaceID = b.SpaceID
+		}
+		if _, e = l.registerMaterial(ctx, g.Spaces[spaceID], "materials/"+name); e != nil {
+			return AttachmentRef{}, e
+		}
 		return l.ReferenceMaterial(ctx, target, name)
 	}
 	return AttachmentRef{}, ErrStudyConflict
@@ -236,7 +245,7 @@ func (l *Library) PromoteMaterial(ctx context.Context, data string, r Attachment
 // imported cards for insertion through its undo stack instead of saving over it.
 func (l *Library) PromoteCanvas(ctx context.Context, data string, r AttachmentRef, target string, editing bool) (StudyImport, error) {
 	var out StudyImport
-	kind, raw, e := SplitCanvasID(target)
+	kind, raw, e := l.ResolveCanvas(target)
 	if e != nil {
 		return out, e
 	}
@@ -338,7 +347,7 @@ func (l *Library) DeleteCanvasAttachment(ctx context.Context, canvas, id string)
 	if err != nil {
 		return err
 	}
-	if err = walkCanvasFiles(root, ref.dir+"/study-conversations", func(file string) error {
+	if err = l.Native.Snapshot().WalkTrees(ref.id, func(_ spaces.Conversation, file string) error {
 		if path.Ext(file) != ".json" {
 			return nil
 		}

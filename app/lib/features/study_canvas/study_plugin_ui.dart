@@ -127,9 +127,7 @@ extension _StudyPlugins on StudyCanvasState {
 
   // Matches the daemon's workspace digest on card-ink events.
   String get _studyScope {
-    final ref = widget.standalone
-        ? 'nb:${widget.notebookId}'
-        : 'lec:${widget.workspaceId}';
+    final ref = widget.canvasId;
     return sha256.convert(utf8.encode(ref)).toString();
   }
 

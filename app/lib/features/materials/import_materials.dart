@@ -9,12 +9,13 @@ import '../../l10n/l10n.dart';
 
 Future<bool> importMaterials(
   BuildContext context, {
-  String owner = Space.personal,
+  String? owner,
   Future<List<XFile>> Function()? pick,
 }) async {
   final api = context.read<AppState>().api;
   var added = false;
   try {
+    owner ??= await api.spaceIdFor();
     final files = await (pick?.call() ?? openFiles());
     for (final f in files) {
       if (f.name.contains('/') || f.name.contains('\\'))

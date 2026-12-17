@@ -204,7 +204,7 @@ extension _StudyCardActions on StudyCanvasState {
               cropped.length,
             )
           : await widget.api.importStudyAsset(
-              widget.ctl.lectureId,
+              widget.canvasId,
               filename,
               Stream.value(cropped),
               cropped.length,

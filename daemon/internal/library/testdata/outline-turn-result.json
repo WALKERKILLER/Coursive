@@ -10,8 +10,8 @@
    "label": "Real parser fixture · p3",
    "anchor": {
     "id": "pdf-selection",
-    "workspace_id": "L",
-    "object_id": "pdf",
+    "canvasId": "L",
+    "objectId": "pdf",
     "kind": "pdf",
     "document_id": "doc",
     "page": 3,
@@ -29,8 +29,8 @@
    "label": "Lecture",
    "anchor": {
     "id": "video-window",
-    "workspace_id": "L",
-    "object_id": "lecture",
+    "canvasId": "L",
+    "objectId": "lecture",
     "kind": "video",
     "time_start_ms": 512000,
     "time_end_ms": 550000,
@@ -112,8 +112,8 @@
       "source_id": "ink",
       "anchor": {
        "id": "ink",
-       "workspace_id": "L",
-       "object_id": "pdf",
+       "canvasId": "L",
+       "objectId": "pdf",
        "kind": "ink",
        "region": [
         0.1,

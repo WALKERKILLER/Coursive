@@ -79,7 +79,7 @@ func (l *Library) prepareMaterial(ctx context.Context, source *os.File, label, c
 		return out, err
 	}
 	defer inputDir.Close()
-	if err := copyMaterialSnapshot(ctx, source, inputDir, label); err != nil {
+	if err := stageParserInput(ctx, source, inputDir, label); err != nil {
 		return out, err
 	}
 	in, err := inputDir.Open(label)
@@ -219,7 +219,7 @@ func (l *Library) prepareMaterial(ctx context.Context, source *os.File, label, c
 		if size > 512<<20 {
 			return ErrStudyLimit
 		}
-		return copyMaterialSnapshot(ctx, f, staged, rel)
+		return stageParserInput(ctx, f, staged, rel)
 	})
 	if err != nil {
 		return out, err
@@ -265,7 +265,7 @@ func (l *Library) OpenDerivedMaterial(rel string) (*os.File, bool, error) {
 		return nil, false, nil
 	}
 	if !validMaterialPath(base, false) || !validMaterialPath(inner, false) ||
-		(!strings.HasPrefix(base, "courses/") && !strings.HasPrefix(base, "notebooks/")) {
+		!strings.HasPrefix(base, "spaces/") {
 		return nil, true, ErrStudyInvalid
 	}
 	ext := strings.ToLower(path.Ext(inner))

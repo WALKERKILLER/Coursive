@@ -292,7 +292,7 @@ func coursewareWithParse(a store.Asset, parse *ParseInfo, inputHash string) (sto
 // OpenCourseImage serves unattended vision tools only regular image files in
 // the courses tree. General media playback has its own authenticated surface.
 func (l *Library) OpenCourseImage(rel string) (*os.File, error) {
-	if !strings.HasPrefix(rel, "courses/") || !fs.ValidPath(rel) || strings.ContainsAny(rel, "\\:") {
+	if !strings.HasPrefix(rel, "spaces/") || !fs.ValidPath(rel) || strings.ContainsAny(rel, "\\:") {
 		return nil, ErrStudyInvalid
 	}
 	switch strings.ToLower(filepath.Ext(rel)) {

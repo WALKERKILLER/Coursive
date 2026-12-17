@@ -169,7 +169,7 @@ class _CourseDocumentsState extends State<CourseDocuments> {
                 appBar: AppBar(title: Text(l10n.courseMaterialsFolder)),
                 body: CanvasFolderBrowser(
                   api: app.api,
-                  canvas: 'course:${widget.courseId}',
+                  canvas: app.courses.singleWhere((c)=>c.id==widget.courseId).spaceId,
                   libraryRoot: app.daemon.libraryRoot,
                   onAddToCanvas: (files) =>
                       addCourseItems(route, widget.courseId, files: files),

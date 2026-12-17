@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"io"
 	"io/fs"
 	"os"
@@ -13,11 +13,10 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvasbundle"
-	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 // bundleSelf stands for the exported canvas wherever a workspace id names it.
@@ -26,6 +25,8 @@ const bundleSelf = "bundle:self"
 // bundleSnapshot names archive members independently of the canvas folder.
 type bundleSnapshot struct {
 	title string
+	err   error
+	refs  map[string]string
 	json  map[string][]byte
 	files map[string]func() (io.ReadCloser, error)
 }
@@ -87,6 +88,21 @@ func pathField(field string) bool {
 func (l *Library) portableCard(ctx context.Context, root *os.Root, ref canvasRef, c *StudyObject, withMedia bool, snap *bundleSnapshot) error {
 	prefix := ref.dir + "/study-assets/"
 	member := func(p string) string {
+		if strings.HasPrefix(p, "materials/") {
+			g := l.Native.Snapshot()
+			m, e := g.ResolveMaterial(ref.id, p)
+			if e != nil {
+				snap.err = e
+				return ""
+			}
+			if !withMedia && isVideoFile(p) {
+				return ""
+			}
+			name := "assets/media/" + m.Hash + strings.ToLower(path.Ext(p))
+			snap.files[name] = func() (io.ReadCloser, error) { return g.OpenMaterial(root, ref.id, p) }
+			snap.refs[m.ID] = name
+			return name
+		}
 		tail, ok := strings.CutPrefix(p, prefix)
 		if !ok || !withMedia && isVideoFile(tail) {
 			return ""
@@ -127,7 +143,11 @@ func (l *Library) portableCard(ctx context.Context, root *os.Root, ref canvasRef
 					continue
 				}
 				rel := a.Path
-				c.Path = media(rel, func() (io.ReadCloser, error) { return root.Open(rel) })
+				if local, ok := strings.CutPrefix(rel, l.Native.Snapshot().Spaces[ref.space].Dir()+"/"); ok && strings.HasPrefix(local, "materials/") {
+					c.Path = member(local)
+				} else {
+					c.Path = media(rel, func() (io.ReadCloser, error) { return vault.OpenFile(root, rel) })
+				}
 				break
 			}
 		}
@@ -161,19 +181,27 @@ func (l *Library) portableCard(ctx context.Context, root *os.Root, ref canvasRef
 	for i := range c.Sources {
 		a := &c.Sources[i]
 		a.SourceLectureID, a.OriginalPath = "", ""
-		if a.WorkspaceID == path.Base(ref.dir) || a.WorkspaceID == ref.raw {
+		if a.WorkspaceID == ref.id || a.WorkspaceID == ref.raw {
 			a.WorkspaceID = bundleSelf
 		} else {
 			a.WorkspaceID = ""
 		}
 	}
-	return nil
+	if c.OriginAnchor != nil {
+		p := member(c.OriginAnchor.Source)
+		if p == "" {
+			c.OriginAnchor = nil
+		} else {
+			c.OriginAnchor.Source = p
+		}
+	}
+	return snap.err
 }
 
 func (l *Library) snapshotBundle(ctx context.Context, id string, withMedia bool) (bundleSnapshot, *os.Root, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	snap := bundleSnapshot{json: map[string][]byte{}, files: map[string]func() (io.ReadCloser, error){}}
+	snap := bundleSnapshot{refs: map[string]string{}, json: map[string][]byte{}, files: map[string]func() (io.ReadCloser, error){}}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return snap, nil, err
@@ -224,8 +252,12 @@ func (l *Library) snapshotBundle(ctx context.Context, id string, withMedia bool)
 			return "assets/" + tail, nil
 		}
 		switch field {
-		case "workspace_id":
-			if s == path.Base(ref.dir) || s == ref.raw {
+		case "materialId":
+			return snap.refs[s], nil
+		case "spaceId":
+			return bundleSelf, nil
+		case "canvasId", "workspace_id":
+			if s == ref.id || s == ref.raw {
 				return bundleSelf, nil
 			}
 			return "", nil
@@ -233,6 +265,15 @@ func (l *Library) snapshotBundle(ctx context.Context, id string, withMedia bool)
 			return "", nil
 		}
 		return s, nil
+	}
+	snap.json["document.json"], err = remapJSON(snap.json["document.json"], func(field, value string) (string, error) {
+		if value == bundleSelf {
+			return value, nil
+		}
+		return rewrite(field, value)
+	})
+	if err != nil {
+		return fail(err)
 	}
 	err = walkCanvasFiles(root, ref.dir+"/study-assets", func(file string) error {
 		rel := strings.TrimPrefix(file, prefix)
@@ -253,11 +294,8 @@ func (l *Library) snapshotBundle(ctx context.Context, id string, withMedia bool)
 	if err != nil {
 		return fail(err)
 	}
-	err = walkCanvasFiles(root, ref.dir+"/study-conversations", func(file string) error {
-		name := path.Base(file)
-		if strings.Contains(name, ".pre-v") || path.Ext(name) != ".json" || !validStudyID(strings.TrimSuffix(name, ".json")) || path.Dir(file) != ref.dir+"/study-conversations" {
-			return nil
-		}
+	err = l.Native.Snapshot().WalkTrees(ref.id, func(conv spaces.Conversation, file string) error {
+		name := conv.Key(l.Native.Snapshot().Format) + ".json"
 		raw, err := readCanvasJSON(root, file, StudyDocumentLimit)
 		if err == nil {
 			// Exclude names and digests too, including inactive versions.
@@ -379,169 +417,4 @@ func (l *Library) ExportCanvasBundle(ctx context.Context, id string, withMedia b
 		}
 	}
 	return snap.title, bundle.Finish()
-}
-
-// ImportCanvasBundle opens a .coursive package as a new notebook. Nothing is
-// visible until every file is in place and the canvas has been saved.
-func (l *Library) ImportCanvasBundle(ctx context.Context, r io.ReaderAt, size int64) (CanvasSummary, error) {
-	root, err := os.OpenRoot(l.Root)
-	if err != nil {
-		return CanvasSummary{}, err
-	}
-	defer root.Close()
-	id := studyID()
-	final, stage := "notebooks/"+id, "notebooks/.bundle-"+id
-	if err = checkedStudyDir(root, stage, true); err != nil {
-		return CanvasSummary{}, err
-	}
-	defer root.RemoveAll(stage)
-	staging, err := root.OpenRoot(stage)
-	if err != nil {
-		return CanvasSummary{}, err
-	}
-	defer staging.Close()
-	manifest, err := canvasbundle.Extract(staging, r, size)
-	if err != nil {
-		return CanvasSummary{}, fmt.Errorf("%w：%v", ErrStudyInvalid, err)
-	}
-	asset := func(s string) (string, error) {
-		if s == "" {
-			return "", nil
-		}
-		if !strings.HasPrefix(s, "assets/") || manifest.Files[s] == "" {
-			return "", ErrStudyInvalid
-		}
-		return final + "/study-assets/" + strings.TrimPrefix(s, "assets/"), nil
-	}
-	rewrite := func(field, s string) (string, error) {
-		if pathField(field) && strings.HasPrefix(s, "assets/") {
-			return asset(s)
-		}
-		if field == "workspace_id" && s == bundleSelf {
-			return id, nil
-		}
-		// A notebook has no course of its own to search.
-		if field == "context_scope" {
-			return "selected", nil
-		}
-		return s, nil
-	}
-	raw, err := readCanvasJSON(staging, "document.json", StudyDocumentLimit)
-	if err != nil {
-		return CanvasSummary{}, err
-	}
-	var d StudyDocument
-	if json.Unmarshal(raw, &d) != nil {
-		return CanvasSummary{}, ErrStudyInvalid
-	}
-	for i := range d.Objects {
-		c := &d.Objects[i]
-		if c.Path, err = asset(c.Path); err != nil {
-			return CanvasSummary{}, err
-		}
-		if c.Source, err = asset(c.Source); err != nil {
-			return CanvasSummary{}, err
-		}
-		for j := range c.Sources {
-			if c.Sources[j].WorkspaceID == bundleSelf {
-				c.Sources[j].WorkspaceID = id
-			}
-		}
-	}
-	d.Revision, d.BaseHash, d.DeskDecisions, d.AppliedRuns = 0, "", nil, nil
-	for name := range manifest.Files {
-		if err := ctx.Err(); err != nil {
-			return CanvasSummary{}, err
-		}
-		dir, rel, _ := strings.Cut(name, "/")
-		switch {
-		case dir == "assets" && strings.HasPrefix(rel, "attachments/") && path.Ext(rel) == ".json":
-			b, err := readCanvasJSON(staging, name, StudyAttachmentLimit)
-			if err == nil {
-				b, err = remapJSON(b, rewrite)
-			}
-			if err == nil {
-				err = filecommit.PrivateBytes(staging, name, b)
-			}
-			if err != nil {
-				return CanvasSummary{}, err
-			}
-		case dir == "conversations":
-			var c StudyConversation
-			b, err := readCanvasJSON(staging, name, StudyDocumentLimit)
-			if err == nil {
-				b, err = remapJSON(b, rewrite)
-			}
-			if err != nil {
-				return CanvasSummary{}, err
-			}
-			if json.Unmarshal(b, &c) != nil || c.ID+".json" != rel || !validStudyID(c.ID) {
-				return CanvasSummary{}, ErrStudyInvalid
-			}
-			if err = staging.MkdirAll("study-conversations", 0o700); err != nil {
-				return CanvasSummary{}, err
-			}
-			if err = filecommit.PrivateBytes(staging, "study-conversations/"+rel, b); err != nil {
-				return CanvasSummary{}, err
-			}
-		}
-	}
-	if raw, err := readCanvasJSON(staging, "memory.json", canvasMemoryLimit); err == nil {
-		var m CanvasMemory
-		if json.Unmarshal(raw, &m) != nil || m.SchemaVersion != 1 {
-			return CanvasSummary{}, ErrStudyInvalid
-		}
-		if projectCanvasMemory(&m, d); len(m.Cards) > 0 {
-			m.Revision, m.Clusters = 0, nil
-			if raw, err = json.Marshal(m); err != nil {
-				return CanvasSummary{}, err
-			}
-			if err = filecommit.PrivateBytes(staging, canvasMemoryFile, raw); err != nil {
-				return CanvasSummary{}, err
-			}
-		}
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return CanvasSummary{}, err
-	}
-	for _, name := range []string{"document.json", "memory.json", "conversations", "drafts", "commits"} {
-		if err = staging.RemoveAll(name); err != nil {
-			return CanvasSummary{}, err
-		}
-	}
-	if _, err = staging.Lstat("assets"); err == nil {
-		err = staging.Rename("assets", "study-assets")
-	}
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return CanvasSummary{}, err
-	}
-	n := Notebook{ID: id, Title: strings.TrimSpace(manifest.Title), UpdatedAt: time.Now().Unix()}
-	if err = l.publishBundle(ctx, root, stage, final, n, d); err != nil {
-		return CanvasSummary{}, err
-	}
-	return l.CanvasSummaryOf(ctx, "nb:"+id)
-}
-
-func (l *Library) publishBundle(ctx context.Context, root *os.Root, stage, final string, n Notebook, d StudyDocument) (err error) {
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
-	if _, err = root.Lstat(final); !errors.Is(err, os.ErrNotExist) {
-		return errors.Join(ErrStudyConflict, err)
-	}
-	if err = root.Rename(stage, final); err != nil {
-		return err
-	}
-	defer func() {
-		if err != nil {
-			root.RemoveAll(final)
-		}
-	}()
-	if _, err = l.saveStudy(ctx, root, final, "", d); err != nil {
-		return err
-	}
-	n.SchemaVersion = canvasfiles.SchemaVersion
-	meta, err := json.Marshal(n)
-	if err != nil {
-		return err
-	}
-	return filecommit.PrivateBytes(root, final+"/notebook.json", meta)
 }

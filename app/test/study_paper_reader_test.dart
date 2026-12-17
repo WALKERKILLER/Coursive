@@ -32,7 +32,7 @@ class _PaperApi extends fixture.FixtureApi {
         {
           'anchor': {
             'id': 'object-book',
-            'object_id': 'book',
+            'objectId': 'book',
             'kind': 'pdf',
             'page': 2,
             'start': 0,

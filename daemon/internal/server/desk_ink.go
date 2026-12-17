@@ -141,7 +141,7 @@ func deskAnnotations(d library.StudyDocument) []map[string]any {
 	return out
 }
 
-func deskCanvasMap(d library.StudyDocument, g deskGrant, offset int, query string) map[string]any {
+func (s *Server) deskCanvasMap(d library.StudyDocument, g deskGrant, offset int, query string) map[string]any {
 	v := visibleDesk(d)
 	cards := []map[string]any{}
 	page := map[string]bool{}
@@ -182,5 +182,5 @@ func deskCanvasMap(d library.StudyDocument, g deskGrant, offset int, query strin
 			edges = append(edges, edge)
 		}
 	}
-	return map[string]any{"canvas_id": canvasForDesk(g.Kind, g.ID), "ink_bounds": deskInkBounds(d), "base": d.BaseHash, "revision": d.Revision, "layers": slices.DeleteFunc(slices.Clone(d.Layers), func(l library.StudyLayer) bool { return !l.Visible }), "cards": cards, "connections": edges, "total": n, "selection_image": g.Image != ""}
+	return map[string]any{"canvas_id": s.canvasForDesk(g.Kind, g.ID), "ink_bounds": deskInkBounds(d), "base": d.BaseHash, "revision": d.Revision, "layers": slices.DeleteFunc(slices.Clone(d.Layers), func(l library.StudyLayer) bool { return !l.Visible }), "cards": cards, "connections": edges, "total": n, "selection_image": g.Image != ""}
 }

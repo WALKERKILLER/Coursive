@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
-	"github.com/walkerkiller/coursive/daemon/internal/library"
 )
 
 const deskReceiptLimit = 512
@@ -167,7 +166,7 @@ func (s *Server) maintainDeskReceipts(ctx context.Context, now time.Time, incomi
 }
 
 func (s *Server) receiptHasPendingDraft(ctx context.Context, rec deskReceipt) bool {
-	kind, id, err := library.SplitCanvasID(rec.Canvas)
+	kind, id, err := s.Lib.ResolveCanvas(rec.Canvas)
 	if err != nil {
 		return false
 	}

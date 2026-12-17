@@ -69,7 +69,7 @@ func (l *Library) OpenDrawerCourseware(ctx context.Context, lecture, rel string)
 	if e != nil {
 		return nil, e
 	}
-	if !hasCleanCoursePath(course, a.Path) || !strings.HasPrefix(course.Dir, "courses/") {
+	if !hasCleanCoursePath(course, a.Path) || !strings.HasPrefix(course.Dir, "spaces/") {
 		return nil, ErrStudyInvalid
 	}
 	root, e := os.OpenRoot(l.Root)

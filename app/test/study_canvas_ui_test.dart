@@ -490,7 +490,7 @@ void main() {
     (t) async {
       final time = DateTime(2026, 11, 27, 10, 42);
       final id = '${time.microsecondsSinceEpoch.toRadixString(36)}-7';
-      final stored = '${sha256.convert(utf8.encode('fixture/$id'))}.m4a';
+      final stored = '${sha256.convert(utf8.encode('lec:fixture/$id'))}.m4a';
       final doc = StudyDocument()
         ..cards.clear()
         ..cards.add(
@@ -2195,7 +2195,7 @@ void main() {
                 id: 'object-source',
                 objectId: 'source',
                 kind: 'text',
-                workspaceId: 'fixture',
+                workspaceId: 'lec:fixture',
                 start: 3,
                 end: 6,
                 quote: '后选中',

@@ -20,7 +20,7 @@ import (
 )
 
 const courseBatchDir = ".course-material-batches"
-const courseInbox = "导入"
+const courseInbox = "materials/导入"
 const courseArchive = "归档"
 const courseTextLimit = 512 << 10
 

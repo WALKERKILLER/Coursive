@@ -27,20 +27,9 @@ func studyError(e error) error {
 	}
 	return e
 }
-func (s *Server) createNotebook(w http.ResponseWriter, r *http.Request) (any, error) {
-	var q library.Notebook
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&q); err != nil {
-		return nil, badRequest("无效的画布标题或课程")
-	}
-	n, e := s.Lib.CreateNotebook(r.Context(), q.Title, q.CourseID)
-	if e == nil {
-		s.Bus.Publish("notes_changed", map[string]string{"course_id": n.CourseID, "canvas_id": n.ID})
-	}
-	return n, studyError(e)
-}
 func (s *Server) studyCanvas(w http.ResponseWriter, r *http.Request) (any, error) {
 	id := r.PathValue("id")
-	standalone := library.InNotebook(r.Context(), id)
+	standalone := library.IsStandalone(r.Context(), id)
 	if r.Method == "GET" {
 		var d library.StudyDocument
 		var e error
@@ -76,7 +65,7 @@ func (s *Server) studyCanvasImport(w http.ResponseWriter, r *http.Request) (any,
 	id := r.PathValue("id")
 	q := r.URL.Query()
 	name := q.Get("name")
-	if library.InNotebook(r.Context(), id) {
+	if library.IsStandalone(r.Context(), id) {
 		out, err := s.Lib.ImportNotebookAsset(r.Context(), id, name, http.MaxBytesReader(w, r.Body, library.StudyUploadLimit(name)+1), q.Get("paged") == "1")
 		return out, studyError(err)
 	}
@@ -126,7 +115,7 @@ func (s *Server) studyMaterial(w http.ResponseWriter, r *http.Request) (any, err
 }
 
 func (s *Server) studyPDFPage(w http.ResponseWriter, r *http.Request) (any, error) {
-	if library.InNotebook(r.Context(), r.PathValue("id")) {
+	if library.IsStandalone(r.Context(), r.PathValue("id")) {
 		return canvasPDFPage(r, s.Lib.NotebookPDFPage)
 	}
 	return canvasPDFPage(r, s.Lib.StudyPDFPage)

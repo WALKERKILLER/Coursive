@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"os"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -79,15 +80,19 @@ func (l *Library) checkVacantScheduleOperation(ctx context.Context, root *os.Roo
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	var file scheduleFile
-	if _, err := readLibraryJSON(ctx, root, scheduleSnapshot, 0, &file); errors.Is(err, os.ErrNotExist) {
-		return nil
-	} else if err != nil {
+	g, err := spaces.Open(root)
+	if err != nil {
 		return err
 	}
-	for _, item := range file.Items {
-		if item.ID == id {
-			return ErrCreationIncomplete
+	for _, s := range g.Spaces {
+		for _, raw := range s.Schedule {
+			var item store.ScheduleItem
+			if err := json.Unmarshal(raw, &item); err != nil {
+				return err
+			}
+			if item.ID == id {
+				return ErrCreationIncomplete
+			}
 		}
 	}
 	return nil

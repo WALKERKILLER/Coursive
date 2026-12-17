@@ -96,6 +96,7 @@ class SignInChallenge {
 
 class Course {
   Course(this.j);
+  String get spaceId => _s(j["spaceId"]);
   final Map<String, dynamic> j;
   bool get isLocal => id.startsWith('local-');
   String get id => _s(j['id']);
@@ -139,6 +140,8 @@ class Course {
 
 class Lecture {
   Lecture(this.j);
+  String get canvasId => _s(j["canvasId"]);
+  String get spaceId => _s(j["spaceId"]);
   final Map<String, dynamic> j;
   String get id => _s(j['id']);
   String get courseId => _s(j['course_id']);

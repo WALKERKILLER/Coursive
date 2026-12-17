@@ -51,7 +51,7 @@ func TestMaterialPassagesReadBoundedTextAndOnlyPreparedPDF(t *testing.T) {
 	if len(lib.materialKeys) != 1 {
 		t.Fatalf("expected one cached original, got %d", len(lib.materialKeys))
 	}
-	name := lib.Abs("notebooks/" + strings.TrimPrefix(n.ID, "nb:") + "/materials/paper.pdf")
+	name := lib.Abs(lib.Native.Snapshot().Spaces[n.SpaceID].Dir() + "/materials/paper.pdf")
 	st, err := os.Stat(name)
 	if err != nil {
 		t.Fatal(err)

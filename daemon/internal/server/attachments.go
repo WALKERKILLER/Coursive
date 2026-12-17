@@ -89,7 +89,7 @@ func (s *Server) deleteAttachment(_ http.ResponseWriter, r *http.Request) (any, 
 	canvas := r.URL.Query().Get("canvas")
 	var remove func() error
 	if canvas != "" {
-		if _, _, err := library.SplitCanvasID(canvas); err != nil {
+		if _, _, err := s.Lib.ResolveCanvas(canvas); err != nil {
 			return nil, badRequest("画布标识无效")
 		}
 		remove = func() error { return s.Lib.DeleteCanvasAttachment(r.Context(), canvas, id) }

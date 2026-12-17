@@ -275,7 +275,7 @@ extension _StudyImport on StudyCanvasState {
                 length,
               )
             : await widget.api.importStudyAsset(
-                widget.ctl.lectureId,
+                widget.canvasId,
                 file.name,
                 body,
                 length,
@@ -283,11 +283,11 @@ extension _StudyImport on StudyCanvasState {
       } else {
         result = wholeCourse
             ? await widget.api.importStudyMaterial(
-                widget.ctl.lectureId,
+                widget.canvasId,
                 courseware!,
               )
             : await widget.api.importStudyCourseware(
-                widget.ctl.lectureId,
+                widget.canvasId,
                 courseware!,
               );
       }

@@ -220,12 +220,13 @@ func TestExportObsidianStopsAtSymlink(t *testing.T) {
 }
 
 func TestObsidianPlaces(t *testing.T) {
+	n := markdownNames{courses: map[string]string{"c": "物化"}, lectures: map[string]string{"l": "2026-10-16第3-4节"}, roots: map[string]string{"spaces/key/canvases/board": "物化/笔记/2026-10-16第3-4节"}}
 	for _, c := range []struct{ got, want string }{
-		{noteFolder("courses/物化/2026-10-16第3-4节/notes/a-1.md"), "物化/笔记/2026-10-16第3-4节"},
-		{noteFolder("courses/物化/notes/a-1.md"), "物化/笔记/课程笔记"},
-		{noteFolder("notes/a-1.md"), "未归类笔记"},
-		{placeInExport("courses/物化/2026-10-16第3-4节/slides/0001.jpg"), "物化/笔记/2026-10-16第3-4节/附件/slides/0001.jpg"},
-		{placeInExport("courses/物化/2026-10-16第3-4节/courseware/讲义.pdf.parsed/images/a.jpg"), "物化/笔记/2026-10-16第3-4节/附件/courseware/讲义.pdf.parsed/images/a.jpg"},
+		{n.note(store.Note{CourseID: "c", LectureID: "l"}), "物化/笔记/2026-10-16第3-4节"},
+		{n.note(store.Note{CourseID: "c"}), "物化/笔记/课程笔记"},
+		{n.note(store.Note{}), "未归类笔记"},
+		{n.place("spaces/key/canvases/board/slides/0001.jpg"), "物化/笔记/2026-10-16第3-4节/附件/slides/0001.jpg"},
+		{n.place("spaces/key/canvases/board/courseware/讲义.pdf.parsed/images/a.jpg"), "物化/笔记/2026-10-16第3-4节/附件/courseware/讲义.pdf.parsed/images/a.jpg"},
 	} {
 		if c.got != c.want {
 			t.Errorf("got %q, want %q", c.got, c.want)

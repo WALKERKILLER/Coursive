@@ -12,7 +12,8 @@ const fields = (object, allowed) => object && typeof object === "object" && !Arr
 export function drawerRequest(request) {
  const ctx=request.drawer;
  if (!fields(ctx,["canvas_id","session_id","turn_id","viewport","chips","allow_visuals","auto_apply","ambient_focus"])) fail("无效的画布问题");
- const canvas=request.notebook_id ? "nb:"+request.notebook_id : "lec:"+request.lecture_id;
+ const canvas=request.canvas_id;
+ if(typeof canvas!=="string" || !canvas || canvas.length>1024)fail("画布无效");
  if(ctx.canvas_id!==canvas || !id(ctx.session_id) || !id(ctx.turn_id) || ctx.turn_id!==request.turn_id ||
     ctx.session_id!==request.conversation_id || !Array.isArray(ctx.chips) || ctx.chips.length>16 ||
     !Array.isArray(ctx.viewport) || ctx.viewport.length!==4 || !ctx.viewport.every(Number.isFinite) ||
@@ -40,11 +41,11 @@ export function drawerRequest(request) {
   }
   if(ctx.allow_visuals!==false && chip.kind==="region" && chip.attachment_id) attached.add(chip.attachment_id);
   const a=chip.anchor??{};
-  if(!fields(a,["id","workspace_id","object_id","kind","document_id","source_lecture_id","original_path","page","start","end","time_start_ms","time_end_ms","fingerprint","quote","region","ink_region","stroke_ids"]) ||
+  if(!fields(a,["id","canvasId","spaceId","materialId","objectId","kind","document_id","source_lecture_id","original_path","page","start","end","time_start_ms","time_end_ms","fingerprint","quote","region","ink_region","stroke_ids"]) ||
     JSON.stringify(a).length>12000) fail("选区定位无效");
   if(chip.quote!==undefined && (typeof chip.quote!=="string" || chip.quote.length>4000)) fail("选区原文过长");
   if(chip.object_id) {
-   if(!id(chip.object_id) || (a.object_id && a.object_id!==chip.object_id)) fail("卡片标识无效");
+   if(!id(chip.object_id) || (a.objectId && a.objectId!==chip.object_id)) fail("卡片标识无效");
    const key=chip.object_id;
    if(!selected.has(key)) selection.objects.push(key);
    selected.add(key);

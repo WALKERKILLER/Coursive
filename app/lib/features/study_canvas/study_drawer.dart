@@ -587,8 +587,8 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
                 item['path'] as String,
           ].take(8).toList(),
         );
-        final scope = result['owner_canvas_id'];
-        if (scope is String && scope.startsWith('course:')) {
+        final scope = await api.canvasSummary(canvas);
+        if ((scope['pack_ids'] as List? ?? []).isNotEmpty) {
           final rows = await api.get(
             '${api.canvasPath(canvas)}/course-resources',
             {'q': query},

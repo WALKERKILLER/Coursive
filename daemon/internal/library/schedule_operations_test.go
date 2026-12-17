@@ -21,7 +21,7 @@ func TestScheduleOperationRollsBackBothFilesWhenIndexCommitFails(t *testing.T) {
 	allow := rejectMirrorCommit(t, st.DB, "INSERT ON schedule")
 	_, err = l.SaveScheduleOperation(ctx, key, input, "", nil)
 	requireMirrorCommitFailure(t, err)
-	for _, path := range []string{scheduleSnapshot, op.path()} {
+	for _, path := range []string{"schedule.json", op.path()} {
 		if _, err := os.Stat(l.Abs(path)); !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("failed operation left %s: %v", path, err)
 		}

@@ -54,7 +54,7 @@ class _ScheduleImportMenuState extends State<ScheduleImportMenu> {
                 SimpleDialogOption(
                   onPressed: () => Navigator.pop(c, s.id),
                   child: Text(
-                    s.id == Space.personal ? l10n.spacePersonal : s.title,
+                    s.personal ? l10n.spacePersonal : s.title,
                   ),
                 ),
             ],

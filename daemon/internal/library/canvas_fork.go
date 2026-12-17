@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io"
 	"net/url"
 	"os"
@@ -25,8 +26,7 @@ type StudyOrigin struct {
 }
 
 func (o StudyOrigin) valid() bool {
-	_, _, err := SplitCanvasID(o.CanvasID)
-	return err == nil && validStudyID(o.CardID) && o.Revision >= 0 && o.ForkedAt >= 0
+	return o.CanvasID != "" && len(o.CanvasID) <= 1024 && validStudyID(o.CardID) && o.Revision >= 0 && o.ForkedAt >= 0
 }
 
 // ForkedCard is a copy ready to be placed: the card with its own files and
@@ -73,6 +73,38 @@ func (l *Library) ForkCard(ctx context.Context, dstID, srcID, cardID string) (Fo
 	card, strokes, files, dst, err := l.prepareFork(ctx, root, dstID, srcID, cardID)
 	if err != nil {
 		return out, err
+	}
+	g := l.Native.Snapshot()
+	from, to := g.Canvases[srcID], g.Canvases[dstID]
+	copied := map[string]string{}
+	for _, p := range []*string{&card.Path, &card.Source} {
+		if !strings.HasPrefix(*p, "materials/") {
+			continue
+		}
+		m, e := g.ResolveMaterial(from.ID, *p)
+		if e != nil {
+			return out, e
+		}
+		if from.SpaceID == to.SpaceID {
+			continue
+		}
+		if next, ok := copied[*p]; ok {
+			*p = next
+			continue
+		}
+		space := g.Spaces[to.SpaceID]
+		stage := space.Dir() + "/.incoming/" + studyID()
+		defer root.RemoveAll(stage)
+		if e = vault.Stage(ctx, root, g.Spaces[from.SpaceID].Dir()+"/"+m.Path, root, stage+"/source", isVideoFile(m.Path)); e != nil {
+			return out, e
+		}
+		next, e := l.Native.AdoptMaterial(ctx, root, to.SpaceID, stage+"/source", path.Base(m.Path), m.Hash)
+		if e != nil {
+			return out, e
+		}
+		copied[*p] = next.Path
+		*p = next.Path
+		card.DocumentID = next.ID
 	}
 	if len(files) > 0 {
 		if err = copyForkFiles(ctx, root, dst, files); err != nil {
@@ -130,11 +162,11 @@ func (l *Library) prepareFork(ctx context.Context, root *os.Root, dstID, srcID, 
 		card.Path, card.Generation = "", "lecture-reference"
 		flattenCard(&card)
 	case "conversation":
-		dir := src.dir + "/study-conversations"
-		if err := checkedStudyDir(root, dir, false); err != nil && !errors.Is(err, os.ErrNotExist) {
+		_, dir, err := l.Native.Snapshot().Conversation(src.id, card.ConversationID)
+		if err != nil {
 			return fail(err)
 		}
-		conv, err := readStudyConversation(root, dir+"/"+card.ConversationID+".json", card.ConversationID)
+		conv, err := readStudyConversation(root, dir+"/tree.json", card.ConversationID)
 		if err != nil {
 			return fail(err)
 		}
@@ -176,6 +208,9 @@ func (l *Library) prepareFork(ctx context.Context, root *os.Root, dstID, srcID, 
 		return to
 	}
 	own := func(rel string) string {
+		if strings.HasPrefix(rel, "materials/") && canvasfiles.PortablePath(rel) {
+			return rel
+		}
 		tail, ok := strings.CutPrefix(rel, src.dir+"/study-assets/")
 		if !ok || !canvasfiles.PortablePath(rel) {
 			return ""

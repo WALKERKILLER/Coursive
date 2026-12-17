@@ -50,7 +50,7 @@ func TestSnapshotMultipartAndCourseEvidenceHTTP(t *testing.T) {
 	_, _ = part.Write(pixels.Bytes())
 	_ = form.WriteField("selection", `{"bounds":[0,0,12,9],"sources":[]}`)
 	_ = form.Close()
-	base := "/api/lectures/one/study-canvas"
+	base := lectureBoardPath(t, lib, "one")
 	w := call("POST", base+"/attachments", form.FormDataContentType(), body.Bytes())
 	if w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
@@ -63,7 +63,7 @@ func TestSnapshotMultipartAndCourseEvidenceHTTP(t *testing.T) {
 	if w.Code != 200 || !bytes.Equal(w.Body.Bytes(), pixels.Bytes()) || w.Header().Get("Content-Type") != "image/png" {
 		t.Fatal("image bytes", w.Code)
 	}
-	if w = call("GET", "/api/lectures/two/study-canvas/attachments/"+a.ID+"/image", "", nil); w.Code == 200 {
+	if w = call("GET", lectureBoardPath(t, lib, "two")+"/attachments/"+a.ID+"/image", "", nil); w.Code == 200 {
 		t.Fatal("snapshot leaked to another lecture")
 	}
 	other, _ := st.Lecture(ctx, "two")

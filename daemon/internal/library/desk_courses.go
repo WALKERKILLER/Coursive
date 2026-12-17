@@ -41,22 +41,15 @@ func (l *Library) CreateDeskLecture(ctx context.Context, operation, course, titl
 	}
 	id := "local-" + materialHash([]byte(operation))[:24]
 	lec = store.Lecture{ID: id, CourseID: c.ID, Title: title, Date: date, Order: order, Lecturer: c.Teacher}
-	lec.Dir = c.Dir + "/" + Sanitize(title, "课时") + " (" + id + ")"
-	if e = root.Mkdir(lec.Dir, 0755); errors.Is(e, os.ErrExist) {
-		var old lectureManifest
-		if _, e = readLibraryManifest(ctx, root, lec.Dir+"/lecture.json", &old); e != nil || old.ID != id || old.CourseID != c.ID {
-			return lec, ErrStudyConflict
-		}
-	} else if e != nil {
-		return lec, e
-	} else {
-		m := newLectureManifest(c, lec, nil)
-		m.Source = "local"
-		if e = writeJSON(l.Abs(lec.Dir+"/lecture.json"), m); e != nil {
-			root.Remove(lec.Dir)
-			return lec, e
-		}
+	space, ok := l.Native.Snapshot().Course(c.ID)
+	if !ok {
+		return lec, ErrStudyInvalid
 	}
+	canvas, e := l.sourceCanvas(ctx, space, c, lec)
+	if e != nil {
+		return lec, e
+	}
+	lec.Dir = canvas.SourceDir(space)
 	if e = l.Store.AdoptLecture(ctx, lec); e != nil {
 		return lec, e
 	}
@@ -73,7 +66,8 @@ type LectureAttachment struct {
 func (l *Library) BindDeskLectureMaterials(ctx context.Context, r DeskFolderReceipt, kinds []string) ([]LectureAttachment, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	id, ok := strings.CutPrefix(r.Canvas, "lec:")
+	kind, id, err := l.ResolveCanvas(r.Canvas)
+	ok := err == nil && kind == "lecture"
 	if _, e := deskReceiptName(r.ID); !ok || e != nil {
 		return nil, ErrStudyInvalid
 	}
@@ -175,7 +169,11 @@ func (l *Library) undoLectureLinks(ctx context.Context, r DeskFolderReceipt) err
 	if len(r.LectureLinks) == 0 {
 		return nil
 	}
-	lec, e := l.Store.Lecture(ctx, strings.TrimPrefix(r.Canvas, "lec:"))
+	_, raw, e := l.ResolveCanvas(r.Canvas)
+	if e != nil {
+		return e
+	}
+	lec, e := l.Store.Lecture(ctx, raw)
 	if e != nil {
 		return e
 	}

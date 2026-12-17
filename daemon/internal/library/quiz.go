@@ -17,7 +17,18 @@ import (
 
 const quizDir = "quizzes"
 
-func quizFile(id string) string { return quizDir + "/" + id + ".json" }
+func (l *Library) quizFile(q store.Quiz) string {
+	g := l.Native.Snapshot()
+	s, ok := g.Course(q.CourseID)
+	if !ok {
+		if b, bound := g.Canvases[q.CanvasID]; bound {
+			s = g.Spaces[b.SpaceID]
+		} else {
+			s = g.Personal()
+		}
+	}
+	return s.Dir() + "/" + quizDir + "/" + q.ID + ".json"
+}
 
 // SaveQuiz validates and stores a new set; the course comes from the lecture.
 func (l *Library) SaveQuiz(ctx context.Context, q store.Quiz) (store.Quiz, error) {
@@ -91,8 +102,12 @@ func (l *Library) DeleteQuiz(ctx context.Context, id string) error {
 	if err := l.recoverMirrors(ctx); err != nil {
 		return err
 	}
+	q, err := l.Store.Quiz(ctx, id)
+	if err != nil {
+		return err
+	}
 	m := l.beginMirror()
-	err := l.Store.DeleteQuizMirrored(ctx, m.token(), id, func() error { return m.publishJSON(quizFile(id), nil) })
+	err = l.Store.DeleteQuizMirrored(ctx, m.token(), id, func() error { return m.publishJSON(l.quizFile(q), nil) })
 	m.finish(ctx, err)
 	return err
 }
@@ -101,7 +116,7 @@ func (l *Library) DeleteQuiz(ctx context.Context, id string) error {
 // of m.
 func (l *Library) quizMirror(m *mirrorTx) store.QuizMirror {
 	return func(q store.Quiz, attempts []store.QuizAttempt) error {
-		return m.publishJSON(quizFile(q.ID), quizSnapshot(q, attempts))
+		return m.publishJSON(l.quizFile(q), quizSnapshot(q, attempts))
 	}
 }
 
@@ -117,10 +132,17 @@ func (l *Library) reindexQuizzes(ctx context.Context) int {
 		return 0
 	}
 	defer root.Close()
-	if err := checkedLibraryDir(root, quizDir, false); err != nil {
+	count := 0
+	for _, s := range l.Native.Snapshot().Spaces {
+		count += l.reindexQuizDir(ctx, root, s.Dir()+"/"+quizDir)
+	}
+	return count
+}
+func (l *Library) reindexQuizDir(ctx context.Context, root *os.Root, dir string) int {
+	if err := checkedLibraryDir(root, dir, false); err != nil {
 		return 0
 	}
-	files, err := fs.ReadDir(root.FS(), quizDir)
+	files, err := fs.ReadDir(root.FS(), dir)
 	if err != nil {
 		return 0
 	}
@@ -137,7 +159,7 @@ func (l *Library) reindexQuizzes(ctx context.Context) int {
 			Quiz     store.Quiz          `json:"quiz"`
 			Attempts []store.QuizAttempt `json:"attempts"`
 		}
-		if _, err := readLibraryManifest(ctx, root, quizFile(id), &f); err != nil || f.Quiz.ID != id || store.ValidateQuiz(&f.Quiz) != nil {
+		if _, err := readLibraryManifest(ctx, root, dir+"/"+entry.Name(), &f); err != nil || f.Quiz.ID != id || store.ValidateQuiz(&f.Quiz) != nil {
 			continue
 		}
 		// Only attempts that belong to this set and grade to their stored

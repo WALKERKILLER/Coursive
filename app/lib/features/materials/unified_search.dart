@@ -7,7 +7,7 @@ import '../../widgets/states.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../library/markdown_material.dart';
-import '../library/notebooks.dart';
+import '../library/canvas_navigation.dart';
 import '../player/player_page.dart';
 
 /// Canvas card, transcript, note and courseware matches from /api/unified-search. With a
@@ -86,27 +86,12 @@ class _UnifiedResultsState extends State<UnifiedResults> {
     super.dispose();
   }
 
-  void open(Map h) {
+  void open(Map h) async {
     switch (h['kind']) {
       case 'card':
         final canvas = h['canvas_id'] as String;
-        if (canvas.startsWith('lec:')) {
-          Navigator.of(context, rootNavigator: true).push(
-            MaterialPageRoute(
-              builder: (_) => PlayerPage(
-                lectureId: canvas.substring(4),
-                canvasCardId: h['card_id'],
-              ),
-            ),
-          );
-        } else {
-          openNotebook(
-            context,
-            canvas,
-            h['canvas_title'] as String? ?? '',
-            initialCardId: h['card_id'],
-          );
-        }
+        final summary = await widget.api.canvasSummary(canvas);
+        if (mounted) await openCanvasSummary(context, summary, initialCardId:h['card_id'] as String?);
       case 'note':
         Navigator.push(
           context,

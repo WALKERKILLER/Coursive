@@ -14,7 +14,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path"
 	"path/filepath"
 	"reflect"
 	"sort"
@@ -22,7 +21,6 @@ import (
 	"time"
 
 	dp "github.com/walkerkiller/coursive/daemon/internal/displayprofile"
-	"github.com/walkerkiller/coursive/daemon/internal/library"
 )
 
 const folderFormat = "coursive-folder"
@@ -199,11 +197,12 @@ func joinClock(a, b map[string]uint64) map[string]uint64 {
 
 // Only files actually installed or removed can invalidate a local reader.
 func (scope *RefreshScope) recordFile(p string) {
-	lectureMeta, _ := path.Match("library/courses/*/*/"+library.LectureCanvasMetaFile, p)
+	parts := strings.Split(p, "/")
+	isCanvas := len(parts) >= 6 && parts[0] == "library" && parts[1] == "spaces" && parts[3] == "canvases"
 	switch {
 	case strings.HasPrefix(p, "data/"):
 		scope.Assistant = true
-	case strings.HasPrefix(p, "library/notebooks/"), lectureMeta:
+	case isCanvas:
 		scope.Canvases = true
 	default:
 		scope.Library = true

@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -86,7 +87,7 @@ func (l *Library) CourseCatalog(ctx context.Context, courseID string) ([]Catalog
 		if c.Dir == "" || (courseID != "" && c.ID != courseID) {
 			continue
 		}
-		if path.Clean(c.Dir) != c.Dir || !strings.HasPrefix(c.Dir, "courses/") {
+		if path.Clean(c.Dir) != c.Dir || !strings.HasPrefix(c.Dir, "spaces/") {
 			return nil, fmt.Errorf("invalid indexed course directory")
 		}
 		info, e := root.Lstat(c.Dir)
@@ -103,7 +104,10 @@ func (l *Library) CourseCatalog(ctx context.Context, courseID string) ([]Catalog
 		if e != nil {
 			return nil, e
 		}
-		err = fs.WalkDir(root.FS(), c.Dir, func(rel string, d fs.DirEntry, walkErr error) error {
+		if _, err := root.Stat(c.Dir + "/materials"); errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		err = fs.WalkDir(root.FS(), c.Dir+"/materials", func(rel string, d fs.DirEntry, walkErr error) error {
 			if e := ctx.Err(); e != nil {
 				return e
 			}
@@ -162,7 +166,7 @@ func (l *Library) CourseCatalog(ctx context.Context, courseID string) ([]Catalog
 	// Global Markdown notes live outside indexed course directories.
 	if courseID == "" {
 		for _, n := range notes {
-			if n.CourseID == "" && n.LectureID == "" && strings.HasPrefix(n.Path, "notes/") {
+			if n.CourseID == "" && n.LectureID == "" && isNotePath(n.Path) {
 				out = append(out, CatalogItem{NoteID: n.ID, Category: "notes", FileType: "md", Name: n.Title, Path: n.Path, Pinned: n.Pinned})
 			}
 		}
@@ -175,8 +179,10 @@ func (l *Library) CourseCatalog(ctx context.Context, courseID string) ([]Catalog
 	for _, c := range courses {
 		titles[c.ID] = c.Title
 	}
+	g := l.Native.Snapshot()
 	for _, n := range notebooks {
-		out = append(out, CatalogItem{CanvasID: n.ID, CourseID: n.CourseID, Course: titles[n.CourseID], Name: n.Title, Category: "notes", FileType: "canvas", Path: "notebooks/" + n.ID + "/study-parts"})
+		b := g.Canvases[n.ID]
+		out = append(out, CatalogItem{CanvasID: n.ID, CourseID: n.CourseID, Course: titles[n.CourseID], Name: n.Title, Category: "notes", FileType: "canvas", Path: b.Dir(g.Spaces[b.SpaceID]) + "/study-parts"})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		a, b := out[i], out[j]

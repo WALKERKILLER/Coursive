@@ -261,9 +261,11 @@ class Api {
       _send('PATCH', path, body: body);
   Future<dynamic> delete(String path) => _send('DELETE', path);
 
-  // Canvases use canonical ids: nb:<notebook> or lec:<lecture>.
-  String lectureCanvasPath(String id) => canvasPath('lec:$id');
-  String notebookCanvasPath(String id) => canvasPath('nb:$id');
+  Future<Map> resolveLibraryLink(Uri uri) async =>
+    await get('/api/links/resolve', {'uri':uri.toString()}) as Map;
+  String materialUrl(String id)=>uri('/api/materials/${Uri.encodeComponent(id)}/file', {'token':token}).toString();
+  Future<Map> canvasSummary(String id) async => await get(canvasPath(id)) as Map;
+  Future<dynamic> canvasDrafts(String id) => get('${canvasPath(id)}/drafts');
   String canvasPath(String id) => '/api/canvases/${Uri.encodeComponent(id)}';
   Future<Map> listCanvasFolder(
     String id, [
@@ -438,7 +440,7 @@ class Api {
     Map selection,
   ) async {
     final request =
-        http.MultipartRequest('POST', uri('${_boardApi(lecture)}/attachments'))
+        http.MultipartRequest('POST', uri('${canvasPath(lecture)}/attachments'))
           ..headers['Authorization'] = 'Bearer $token'
           ..fields['selection'] = jsonEncode(selection)
           ..files.add(
@@ -459,33 +461,28 @@ class Api {
   }
 
   String studyAttachmentUrl(String lecture, String id) => uri(
-    '${_boardApi(lecture)}/attachments/${Uri.encodeComponent(id)}/image',
+    '${canvasPath(lecture)}/attachments/${Uri.encodeComponent(id)}/image',
     {'token': token},
   ).toString();
   Future<dynamic> searchStudySources(String lecture, String query) =>
-      post('${lectureCanvasPath(lecture)}/sources/search', {'query': query});
+      post('${canvasPath(lecture)}/sources/search', {'query': query});
   Future<dynamic> readStudySource(
     String lecture,
     Map source, {
     int offset = 0,
     int limit = 12000,
-  }) => post('${lectureCanvasPath(lecture)}/sources/read', {
+  }) => post('${canvasPath(lecture)}/sources/read', {
     'source': source,
     'offset': offset,
     'limit': limit,
   });
   Future<dynamic> resolveStudySource(String lecture, Map source) =>
-      post('${lectureCanvasPath(lecture)}/sources/resolve', {'source': source});
-  // Only the app's notebook route constructs this typed namespace.
-  String _boardApi(String key) => key.startsWith('notebook:')
-      ? notebookCanvasPath(key.substring(9))
-      : lectureCanvasPath(key);
+      post('${canvasPath(lecture)}/sources/resolve', {'source': source});
   // A rapid close and reopen can overlap a PUT and GET for the same source.
-  // Other documents and ordinary canvas saves have independent queues.
   final _readingWrites = <String, Future<void>>{};
 
   Future<Map?> studyReadingPosition(String board, String material) async {
-    final path = '${_boardApi(board)}/reading/$material';
+    final path = '${canvasPath(board)}/reading/$material';
     await _readingWrites[path];
     final response = await get(path);
     return response is Map ? response['bookmark'] as Map? : null;
@@ -496,7 +493,7 @@ class Api {
     String material,
     Map mark,
   ) async {
-    final path = '${_boardApi(board)}/reading/$material';
+    final path = '${canvasPath(board)}/reading/$material';
     final pending = _readingWrites[path] ?? Future<void>.value();
     final write = pending.then<void>((_) async {
       await put(path, mark);
@@ -511,31 +508,31 @@ class Api {
   }
 
   Future<dynamic> studyConversation(String lecture, String id) =>
-      get('${_boardApi(lecture)}/conversations/${Uri.encodeComponent(id)}');
+      get('${canvasPath(lecture)}/conversations/${Uri.encodeComponent(id)}');
   Future<dynamic> saveStudyConversation(String lecture, String id, Map data) =>
       put(
-        '${_boardApi(lecture)}/conversations/${Uri.encodeComponent(id)}',
+        '${canvasPath(lecture)}/conversations/${Uri.encodeComponent(id)}',
         data,
       );
   Future<dynamic> importStudyMaterial(String lecture, String path) =>
-      post('${lectureCanvasPath(lecture)}/material', {'path': path});
+      post('${canvasPath(lecture)}/material', {'path': path});
   String studyMediaUrl(String id, String object) => uri(
-    '${_boardApi(id)}/media-file/${Uri.encodeComponent(object)}',
+    '${canvasPath(id)}/media-file/${Uri.encodeComponent(object)}',
     {'token': token},
   ).toString();
   Future<dynamic> prepareStudyMedia(String id, Map query) =>
-      post('${_boardApi(id)}/media', query);
+      post('${canvasPath(id)}/media', query);
   Future<dynamic> studyMediaTask(String id, String task) =>
-      get('${_boardApi(id)}/media/${Uri.encodeComponent(task)}');
+      get('${canvasPath(id)}/media/${Uri.encodeComponent(task)}');
   Future<dynamic> cancelStudyMedia(String id, String task) =>
-      delete('${_boardApi(id)}/media/${Uri.encodeComponent(task)}');
+      delete('${canvasPath(id)}/media/${Uri.encodeComponent(task)}');
   Future<dynamic> studyPDFPage(String id, String source, int page) => get(
-    '${lectureCanvasPath(id)}/pdf-page?source=${Uri.encodeComponent(source)}&page=$page',
+    '${canvasPath(id)}/pdf-page?source=${Uri.encodeComponent(source)}&page=$page',
   );
   Future<dynamic> studyCanvas(String id) =>
-      get('${lectureCanvasPath(id)}/document');
+      get('${canvasPath(id)}/document');
   Future<dynamic> studyContext(String id, Map<String, dynamic> selection) =>
-      post('${_boardApi(id)}/context', selection);
+      post('${canvasPath(id)}/context', selection);
   Future<dynamic> startCanvasRun(Map<String, dynamic> request) =>
       post('/agent/canvas/runs', request);
   Future<dynamic> canvasRun(String id) =>
@@ -545,15 +542,15 @@ class Api {
 
   /// Whole-document saves retain version-4 image quarter_turns, sources and page-bound ink.
   Future<dynamic> saveStudyCanvas(String id, Map<String, dynamic> document) =>
-      put('${lectureCanvasPath(id)}/document', document);
+      put('${canvasPath(id)}/document', document);
   Future<dynamic> importStudyAsset(
     String id,
     String name,
     Stream<List<int>> data,
     int length,
-  ) => upload('${lectureCanvasPath(id)}/assets', {'name': name}, data, length);
+  ) => upload('${canvasPath(id)}/assets', {'name': name}, data, length);
   Future<dynamic> importStudyCourseware(String id, String path) =>
-      post('${lectureCanvasPath(id)}/assets?path=${Uri.encodeComponent(path)}');
+      post('${canvasPath(id)}/assets?path=${Uri.encodeComponent(path)}');
 
   Future<dynamic> transcriptReview(String id) =>
       get('/agent/transcript-review/${Uri.encodeComponent(id)}');

@@ -38,7 +38,7 @@ class ShellFixtureApi extends FixtureApi {
     await for (final chunk in data) {
       bundles.addAll(chunk);
     }
-    return {'id': 'nb:$fixtureNotebook', 'kind': 'notebook', 'title': 'Pack'};
+    return {'id': fixtureNotebook, 'kind': 'notebook', 'title': 'Pack'};
   }
 
   @override
@@ -51,17 +51,23 @@ class ShellFixtureApi extends FixtureApi {
 
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
-    if (path == '/api/canvases/nb%3A$fixtureNotebook/document')
+    if(path==canvasPath(fixtureNotebook))return {'id':fixtureNotebook,'kind':'notebook','title':'Exam map'};
+    if (path == '/api/canvases/$fixtureNotebook/document')
       return studyCanvas(fixtureNotebook);
     return super.get(path, query);
   }
 
   int reindexes = 0;
+  @override
+  Future<dynamic> saveStudyCanvas(String id, Map<String,dynamic> document) async {
+    if(failSaves)throw StateError('offline');
+    return super.saveStudyCanvas(id, document);
+  }
   bool failSaves = false;
   bool rejectBranch = false;
   @override
   Future<dynamic> put(String path, Object body) async {
-    if (path == '/api/canvases/nb%3A$fixtureNotebook/document') {
+    if (path == '/api/canvases/$fixtureNotebook/document') {
       if (failSaves) throw StateError('offline');
       return saveStudyCanvas(fixtureNotebook, body as Map<String, dynamic>);
     }
@@ -119,7 +125,7 @@ class ShellFixtureApi extends FixtureApi {
   @override
   Future<dynamic> createCanvas({String? title, List<String>? packIds}) async {
     created.add(title);
-    return {'id': 'nb:$fixtureNotebook', 'title': title ?? l10n.canvasUntitled};
+    return {'id': fixtureNotebook, 'title': title ?? l10n.canvasUntitled};
   }
 
   @override
@@ -169,7 +175,7 @@ Future<(ShellFixtureApi, AssistantController)> pump(
         ..searchHits = searchHits;
   final app = _FixtureApp(api);
   app.courses = [
-    Course({'id': 'new', 'title': 'Current Pack', 'term': '2026'}),
+    Course({'id': 'new','spaceId':'course:new', 'title': 'Current Pack', 'term': '2026'}),
     Course({'id': 'old', 'title': 'History Pack', 'term': '2025'}),
   ];
   final agent = _Agent(app);

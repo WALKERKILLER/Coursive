@@ -234,23 +234,19 @@ class StudyCanvas extends StatefulWidget {
   final String? notebookId, title;
   bool get standalone => notebookId != null;
   String get workspaceId => notebookId ?? ctl.lectureId;
-  String get apiWorkspace =>
-      standalone ? 'notebook:$notebookId' : ctl.lectureId;
-  Map<String, String> get agentWorkspace =>
-      standalone ? {'notebook_id': notebookId!} : {'lecture_id': ctl.lectureId};
+  String get canvasId => notebookId ?? ctl.canvasId;
+  String get apiWorkspace => canvasId;
+  Map<String, String> get agentWorkspace => {
+    'canvas_id': canvasId,
+    if (standalone) 'notebook_id': canvasId else 'lecture_id': ctl.lectureId,
+  };
   int get playheadMs => _player?.position.value.inMilliseconds ?? 0;
   String get draftKey => standalone
       ? 'notebook-draft-$notebookId'
       : 'study-draft-${ctl.lectureId}';
-  String get canvasPath => standalone
-      ? api.notebookCanvasPath(notebookId!)
-      : api.lectureCanvasPath(ctl.lectureId);
-  Future<dynamic> load() => standalone
-      ? api.get('$canvasPath/document')
-      : api.studyCanvas(ctl.lectureId);
-  Future<dynamic> save(Map<String, dynamic> document) => standalone
-      ? api.put('$canvasPath/document', document)
-      : api.saveStudyCanvas(ctl.lectureId, document);
+  String get canvasPath => api.canvasPath(canvasId);
+  Future<dynamic> load() => api.studyCanvas(canvasId);
+  Future<dynamic> save(Map<String,dynamic> document) => api.saveStudyCanvas(canvasId,document);
   final Api api;
   final LecturePlayer? _player;
   LecturePlayer get ctl => _player!;
@@ -555,9 +551,7 @@ class StudyCanvasState extends State<StudyCanvas>
       final data = e['data'] as Map?;
       if (e['type'] == 'desk_folder_receipt' &&
           data?['canvas_id'] ==
-              (widget.standalone
-                  ? 'nb:${widget.workspaceId}'
-                  : 'lec:${widget.workspaceId}')) {
+              (widget.canvasId)) {
         _folderReceipt(data!);
       }
       if (data?['kind'] == _deskKind && data?['id'] == widget.workspaceId) {

@@ -14,14 +14,17 @@ import (
 // PDFOrigin describes a range on the original, independent of the editable
 // Markdown and its ordinary, individually navigable source anchors.
 type PDFOrigin struct {
-	ObjectID string `json:"object_id"`
-	Source   string `json:"source"`
-	First    int    `json:"first_page"`
-	Last     int    `json:"last_page"`
+	ObjectID   string `json:"objectId"`
+	Source     string `json:"source"`
+	First      int    `json:"first_page"`
+	Last       int    `json:"last_page"`
+	SpaceID    string `json:"spaceId,omitempty"`
+	MaterialID string `json:"materialId,omitempty"`
+	CanvasID   string `json:"canvasId,omitempty"`
 }
 
 func (a PDFOrigin) valid() bool {
-	return validStudyID(a.ObjectID) && len(a.Source) <= 1000 && path.Base(a.Source) == "source.pdf" &&
+	return validStudyID(a.ObjectID) && len(a.Source) <= 1000 && strings.EqualFold(path.Ext(a.Source), ".pdf") &&
 		path.Clean(a.Source) == a.Source && !strings.ContainsAny(a.Source, "\\:\x00") && !strings.HasPrefix(a.Source, "/") && !strings.HasPrefix(a.Source, "../") &&
 		a.First > 0 && a.Last >= a.First && a.Last <= 5000
 }

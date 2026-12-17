@@ -35,7 +35,8 @@ func TestWholeRecordingRetryKeepsOneOriginal(t *testing.T) {
 	if a.ID == b.ID || a.Source != b.Source || a.DocumentID != b.DocumentID || a.Type != "video" {
 		t.Fatal(a, b)
 	}
-	p := filepath.Join(l.Root, filepath.FromSlash(a.Source))
+	s, _ := l.Native.Snapshot().Course("os")
+	p := l.Abs(s.Dir() + "/" + a.Source)
 	whole, err := os.ReadFile(p)
 	if err != nil || !bytes.Equal(whole, body) {
 		t.Fatal("recording changed", err)
@@ -84,7 +85,7 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 		}
 		o := out.Objects[0]
 		if isOffice {
-			data, err := os.ReadFile(filepath.Join(l.Root, o.Source))
+			data, err := os.ReadFile(l.Abs(l.Native.Snapshot().Personal().Dir() + "/" + o.Source))
 			if err != nil || !bytes.Equal(data, input) || o.Generation != "office-original" {
 				t.Fatal(name, "original was not preserved", err)
 			}
@@ -106,7 +107,7 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := WithNotebook(t.Context(), n.ID)
+	ctx := StandaloneContext(t.Context(), n.ID)
 	view, err := l.StudyContext(ctx, n.ID, StudyContextRequest{Objects: ids, Revision: d.Revision})
 	if err != nil || len(view.Sources) != len(expected) {
 		t.Fatal(view, err)
@@ -127,7 +128,7 @@ func TestNotebookPassageConversationUsesOnlyThisBoard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := WithNotebook(t.Context(), n.ID)
+	ctx := StandaloneContext(t.Context(), n.ID)
 	d, err := l.StudyCanvas(ctx, n.ID)
 	if err != nil {
 		t.Fatal(err)

@@ -167,6 +167,8 @@ func (s *Server) Handler() http.Handler {
 	s.lmsRoutes(h)
 
 	h("GET /api/spaces", s.spaces)
+	h("GET /api/links/resolve", s.resolveLink)
+	mux.HandleFunc("GET /api/materials/{id}/file", s.materialFile)
 	h("POST /api/spaces/{id}", s.spaces)
 	h("GET /api/courses", s.courses)
 	h("POST /api/local-courses", s.createLocalCourse)
@@ -252,10 +254,11 @@ func (s *Server) Handler() http.Handler {
 		return s.St.Note(r.Context(), r.PathValue("id"))
 	})
 	h("PUT /api/notes", s.putNote)
-	h("GET /api/notebooks", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		return s.Lib.Notebooks(r.URL.Query().Get("course_id"))
+	h("GET /api/canvases/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		v, e := s.Lib.CanvasSummaryOf(r.Context(), r.PathValue("id"))
+		return v, studyError(e)
 	})
-	h("POST /api/notebooks", s.createNotebook)
+	h("GET /api/canvases/{id}/drafts", s.canvasRequest(false, s.deskDraftList))
 	h("GET /api/canvases/{id}/folder", s.canvasFolder)
 	h("POST /api/canvases/{id}/folder", s.canvasFolder)
 	h("PATCH /api/canvases/{id}/folder", s.canvasFolder)
@@ -619,6 +622,7 @@ func (s *Server) courses(_ http.ResponseWriter, r *http.Request) (any, error) {
 
 func (s *Server) markRefreshable(cs []store.Course) []store.Course {
 	for i := range cs {
+		cs[i].SpaceID = s.courseTarget(cs[i].ID)
 		cs[i].Refreshable = s.refreshable(cs[i])
 	}
 	return cs
@@ -655,6 +659,14 @@ func (s *Server) lectures(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	c.Refreshable = s.refreshable(c)
+	c.SpaceID = s.courseTarget(c.ID)
+	g := s.Lib.Native.Snapshot()
+	for i := range ls {
+		if b, ok := g.Lecture(ls[i].ID); ok {
+			ls[i].CanvasID = b.ID
+			ls[i].SpaceID = b.SpaceID
+		}
+	}
 	return map[string]any{"course": c, "lectures": ls}, nil
 }
 
@@ -664,7 +676,13 @@ func (s *Server) lecture(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	l.CanvasID, err = s.Lib.CanvasForLecture(ctx, l.ID)
+	if err != nil {
+		return nil, err
+	}
+	l.SpaceID = s.courseTarget(l.CourseID)
 	c, _ := s.St.Course(ctx, l.CourseID)
+	c.SpaceID = l.SpaceID
 	assets, _ := s.St.Assets(ctx, id)
 	pb, _ := s.St.Playback(ctx, id)
 	bms, _ := s.St.Bookmarks(ctx, id)
@@ -1273,8 +1291,11 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	for _, open := range []func(string) (*os.File, bool, error){s.Lib.OpenLegacyFolderMaterial, s.Lib.OpenDerivedMaterial} {
+	for _, open := range []func(string) (*os.File, bool, error){s.Lib.OpenSpaceFile, s.Lib.OpenDerivedMaterial} {
 		if file, handled, err := open(name); handled {
+			if errors.Is(err, os.ErrNotExist) {
+				file, err = s.Lib.OpenFormerCourseware(r.Context(), name)
+			}
 			if err != nil {
 				http.NotFound(w, r)
 				return

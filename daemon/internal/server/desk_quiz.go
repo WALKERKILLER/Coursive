@@ -147,7 +147,7 @@ func (s *Server) verifyQuizEvidence(ctx context.Context, p evidenceRead) error {
 	case "read_material_page", "read_transcript", "read_material_passage":
 		return nil
 	case "source_slice":
-		kind, id, e := library.SplitCanvasID(p.Canvas)
+		kind, id, e := s.Lib.ResolveCanvas(p.Canvas)
 		if e != nil {
 			return e
 		}
@@ -191,14 +191,11 @@ func quizEvidenceLink(p evidenceRead) string {
 		return fmt.Sprintf("coursive://lecture/%s?t=%d", url.PathEscape(p.Args.Lecture), p.Args.From/1000)
 	}
 	if p.Tool == "source_slice" {
-		if p.Anchor.ObjectID == "lecture" && p.Anchor.Kind == "video" {
-			return fmt.Sprintf("coursive://lecture/%s?t=%d", url.PathEscape(strings.TrimPrefix(p.Canvas, "lec:")), p.Anchor.TimeStartMs/1000)
+		link := "coursive://canvas/" + url.PathEscape(p.Canvas) + "/" + url.PathEscape(p.Anchor.ObjectID)
+		if p.Anchor.Kind == "video" {
+			link += fmt.Sprintf("?start_ms=%d&end_ms=%d", p.Anchor.TimeStartMs, p.Anchor.TimeEndMs)
 		}
-		host, id := "canvas", strings.TrimPrefix(p.Canvas, "lec:")
-		if strings.HasPrefix(p.Canvas, "nb:") {
-			host, id = "notebook", strings.TrimPrefix(p.Canvas, "nb:")
-		}
-		return "coursive://" + host + "/" + url.PathEscape(id) + "/" + url.PathEscape(p.Anchor.ObjectID)
+		return link
 	}
 	q := url.Values{"sha256": {p.Version}}
 	if p.Args.Lecture != "" {
@@ -272,7 +269,7 @@ func (s *Server) quizMaterialCitation(_ http.ResponseWriter, r *http.Request) (a
 	if len(want) != 64 || file == "" {
 		return nil, library.ErrStudyInvalid
 	}
-	if _, _, e := library.SplitCanvasID(canvas); e != nil {
+	if _, _, e := s.Lib.ResolveCanvas(canvas); e != nil {
 		return nil, e
 	}
 	if raw := q.Get("page"); raw != "" {

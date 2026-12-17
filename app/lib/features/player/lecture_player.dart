@@ -174,6 +174,11 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   String? error;
 
   Lecture? lecture;
+  String get canvasId {
+    final id=lecture?.canvasId;
+    if(id==null || id.isEmpty) throw StateError('课次没有关联画布');
+    return id;
+  }
   Course? course;
   LectureMedia? media;
   List<Source> sources = [];

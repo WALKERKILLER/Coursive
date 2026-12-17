@@ -48,7 +48,7 @@ func TestDeskAnnotationAnchorsDistinguishHiddenAndMissingCards(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			doc.Objects[1].Collapsed = tc.collapsed
 			doc.Strokes = []library.StudyStroke{{Layer: tc.layer, Anchor: "sheet", Page: tc.page, Points: points}}
-			m := deskCanvasMap(doc, deskGrant{}, 0, "")
+			m := (&Server{}).deskCanvasMap(doc, deskGrant{}, 0, "")
 			cards := m["cards"].([]map[string]any)
 			if cards[1]["anchored_ink"] != tc.want || (len(m["ink_bounds"].([]inkBox)) > 0) != tc.want {
 				t.Fatalf("inconsistent ink visibility: %v", m)

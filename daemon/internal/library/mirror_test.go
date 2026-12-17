@@ -369,7 +369,7 @@ func TestRootedRollbackKeepsAnIndependentEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	const rel = "courses/source.md"
+	const rel = "spaces/.source.md"
 	if err := root.WriteFile(rel, []byte("original"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -399,7 +399,7 @@ func TestRootedRecoveryReadsEarlierJournalAndDistinguishesEmptyFiles(t *testing.
 		t.Fatal(err)
 	}
 	defer root.Close()
-	const rel = "courses/empty.md"
+	const rel = "spaces/.empty.md"
 	if err := root.WriteFile(rel, nil, 0600); err != nil {
 		t.Fatal(err)
 	}

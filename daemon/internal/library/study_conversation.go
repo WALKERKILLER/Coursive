@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"net/url"
 	"os"
 	"path"
@@ -110,6 +111,7 @@ type StudySuggestion struct {
 // StudyTurnResult is the part of a turn result the daemon understands.
 // Older turns carry only sources and keep loading unchanged.
 type StudyTurnResult struct {
+	Archived        bool                  `json:"archived,omitempty"`
 	SchemaVersion   int                   `json:"schema_version,omitempty"`
 	Evidence        []StudyEvidence       `json:"evidence,omitempty"`
 	Suggestions     []StudySuggestion     `json:"suggestions,omitempty"`
@@ -166,12 +168,7 @@ func validStudyTurnResult(raw json.RawMessage) bool {
 	if json.Unmarshal(raw, &r) != nil || r.SchemaVersion < 0 || r.SchemaVersion > 2 || len(r.Suggestions) > 2 {
 		return false
 	}
-	// An outline cites more of the bound material than one answer does.
-	limit := 24
-	if r.OutlineProposal != nil {
-		limit = 120
-	}
-	if len(r.Evidence) > limit {
+	if len(r.Evidence) > 120 || len(r.Evidence) > 24 && r.OutlineProposal == nil && !r.Archived {
 		return false
 	}
 	issued := map[string]bool{}
@@ -365,10 +362,15 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 		return StudyConversation{}, e
 	}
 	defer root.Close()
-	if e = checkedStudyDir(root, dir+"/study-conversations", true); e != nil {
+	var board spaces.Canvas
+	if e = spaces.Read(root, dir+"/canvas.json", &board); e != nil {
 		return StudyConversation{}, e
 	}
-	name := dir + "/study-conversations/" + id + ".json"
+	conv, location, e := l.Native.Snapshot().Conversation(board.ID, id)
+	if e != nil {
+		return StudyConversation{}, e
+	}
+	name := location + "/tree.json"
 	old, e := readStudyConversation(root, name, id)
 	if e != nil || next == nil {
 		return old, e
@@ -382,7 +384,7 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 	if next.ContextScope == "" {
 		next.ContextScope = "selected"
 	}
-	if InNotebook(ctx, lecture) && next.ContextScope != "selected" {
+	if IsStandalone(ctx, lecture) && next.ContextScope != "selected" {
 		return old, ErrStudyInvalid
 	}
 	if next.ContextScope != "selected" && next.ContextScope != "course" {
@@ -412,10 +414,7 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 			return old, ErrStudyInvalid
 		}
 		for _, ref := range t.RefFiles {
-			canvas := "lec:" + lecture
-			if InNotebook(ctx, lecture) {
-				canvas = "nb:" + lecture
-			}
+			canvas := board.ID
 			if ref.Owner != canvas || ref.Source != "canvas" || ref.MaterialID != "" || !attachmentHash.MatchString(ref.Hash) || !validMaterialPath(ref.Name, false) || path.Base(ref.Name) != ref.Name || ref.Size < 1 || ref.Size > StudyAssetLimit {
 				return old, ErrStudyInvalid
 			}
@@ -451,7 +450,7 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 	}
 	if old.Version == 1 && next.Version == 2 {
 		if original, err := root.ReadFile(name); err == nil {
-			backup := dir + "/study-conversations/" + id + ".pre-v2.json"
+			backup := location + "/tree.pre-v2.json"
 			if _, err = root.Lstat(backup); os.IsNotExist(err) {
 				if e = filecommit.PrivateBytes(root, backup, original); e != nil {
 					return old, e
@@ -471,7 +470,7 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 	if len(b) > 4<<20 {
 		return old, ErrStudyLimit
 	}
-	if e = filecommit.PrivateBytes(root, name, b); e != nil {
+	if e = l.Native.WriteTree(root, conv, b); e != nil {
 		return old, e
 	}
 	return *next, nil
@@ -532,7 +531,7 @@ func (l *Library) ImportStudyMaterial(ctx context.Context, lecture, rel string) 
 
 // Material references stay confined to the indexed course and never relocate large recordings.
 func (l *Library) StudyCourseSource(ctx context.Context, lecture, rel string) (*os.File, error) {
-	if InNotebook(ctx, lecture) {
+	if IsStandalone(ctx, lecture) {
 		return nil, ErrStudyInvalid
 	}
 	lec, e := l.Store.Lecture(ctx, lecture)

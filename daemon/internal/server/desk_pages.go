@@ -57,7 +57,7 @@ func (s *Server) readDeskPageBytes(ctx context.Context, canvas, rel string, page
 	if err != nil {
 		return p, proof, err
 	}
-	_, raw, err := library.SplitCanvasID(canvas)
+	_, raw, err := s.Lib.ResolveCanvas(canvas)
 	if err != nil {
 		return p, proof, err
 	}

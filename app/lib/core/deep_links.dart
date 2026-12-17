@@ -51,10 +51,12 @@ class DeepLinks {
     final links = List.of(_pending);
     _pending.clear();
     for (final uri in links) {
-      if (!const {'canvas', 'notebook', 'note', 'lecture'}.contains(uri.host)) {
+      if (!const {'canvas', 'notebook', 'note', 'lecture','material','space','slide','courseware','file'}.contains(uri.host)) {
         continue;
       }
-      final ref = CoursiveRef.fromUri(uri);
+      final ref = const {'slide','courseware','file'}.contains(uri.host)
+          ? LibraryRef(uri)
+          : CoursiveRef.fromUri(uri);
       if (ref is TimeRef) {
         // A system lecture link seeks playback even if it carries an excerpt.
         openRef(context, TimeRef(ref.lectureId, ref.seconds));

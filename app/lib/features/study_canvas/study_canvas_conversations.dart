@@ -77,7 +77,7 @@ extension _CanvasConversations on StudyCanvasState {
                 'id': studyId(),
                 'kind': 'ink',
                 'region': bounds,
-                'object_id': '',
+                'objectId': '',
               },
         });
       }
@@ -133,7 +133,7 @@ extension _CanvasConversations on StudyCanvasState {
         }
         final selected = sources
             .whereType<Map>()
-            .where((a) => a['object_id'] == card.id)
+            .where((a) => a['objectId'] == card.id)
             .firstOrNull;
         final page = a?.page ?? (card.type == 'pdfdoc' ? card.page : 0);
         final label = _cardHeader(card);
@@ -233,7 +233,7 @@ extension _CanvasConversations on StudyCanvasState {
       }
       blocks = _handoutBlocks(cardText);
     }
-    final anchors = studyAnswerSources(turn, d.cards, widget.workspaceId);
+    final anchors = studyAnswerSources(turn, d.cards, widget.canvasId);
     final source = d.cards
         .where((c) => anchors.any((a) => a.objectId == c.id))
         .firstOrNull;

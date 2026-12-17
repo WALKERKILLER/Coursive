@@ -56,10 +56,10 @@ extension _CanvasEditing on StudyCanvasState {
 
   Future<dynamic> _loadPDFPage(StudyCard card, int page) => widget.standalone
       ? widget.api.get(
-          '${widget.api.notebookCanvasPath(widget.notebookId!)}/pdf-page',
+          '${widget.canvasPath}/pdf-page',
           {'source': card.source, 'page': '$page'},
         )
-      : widget.api.studyPDFPage(widget.ctl.lectureId, card.source, page);
+      : widget.api.studyPDFPage(widget.canvasId, card.source, page);
 
   Future<Map> _expandedPage(StudyCard root, int page) async {
     try {

@@ -181,9 +181,7 @@ extension _CanvasStorage on StudyCanvasState {
     try {
       final d = document;
       if (d == null) return;
-      final path = widget.standalone
-          ? '${widget.api.notebookCanvasPath(widget.notebookId!)}/document'
-          : '${widget.api.lectureCanvasPath(widget.workspaceId)}/document';
+      final path = '${widget.canvasPath}/document';
       final remote =
           (d.inkPointCount >= 50000 && d.baseHash.isNotEmpty
                   ? await widget.api.get(path, {'known': d.baseHash})

@@ -68,8 +68,8 @@ Map<String, dynamic> _legacyEvidence(Map c) {
     'label': label.substring(0, math.min(120, label.length)),
     'anchor': {
       'id': '${s['id']}',
-      'workspace_id': '',
-      'object_id': '',
+      'canvasId': '',
+      'objectId': '',
       'kind': to > from
           ? 'video'
           : page > 0
@@ -140,14 +140,14 @@ List<StudyAnchor> studyAnswerSources(
       in ((turn['result'] as Map?)?['sources'] as List? ?? [])
           .whereType<Map>()) {
     sources.add(
-      StudyAnchor.fromJson({'id': 'object-${raw['object_id']}', ...raw}),
+      StudyAnchor.fromJson({'id': 'object-${raw['objectId']}', ...raw}),
     );
   }
   final seen = <String>{};
   String location(StudyAnchor a) {
     final fields = a.json()
       ..remove('fingerprint')
-      ..remove('workspace_id');
+      ..remove('canvasId');
     // A legacy rendered-only locator distinguishes repeated quotations.
     if (a.end > a.start || markdownBlockIndex(a.id) == null) fields.remove('id');
     return jsonEncode(fields);
@@ -286,7 +286,7 @@ extension _StudyEvidence on StudyCanvasState {
     }
     // A course passage is checked against its file when it is followed.
     if (evidence['teaching_ref'] is String || evidence['course_source'] is Map) return const _EvidenceView(null, []);
-    if (a.workspaceId.isNotEmpty && a.workspaceId != widget.workspaceId) {
+    if (a.workspaceId.isNotEmpty && a.workspaceId != widget.canvasId) {
       return _EvidenceView.invalid(l10n.studyEvidenceOtherLecture);
     }
     if (a.kind == 'ink') {

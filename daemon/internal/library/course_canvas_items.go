@@ -100,7 +100,11 @@ func (l *Library) PlaceCourseItems(ctx context.Context, id string, items CourseC
 		}
 	}
 	if len(items.Files) > 0 {
-		source, _, e := l.openCanvasFolderRoot(ctx, "course:"+items.Course, false)
+		space, ok := l.Native.Snapshot().Course(items.Course)
+		if !ok {
+			return nil, ErrStudyInvalid
+		}
+		source, _, e := l.openCanvasFolderRoot(ctx, space.ID, false)
 		if e != nil {
 			return nil, e
 		}
@@ -122,7 +126,7 @@ func (l *Library) PlaceCourseItems(ctx context.Context, id string, items CourseC
 		}
 	}
 	var previous []byte
-	meta := ref.dir + "/notebook.json"
+	meta := ref.dir + "/canvas.json"
 	if !slices.Contains(ref.packs, items.Course) {
 		packs := append(slices.Clone(ref.packs), items.Course)
 		if len(packs) > 32 {
@@ -132,7 +136,7 @@ func (l *Library) PlaceCourseItems(ctx context.Context, id string, items CourseC
 		if err != nil {
 			return nil, err
 		}
-		if err = writeCanvasMeta(root, ref, CanvasPatch{PackIDs: &packs}, "", ref.course); err != nil {
+		if err = l.writeCanvasMeta(ctx, root, ref, CanvasPatch{PackIDs: &packs}, "", ref.course); err != nil {
 			return nil, err
 		}
 	}
@@ -143,7 +147,7 @@ func (l *Library) PlaceCourseItems(ctx context.Context, id string, items CourseC
 		}
 		if _, err = l.saveStudy(ctx, root, ref.dir, lecture, doc); err != nil {
 			if previous != nil {
-				err = errors.Join(err, filecommit.PrivateBytes(root, meta, previous))
+				err = errors.Join(err, filecommit.PrivateBytes(root, meta, previous), l.Native.Refresh(root))
 			}
 			return nil, err
 		}

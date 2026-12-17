@@ -368,7 +368,7 @@ func (l *Library) StageDeskDraft(ctx context.Context, id, task string, proposal 
 			proposal.OriginalRecords[op.ID] = refs
 		}
 	}
-	if e = validateStudy(d, r, dir, InNotebook(ctx, id)); e != nil {
+	if e = validateStudy(d, r, dir, IsStandalone(ctx, id)); e != nil {
 		return DeskDraft{}, e
 	}
 	if e = checkedStudyDir(r, dir+"/study-drafts", true); e != nil {
@@ -609,7 +609,7 @@ func (l *Library) DecideVerifiedDeskDraft(ctx context.Context, id, task, action 
 	}
 	state.State, state.At = action, time.Now().Unix()
 	lecture := id
-	if InNotebook(ctx, id) {
+	if IsStandalone(ctx, id) {
 		lecture = ""
 	}
 	patch := canvasfiles.DeskPatch{Fields: map[string][]string{}, Restore: map[string]string{}}

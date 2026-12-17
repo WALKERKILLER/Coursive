@@ -96,8 +96,15 @@ func (l *Library) SaveStudyAttachment(ctx context.Context, lecture string, r io.
 			return a, ErrStudyInvalid
 		}
 	}
+	canvas := lecture
+	if !IsStandalone(ctx, lecture) {
+		canvas, e = l.CanvasForLecture(ctx, lecture)
+		if e != nil {
+			return a, e
+		}
+	}
 	for _, s := range selection.Sources {
-		if s.WorkspaceID != "" && s.WorkspaceID != lecture {
+		if s.WorkspaceID != "" && s.WorkspaceID != canvas {
 			return a, ErrStudyInvalid
 		}
 	}

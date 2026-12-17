@@ -2,12 +2,10 @@ package library
 
 import (
 	"context"
-	"os"
+	"encoding/json"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
-
-const scheduleSnapshot = "schedule.json"
 
 type scheduleFile struct {
 	Schema string               `json:"schema"`
@@ -86,18 +84,33 @@ func (l *Library) changeSchedule(ctx context.Context, change func(string, func([
 }
 
 func (m *mirrorTx) publishSchedule(items []store.ScheduleItem) error {
-	return m.publishJSON(scheduleSnapshot, scheduleFile{Schema: "coursive/schedule@1", Items: items})
+	g := m.l.Native.Snapshot()
+	bySpace := map[string][]json.RawMessage{}
+	for _, item := range items {
+		s, ok := g.Course(item.CourseID)
+		if !ok {
+			s = g.Personal()
+		}
+		raw, err := json.Marshal(item)
+		if err != nil {
+			return err
+		}
+		bySpace[s.ID] = append(bySpace[s.ID], raw)
+	}
+	var err error
+	m.catalogCommit, err = m.l.Native.PrepareSchedules(bySpace, m.publishJSON)
+	return err
 }
 
 func (l *Library) reindexSchedule(ctx context.Context) int {
-	root, err := os.OpenRoot(l.Root)
-	if err != nil {
-		return 0
-	}
-	defer root.Close()
 	var f scheduleFile
-	if _, err := readLibraryJSON(ctx, root, scheduleSnapshot, 0, &f); err != nil {
-		return 0
+	for _, s := range l.Native.Snapshot().Spaces {
+		for _, raw := range s.Schedule {
+			var item store.ScheduleItem
+			if json.Unmarshal(raw, &item) == nil {
+				f.Items = append(f.Items, item)
+			}
+		}
 	}
 	n := 0
 	for _, it := range f.Items {

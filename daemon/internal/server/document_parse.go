@@ -89,7 +89,7 @@ func (s *Server) approveDocumentParse(w http.ResponseWriter, r *http.Request) (a
 	studyMediaTasks.Lock()
 	defer studyMediaTasks.Unlock()
 	j := studyMediaTasks.jobs[r.PathValue("media")]
-	if j == nil || j.owner != s || j.lecture != r.PathValue("id") || j.notebook != library.InNotebook(r.Context(), j.lecture) || j.state != "running" || j.review == nil || j.review.Challenge != q.Challenge {
+	if j == nil || j.owner != s || j.lecture != r.PathValue("id") || j.notebook != library.IsStandalone(r.Context(), j.lecture) || j.state != "running" || j.review == nil || j.review.Challenge != q.Challenge {
 		return nil, apiError{409, "此授权已过期"}
 	}
 	close(j.permit)

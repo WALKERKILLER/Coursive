@@ -168,7 +168,7 @@ func validDeskRect(rect []float64) bool {
 }
 
 func (s *Server) clippedDeskRegion(ctx context.Context, g deskGrant, camera library.StudyCamera, rect []float64) ([]float64, error) {
-	view, ok, err := s.St.DeskViewport(ctx, canvasForDesk(g.Kind, g.ID))
+	view, ok, err := s.St.DeskViewport(ctx, s.canvasForDesk(g.Kind, g.ID))
 	if err != nil {
 		return nil, err
 	}

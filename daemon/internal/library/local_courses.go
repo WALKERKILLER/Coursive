@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"io"
 	"math"
 	"os"
@@ -58,25 +59,14 @@ func (l *Library) createLocalCourse(ctx context.Context, id, title, teacher, ter
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
 	c := store.Course{ID: id, Title: title, Teacher: teacher, Term: term, Description: description, Teachers: json.RawMessage("[]")}
-	c.Dir = "courses/" + Sanitize(title, "本地课程") + " (" + id + ")"
-	root, err := os.OpenRoot(l.Root)
+	space, err := l.courseSpace(ctx, c)
 	if err != nil {
 		return c, err
 	}
-	defer root.Close()
-	if err = checkedLibraryDir(root, "courses", true); err != nil {
-		return c, err
-	}
-	if err := root.Mkdir(c.Dir, 0755); errors.Is(err, os.ErrExist) {
-		var saved courseMeta
-		if _, e := readLibraryManifest(ctx, root, c.Dir+"/course.json", &saved); e != nil || saved.ID != id || saved.Description != description || saved.Title != title || saved.Term != term {
-			return c, ErrStudyConflict
-		}
-	} else if err != nil {
-		return c, err
-	} else if err := l.writeCourseJSON(c); err != nil {
-		root.Remove(c.Dir)
-		return c, err
+	c.Dir = space.Dir()
+	var saved courseMeta
+	if json.Unmarshal(space.Course, &saved) != nil || saved.ID != id || saved.Description != description || saved.Title != title || saved.Term != term {
+		return c, ErrStudyConflict
 	}
 	if err := l.Store.AdoptCourse(ctx, c); err != nil {
 		return c, err
@@ -111,7 +101,7 @@ func (l *Library) ImportLocalVideo(ctx context.Context, courseID, name string, i
 	defer root.Close()
 	// Refuse redirected course directories, including symlinked ancestors.
 	parts := strings.Split(filepath.ToSlash(c.Dir), "/")
-	if len(parts) != 2 || parts[0] != "courses" || parts[1] == "" || parts[1] == ".." {
+	if len(parts) != 2 || parts[0] != "spaces" || parts[1] == "" || parts[1] == ".." {
 		return store.Lecture{}, fmt.Errorf("%w：课程目录无效", ErrLocalInvalid)
 	}
 	for i := range parts {
@@ -165,7 +155,15 @@ func (l *Library) ImportLocalVideo(ctx context.Context, courseID, name string, i
 		title = "视频"
 	}
 	lec := store.Lecture{ID: id, CourseID: c.ID, Title: title, Lecturer: c.Teacher, HasPlayback: true, DurationS: duration}
-	lec.Dir = c.Dir + "/" + Sanitize(title, "视频") + " (" + id + ")"
+	g := l.Native.Snapshot()
+	owner, ok := g.Course(c.ID)
+	if !ok {
+		return store.Lecture{}, ErrStudyInvalid
+	}
+	board := g.Format.NewCanvas(owner, spaces.Key(g.Format.LibraryID, "lecture-canvas", id), lec.Title)
+	board.Created = time.Now().Unix()
+	board.Updated = board.Created
+	lec.Dir = board.SourceDir(owner)
 	checksum := hex.EncodeToString(digest.Sum(nil))
 	meta, _ := json.Marshal(map[string]any{"name": name, "uploaded": true, "sha256": checksum})
 	a := store.Asset{LectureID: id, Kind: "video", Path: lec.Dir + "/video" + ext, Bytes: n, Meta: meta}
@@ -203,6 +201,22 @@ func (l *Library) ImportLocalVideo(ctx context.Context, courseID, name string, i
 	}
 	if err := root.Rename(tmp, lec.Dir); err != nil {
 		return store.Lecture{}, err
+	}
+	if err := l.Native.PublishCanvas(root, board, ""); err != nil {
+		return lec, errors.Join(err, root.Rename(lec.Dir, tmp))
+	}
+	raw, err := json.Marshal(manifest)
+	if err != nil {
+		return lec, err
+	}
+	err = l.Native.UpdateSpace(root, owner.ID, func(s *spaces.Space) error {
+		s.Sources = append(s.Sources, spaces.Source{CourseID: c.ID, LectureID: id, CanvasID: board.ID, Metadata: raw})
+		rel := strings.TrimPrefix(a.Path, s.Dir()+"/")
+		s.Materials = append(s.Materials, spaces.Material{ID: spaces.Key(g.Format.LibraryID, "material", s.ID+"/"+rel), SpaceID: s.ID, Path: rel, Size: n, Hash: checksum})
+		return nil
+	})
+	if err != nil {
+		return lec, err
 	}
 	if err := l.Store.AdoptLecture(ctx, lec); err != nil {
 		return lec, err

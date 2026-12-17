@@ -6,7 +6,7 @@ class StudyAnchor {
     required this.id,
     required this.objectId,
     required this.kind,
-    this.workspaceId = '',
+    this.workspaceId = '', this.spaceId='', this.materialId='',
     this.documentId = '',
     this.sourceLectureId = '',
     this.originalPath = '',
@@ -27,7 +27,7 @@ class StudyAnchor {
       documentId,
       fingerprint,
       quote,
-      workspaceId,
+      workspaceId,spaceId,materialId,
       sourceLectureId,
       originalPath;
   final int page, start, end, timeStartMs, timeEndMs;
@@ -37,9 +37,9 @@ class StudyAnchor {
   final List<String> strokeIds;
   Map<String, dynamic> json() => {
     'id': id,
-    'object_id': objectId,
+    'objectId': objectId,
     'kind': kind,
-    'workspace_id': workspaceId,
+    'canvasId': workspaceId, if(spaceId.isNotEmpty)'spaceId':spaceId, if(materialId.isNotEmpty)'materialId':materialId,
     'document_id': documentId,
     'source_lecture_id': sourceLectureId,
     'original_path': originalPath,
@@ -63,9 +63,9 @@ class StudyAnchor {
     };
     return StudyAnchor(
       id: '${m['id']}',
-      objectId: '${m['object_id']}',
+      objectId: '${m['objectId']}',
       kind: m['kind'] == 'pdfdoc' ? 'pdf' : '${m['kind']}',
-      workspaceId: '${m['workspace_id'] ?? ''}',
+      workspaceId: '${m['canvasId'] ?? ''}', spaceId: m['spaceId'] ?? '',materialId:m['materialId']??'',
       documentId: '${m['document_id'] ?? ''}',
       sourceLectureId: '${m['source_lecture_id'] ?? ''}',
       originalPath: '${m['original_path'] ?? ''}',

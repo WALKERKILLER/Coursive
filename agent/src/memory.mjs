@@ -34,7 +34,7 @@ export function courseMemoryPath(courseId) {
 }
 
 export function canvasMemoryPath(id) {
- if(typeof id!=="string" || !/^(?:lec|nb):.+$/u.test(id) || Buffer.byteLength(id)>516) return null;
+ if(typeof id!=="string" || !id || /[\x00-\x1f]/u.test(id) || Buffer.byteLength(id)>1024) return null;
  return "canvases/"+createHash("sha256").update(id).digest("hex")+".md";
 }
 

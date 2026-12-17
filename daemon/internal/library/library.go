@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"io/fs"
 	"log"
 	"os"
@@ -37,6 +38,7 @@ type Templates struct {
 var DefaultTemplates = Templates{Course: "{title}", Lecture: "{date} {title}"}
 
 type Library struct {
+	Native          *spaces.Catalog
 	attachmentPaths sync.Map // (canvas, digest) -> last verified relative material path
 	PublishInk      func(string, []pluginfabric.InkSummary)
 	Media           media.MediaProvider
@@ -54,24 +56,32 @@ type Library struct {
 	// exportMu keeps publication and ownership checks in local exports ordered.
 	exportMu sync.Mutex
 
-	reviewMu        sync.Mutex
-	studyMu         sync.Mutex
-	spaceMu         sync.Mutex
-	materialMu      sync.Mutex
-	enrolledCourses map[string]bool
-	materialParses  sync.Map
-	materialKeysMu  sync.Mutex
-	materialKeys    map[string]materialKeyEntry
+	reviewMu       sync.Mutex
+	studyMu        sync.Mutex
+	spaceMu        sync.Mutex
+	materialMu     sync.Mutex
+	materialParses sync.Map
+	materialKeysMu sync.Mutex
+	materialKeys   map[string]materialKeyEntry
 
 	// cardCache holds card text for search, by canvas id. Guarded by studyMu.
 	cardCache map[string]canvasCards
 }
 
 func Open(root string, st *store.Store) (*Library, error) {
-	if err := os.MkdirAll(filepath.Join(root, "courses"), 0o755); err != nil {
+	if err := os.MkdirAll(root, 0700); err != nil {
 		return nil, err
 	}
-	l := &Library{Root: root, Store: st, tpl: DefaultTemplates}
+	dir, err := os.OpenRoot(root)
+	if err != nil {
+		return nil, err
+	}
+	catalog, err := spaces.Initialize(dir)
+	dir.Close()
+	if err != nil {
+		return nil, err
+	}
+	l := &Library{Root: root, Store: st, tpl: DefaultTemplates, Native: catalog}
 	l.writeReadme()
 	l.mirrorMu.Lock()
 	if err := l.recoverMirrors(context.Background()); err != nil {
@@ -88,11 +98,6 @@ func Open(root string, st *store.Store) (*Library, error) {
 		}
 	}
 	l.mirrorMu.Unlock()
-	if n, err := l.RepairTranscripts(context.Background()); err != nil {
-		log.Printf("library: repair transcripts: %v", err)
-	} else if n > 0 {
-		log.Printf("library: re-read %d transcripts with misplaced cue times", n)
-	}
 	return l, nil
 }
 
@@ -259,12 +264,12 @@ func readLibraryJSON(ctx context.Context, root *os.Root, rel string, maxBytes in
 }
 
 var badChars = regexp.MustCompile(`[\\/:*?"<>|\x00-\x1f]`)
-var spaces = regexp.MustCompile(`\s+`)
+var whitespace = regexp.MustCompile(`\s+`)
 
 // Sanitize keeps CJK text readable while making it a safe path component.
 func Sanitize(s, fallback string) string {
 	s = badChars.ReplaceAllString(strings.TrimSpace(s), "_")
-	s = strings.Trim(spaces.ReplaceAllString(s, " "), " ._")
+	s = strings.Trim(whitespace.ReplaceAllString(s, " "), " ._")
 	for utf8.RuneCountInString(s) > 80 {
 		r := []rune(s)
 		s = strings.TrimRight(string(r[:80]), " ._")
@@ -322,22 +327,16 @@ func (l *Library) ensureLectureLocked(ctx context.Context, lectureID string) (st
 	if err != nil {
 		return store.Course{}, store.Lecture{}, "", err
 	}
-	if c.Dir == "" {
-		c.Dir = l.unique("courses/"+l.courseDirName(c), c.ID, "course.json")
-		if err := l.Store.SetCourseDir(ctx, c.ID, c.Dir); err != nil {
-			return c, lec, "", err
-		}
+	s, e := l.courseSpace(ctx, c)
+	if e != nil {
+		return c, lec, "", e
 	}
-	if lec.Dir == "" {
-		lec.Dir = l.unique(c.Dir+"/"+l.lectureDirName(lec), lec.ID, "lecture.json")
-		if err := l.Store.SetLectureDir(ctx, lec.ID, lec.Dir); err != nil {
-			return c, lec, "", err
-		}
+	c.Dir = s.Dir()
+	b, e := l.sourceCanvas(ctx, s, c, lec)
+	if e != nil {
+		return c, lec, "", e
 	}
-	if err := os.MkdirAll(l.Abs(lec.Dir), 0o755); err != nil {
-		return c, lec, "", err
-	}
-	l.writeCourseJSON(c)
+	lec.Dir = b.SourceDir(s)
 	return c, lec, lec.Dir, nil
 }
 
@@ -353,17 +352,11 @@ func (l *Library) ensureCourseLocked(ctx context.Context, courseID string) (stri
 	if err != nil {
 		return "", err
 	}
-	if c.Dir == "" {
-		c.Dir = l.unique("courses/"+l.courseDirName(c), c.ID, "course.json")
-		if err := l.Store.SetCourseDir(ctx, c.ID, c.Dir); err != nil {
-			return "", err
-		}
-	}
-	if err := os.MkdirAll(l.Abs(c.Dir), 0o755); err != nil {
+	space, err := l.courseSpace(ctx, c)
+	if err != nil {
 		return "", err
 	}
-	l.writeCourseJSON(c)
-	return c.Dir, nil
+	return space.Dir(), nil
 }
 
 // unique returns rel, or rel + " (id)" when another entity already owns it.

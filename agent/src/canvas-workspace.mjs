@@ -213,7 +213,7 @@ export class CanvasWorkspace {
   remember(s) {
     const c = {
       label: s.label,
-      card_id: s.anchor.object_id,
+      card_id: s.anchor.objectId,
       path: s.anchor.original_path,
       lecture_id: s.anchor.source_lecture_id,
       page: s.anchor.page,

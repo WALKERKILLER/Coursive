@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/library"
@@ -157,11 +156,11 @@ func (s *Server) lmsDownload(_ http.ResponseWriter, r *http.Request) (any, error
 	if name == "" {
 		return nil, lmsErr(lms.ErrNotFound)
 	}
-	rel := "学习平台/" + library.Sanitize(name, "课程-"+in.Course)
+	rel := s.Lib.Native.Snapshot().Personal().Dir() + "/materials/学习平台/" + library.Sanitize(name, "课程-"+in.Course)
 	linked := s.LMS.LinkedCourse(in.Source, in.Course)
 	if c := linked; c != "" {
 		if dir, err := s.Lib.EnsureCourse(ctx, c); err == nil {
-			rel = dir + "/学习平台"
+			rel = dir + "/materials/学习平台"
 		}
 	}
 	// Finish the file even if the app stops waiting.
@@ -172,7 +171,7 @@ func (s *Server) lmsDownload(_ http.ResponseWriter, r *http.Request) (any, error
 		return nil, lmsErr(err)
 	}
 	source := rel + "/" + filepath.Base(p)
-	if linked != "" && strings.HasPrefix(rel, "courses/") {
+	if linked != "" {
 		if err := s.Lib.PublishPlatformMaterial(dctx, linked, source); err != nil {
 			return nil, materialError(err)
 		}

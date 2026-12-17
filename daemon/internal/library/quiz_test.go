@@ -55,7 +55,7 @@ func TestQuizMirrorSurvivesReindex(t *testing.T) {
 	if err := l.DeleteQuiz(ctx, q.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(l.Abs(quizFile(q.ID))); !os.IsNotExist(err) {
+	if _, err := os.Stat(l.Abs(l.quizFile(q))); !os.IsNotExist(err) {
 		t.Fatal("mirror kept after delete")
 	}
 }
@@ -79,7 +79,7 @@ func TestQuizReindexIgnoresSymlinkOutsideLibrary(t *testing.T) {
 	if err := os.WriteFile(outside, document, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(outside, l.Abs(quizFile(foreign.ID))); err != nil {
+	if err := os.Symlink(outside, l.Abs(l.quizFile(foreign))); err != nil {
 		t.Skipf("cannot create symlink for fixture: %v", err)
 	}
 	if _, err := st.DB.Exec(`DELETE FROM quizzes`); err != nil {
@@ -106,7 +106,7 @@ func TestQuizDeleteKeepsSetWhenMirrorStays(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A non-empty directory in place of the mirror cannot be removed.
-	p := l.Abs(quizFile(q.ID))
+	p := l.Abs(l.quizFile(q))
 	os.Remove(p)
 	os.MkdirAll(filepath.Join(p, "x"), 0o755)
 	if err := l.DeleteQuiz(ctx, q.ID); err == nil {
@@ -136,7 +136,7 @@ func TestQuizReindexSkipsBadAttempts(t *testing.T) {
 	}
 	stored, _ := l.Store.Quiz(ctx, q.ID)
 	stored.Best, stored.Last, stored.LectureTitle = nil, nil, ""
-	writeJSON(l.Abs(quizFile(q.ID)), map[string]any{"schema": "coursive/quiz@1", "quiz": stored, "attempts": append([]store.QuizAttempt{good}, bad...)})
+	writeJSON(l.Abs(l.quizFile(q)), map[string]any{"schema": "coursive/quiz@1", "quiz": stored, "attempts": append([]store.QuizAttempt{good}, bad...)})
 	l.Store.DB.Exec(`DELETE FROM quizzes`)
 	l.Store.DB.Exec(`DELETE FROM quiz_attempts`)
 	if _, err := l.Reindex(ctx); err != nil {
@@ -153,21 +153,21 @@ func TestQuizNotKeptWhenMirrorFails(t *testing.T) {
 	l, st := openLib(t)
 	qs := []store.QuizQuestion{{Stem: "1+1=?", Options: []store.QuizOption{{Text: "2"}, {Text: "3"}}, Answer: 0}}
 	// A file where the quizzes folder goes makes the mirror fail.
-	os.WriteFile(filepath.Join(l.Root, "quizzes"), []byte("x"), 0o644)
+	os.WriteFile(l.Abs(l.Native.Snapshot().Personal().Dir()+"/quizzes"), []byte("x"), 0o644)
 	if _, err := l.SaveQuiz(ctx, store.Quiz{Title: "自测", Questions: qs}); err == nil {
 		t.Fatal("save reported success without its file")
 	}
 	if list, _ := st.Quizzes(ctx, "", ""); len(list) != 0 {
 		t.Fatalf("set kept without its file: %+v", list)
 	}
-	os.Remove(filepath.Join(l.Root, "quizzes"))
+	os.Remove(l.Abs(l.Native.Snapshot().Personal().Dir() + "/quizzes"))
 
 	q, err := l.SaveQuiz(ctx, store.Quiz{Title: "自测", Questions: qs})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// An unreadable mirror (a directory) makes the attempt's rewrite fail.
-	p := l.Abs(quizFile(q.ID))
+	p := l.Abs(l.quizFile(q))
 	os.Remove(p)
 	os.MkdirAll(filepath.Join(p, "x"), 0o755)
 	if _, err := l.AddQuizAttempt(ctx, q.ID, 0, []int{0}); err == nil {
@@ -198,7 +198,7 @@ func TestQuizAttemptAfterDeleteKeepsItDeleted(t *testing.T) {
 	if !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("attempt on a deleted set: %v", err)
 	}
-	if _, err := os.Stat(l.Abs(quizFile(q.ID))); !os.IsNotExist(err) {
+	if _, err := os.Stat(l.Abs(l.quizFile(q))); !os.IsNotExist(err) {
 		t.Fatal("deleted set's file written back")
 	}
 	var n int
@@ -224,7 +224,7 @@ func TestQuizReindexReplacesAttempts(t *testing.T) {
 	// The file is edited to hold only the first attempt.
 	full, _ := st.Quiz(ctx, q.ID)
 	full.Best, full.Last, full.LectureTitle = nil, nil, ""
-	writeJSON(l.Abs(quizFile(q.ID)), map[string]any{"quiz": full, "attempts": []store.QuizAttempt{keep}})
+	writeJSON(l.Abs(l.quizFile(q)), map[string]any{"quiz": full, "attempts": []store.QuizAttempt{keep}})
 	if _, err := l.Reindex(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -243,15 +243,15 @@ func TestQuizDeleteInterruptedIsRestored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, _ := os.ReadFile(l.Abs(quizFile(q.ID)))
+	before, _ := os.ReadFile(l.Abs(l.quizFile(q)))
 	m := l.beginMirror()
-	if err := m.publishJSON(quizFile(q.ID), nil); err != nil { // crash before the delete commits
+	if err := m.publishJSON(l.quizFile(q), nil); err != nil { // crash before the delete commits
 		t.Fatal(err)
 	}
 	if _, err := Open(l.Root, st); err != nil {
 		t.Fatal(err)
 	}
-	if after, _ := os.ReadFile(l.Abs(quizFile(q.ID))); string(after) != string(before) {
+	if after, _ := os.ReadFile(l.Abs(l.quizFile(q))); string(after) != string(before) {
 		t.Fatal("file of a set still in the index not restored")
 	}
 }
@@ -277,7 +277,7 @@ func TestQuizAttemptsAreCapped(t *testing.T) {
 	if err != nil || got.Attempts != store.MaxAttempts || got.Best.Correct != 1 {
 		t.Fatalf("after %d attempts: %d kept, best %+v, %v", store.MaxAttempts+11, got.Attempts, got.Best, err)
 	}
-	b, _ := os.ReadFile(l.Abs(quizFile(q.ID)))
+	b, _ := os.ReadFile(l.Abs(l.quizFile(q)))
 	var f struct{ Attempts []store.QuizAttempt }
 	if json.Unmarshal(b, &f) != nil || len(f.Attempts) != store.MaxAttempts {
 		t.Fatalf("mirror holds %d attempts", len(f.Attempts))
@@ -296,7 +296,7 @@ func TestQuizDeleteCommitFailureKeepsAttemptsAndOriginalFile(t *testing.T) {
 	if _, err := l.AddQuizAttempt(ctx, q.ID, 0, []int{0}); err != nil {
 		t.Fatal(err)
 	}
-	path := l.Abs(quizFile(q.ID))
+	path := l.Abs(l.quizFile(q))
 	before, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -332,10 +332,10 @@ func TestQuizDeleteWithMissingFileClearsIndexAndMarker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(l.Abs(quizFile(q.ID))); err != nil {
+	if err := os.Remove(l.Abs(l.quizFile(q))); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(l.Abs("quizzes")); err != nil {
+	if err := os.Remove(l.Abs(l.Native.Snapshot().Personal().Dir() + "/quizzes")); err != nil {
 		t.Fatal(err)
 	}
 	if err := l.DeleteQuiz(ctx, q.ID); err != nil {
@@ -353,7 +353,7 @@ func TestQuizDeleteWithMissingFileClearsIndexAndMarker(t *testing.T) {
 func TestQuizPublicationRefusesLinkedFolder(t *testing.T) {
 	l, st := openLib(t)
 	external := t.TempDir()
-	if err := os.Symlink(external, l.Abs("quizzes")); err != nil {
+	if err := os.Symlink(external, l.Abs(l.Native.Snapshot().Personal().Dir()+"/quizzes")); err != nil {
 		t.Skipf("filesystem cannot create a directory link: %v", err)
 	}
 	ctx := context.Background()
@@ -385,7 +385,7 @@ func TestQuizOperationReceiptRollsBackAndSurvivesDeletion(t *testing.T) {
 	allowCommit := rejectMirrorCommit(t, st.DB, "INSERT ON quizzes")
 	_, _, err = l.SaveQuizOperation(ctx, operation, in)
 	requireMirrorCommitFailure(t, err)
-	for _, rel := range []string{quizFile(id), op.path()} {
+	for _, rel := range []string{l.quizFile(store.Quiz{ID: id}), op.path()} {
 		if _, err := os.Stat(l.Abs(rel)); !os.IsNotExist(err) {
 			t.Fatalf("rejected commit left %s: %v", rel, err)
 		}

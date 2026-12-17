@@ -56,7 +56,7 @@ func (l *Library) reserveVideoDownload(ctx context.Context, id string) (string, 
 	if err != nil {
 		return "", err
 	}
-	if !hasCleanCoursePath(course, lec.Dir) || path.Dir(lec.Dir) != course.Dir {
+	if !hasCleanCoursePath(course, lec.Dir) || path.Dir(lec.Dir) != course.Dir+"/materials" {
 		return "", ErrStudyInvalid
 	}
 	root, err := os.OpenRoot(l.Root)
@@ -94,7 +94,7 @@ func (l *Library) publishVideoDownload(ctx context.Context, id, rel, ready strin
 	if err != nil {
 		return err
 	}
-	if rel != lec.Dir+"/"+DownloadedVideoFilename || !hasCleanCoursePath(course, rel) || path.Dir(lec.Dir) != course.Dir {
+	if rel != lec.Dir+"/"+DownloadedVideoFilename || !hasCleanCoursePath(course, rel) || path.Dir(lec.Dir) != course.Dir+"/materials" {
 		return fileChanged(rel)
 	}
 	root, err := os.OpenRoot(l.Root)
