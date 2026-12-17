@@ -150,6 +150,8 @@ func TestReindexFromEmptyDB(t *testing.T) {
 	}
 	must(st.UpsertCourse(ctx, store.Course{ID: "remote", Source: "fixture", Title: "No downloads"}))
 	must(st.UpsertLectures(ctx, []store.Lecture{{ID: "remote-item", CourseID: "remote", Title: "Later"}}))
+	must(st.SetLectureMedia(ctx, "remote-item", 42, "fixture-thumb"))
+	must(st.SeedRemoteSlides(ctx, "remote-item", []store.Slide{{Idx: 1, TSec: 3, RemoteURL: "https://slides.invalid/1"}}))
 	must(st.PutSettings(ctx, map[string]json.RawMessage{"theme": json.RawMessage(`"dark"`)}))
 	must(st.SaveDeskViewport(ctx, "opaque:key", store.DeskViewport{1, 2, 3, 4}))
 	must(st.PutJob(ctx, store.Job{ID: "queue", State: "queued", Kind: "video", CourseID: "C", LectureID: "L"}))

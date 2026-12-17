@@ -115,6 +115,9 @@ func (s *Store) splitDatabases() error {
 			return err
 		}
 	}
+	if err := s.captureProviderDetails(); err != nil {
+		return err
+	}
 	_, err := s.DB.Exec(`INSERT INTO learning.course_preferences
  SELECT id,pinned,hidden,alias,color,MAX(prefs_updated_at,1) FROM courses
  WHERE prefs_updated_at>0 OR pinned OR hidden OR alias<>'' OR color<>''

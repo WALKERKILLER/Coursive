@@ -70,3 +70,16 @@ CREATE TABLE IF NOT EXISTS learning.course_preferences (
   color TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );
+
+-- Provider-only fields are absent from a portable file inventory. Keep
+-- remote URLs on this device and never treat them as installed media.
+CREATE TABLE IF NOT EXISTS device.provider_media (
+  id TEXT PRIMARY KEY, duration_s INTEGER NOT NULL, thumb TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS device.provider_slides (
+  lecture_id TEXT NOT NULL, idx INTEGER NOT NULL, t_sec INTEGER NOT NULL,
+  is_key INTEGER NOT NULL, remote_url TEXT NOT NULL, PRIMARY KEY(lecture_id,idx)
+);
+CREATE TABLE IF NOT EXISTS learning.note_origin (
+  id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, pinned INTEGER NOT NULL
+);

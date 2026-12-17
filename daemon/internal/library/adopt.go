@@ -135,6 +135,22 @@ func (l *Library) reindexLectures(ctx context.Context) (int, error) {
 				return count, e
 			}
 			count += n
+			// Unedited imported lectures store their timeline directly in the
+			// Space inventory. A later local manifest supersedes that binding.
+			if lm.Timeline != nil && strings.HasPrefix(*lm.Timeline, "materials/") {
+				if !canvasfiles.PortablePath(*lm.Timeline) {
+					return count, spaces.ErrGraph
+				}
+				raw, err := mirrorFileBytes(root, sourceAssetPath(dir, *lm.Timeline))
+				if err != nil {
+					return count, err
+				}
+				if chapters := ParseTimeline(string(raw)); len(chapters) > 0 {
+					if err = l.Store.ReplaceTimeline(ctx, lec.ID, chapters); err != nil {
+						return count, err
+					}
+				}
+			}
 		}
 	}
 	return count, nil
@@ -324,9 +340,9 @@ func (l *Library) pruneMissingLectureAssets(ctx context.Context, root *os.Root, 
 	}
 	hasTranscript := lecture.Segments > 0
 	for _, a := range assets {
-		// A restored index can predate the current layout. Once an explicit
-		// native inventory is available, only Space paths can refer to bytes.
-		if declared != nil && strings.HasPrefix(dir, "spaces/") && !strings.HasPrefix(a.Path, "spaces/") {
+		// A restored index can predate the current layout. Once bound to a
+		// native lecture, only Space paths can refer to bytes.
+		if strings.HasPrefix(dir, "spaces/") && !strings.HasPrefix(a.Path, "spaces/") {
 			if err := l.Store.DeleteAsset(ctx, lecture.ID, a.Kind, a.Path); err != nil {
 				return err
 			}

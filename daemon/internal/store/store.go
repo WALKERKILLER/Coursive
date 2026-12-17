@@ -240,12 +240,16 @@ func (s *Store) UpsertLectures(ctx context.Context, ls []Lecture) error {
 }
 
 func (s *Store) SetLectureMedia(ctx context.Context, id string, durationS int64, thumb string) error {
-	return setLectureMedia(ctx, s.DB, id, durationS, thumb)
+	return s.updateDetails(ctx, func(tx *sql.Tx) error { return setLectureMedia(ctx, tx, id, durationS, thumb) })
 }
 
 func setLectureMedia(ctx context.Context, q querier, id string, durationS int64, thumb string) error {
 	_, err := q.ExecContext(ctx, `UPDATE lectures SET duration_s=CASE WHEN ?>0 THEN ? ELSE duration_s END,
  thumb=CASE WHEN ?<>'' THEN ? ELSE thumb END WHERE id=?`, durationS, durationS, thumb, thumb, id)
+	if err != nil {
+		return err
+	}
+	_, err = q.ExecContext(ctx, `INSERT OR REPLACE INTO device.provider_media SELECT id,duration_s,thumb FROM lectures WHERE id=?`, id)
 	return err
 }
 
@@ -425,10 +429,15 @@ func (s *Store) SeedRemoteSlides(ctx context.Context, lectureID string, slides [
 	if err != nil {
 		return err
 	}
-	_, err = s.DB.ExecContext(ctx, `INSERT INTO slides(lecture_id,idx,t_sec,is_key,remote_url,path)
+	return s.updateDetails(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO slides(lecture_id,idx,t_sec,is_key,remote_url,path)
 SELECT ?, json_extract(value,'$.idx'), json_extract(value,'$.t_sec'), json_extract(value,'$.is_key'), json_extract(value,'$.remote_url'), ''
 FROM json_each(?) WHERE NOT EXISTS (SELECT 1 FROM slides WHERE lecture_id=?)`, lectureID, string(data), lectureID)
-	return err
+		if err != nil {
+			return err
+		}
+		return rememberRemoteSlides(ctx, tx, lectureID)
+	})
 }
 
 func replaceSlides(ctx context.Context, q querier, lectureID string, slides []Slide) error {
@@ -441,7 +450,7 @@ func replaceSlides(ctx context.Context, q querier, lectureID string, slides []Sl
 			return err
 		}
 	}
-	return nil
+	return rememberRemoteSlides(ctx, q, lectureID)
 }
 
 func (s *Store) Slides(ctx context.Context, lectureID string) ([]Slide, error) {
@@ -649,7 +658,7 @@ type Note struct {
 }
 
 func (s *Store) PutNote(ctx context.Context, n Note) error {
-	return putNote(ctx, s.DB, n)
+	return s.updateDetails(ctx, func(tx *sql.Tx) error { return putNote(ctx, tx, n) })
 }
 
 func (s *Store) PutNoteMirrored(ctx context.Context, token string, n Note, write func() error) error {
@@ -664,7 +673,13 @@ func putNote(ctx context.Context, q querier, n Note) error {
 		n.UpdatedAt = now()
 	}
 	if n.CreatedAt == 0 {
-		n.CreatedAt = n.UpdatedAt
+		// Older portable notes can have just an update timestamp.
+		err := q.QueryRowContext(ctx, "SELECT created_at,pinned FROM learning.note_origin WHERE id=?", n.ID).Scan(&n.CreatedAt, &n.Pinned)
+		if err == sql.ErrNoRows {
+			n.CreatedAt = n.UpdatedAt
+		} else if err != nil {
+			return err
+		}
 	}
 	_, err := q.ExecContext(ctx, `INSERT INTO notes(id,course_id,lecture_id,title,body,source,pinned,path,created_at,updated_at)
  VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET course_id=excluded.course_id,lecture_id=excluded.lecture_id,title=excluded.title,
@@ -672,6 +687,11 @@ func putNote(ctx context.Context, q querier, n Note) error {
  WHERE (notes.course_id,notes.lecture_id,notes.title,notes.body,notes.pinned,notes.path)
     IS NOT (excluded.course_id,excluded.lecture_id,excluded.title,excluded.body,excluded.pinned,excluded.path)`,
 		n.ID, n.CourseID, n.LectureID, n.Title, n.Body, n.Source, n.Pinned, n.Path, n.CreatedAt, n.UpdatedAt)
+	if err != nil {
+		return err
+	}
+	_, err = q.ExecContext(ctx, `INSERT INTO learning.note_origin SELECT id,created_at,pinned FROM notes WHERE id=?
+ ON CONFLICT(id) DO UPDATE SET pinned=excluded.pinned WHERE pinned<>excluded.pinned`, n.ID)
 	return err
 }
 
@@ -701,7 +721,7 @@ func (s *Store) Note(ctx context.Context, id string) (Note, error) {
 }
 
 func (s *Store) DeleteNote(ctx context.Context, id string) error {
-	return deleteNote(ctx, s.DB, id)
+	return s.updateDetails(ctx, func(tx *sql.Tx) error { return deleteNote(ctx, tx, id) })
 }
 
 func (s *Store) DeleteNoteMirrored(ctx context.Context, token, id string, remove func() error) error {
@@ -710,6 +730,10 @@ func (s *Store) DeleteNoteMirrored(ctx context.Context, token, id string, remove
 
 func deleteNote(ctx context.Context, q querier, id string) error {
 	_, err := q.ExecContext(ctx, `DELETE FROM notes WHERE id=?`, id)
+	if err != nil {
+		return err
+	}
+	_, err = q.ExecContext(ctx, "DELETE FROM learning.note_origin WHERE id=?", id)
 	return err
 }
 
