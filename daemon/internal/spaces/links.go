@@ -78,23 +78,43 @@ func (c LinkCodec) Resolve(raw string) (string, error) {
 
 var links = regexp.MustCompile("coursive://[^\\s<>\\[\\]()\"'`，。；！？]+")
 
-func (c LinkCodec) Rewrite(text string) (string, error) {
-	var failure error
-	result := links.ReplaceAllStringFunc(text, func(raw string) string {
-		trimmed := strings.TrimRight(raw, ",.;!")
-		link, err := c.Resolve(trimmed)
-		if err != nil {
-			failure = err
-			return raw
+// Literal URI templates in the generated library guide have no identity.
+// Only skip an explicit placeholder. A truncated or unknown real link fails.
+var guideTemplate = regexp.MustCompile(`^coursive://(lecture|courseware|slide|file|notebook)/<[^<>\r\n]+>`)
+
+func linkSpans(text string) [][2]int {
+	var spans [][2]int
+	for _, match := range links.FindAllStringIndex(text, -1) {
+		if !guideTemplate.MatchString(text[match[0]:]) {
+			spans = append(spans, [2]int{match[0], match[1]})
 		}
-		return link + strings.TrimPrefix(raw, trimmed)
-	})
-	return result, failure
+	}
+	return spans
+}
+
+func (c LinkCodec) Rewrite(text string) (string, error) {
+	var result strings.Builder
+	last := 0
+	for _, span := range linkSpans(text) {
+		raw := strings.TrimRight(text[span[0]:span[1]], ",.;!")
+		link, err := c.Resolve(raw)
+		if err != nil {
+			return "", err
+		}
+		result.WriteString(text[last:span[0]])
+		result.WriteString(link)
+		last = span[0] + len(raw)
+	}
+	if last == 0 {
+		return text, nil
+	}
+	result.WriteString(text[last:])
+	return result.String(), nil
 }
 
 func (c LinkCodec) Check(text string, resolve func(host, id, object string) bool) error {
-	for _, raw := range links.FindAllString(text, -1) {
-		raw = strings.TrimRight(raw, ",.;!")
+	for _, span := range linkSpans(text) {
+		raw := strings.TrimRight(text[span[0]:span[1]], ",.;!")
 		u, err := url.Parse(raw)
 		if err != nil {
 			return err

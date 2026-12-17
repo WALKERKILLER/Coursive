@@ -3,7 +3,9 @@ package upgrade
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -243,5 +245,113 @@ func TestArchivedProposalBecomesReadableTurn(t *testing.T) {
 	}
 	if bytes.Contains(out, []byte("outline_proposal")) || bytes.Contains(out, []byte("propose_outline")) {
 		t.Fatal("legacy state retained")
+	}
+}
+
+func TestRecoveryIsNotLiveAndDeskRecordsRemainAddressable(t *testing.T) {
+	source := v4.Build(t)
+	const obsolete = `{"object_id":"removed","kind":"text","quote":"unchanged"}`
+	desk := "study-drafts/" + strings.Repeat("a", 32) + ".json"
+	reading := "study-reading/" + strings.Repeat("b", 64) + "/000000000000.json"
+	for name, value := range map[string]string{
+		".sync-trash/folder/library/courses/c/l/previous.json": obsolete,
+		".sync-conflicts/previous.json":                        obsolete,
+		v4.Lecture + "/study-canvas.pre-v7.json":               obsolete,
+		v4.Lecture + "/" + desk:                                "{}",
+		v4.Lecture + "/" + reading:                             "{}",
+		v4.Lecture + "/study-memory.json":                      "{}",
+	} {
+		file := filepath.Join(source, name)
+		if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(value), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dst := filepath.Join(t.TempDir(), "current")
+	if _, err := Stage(t.Context(), source, dst, "library", nil); err != nil {
+		t.Fatal(err)
+	}
+	dst += ".migrating"
+	l, err := Verify(t.Context(), source, dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recovery, records := 0, 0
+	for _, file := range l.Inputs {
+		if file.Role == "recovery" {
+			data, err := os.ReadFile(filepath.Join(dst, file.To))
+			if err != nil || string(data) != obsolete || !strings.HasPrefix(file.To, "migration/recovery/") {
+				t.Fatal("missing recovery", err)
+			}
+			recovery++
+		}
+		for _, suffix := range []string{desk, reading, "study-memory.json"} {
+			if strings.HasSuffix(file.To, "/"+suffix) && strings.Contains(file.To, "/canvases/") {
+				records++
+			}
+		}
+	}
+	if recovery != 3 || records != 3 {
+		t.Fatal(recovery, records)
+	}
+}
+
+func TestMissingCitationRequiresMatchingCaptureOrPage(t *testing.T) {
+	for _, mode := range []string{"capture", "page", "wrong-digest", "different-region", "absent-page"} {
+		t.Run(mode, func(t *testing.T) {
+			src := v4.Build(t)
+			read := func(name string) []byte {
+				d, e := os.ReadFile(filepath.Join(src, v4.Lecture, name))
+				if e != nil {
+					t.Fatal(e)
+				}
+				return d
+			}
+			write := func(name string, data []byte) {
+				if e := os.WriteFile(filepath.Join(src, v4.Lecture, name), data, 0600); e != nil {
+					t.Fatal(e)
+				}
+			}
+			const anchor = `{"id":"e","kind":"pdf","workspace_id":"lec:L","object_id":"deleted","document_id":"doc","page":1,"region":[0,0,0.25,0.25],"fingerprint":"a"}`
+			body := `{"id":"history","turns":[{"result":{"sources":[` + anchor + `]}}]}`
+			write("study-conversations/history.json", []byte(body))
+			png := read("slides/1.png")
+			const base = "study-assets/doc/"
+			if mode == "page" || mode == "absent-page" {
+				f := "page-1.png"
+				if mode == "absent-page" {
+					f = "page-2.png"
+				}
+				write(base+f, png)
+				write(base+"page-1.json", []byte(`{"file":"`+v4.Lecture+"/"+base+f+`","count":2,"height":8,"width":8}`))
+			} else {
+				write(base+"crop.png", png)
+				hash := fmt.Sprintf("%x", sha256.Sum256(png))
+				a := anchor
+				if mode == "wrong-digest" {
+					hash = strings.Repeat("0", 64)
+				}
+				if mode == "different-region" {
+					a = strings.ReplaceAll(a, "0.25", "0.5")
+				}
+				write(base+"crop.json", []byte(`{"resource":"`+v4.Lecture+"/"+base+`crop.png","sha256":"`+hash+`","selection":{"sources":[`+a+`]}}`))
+			}
+			active := filepath.Join(t.TempDir(), "library")
+			l, err := Stage(t.Context(), src, active, "sample", nil)
+			if mode != "page" && mode != "capture" {
+				if err == nil || !strings.Contains(err.Error(), "unresolved anchor") {
+					t.Fatalf("accepted wrong target: %v", err)
+				}
+				return
+			}
+			if err != nil || l.Counts.Snapshots == 0 {
+				t.Fatal(l.Counts, err)
+			}
+			if _, err := Verify(t.Context(), src, active+".migrating"); err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }

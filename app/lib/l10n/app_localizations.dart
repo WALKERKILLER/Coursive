@@ -98,6 +98,12 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @archivedSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'原卡片或笔迹已删除。下方是引用时保存的选区。'**
+  String get archivedSelection;
+
   /// No description provided for @cleanExport.
   ///
   /// In zh, this message translates to:

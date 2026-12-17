@@ -27,7 +27,8 @@ func TestCanvasRoutesBundleAndForkCards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := (&Server{Token: "fixture", St: st, Lib: lib, Bus: events.New(), Agent: &agent.Supervisor{}}).Handler()
+	bus := events.New()
+	h := (&Server{Token: "fixture", St: st, Lib: lib, Bus: bus, Agent: &agent.Supervisor{}}).Handler()
 	send := func(method, path, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r.Header.Set("Authorization", "Bearer fixture")
@@ -38,6 +39,23 @@ func TestCanvasRoutesBundleAndForkCards(t *testing.T) {
 	nb, err := lib.CreateCanvas(context.Background(), "复习 A", nil)
 	if err != nil {
 		t.Fatal(err)
+	}
+	messages, unsubscribe := bus.Subscribe()
+	defer unsubscribe()
+	if w := send("PATCH", "/api/canvases/"+url.PathEscape(nb.ID), `{"last_opened_at":1}`); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	var opened struct {
+		Type string
+		Data struct{ ID string }
+	}
+	for len(messages) > 0 && opened.Type != "canvas_opened" {
+		if err = json.Unmarshal(<-messages, &opened); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if opened.Type != "canvas_opened" || opened.Data.ID != nb.ID {
+		t.Fatal("opaque id lost", opened)
 	}
 	w := send("GET", "/api/canvases/"+url.PathEscape(nb.ID)+"/bundle", "")
 	if w.Code != 200 || w.Header().Get("Content-Type") != "application/zip" || !strings.Contains(w.Header().Get("Content-Disposition"), url.PathEscape("复习 A.coursive")) {

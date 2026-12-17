@@ -11,25 +11,27 @@ import (
 )
 
 type StudyAnchor struct {
-	SourceLectureID string    `json:"source_lecture_id,omitempty"`
-	OriginalPath    string    `json:"original_path,omitempty"`
-	ID              string    `json:"id"`
-	WorkspaceID     string    `json:"canvasId"`
-	ObjectID        string    `json:"objectId"`
-	Kind            string    `json:"kind"`
-	DocumentID      string    `json:"document_id,omitempty"`
-	Page            int       `json:"page,omitempty"`
-	Start           int       `json:"start,omitempty"`
-	End             int       `json:"end,omitempty"`
-	TimeStartMs     int64     `json:"time_start_ms,omitempty"`
-	TimeEndMs       int64     `json:"time_end_ms,omitempty"`
-	Fingerprint     string    `json:"fingerprint,omitempty"`
-	Quote           string    `json:"quote,omitempty"`
-	Region          []float64 `json:"region,omitempty"`
-	InkRegion       []float64 `json:"ink_region,omitempty"`
-	StrokeIDs       []string  `json:"stroke_ids,omitempty"`
-	SpaceID         string    `json:"spaceId,omitempty"`
-	MaterialID      string    `json:"materialId,omitempty"`
+	SnapshotPage       bool      `json:"snapshotPage,omitempty"`
+	SnapshotMaterialID string    `json:"snapshotMaterialId,omitempty"`
+	SourceLectureID    string    `json:"source_lecture_id,omitempty"`
+	OriginalPath       string    `json:"original_path,omitempty"`
+	ID                 string    `json:"id"`
+	WorkspaceID        string    `json:"canvasId"`
+	ObjectID           string    `json:"objectId"`
+	Kind               string    `json:"kind"`
+	DocumentID         string    `json:"document_id,omitempty"`
+	Page               int       `json:"page,omitempty"`
+	Start              int       `json:"start,omitempty"`
+	End                int       `json:"end,omitempty"`
+	TimeStartMs        int64     `json:"time_start_ms,omitempty"`
+	TimeEndMs          int64     `json:"time_end_ms,omitempty"`
+	Fingerprint        string    `json:"fingerprint,omitempty"`
+	Quote              string    `json:"quote,omitempty"`
+	Region             []float64 `json:"region,omitempty"`
+	InkRegion          []float64 `json:"ink_region,omitempty"`
+	StrokeIDs          []string  `json:"stroke_ids,omitempty"`
+	SpaceID            string    `json:"spaceId,omitempty"`
+	MaterialID         string    `json:"materialId,omitempty"`
 }
 
 type StudyBrush struct {

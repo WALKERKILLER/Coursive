@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvasbundle"
@@ -67,7 +66,10 @@ func (s *Server) patchCanvas(w http.ResponseWriter, r *http.Request) (any, error
 	if err == nil {
 		s.canvasChanged(v.ID)
 		if p.LastOpenedAt != nil {
-			_, raw, _ := strings.Cut(v.ID, ":")
+			_, raw, err := s.Lib.ResolveCanvas(v.ID)
+			if err != nil {
+				return nil, studyError(err)
+			}
 			s.Bus.Publish("canvas_opened", map[string]string{"kind": v.Kind, "id": raw})
 		}
 	}
@@ -157,7 +159,7 @@ func (s *Server) canvasBundle(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(title+".coursive"))
-	http.ServeContent(w, r, "", time.Time{}, scratch)
+	serveContent(w, r, "", time.Time{}, scratch)
 }
 
 func (s *Server) importCanvasBundle(w http.ResponseWriter, r *http.Request) (any, error) {

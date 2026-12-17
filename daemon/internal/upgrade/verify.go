@@ -19,6 +19,7 @@ import (
 )
 
 type Counts struct {
+	Snapshots     int `json:"snapshotAnchors"`
 	Files         int `json:"files"`
 	Canvases      int `json:"canvases"`
 	Cards         int `json:"cards"`
@@ -31,6 +32,8 @@ type Counts struct {
 }
 
 type auditState struct {
+	links  spaces.LinkCodec
+	boards map[string]*legacy.Board
 	Counts
 	graph   *spaces.Graph
 	objects map[string]map[string]bool
@@ -117,7 +120,7 @@ func audit(ctx context.Context, t *legacy.Tree, dst *os.Root, l Ledger) (Counts,
 	if !reflect.DeepEqual(t.Links, links) {
 		return empty, errors.New("alias table mismatch")
 	}
-	state := auditState{graph: g, objects: map[string]map[string]bool{}, strokes: map[string]map[string]bool{}}
+	state := auditState{graph: g, links: t.Links, boards: map[string]*legacy.Board{}, objects: map[string]map[string]bool{}, strokes: map[string]map[string]bool{}}
 	state.Files = len(sources)
 	media := map[string]string{}
 	for _, m := range g.Materials {
@@ -144,6 +147,7 @@ func audit(ctx context.Context, t *legacy.Tree, dst *os.Root, l Ledger) (Counts,
 		if !ok || c.SpaceID != board.Canvas.SpaceID {
 			return empty, fmt.Errorf("lost canvas %q", board.Canvas.ID)
 		}
+		state.boards[c.ID] = board
 		v, _, err := t.Original(board)
 		if err != nil {
 			return empty, err
@@ -182,6 +186,12 @@ func audit(ctx context.Context, t *legacy.Tree, dst *os.Root, l Ledger) (Counts,
 				return empty, errors.New("conversation ownership mismatch")
 			}
 			state.Conversations++
+		}
+		if item.Role == "recovery" {
+			if file.Hash != item.Hash || file.Size != item.Size {
+				return empty, errors.New("recovery bytes changed")
+			}
+			continue
 		}
 		if item.Role == "metadata" || item.Role == "receipt" {
 			continue
@@ -329,13 +339,23 @@ func (a *auditState) check(v any) error {
 		if id, ok := x["objectId"].(string); ok {
 			canvas, _ := x["canvasId"].(string)
 			space, _ := x["spaceId"].(string)
-			if !a.objects[canvas][id] || a.graph.Canvases[canvas].SpaceID != space {
+			snapshot, _ := x["snapshotMaterialId"].(string)
+			if snapshot != "" {
+				board := a.boards[canvas]
+				m, ok := a.graph.Materials[snapshot]
+				full, _ := x["snapshotPage"].(bool)
+				if !ok || board == nil || board.Snapshot(x) != snapshot || full != board.CapturedPage(x) || m.SpaceID != space || m.SpaceID != board.Canvas.SpaceID {
+					return fmt.Errorf("invalid historical capture for %q", id)
+				}
+				a.Snapshots++
+			}
+			if (snapshot == "" && !a.objects[canvas][id]) || a.graph.Canvases[canvas].SpaceID != space {
 				return fmt.Errorf("unresolved anchor %q on %q", id, canvas)
 			}
 			if m, ok := x["materialId"].(string); ok && a.graph.Materials[m].SpaceID != space {
 				return fmt.Errorf("unresolved anchor material %q", m)
 			}
-			if ids, ok := x["stroke_ids"].([]any); ok {
+			if ids, ok := x["stroke_ids"].([]any); ok && snapshot == "" {
 				for _, v := range ids {
 					if s, ok := v.(string); !ok || !a.strokes[canvas][s] {
 						return fmt.Errorf("unresolved stroke %v", v)
@@ -361,7 +381,13 @@ func (a *auditState) check(v any) error {
 	return nil
 }
 func (a *auditState) checkLinks(text string) error {
-	return (spaces.LinkCodec{}).Check(text, func(host, id, object string) bool {
+	// Verbatim quotes retain their original spelling. Resolve them through
+	// the same persisted aliases used for external links.
+	resolved, err := a.links.Rewrite(text)
+	if err != nil {
+		return err
+	}
+	return (spaces.LinkCodec{}).Check(resolved, func(host, id, object string) bool {
 		a.Links++
 		switch host {
 		case "space":

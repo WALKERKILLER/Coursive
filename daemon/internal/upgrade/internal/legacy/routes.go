@@ -38,6 +38,14 @@ func safeLeaf(file string) string {
 	return "m-" + leaf
 }
 
+// Deleted files and conflict copies can name cards that no longer exist.
+// Keep their exact bytes and original ledger path outside live replication.
+func recovery(name string) bool {
+	return strings.HasPrefix(name, ".sync-trash/") || strings.HasPrefix(name, ".sync-conflicts/")
+}
+
+var localRecord = regexp.MustCompile(`^(study-reading/[a-f0-9]{64}/[a-f0-9]{12}|study-drafts/[a-f0-9]{32}|study-memory)\.json$`)
+
 func (t *Tree) Plan() ([]Target, error) {
 	sessions, err := t.sessions()
 	if err != nil {
@@ -47,7 +55,7 @@ func (t *Tree) Plan() ([]Target, error) {
 	media := map[string]spaces.Material{}
 	slideNumbers := map[string]int{}
 	for _, file := range t.Files {
-		if !strings.HasSuffix(file.Name, "/slides/index.json") {
+		if recovery(file.Name) || !strings.HasSuffix(file.Name, "/slides/index.json") {
 			continue
 		}
 		var slides struct {
@@ -73,6 +81,10 @@ func (t *Tree) Plan() ([]Target, error) {
 			dir = board.Canvas.Dir(*s)
 		}
 		switch {
+		case recovery(name) || strings.HasPrefix(local, "study-canvas.pre-v") || strings.HasSuffix(local, ".pre-v2.json"):
+			target.Role, target.To = "recovery", "migration/recovery/"+spaces.Key(t.Format.LibraryID, "recovery", name)
+		case localRecord.MatchString(local):
+			target.Role, target.To = "record", dir+"/"+local
 		case t.Metadata[name] != "":
 			target.Role, target.To = "metadata", t.Metadata[name]
 		case name == "library.db" || name == "device.db" || name == "learning.db" || strings.HasSuffix(name, ".db-wal"):
@@ -165,13 +177,13 @@ func (t *Tree) Plan() ([]Target, error) {
 	}
 	for _, b := range t.Boards {
 		if b.Lecture != "" && t.Links.Aliases["lecture/"+b.Lecture] == "" {
-			t.Links.Aliases["lecture/"+b.Lecture] = spaces.URI("canvas", b.Canvas.ID, "lecture")
+			t.Links.Aliases["lecture/"+b.Lecture] = spaces.URI("canvas", b.Canvas.ID)
 		}
 	}
 	if err := t.bindSources(); err != nil {
 		return nil, err
 	}
-	return targets, nil
+	return targets, t.indexCaptures(targets)
 }
 
 func (t *Tree) AddSchedule(data []byte) error {

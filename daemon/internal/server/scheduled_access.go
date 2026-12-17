@@ -41,6 +41,6 @@ func (s *Server) serveCourseImage(w http.ResponseWriter, r *http.Request, rel st
 	if err != nil {
 		return false
 	}
-	http.ServeContent(w, r, path.Base(rel), st.ModTime(), f)
+	serveContent(w, r, path.Base(rel), st.ModTime(), f)
 	return true
 }

@@ -34,7 +34,9 @@ func decode(raw []byte) (any, error) {
 
 func (t *Tree) IndexBoard(b *Board, doc []byte) error {
 	b.Objects = map[string]string{}
+	b.cards, b.strokes = map[string]bool{}, map[string]bool{}
 	var d struct {
+		Strokes []struct{ ID string }
 		Objects []struct {
 			ID, Source, Path string
 			Original         string `json:"original_path"`
@@ -43,7 +45,11 @@ func (t *Tree) IndexBoard(b *Board, doc []byte) error {
 	if err := json.Unmarshal(doc, &d); err != nil {
 		return err
 	}
+	for _, stroke := range d.Strokes {
+		b.strokes[stroke.ID] = true
+	}
 	for _, card := range d.Objects {
+		b.cards[card.ID] = true
 		for _, name := range []string{card.Source, card.Path, card.Original} {
 			if m, ok := t.Paths[name]; ok {
 				b.Objects[card.ID] = m.ID
@@ -155,6 +161,14 @@ func (t *Tree) transform(b *Board, value any) (any, error) {
 				return nil, fmt.Errorf("no owner for anchor %q", id)
 			}
 			v["spaceId"], v["canvasId"], v["objectId"] = board.Canvas.SpaceID, board.Canvas.ID, id
+			delete(v, "snapshotMaterialId")
+			delete(v, "snapshotPage")
+			if m := board.Snapshot(v); m != "" {
+				v["snapshotMaterialId"] = m
+				if board.CapturedPage(v) {
+					v["snapshotPage"] = true
+				}
+			}
 			if m := board.Objects[id]; m != "" {
 				v["materialId"] = m
 			}

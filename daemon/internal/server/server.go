@@ -939,7 +939,7 @@ func (s *Server) slideImage(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 			} else if abs := s.Lib.Abs(x.Path); fileExists(abs) {
-				http.ServeFile(w, r, abs)
+				serveFile(w, r, abs)
 				return
 			}
 		}
@@ -1316,7 +1316,7 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 				http.NotFound(w, r)
 				return
 			}
-			http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+			serveContent(w, r, info.Name(), info.ModTime(), file)
 			return
 		}
 	}
@@ -1333,12 +1333,12 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 		if f, err := s.Lib.OpenFormerCourseware(r.Context(), strings.TrimPrefix(rel, "/")); err == nil {
 			defer f.Close()
 			if info, err := f.Stat(); err == nil {
-				http.ServeContent(w, r, info.Name(), info.ModTime(), f)
+				serveContent(w, r, info.Name(), info.ModTime(), f)
 				return
 			}
 		}
 	}
-	http.ServeFile(w, r, abs)
+	serveFile(w, r, abs)
 }
 
 var windowsPDFReady = sync.OnceValue(func() bool {

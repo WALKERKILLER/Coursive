@@ -1,4 +1,5 @@
 {
+  "archivedSelection": "原卡片或笔迹已删除。下方是引用时保存的选区。",
   "cleanExport": "导出画布",
   "exportSelection": "只导出选中内容",
   "exportIncludeMedia": "包含录音和视频",

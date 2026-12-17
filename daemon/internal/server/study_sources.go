@@ -38,7 +38,7 @@ func (s *Server) studyAttachmentRead(w http.ResponseWriter, r *http.Request) (an
 		w.Header().Set("Content-Type", "image/png")
 		w.Header().Set("Cache-Control", "private, no-cache")
 		w.Header().Set("ETag", `"`+out.SHA256+`"`)
-		http.ServeContent(w, r, out.ID+".png", time.Time{}, bytes.NewReader(b))
+		serveContent(w, r, out.ID+".png", time.Time{}, bytes.NewReader(b))
 		return nil, nil
 	}
 	return out, nil

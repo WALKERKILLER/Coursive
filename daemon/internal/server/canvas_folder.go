@@ -85,7 +85,7 @@ func (s *Server) serveMaterialFile(w http.ResponseWriter, r *http.Request, file 
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	http.ServeContent(w, r, name, info.ModTime(), file)
+	serveContent(w, r, name, info.ModTime(), file)
 }
 
 func (s *Server) placeFolderMaterial(_ http.ResponseWriter, r *http.Request) (any, error) {

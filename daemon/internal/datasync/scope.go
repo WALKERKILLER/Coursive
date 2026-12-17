@@ -83,7 +83,7 @@ func libraryFile(rel string, withMedia bool) bool {
 			return false
 		}
 		switch parts[4] {
-		case "canvas.json", "memory.md", "memory.md.edited", "reading.json":
+		case "canvas.json", "study-memory.json", "memory.md", "memory.md.edited", "reading.json":
 			return len(parts) == 5
 		case "study-parts", "drafts", "study-assets", "study-drafts", "desk-drafts", "reading", "study-reading", "study-memory", "materials":
 			return len(parts) >= 6

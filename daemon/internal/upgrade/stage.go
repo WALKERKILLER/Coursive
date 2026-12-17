@@ -144,7 +144,7 @@ func preflight(t *legacy.Tree, dst *os.Root, plan []legacy.Target) error {
 	clone := vault.CanClone(t.Root, dst)
 	var needed uint64 = 16 << 20
 	for _, target := range plan {
-		if target.Role == "duplicate" || clone && target.Role == "material" && legacy.Media(target.Name) {
+		if target.Role == "duplicate" || clone && (target.Role == "material" || target.Role == "recovery") && legacy.Media(target.Name) {
 			continue
 		}
 		needed += uint64(target.Size) + 4096
@@ -226,8 +226,8 @@ func build(ctx context.Context, t *legacy.Tree, dst *os.Root, plan []legacy.Targ
 
 func writeTarget(ctx context.Context, t *legacy.Tree, dst *os.Root, item legacy.Target) error {
 	ext := strings.ToLower(path.Ext(item.Name))
-	if item.Role == "receipt" || item.Role == "database" || !slices.Contains([]string{".json", ".jsonl", ".md", ".txt", ".srt"}, ext) {
-		return vault.Stage(ctx, t.Root, item.Name, dst, item.To, item.Role == "material" && legacy.Media(item.Name))
+	if item.Role == "recovery" || item.Role == "receipt" || item.Role == "database" || !slices.Contains([]string{".json", ".jsonl", ".md", ".txt", ".srt"}, ext) {
+		return vault.Stage(ctx, t.Root, item.Name, dst, item.To, (item.Role == "material" || item.Role == "recovery") && legacy.Media(item.Name))
 	}
 	if item.Size > 128<<20 {
 		return fmt.Errorf("oversize text record")

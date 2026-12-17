@@ -40,5 +40,5 @@ func (s *Server) materialFile(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	http.ServeContent(w, r, info.Name(), info.ModTime(), f)
+	serveContent(w, r, info.Name(), info.ModTime(), f)
 }

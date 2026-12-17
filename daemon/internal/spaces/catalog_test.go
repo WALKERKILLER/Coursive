@@ -111,3 +111,21 @@ func TestSharedMaterials(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestLibraryGuideExamplesAndRealLink(t *testing.T) {
+	codec := LinkCodec{Aliases: map[string]string{"lecture/L": "coursive://canvas/board"}}
+	const prefix = "`coursive://courseware/<id>?file=<path>` and "
+	got, e := codec.Rewrite(prefix + "[lesson](coursive://lecture/L?t=2).")
+	if e != nil || got != prefix+"[lesson](coursive://canvas/board?start_ms=2000)." {
+		t.Fatal(got, e)
+	}
+	checked := 0
+	if err := codec.Check(got, func(host, id, obj string) bool { checked++; return host == "canvas" && id == "board" && obj == "" }); err != nil || checked != 1 {
+		t.Fatal(err, checked)
+	}
+	for _, uri := range []string{"coursive://courseware/", "coursive://courseware/missing?file=x", "coursive://lecture/gone"} {
+		if _, err := codec.Rewrite(prefix + uri); err == nil {
+			t.Fatal("ignored real URI", uri)
+		}
+	}
+}

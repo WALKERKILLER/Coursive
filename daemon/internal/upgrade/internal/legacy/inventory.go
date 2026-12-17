@@ -24,10 +24,13 @@ type File struct {
 	Size int64  `json:"size"`
 }
 type Board struct {
-	Objects map[string]string
-	Canvas  spaces.Canvas
-	Dir     string
-	Lecture string
+	pages          map[string]string
+	captures       map[string]string
+	cards, strokes map[string]bool
+	Objects        map[string]string
+	Canvas         spaces.Canvas
+	Dir            string
+	Lecture        string
 }
 type Tree struct {
 	Root     *os.Root

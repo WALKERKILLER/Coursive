@@ -10,6 +10,9 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get archivedSelection => '原卡片或笔迹已删除。下方是引用时保存的选区。';
+
+  @override
   String get cleanExport => '导出画布';
 
   @override

@@ -42,7 +42,7 @@ export function drawerRequest(request) {
   }
   if(ctx.allow_visuals!==false && chip.kind==="region" && chip.attachment_id) attached.add(chip.attachment_id);
   const a=chip.anchor??{};
-  if(!fields(a,["id","canvasId","spaceId","materialId","objectId","kind","document_id","source_lecture_id","original_path","page","start","end","time_start_ms","time_end_ms","fingerprint","quote","region","ink_region","stroke_ids"]) ||
+  if(!fields(a,["id","canvasId","spaceId","materialId","snapshotMaterialId","snapshotPage","objectId","kind","document_id","source_lecture_id","original_path","page","start","end","time_start_ms","time_end_ms","fingerprint","quote","region","ink_region","stroke_ids"]) ||
     JSON.stringify(a).length>12000) fail("选区定位无效");
   if(chip.quote!==undefined && (typeof chip.quote!=="string" || chip.quote.length>4000)) fail("选区原文过长");
   if(chip.object_id) {

@@ -67,6 +67,28 @@ StudyDocument _document() {
 }
 
 void main() {
+  test(
+    'archived page retains identity, region and historical stroke selection',
+    () {
+      final anchor = StudyAnchor(
+        id: 'saved',
+        objectId: 'removed',
+        workspaceId: 'board',
+        kind: 'pdf',
+        materialId: 'original',
+        snapshotMaterialId: 'saved-page',
+        snapshotPage: true,
+        page: 4,
+        region: const Rect.fromLTWH(.1, .2, .3, .4),
+        strokeIds: const ['ink'],
+        quote: 'quoted text',
+      );
+      final copy = StudyAnchor.fromJson(anchor.json());
+      expect(copy.json(), anchor.json());
+      expect(copy.snapshotPage, isTrue);
+      expect(copy.snapshotMaterialId, 'saved-page');
+    },
+  );
   test('card geometry, text ranges, reference edges and pressure retain the pre-split wire format', () {
     final d = _document();
     final current = jsonEncode(d.json());

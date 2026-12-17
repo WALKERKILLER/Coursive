@@ -170,7 +170,7 @@ func renderStudyPage(ctx context.Context, source, output string, page int, files
 			start := offset
 			out.Text += w.Text
 			offset += len(utf16.Encode([]rune(w.Text)))
-			out.Boxes = append(out.Boxes, StudyTextBox{start, offset, w.X1 / p.Width, w.Y1 / p.Height, (w.X2 - w.X1) / p.Width, (w.Y2 - w.Y1) / p.Height})
+			out.Boxes = append(out.Boxes, StudyTextBox{Start: start, End: offset, X: w.X1 / p.Width, Y: w.Y1 / p.Height, W: (w.X2 - w.X1) / p.Width, H: (w.Y2 - w.Y1) / p.Height})
 		}
 	}
 	return out, nil

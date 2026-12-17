@@ -291,8 +291,8 @@ func TestPagedCanvasRetainsTextAndAnchorsWithoutOriginal(t *testing.T) {
 
 func TestPDFSelectionBoxesPreserveQuoteAndClipToPaper(t *testing.T) {
 	p := StudyPDFPage{Text: "A🌱B", Boxes: []StudyTextBox{
-		{1, 3, -.1, .5, .35, .6}, {1, 2, .2, 0, .3, .2}, {2, 3, .2, 0, .3, .2},
-		{-1, 2, 0, 0, .1, .1}, {3, 5, 0, 0, .2, .2}, {3, 4, 1.1, 0, .1, .2}, {3, 4, 0, 0, math.NaN(), .2},
+		{Start: 1, End: 3, X: -.1, Y: .5, W: .35, H: .6}, {Start: 1, End: 2, X: .2, Y: 0, W: .3, H: .2}, {Start: 2, End: 3, X: .2, Y: 0, W: .3, H: .2},
+		{Start: -1, End: 2, X: 0, Y: 0, W: .1, H: .1}, {Start: 3, End: 5, X: 0, Y: 0, W: .2, H: .2}, {Start: 3, End: 4, X: 1.1, Y: 0, W: .1, H: .2}, {Start: 3, End: 4, X: 0, Y: 0, W: math.NaN(), H: .2},
 	}}
 	p.NormalizeBoxes()
 	if len(p.Boxes) != 1 {

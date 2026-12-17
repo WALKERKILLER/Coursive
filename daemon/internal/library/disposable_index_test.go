@@ -5,15 +5,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/walkerkiller/coursive/daemon/internal/upgrade"
+	"io/fs"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 	"github.com/walkerkiller/coursive/daemon/internal/testfixture/v4"
+	"github.com/walkerkiller/coursive/daemon/internal/upgrade"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
@@ -165,13 +167,18 @@ func TestReindexFromEmptyDB(t *testing.T) {
 func assertRebuild(t *testing.T, l *Library) {
 	t.Helper()
 	before := domainSnapshot(t, l)
+	beforeFiles := publishedFiles(t, l)
 	for _, table := range []string{"courses", "lectures", "notes", "activity", "segments", "schedule", "quizzes", "device.jobs", "learning.bookmarks"} {
 		if len(before[table]) == 0 {
 			t.Fatalf("empty %s fixture", table)
 		}
 	}
 	discardIndex(t, l)
-	after := domainSnapshot(t, reopenIndex(t, l.Root))
+	rebuilt := reopenIndex(t, l.Root)
+	after := domainSnapshot(t, rebuilt)
+	if !slices.Equal(beforeFiles, publishedFiles(t, rebuilt)) {
+		t.Error("reindex changed durable files")
+	}
 	for table, want := range before {
 		if !slices.Equal(want, after[table]) {
 			t.Errorf("%s: got %s, want %s", table, after[table], want)
@@ -190,10 +197,33 @@ func TestReindexMutationSequence(t *testing.T) {
 	ctx := t.Context()
 	r := rand.New(rand.NewPCG(5, 18))
 	live := map[string]bool{}
+	var boards [5]string
 	for i := range 500 {
 		id := fmt.Sprintf("note-%d", r.IntN(12))
 		var err error
-		switch r.IntN(10) {
+		switch r.IntN(13) {
+		case 10, 11, 12:
+			pos := r.IntN(len(boards))
+			key := boards[pos]
+			if key == "" {
+				var v CanvasSummary
+				v, err = l.CreateCanvas(ctx, id, nil)
+				boards[pos] = v.ID
+			} else {
+				switch r.IntN(3) {
+				case 0:
+					err = l.DeleteCanvas(ctx, key, false)
+					boards[pos] = ""
+				case 1:
+					_, err = l.PatchCanvas(ctx, key, CanvasPatch{Title: &id})
+				case 2:
+					var doc StudyDocument
+					if doc, err = l.NotebookCanvas(ctx, key, nil); err == nil {
+						doc.Objects = []StudyObject{{ID: "memo", Type: "text", Layer: "main", W: 200, H: 100, Text: id}}
+						_, err = l.NotebookCanvas(ctx, key, &doc)
+					}
+				}
+			}
 		case 0, 1:
 			if live[id] && r.IntN(3) == 0 {
 				err = l.DeleteNote(ctx, id)
@@ -244,4 +274,53 @@ func upgradedFixture(t *testing.T) string {
 	}
 	t.Cleanup(func() { os.RemoveAll(root + ".v4.bak") })
 	return root
+}
+
+func publishedFiles(t *testing.T, l *Library) []string {
+	t.Helper()
+	g := l.Native.Snapshot()
+	dirs := map[string]bool{}
+	for _, b := range g.Canvases {
+		dirs[b.Dir(g.Spaces[b.SpaceID])] = true
+	}
+	for _, c := range g.Conversations {
+		dirs[c.Dir(g.Format, g.Spaces[c.SpaceID])] = true
+	}
+	root, e := os.OpenRoot(l.Root)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer root.Close()
+	var files []string
+	media := map[string]string{}
+	err := fs.WalkDir(root.FS(), "spaces", func(name string, entry fs.DirEntry, e error) error {
+		if e != nil {
+			return e
+		}
+		parts := strings.Split(name, "/")
+		if len(parts) >= 4 && (parts[2] == "canvases" || parts[2] == "conversations") && !dirs[strings.Join(parts[:4], "/")] {
+			t.Errorf("orphan %s", name)
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		sum, _, err := vault.Digest(t.Context(), root, name)
+		if err != nil {
+			return err
+		}
+		files = append(files, name+" "+sum)
+		switch filepath.Ext(name) {
+		case ".mp4", ".png", ".pdf":
+			key := parts[1] + "/" + sum
+			if other := media[key]; other != "" {
+				t.Errorf("duplicate media %s %s", other, name)
+			}
+			media[key] = name
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
 }

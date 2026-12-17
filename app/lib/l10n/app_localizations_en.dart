@@ -10,6 +10,10 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get archivedSelection =>
+      'The original card or ink was removed. This is the selection saved with the citation.';
+
+  @override
   String get cleanExport => 'Export canvas';
 
   @override

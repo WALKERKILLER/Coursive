@@ -162,7 +162,7 @@ func (s *Server) studyMediaFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "视频文件不可用", 404)
 		return
 	}
-	http.ServeContent(w, r, st.Name(), st.ModTime(), f)
+	serveContent(w, r, st.Name(), st.ModTime(), f)
 }
 
 func clipFFmpeg(ctx context.Context, f *os.File, from float64, args ...string) error {

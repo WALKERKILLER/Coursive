@@ -35,8 +35,10 @@ extension _StudyEvidence on StudyCanvasState {
     if ((evidence['status'] ?? 'verified') != 'verified') {
       return EvidenceView.invalid(l10n.studyEvidenceStale);
     }
+    if (a.snapshotMaterialId.isNotEmpty) return const EvidenceView(null, []);
     // A course passage is checked against its file when it is followed.
-    if (evidence['teaching_ref'] is String || evidence['course_source'] is Map) {
+    if (evidence['teaching_ref'] is String ||
+        evidence['course_source'] is Map) {
       return const EvidenceView(null, []);
     }
     if (a.workspaceId.isNotEmpty && a.workspaceId != widget.canvasId) {
@@ -181,9 +183,84 @@ extension _StudyEvidence on StudyCanvasState {
   Future<void> _followEvidence(Map evidence) async {
     final d = document;
     if (d == null) return;
+    final source = StudyAnchor.fromJson(evidence['anchor'] as Map? ?? const {});
+    if (source.snapshotMaterialId.isNotEmpty) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(l10n.studyEvidenceSeen),
+          content: SizedBox(
+            width: 540,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(l10n.archivedSelection),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: InteractiveViewer(
+                    child: Stack(
+                      children: [
+                        Image.network(
+                          widget.api.materialUrl(source.snapshotMaterialId),
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) =>
+                              Text(l10n.studyEvidenceMissing),
+                        ),
+                        if (source.snapshotPage && source.region != null)
+                          Positioned.fill(
+                            child: LayoutBuilder(
+                              builder: (context, size) {
+                                final r = source.region!;
+                                return Stack(
+                                  children: [
+                                    Positioned(
+                                      left: r.left * size.maxWidth,
+                                      top: r.top * size.maxHeight,
+                                      width: r.width * size.maxWidth,
+                                      height: r.height * size.maxHeight,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          border: Border.all(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
+                                            width: 2,
+                                          ),
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                              .withValues(alpha: .12),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(l10n.commonClose),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     if (evidence['teaching_ref'] case final String link) {
       final ref = CoursiveRef.parse(link);
-      if (ref is TimeRef || ref is SlideRef || ref is CoursewareRef) {
+      if (ref is LibraryRef ||
+          ref is TimeRef ||
+          ref is SlideRef ||
+          ref is CoursewareRef) {
         _openMarkdownReference(ref!);
       }
       return;
