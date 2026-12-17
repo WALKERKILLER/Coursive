@@ -241,6 +241,6 @@ Future<void> addCourseItems(
         initialCardId: (placed['card_ids'] as List).first as String,
       );
   } catch (e) {
-    if (context.mounted) showSnack(context, '$e');
+    if (context.mounted) showToast(context, '$e', kind: ToastKind.error);
   }
 }

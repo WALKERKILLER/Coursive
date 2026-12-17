@@ -15,6 +15,7 @@ import '../../core/models.dart';
 import '../courseware/courseware_reader.dart';
 import '../../core/reference_navigation.dart';
 import '../../l10n/l10n.dart';
+import '../../widgets/states.dart';
 
 /// The drawer and the library page browse the same daemon-owned directory.
 class CanvasFolderBrowser extends StatefulWidget {
@@ -253,8 +254,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
   }
 
   void _report(String message) =>
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      showToast(context, message, kind: ToastKind.error);
 
   Future<void> _mkdir() async {
     final canvas = widget.canvas, dir = _dir;

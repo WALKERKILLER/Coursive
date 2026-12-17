@@ -58,7 +58,8 @@ extension _StudyCardFork on StudyCanvasState {
         ..add(card.id);
       d.changed();
     } catch (e) {
-      if (mounted) _toast(l10n.studyForkCardFailed('$e'));
+      if (mounted)
+        _toast(l10n.studyForkCardFailed('$e'), kind: ToastKind.error);
     }
   }
 

@@ -37,7 +37,7 @@ extension _CanvasAudio on StudyCanvasState {
       return;
     }
     if (d.cards.length >= 2000) {
-      _toast(l10n.studyCardLimit);
+      _toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }
     _update(() => _recordingTransition = true);
@@ -45,7 +45,8 @@ extension _CanvasAudio on StudyCanvasState {
     var owned = false;
     try {
       if (!await recorder.hasPermission()) {
-        if (mounted) _toast(l10n.studyRecordPermission);
+        if (mounted)
+          _toast(l10n.studyRecordPermission, kind: ToastKind.warning);
         return;
       }
       if (!mounted || document != d || !d.editable(d.activeLayer)) return;
@@ -78,7 +79,7 @@ extension _CanvasAudio on StudyCanvasState {
       d.changed();
       await flush(commitEditor: false);
     } catch (e) {
-      if (mounted) _toast(l10n.studyImportError('$e'));
+      if (mounted) _toast(l10n.studyImportError('$e'), kind: ToastKind.error);
     } finally {
       if (!owned) await _closeMicrophone(recorder);
       if (mounted) _update(() => _recordingTransition = false);
@@ -99,7 +100,7 @@ extension _CanvasAudio on StudyCanvasState {
       final card = d.cards.where((c) => c.id == id).firstOrNull;
       if (card != null) await _publishTake(d, card);
     } catch (e) {
-      if (mounted) _toast(l10n.studyImportError('$e'));
+      if (mounted) _toast(l10n.studyImportError('$e'), kind: ToastKind.error);
     } finally {
       if (mounted) _update(() => _recordingTransition = false);
     }
@@ -109,7 +110,7 @@ extension _CanvasAudio on StudyCanvasState {
     final file = await _localTake(card.id);
     if (!mounted || document != d) return;
     if (!await file.exists()) {
-      if (mounted) _toast(l10n.studyRecordMissing);
+      if (mounted) _toast(l10n.studyRecordMissing, kind: ToastKind.warning);
       return;
     }
     if (!mounted || document != d) return;

@@ -62,9 +62,10 @@ class _ModelsPageState extends State<ModelsPage> {
                   onPressed: () async {
                     try {
                       final s = await a.importPi();
-                      if (context.mounted) showSnack(context, s);
+                      if (context.mounted) showToast(context, s);
                     } catch (e) {
-                      if (context.mounted) showSnack(context, '$e');
+                      if (context.mounted)
+                        showToast(context, '$e', kind: ToastKind.error);
                     }
                   },
                   child: Text(l10n.modelsImportPi),
@@ -75,9 +76,14 @@ class _ModelsPageState extends State<ModelsPage> {
                   try {
                     await a.catalogProviders(refresh: true);
                     if (context.mounted)
-                      showSnack(context, l10n.modelsCatalogUpdated);
+                      showToast(
+                        context,
+                        l10n.modelsCatalogUpdated,
+                        kind: ToastKind.success,
+                      );
                   } catch (e) {
-                    if (context.mounted) showSnack(context, '$e');
+                    if (context.mounted)
+                      showToast(context, '$e', kind: ToastKind.error);
                   }
                 },
                 child: Text(l10n.modelsUpdateCatalog),
@@ -680,7 +686,11 @@ class _PreferencesState extends State<_Preferences> {
                   onPressed: () async {
                     await a.setPrefs({'persona': _persona.text.trim()});
                     if (context.mounted)
-                      showSnack(context, l10n.modelsPersonaSaved);
+                      showToast(
+                        context,
+                        l10n.modelsPersonaSaved,
+                        kind: ToastKind.success,
+                      );
                   },
                 ),
               ),
@@ -703,10 +713,19 @@ class _PreferencesState extends State<_Preferences> {
                       await a.setPrefs({
                         'reviewGuidance': _reviewGuidance.text.trim(),
                       });
-                      if (context.mounted) showSnack(context, l10n.commonSaved);
+                      if (context.mounted)
+                        showToast(
+                          context,
+                          l10n.commonSaved,
+                          kind: ToastKind.success,
+                        );
                     } catch (_) {
                       if (context.mounted)
-                        showSnack(context, l10n.modelPrefsSaveFailed);
+                        showToast(
+                          context,
+                          l10n.modelPrefsSaveFailed,
+                          kind: ToastKind.error,
+                        );
                     }
                   },
                 ),

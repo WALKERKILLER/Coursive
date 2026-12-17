@@ -24,12 +24,17 @@ Future<bool> importMaterials(
       added = true;
     }
     if (added && context.mounted)
-      showSnack(context, l10n.localVideosProgress(files.length, files.length));
+      showToast(
+        context,
+        l10n.localVideosProgress(files.length, files.length),
+        kind: ToastKind.success,
+      );
   } catch (e) {
     if (context.mounted)
-      showSnack(
+      showToast(
         context,
         e is FormatException ? l10n.folderInvalidName : l10n.spaceImportFailed,
+        kind: e is FormatException ? ToastKind.warning : ToastKind.error,
       );
   }
   return added;

@@ -69,16 +69,16 @@ class _ObsidianPageState extends State<ObsidianPage> {
   Future<void> _saveAndTell({bool quiet = false}) async {
     try {
       await _save(_vault.text.trim(), _folder.text.trim());
-      if (!quiet && mounted) showSnack(context, l10n.commonSaved);
+      if (!quiet && mounted) showToast(context, l10n.commonSaved, kind: ToastKind.success);
     } catch (e) {
-      if (mounted) showSnack(context, l10n.commonSaveFailed(e));
+      if (mounted) showToast(context, l10n.commonSaveFailed(e), kind: ToastKind.error);
     }
   }
 
   Future<void> _export() async {
     final vault = _vault.text.trim(), folder = _folder.text.trim();
     if (vault.isEmpty) {
-      showSnack(context, l10n.obsidianChooseVaultFirst);
+      showToast(context, l10n.obsidianChooseVaultFirst, kind: ToastKind.warning);
       return;
     }
     setState(() => _busy = true);
@@ -92,9 +92,9 @@ class _ObsidianPageState extends State<ObsidianPage> {
       final parts = [l10n.obsidianExported(r['written'], r['unchanged'], r['removed'])];
       if (conflicts > 0) parts.add(l10n.obsidianConflicts(conflicts));
       if (r['vault'] != true) parts.add(l10n.obsidianNotVault);
-      showSnack(context, parts.join(l10n.listSemicolon));
+      showToast(context, parts.join(l10n.listSemicolon));
     } catch (e) {
-      if (mounted) showSnack(context, l10n.commonExportFailed(e));
+      if (mounted) showToast(context, l10n.commonExportFailed(e), kind: ToastKind.error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -122,9 +122,9 @@ class _ObsidianPageState extends State<ObsidianPage> {
         // Optional; xdg-mime alone is enough on most desktops.
       }
       if (!mounted) return;
-      showSnack(context, r.exitCode == 0 ? l10n.linkRegistered : l10n.linkRegisterPartial(name, r.stderr));
+      showToast(context, r.exitCode == 0 ? l10n.linkRegistered : l10n.linkRegisterPartial(name, r.stderr), kind: r.exitCode == 0 ? ToastKind.success : ToastKind.warning);
     } catch (e) {
-      if (mounted) showSnack(context, l10n.linkRegisterFailed(e));
+      if (mounted) showToast(context, l10n.linkRegisterFailed(e), kind: ToastKind.error);
     }
   }
 
@@ -177,7 +177,7 @@ class _ObsidianPageState extends State<ObsidianPage> {
                 try {
                   await widget.settings.put('obsidian.auto', on);
                 } catch (e) {
-                  if (context.mounted) showSnack(context, l10n.commonSaveFailed(e));
+                  if (context.mounted) showToast(context, l10n.commonSaveFailed(e), kind: ToastKind.error);
                 }
               },
             ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:coursive/widgets/toast.dart';
 import 'package:coursive/core/api.dart';
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
@@ -269,9 +270,7 @@ void main() {
       app.api.replies.last.completeError(ApiError(503, 'unavailable'));
       await tester.pump();
       await tester.pumpAndSettle();
-      tester
-          .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
-          .removeCurrentSnackBar();
+      Toast.of(tester.element(save)).dismiss();
       await tester.pumpAndSettle();
       await tester.tap(save);
       expect(app.api.writes.last['id'], 'n1');

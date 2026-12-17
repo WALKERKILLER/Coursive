@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'support/toasts.dart';
+
 /// Records changes instead of calling the daemon.
 class _Store extends ScheduleStore {
   _Store(super.app);
@@ -82,6 +84,8 @@ void main() {
     await t.tap(find.text(l10n.selectionMarkDone));
     await t.pumpAndSettle();
     expect(store.calls, ['patch a {done: true}', 'patch b {done: true}']);
+    // The toast hangs over the header actions until it leaves.
+    await clearToast(t);
 
     // Done items leave the to-do view; show all to pick them again.
     await t.tap(find.text(l10n.commonAll));

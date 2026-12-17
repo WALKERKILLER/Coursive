@@ -322,12 +322,12 @@ extension _CanvasInput on StudyCanvasState {
       return;
     }
     if (!d.editable(d.activeLayer)) {
-      _toast(l10n.studyLayerUnavailable);
+      _toast(l10n.studyLayerUnavailable, kind: ToastKind.warning);
       return;
     }
     final used = d.inkPointCount;
     if (d.strokes.length >= 29000 || used >= 490000) {
-      _toast(l10n.studyInkLimit);
+      _toast(l10n.studyInkLimit, kind: ToastKind.warning);
       return;
     }
     _contacts.claimInk(e, CanvasGesture.inkDrawing);

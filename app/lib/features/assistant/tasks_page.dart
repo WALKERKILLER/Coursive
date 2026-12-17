@@ -83,7 +83,7 @@ String fmtWhen(DateTime t, DateTime now) {
 Future<void> openRunConversation(BuildContext context, String sessionId) async {
   final a = context.read<AssistantController>();
   if (a.busy) {
-    showSnack(context, l10n.tasksBusy);
+    showToast(context, l10n.tasksBusy, kind: ToastKind.warning);
     return;
   }
   await a.openSession(sessionId);
@@ -176,7 +176,7 @@ class _TasksPageState extends State<TasksPage> {
       await _call('PUT', '/agent/tasks/${t['id']}', {'enabled': on});
       _load();
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showToast(context, '$e', kind: ToastKind.error);
     }
   }
 
@@ -670,9 +670,9 @@ class _TaskDetailViewState extends State<TaskDetailView> {
   Future<void> _act(Future<void> Function() action, [String? done]) async {
     try {
       await action();
-      if (mounted && done != null) showSnack(context, done);
+      if (mounted && done != null) showToast(context, done);
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showToast(context, '$e', kind: ToastKind.error);
     }
     await _load();
     widget.onChanged?.call();
@@ -696,7 +696,7 @@ class _TaskDetailViewState extends State<TaskDetailView> {
       widget.onDeleted?.call();
       widget.onChanged?.call();
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showToast(context, '$e', kind: ToastKind.error);
     }
   }
 
@@ -1172,10 +1172,9 @@ class _TaskEditorState extends State<_TaskEditor> {
   }
 }
 
-/// Shows a snackbar when a scheduled run finishes, anywhere in the app.
+/// Shows a toast when a scheduled run finishes, anywhere in the app.
 class TaskRunListener extends StatefulWidget {
-  const TaskRunListener({super.key, required this.messenger, required this.navigator, required this.child});
-  final GlobalKey<ScaffoldMessengerState> messenger;
+  const TaskRunListener({super.key, required this.navigator, required this.child});
   final GlobalKey<NavigatorState> navigator;
   final Widget child;
   @override
@@ -1195,20 +1194,16 @@ class _TaskRunListenerState extends State<TaskRunListener> {
       final (label, _, bad) = runStatus('${d['status']}');
       final session = '${d['session_id'] ?? ''}';
       final why = bad && '${d['summary'] ?? ''}'.isNotEmpty ? l10n.tasksRunReason(d['summary']) : '';
-      widget.messenger.currentState?.showSnackBar(SnackBar(
-        persist: false,
-        duration: const Duration(seconds: 6),
-        content: Text(l10n.tasksRunNotice(d['name'], label, why), maxLines: 2, overflow: TextOverflow.ellipsis),
-        action: session.isEmpty
-            ? null
-            : SnackBarAction(
-                label: l10n.commonView,
-                onPressed: () {
-                  final c = widget.navigator.currentContext;
-                  if (c != null) openRunConversation(c, session);
-                },
-              ),
-      ));
+      Toast.show(
+        context,
+        l10n.tasksRunNotice(d['name'], label, why),
+        kind: bad ? ToastKind.error : ToastKind.success,
+        action: session.isEmpty ? null : l10n.commonView,
+        onAction: () {
+          final c = widget.navigator.currentContext;
+          if (c != null) openRunConversation(c, session);
+        },
+      );
     });
   }
 

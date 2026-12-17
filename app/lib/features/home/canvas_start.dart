@@ -112,7 +112,7 @@ class _CanvasGridState extends State<CanvasGrid> {
     try {
       await importCanvasFiles(context, files);
     } catch (e) {
-      if (mounted) showSnack(context, errorText(e));
+      if (mounted) showToast(context, errorText(e), kind: ToastKind.error);
     } finally {
       if (mounted) {
         setState(() => working = false);
@@ -126,7 +126,7 @@ class _CanvasGridState extends State<CanvasGrid> {
     try {
       file = await openFile(acceptedTypeGroups: [canvasBundleType]);
     } catch (e) {
-      if (mounted) showSnack(context, errorText(e));
+      if (mounted) showToast(context, errorText(e), kind: ToastKind.error);
       return;
     }
     if (file != null) await _importFiles([file]);
@@ -173,21 +173,23 @@ class _CanvasGridState extends State<CanvasGrid> {
               );
         await File(target).delete().catchError((_) => File(target));
         if (mounted) {
-          showSnack(
+          showToast(
             context,
             saved ? l10n.canvasBundleSaved : l10n.canvasBundleNotSaved,
+            kind: saved ? ToastKind.success : ToastKind.info,
           );
         }
         return;
       }
-      showSnack(
+      showToast(
         context,
         l10n.canvasBundleSaved,
         action: l10n.commonShowInFolder,
         onAction: () => revealPath(target),
+        kind: ToastKind.success,
       );
     } catch (e) {
-      if (mounted) showSnack(context, errorText(e));
+      if (mounted) showToast(context, errorText(e), kind: ToastKind.error);
     } finally {
       if (staging != null) await staging.delete(recursive: true);
       if (mounted) setState(() => working = false);
@@ -201,7 +203,7 @@ class _CanvasGridState extends State<CanvasGrid> {
       await context.read<AppState>().api.patchCanvas(id, {'pinned': !pinned});
       refresh();
     } catch (e) {
-      if (mounted) showSnack(context, errorText(e));
+      if (mounted) showToast(context, errorText(e), kind: ToastKind.error);
     }
   }
 
@@ -238,7 +240,7 @@ class _CanvasGridState extends State<CanvasGrid> {
       await context.read<AppState>().api.patchCanvas(id, {'title': next});
       refresh();
     } catch (e) {
-      if (mounted) showSnack(context, errorText(e));
+      if (mounted) showToast(context, errorText(e), kind: ToastKind.error);
     }
   }
 
@@ -276,7 +278,7 @@ class _CanvasGridState extends State<CanvasGrid> {
       await context.read<AppState>().api.deleteCanvas(id);
       refresh();
     } catch (e) {
-      if (mounted) showSnack(context, errorText(e));
+      if (mounted) showToast(context, errorText(e), kind: ToastKind.error);
     }
   }
 

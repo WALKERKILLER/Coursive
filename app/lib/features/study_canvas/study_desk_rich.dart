@@ -12,14 +12,14 @@ extension _RichDeskPreview on StudyCanvasState {
     try {
       final info = await widget.api.get('/api/lectures/${Uri.encodeComponent(lecture)}') as Map;
       if (!mounted || !focus.current(ticket)) return;
-      if (!_hasDeskRecording(info)) { _toast(l10n.studyVideoUnavailable); return; }
+      if (!_hasDeskRecording(info)) { _toast(l10n.studyVideoUnavailable, kind: ToastKind.warning); return; }
       while (waitForFocus && _fly.isAnimating) {
         await WidgetsBinding.instance.endOfFrame;
         if (!mounted || !focus.current(ticket)) return;
       }
       await _playReadingReference(lecture, time, ticket: ticket);
     } catch (_) {
-      if (mounted && focus.current(ticket)) _toast(l10n.studyVideoUnavailable);
+      if (mounted && focus.current(ticket)) _toast(l10n.studyVideoUnavailable, kind: ToastKind.warning);
     }
   }
 
@@ -70,7 +70,7 @@ extension _RichDeskPreview on StudyCanvasState {
         );
       }
     } catch (error) {
-      if (mounted) _toast('$error');
+      if (mounted) _toast('$error', kind: ToastKind.error);
     }
   }
 

@@ -161,7 +161,7 @@ extension _CanvasConversations on StudyCanvasState {
       }
       drawer.attach(focus, snapshot);
     } catch (error) {
-      if (mounted) _toast('$error');
+      if (mounted) _toast('$error', kind: ToastKind.error);
       return;
     } finally {
       if (drawer.mounted) drawer.finishFocus();

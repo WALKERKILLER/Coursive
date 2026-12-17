@@ -32,12 +32,12 @@ extension _StudySourceNavigation on StudyCanvasState {
         unawaited(_openVideo(card, expanded: false, at: time));
       } else if (card == lesson && widget.ctl.media?.transcriptOnly == true) {
         if (widget.ctl.media?.sourceAt(time ?? 0) == null) {
-          _toast(l10n.studyVideoUnavailable);
+          _toast(l10n.studyVideoUnavailable, kind: ToastKind.warning);
         } else {
           unawaited(widget.ctl.openCitedTime(time ?? 0));
         }
       } else if (card == lesson && widget.ctl.source != null) {
-        unawaited(widget.ctl.playFrom(time ?? 0).catchError((_) { if (mounted) _toast(l10n.studyVideoUnavailable); }));
+        unawaited(widget.ctl.playFrom(time ?? 0).catchError((_) { if (mounted) _toast(l10n.studyVideoUnavailable, kind: ToastKind.warning); }));
       } else {
         unawaited(_openDeskTime(lecture, time, waitForFocus: true));
       }

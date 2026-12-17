@@ -266,7 +266,11 @@ class _AssistantPanelState extends State<AssistantPanel> {
                                             return;
                                           if (a.core.files.length >= 12) {
                                             if (c.mounted)
-                                              showSnack(c, l10n.attLimit);
+                                              showToast(
+                                                c,
+                                                l10n.attLimit,
+                                                kind: ToastKind.warning,
+                                              );
                                             return;
                                           }
                                           setState(
@@ -282,9 +286,10 @@ class _AssistantPanelState extends State<AssistantPanel> {
                                             );
                                         } catch (e) {
                                           if (c.mounted)
-                                            showSnack(
+                                            showToast(
                                               c,
                                               l10n.chatReferenceFailed,
+                                              kind: ToastKind.error,
                                             );
                                         }
                                       },
@@ -307,13 +312,17 @@ class _AssistantPanelState extends State<AssistantPanel> {
       }
     } catch (e) {
       if (mounted)
-        showSnack(context, errorText(e, fallback: l10n.chatReferenceFailed));
+        showToast(
+          context,
+          errorText(e, fallback: l10n.chatReferenceFailed),
+          kind: ToastKind.error,
+        );
     }
   }
 
   void _send() {
     final a = context.read<AssistantController>();
-    if (a.core.pendingFiles > 0) return showSnack(context, l10n.attUpload);
+    if (a.core.pendingFiles > 0) return showToast(context, l10n.attUpload);
     final t = _input.text;
     if (!a.core.canSend(_input.value) || a.busy || a.loadingSession) return;
     _input.clear();
@@ -361,10 +370,15 @@ class _AssistantPanelState extends State<AssistantPanel> {
             ),
           );
         } else {
-          showSnack(context, l10n.playerNoLectureAtTime);
+          showToast(
+            context,
+            l10n.playerNoLectureAtTime,
+            kind: ToastKind.warning,
+          );
         }
       case 'open_lecture':
-        if (lectureId.isEmpty) return showSnack(context, l10n.botNoLecture);
+        if (lectureId.isEmpty)
+          return showToast(context, l10n.botNoLecture, kind: ToastKind.warning);
         leaveFullscreenPanel();
         root.push(
           MaterialPageRoute(
@@ -377,7 +391,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
       case 'open_canvas':
         final cardId = '${act['card_id'] ?? ''}';
         if (lectureId.isEmpty || cardId.isEmpty)
-          return showSnack(context, l10n.botNoLecture);
+          return showToast(context, l10n.botNoLecture, kind: ToastKind.warning);
         leaveFullscreenPanel();
         root.push(
           MaterialPageRoute(
@@ -386,18 +400,25 @@ class _AssistantPanelState extends State<AssistantPanel> {
           ),
         );
       case 'open_course':
-        if (courseId.isEmpty) return showSnack(context, l10n.botNoCourse);
+        if (courseId.isEmpty)
+          return showToast(context, l10n.botNoCourse, kind: ToastKind.warning);
         leaveFullscreenPanel();
         if (widget.placement == AssistantPlacement.embedded) root.maybePop();
         ShellNav.push(Tabs.courses, CoursePage(courseId: courseId));
       case 'open_note':
         final id = '${act['note_id'] ?? ''}';
-        if (id.isEmpty) return showSnack(context, l10n.botNoNote);
+        if (id.isEmpty)
+          return showToast(context, l10n.botNoNote, kind: ToastKind.warning);
         leaveFullscreenPanel();
         if (widget.placement == AssistantPlacement.embedded) root.maybePop();
         ShellNav.push(Tabs.library, MarkdownMaterialPage.note(id));
       case 'download':
-        if (lectureId.isEmpty) return showSnack(context, l10n.botNoDownload);
+        if (lectureId.isEmpty)
+          return showToast(
+            context,
+            l10n.botNoDownload,
+            kind: ToastKind.warning,
+          );
         showDownloadSheet(
           context,
           [lectureId],
@@ -408,7 +429,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
         if (widget.placement == AssistantPlacement.embedded) root.maybePop();
         ShellNav.goTo(Tabs.schedule);
       default:
-        showSnack(context, l10n.botUnsupported);
+        showToast(context, l10n.botUnsupported, kind: ToastKind.warning);
     }
   }
 
@@ -1394,7 +1415,8 @@ class ApprovalModeChip extends StatelessWidget {
 void _setApproval(BuildContext context, AssistantController a, String mode) {
   if (mode == a.approval) return;
   a.setApproval(mode).catchError((Object _) {
-    if (context.mounted) showSnack(context, l10n.approvalFailed);
+    if (context.mounted)
+      showToast(context, l10n.approvalFailed, kind: ToastKind.error);
   });
 }
 
@@ -2545,7 +2567,11 @@ class _CodeBlock extends StatelessWidget {
                   iconSize: 16,
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: code));
-                    showSnack(context, l10n.chatCodeCopied);
+                    showToast(
+                      context,
+                      l10n.chatCodeCopied,
+                      kind: ToastKind.success,
+                    );
                   },
                   icon: const Icon(Icons.copy_rounded),
                 ),
@@ -2649,7 +2675,11 @@ class _TurnActionsState extends State<_TurnActions> {
       }
     } catch (e) {
       if (mounted)
-        showSnack(context, errorText(e, fallback: l10n.chatBatchFailed));
+        showToast(
+          context,
+          errorText(e, fallback: l10n.chatBatchFailed),
+          kind: ToastKind.error,
+        );
     } finally {
       if (mounted) setState(() => working = false);
     }
@@ -2699,21 +2729,26 @@ class _TurnActionsState extends State<_TurnActions> {
           : () async {
               try {
                 await Clipboard.setData(ClipboardData(text: text));
-                if (context.mounted) showSnack(context, l10n.commonCopied);
+                if (context.mounted)
+                  showToast(
+                    context,
+                    l10n.commonCopied,
+                    kind: ToastKind.success,
+                  );
               } catch (error) {
-                if (context.mounted) showSnack(context, errorText(error));
+                if (context.mounted)
+                  showToast(context, errorText(error), kind: ToastKind.error);
               }
             },
       select: (leaf) async {
         // A session reload unmounts this row before the request completes.
-        final messenger = ScaffoldMessenger.of(context);
+        final toast = Toast.of(context);
         try {
           await a.switchBranch(leaf);
         } catch (_) {
-          if (messenger.mounted)
-            messenger.showSnackBar(
-              SnackBar(content: Text(l10n.chatBranchFailed)),
-            );
+          toast.show(
+            ToastMessage(l10n.chatBranchFailed, kind: ToastKind.error),
+          );
         }
       },
       retry: user == null ? null : () => a.submitTurn(user.text, replace: user),

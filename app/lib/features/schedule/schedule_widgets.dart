@@ -297,7 +297,12 @@ class ScheduleTile extends StatelessWidget {
                     color: st.accent,
                     onChanged: (v) =>
                         store.patch(item, {'done': v}).catchError((Object e) {
-                          if (context.mounted) showSnack(context, errorText(e));
+                          if (context.mounted)
+                            showToast(
+                              context,
+                              errorText(e),
+                              kind: ToastKind.error,
+                            );
                         }),
                   ),
                 Expanded(
@@ -394,7 +399,11 @@ class ScheduleTile extends StatelessWidget {
                             await store.patch(item, {'local_note': result});
                           } catch (e) {
                             if (context.mounted)
-                              showSnack(context, errorText(e));
+                              showToast(
+                                context,
+                                errorText(e),
+                                kind: ToastKind.error,
+                              );
                           }
                         return;
                       }
@@ -403,7 +412,7 @@ class ScheduleTile extends StatelessWidget {
                       if (v == 'delete') {
                         await store.remove(item);
                         if (context.mounted) {
-                          showSnack(
+                          showToast(
                             context,
                             l10n.scheduleRemovedNotice(
                               item.isLms
@@ -610,7 +619,7 @@ class _EditorState extends State<_Editor> {
     } catch (e) {
       if (mounted) {
         setState(() => _busy = false);
-        showSnack(context, errorText(e));
+        showToast(context, errorText(e), kind: ToastKind.error);
       }
     }
   }

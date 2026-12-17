@@ -1321,7 +1321,7 @@ extension _DrawerView on _CanvasDrawerState {
                   Clipboard.setData(
                     ClipboardData(text: studyPlainAnswer(answer)),
                   );
-                  owner._toast(l10n.commonCopied);
+                  owner._toast(l10n.commonCopied, kind: ToastKind.success);
                 },
                 icon: const Icon(Icons.copy_rounded),
               ),

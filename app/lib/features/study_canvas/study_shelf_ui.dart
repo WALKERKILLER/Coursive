@@ -84,6 +84,7 @@ extension _StudyShelf on StudyCanvasState {
       if (mounted)
         _toast(
           l10n.studyImportError(errorText(e, fallback: l10n.studyCheckFile)),
+          kind: ToastKind.error,
         );
     }
   }
@@ -164,7 +165,7 @@ extension _StudyShelf on StudyCanvasState {
     final d = document;
     if (d == null) return;
     if (!d.editable(d.activeLayer)) {
-      _toast(l10n.studyPickLayer);
+      _toast(l10n.studyPickLayer, kind: ToastKind.warning);
       return;
     }
     at ??= _world(_viewport.center(Offset.zero));
@@ -199,12 +200,13 @@ extension _StudyShelf on StudyCanvasState {
     } catch (e) {
       _toast(
         l10n.studyShelfLoadFailed(errorText(e, fallback: l10n.studyCheckFile)),
+        kind: ToastKind.error,
       );
       return;
     }
     if (card == null || !mounted) return;
     if (d.cards.length >= 2000) {
-      _toast(l10n.studyCardLimit);
+      _toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }
     d.checkpoint();

@@ -96,7 +96,7 @@ class _NotionPageState extends State<NotionPage> {
       if (mounted) setState(() => _st = st);
       return true;
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showToast(context, '$e', kind: ToastKind.error);
       return false;
     } finally {
       if (mounted) setState(() => _busy = false);

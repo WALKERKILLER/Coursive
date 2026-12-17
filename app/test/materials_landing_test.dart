@@ -21,6 +21,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/shell_fixture.dart';
+import 'support/toasts.dart';
 
 class _Api extends ShellFixtureApi {
   int? failure;
@@ -233,6 +234,7 @@ void main() {
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       for (final personal in [true, false, true]) {
+        await clearToast(t);
         await t.tap(add);
         await t.pumpAndSettle();
         await t.tap(
@@ -285,6 +287,7 @@ void main() {
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       Future<void> move() async {
+        await clearToast(t);
         await t.tap(find.text(l10n.shelfMove).first);
         await t.pumpAndSettle();
         expect(find.text(l10n.shelfUnfiledDefault), findsNothing);

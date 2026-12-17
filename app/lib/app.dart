@@ -21,9 +21,6 @@ import 'theme/tokens.dart';
 import 'widgets/states.dart';
 import 'l10n/l10n.dart';
 
-/// App-wide snackbars and navigation for events that arrive on any screen.
-final rootMessenger = GlobalKey<ScaffoldMessengerState>();
-
 Widget _buildAssistantView(AssistantPlacement placement) => switch (placement) {
   AssistantPlacement.docked => const AssistantPanel(AssistantPlacement.docked),
   AssistantPlacement.fullscreen => const AssistantPanel(AssistantPlacement.fullscreen),
@@ -51,7 +48,6 @@ class CoursiveApp extends StatelessWidget {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('zh'),
-          scaffoldMessengerKey: rootMessenger,
           navigatorKey: rootNavigatorKey,
           theme: lightTheme,
           darkTheme: darkTheme,
@@ -72,10 +68,11 @@ class CoursiveApp extends StatelessWidget {
                   Provider<AssistantViewBuilder>.value(value: _buildAssistantView),
                   Provider<RecordingPageBuilder>.value(value: PlayerPage.new),
                 ],
-                child: TaskRunListener(
-                  messenger: rootMessenger,
-                  navigator: rootNavigatorKey,
-                  child: child!,
+                child: ToastHost(
+                  child: TaskRunListener(
+                    navigator: rootNavigatorKey,
+                    child: child!,
+                  ),
                 ),
               ),
             );

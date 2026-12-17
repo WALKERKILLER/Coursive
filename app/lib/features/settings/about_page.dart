@@ -212,7 +212,7 @@ class _ReleaseCardState extends State<_ReleaseCard> {
     try {
       switch (await u.install()) {
         case InstallOutcome.needsPermission:
-          if (mounted) showSnack(context, l10n.aboutInstallPermission);
+          if (mounted) showToast(context, l10n.aboutInstallPermission, kind: ToastKind.warning);
         case InstallOutcome.quitting:
           exit(0);
         case InstallOutcome.replaced:
@@ -221,7 +221,7 @@ class _ReleaseCardState extends State<_ReleaseCard> {
           break;
       }
     } catch (e) {
-      if (mounted) showSnack(context, l10n.aboutInstallFailed(e));
+      if (mounted) showToast(context, l10n.aboutInstallFailed(e), kind: ToastKind.error);
     }
   }
 

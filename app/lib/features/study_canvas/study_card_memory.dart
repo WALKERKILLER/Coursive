@@ -12,7 +12,7 @@ extension _StudyCardMemory on StudyCanvasState {
               as Map?)?[card.id] ??
           const {};
     } catch (e) {
-      if (mounted) _toast(l10n.commonActionFailed('$e'));
+      if (mounted) _toast(l10n.commonActionFailed('$e'), kind: ToastKind.error);
       return;
     }
     if (!mounted) return;
@@ -24,7 +24,7 @@ extension _StudyCardMemory on StudyCanvasState {
     try {
       await widget.api.patchCardMemory(_canvasId, card.id, changes);
     } catch (e) {
-      if (mounted) _toast(l10n.commonSaveFailed('$e'));
+      if (mounted) _toast(l10n.commonSaveFailed('$e'), kind: ToastKind.error);
     }
   }
 }

@@ -117,7 +117,7 @@ extension _StudySelectionExport on StudyCanvasState {
         ],
       );
     } catch (e) {
-      if (mounted) _toast(l10n.studyExportError('$e'));
+      if (mounted) _toast(l10n.studyExportError('$e'), kind: ToastKind.error);
     }
   }
 

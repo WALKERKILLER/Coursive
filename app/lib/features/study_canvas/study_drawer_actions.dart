@@ -23,11 +23,11 @@ extension _DrawerActions on StudyCanvasState {
       if (mounted &&
           kind == 'explicit_correction' &&
           result['state'] == 'queued') {
-        _toast(l10n.drawerAccepted);
+        _toast(l10n.drawerAccepted, kind: ToastKind.success);
       }
       return true;
     } catch (_) {
-      if (mounted && !quiet) _toast(l10n.drawerSignalFailed);
+      if (mounted && !quiet) _toast(l10n.drawerSignalFailed, kind: ToastKind.error);
       return false;
     }
   }
@@ -70,7 +70,7 @@ extension _DrawerActions on StudyCanvasState {
       if (part['fingerprint'] != anchor['fingerprint'] ||
           part['offset'] != start ||
           part['end'] != end) {
-        _toast(l10n.studyEvidenceStale);
+        _toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
         return;
       }
       await showDialog<void>(
@@ -94,9 +94,9 @@ extension _DrawerActions on StudyCanvasState {
           404 => l10n.studyEvidenceMissing,
           412 => l10n.studyEvidenceStale,
           _ => error.message,
-        });
+        }, kind: ToastKind.warning);
     } catch (_) {
-      if (mounted) _toast(l10n.studyEvidenceMissing);
+      if (mounted) _toast(l10n.studyEvidenceMissing, kind: ToastKind.warning);
     }
   }
 
@@ -173,7 +173,7 @@ extension _DrawerActions on StudyCanvasState {
       var card = _pinnedCard(turn, session, const []);
       if (card == null) {
         if (d.cards.length >= 2000) {
-          _toast(l10n.studyCardLimit);
+          _toast(l10n.studyCardLimit, kind: ToastKind.warning);
           return;
         }
         card = StudyCard(
@@ -197,7 +197,7 @@ extension _DrawerActions on StudyCanvasState {
         _toast(l10n.drawerLocatedPaste);
         return;
       }
-      _toast(l10n.drawerPasted);
+      _toast(l10n.drawerPasted, kind: ToastKind.success);
       try {
         if (!await flush() ||
             !mounted ||
@@ -214,7 +214,7 @@ extension _DrawerActions on StudyCanvasState {
         rethrow;
       }
     } catch (error) {
-      if (mounted) _toast('$error');
+      if (mounted) _toast('$error', kind: ToastKind.error);
     }
   }
 }

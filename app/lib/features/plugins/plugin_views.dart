@@ -66,7 +66,7 @@ Future<void> runPluginEntry(BuildContext context, PluginEntry e, Map<String, dyn
   try {
     final r = await store.run(e, ctx);
     if (!context.mounted) return;
-    if (r['toast'] is String) showSnack(context, '${r['toast']}');
+    if (r['toast'] is String) showToast(context, '${r['toast']}');
     if (r['view'] is Map) {
       await showPluginViewSheet(context, (r['view'] as Map).cast<String, dynamic>());
     } else if (r['prompt'] is String) {
@@ -81,7 +81,7 @@ Future<void> runPluginEntry(BuildContext context, PluginEntry e, Map<String, dyn
       }
     }
   } catch (err) {
-    if (context.mounted) showSnack(context, l10n.pluginError(e.pluginTitle, err is ApiError ? err.message : err));
+    if (context.mounted) showToast(context, l10n.pluginError(e.pluginTitle, err is ApiError ? err.message : err), kind: ToastKind.error);
   }
 }
 

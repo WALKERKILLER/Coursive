@@ -256,7 +256,7 @@ class _MarkdownNoteFormState extends State<MarkdownNoteForm> {
       if (_body.text == body && body != n.body) _body.text = n.body;
       setState(() => _dirty = _hasEdits);
       widget.onSaved(n);
-      if (mounted) showSnack(context, l10n.noteSaved);
+      if (mounted) showToast(context, l10n.noteSaved, kind: ToastKind.success);
     } catch (e) {
       if (e is ApiError && e.status == 409 && mounted) {
         final keep = await showDialog<bool>(
@@ -278,7 +278,7 @@ class _MarkdownNoteFormState extends State<MarkdownNoteForm> {
         );
         retryAsCopy = keep == true;
       } else if (mounted) {
-        showSnack(context, l10n.commonSaveFailed(e));
+        showToast(context, l10n.commonSaveFailed(e), kind: ToastKind.error);
       }
     } finally {
       if (mounted) {

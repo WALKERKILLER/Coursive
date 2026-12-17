@@ -71,7 +71,7 @@ extension _LinkImport on StudyCanvasState {
         return;
       }
       if (providers.isEmpty) {
-        _toast(l10n.studyNoLinkSource);
+        _toast(l10n.studyNoLinkSource, kind: ToastKind.warning);
         return;
       }
       final result = await showDialog<Map>(
@@ -91,7 +91,7 @@ extension _LinkImport on StudyCanvasState {
         return;
       }
       if (d.cards.length >= 2000) {
-        _toast(l10n.studyCardLimit);
+        _toast(l10n.studyCardLimit, kind: ToastKind.warning);
         return;
       }
       if (pasted != null && result['plain'] == true) {
@@ -122,7 +122,7 @@ extension _LinkImport on StudyCanvasState {
       d.changed();
       _revealCard(card);
     } catch (_) {
-      if (mounted) _toast(l10n.studyMediaFailed);
+      if (mounted) _toast(l10n.studyMediaFailed, kind: ToastKind.error);
     }
   }
 
@@ -158,7 +158,7 @@ extension _LinkImport on StudyCanvasState {
     if (!imported && player == null) {
       if (timeline == null ||
           !_showCanvasRecording(timeline.ref, cue.start, play: true)) {
-        _toast(l10n.studyVideoUnavailable);
+        _toast(l10n.studyVideoUnavailable, kind: ToastKind.warning);
       }
       return;
     }

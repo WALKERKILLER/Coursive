@@ -211,15 +211,20 @@ class _MaterialsPageState extends State<MaterialsPage> {
         canvasId: canvas,
       );
       if (!mounted) return;
-      showSnack(context, l10n.shelfMoved(course.title));
+      showToast(
+        context,
+        l10n.shelfMoved(course.title),
+        kind: ToastKind.success,
+      );
       await _refresh();
     } catch (error) {
       if (mounted) {
-        showSnack(
+        showToast(
           context,
           error is ApiError && error.status == 409
               ? l10n.shelfMoveConflict
               : l10n.shelfMoveFailed,
+          kind: ToastKind.error,
         );
       }
     } finally {
@@ -265,7 +270,12 @@ class _MaterialsPageState extends State<MaterialsPage> {
         currentOwner: () => mounted && connected,
       );
     } catch (_) {
-      if (mounted) showSnack(context, l10n.studyOriginalUnavailable);
+      if (mounted)
+        showToast(
+          context,
+          l10n.studyOriginalUnavailable,
+          kind: ToastKind.warning,
+        );
     }
   }
 

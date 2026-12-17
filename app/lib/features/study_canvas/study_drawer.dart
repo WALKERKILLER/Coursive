@@ -52,13 +52,13 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
       ) as Map;
       if (!mounted) return;
       if (result['undone'] != true) {
-        owner._toast(l10n.bridgeRetained);
+        owner._toast(l10n.bridgeRetained, kind: ToastKind.warning);
         return;
       }
       setState(() => quiz['undone'] = true);
       await _save(turns);
     } catch (e) {
-      if (mounted) owner._toast(l10n.studyUndoFailure);
+      if (mounted) owner._toast(l10n.studyUndoFailure, kind: ToastKind.error);
     }
   }
 
@@ -485,7 +485,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
           (chip['kind'] == 'region' &&
               image != null &&
               snapshots.length >= 2)) {
-        owner._toast(l10n.drawerChipLimit);
+        owner._toast(l10n.drawerChipLimit, kind: ToastKind.warning);
         break;
       }
       chips.add(chip);

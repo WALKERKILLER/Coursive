@@ -460,7 +460,7 @@ extension _StudyEvidence on StudyCanvasState {
       try {
         page = await _loadPDFPage(card, view.page) as Map;
       } catch (_) {
-        if (mounted) _toast(l10n.studyEvidenceMissing);
+        if (mounted) _toast(l10n.studyEvidenceMissing, kind: ToastKind.warning);
         return;
       }
       if (!mounted || document != d || !d.cards.contains(card)) return;
@@ -473,7 +473,7 @@ extension _StudyEvidence on StudyCanvasState {
               sha256.convert(utf8.encode(text)).toString() != a.fingerprint) ||
           a.start < 0 || a.end < a.start || a.end > text.length ||
           (a.quote.isNotEmpty && text.substring(a.start, a.end) != a.quote)) {
-        _toast(l10n.studyEvidenceStale);
+        _toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
         return;
       }
     }

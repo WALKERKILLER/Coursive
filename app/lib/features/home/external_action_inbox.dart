@@ -7,6 +7,7 @@ import '../../core/app_state.dart';
 import '../../l10n/app_localizations.dart';
 import '../library/canvas_navigation.dart';
 import '../study_canvas/canvas_toolbar_layout.dart';
+import '../../widgets/states.dart';
 
 /// Surfaces pending requests even when the app started without a canvas.
 class ExternalActionInbox with WidgetsBindingObserver {
@@ -656,7 +657,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                                     if (skipped is int && skipped > 0) l.deskUnreadableReceipts(skipped),
                                   ];
                                   if (details.isNotEmpty) {
-                                    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(details.join('\n'))));
+                                    showToast(context, details.join('\n'), kind: ToastKind.warning);
                                   }
                                 }
                               } catch (error) {
@@ -694,11 +695,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
 
   void _error(Object error) {
     if (_closed || !context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.clearSnackBars();
-    messenger.showSnackBar(
-      SnackBar(content: Text('$error'), duration: const Duration(seconds: 2)),
-    );
+    showToast(context, '$error', kind: ToastKind.error);
   }
 
   void dispose() {

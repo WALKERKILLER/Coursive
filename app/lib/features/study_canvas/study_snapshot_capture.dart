@@ -152,7 +152,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
           onError: (Object e) {
             if (mounted) {
               _update(() => _snapshotPreparing = false);
-              _toast('$e');
+              _toast('$e', kind: ToastKind.error);
             }
           },
         );
@@ -206,7 +206,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
       if (!mounted) return;
       await _startConversation(bind: false, snapshot: snapshot);
     } catch (e) {
-      if (mounted) _toast('$e');
+      if (mounted) _toast('$e', kind: ToastKind.error);
     }
   }
 }

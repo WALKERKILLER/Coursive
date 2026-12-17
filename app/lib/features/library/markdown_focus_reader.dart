@@ -198,7 +198,7 @@ class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
                     leadingIcon: const Icon(Icons.copy_rounded),
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: n.body));
-                      showSnack(context, l10n.noteCopiedMarkdown);
+                      showToast(context, l10n.noteCopiedMarkdown, kind: ToastKind.success);
                     },
                     child: Text(l10n.noteCopyMarkdown),
                   ),

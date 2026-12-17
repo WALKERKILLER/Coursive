@@ -466,9 +466,9 @@ extension _CanvasStorage on StudyCanvasState {
         name: '学习画布-${widget.notebookId ?? widget.ctl.lectureId}.json',
         mime: 'application/json',
       );
-      if (saved && mounted) _toast(l10n.studyRecoverySaved);
+      if (saved && mounted) _toast(l10n.studyRecoverySaved, kind: ToastKind.success);
     } catch (e) {
-      if (mounted) _toast(l10n.studyExportError('$e'));
+      if (mounted) _toast(l10n.studyExportError('$e'), kind: ToastKind.error);
     }
   }
 }

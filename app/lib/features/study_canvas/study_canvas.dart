@@ -110,6 +110,7 @@ import 'transient_transform_layer.dart';
 import 'study_input_router.dart';
 
 import 'package:val_latex_flutter/val_latex_flutter.dart' hide Segment;
+import '../../widgets/states.dart';
 
 part 'study_clip_transcript.dart';
 part 'study_link_import.dart';
@@ -959,14 +960,8 @@ class StudyCanvasState extends State<StudyCanvas>
   @visibleForTesting
   Listenable get cameraUpdates => _camera;
 
-  void _toast(String s) {
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(content: Text(s), duration: const Duration(seconds: 2)),
-        );
-    }
+  void _toast(String s, {ToastKind kind = ToastKind.info}) {
+    if (mounted) showToast(context, s, kind: kind);
   }
 
   Future<bool> flush({
