@@ -516,7 +516,9 @@ class AppUpdater extends ChangeNotifier {
     final r = release, asset = r?.installer;
     if (asset == null || phase == UpdatePhase.downloading) return;
     if (routes.isEmpty) await probe();
-    final dir = Directory('${(await (directory ?? getTemporaryDirectory)()).path}/coursive-update');
+    // The per-user cache, not a shared temporary folder where another
+    // account could swap the file between its check and its install.
+    final dir = Directory('${(await (directory ?? getApplicationCacheDirectory)()).path}/coursive-update');
     if (await dir.exists()) await dir.delete(recursive: true);
     await dir.create(recursive: true);
     final target = File('${dir.path}/${asset.name}');
@@ -614,9 +616,15 @@ class AppUpdater extends ChangeNotifier {
         if (image == null || image.isEmpty) throw StateError('not an AppImage');
         // Beside the old file, so the rename that replaces it is atomic.
         final next = File('$image.update');
-        await f.copy(next.path);
-        await Process.run('chmod', ['755', next.path]);
-        await next.rename(image);
+        try {
+          await f.copy(next.path);
+          final chmod = await Process.run('chmod', ['755', next.path]);
+          if (chmod.exitCode != 0) throw ProcessException('chmod', [next.path], '${chmod.stderr}', chmod.exitCode);
+          await next.rename(image);
+        } catch (_) {
+          if (await next.exists()) await next.delete();
+          rethrow;
+        }
         return InstallOutcome.replaced;
     }
   }
