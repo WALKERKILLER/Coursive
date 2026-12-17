@@ -18312,6 +18312,108 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'微信扫一扫'**
   String get aboutRewardScan;
+
+  /// No description provided for @modelsConnectedCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个已连接'**
+  String modelsConnectedCount(int count);
+
+  /// No description provided for @modelsPendingHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'待完成 · 补上密钥或登录后即可使用'**
+  String get modelsPendingHint;
+
+  /// No description provided for @modelsPreferences.
+  ///
+  /// In zh, this message translates to:
+  /// **'助手偏好'**
+  String get modelsPreferences;
+
+  /// No description provided for @modelsQuickStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'从常用服务商开始'**
+  String get modelsQuickStart;
+
+  /// No description provided for @modelsBrowseAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'浏览全部服务商'**
+  String get modelsBrowseAll;
+
+  /// No description provided for @modelsSelectedUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个模型现在用不了：密钥可能失效或模型已下线。重新连接，或换一个模型。'**
+  String get modelsSelectedUnavailable;
+
+  /// No description provided for @addProviderIntro.
+  ///
+  /// In zh, this message translates to:
+  /// **'「仅需 Key」的服务商填好密钥就能用；「兼容接口」已预填好地址。'**
+  String get addProviderIntro;
+
+  /// No description provided for @addProviderKeyOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅需 Key'**
+  String get addProviderKeyOnly;
+
+  /// No description provided for @addProviderAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'已添加'**
+  String get addProviderAdded;
+
+  /// No description provided for @providerNotConnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'未连接'**
+  String get providerNotConnected;
+
+  /// No description provided for @providerStepTest.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试连接'**
+  String get providerStepTest;
+
+  /// No description provided for @providerTestIdle.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存后，用推荐的文本模型发一条测试消息，确认密钥和地址都能用。'**
+  String get providerTestIdle;
+
+  /// No description provided for @providerTesting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在测试连接…'**
+  String get providerTesting;
+
+  /// No description provided for @providerRetest.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新测试'**
+  String get providerRetest;
+
+  /// No description provided for @providerTestIdleSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接已保存。随时可以重新测试，确认它仍然可用。'**
+  String get providerTestIdleSaved;
+
+  /// No description provided for @providerTongji.
+  ///
+  /// In zh, this message translates to:
+  /// **'同济大学人工智能服务平台'**
+  String get providerTongji;
+
+  /// No description provided for @providerTongjiBlurb.
+  ///
+  /// In zh, this message translates to:
+  /// **'需在同济校园网或 VPN 内访问'**
+  String get providerTongjiBlurb;
 }
 
 class _AppLocalizationsDelegate
