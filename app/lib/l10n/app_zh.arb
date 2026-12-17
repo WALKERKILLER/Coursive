@@ -2744,7 +2744,7 @@
   "settingsLocalModels": "本地模型",
   "settingsMineru": "MinerU 课件解析",
   "settingsKnowledge": "知识库",
-  "settingsKnowledgeHint": "课程库位置、文件夹命名和导出",
+  "settingsKnowledgeHint": "Obsidian、Notion 同步与课程库位置",
   "settingsLibraryLocation": "课程库位置",
   "settingsSkillExport": "技能格式导出",
   "settingsData": "数据与同步",
@@ -5564,5 +5564,16 @@
   "settingsOnThisPage": "本页内容",
   "@settingsOnThisPage": {"description": "Heading of the outline of groups beside a wide settings pane"},
   "aboutDownload": "下载 {version}",
-  "@aboutDownload": {"placeholders": {"version": {}}}
+  "@aboutDownload": {"placeholders": {"version": {}}},
+  "knowledgeScopeTitle": "同步内容",
+  "knowledgeScopeAll": "全部课程",
+  "knowledgeScopeSome": "已选 {count} 门课程",
+  "@knowledgeScopeSome": {"placeholders": {"count": {"type": "int"}}},
+  "knowledgeScopeChosen": "指定课程",
+  "knowledgeScopeAllHint": "包括以后新增的课程",
+  "knowledgeScopeNone": "至少选择一门课程",
+  "knowledgeScopePickTitle": "选择要同步的课程",
+  "knowledgeScopeTranscripts": "包含转写稿",
+  "knowledgeScopeTranscriptsHint": "转写稿篇幅较长，关闭后只同步笔记",
+  "knowledgeScopeFooter": "同时适用于 Obsidian 和 Notion。缩小范围后，之前同步且未在那边改过的页面会被移除。"
 }

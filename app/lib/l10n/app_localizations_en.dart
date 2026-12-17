@@ -5004,7 +5004,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsKnowledge => '知识库';
 
   @override
-  String get settingsKnowledgeHint => '课程库位置、文件夹命名和导出';
+  String get settingsKnowledgeHint =>
+      'Obsidian and Notion sync, library location';
 
   @override
   String get settingsLibraryLocation => '课程库位置';
@@ -10219,4 +10220,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String aboutDownload(Object version) {
     return '下载 $version';
   }
+
+  @override
+  String get knowledgeScopeTitle => 'What to sync';
+
+  @override
+  String get knowledgeScopeAll => 'All courses';
+
+  @override
+  String knowledgeScopeSome(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count courses',
+      one: '1 course',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get knowledgeScopeChosen => 'Chosen courses';
+
+  @override
+  String get knowledgeScopeAllHint => 'Includes courses added later';
+
+  @override
+  String get knowledgeScopeNone => 'Choose at least one course';
+
+  @override
+  String get knowledgeScopePickTitle => 'Choose courses to sync';
+
+  @override
+  String get knowledgeScopeTranscripts => 'Include transcripts';
+
+  @override
+  String get knowledgeScopeTranscriptsHint =>
+      'Transcripts are long; turn this off to sync notes only';
+
+  @override
+  String get knowledgeScopeFooter =>
+      'Applies to both Obsidian and Notion. Narrowing it removes pages synced earlier that weren’t edited there.';
 }

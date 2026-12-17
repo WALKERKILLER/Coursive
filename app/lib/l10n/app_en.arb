@@ -322,5 +322,16 @@
   "pluginsUninstalled": "Uninstalled",
   "asrBalancedHint": "Each segment goes to the least busy channel, then the one used least recently.",
   "asrPreferHint": "Segments go to {name} while it has room; other channels take over when it is busy or cooling down.",
-  "settingsOnThisPage": "On this page"
+  "settingsOnThisPage": "On this page",
+  "knowledgeScopeTitle": "What to sync",
+  "knowledgeScopeAll": "All courses",
+  "knowledgeScopeSome": "{count, plural, =1{1 course} other{{count} courses}}",
+  "knowledgeScopeChosen": "Chosen courses",
+  "knowledgeScopeAllHint": "Includes courses added later",
+  "knowledgeScopeNone": "Choose at least one course",
+  "knowledgeScopePickTitle": "Choose courses to sync",
+  "knowledgeScopeTranscripts": "Include transcripts",
+  "knowledgeScopeTranscriptsHint": "Transcripts are long; turn this off to sync notes only",
+  "knowledgeScopeFooter": "Applies to both Obsidian and Notion. Narrowing it removes pages synced earlier that weren’t edited there.",
+  "settingsKnowledgeHint": "Obsidian and Notion sync, library location"
 }
