@@ -22,14 +22,8 @@ import (
 const UntitledCanvas = "未命名画布"
 
 func hasCanvas(root *os.Root, dir string) (bool, error) {
-	for _, name := range []string{canvasfiles.Directory} {
-		if _, err := root.Lstat(dir + "/" + name); err == nil {
-			return true, nil
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return false, err
-		}
-	}
-	return false, nil
+	empty, err := canvasfiles.Empty(root, dir)
+	return !empty, err
 }
 
 // canvasUpdated is the newest of the metadata time and the canvas files' times, in seconds.

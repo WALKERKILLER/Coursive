@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
+	"io"
 	"os"
 )
 
@@ -18,6 +19,24 @@ func partsRoot(board *os.Root) (*os.Root, error) {
 		return nil, ErrInvalid
 	}
 	return board.OpenRoot(Directory)
+}
+
+// An explicitly initialized board can have a completely empty parts
+// directory. Stray blobs without a manifest may be an incoming transfer.
+func Empty(root *os.Root, dir string) (bool, error) {
+	f, e := root.Open(dir + "/" + Directory)
+	if errors.Is(e, os.ErrNotExist) {
+		return true, nil
+	}
+	if e != nil {
+		return false, e
+	}
+	defer f.Close()
+	_, e = f.ReadDir(1)
+	if errors.Is(e, io.EOF) {
+		return true, nil
+	}
+	return false, e
 }
 
 func Current(board *os.Root) (View, error) {

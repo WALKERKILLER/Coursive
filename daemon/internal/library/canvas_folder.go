@@ -226,6 +226,21 @@ func (l *Library) OpenFolderMaterial(ctx context.Context, id, rel string) (*os.F
 // OpenSpaceFile recognizes only material roots registered by the library.
 func (l *Library) OpenSpaceFile(rel string) (*os.File, bool, error) {
 	parts := strings.Split(rel, "/")
+	// Canvas image widgets use the relative reference persisted on the card.
+	// Resolve only exact catalog entries. Neither a guessed filename nor a
+	// sibling path inside an existing material is a valid reference.
+	if parts[0] == "materials" {
+		if len(parts) != 3 {
+			return nil, true, ErrStudyInvalid
+		}
+		g := l.Native.Snapshot()
+		m, ok := g.Materials[parts[1]]
+		if !ok || m.Path != rel {
+			return nil, true, os.ErrNotExist
+		}
+		rel = g.Spaces[m.SpaceID].Dir() + "/" + m.Path
+		parts = strings.Split(rel, "/")
+	}
 	if len(parts) < 4 || parts[0] != "spaces" || parts[2] != "materials" {
 		return nil, false, nil
 	}

@@ -351,3 +351,49 @@ func TestStudyCanvasSameRevisionRemoteReplacementCannotOverwrite(t *testing.T) {
 		t.Fatal("remote content changed on rejection")
 	}
 }
+
+func TestNeverOpenedBoardAndPartlyArrivedBoard(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	board, err := l.CanvasForLecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := l.Abs(boardDir(t, l, board))
+	parts := filepath.Join(dir, canvasfiles.Directory)
+	if err := os.MkdirAll(parts, 0700); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := l.StudyCanvas(ctx, "one")
+	if err != nil || doc.Revision != 0 {
+		t.Fatal(err, doc.Revision)
+	}
+	if err = os.Mkdir(filepath.Join(parts, "blobs"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = l.StudyCanvas(ctx, "one"); !errors.Is(err, canvasfiles.ErrIncomplete) {
+		t.Fatal("missing manifest was treated as blank", err)
+	}
+}
+func TestSpaceRelativeImageUsesOnlyCataloguedFile(t *testing.T) {
+	l := reopenIndex(t, upgradedFixture(t))
+	for _, m := range l.Native.Snapshot().Materials {
+		if filepath.Ext(m.Path) != ".png" {
+			continue
+		}
+		f, ok, err := l.OpenSpaceFile(m.Path)
+		if err != nil || !ok {
+			t.Fatal(ok, err)
+		}
+		defer f.Close()
+		info, err := f.Stat()
+		if err != nil || info.Size() != m.Size {
+			t.Fatal("image size", err)
+		}
+		if _, ok, err := l.OpenSpaceFile(m.Path + ".tmp"); !ok || err == nil {
+			t.Fatal("accepted unregistered sibling")
+		}
+		return
+	}
+	t.Fatal("fixture missing image")
+}

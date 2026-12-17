@@ -154,6 +154,15 @@ func ReadStudy(root *os.Root, dir string) (StudyDocument, error) {
 	if errors.Is(err, os.ErrNotExist) {
 		return EmptyStudy(), nil
 	}
+	if err == nil && view.Document == nil && !view.Incomplete {
+		empty, e := canvasfiles.Empty(root, dir)
+		if e != nil {
+			return StudyDocument{}, e
+		}
+		if empty {
+			return EmptyStudy(), nil
+		}
+	}
 	if errors.Is(err, canvasfiles.ErrIncomplete) || err == nil && view.Document == nil {
 		return StudyDocument{}, errors.Join(ErrStudyConflict, canvasfiles.ErrIncomplete)
 	}
