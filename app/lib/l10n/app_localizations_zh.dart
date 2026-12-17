@@ -10285,4 +10285,57 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aboutRewardScan => '微信扫一扫';
+
+  @override
+  String modelsConnectedCount(int count) {
+    return '$count 个已连接';
+  }
+
+  @override
+  String get modelsPendingHint => '待完成 · 补上密钥或登录后即可使用';
+
+  @override
+  String get modelsPreferences => '助手偏好';
+
+  @override
+  String get modelsQuickStart => '从常用服务商开始';
+
+  @override
+  String get modelsBrowseAll => '浏览全部服务商';
+
+  @override
+  String get modelsSelectedUnavailable => '这个模型现在用不了：密钥可能失效或模型已下线。重新连接，或换一个模型。';
+
+  @override
+  String get addProviderIntro => '「仅需 Key」的服务商填好密钥就能用；「兼容接口」已预填好地址。';
+
+  @override
+  String get addProviderKeyOnly => '仅需 Key';
+
+  @override
+  String get addProviderAdded => '已添加';
+
+  @override
+  String get providerNotConnected => '未连接';
+
+  @override
+  String get providerStepTest => '测试连接';
+
+  @override
+  String get providerTestIdle => '保存后，用推荐的文本模型发一条测试消息，确认密钥和地址都能用。';
+
+  @override
+  String get providerTesting => '正在测试连接…';
+
+  @override
+  String get providerRetest => '重新测试';
+
+  @override
+  String get providerTestIdleSaved => '连接已保存。随时可以重新测试，确认它仍然可用。';
+
+  @override
+  String get providerTongji => '同济大学人工智能服务平台';
+
+  @override
+  String get providerTongjiBlurb => '需在同济校园网或 VPN 内访问';
 }

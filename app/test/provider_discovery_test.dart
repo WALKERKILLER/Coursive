@@ -42,6 +42,7 @@ class ProbeApi extends FakeApi {
   final int? status;
   final probes = <String>[];
   final defaults = <Object>[];
+  var saves = 0;
   Map<String, dynamic> get description => {
     'providers': [provider],
     'prefs': previous ?? {},
@@ -54,6 +55,7 @@ class ProbeApi extends FakeApi {
     Object body, {
     bool keyOnly = false,
   }) async {
+    saves++;
     expect(id, provider['id']);
     expect((body as Map)['api_key'], 'fixture');
     return description;
@@ -76,7 +78,7 @@ class ProbeApi extends FakeApi {
   }
 }
 
-Future<void> saveAndTest(WidgetTester t, ProbeApi api) async {
+Future<void> openSetup(WidgetTester t, ProbeApi api) async {
   final app = FakeApp(api);
   final controller = AssistantController(app, ScreenContext(), PlayerHub())
     ..models = api.description;
@@ -93,6 +95,10 @@ Future<void> saveAndTest(WidgetTester t, ProbeApi api) async {
       ),
     ),
   );
+}
+
+Future<void> saveAndTest(WidgetTester t, ProbeApi api) async {
+  await openSetup(t, api);
   await t.enterText(find.widgetWithText(TextField, 'API Key'), 'fixture');
   await t.tap(find.text(l10n.commonSave));
   await t.pumpAndSettle();
@@ -132,7 +138,7 @@ void main() {
           id == 'openai' ? findsOneWidget : findsNothing,
         );
         expect(find.text(l10n.accessKey), findsOneWidget);
-        expect(find.text(l10n.accessBilling), findsOneWidget);
+        // A signed-in account opens on its own method and offers the saved key.
         expect(
           find.text(l10n.accessSwitchBilling),
           id == 'openai' ? findsOneWidget : findsNothing,
@@ -141,6 +147,13 @@ void main() {
           find.text(l10n.accessSaved),
           id == 'openai' ? findsOneWidget : findsNothing,
         );
+        if (id == 'openai') {
+          expect(find.widgetWithText(TextField, 'API Key'), findsNothing);
+          await t.tap(find.text(l10n.accessKey));
+          await t.pumpAndSettle();
+        }
+        expect(find.widgetWithText(TextField, 'API Key'), findsOneWidget);
+        expect(find.text(l10n.accessBilling), findsOneWidget);
       },
     );
   }
@@ -229,6 +242,32 @@ void main() {
       }
     });
   }
+
+  testWidgets(
+    'retesting a saved provider probes its test model without saving',
+    (t) async {
+      final api = ProbeApi({
+        'id': 'fixture',
+        'name': 'Fixture',
+        'custom': true,
+        'configured': true,
+        'key_hint': '…test',
+        'base_url': 'https://fixture.invalid',
+        'models': [
+          {'id': 'chat-lite'},
+        ],
+        'test_model': 'chat-lite',
+      });
+      await openSetup(t, api);
+      expect(find.text(l10n.providerTestIdleSaved), findsOneWidget);
+      await t.tap(find.text(l10n.providerRetest));
+      await t.pumpAndSettle();
+      expect(api.probes, ['chat-lite']);
+      expect(api.saves, 0);
+      expect(api.defaults, isEmpty);
+      expect(find.text(l10n.providerTestOk('chat-lite', 1)), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'provider save preserves automatic image capability and manual overrides',

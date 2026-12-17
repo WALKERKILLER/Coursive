@@ -34,6 +34,7 @@ import 'diagnostics.dart';
 import 'knowledge_settings.dart';
 import 'mineru_settings.dart';
 import 'models_page.dart';
+import 'provider_presets.dart';
 import 'settings_common.dart';
 import 'settings_focus.dart';
 import 'watch_settings.dart';
@@ -1292,12 +1293,17 @@ class _AssistantSettings extends StatelessWidget {
       children: [
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.memory_rounded),
+          leading: a.selected == null
+              ? const Icon(Icons.memory_rounded)
+              : ProviderLogo(
+                  providerId: '${a.selected!['provider']}',
+                  size: 28,
+                ),
           title: Text(l10n.settingsModels),
           subtitle: Text(
             a.selected == null
                 ? l10n.commonNotConfigured
-                : '${a.selected!['provider']} / ${a.selected!['model']}',
+                : '${presetFor('${a.selected!['provider']}')?.name ?? a.providers.where((p) => p['id'] == a.selected!['provider']).firstOrNull?['name'] ?? a.selected!['provider']} · ${a.selectedModelInfo?['name'] ?? a.selected!['model']}',
           ),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => Navigator.of(
