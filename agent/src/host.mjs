@@ -1071,7 +1071,10 @@ const server = createServer(async (req, res) => {
 	send(res, 404, { error: "not found" });
 });
 
-server.listen(0, "127.0.0.1", () => {
+// A restricted desktop sandbox can allow a single loopback endpoint.
+// Leave port allocation to the OS in a normal installation.
+const hostPort = Number(process.env.COURSIVE_AGENT_PORT || 0);
+server.listen(hostPort, "127.0.0.1", () => {
 	process.stdout.write(`AGENT_READY ${server.address().port}\n`);
 });
 
