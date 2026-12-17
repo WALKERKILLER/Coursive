@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/datasync"
 	"github.com/walkerkiller/coursive/daemon/internal/events"
 	"github.com/walkerkiller/coursive/daemon/internal/upgrade"
 )
@@ -142,7 +143,7 @@ func (h *DaemonHost) lineage(fallback string) string {
 	return fallback
 }
 
-func (h *DaemonHost) prepare(source string, startup bool) error {
+func (h *DaemonHost) prepare(source string, startup bool, peer *datasync.UpgradePeer) error {
 	inv, err := upgrade.Inspect(source)
 	if err != nil {
 		return err
@@ -152,6 +153,9 @@ func (h *DaemonHost) prepare(source string, startup bool) error {
 	}
 	if startup {
 		inv.LibraryID = h.lineage(inv.LibraryID)
+		if peer != nil {
+			inv.LibraryID = peer.ID()
+		}
 	} else {
 		if _, err = upgrade.Preflight(h.ctx, source, h.root); err != nil {
 			return err
@@ -191,14 +195,31 @@ func (h *DaemonHost) quiesce() bool {
 
 func (h *DaemonHost) migrate(source string, startup bool) {
 	epoch := h.status().Epoch
-	if err := h.prepare(source, startup); err != nil {
+	var peer *datasync.UpgradePeer
+	if startup {
+		h.progress("probe", 0, 1)
+		var probeErr error
+		peer, probeErr = h.peer()
+		if probeErr != nil {
+			h.failed(probeErr, false)
+			return
+		}
+	}
+	if err := h.prepare(source, startup, peer); err != nil {
 		h.failed(err, !startup)
 		return
 	}
 	var prior uint64
 	var err error
 	if startup {
-		_, err = upgrade.Activate(h.ctx, source, h.root, h.progress)
+		if peer != nil && peer.Native() {
+			_, err = upgrade.ActivateJoined(h.ctx, h.root, h.progress, func(ctx context.Context, shadow string, l upgrade.Ledger) error {
+				h.progress("reconciling", 0, 1)
+				return peer.Join(ctx, shadow, replicationMap(l))
+			})
+		} else {
+			_, err = upgrade.Activate(h.ctx, source, h.root, h.progress)
+		}
 	} else {
 		if !h.quiesce() {
 			h.failed(errors.New("客户端无法保存全部修改，已取消切换"), true)

@@ -272,6 +272,9 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 	srv.Data = &datasync.Service{Launch: g.Go, AcquireFolder: g.folder(opts.AcquireFolder), Roots: datasync.Roots{Library: cfg.LibraryRoot, Data: dataDir}, App: server.Version,
 		State: srv.UserState, MergeState: srv.MergeUserState, ApplyFiles: lib.ApplySyncFiles, LearningState: srv.LearningState, MergeLearningState: srv.MergeLearningState, Changed: srv.DataArrived, Publish: bus.Publish,
 		Seal: vault.Seal, Unseal: vault.Unseal}
+	if err = h.prepareReplication(srv.Data); err != nil {
+		return err
+	}
 	g.handler = srv.Handler()
 	g.Go(func() { reg.Refresh(ctx) })
 	g.Go(func() { mgr.Run(ctx) })

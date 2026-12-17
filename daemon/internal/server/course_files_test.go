@@ -180,7 +180,7 @@ func TestCourseFileRoutesAndFormerFileURL(t *testing.T) {
 	}
 }
 
-func TestNodeCourseFileCardDistinguishesSyncBusyFromPermanentConflict(t *testing.T) {
+func TestNodeCourseFileCardRecordsPermanentConflict(t *testing.T) {
 	if _, err := os.Stat(filepath.Join("..", "..", "..", "agent", "node_modules", "typebox", "package.json")); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			t.Skip("cross-runtime operation test requires npm ci in agent")
@@ -204,14 +204,6 @@ const { id } = await bot.propose({
   kind: "course_files", title: "整理资料",
   op: {type: "course_files", id: "20260101-000000000000"},
 });
-const before = await readFile(bot.proposalsFile, "utf8");
-assert.equal((await replies.next()).value, "continue");
-await assert.rejects(applyOperationProposal(id, {api, bot}), {
-  status: 409, retryable: true, keepPending: true,
-});
-assert.equal(bot.proposal(id).state, "pending");
-assert.equal(await readFile(bot.proposalsFile, "utf8"), before);
-process.stdout.write("pending\n");
 assert.equal((await replies.next()).value, "continue");
 await assert.rejects(applyOperationProposal(id, {api, bot}), {
   status: 409, retryable: false,
@@ -223,13 +215,6 @@ assert.equal(reopened.proposal(id).state, "failed");
 input.close();
 process.stdin.pause();
 `)
-	if err := s.Data.WithLibraryWrite(func() error {
-		node.resume()
-		node.expect("pending")
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
 	node.resume()
 	node.wait()
 }

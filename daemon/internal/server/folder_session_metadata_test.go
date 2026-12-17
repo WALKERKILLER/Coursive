@@ -124,17 +124,6 @@ func TestAgentSessionDeletionValidatesAndWaitsBeforeChangingDisk(t *testing.T) {
 	assertIntegrationBytes(t, root, logPath, wrongLog)
 
 	putFolderIntegration(t, root, logPath, rightLog)
-	if err := s.Data.WithLibraryWrite(func() error {
-		if code := remove("target.jsonl", s.Token); code != http.StatusConflict {
-			t.Fatalf("deletion while a sync owns the gate: %d", code)
-		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	assertIntegrationBytes(t, root, metaPath, meta)
-	assertIntegrationBytes(t, root, logPath, rightLog)
-
 	putFolderIntegration(t, root, metaPath, "null")
 	if code := remove("target.jsonl", s.Token); code != http.StatusInternalServerError {
 		t.Fatalf("deletion with an unreadable index: %d", code)

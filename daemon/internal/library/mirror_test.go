@@ -91,7 +91,7 @@ func TestMirrorJournalRejectsLinkedPaths(t *testing.T) {
 func pendingActivity(t *testing.T, l *Library, seconds int64) *mirrorTx {
 	t.Helper()
 	m := l.beginMirror()
-	if err := m.publishJSON("activity.json", map[string]any{"rows": []store.ActivityRow{{Day: "2026-10-13", Kind: "watch", Seconds: seconds}}}); err != nil {
+	if err := m.publishJSON(l.activityDir()+".json", map[string]any{"rows": []store.ActivityRow{{Day: "2026-10-13", Kind: "watch", Seconds: seconds}}}); err != nil {
 		t.Fatal(err)
 	}
 	return m
@@ -156,7 +156,7 @@ func TestJournalRecoveryPrunesOnlyAbandonedPublicationTemps(t *testing.T) {
 func TestMirrorFailedCommitRestoresFile(t *testing.T) {
 	ctx := context.Background()
 	l, _ := openLib(t)
-	path := filepath.Join(l.Root, "activity.json")
+	path := filepath.Join(l.Root, l.activityDir()+".json")
 	if err := l.AddActivity(ctx, "", "2026-10-13", "watch", "", "", 300, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestMirrorFailedCommitRestoresFile(t *testing.T) {
 func TestMirrorRecoveryAfterCrash(t *testing.T) {
 	ctx := context.Background()
 	l, st := openLib(t)
-	path := filepath.Join(l.Root, "activity.json")
+	path := filepath.Join(l.Root, l.activityDir()+".json")
 	if err := l.AddActivity(ctx, "", "2026-10-13", "watch", "", "", 300, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -467,7 +467,7 @@ func TestUnsettledCommittedJournalKeepsItsOldMarker(t *testing.T) {
 	if _, err := st.DB.Exec("INSERT INTO mirror_commits(token, at) VALUES(?, ?)", m.token(), time.Now().Add(-8*24*time.Hour).Unix()); err != nil {
 		t.Fatal(err)
 	}
-	path := l.Abs("activity.json")
+	path := l.Abs(l.activityDir() + ".json")
 	committed, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -546,7 +546,7 @@ func TestLegacyJournalRecoveryFollowedByActivityPublication(t *testing.T) {
 	if err := l.AddActivity(ctx, "r1", "2026-10-13", "watch", "", "", 120, 0); err != nil {
 		t.Fatal(err)
 	}
-	const rel = "activity/2026.json"
+	rel := l.activityDir() + "/2026.json"
 	before, err := os.ReadFile(l.Abs(rel))
 	if err != nil {
 		t.Fatal(err)

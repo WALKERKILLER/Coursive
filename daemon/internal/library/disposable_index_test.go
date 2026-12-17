@@ -70,7 +70,7 @@ func TestJournalRecoveryWithoutDB(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			after, err := root.ReadFile("activity.json")
+			after, err := root.ReadFile(l.activityDir() + ".json")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -80,7 +80,7 @@ func TestJournalRecoveryWithoutDB(t *testing.T) {
 			if err != nil || journals(t, rebuilt) != 0 {
 				t.Fatal(err, "unsettled journal")
 			}
-			got, err := root.ReadFile("activity.json")
+			got, err := root.ReadFile(l.activityDir() + ".json")
 			if phase == vault.Prepared {
 				if len(rows) != 0 || !errors.Is(err, os.ErrNotExist) {
 					t.Fatal("uncommitted image survived")

@@ -83,10 +83,10 @@ var stored = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp":
 
 // Export writes a backup archive to w.
 func (s *Service) Export(ctx context.Context, w io.Writer, withMedia bool) error {
-	if err := s.runMu.acquire(ctx); err != nil {
+	if err := s.control.acquire(ctx); err != nil {
 		return err
 	}
-	defer s.runMu.Unlock()
+	defer s.control.Unlock()
 	library, err := s.Roots.ScanLibrary(withMedia)
 	if err != nil {
 		return err
@@ -360,7 +360,8 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 		}
 		return res, ErrBusy
 	}
-	defer s.runMu.Unlock()
+	defer s.local.Unlock()
+	defer s.control.Unlock()
 	checkRoots, err := s.Roots.retainIdentity()
 	if err != nil {
 		return res, err

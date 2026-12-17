@@ -4,10 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"golang.org/x/text/unicode/norm"
 	"io"
 	"log/slog"
 	"os"
@@ -15,14 +12,6 @@ import (
 	"strings"
 	"time"
 )
-
-type hashRec struct {
-	Size  int64  `json:"size"`
-	MTime int64  `json:"mtime_ns"`
-	Hash  string `json:"sha256"`
-}
-
-func (s *Service) cachePath() string { return filepath.Join(s.Roots.Data, "sync-cache.json") }
 
 func hashFile(p string) (string, error) {
 	f, err := os.Open(p)
@@ -37,62 +26,6 @@ func hashFile(p string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// localFiles lists this device's files with their hashes, reusing hashes of
-// files whose size and time did not change.
-func (s *Service) localFiles(ctx context.Context, media bool) (map[string]File, map[string]string, error) {
-	return s.localFilesScoped(ctx, media, nil)
-}
-
-func (s *Service) localFilesScoped(ctx context.Context, media bool, accept func(File) bool) (map[string]File, map[string]string, error) {
-	s.setProgress(&Progress{Step: "检查本地文件"})
-	cache := map[string]hashRec{}
-	if b, err := os.ReadFile(s.cachePath()); err == nil {
-		json.Unmarshal(b, &cache)
-	}
-	files := map[string]File{}
-	hashes := map[string]string{}
-	next := map[string]hashRec{}
-	library, err := s.Roots.ScanLibrary(media)
-	if err != nil {
-		return nil, nil, err
-	}
-	data, scanErr := s.Roots.ScanData()
-	if scanErr != nil && !errors.Is(scanErr, errProfileUnavailable) {
-		return nil, nil, scanErr
-	}
-	all := append(library, data...)
-	for i, f := range all {
-		if i%50 == 0 {
-			s.setProgress(&Progress{Step: "检查本地文件", Done: i, Total: len(all)})
-		}
-		f.Path = norm.NFC.String(f.Path)
-		if _, exists := files[f.Path]; exists {
-			return nil, nil, fmt.Errorf("同步路径重名：%s", f.Path)
-		}
-
-		if accept != nil && !accept(f) {
-			continue
-		}
-		if err := ctx.Err(); err != nil {
-			return nil, nil, err
-		}
-		rec, ok := cache[f.Path]
-		if !ok || rec.Size != f.Size || rec.MTime != f.ModTime.UnixNano() {
-			h, err := hashFile(f.Abs)
-			if err != nil {
-				return nil, nil, err
-			}
-			rec = hashRec{Size: f.Size, MTime: f.ModTime.UnixNano(), Hash: h}
-		}
-		files[f.Path], hashes[f.Path], next[f.Path] = f, rec.Hash, rec
-	}
-	s.setProgress(&Progress{Step: "检查本地文件", Done: len(all), Total: len(all)})
-	if b, err := json.Marshal(next); err == nil {
-		writeFile(s.cachePath(), time.Time{}, func(f *os.File) error { _, err := f.Write(b); return err })
-	}
-	return files, hashes, scanErr
-}
-
 // Sync runs one round on the configured connection.
 func (s *Service) Sync(ctx context.Context) (Result, error) {
 	return s.sync(ctx, nil)
@@ -103,10 +36,20 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
-	if !s.runMu.TryLock() {
+	if !s.controlAvailable() {
 		return Result{}, ErrBusy
 	}
-	defer s.runMu.Unlock()
+	admitted := false
+	defer func() {
+		if !admitted {
+			s.control.Unlock()
+			return
+		}
+		s.mu.Lock()
+		close(s.roundDone)
+		s.roundDone = nil
+		s.mu.Unlock()
+	}()
 	s.mu.Lock()
 	s.loadLocked()
 	if admit != nil && (s.indexPausedLocked() || !admit()) {
@@ -133,8 +76,11 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 	}
 	generation := s.saveGeneration
 	s.running = true
+	s.roundDone = make(chan struct{})
+	admitted = true
 	s.indexRemaining = syncIndexTimeout
 	s.mu.Unlock()
+	s.control.Unlock()
 	s.setProgress(&Progress{Step: "连接同步资料库"})
 	res, err := s.transfer(ctx, admit != nil)
 	res.At = time.Now().UnixMilli()

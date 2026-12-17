@@ -152,8 +152,8 @@ func (s *Service) runAutomaticSync(ctx context.Context, pending *pendingSync) bo
 	return err != nil || result.Partial
 }
 
-// SyncFolderOnResume keeps compatibility with clients that used the old route.
-func (s *Service) SyncFolderOnResume(ctx context.Context) (Result, error) {
+// Resume coalesces foreground refreshes.
+func (s *Service) Resume(ctx context.Context) (Result, error) {
 	return s.sync(ctx, func() bool {
 		if !s.cfg.FullLibrary || !s.cfg.Auto || !s.cfg.configured() || s.cfg.URL != "" && time.Since(s.lastResume) < 20*time.Second {
 			return false

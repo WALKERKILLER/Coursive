@@ -137,7 +137,13 @@ func (f *WebDAV) put(ctx context.Context, p string, r io.Reader) error {
 	used := false
 	_, e := f.dav.Put(ctx, p, func() (io.ReadCloser, int64, error) {
 		if used {
-			return nil, 0, errors.New("同步写入无法重试，请稍后重试")
+			seeker, ok := r.(io.Seeker)
+			if !ok {
+				return nil, 0, errors.New("同步写入无法重试，请稍后重试")
+			}
+			if _, e := seeker.Seek(0, io.SeekStart); e != nil {
+				return nil, 0, e
+			}
 		}
 		used = true
 		return io.NopCloser(r), size, nil
@@ -314,9 +320,17 @@ func (f *LocalFolder) create(ctx context.Context, p string, b []byte) error {
 	if !validFolderPath(p) {
 		return errors.New("无效的同步路径")
 	}
+	if err := f.root.MkdirAll(filepath.FromSlash(path.Dir(p)), 0700); err != nil {
+		return err
+	}
 	return filecommit.Create(f.root, filepath.FromSlash(p), bytes.NewReader(b), 0600)
 }
 func (f *WebDAV) create(ctx context.Context, p string, b []byte) error {
+	if parent(p) != "" {
+		if e := f.dav.MkdirAll(ctx, parent(p)); e != nil {
+			return e
+		}
+	}
 	_, err := f.dav.Put(ctx, p, func() (io.ReadCloser, int64, error) { return io.NopCloser(bytes.NewReader(b)), int64(len(b)), nil }, "*")
 	if errors.Is(err, ErrChanged) {
 		return os.ErrExist

@@ -13,8 +13,8 @@ func TestUnavailableLibraryDoesNotPublishDeletions(t *testing.T) {
 	for _, kind := range []string{"webdav", "folder"} {
 		t.Run(kind, func(t *testing.T) {
 			a, b := newDevice(t), newDevice(t)
-			rel := "library/courses/pilot/note.md"
-			a.write(t, "library/courses/pilot/course.json", `{"id":"local-pilot"}`, 0)
+			rel := "library/" + testContent + "courses/pilot/note.md"
+			a.write(t, "library/"+testContent+"courses/pilot/course.json", `{"id":"local-pilot"}`, 0)
 			a.write(t, rel, "keep on both devices", 0)
 			if kind == "webdav" {
 				srv := davServer(t)
@@ -90,7 +90,7 @@ func folderChatFixture(t *testing.T) (*Service, *Service, string, string, string
 	a, ar := folderFixture(t)
 	b, _ := folderFixture(t)
 	body := "{\"type\":\"session\",\"id\":\"s1\"}\n{\"id\":\"message\",\"text\":\"keep\"}\n"
-	writeFolderTest(t, ar, "courses/pilot/course.json", `{"id":"local-pilot"}`)
+	writeFolderTest(t, ar, testContent+"courses/pilot/course.json", `{"id":"local-pilot"}`)
 	writeFolderTest(t, a.Roots.Data, "agent/sessions-meta.json", `{"s1":{"course_id":"local-pilot","kind":"course"}}`)
 	writeFolderTest(t, a.Roots.Data, "agent/sessions/old_s1.jsonl", body)
 	configureTest(t, a, remote)
@@ -146,7 +146,7 @@ func TestFolderLocalReassignmentDoesNotDeleteSessionOrBlock(t *testing.T) {
 func TestFolderNonIndexFilesRemainPortable(t *testing.T) {
 	a, b, _, _, body := folderChatFixture(t)
 	for _, s := range []*Service{a, b} {
-		writeFolderTest(t, s.Roots.Library, "quizzes/notes.txt", `[]`)
+		writeFolderTest(t, s.Roots.Library, testSpace+"quizzes/notes.txt", `[]`)
 		writeFolderTest(t, s.Roots.Data, "agent/sessions/notes.txt", "not a session")
 		writeFolderTest(t, s.Roots.Data, "agent/course-sessions/unselected.json", "not json")
 	}
@@ -156,7 +156,7 @@ func TestFolderNonIndexFilesRemainPortable(t *testing.T) {
 	}
 	assertFolderBytes(t, b.Roots.Data, "agent/sessions/old_s1.jsonl", body)
 	for _, s := range []*Service{a, b} {
-		assertFolderBytes(t, s.Roots.Library, "quizzes/notes.txt", `[]`)
+		assertFolderBytes(t, s.Roots.Library, testSpace+"quizzes/notes.txt", `[]`)
 		assertFolderBytes(t, s.Roots.Data, "agent/sessions/notes.txt", "not a session")
 	}
 }
@@ -167,7 +167,7 @@ func TestFolderMalformedTrackedFilesStopWithPath(t *testing.T) {
 			a, b, remote, old, body := folderChatFixture(t)
 			root, path, bad := a.Roots.Data, old, "broken"
 			if kind == "quiz" {
-				root, path, bad = a.Roots.Library, "quizzes/q.json", `[]`
+				root, path, bad = a.Roots.Library, testSpace+"quizzes/q.json", `[]`
 				writeFolderTest(t, root, path, `{"quiz":{"course_id":"local-pilot"},"attempts":[]}`)
 				runFolderTest(t, a)
 				runFolderTest(t, b)
@@ -178,7 +178,7 @@ func TestFolderMalformedTrackedFilesStopWithPath(t *testing.T) {
 				t.Fatal(err)
 			}
 			writeFolderTest(t, root, path, bad)
-			if _, err := a.Sync(context.Background()); err == nil || !strings.Contains(err.Error(), filepath.Join(root, path)) {
+			if _, err := a.Sync(context.Background()); err == nil || !strings.Contains(err.Error(), filepath.ToSlash(path)) {
 				t.Fatalf("missing actionable path: %v", err)
 			}
 			after, err := os.ReadFile(manifest)
@@ -202,7 +202,7 @@ func TestFolderExportsSeveralCoursesWithoutMixingSessions(t *testing.T) {
 	}
 	raw, _ := json.Marshal(meta)
 	writeFolderTest(t, s.Roots.Data, "agent/sessions-meta.json", string(raw))
-	writeFolderTest(t, root, "courses/pilot/course.json", `{"id":"local-pilot"}`)
+	writeFolderTest(t, root, testContent+"courses/pilot/course.json", `{"id":"local-pilot"}`)
 	// Use the public sync path and inspect the exported manifest's ownership.
 	remote := t.TempDir()
 	if _, err := s.Configure(context.Background(), Settings{Kind: "folder", LocalFolder: remote, Media: true}); err != nil {
@@ -210,7 +210,7 @@ func TestFolderExportsSeveralCoursesWithoutMixingSessions(t *testing.T) {
 	}
 	// Each course needs a stable local directory to establish scope.
 	for _, id := range ids {
-		writeFolderTest(t, root, "courses/"+id+"/course.json", `{"id":"`+id+`"}`)
+		writeFolderTest(t, root, testContent+"courses/"+id+"/course.json", `{"id":"`+id+`"}`)
 	}
 	runFolderTest(t, s)
 	raw, err := os.ReadFile(filepath.Join(remote, "devices", s.cfg.DeviceID+".json"))
@@ -299,8 +299,8 @@ func TestFolderRemovedCourseDoesNotPoisonLaterRounds(t *testing.T) {
 	remote := t.TempDir()
 	a, ar := folderFixture(t)
 	b, br := folderFixture(t)
-	writeFolderTest(t, ar, "courses/pilot/course.json", `{"id":"local-pilot"}`)
-	writeFolderTest(t, ar, "courses/pilot/note.md", "remove with course")
+	writeFolderTest(t, ar, testContent+"courses/pilot/course.json", `{"id":"local-pilot"}`)
+	writeFolderTest(t, ar, testContent+"courses/pilot/note.md", "remove with course")
 	configureTest(t, a, remote)
 	configureTest(t, b, remote)
 	runFolderTest(t, a)
@@ -321,14 +321,14 @@ func TestFolderRemovedCourseDoesNotPoisonLaterRounds(t *testing.T) {
 		if err := json.Unmarshal(raw, &old); err != nil {
 			t.Fatal(err)
 		}
-		delete(old, "courses")
+		delete(old, testContent+"courses")
 		raw, _ = json.Marshal(old)
 		if err := os.WriteFile(bases[0], raw, 0600); err != nil {
 			t.Fatal(err)
 		}
 		runFolderTest(t, dev)
 	}
-	if err := os.RemoveAll(filepath.Join(ar, "courses/pilot")); err != nil {
+	if err := os.RemoveAll(filepath.Join(ar, testContent+"courses/pilot")); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 3; i++ {
@@ -336,7 +336,7 @@ func TestFolderRemovedCourseDoesNotPoisonLaterRounds(t *testing.T) {
 		runFolderTest(t, b)
 	}
 	for _, root := range []string{ar, br} {
-		if _, err := os.Stat(filepath.Join(root, "courses/pilot/note.md")); !os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(root, testContent+"courses/pilot/note.md")); !os.IsNotExist(err) {
 			t.Fatal("course content reappeared", err)
 		}
 	}

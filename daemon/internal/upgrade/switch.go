@@ -72,14 +72,14 @@ func (s slot) clear() error {
 // Activate revalidates after quiescence and after all database handles close.
 // Once the old root moves, cancellation cannot interrupt the second rename.
 func Activate(ctx context.Context, source, active string, p Progress) (Ledger, error) {
-	return activate(ctx, source, active, 0, p)
+	return activate(ctx, source, active, 0, p, nil)
 }
 
 // Replace preserves earlier backups, including any original pre-upgrade root.
 func Replace(ctx context.Context, source, active string, p Progress) (Ledger, uint64, error) {
 	for i := uint64(1); i > 0; i++ {
 		if _, err := os.Lstat(previous(active, i)); errors.Is(err, fs.ErrNotExist) {
-			l, err := activate(ctx, source, active, i, p)
+			l, err := activate(ctx, source, active, i, p, nil)
 			return l, i, err
 		} else if err != nil {
 			return Ledger{}, 0, err
@@ -88,7 +88,14 @@ func Replace(ctx context.Context, source, active string, p Progress) (Ledger, ui
 	return Ledger{}, 0, fs.ErrInvalid
 }
 func previous(name string, i uint64) string { return name + ".previous-" + strconv.FormatUint(i, 10) }
-func activate(ctx context.Context, source, active string, prior uint64, p Progress) (Ledger, error) {
+
+// ActivateJoined reconciles a verified shadow with a read-only exchange.
+// Both the independent conversion audit and the merged inventory are retained.
+func ActivateJoined(ctx context.Context, active string, p Progress, join func(context.Context, string, Ledger) error) (Ledger, error) {
+	return activate(ctx, active, active, 0, p, join)
+}
+
+func activate(ctx context.Context, source, active string, prior uint64, p Progress, join func(context.Context, string, Ledger) error) (Ledger, error) {
 	var l Ledger
 	s, err := openSlot(active)
 	if prior != 0 {
@@ -118,6 +125,11 @@ func activate(ctx context.Context, source, active string, prior uint64, p Progre
 	l, err = Verify(ctx, source, filepath.Join(s.parent.Name(), s.shadow))
 	if err != nil {
 		return l, err
+	}
+	if join != nil {
+		if err = s.join(ctx, source, &l, join); err != nil {
+			return l, err
+		}
 	}
 	hash, _, err := vault.Digest(ctx, s.parent, s.shadow+"/"+ledgerName)
 	if err != nil {
@@ -225,7 +237,11 @@ func (s slot) verifyPublished(record switchRecord) error {
 		return err
 	}
 	files = slices.DeleteFunc(files, func(f legacy.File) bool { return f.Name == ledgerName })
-	if !slices.Equal(files, l.Outputs) {
+	expected := l.Outputs
+	if l.Joined != nil {
+		expected = l.Joined
+	}
+	if !slices.Equal(files, expected) {
 		return errors.New("changed shadow after switch")
 	}
 	return nil
@@ -278,4 +294,61 @@ func RetainShadow(active string) error {
 			return err
 		}
 	}
+}
+
+func (s slot) join(ctx context.Context, source string, l *Ledger, merge func(context.Context, string, Ledger) error) error {
+	shadow := filepath.Join(s.parent.Name(), s.shadow)
+	if err := merge(ctx, shadow, *l); err != nil {
+		return err
+	}
+	dst, err := s.parent.OpenRoot(s.shadow)
+	if err != nil {
+		return err
+	}
+	defer dst.Close()
+	graph, err := spaces.Open(dst)
+	if err != nil {
+		return err
+	}
+	if graph.Format.LibraryID != l.LibraryID {
+		return spaces.ErrGraph
+	}
+	files, err := legacy.Scan(ctx, dst)
+	if err != nil {
+		return err
+	}
+	l.Joined = slices.DeleteFunc(files, func(f legacy.File) bool { return f.Name == ledgerName })
+	if err = spaces.Write(dst, ledgerName, l); err != nil {
+		return err
+	}
+	src, err := os.OpenRoot(source)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	now, err := legacy.Scan(ctx, src)
+	if err != nil {
+		return err
+	}
+	if len(now) != len(l.Inputs) {
+		return spaces.ErrGraph
+	}
+	for i, v := range now {
+		if v != l.Inputs[i].File {
+			return errors.New("source changed while joining")
+		}
+	}
+	return nil
+}
+
+// ReadLedger provides migration metadata without exporting a legacy parser.
+func ReadLedger(active string) (Ledger, error) {
+	var l Ledger
+	root, err := os.OpenRoot(active)
+	if err != nil {
+		return l, err
+	}
+	defer root.Close()
+	err = spaces.Read(root, ledgerName, &l)
+	return l, err
 }

@@ -167,10 +167,19 @@ func Open(root *os.Root) (*Graph, error) {
 	if err != nil {
 		return nil, err
 	}
+	return Validate(f, func(name string, v any) error { return Read(root, name, v) }, func(dir, leaf string, fn func(string) error) error { return visit(root, dir, leaf, fn) })
+}
+
+// Validate shares the same graph checks between a projected transfer and
+// a local open. The callbacks only expose structural records.
+func Validate(f Format, read func(string, any) error, walk func(string, string, func(string) error) error) (*Graph, error) {
+	if f.Version != Version || !validID(f.LibraryID) {
+		return nil, ErrGraph
+	}
 	g := &Graph{f, map[string]Space{}, map[string]Canvas{}, map[string]Material{}, map[string]Conversation{}}
-	err = visit(root, "spaces", "space.json", func(name string) error {
+	err := walk("spaces", "space.json", func(name string) error {
 		var s Space
-		if err := Read(root, name, &s); err != nil {
+		if err := read(name, &s); err != nil {
 			return err
 		}
 		if !validID(s.ID) || s.Key != Key(f.LibraryID, "space-key", s.ID) || s.Dir() != path.Dir(name) || g.Spaces[s.ID].ID != "" {
@@ -190,9 +199,9 @@ func Open(root *os.Root) (*Graph, error) {
 			paths[strings.ToLower(m.Path)] = true
 			g.Materials[m.ID] = m
 		}
-		err := visit(root, s.Dir()+"/canvases", "canvas.json", func(name string) error {
+		err := walk(s.Dir()+"/canvases", "canvas.json", func(name string) error {
 			var c Canvas
-			if err := Read(root, name, &c); err != nil {
+			if err := read(name, &c); err != nil {
 				return err
 			}
 			if !validID(c.ID) || c.SpaceID != s.ID || c.Key != Key(f.LibraryID, "canvas", c.ID) || c.Dir(s) != path.Dir(name) || g.Canvases[c.ID].ID != "" {
@@ -209,9 +218,9 @@ func Open(root *os.Root) (*Graph, error) {
 				return ErrGraph
 			}
 		}
-		return visit(root, s.Dir()+"/conversations", "conversation.json", func(name string) error {
+		return walk(s.Dir()+"/conversations", "conversation.json", func(name string) error {
 			var c Conversation
-			if err := Read(root, name, &c); err != nil {
+			if err := read(name, &c); err != nil {
 				return err
 			}
 			if !validID(c.ID) || c.SpaceID != s.ID || c.Kind == "" || c.Dir(f, s) != path.Dir(name) || g.Conversations[c.Key(f)].ID != "" || c.CanvasID != "" && g.Canvases[c.CanvasID].SpaceID != s.ID {

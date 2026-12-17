@@ -249,7 +249,7 @@ func (s *Server) syncRun(action string) (any, error) {
 		if !st.Configured || !st.Auto {
 			return st, nil
 		}
-		run = s.Data.SyncFolderOnResume
+		run = s.Data.Resume
 		if action == "flush" {
 			return s.flushSync(st)
 		}

@@ -25,6 +25,7 @@ const ledgerName = "migration/ledger.json"
 
 type Progress func(stage string, done, total int)
 type Ledger struct {
+	Joined        []legacy.File   `json:"joinedOutputs,omitempty"`
 	LibraryID     string          `json:"libraryId"`
 	MappingDigest string          `json:"mappingDigest"`
 	Inputs        []legacy.Target `json:"inputs"`

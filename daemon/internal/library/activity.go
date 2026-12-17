@@ -14,7 +14,7 @@ import (
 // Study activity lives in the index and is mirrored to one file per year,
 // activity/<year>.json, like the schedule, so that rebuilding the index from
 // files keeps it and a report rewrites only its own year.
-const activityDir = "activity"
+func (l *Library) activityDir() string { return l.Native.Snapshot().Personal().Dir() + "/activity" }
 
 var activityYearFile = regexp.MustCompile(`^\d{4}\.json$`)
 
@@ -31,7 +31,7 @@ func (l *Library) AddActivity(ctx context.Context, reportID, day, kind, courseID
 	year := day[:4]
 	m := l.beginMirror()
 	err := l.Store.AddActivityMirrored(ctx, m.token(), reportID, day, kind, courseID, lectureID, seconds, count, func(rows []store.ActivityRow) error {
-		return m.publishJSON(activityDir+"/"+year+".json", map[string]any{"schema": "coursive/activity@1", "year": year, "rows": rows})
+		return m.publishJSON(l.activityDir()+"/"+year+".json", map[string]any{"schema": "coursive/activity@1", "year": year, "rows": rows})
 	})
 	m.finish(ctx, err)
 	return err
@@ -47,7 +47,8 @@ func (l *Library) reindexActivity(ctx context.Context) int {
 		return 0
 	}
 	defer root.Close()
-	files := []string{"activity.json"}
+	activityDir := l.activityDir()
+	files := []string{activityDir + ".json"}
 	if err := checkedLibraryDir(root, activityDir, false); err == nil {
 		if ents, err := fs.ReadDir(root.FS(), activityDir); err == nil {
 			for _, e := range ents {

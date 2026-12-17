@@ -93,7 +93,7 @@ func (s *Service) mergeFolderRecords(ctx context.Context, f *folderStorage, entr
 paths:
 	for p, v := range entries {
 		metadata := p == "data/agent/sessions-meta.json"
-		if v.Deleted != 0 || len(v.Frontier) < 2 || (!metadata && !strings.HasSuffix(p, ".jsonl") && !strings.HasPrefix(p, "library/quizzes/")) {
+		if v.Deleted != 0 || len(v.Frontier) < 2 || (!metadata && !strings.HasSuffix(p, ".jsonl") && !strings.Contains(p, "/quizzes/")) {
 			continue
 		}
 		var versions []Entry

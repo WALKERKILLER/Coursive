@@ -209,6 +209,9 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
   Future<void> _load() async {
     try {
       final st = _map(await _call('GET', '/api/sync'));
+      if (st['folderVersion'] != null && st['folderVersion'] != 5) {
+        throw FormatException(l10n.upgradeFailed);
+      }
       if (mounted) {
         setState(() {
           _st = st;

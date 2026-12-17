@@ -41,25 +41,55 @@ func includeSyncFile(rel string, video *bool) bool { return !isVideo(rel) || vid
 // IsMedia reports whether rel is a video or audio file.
 func IsMedia(rel string) bool { return media[strings.ToLower(path.Ext(rel))] }
 
-// libraryFile reports whether a library-relative path is user data worth
-// carrying: not the index (rebuilt from the files), not hidden working
-// folders (.cache, .mirror-journal, sync conflicts), not partial downloads.
+// Only named v5 entities enter replication or backups. Validate directory
+// boundaries before walking them so even an unreadable private cache stays local.
 func libraryFile(rel string, withMedia bool) bool {
-	for _, seg := range strings.Split(rel, "/") {
-		if strings.HasPrefix(seg, ".") {
+	if rel == "migration-aliases.json" {
+		return true
+	}
+	if !portablePath(norm.NFC.String(rel)) || !withMedia && IsMedia(rel) {
+		return false
+	}
+	parts := strings.Split(rel, "/")
+	if len(parts) < 3 || parts[0] != "spaces" || !digestOK(parts[1]) {
+		return false
+	}
+	for _, seg := range parts {
+		switch strings.ToLower(seg) {
+		case "library.migrating", "library.v4.bak", "library.db", "device.db", "learning.db", "sync.json", "keys.json", "seal.key", "auth.json":
+			return false
+		}
+		if strings.HasPrefix(seg, ".") || strings.HasSuffix(seg, ".db-shm") || strings.HasSuffix(seg, ".db-wal") || strings.HasSuffix(seg, ".part") || strings.HasSuffix(seg, ".part.json") || strings.HasSuffix(seg, ".tmp") || strings.HasSuffix(seg, ".moving") {
 			return false
 		}
 	}
-	base := path.Base(rel)
-	switch {
-	case strings.HasPrefix(strings.ToLower(rel), "library.db"), strings.HasPrefix(strings.ToLower(rel), "device.db"), strings.HasPrefix(strings.ToLower(rel), "learning.db"),
-		strings.HasSuffix(base, ".part"), strings.HasSuffix(base, ".part.json"),
-		strings.HasSuffix(base, ".tmp"), strings.HasSuffix(base, ".moving"):
-		return false
-	case IsMedia(rel):
-		return withMedia
+	switch parts[2] {
+	case "space.json", "activity.json":
+		return len(parts) == 3
+	case "materials":
+		return len(parts) >= 4
+	case "activity", "quizzes":
+		return len(parts) == 4 && strings.HasSuffix(parts[3], ".json")
+	case "conversations":
+		if len(parts) != 5 || !digestOK(parts[3]) {
+			return false
+		}
+		switch parts[4] {
+		case "conversation.json", "tree.json", "turns.jsonl":
+			return true
+		}
+	case "canvases":
+		if len(parts) < 5 || !digestOK(parts[3]) {
+			return false
+		}
+		switch parts[4] {
+		case "canvas.json", "memory.md", "memory.md.edited", "reading.json":
+			return len(parts) == 5
+		case "study-parts", "drafts", "study-assets", "study-drafts", "desk-drafts", "reading", "study-reading", "study-memory", "materials":
+			return len(parts) >= 6
+		}
 	}
-	return true
+	return false
 }
 
 // dataFiles are the assistant's portable data under the data directory.
@@ -78,10 +108,11 @@ var dataDirs = []string{"agent/sessions", "agent/bot", "profile", "agent/attachm
 
 // File is one file of the data set.
 type File struct {
-	Path    string    // "library/…" or "data/…"
-	Abs     string    // on this device
-	Size    int64     //
-	ModTime time.Time //
+	revision fs.FileInfo
+	Path     string    // "library/…" or "data/…"
+	Abs      string    // on this device
+	Size     int64     //
+	ModTime  time.Time //
 }
 
 // Roots locates the data on this device.
@@ -113,6 +144,9 @@ func (r Roots) Abs(p string) (string, bool) {
 }
 
 func dataAllowed(rel string) bool {
+	if strings.HasPrefix(rel, "agent/sessions/") && !strings.HasSuffix(rel, ".jsonl") {
+		return false
+	}
 	if strings.HasPrefix(rel, pool) {
 		return validAttachmentPath(rel)
 	}
@@ -124,15 +158,23 @@ func dataAllowed(rel string) bool {
 			return true
 		}
 	}
-	for _, d := range dataDirs {
-		if strings.HasPrefix(rel, d+"/") && !strings.Contains(rel[len(d)+1:], "..") {
-			for _, seg := range strings.Split(rel, "/") {
-				if strings.HasPrefix(seg, ".") || strings.EqualFold(seg, "keys.json") || strings.EqualFold(seg, "seal.key") || strings.HasSuffix(seg, ".tmp") || strings.HasSuffix(seg, ".part.json") || strings.HasSuffix(seg, ".part") || strings.HasSuffix(seg, ".moving") {
-					return false
-				}
-			}
-			return true
+	switch rel {
+	case "agent/bot/bot.json", "agent/bot/proposals.json", "agent/bot/runs.jsonl":
+		return true
+	}
+	if !portablePath(norm.NFC.String(rel)) {
+		return false
+	}
+	for _, part := range strings.Split(rel, "/") {
+		if strings.HasPrefix(part, ".") {
+			return false
 		}
+	}
+	if strings.HasPrefix(rel, "agent/sessions/") {
+		return strings.Count(rel, "/") == 2 && strings.HasSuffix(rel, ".jsonl")
+	}
+	if strings.HasPrefix(rel, "agent/bot/memory/") {
+		return strings.HasSuffix(rel, ".md") || strings.HasSuffix(rel, ".md.edited")
 	}
 	return false
 }
@@ -158,11 +200,6 @@ func (r Roots) checkLibraryBaseline(base map[string]folderEntry, local map[strin
 	}
 	for p, v := range base {
 		if strings.HasPrefix(p, "library/") && v.Deleted == 0 {
-			// Removing the last course leaves the initialized courses directory.
-			st, err := os.Lstat(filepath.Join(r.Library, "courses"))
-			if err == nil && st.IsDir() {
-				return nil
-			}
 			return fmt.Errorf("资料库目录当前为空或未就绪，已阻止发布批量删除")
 		}
 	}
@@ -185,7 +222,7 @@ func (r Roots) ScanLibrary(withMedia bool) ([]File, error) {
 		}
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
-			if rel != "." && strings.HasPrefix(d.Name(), ".") {
+			if rel != "." && (strings.HasPrefix(d.Name(), ".") || (!strings.HasPrefix(rel, "spaces/") && rel != "spaces")) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -200,7 +237,7 @@ func (r Roots) ScanLibrary(withMedia bool) ([]File, error) {
 		if strings.Contains(rel, "/study-assets/chat-attachments/") && fi.Size() > 20<<20 {
 			return nil
 		}
-		out = append(out, File{Path: "library/" + rel, Abs: p, Size: fi.Size(), ModTime: fi.ModTime()})
+		out = append(out, File{revision: fi, Path: "library/" + rel, Abs: p, Size: fi.Size(), ModTime: fi.ModTime()})
 		return nil
 	})
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
@@ -223,7 +260,7 @@ func (r Roots) ScanData() ([]File, error) {
 			return err
 		}
 		if fi.Mode().IsRegular() && !(strings.HasPrefix(rel, blobs) && fi.Size() > 20<<20) {
-			out = append(out, File{Path: "data/" + rel, Abs: p, Size: fi.Size(), ModTime: fi.ModTime()})
+			out = append(out, File{revision: fi, Path: "data/" + rel, Abs: p, Size: fi.Size(), ModTime: fi.ModTime()})
 		}
 		return nil
 	}
@@ -281,7 +318,7 @@ func (r Roots) ScanData() ([]File, error) {
 				}
 				return filepath.SkipDir
 			}
-			if e.IsDir() && p != root && !dataAllowed(filepath.ToSlash(rel)+"/") {
+			if e.IsDir() && p != root && (strings.HasPrefix(e.Name(), ".") || d == "agent/bot" && !strings.HasPrefix(filepath.ToSlash(rel), "agent/bot/memory")) {
 				return filepath.SkipDir
 			}
 			if e.Type().IsRegular() && dataAllowed(filepath.ToSlash(rel)) {

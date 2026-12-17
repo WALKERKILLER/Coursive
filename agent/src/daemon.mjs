@@ -263,3 +263,10 @@ export const preflightLibrary = (source) => api("POST", "/api/upgrade/preflight"
 export const importLibrary = (source) => api("POST", "/api/upgrade/start", {source});
 export const quiesced = (operationId, ready = true) => api("POST", "/api/upgrade/" + encodeURIComponent(operationId) + "/quiesced", {ready});
 export const cleanupLibraryBackup = ({libraryId, epoch}, confirm) => api("POST", "/api/upgrade/cleanup", {libraryId, epoch, confirm});
+
+export const folderVersion = 5;
+export async function replicationStatus() {
+  const status = await get("/api/sync");
+  if (status.folderVersion !== folderVersion) throw new Error("Unsupported replication format");
+  return status;
+}

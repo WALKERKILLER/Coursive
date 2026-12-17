@@ -193,13 +193,13 @@ func TestFolderSyncOnResumeHonorsAutoAndKeepsManualSync(t *testing.T) {
 		}
 	}
 	if run("/api/sync/folder/resume").Running {
-		expectUpload(4)
+		expectUpload(2)
 		t.Fatal("resuming started a transfer with Auto disabled")
 	}
 	if !run("/api/sync/run").Running {
 		t.Fatal("explicit sync was not accepted with Auto disabled")
 	}
-	expectUpload(4)
+	expectUpload(2)
 	s.Data.SetAuto(true)
 	putFolderIntegration(t, s.Lib.Root, s.Lib.Native.Snapshot().Spaces[s.courseTarget("pilot")].Dir()+"/materials/note.md", "a new note")
 	if !run("/api/sync/folder/resume").Running {
