@@ -302,7 +302,12 @@ void main() {
       ..pin(null);
     await tester.pumpAndSettle();
     expect(find.text('安装包已下载并通过校验'), findsOneWidget);
-    expect(find.text('安装并重启'), findsOneWidget);
+    final action = switch (Platform.operatingSystem) {
+      'macos' => '打开安装包',
+      'android' => '安装',
+      _ => '安装并重启',
+    };
+    expect(find.text(action), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
