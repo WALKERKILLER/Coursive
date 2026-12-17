@@ -108,8 +108,13 @@ func (l *Library) saveNoteLocked(ctx context.Context, root *os.Root, n store.Not
 	if old.Path == n.Path {
 		before = original
 	}
-	fm := fmt.Sprintf("---\nschema: coursive/note@1\nid: %s\ntitle: %q\ncourse_id: %q\nlecture_id: %q\nsource: %s\nupdated_at: %s\n---\n\n",
-		n.ID, n.Title, n.CourseID, n.LectureID, orDefault(n.Source, "user"), time.Now().Format(time.RFC3339))
+	stamp := time.Now()
+	n.CreatedAt, n.UpdatedAt = old.CreatedAt, stamp.Unix()
+	if n.CreatedAt == 0 {
+		n.CreatedAt = n.UpdatedAt
+	}
+	fm := fmt.Sprintf("---\nschema: coursive/note@1\nid: %s\ntitle: %q\ncourse_id: %q\nlecture_id: %q\nsource: %s\npinned: %t\ncreated_at: %s\nupdated_at: %s\n---\n\n",
+		n.ID, n.Title, n.CourseID, n.LectureID, orDefault(n.Source, "user"), n.Pinned, time.Unix(n.CreatedAt, 0).Format(time.RFC3339), stamp.Format(time.RFC3339))
 	n.Body = noteBody(n.Body)
 	m := l.beginMirror()
 	err = l.Store.PutNoteMirrored(ctx, m.token(), n, func() error {
@@ -235,6 +240,12 @@ func parseNoteText(s string) (store.Note, bool) {
 			n.LectureID = v
 		case "source":
 			n.Source = v
+		case "pinned":
+			n.Pinned = v == "true"
+		case "created_at":
+			n.CreatedAt = isoUnix(v)
+		case "updated_at":
+			n.UpdatedAt = isoUnix(v)
 		}
 	}
 	return n, n.ID != ""
@@ -268,7 +279,9 @@ func (l *Library) reindexNotes(ctx context.Context) (int, error) {
 	indexed := map[string]bool{}
 	put := func(n store.Note, rel string) error {
 		n.Path = rel
-		n.Pinned = byID[n.ID].Pinned
+		if prior, ok := byID[n.ID]; ok {
+			n.Pinned = prior.Pinned
+		}
 		if err := l.Store.PutNote(ctx, n); err != nil {
 			return err
 		}

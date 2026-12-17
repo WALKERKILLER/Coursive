@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"path/filepath"
-	"strings"
+
 	"testing"
 )
 
@@ -131,13 +131,13 @@ func TestSourceColumnsUpgradeAndKeep(t *testing.T) {
 	}
 }
 
-func TestExistingParseJobsDoNotOptIntoLegacyRefresh(t *testing.T) {
+func TestExistingQueuedJobSurvivesSplit(t *testing.T) {
 	filename := filepath.Join(t.TempDir(), "old.db")
 	db, err := sql.Open("sqlite", "file:"+filename)
 	if err != nil {
 		t.Fatal(err)
 	}
-	oldSchema := strings.Replace(schema, ",\n  verify_legacy_parse INTEGER NOT NULL DEFAULT 0", "", 1)
+	oldSchema := `CREATE TABLE jobs(id TEXT PRIMARY KEY,course_id TEXT,lecture_id TEXT,kind TEXT,title TEXT DEFAULT '',state TEXT,done_bytes INTEGER DEFAULT 0,total_bytes INTEGER DEFAULT 0,progress REAL DEFAULT 0,error TEXT DEFAULT '',created_at INTEGER,updated_at INTEGER);`
 	_, err = db.Exec(oldSchema)
 	if err == nil {
 		_, err = db.Exec(`INSERT INTO jobs(id,course_id,lecture_id,kind,state,created_at,updated_at)
@@ -153,7 +153,7 @@ func TestExistingParseJobsDoNotOptIntoLegacyRefresh(t *testing.T) {
 	}
 	defer st.Close()
 	j, err := st.Job(t.Context(), "job")
-	if err != nil || j.State != "queued" || j.VerifyLegacyParse {
+	if err != nil || j.State != "queued" {
 		t.Fatalf("legacy parse job = %+v, %v", j, err)
 	}
 }

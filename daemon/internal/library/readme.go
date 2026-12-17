@@ -32,6 +32,8 @@ courses/
       notes/<标题>-<id>.md       本节笔记（YAML front matter + Markdown）
 notes/                          不属于任何课程的笔记
 library.db                      SQLite 索引（WAL 模式）
+device.db                       本机设置、任务队列、视口，请勿删除或分享
+learning.db                     播放进度、书签、画布访问与课程偏好，请勿删除
 ` + "```" + `
 
 ## 给 AI 的阅读建议
@@ -54,10 +56,8 @@ library.db                      SQLite 索引（WAL 模式）
 | slides | PPT 快照（t_sec 为出现秒数） |
 | segments + segments_fts | 转写句子，FTS5 trigram 全文索引（中文子串检索，≥3 字） |
 | notes + notes_fts | 笔记与全文索引 |
-| jobs | 下载/转写/课件解析任务队列 |
 | schedule | 日程：作业、考试、活动（due_date、提及时间 t_ms 与原话 quote） |
 | timeline | 时间轴大纲（与 timeline.txt 同步） |
-| playback / bookmarks | 播放进度与时间书签 |
 
 示例：` + "`sqlite3 library.db \"SELECT l.title, g.start_ms/1000 AS sec, g.text FROM segments_fts f JOIN segments g ON g.rowid=f.rowid JOIN lectures l ON l.id=g.lecture_id WHERE segments_fts MATCH '板块构造' LIMIT 10\"`" + `
 

@@ -1294,7 +1294,7 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if strings.HasSuffix(abs, ".db") || strings.Contains(abs, "library.db") {
+	if strings.HasSuffix(strings.ToLower(abs), ".db") || strings.Contains(strings.ToLower(abs), ".db-") || strings.Contains(abs, "library.db") {
 		http.NotFound(w, r)
 		return
 	}

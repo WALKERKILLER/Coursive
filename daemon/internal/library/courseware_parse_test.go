@@ -116,7 +116,7 @@ func TestParsedCoursewareChecksOriginalAndSearchesOnlyActiveVersion(t *testing.T
 	if hits, err := l.SearchCourseware(ctx, []string{"one"}, "virtual addressing", 10); err != nil || len(hits) != 0 {
 		t.Fatalf("stale search = %+v, %v", hits, err)
 	}
-	if pending, err := l.CoursewareNeedingParse(ctx, "one", false); err != nil || len(pending) != 1 {
+	if pending, err := l.CoursewareNeedingParse(ctx, "one"); err != nil || len(pending) != 1 {
 		t.Fatalf("stale parse was not eligible for retry: %+v, %v", pending, err)
 	}
 	generate("original B", "Cache locality is the subject of the revised material")

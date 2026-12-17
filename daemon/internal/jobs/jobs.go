@@ -111,19 +111,19 @@ func jobID(lectureID, kind string) string { return lectureID + "-" + kind }
 // paused, failed or canceled job is queued again with its progress, and its
 // download resumes from the checkpoint.
 func (m *Manager) Enqueue(ctx context.Context, lectureID string, kinds []string) ([]store.Job, error) {
-	return m.enqueue(ctx, lectureID, kinds, true, false)
+	return m.enqueue(ctx, lectureID, kinds, false)
 }
 
 func (m *Manager) EnqueueAutoParse(ctx context.Context, lectureID string) ([]store.Job, error) {
-	return m.enqueue(ctx, lectureID, []string{"parse"}, false, false)
+	return m.enqueue(ctx, lectureID, []string{"parse"}, false)
 }
 
 // EnqueueReviewedDownload keeps a learner's explicit pause in effect.
 func (m *Manager) EnqueueReviewedDownload(ctx context.Context, lectureID string, kinds []string) ([]store.Job, error) {
-	return m.enqueue(ctx, lectureID, kinds, false, true)
+	return m.enqueue(ctx, lectureID, kinds, true)
 }
 
-func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string, verifyLegacyParse, keepPaused bool) ([]store.Job, error) {
+func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string, keepPaused bool) ([]store.Job, error) {
 	lec, err := m.St.Lecture(ctx, lectureID)
 	if err != nil {
 		return nil, fmt.Errorf("未知节次 %s", lectureID)
@@ -153,15 +153,9 @@ func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string,
 			continue
 		}
 		delete(m.retry, id)
-		verifyLegacy := k == "parse" && verifyLegacyParse
 		if lookupErr == nil && j.State != "done" {
-			switch {
-			case j.State == "running":
-				if verifyLegacy && !j.VerifyLegacyParse {
-					return nil, errors.New("课件正在自动解析，请完成后再重新解析")
-				}
-			case j.State != "queued" || verifyLegacy && !j.VerifyLegacyParse:
-				j.State, j.Error, j.VerifyLegacyParse = "queued", "", verifyLegacy
+			if j.State != "running" && j.State != "queued" {
+				j.State, j.Error = "queued", ""
 				if err := m.St.PutJob(ctx, j); err != nil {
 					return nil, err
 				}
@@ -171,7 +165,7 @@ func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string,
 			continue
 		}
 		j = store.Job{ID: id, CourseID: lec.CourseID, LectureID: lectureID, Kind: k, State: "queued",
-			Title: strings.TrimSpace(c.Title + " · " + lec.Title), VerifyLegacyParse: verifyLegacy}
+			Title: strings.TrimSpace(c.Title + " · " + lec.Title)}
 		if err := m.St.PutJob(ctx, j); err != nil {
 			return nil, err
 		}
@@ -760,7 +754,7 @@ func (m *Manager) runParse(ctx context.Context, j store.Job, p progressFn) error
 	if m.ParseCourseware == nil {
 		return errors.New("课件解析不可用")
 	}
-	todo, err := m.Lib.CoursewareNeedingParse(ctx, j.LectureID, j.VerifyLegacyParse)
+	todo, err := m.Lib.CoursewareNeedingParse(ctx, j.LectureID)
 	if err != nil {
 		return err
 	}

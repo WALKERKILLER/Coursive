@@ -18,9 +18,8 @@ type parsePublication struct {
 	mirror    *mirrorTx
 }
 
-// CoursewareNeedingParse finds missing or stale parses, including unverified
-// historical results when requested by an explicit parse job.
-func (l *Library) CoursewareNeedingParse(ctx context.Context, lecture string, includeUnverified bool) ([]store.Asset, error) {
+// CoursewareNeedingParse selects missing or stale parses, never unverified user text.
+func (l *Library) CoursewareNeedingParse(ctx context.Context, lecture string) ([]store.Asset, error) {
 	assets, err := l.Courseware(ctx, lecture)
 	if err != nil {
 		return nil, err
@@ -37,9 +36,7 @@ func (l *Library) CoursewareNeedingParse(ctx context.Context, lecture string, in
 		case err == nil:
 			f.Close()
 		case errors.Is(err, ErrCoursewareUnverified):
-			if includeUnverified {
-				pending = append(pending, a)
-			}
+			continue
 		case errors.Is(err, ErrCoursewareUnparsed), errors.Is(err, ErrCoursewareStale), errors.Is(err, os.ErrNotExist):
 			pending = append(pending, a)
 		default:

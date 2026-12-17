@@ -10,8 +10,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
-	_ "modernc.org/sqlite"
 )
 
 //go:embed schema.sql
@@ -22,8 +20,7 @@ const SchemaVersion = "1"
 type Store struct{ DB *sql.DB }
 
 func Open(path string) (*Store, error) {
-	dsn := "file:" + path + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)"
-	db, err := sql.Open("sqlite", dsn)
+	db, err := openIndex(path)
 	if err != nil {
 		return nil, err
 	}
@@ -44,6 +41,10 @@ func Open(path string) (*Store, error) {
 	if err := st.ensureBookmarkSync(); err != nil {
 		db.Close()
 		return nil, err
+	}
+	if err := st.splitDatabases(); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("split durable state: %w", err)
 	}
 	return st, nil
 }
@@ -91,7 +92,12 @@ func (s *Store) UpsertCourse(ctx context.Context, c Course) error {
 	if len(c.Teachers) == 0 {
 		c.Teachers = json.RawMessage("[]")
 	}
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO courses
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	_, err = tx.ExecContext(ctx, `INSERT INTO courses
  (id,source,url,title,teacher,teachers_json,college,term,thumb,start_at,end_at,lecture_total,progress,last_sub_id,last_learn_at,synced_at)
  VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
  ON CONFLICT(id) DO UPDATE SET source=CASE WHEN excluded.source<>'' THEN excluded.source ELSE courses.source END,
@@ -101,7 +107,13 @@ func (s *Store) UpsertCourse(ctx context.Context, c Course) error {
  progress=excluded.progress,last_sub_id=excluded.last_sub_id,last_learn_at=excluded.last_learn_at,synced_at=excluded.synced_at`,
 		c.ID, c.Source, c.URL, c.Title, c.Teacher, string(c.Teachers), c.College, c.Term, c.Thumb, c.StartAt, c.EndAt, c.LectureTotal,
 		c.Progress, c.LastSubID, c.LastLearnAt, now())
-	return err
+	if err != nil {
+		return err
+	}
+	if err = providerCourses.save(ctx, tx, c.ID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 const courseCols = `c.description,c.id,c.source,c.url,c.title,c.teacher,c.teachers_json,c.college,c.term,c.thumb,c.start_at,c.end_at,CASE WHEN c.id LIKE 'local-%' THEN (SELECT COUNT(*) FROM lectures WHERE course_id=c.id) ELSE c.lecture_total END,c.progress,
@@ -160,8 +172,18 @@ func (s *Store) PatchCourse(ctx context.Context, id string, patch map[string]any
 	}
 	sets = append(sets, "prefs_updated_at=MAX(prefs_updated_at+1,?)")
 	args = append(args, time.Now().UnixMilli(), id)
-	_, err := s.DB.ExecContext(ctx, "UPDATE courses SET "+strings.Join(sets, ",")+" WHERE id=?", args...)
-	return err
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, "UPDATE courses SET "+strings.Join(sets, ",")+" WHERE id=?", args...); err != nil {
+		return err
+	}
+	if err = savePreferences(ctx, tx, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) SetCourseDir(ctx context.Context, id, dir string) error {
@@ -205,6 +227,9 @@ func (s *Store) UpsertLectures(ctx context.Context, ls []Lecture) error {
 	}
 	for _, l := range ls {
 		if _, err := st.ExecContext(ctx, l.ID, l.CourseID, l.Title, l.Date, l.BeginAt, l.EndAt, l.Lecturer, l.Room, l.HasPlayback, l.URL, now()); err != nil {
+			return err
+		}
+		if err = providerLectures.save(ctx, tx, l.ID); err != nil {
 			return err
 		}
 	}
@@ -632,13 +657,18 @@ func putNote(ctx context.Context, q querier, n Note) error {
 	if n.Source == "" {
 		n.Source = "user"
 	}
-	t := now()
+	if n.UpdatedAt == 0 {
+		n.UpdatedAt = now()
+	}
+	if n.CreatedAt == 0 {
+		n.CreatedAt = n.UpdatedAt
+	}
 	_, err := q.ExecContext(ctx, `INSERT INTO notes(id,course_id,lecture_id,title,body,source,pinned,path,created_at,updated_at)
  VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET course_id=excluded.course_id,lecture_id=excluded.lecture_id,title=excluded.title,
  body=excluded.body,pinned=excluded.pinned,path=excluded.path,updated_at=excluded.updated_at
  WHERE (notes.course_id,notes.lecture_id,notes.title,notes.body,notes.pinned,notes.path)
     IS NOT (excluded.course_id,excluded.lecture_id,excluded.title,excluded.body,excluded.pinned,excluded.path)`,
-		n.ID, n.CourseID, n.LectureID, n.Title, n.Body, n.Source, n.Pinned, n.Path, t, t)
+		n.ID, n.CourseID, n.LectureID, n.Title, n.Body, n.Source, n.Pinned, n.Path, n.CreatedAt, n.UpdatedAt)
 	return err
 }
 
@@ -695,8 +725,6 @@ type Job struct {
 	Error      string  `json:"error"`
 	CreatedAt  int64   `json:"created_at"`
 	UpdatedAt  int64   `json:"updated_at"`
-	// An explicit parse can refresh historical results without source digests.
-	VerifyLegacyParse bool `json:"-"`
 	// Live-only fields, filled by the scheduler.
 	Speed int64  `json:"speed"`
 	Conns int    `json:"conns"`
@@ -711,20 +739,20 @@ func (s *Store) PutJob(ctx context.Context, j Job) error {
 		j.CreatedAt = t
 	}
 	_, err := s.DB.ExecContext(ctx, `INSERT INTO jobs(`+jobColumns+`)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state,done_bytes=excluded.done_bytes,
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state,done_bytes=excluded.done_bytes,
  total_bytes=excluded.total_bytes,progress=excluded.progress,error=excluded.error,title=excluded.title,
- updated_at=excluded.updated_at,verify_legacy_parse=excluded.verify_legacy_parse`,
+ updated_at=excluded.updated_at`,
 		j.ID, j.CourseID, j.LectureID, j.Kind, j.Title, j.State, j.DoneBytes, j.TotalBytes, j.Progress,
-		j.Error, j.CreatedAt, t, j.VerifyLegacyParse)
+		j.Error, j.CreatedAt, t)
 	return err
 }
 
-const jobColumns = "id,course_id,lecture_id,kind,title,state,done_bytes,total_bytes,progress,error,created_at,updated_at,verify_legacy_parse"
+const jobColumns = "id,course_id,lecture_id,kind,title,state,done_bytes,total_bytes,progress,error,created_at,updated_at"
 
 func scanJob(row interface{ Scan(...any) error }) (Job, error) {
 	var j Job
 	err := row.Scan(&j.ID, &j.CourseID, &j.LectureID, &j.Kind, &j.Title, &j.State, &j.DoneBytes, &j.TotalBytes,
-		&j.Progress, &j.Error, &j.CreatedAt, &j.UpdatedAt, &j.VerifyLegacyParse)
+		&j.Progress, &j.Error, &j.CreatedAt, &j.UpdatedAt)
 	return j, err
 }
 

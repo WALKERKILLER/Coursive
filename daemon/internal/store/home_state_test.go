@@ -17,7 +17,7 @@ func TestPortableHomeStateLegacyClocksAndClears(t *testing.T) {
 		t.Fatal(err)
 	}
 	sec := time.Now().Unix() - 30
-	if _, err := s.DB.Exec(`INSERT INTO canvas_visits VALUES('notebook','old',?)`, sec); err != nil {
+	if _, err := s.DB.Exec(`INSERT INTO canvas_visits VALUES('nb:old','notebook','old',?)`, sec); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.DB.Exec(`UPDATE courses SET pinned=1,alias='Old' WHERE id='c'`); err != nil {

@@ -17,41 +17,17 @@ import (
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
-// Mirrored writes change the index and a JSON file in the library together
-// (activity.json, quizzes/<id>.json). The file changes inside the index
-// transaction, so a file that cannot be written keeps the change out of the
-// index. Two windows remain, and are closed like this:
-//   - Readers of the files: writers and Reindex hold l.mirrorMu, so Reindex
-//     never imports a file whose transaction has not settled.
-//   - A crash between the file change and the commit: before changing a
-//     file, the write journals its previous bytes in .mirror-journal/, and
-//     the transaction records the journal's token (store.MirrorCommitted).
-//     recoverMirrors, run when the library opens and before Reindex, keeps
-//     the files of committed tokens and restores the others.
-//
-// A journal whose token is missing because library.db itself was deleted is
-// treated as uncommitted: the previous file returns.
-
+// A prepared journal has rollback images. Once the verified postimages
+// are committed on disk, losing the SQLite index cannot undo the write.
+// The SQL token resolves ambiguous outcomes before the disk transition.
 const journalDir = ".mirror-journal"
 const journalPublicationLease = ".publish.lock"
 
-type journalEntry struct {
-	Path      string  `json:"path"` // library-relative, slash separated
-	Existed   bool    `json:"existed"`
-	Old       []byte  `json:"old,omitempty"`
-	MoveTo    string  `json:"move_to,omitempty"`
-	Rooted    bool    `json:"rooted,omitempty"`
-	AfterHash *string `json:"after_hash,omitempty"` // intended bytes, empty for removal, nil for unverified entries
-}
-
-type journal struct {
-	Token           string         `json:"token"`
-	BatchID         string         `json:"batch_id,omitempty"`
-	CoursewareStage string         `json:"courseware_stage,omitempty"`
-	Entries         []journalEntry `json:"entries"`
-}
+type journalEntry = vault.Entry
+type journal = vault.Journal
 
 // mirrorTx journals the file changes of one index transaction.
 type mirrorTx struct {
@@ -59,7 +35,9 @@ type mirrorTx struct {
 	j journal
 }
 
-func (l *Library) beginMirror() *mirrorTx { return &mirrorTx{l: l, j: journal{Token: NewID()}} }
+func (l *Library) beginMirror() *mirrorTx {
+	return &mirrorTx{l: l, j: journal{Token: NewID(), Phase: vault.Prepared}}
+}
 
 func (m *mirrorTx) token() string { return m.j.Token }
 
@@ -199,9 +177,17 @@ func (m *mirrorTx) replaceRooted(root *os.Root, rel string, before, after []byte
 		if before == nil {
 			return nil // the delete was already reflected on disk
 		}
-		return root.Remove(rel)
+		if err := root.Remove(rel); err != nil {
+			return err
+		}
+		dir, err := vault.Directory(root, path.Dir(rel), false)
+		if err != nil {
+			return err
+		}
+		defer dir.Close()
+		return vault.Sync(dir)
 	}
-	return filecommit.PrivateBytes(root, rel, after)
+	return vault.Publish(root, rel, after)
 }
 
 // A missing file has a nil image. An existing empty file has a non-nil image.
@@ -244,10 +230,7 @@ func writeMirrorJournal(dir *os.Root, name string, j journal) error {
 	if err != nil {
 		return err
 	}
-	if err := filecommit.Replace(dir, name, bytes.NewReader(b), 0644); err != nil {
-		return err
-	}
-	return syncDirectory(dir.Open("."))
+	return vault.Publish(dir, name, b)
 }
 
 // finish settles the files once the index transaction returned err.
@@ -290,6 +273,27 @@ func (l *Library) settleMirrorInDir(ctx context.Context, dir *os.Root, j journal
 			return err
 		}
 	}
+	persist := func(updated journal) error {
+		if dir == nil {
+			return os.ErrNotExist
+		}
+		return writeMirrorJournal(dir, updated.Token+".json", updated)
+	}
+	if committed && j.Phase == vault.Prepared && len(j.Entries) > 0 {
+		root, e := os.OpenRoot(l.Root)
+		if e != nil {
+			return e
+		}
+		defer root.Close()
+		if e = j.Advance(root, vault.FilesCommitted, persist); e != nil {
+			return e
+		}
+	}
+	if committed && j.Phase == vault.FilesCommitted {
+		if err := j.Advance(nil, vault.Indexed, persist); err != nil {
+			return err
+		}
+	}
 	if !committed {
 		pending, err := l.restoreJournalEntries(ctx, j, false)
 		if err != nil {
@@ -313,6 +317,11 @@ func (l *Library) settleMirrorInDir(ctx context.Context, dir *os.Root, j journal
 	}
 	if j.CoursewareStage != "" {
 		if err := l.discardCoursewareStage(j.CoursewareStage); err != nil {
+			return err
+		}
+	}
+	if committed && j.Phase == vault.Indexed {
+		if err := j.Advance(nil, vault.Cleaned, persist); err != nil {
 			return err
 		}
 	}
@@ -635,6 +644,23 @@ func (l *Library) recoverMirror(ctx context.Context, dir *os.Root, j journal) er
 		if active, err := dir.Lstat(j.Token + ".json"); err == nil && os.SameFile(active, retained) {
 			return l.dropJournalInDir(ctx, dir, j.Token)
 		}
+	}
+	switch j.Phase {
+	case vault.FilesCommitted, vault.Indexed, vault.Cleaned:
+		if j.Phase == vault.FilesCommitted {
+			root, e := os.OpenRoot(l.Root)
+			if e != nil {
+				return e
+			}
+			defer root.Close()
+			if e = j.Verify(root); e != nil {
+				return e
+			}
+		}
+		return l.settleMirrorInDir(ctx, dir, j, true)
+	case "", vault.Prepared:
+	default:
+		return fmt.Errorf("unknown journal phase %q", j.Phase)
 	}
 	ok, err := l.Store.MirrorCommitted(ctx, j.Token)
 	if err != nil {

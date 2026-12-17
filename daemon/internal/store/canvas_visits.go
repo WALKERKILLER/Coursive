@@ -11,11 +11,21 @@ type CanvasVisit struct {
 	OpenedAt int64  `json:"opened_at"`
 }
 
+func visitKey(kind, id string) string {
+	switch kind {
+	case "lecture":
+		return "lec:" + id
+	case "notebook":
+		return "nb:" + id
+	default:
+		return id
+	}
+}
 func (s *Store) VisitCanvas(ctx context.Context, kind, id string) error {
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO canvas_visits(kind,id,opened_at) VALUES(?,?,MAX(?,COALESCE((
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO canvas_visits(canvas_id,kind,id,opened_at) VALUES(?,?,?,MAX(?,COALESCE((
             SELECT MAX(CASE WHEN opened_at<100000000000 THEN opened_at*1000 ELSE opened_at END)+1 FROM canvas_visits
         ),0)))
-        ON CONFLICT(kind,id) DO UPDATE SET opened_at=excluded.opened_at`, kind, id, time.Now().UnixMilli())
+        ON CONFLICT(canvas_id) DO UPDATE SET opened_at=excluded.opened_at`, visitKey(kind, id), kind, id, time.Now().UnixMilli())
 	return err
 }
 

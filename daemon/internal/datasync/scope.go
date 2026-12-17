@@ -52,7 +52,7 @@ func libraryFile(rel string, withMedia bool) bool {
 	}
 	base := path.Base(rel)
 	switch {
-	case strings.HasPrefix(rel, "library.db"),
+	case strings.HasPrefix(strings.ToLower(rel), "library.db"), strings.HasPrefix(strings.ToLower(rel), "device.db"), strings.HasPrefix(strings.ToLower(rel), "learning.db"),
 		strings.HasSuffix(base, ".part"), strings.HasSuffix(base, ".part.json"),
 		strings.HasSuffix(base, ".tmp"), strings.HasSuffix(base, ".moving"):
 		return false

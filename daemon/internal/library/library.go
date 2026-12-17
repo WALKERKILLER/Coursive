@@ -470,6 +470,12 @@ func (l *Library) reindex(ctx context.Context, repair bool) (int, error) {
 	if err != nil {
 		return count, err
 	}
+	if err := l.Store.RestoreProviderCatalog(ctx); err != nil {
+		return count, err
+	}
+	if err := l.Store.RestorePreferences(ctx); err != nil {
+		return count, err
+	}
 	textCount, err := l.reindexLectureText(ctx)
 	count += textCount
 	if err != nil {

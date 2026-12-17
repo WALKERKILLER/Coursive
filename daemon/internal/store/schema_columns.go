@@ -12,11 +12,19 @@ func (s *Store) ensureColumns() error {
 		{"courses", "url", `ALTER TABLE courses ADD COLUMN url TEXT NOT NULL DEFAULT ''`},
 		{"lectures", "url", `ALTER TABLE lectures ADD COLUMN url TEXT NOT NULL DEFAULT ''`},
 		{"jobs", "desk_owner", `ALTER TABLE jobs ADD COLUMN desk_owner TEXT NOT NULL DEFAULT ''`},
-		{"jobs", "verify_legacy_parse", `ALTER TABLE jobs ADD COLUMN verify_legacy_parse INTEGER NOT NULL DEFAULT 0`},
 	} {
 		var n int
 		if err := s.DB.QueryRow(`SELECT COUNT(*) FROM pragma_table_info(?) WHERE name=?`, c.table, c.name).Scan(&n); err != nil {
 			return err
+		}
+		if n == 0 && c.table == "jobs" {
+			var exists bool
+			if err := s.DB.QueryRow("SELECT EXISTS(SELECT 1 FROM main.sqlite_master WHERE type='table' AND name='jobs')").Scan(&exists); err != nil {
+				return err
+			}
+			if !exists {
+				continue
+			}
 		}
 		if n == 0 {
 			if _, err := s.DB.Exec(c.ddl); err != nil {

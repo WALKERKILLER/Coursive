@@ -89,7 +89,7 @@ func TestParseJobAnnouncesOnlyPublishedResults(t *testing.T) {
 	}
 }
 
-func TestQueuedParseKeepsExplicitLegacyRefreshAcrossRestart(t *testing.T) {
+func TestQueuedParseKeepsHistoricalTextAcrossRestart(t *testing.T) {
 	ctx := t.Context()
 	root := t.TempDir()
 	dbPath := filepath.Join(root, "library.db")
@@ -144,6 +144,9 @@ func TestQueuedParseKeepsExplicitLegacyRefreshAcrossRestart(t *testing.T) {
 	if err := manager.runParse(ctx, auto[0], progress); err != nil || len(parsed) != 1 || parsed[0] != "新课件.pdf" {
 		t.Fatalf("automatic parse = %v, %v", parsed, err)
 	}
+	if _, err := lib.ImportCourseware(ctx, "lecture", "补充.pdf", strings.NewReader("extra bytes"), 1024); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := manager.Enqueue(ctx, "lecture", []string{"parse"}); err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +171,7 @@ func TestQueuedParseKeepsExplicitLegacyRefreshAcrossRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := manager.runParse(ctx, persisted, progress); err != nil || len(parsed) != 2 || parsed[1] != "旧课件.pdf" {
+	if err := manager.runParse(ctx, persisted, progress); err != nil || len(parsed) != 2 || parsed[1] != "补充.pdf" {
 		t.Fatalf("explicit parse after restart = %v, %v", parsed, err)
 	}
 	if b, err := os.ReadFile(lib.Abs(legacy)); err != nil || string(b) != "历史文本" {

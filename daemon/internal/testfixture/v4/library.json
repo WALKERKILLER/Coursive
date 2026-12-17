@@ -396,6 +396,9 @@
           "course_id": "C",
           "lecture_id": "L",
           "title": "Study",
+          "source": "user",
+          "created_at": 1700000000,
+          "updated_at": 1700000123,
           "due_date": "2026-12-20"
         }
       ]
