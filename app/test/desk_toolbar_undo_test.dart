@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/desk_capture.dart';
 import 'support/study_canvas.dart' as fixture;
+import 'support/toasts.dart';
 
 class _Api extends fixture.FixtureApi {
   _Api() : super({...StudyDocument().json(), 'base_hash': 'before'});
@@ -126,7 +127,7 @@ void main() {
       key.currentState!.document!.cards.map((c) => c.id),
       contains('handout'),
     );
-    expect(find.byType(SnackBar), findsNothing);
+    expect(toastText, findsNothing);
     if (Platform.environment.containsKey('COURSIVE_UNDO_CAPTURE'))
       await captureDeskWidget(t, boundary, 'COURSIVE_UNDO_CAPTURE');
     final event = {
@@ -141,7 +142,7 @@ void main() {
     api.syncEvents.add(event);
     await t.pumpAndSettle();
     expect(find.byType(MaterialBanner), findsNothing);
-    expect(find.byType(SnackBarAction), findsNothing);
+    expect(toastAction, findsNothing);
     final undo = find.byTooltip('撤销');
     key.currentState!.document!.addStroke(
       StudyStroke(
@@ -170,7 +171,7 @@ void main() {
       key.currentState!.document!.cards.where((c) => c.id == 'handout'),
       isEmpty,
     );
-    expect(find.byType(SnackBarAction), findsNothing);
+    expect(toastAction, findsNothing);
     await fixture.close(t);
   });
 }

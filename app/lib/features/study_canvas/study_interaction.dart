@@ -150,11 +150,11 @@ extension _StudyInteraction on StudyCanvasState {
     if (d.cards.length + cards.length > 2000 ||
         d.strokes.length + ink.length > 29000 ||
         d.inkPointCount + ink.fold<int>(0, (n, s) => n + s.points.length) > 490000) {
-      _toast(l10n.studyCardLimit);
+      _toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }
     if (!d.editable(d.activeLayer)) {
-      _toast(l10n.studyLayerUnavailable);
+      _toast(l10n.studyLayerUnavailable, kind: ToastKind.warning);
       return;
     }
     d.checkpointAppend();

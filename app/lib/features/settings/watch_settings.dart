@@ -39,9 +39,9 @@ class _WatchSettingsState extends State<WatchSettings> {
     setState(() => _running = true);
     try {
       await context.read<AppState>().api.post('/api/watch/run');
-      if (mounted) showSnack(context, l10n.watchCheckStarted);
+      if (mounted) showToast(context, l10n.watchCheckStarted);
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showToast(context, '$e', kind: ToastKind.error);
     } finally {
       await Future.delayed(const Duration(seconds: 2));
       await _load();

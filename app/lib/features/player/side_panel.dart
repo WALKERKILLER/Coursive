@@ -683,7 +683,7 @@ class _TranscriptTabState extends State<_TranscriptTab>
               [ctl.lectureId],
               ['transcript'],
             );
-            if (context.mounted) showSnack(context, l10n.asrQueuedShowLater);
+            if (context.mounted) showToast(context, l10n.asrQueuedShowLater);
           },
           icon: const Icon(Icons.auto_awesome_outlined),
           label: Text(l10n.asrStart),
@@ -775,7 +775,7 @@ class _TranscriptTabState extends State<_TranscriptTab>
                               .join('\n'),
                         ),
                       );
-                      showSnack(context, l10n.transcriptCopied);
+                      showToast(context, l10n.transcriptCopied, kind: ToastKind.success);
                     },
                     child: Text(l10n.transcriptCopyAll),
                   ),

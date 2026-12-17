@@ -46,7 +46,7 @@ extension _StudyImport on StudyCanvasState {
   }) async {
     final d = document;
     if (d == null || !d.editable(retry?.layer ?? d.activeLayer)) {
-      _toast(l10n.studyPickLayer);
+      _toast(l10n.studyPickLayer, kind: ToastKind.warning);
       return;
     }
     var picked = <AndroidMaterial>[];
@@ -135,7 +135,7 @@ extension _StudyImport on StudyCanvasState {
         if (retry != null &&
             files.isNotEmpty &&
             files.single.name != retry.title) {
-          if (mounted) _toast(l10n.studyRetrySameFile);
+          if (mounted) _toast(l10n.studyRetrySameFile, kind: ToastKind.warning);
           return;
         }
       }
@@ -150,7 +150,7 @@ extension _StudyImport on StudyCanvasState {
       ];
       if (inputs.isEmpty || (retry != null && inputs.length != 1)) return;
       if (retry == null && d.cards.length + inputs.length > 2000) {
-        _toast(l10n.studyCardLimit);
+        _toast(l10n.studyCardLimit, kind: ToastKind.warning);
         return;
       }
       final center = at ?? _world(_viewport.center(Offset.zero));
@@ -203,7 +203,7 @@ extension _StudyImport on StudyCanvasState {
   Future<void> _insertPlainLink(StudyDocument d, Uri uri, Offset? at) async {
     if (!d.editable(d.activeLayer)) return;
     if (d.cards.length >= 2000) {
-      _toast(l10n.studyCardLimit);
+      _toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }
     final card = StudyCard(
@@ -397,7 +397,7 @@ extension _StudyImport on StudyCanvasState {
     } on FileSystemException {
       /* An externally moved original may be unavailable. */
     }
-    if (mounted) _toast(l10n.studyOriginalUnavailable);
+    if (mounted) _toast(l10n.studyOriginalUnavailable, kind: ToastKind.warning);
   }
 }
 

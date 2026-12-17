@@ -272,7 +272,8 @@ class _SettingsPageState extends State<SettingsPage> {
     try {
       await _settings.put(key, value);
     } catch (e) {
-      if (mounted) showSnack(context, l10n.commonSaveFailed(e));
+      if (mounted)
+        showToast(context, l10n.commonSaveFailed(e), kind: ToastKind.error);
     }
   }
 
@@ -951,8 +952,7 @@ class _LayoutSettings extends StatelessWidget {
             final prefs = context.read<UiPrefs>();
             NavLayout.reset(prefs);
             prefs.update((p) => p.homeTiles = null);
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(l10n.homeLayoutReset)));
+            showToast(context, l10n.homeLayoutReset, kind: ToastKind.success);
           },
           chevron: false,
         ),
@@ -1526,7 +1526,8 @@ class _VisionModelTile extends StatelessWidget {
     try {
       await a.setPrefs({'vision': picked});
     } catch (e) {
-      if (context.mounted) showSnack(context, l10n.commonSaveFailed(e));
+      if (context.mounted)
+        showToast(context, l10n.commonSaveFailed(e), kind: ToastKind.error);
     }
   }
 }

@@ -86,7 +86,7 @@ abstract final class BotOps {
       case 'player':
         final h = context.read<PlayerHub>().value;
         if (h is! LecturePlayer || (op['lecture_id'] != null && h.lectureId != op['lecture_id'])) {
-          showSnack(context, l10n.botNoLecture);
+          showToast(context, l10n.botNoLecture, kind: ToastKind.warning);
           return;
         }
         switch (op['action']) {
@@ -104,9 +104,9 @@ abstract final class BotOps {
         final execute = player is LecturePlayer ? player.canvasCommand : null;
         try {
           final completed = execute != null && await execute(op);
-          if (!completed && context.mounted) showSnack(context, l10n.studySelectionChanged);
+          if (!completed && context.mounted) showToast(context, l10n.studySelectionChanged, kind: ToastKind.warning);
         } catch (_) {
-          if (context.mounted) showSnack(context, l10n.studySelectionChanged);
+          if (context.mounted) showToast(context, l10n.studySelectionChanged, kind: ToastKind.warning);
         }
       case 'prefs':
         final set = (op['set'] as Map?)?.cast<String, dynamic>();

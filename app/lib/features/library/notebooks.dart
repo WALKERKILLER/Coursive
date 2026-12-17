@@ -84,7 +84,7 @@ Future<void> createBlankCanvas(BuildContext context, String courseId) async {
     if (context.mounted)
       await openNotebook(context, created['id'] as String, name);
   } catch (e) {
-    if (context.mounted) showSnack(context, '$e');
+    if (context.mounted) showToast(context, '$e', kind: ToastKind.error);
   }
 }
 
@@ -110,7 +110,7 @@ Future<void> startCanvas(
       discardIfEmpty: title == null && files.isEmpty,
     );
   } catch (e) {
-    if (context.mounted) showSnack(context, '$e');
+    if (context.mounted) showToast(context, '$e', kind: ToastKind.error);
   }
 }
 

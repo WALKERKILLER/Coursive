@@ -143,7 +143,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
           return true;
         },
         evidence: sectionOffset == null ? _evidenceFocus : _readerEvidence,
-        onPassageMissing: () => _toast(l10n.studyEvidenceStale),
+        onPassageMissing: () => _toast(l10n.studyEvidenceStale, kind: ToastKind.warning),
         aside: (p) {
           final anchor = _passageAnchor(card, p);
           _startConversation(
@@ -243,11 +243,11 @@ extension _StudyMarkdownEditing on StudyCanvasState {
   ) {
     final d = document!;
     if (!d.editable(existing?.layer ?? source.layer)) {
-      _toast(l10n.studyLocked);
+      _toast(l10n.studyLocked, kind: ToastKind.warning);
       return;
     }
     if (existing == null && d.cards.length >= 2000) {
-      _toast(l10n.studyCardLimit);
+      _toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }
     final note =

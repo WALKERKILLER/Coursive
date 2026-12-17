@@ -96,14 +96,14 @@ class _DownloadsPageState extends State<DownloadsPage> {
     try {
       final freed = await app.clearFinished(files: files);
       if (mounted)
-        showSnack(
+        showToast(
           context,
           files
               ? l10n.downloadsClearedFreed(fmtBytes(freed))
               : l10n.downloadsCleared,
         );
     } catch (e) {
-      if (mounted) showSnack(context, errorText(e));
+      if (mounted) showToast(context, errorText(e), kind: ToastKind.error);
     }
   }
 
@@ -361,9 +361,14 @@ class _DownloadsPageState extends State<DownloadsPage> {
         'retry': l10n.downloadsRetried,
         'cancel': l10n.commonCancelled,
       }[action]!;
-      if (mounted && n > 0) showSnack(context, l10n.downloadsBulkDone(verb, n));
+      if (mounted && n > 0)
+        showToast(
+          context,
+          l10n.downloadsBulkDone(verb, n),
+          kind: ToastKind.success,
+        );
     } catch (e) {
-      if (mounted) showSnack(context, errorText(e));
+      if (mounted) showToast(context, errorText(e), kind: ToastKind.error);
     }
   }
 
@@ -501,9 +506,14 @@ Future<void> confirmDeleteFiles(
   try {
     final freed = await run();
     if (context.mounted)
-      showSnack(context, l10n.downloadsDeletedFreed(fmtBytes(freed)));
+      showToast(
+        context,
+        l10n.downloadsDeletedFreed(fmtBytes(freed)),
+        kind: ToastKind.success,
+      );
   } catch (e) {
-    if (context.mounted) showSnack(context, errorText(e));
+    if (context.mounted)
+      showToast(context, errorText(e), kind: ToastKind.error);
   }
 }
 
@@ -1036,9 +1046,11 @@ Future<void> revealLecture(BuildContext context, String lectureId) async {
     final dir = (r['lecture'] as Map)['dir']?.toString() ?? '';
     final root = r['library_root']?.toString() ?? '';
     final ok = dir.isNotEmpty && await openPath(p.join(root, dir));
-    if (!ok && context.mounted) showSnack(context, l10n.commonCannotOpenFolder);
+    if (!ok && context.mounted)
+      showToast(context, l10n.commonCannotOpenFolder, kind: ToastKind.error);
   } catch (e) {
-    if (context.mounted) showSnack(context, errorText(e));
+    if (context.mounted)
+      showToast(context, errorText(e), kind: ToastKind.error);
   }
 }
 

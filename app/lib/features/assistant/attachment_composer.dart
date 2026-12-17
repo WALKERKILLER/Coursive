@@ -12,6 +12,7 @@ import '../../core/platform_drop_target.dart';
 import '../../core/chat_core.dart';
 import '../../l10n/l10n.dart';
 import 'attachment_preview.dart';
+import '../../widgets/states.dart';
 
 class AttachmentComposer extends StatefulWidget {
   const AttachmentComposer({
@@ -66,9 +67,7 @@ class _Composer extends State<AttachmentComposer> {
   }
 
   void notice(String message) {
-    if (mounted)
-      ScaffoldMessenger.maybeOf(context)
-          ?.showSnackBar(SnackBar(content: Text(message)));
+    if (mounted) showToast(context, message, kind: ToastKind.warning);
   }
 
   Future<void> save() async {

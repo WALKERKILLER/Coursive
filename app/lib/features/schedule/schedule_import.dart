@@ -39,7 +39,7 @@ class _ScheduleImportMenuState extends State<ScheduleImportMenu> {
         final size = await file.length();
         if (!mounted) return;
         if (size > 2 << 20) {
-          showSnack(context, l10n.scheduleFileLimit);
+          showToast(context, l10n.scheduleFileLimit, kind: ToastKind.warning);
           return;
         }
         request['data'] = utf8.decode(await file.readAsBytes());
@@ -81,10 +81,15 @@ class _ScheduleImportMenuState extends State<ScheduleImportMenu> {
       request['token'] = preview['token'];
       await run();
       if (mounted) await widget.store.load();
-      if (mounted) showSnack(context, l10n.commonSaved);
+      if (mounted)
+        showToast(context, l10n.commonSaved, kind: ToastKind.success);
     } catch (e) {
       if (mounted)
-        showSnack(context, errorText(e, fallback: l10n.scheduleImportFailed));
+        showToast(
+          context,
+          errorText(e, fallback: l10n.scheduleImportFailed),
+          kind: ToastKind.error,
+        );
     } finally {
       if (mounted) setState(() => busy = false);
     }

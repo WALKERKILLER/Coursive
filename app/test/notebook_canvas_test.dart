@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/features/player/pdf_dock.dart';
 
 import 'package:coursive/features/study_canvas/study_canvas_papers.dart';
@@ -360,10 +361,10 @@ void main() {
     }
 
     await export();
-    expect(find.byType(SnackBar), findsNothing);
+    expect(find.text(l10n.studyRecoverySaved), findsNothing);
     save = true;
     await export();
-    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text(l10n.studyRecoverySaved), findsOneWidget);
     expect(exports, hasLength(2));
     expect(exports.first.path, isNot(exports.last.path));
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));

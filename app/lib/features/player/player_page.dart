@@ -49,7 +49,7 @@ void seekOrOpen(BuildContext context, String lectureId, int seconds) {
     return;
   }
   if (lectureId.isEmpty) {
-    showSnack(context, l10n.playerNoLectureAtTime);
+    showToast(context, l10n.playerNoLectureAtTime, kind: ToastKind.warning);
     return;
   }
   Navigator.of(context, rootNavigator: true).push(

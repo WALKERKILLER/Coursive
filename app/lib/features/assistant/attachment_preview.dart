@@ -10,6 +10,7 @@ import '../courseware/courseware_reader.dart';
 import '../library/canvas_folder_browser.dart';
 import '../study_canvas/study_image_reader.dart';
 import '../study_canvas/study_paper_reader.dart';
+import '../../widgets/states.dart';
 
 typedef PlaceCards = void Function(List objects);
 
@@ -235,9 +236,7 @@ class _PreviewState extends State<AttachmentPreview> {
         if (widget.place != null) Navigator.pop(context);
       }
     } catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
+      if (mounted) showToast(context, '$e', kind: ToastKind.error);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -305,11 +304,11 @@ class AttachmentChips extends StatelessWidget {
   final Future<bool> Function(Map)? remove;
 
   Future<void> detach(BuildContext context, Map f) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    final toast = Toast.of(context);
     try {
       if (!await remove!(f)) return;
     } catch (_) {
-      messenger?.showSnackBar(SnackBar(content: Text(l10n.attDetachError)));
+      toast.show(ToastMessage(l10n.attDetachError, kind: ToastKind.error));
       return;
     }
     // The stored reference must disappear before requesting collection.
@@ -327,7 +326,7 @@ class AttachmentChips extends StatelessWidget {
     } catch (error) {
       if (error is ApiError && (error.status == 409 || error.status == 404))
         return;
-      messenger?.showSnackBar(SnackBar(content: Text(l10n.attReleaseError)));
+      toast.show(ToastMessage(l10n.attReleaseError, kind: ToastKind.error));
     }
   }
 

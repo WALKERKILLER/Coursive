@@ -50,7 +50,7 @@ extension _CanvasEditing on StudyCanvasState {
       document!.changed();
       await flush();
     } catch (e) {
-      if (mounted) _toast('$e');
+      if (mounted) _toast('$e', kind: ToastKind.error);
     }
   }
 
@@ -133,7 +133,7 @@ extension _CanvasEditing on StudyCanvasState {
       document!.collapsePDFColumn(id);
       await flush();
     } catch (e) {
-      if (mounted) _toast('$e');
+      if (mounted) _toast('$e', kind: ToastKind.error);
     }
   }
 
@@ -187,7 +187,7 @@ extension _CanvasEditing on StudyCanvasState {
             d.changed();
           }
         } catch (e) {
-          if (mounted && request == _textOpenRequest) _toast('$e');
+          if (mounted && request == _textOpenRequest) _toast('$e', kind: ToastKind.error);
           return;
         }
       } else {
@@ -196,7 +196,7 @@ extension _CanvasEditing on StudyCanvasState {
       }
     }
     if (!d.editable(card?.layer ?? d.activeLayer)) {
-      _toast(l10n.studyLocked);
+      _toast(l10n.studyLocked, kind: ToastKind.warning);
       return;
     }
     final center = _world(_viewport.center(Offset.zero));
@@ -259,7 +259,7 @@ extension _CanvasEditing on StudyCanvasState {
     }
     var card = _newText ? editing : _liveTextCard(d, editing);
     if (card == null) {
-      _toast(l10n.studyEvidenceMissing);
+      _toast(l10n.studyEvidenceMissing, kind: ToastKind.warning);
       return false;
     }
     if (!card.linkedNote && !card.lessonNote && card.text != _textBase) {
@@ -267,11 +267,11 @@ extension _CanvasEditing on StudyCanvasState {
       return false;
     }
     if (!d.editable(card.layer)) {
-      _toast(l10n.studyLocked);
+      _toast(l10n.studyLocked, kind: ToastKind.warning);
       return false;
     }
     if (utf8.encode(text).length > 800000) {
-      _toast(l10n.studyTextSizeLimit);
+      _toast(l10n.studyTextSizeLimit, kind: ToastKind.warning);
       return false;
     }
     if (card.lessonNote || card.linkedNote) {
@@ -293,7 +293,7 @@ extension _CanvasEditing on StudyCanvasState {
         }) as Map;
         text = saved['body'] as String? ?? '';
       } catch (e) {
-        if (mounted) _toast('$e');
+        if (mounted) _toast('$e', kind: ToastKind.error);
         return false;
       } finally {
         if (mounted) _update(() => _textSaving = false);

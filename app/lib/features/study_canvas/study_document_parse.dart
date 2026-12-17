@@ -26,7 +26,7 @@ extension _DocumentParse on StudyCanvasState {
 
   Future<void> _returnToPDF(StudyCard card, StudyAnchor a) async {
     if (document?.cardById(a.objectId)?.source != card.originAnchor!.source) {
-      _toast(l10n.studyEvidenceStale);
+      _toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
       return;
     }
     await _focusSource(a);
@@ -34,7 +34,7 @@ extension _DocumentParse on StudyCanvasState {
 
   Future<void> _convertPDF(StudyDocument d, StudyCard card) async {
     if (!d.editable(card.layer)) {
-      _toast(l10n.studyLocked);
+      _toast(l10n.studyLocked, kind: ToastKind.warning);
       return;
     }
     if (!await flush() ||
@@ -68,11 +68,11 @@ extension _DocumentParse on StudyCanvasState {
         pages is! List ||
         pages.length != origin.last - origin.first + 1 ||
         !d.editable(card.layer)) {
-      _toast(l10n.studyEvidenceStale);
+      _toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
       return;
     }
     if (d.cards.length + d.pluginObjects.length >= 2000) {
-      _toast(l10n.studyCardLimit);
+      _toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }
     final anchors = <StudyAnchor>[], sections = <String>[];
@@ -82,7 +82,7 @@ extension _DocumentParse on StudyCanvasState {
           row['page'] != page ||
           row['markdown'] is! String ||
           (row['markdown'] as String).trim().isEmpty) {
-        _toast(l10n.studyParseFailed);
+        _toast(l10n.studyParseFailed, kind: ToastKind.error);
         return;
       }
       anchors.add(
@@ -99,7 +99,7 @@ extension _DocumentParse on StudyCanvasState {
     }
     final text = sections.join('\n\n');
     if (utf8.encode(text).length > 800000) {
-      _toast(l10n.studyParseFailed);
+      _toast(l10n.studyParseFailed, kind: ToastKind.error);
       return;
     }
     final created = StudyCard(

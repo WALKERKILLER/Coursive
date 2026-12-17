@@ -14,6 +14,7 @@ import '../../theme/tokens.dart';
 import 'declarative_renderer.dart';
 import 'plugin_actions.dart';
 import 'speech.dart';
+import '../../widgets/states.dart';
 
 /// Installable slot targets and composition modes from the v3 manifest schema.
 const uiSlotCatalog = {
@@ -418,8 +419,7 @@ class _PluginDeclarativeViewState extends State<PluginDeclarativeView> {
 
   void _say(String text) {
     if (!mounted || text.isEmpty) return;
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(SnackBar(content: Text(text)));
+    showToast(context, text);
   }
 
   @override

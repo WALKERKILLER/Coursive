@@ -285,11 +285,12 @@ void showBulkResult(
   VoidCallback? onAction,
 }) {
   if (!context.mounted) return;
-  showSnack(
+  showToast(
     context,
     r.failed == 0
         ? l10n.selectionDone(verb, r.ok)
         : l10n.selectionPartial(verb, r.ok, r.failed, errorText(r.error!)),
+    kind: r.failed == 0 ? ToastKind.success : ToastKind.warning,
     action: action,
     onAction: onAction,
   );

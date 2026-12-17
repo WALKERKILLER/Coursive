@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:coursive/widgets/toast.dart';
 import 'package:coursive/core/api.dart';
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
@@ -14,6 +15,7 @@ import 'package:coursive/features/study_canvas/study_document.dart';
 
 import 'support/study_canvas.dart' as fixture;
 import 'support/desk_capture.dart';
+import 'support/toasts.dart';
 
 class _Actions extends Api {
   _Actions() : super('http://127.0.0.1:9', 'fixture');
@@ -331,7 +333,7 @@ void main() {
     await inbox.refresh();
     expect(opened, hasLength(1));
     expect(find.byType(MaterialBanner), findsNothing);
-    expect(find.byType(SnackBar), findsNothing);
+    expect(toastText, findsNothing);
     expect(app.api.decisions, ['/api/desk-actions/request-1/accept']);
     expect(app.api.bodies.single, {'trust_canvas': true});
     inbox.dispose();
@@ -459,7 +461,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('external-action-undo-card')), findsOneWidget);
     expect(find.text('已添加日程'), findsOneWidget);
-    expect(find.byType(SnackBar), findsNothing);
+    expect(toastText, findsNothing);
     expect(find.byType(MaterialBanner), findsNothing);
     await t.tap(find.text('撤销'));
     await t.pumpAndSettle();
@@ -499,20 +501,19 @@ void main() {
       app.api.failOnce = true;
       await inbox.refresh();
       await t.pumpAndSettle();
-      ScaffoldMessenger.of(host)
-          .showSnackBar(const SnackBar(content: Text('旧反馈')));
+      Toast.show(host, '旧反馈');
       await t.pumpAndSettle();
       await t.tap(find.text('确认执行'));
       await t.pumpAndSettle();
       expect(find.text('旧反馈'), findsNothing);
       expect(find.textContaining('下载队列不可用'), findsOneWidget);
-      expect(find.byType(SnackBarAction), findsNothing);
+      expect(toastAction, findsNothing);
       await t.tap(find.text('确认执行'));
       await t.pumpAndSettle();
       expect(find.byType(MaterialBanner), findsNothing);
-      await t.pump(const Duration(seconds: 3));
+      await t.pump(const Duration(seconds: 7));
       await t.pumpAndSettle();
-      expect(find.byType(SnackBar), findsNothing);
+      expect(toastText, findsNothing);
       inbox.dispose();
       await app.stream.close();
     },

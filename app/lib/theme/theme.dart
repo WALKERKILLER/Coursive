@@ -162,14 +162,6 @@ ThemeData buildTheme(ColorScheme cs, UiPrefs p) {
       showDragHandle: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Corners.xl))),
     ),
-    snackBarTheme: SnackBarThemeData(
-      behavior: SnackBarBehavior.floating,
-      backgroundColor: cs.inverseSurface,
-      contentTextStyle: text.bodyMedium?.copyWith(color: cs.onInverseSurface),
-      actionTextColor: cs.inversePrimary,
-      shape: RoundedRectangleBorder(borderRadius: Corners.all(Corners.xs)),
-      width: 480,
-    ),
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(color: cs.inverseSurface, borderRadius: Corners.all(Corners.xs)),
       textStyle: text.bodySmall?.copyWith(color: cs.onInverseSurface),

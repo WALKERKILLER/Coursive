@@ -28,6 +28,7 @@ import 'package:coursive/widgets/timestamp_links.dart';
 import 'package:coursive/widgets/md_reader.dart';
 
 import 'support/study_canvas.dart';
+import 'support/toasts.dart';
 
 class DropFixtureApi extends FixtureApi {
   DropFixtureApi(super.doc);
@@ -860,10 +861,7 @@ void main() {
         await t.pump(const Duration(milliseconds: 100));
       }
       await t.pumpAndSettle();
-      final notices = t
-          .widgetList<SnackBar>(find.byType(SnackBar))
-          .map((v) => (v.content as Text).data)
-          .toList();
+      final notices = t.widgetList<Text>(toastText).map((v) => v.data).toList();
       expect(api.imports, [
         '课件.pdf',
         '复习 讲义.MD',

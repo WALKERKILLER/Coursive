@@ -190,7 +190,7 @@ extension _StudySelectionTools on StudyCanvasState {
     try {
       await work();
     } catch (e) {
-      if (mounted) _toast(l10n.studySelectionError('$e'));
+      if (mounted) _toast(l10n.studySelectionError('$e'), kind: ToastKind.error);
     } finally {
       if (mounted) _update(() => _selectionBusy = false);
     }

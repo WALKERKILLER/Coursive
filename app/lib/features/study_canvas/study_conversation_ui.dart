@@ -161,7 +161,7 @@ extension _StudyModules on StudyCanvasState {
       var card = d.cards.where((c) => c.type == 'lecture').firstOrNull;
       if (card == null) {
         if (!d.editable(d.activeLayer)) {
-          _toast(l10n.studyLayerUnavailable);
+          _toast(l10n.studyLayerUnavailable, kind: ToastKind.warning);
           return;
         }
         card = StudyCard(

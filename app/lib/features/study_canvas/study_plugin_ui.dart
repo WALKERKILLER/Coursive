@@ -206,7 +206,7 @@ extension _StudyPlugins on StudyCanvasState {
                 document: document!,
                 open: () => _openPluginReader(o.id),
                 onRejected: (message) =>
-                    _toast(l10n.studyPluginBatchFailed(message)),
+                    _toast(l10n.studyPluginBatchFailed(message), kind: ToastKind.error),
                 child: child!,
               ),
             );
@@ -520,7 +520,7 @@ extension _StudyPlugins on StudyCanvasState {
     try {
       if (patch.patch['jump'] case final Map jump) {
         if (jump['scope'] != _studyScope) {
-          _toast(l10n.studyEvidenceMissing);
+          _toast(l10n.studyEvidenceMissing, kind: ToastKind.warning);
           return;
         }
         if (jump['selection'] case final Map selected) {
@@ -565,9 +565,9 @@ extension _StudyPlugins on StudyCanvasState {
       }
       d.commitPluginBatch(batch);
     } on FormatException catch (e) {
-      if (mounted) _toast(l10n.studyPluginBatchFailed(e.message));
+      if (mounted) _toast(l10n.studyPluginBatchFailed(e.message), kind: ToastKind.error);
     } catch (_) {
-      if (mounted) _toast(l10n.studySelectionChanged);
+      if (mounted) _toast(l10n.studySelectionChanged, kind: ToastKind.warning);
     }
   }
 
@@ -632,13 +632,13 @@ extension _StudyPlugins on StudyCanvasState {
     if (selection == null) return;
     final card = document?.cardById(selection.cardId);
     if (card == null) {
-      _toast(l10n.studyEvidenceMissing);
+      _toast(l10n.studyEvidenceMissing, kind: ToastKind.warning);
       return;
     }
     if (selection.kind == 'subtitle') {
       final cue = _selectedCue(card, raw);
       if (cue == null) {
-        _toast(l10n.studySelectionChanged);
+        _toast(l10n.studySelectionChanged, kind: ToastKind.warning);
       } else {
         await _replaySubtitle(card, cue);
       }
@@ -709,9 +709,9 @@ extension _StudyPlugins on StudyCanvasState {
         name: '${o.title}.json',
         mime: 'application/json',
       );
-      if (saved && mounted) _toast(l10n.studyPluginObjectExported(o.title));
+      if (saved && mounted) _toast(l10n.studyPluginObjectExported(o.title), kind: ToastKind.success);
     } catch (e) {
-      if (mounted) _toast(l10n.studyExportError(errorText(e, fallback: l10n.studyCheckDestination)));
+      if (mounted) _toast(l10n.studyExportError(errorText(e, fallback: l10n.studyCheckDestination)), kind: ToastKind.error);
     }
   }
 }

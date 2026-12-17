@@ -70,7 +70,7 @@ A plugin is a directory or npm/git package whose `package.json` has a `coursive`
 - `coursive.spawn(cmd, args, opts)`: `exec`, a declared command, no shell, `COURSIVE_TOKEN` cleared, killed on cleanup.
 - `coursive.fetch(url)`: `localhost` for 127.0.0.1/localhost ports found in port settings, `network` for declared hosts.
 - `coursive.currentCourseId` (inline API 1.1): read-only ID on a course conversation. Each read checks the active plugin and its `library.read` grant. Outside a course conversation or without the grant, the value is undefined.
-- `coursive.notify(text)` (app snackbar) and `coursive.emit(data)`: `plugin_event` on coursive-daemon's event bus.
+- `coursive.notify(text)` (app toast) and `coursive.emit(data)`: `plugin_event` on coursive-daemon's event bus.
 
 ### Lifecycle
 - State in `<agent data>/plugins.json` (mode 0600): `allow_third_party`, user `catalogs`, and per plugin `{source, version, official, enabled, granted:[…], settings}`; third-party copies under `<agent data>/plugins/pkgs/<id>/` (directory 0700). Official plugins load from the bundled directory.

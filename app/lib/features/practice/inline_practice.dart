@@ -125,7 +125,12 @@ class _InlinePracticeState extends State<InlinePractice> {
       final best = (r as Map)['best'];
       if (mounted && best is Map) setState(() => _best = QuizScore(best));
     } catch (e) {
-      if (mounted) showSnack(context, l10n.practiceScoreNotSaved(e));
+      if (mounted)
+        showToast(
+          context,
+          l10n.practiceScoreNotSaved(e),
+          kind: ToastKind.error,
+        );
     } finally {
       if (mounted) setState(() => _saving = false);
     }

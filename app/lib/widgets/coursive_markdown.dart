@@ -143,7 +143,7 @@ final _fragmentLink = RegExp(r'\]\(\s*<?#|\]:[ \t]*<?#');
 Future<void> openLibraryFile(BuildContext context, String path) async {
   final rel = p.posix.normalize(path);
   if (rel.startsWith('..') || p.posix.isAbsolute(rel)) {
-    showSnack(context, l10n.linkNotInLibrary);
+    showToast(context, l10n.linkNotInLibrary, kind: ToastKind.warning);
     return;
   }
   if (_imageExts.contains(p.posix.extension(rel).toLowerCase())) {
@@ -152,7 +152,7 @@ Future<void> openLibraryFile(BuildContext context, String path) async {
   }
   final root = context.read<DaemonService>().libraryRoot;
   final ok = root.isNotEmpty && await openPath(p.join(root, rel));
-  if (!ok && context.mounted) showSnack(context, l10n.linkCannotOpenFile(p.posix.basename(rel)));
+  if (!ok && context.mounted) showToast(context, l10n.linkCannotOpenFile(p.posix.basename(rel)), kind: ToastKind.error);
 }
 
 /// Opens a link that is not a `coursive://` reference: web and mail links in
@@ -160,7 +160,7 @@ Future<void> openLibraryFile(BuildContext context, String path) async {
 Future<void> openPlainLink(BuildContext context, String url) async {
   final u = Uri.tryParse(url.trim());
   final ok = u != null && const {'http', 'https', 'mailto'}.contains(u.scheme) && await launchUrl(u, mode: LaunchMode.externalApplication);
-  if (!ok && context.mounted) showSnack(context, l10n.linkCannotOpen);
+  if (!ok && context.mounted) showToast(context, l10n.linkCannotOpen, kind: ToastKind.error);
 }
 
 /// The app's Markdown renderer for chat, notes and parsed courseware: LaTeX
@@ -264,7 +264,7 @@ class CoursiveMarkdown extends StatelessWidget {
           final fragment = _decodeFragment(url);
           if (fragment == null ||
               !(onFragment?.call(fragment) ?? _revealHeading(context, fragment))) {
-            showSnack(context, l10n.linkHeadingNotFound);
+            showToast(context, l10n.linkHeadingNotFound, kind: ToastKind.warning);
           }
           return;
         }

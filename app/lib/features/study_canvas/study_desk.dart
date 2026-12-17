@@ -64,7 +64,7 @@ extension _StudyDesk on StudyCanvasState {
       await widget.api.delete('/api/desk-bridge/sessions/${Uri.encodeComponent(id)}');
       if (mounted) _toast(l10n.bridgeRevoked);
     } catch (error) {
-      if (mounted) _toast('$error');
+      if (mounted) _toast('$error', kind: ToastKind.error);
     }
   }
 
@@ -296,7 +296,7 @@ extension _StudyDesk on StudyCanvasState {
         await _finishDesk(run);
         await _loadDeskDrafts();
       } catch (e) {
-        if (mounted) _toast(l10n.deskCancelFailed('$e'));
+        if (mounted) _toast(l10n.deskCancelFailed('$e'), kind: ToastKind.error);
       }
     }
   }
@@ -334,7 +334,7 @@ extension _StudyDesk on StudyCanvasState {
     if (_undoneFolderReceipts.contains(id)) return;
     _update(
       () => document?.addReceiptUndo(key, r['created_at'] as int, () async {
-        if (_deskBusy) { _toast(l10n.deskRetryBusy); return; }
+        if (_deskBusy) { _toast(l10n.deskRetryBusy, kind: ToastKind.warning); return; }
         _update(() => _deskBusy = true);
         try {
           final result =
@@ -346,12 +346,12 @@ extension _StudyDesk on StudyCanvasState {
           if ((result['changes'] as List? ?? []).any(
             (c) => c['state'] == 'retained',
           ))
-            _toast(l10n.bridgeRetained);
+            _toast(l10n.bridgeRetained, kind: ToastKind.warning);
         } catch (error) {
           if (mounted) {
             _undoneFolderReceipts.add(id);
             _update(() => document?.removeReceiptUndo(key));
-            _toast(l10n.deskUndoFailed('$error'));
+            _toast(l10n.deskUndoFailed('$error'), kind: ToastKind.error);
           }
         } finally {
           if (mounted) _update(() => _deskBusy = false);
@@ -361,10 +361,10 @@ extension _StudyDesk on StudyCanvasState {
   }
 
   Future<void> _decideDesk(String task, String action) async {
-    if (_deskBusy) { _toast(l10n.deskRetryBusy); return; }
+    if (_deskBusy) { _toast(l10n.deskRetryBusy, kind: ToastKind.warning); return; }
     _update(() => _deskBusy = true);
     try {
-      if (!await flush() || !mounted) { if (mounted) _toast(l10n.deskSaveFirst); return; }
+      if (!await flush() || !mounted) { if (mounted) _toast(l10n.deskSaveFirst, kind: ToastKind.warning); return; }
       _changingDraft = task;
       final before = document;
       final baseline = action == 'accepted' && before != null && before.canUndo
@@ -402,7 +402,7 @@ extension _StudyDesk on StudyCanvasState {
     } catch (e) {
       if (mounted) {
         if (action == 'undone') { _deskBaselines.remove(task); _update(() => document?.removeReceiptUndo('draft/$task')); }
-        _toast(l10n.deskUpdateFailed('$e'));
+        _toast(l10n.deskUpdateFailed('$e'), kind: ToastKind.error);
       }
     } finally {
       _changingDraft = null;

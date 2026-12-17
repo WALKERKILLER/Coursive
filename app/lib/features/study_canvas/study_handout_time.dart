@@ -106,7 +106,7 @@ extension _StudyHandoutTime on StudyCanvasState {
       id = choice.$1;
       if (choice.$2 != _RememberTime.once) {
         if (!d.editable(card.layer)) {
-          _toast(l10n.studyLocked);
+          _toast(l10n.studyLocked, kind: ToastKind.warning);
           return;
         }
         if (choice.$2 == _RememberTime.card) {
@@ -127,13 +127,14 @@ extension _StudyHandoutTime on StudyCanvasState {
             // Reuse the note editor's revision checks and annotation rebasing.
             await _text(card);
             if (!mounted || _textCard != card || _textBase != body) {
-              if (mounted) _toast(l10n.studyEvidenceStale);
+              if (mounted)
+                _toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
               return;
             }
             _textInput.text = next;
             if (!await _saveText() || !mounted) return;
           } else {
-            _toast(l10n.studyEvidenceStale);
+            _toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
             return;
           }
         }
@@ -153,7 +154,7 @@ extension _StudyHandoutTime on StudyCanvasState {
     final links = _lectureLinks;
     final targets = links.recordings[lecture];
     if (targets == null) {
-      _toast(l10n.studySelectionChanged);
+      _toast(l10n.studySelectionChanged, kind: ToastKind.warning);
       return false;
     }
     final conflicts = <StudyConnection>{};
@@ -167,7 +168,7 @@ extension _StudyHandoutTime on StudyCanvasState {
         alreadyLinked = true;
       } else if (id.isNotEmpty) {
         if (!d.editable(peer.layer)) {
-          _toast(l10n.studyLocked);
+          _toast(l10n.studyLocked, kind: ToastKind.warning);
           return false;
         }
         conflicts.add(edge);
@@ -175,11 +176,11 @@ extension _StudyHandoutTime on StudyCanvasState {
     }
     final target = targets.where((c) => d.editable(c.layer)).firstOrNull;
     if (!alreadyLinked && target == null) {
-      _toast(l10n.studyLocked);
+      _toast(l10n.studyLocked, kind: ToastKind.warning);
       return false;
     }
     if (!alreadyLinked && d.connections.length - conflicts.length >= 4000) {
-      _toast(l10n.studyConnectionLimit);
+      _toast(l10n.studyConnectionLimit, kind: ToastKind.warning);
       return false;
     }
     if (alreadyLinked && conflicts.isEmpty) return true;

@@ -149,7 +149,7 @@ Future<void> _setThirdParty(BuildContext context, bool v) async {
   try {
     await store.setThirdParty(v);
   } catch (e) {
-    if (context.mounted) showSnack(context, _err(e));
+    if (context.mounted) showToast(context, _err(e), kind: ToastKind.error);
   }
 }
 
@@ -898,7 +898,7 @@ class _PluginsPageState extends State<PluginsPage> {
       try {
         await store.update('${p['id']}', {'enabled': v});
       } catch (e) {
-        if (mounted) showSnack(context, _err(e));
+        if (mounted) showToast(context, _err(e), kind: ToastKind.error);
       }
     }
 
@@ -1755,7 +1755,7 @@ class _CatalogsDialogState extends State<_CatalogsDialog> {
       await f();
       await _load();
     } catch (e) {
-      if (mounted) showSnack(context, _err(e));
+      if (mounted) showToast(context, _err(e), kind: ToastKind.error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1851,7 +1851,12 @@ Future<bool> installPlugin(BuildContext context, String source) async {
     preview = await store.preview(source);
   } catch (e) {
     nav.pop();
-    if (context.mounted) showSnack(context, l10n.pluginsFetchFailed(_err(e)));
+    if (context.mounted)
+      showToast(
+        context,
+        l10n.pluginsFetchFailed(_err(e)),
+        kind: ToastKind.error,
+      );
     return false;
   }
   nav.pop();
@@ -1908,17 +1913,23 @@ Future<bool> installPlugin(BuildContext context, String source) async {
     final p = await store.confirm('${preview['token']}', added: added);
     nav.pop();
     if (context.mounted) {
-      showSnack(
+      showToast(
         context,
         p['state'] == 'error'
             ? l10n.pluginsInstalledLoadFailed(p['error'])
             : l10n.pluginsInstalledToast(p['title']),
+        kind: p['state'] == 'error' ? ToastKind.error : ToastKind.success,
       );
     }
     return true;
   } catch (e) {
     nav.pop();
-    if (context.mounted) showSnack(context, l10n.pluginsInstallFailed(_err(e)));
+    if (context.mounted)
+      showToast(
+        context,
+        l10n.pluginsInstallFailed(_err(e)),
+        kind: ToastKind.error,
+      );
     return false;
   }
 }
@@ -2119,7 +2130,7 @@ class _PluginDetailViewState extends State<PluginDetailView> {
     try {
       await f();
     } catch (e) {
-      if (mounted) showSnack(context, _err(e));
+      if (mounted) showToast(context, _err(e), kind: ToastKind.error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -2499,7 +2510,11 @@ class _PluginDetailViewState extends State<PluginDetailView> {
                     onSave: (v) => _run(() async {
                       await store.update(id, {'settings': v});
                       if (context.mounted)
-                        showSnack(context, l10n.pluginsSettingsSaved);
+                        showToast(
+                          context,
+                          l10n.pluginsSettingsSaved,
+                          kind: ToastKind.success,
+                        );
                     }),
                   ),
                 ]),

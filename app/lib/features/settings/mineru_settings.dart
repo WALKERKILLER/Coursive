@@ -54,7 +54,7 @@ class _MinerUSettingsState extends State<MinerUSettings> {
       final r = (await _api.put('/api/mineru', body) as Map).cast<String, dynamic>();
       if (mounted) setState(() => _st = r);
     } catch (e) {
-      if (mounted) showSnack(context, l10n.commonSaveFailed(e));
+      if (mounted) showToast(context, l10n.commonSaveFailed(e), kind: ToastKind.error);
     }
   }
 

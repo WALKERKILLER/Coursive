@@ -27,7 +27,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       onPressed: () async {
         final uri = _webAddress(c.text);
         if (uri == null || !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-          if (mounted) _toast(l10n.studyOriginalUnavailable);
+          if (mounted) _toast(l10n.studyOriginalUnavailable, kind: ToastKind.warning);
         }
       }, icon: const Icon(Icons.open_in_new), label: Text(c.text, maxLines: 1, overflow: TextOverflow.ellipsis))),
     'pdf' when _pdfPageCard(c) => _cardMaterial(c),
@@ -253,7 +253,7 @@ extension _StudyMaterialReader on StudyCanvasState {
         image: NetworkImage(widget.api.fileUrl(card.path)), document: d, card: card,
         border: _selection.contains(card.id) ? 2 : 1, color: _color,
         width: _penWidth, brush: _brush, pressure: (event) => penPressure(event, pencil: _brush.family == 'pencil'),
-        onLimit: () => _toast(l10n.studyInkLimit),
+        onLimit: () => _toast(l10n.studyInkLimit, kind: ToastKind.warning),
       ),
       'conversation' => Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 540), child: _cardBody(d, card))),
       _ => _cardBody(d, card),
@@ -290,11 +290,11 @@ extension _StudyMaterialReader on StudyCanvasState {
     if (index < 0 ||
         index >= ctl.segments.length ||
         ctl.segments[index].endMs <= ms) {
-      _toast(l10n.studyNoCaptionAtTime);
+      _toast(l10n.studyNoCaptionAtTime, kind: ToastKind.warning);
       return;
     }
     final caption = ctl.segments[index];
-    if (d.cards.length >= 2000) { _toast(l10n.studyCardLimit); return; }
+    if (d.cards.length >= 2000) { _toast(l10n.studyCardLimit, kind: ToastKind.warning); return; }
     final card = _transcriptCard([caption], source.rect.center, source: source);
     _addExcerpt(d, source, card);
   }
@@ -351,7 +351,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       if (mounted &&
           _frameRequest == request &&
           _focusedMaterial?.id == source.id) {
-        _toast('$e');
+        _toast('$e', kind: ToastKind.error);
       }
     } finally {
       if (mounted && _frameRequest == request) {
@@ -381,7 +381,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     final sectionOffset = markdownReaderSectionOffset(anchor.id);
     if (sectionOffset != null && anchor.start == 0 && anchor.end == 0) {
       if (anchor.fingerprint != 'source-${revision.hash}') {
-        if (!automatic) _toast(l10n.studyEvidenceStale);
+        if (!automatic) _toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
         return;
       }
       final section = await _focusedMarkdown.revealSourceOffset(sectionOffset);
@@ -402,7 +402,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     }
     final range = revision.source(anchor.quote, (start: anchor.start, end: anchor.end), anchor.fingerprint);
     if (range == null) {
-      if (!automatic) _toast(l10n.studyEvidenceStale);
+      if (!automatic) _toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
       return;
     }
     final start = range.start;
@@ -544,9 +544,9 @@ extension _StudyMaterialReader on StudyCanvasState {
           try {
             final mark = await LecturePlayer.bookmarkAt(widget.api, info.lectureId, _localVideoTimes[card.id] ?? info.position);
             _recordings.remove((card.sourceLectureId, card.originalPath));
-            if (mounted) _toast(l10n.playerBookmarkAdded(fmtClock(mark.tMs)));
+            if (mounted) _toast(l10n.playerBookmarkAdded(fmtClock(mark.tMs)), kind: ToastKind.success);
           } catch (_) {
-            if (mounted) _toast(l10n.studyVideoUnavailable);
+            if (mounted) _toast(l10n.studyVideoUnavailable, kind: ToastKind.warning);
           }
         },
         durationMs: snapshot.data?.duration ?? 0,
@@ -579,11 +579,11 @@ extension _StudyMaterialReader on StudyCanvasState {
         }
         final video = _localVideoKeys[card.id]?.currentState;
         if (video == null || !await video.play(ticket: ticket, at: at)) {
-          if (mounted && focus.current(ticket)) _toast(l10n.studyVideoUnavailable);
+          if (mounted && focus.current(ticket)) _toast(l10n.studyVideoUnavailable, kind: ToastKind.warning);
         }
       }
     } catch (_) {
-      if (mounted) _toast(l10n.studyVideoUnavailable);
+      if (mounted) _toast(l10n.studyVideoUnavailable, kind: ToastKind.warning);
     }
   }
 
@@ -726,7 +726,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       try {
         await widget.ctl.playFrom(ms ?? widget.ctl.position.value.inMilliseconds, ticket: request);
       } catch (_) {
-        if (mounted) _toast(l10n.studyVideoUnavailable);
+        if (mounted) _toast(l10n.studyVideoUnavailable, kind: ToastKind.warning);
       }
       return;
     }
@@ -766,7 +766,7 @@ extension _StudyMaterialReader on StudyCanvasState {
         await _import(dropped: files, at: at);
       }
     } catch (e) {
-      if (mounted) _toast(l10n.studyImportError('$e'));
+      if (mounted) _toast(l10n.studyImportError('$e'), kind: ToastKind.error);
     } finally {
       for (final bookmark in access) {
         try {

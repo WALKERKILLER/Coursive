@@ -100,7 +100,8 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
           _key.clear();
           setState(() => _isNew = false);
         }
-        if (mounted) showSnack(context, l10n.gptLoginDone);
+        if (mounted)
+          showToast(context, l10n.gptLoginDone, kind: ToastKind.success);
         return;
       }
       final url = Uri.parse(started['url'] as String);
@@ -119,32 +120,36 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
             _key.clear();
             setState(() => _isNew = false);
           }
-          if (mounted) showSnack(context, l10n.gptLoginDone);
+          if (mounted)
+            showToast(context, l10n.gptLoginDone, kind: ToastKind.success);
           return;
         }
         if (status['status'] == 'idle') {
-          if (mounted) showSnack(context, l10n.gptLoginRestarted);
+          if (mounted) showToast(context, l10n.gptLoginRestarted);
           return;
         }
         if (status['status'] == 'error') {
           if (mounted)
-            showSnack(
+            showToast(
               context,
               status['phase'] == 'callback_busy'
                   ? l10n.gptLoginPortBusy
                   : l10n.gptLoginFailed,
+              kind: ToastKind.error,
             );
           return;
         }
       }
-      if (mounted) showSnack(context, l10n.gptLoginFailed);
+      if (mounted)
+        showToast(context, l10n.gptLoginFailed, kind: ToastKind.error);
     } catch (error) {
       if (mounted)
-        showSnack(
+        showToast(
           context,
           error.toString().contains('登录端口 1455')
               ? l10n.gptLoginPortBusy
               : l10n.gptLoginFailed,
+          kind: ToastKind.error,
         );
     } finally {
       if (mounted) setState(() => _loggingIn = false);
@@ -164,7 +169,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       await assistant.loadModels();
       if (mounted) _key.clear();
     } catch (e) {
-      if (mounted) showSnack(context, '$e');
+      if (mounted) showToast(context, '$e', kind: ToastKind.error);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -318,7 +323,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
     final key = _key.text.trim();
     final previousSelection = _a.selected;
     if (!_builtin && _chosen.isEmpty) {
-      showSnack(context, l10n.providerPickModel);
+      showToast(context, l10n.providerPickModel, kind: ToastKind.warning);
       return;
     }
     // A blank endpoint still needs a local identifier. Derive one from the host
@@ -330,11 +335,11 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       _id.text = id;
     }
     if (!_builtin && !providerIdPattern.hasMatch(id)) {
-      showSnack(context, l10n.providerIdInvalid);
+      showToast(context, l10n.providerIdInvalid, kind: ToastKind.warning);
       return;
     }
     if (_isNew && _needsKey && key.isEmpty && !_configured) {
-      showSnack(context, l10n.providerKeyMissing);
+      showToast(context, l10n.providerKeyMissing, kind: ToastKind.warning);
       return;
     }
     setState(() {
@@ -374,7 +379,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       final saved = key.isNotEmpty && _needsKey
           ? l10n.providerCredentialSaved
           : l10n.providerSaved(_name);
-      showSnack(context, saved);
+      showToast(context, saved, kind: ToastKind.success);
       if (model == null) {
         setState(() {
           _testOk = null;
@@ -387,7 +392,12 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       }
       if (mounted && test) await _runTest(model, saved);
     } catch (e) {
-      if (mounted) showSnack(context, e is ApiError ? e.message : '$e');
+      if (mounted)
+        showToast(
+          context,
+          e is ApiError ? e.message : '$e',
+          kind: ToastKind.error,
+        );
     } finally {
       if (mounted) setState(() => _saving = false);
     }

@@ -84,7 +84,7 @@ class _AppShellState extends State<AppShell> {
     _detachNavigation = ShellNav.attach(_navKeys, _select, () => _index);
     // Plugin notices (coursive.notify) show wherever the user is.
     _notices = context.read<PluginStore>().notices.listen((m) {
-      if (mounted) showSnack(context, m);
+      if (mounted) showToast(context, m, icon: Icons.extension_outlined);
     });
     // The bot's app operations (docs/specs/0007-resident-bot-and-course-agents.md)
     // and the preferences it may read.
@@ -99,9 +99,10 @@ class _AppShellState extends State<AppShell> {
         .listen((e) {
           if (!mounted) return;
           final n = (e['data'] as Map).cast<String, dynamic>();
-          showSnack(
+          showToast(
             context,
             '${n['title']}',
+            icon: notificationIcon('${n['kind']}'),
             action: l10n.commonView,
             onAction: () => openNotification(context, n),
           );
@@ -109,9 +110,10 @@ class _AppShellState extends State<AppShell> {
     // A new version, once a day at most (docs/specs/draft-in-app-updates.md).
     context.read<AppUpdater?>()?.checkWhenReady(context.read<AppState>(), (r) {
       if (!mounted) return;
-      showSnack(
+      showToast(
         context,
         l10n.aboutUpdateFound(r.version),
+        icon: Icons.system_update_alt_rounded,
         action: l10n.commonView,
         onAction: () {
           ShellNav.goTo(Tabs.settings);
