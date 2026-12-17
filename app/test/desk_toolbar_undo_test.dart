@@ -128,8 +128,9 @@ void main() {
       contains('handout'),
     );
     expect(toastText, findsNothing);
-    if (Platform.environment.containsKey('COURSIVE_UNDO_CAPTURE'))
+    if (Platform.environment.containsKey('COURSIVE_UNDO_CAPTURE')) {
       await captureDeskWidget(t, boundary, 'COURSIVE_UNDO_CAPTURE');
+    }
     final event = {
       'type': 'desk_folder_receipt',
       'data': {

@@ -3,9 +3,9 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/features/study_canvas/study_transform.dart';
-import '../lib/features/study_canvas/study_input_router.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_transform.dart';
+import 'package:coursive/features/study_canvas/study_input_router.dart';
 
 void main() {
   double rad(double n) => n * math.pi / 180;
@@ -197,7 +197,9 @@ void main() {
       final original = d.cards.single.rect,
           point = d.strokes.single.points.first.p;
       final s = StudyTransformSession(d, {'card'}, {}, pivot: Offset.zero);
-      for (var n = 0; n < 500; n++) s.preview(scale: 1.2, angle: .2);
+      for (var n = 0; n < 500; n++) {
+        s.preview(scale: 1.2, angle: .2);
+      }
       final after = d.strokes.single.points.first.p;
       s.preview(scale: 1.2, angle: .2);
       expect(d.strokes.single.points.first.p, after);

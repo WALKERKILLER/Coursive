@@ -112,8 +112,9 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
         if (!mounted ||
             !scroll.hasClients ||
             !anchor.attached ||
-            !viewport!.attached)
+            !viewport!.attached) {
           return;
+        }
         final target = viewport.getOffsetToReveal(anchor, 0).offset - previous;
         scroll.jumpTo(
           target.clamp(
@@ -280,8 +281,9 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
       },
       edit: () async {
         final value = await editChatQuestion(context, turn['question']);
-        if (mounted && value != null)
+        if (mounted && value != null) {
           await send(preset: value, retryTurn: turn);
+        }
       },
     );
   }
@@ -372,19 +374,21 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
             });
             // A draft-only write can merge with a newer history. Leave our full-turn
             // revision stale in that case so a later send cannot replace those turns.
-            if (revision == current['revision'])
+            if (revision == current['revision']) {
               revision = saved['revision'] as int;
+            }
             return;
           } on ApiError catch (error) {
             if (error.status != 409 || attempt >= 2) rethrow;
           }
         }
       }).catchError((Object error) {
-        if (mounted)
+        if (mounted) {
           setState(() {
             if (input.text == draft) pendingDraft = draft;
             problem = l10n.studyConversationSaveFailed('$error');
           });
+        }
       }),
     );
   }
@@ -741,7 +745,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
         'context_scope': 'selected',
         'chips': archived,
         if (files.isNotEmpty) 'files': files,
-        if (ambient != null) 'ambient_focus': ambient,
+        'ambient_focus': ?ambient,
         'attachments': attachments,
       };
       if (interrupted) {
@@ -831,7 +835,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
           ],
           'chips': archived,
           if (files.isNotEmpty) 'files': files,
-          if (ambient != null) 'ambient_focus': ambient,
+          'ambient_focus': ?ambient,
           'allow_visuals': useVisuals,
           'auto_apply': apply,
           if (mode == 'handout' || mode == 'socratic') 'skill': mode,
@@ -898,8 +902,9 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
       final live = '${status['answer'] ?? ''}';
       final partial = '${status['partial_answer'] ?? ''}';
       turn['answer'] = live.isNotEmpty ? live : partial;
-      if (status['activities'] is List)
+      if (status['activities'] is List) {
         turn['activities'] = status['activities'];
+      }
       final liveThinking = '${status['thinking'] ?? ''}';
       if (liveThinking.isNotEmpty) {
         turn['thinking'] = liveThinking;

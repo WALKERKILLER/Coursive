@@ -18,25 +18,28 @@ Future<bool> importMaterials(
     owner ??= await api.spaceIdFor();
     final files = await (pick?.call() ?? openFiles());
     for (final f in files) {
-      if (f.name.contains('/') || f.name.contains('\\'))
+      if (f.name.contains('/') || f.name.contains('\\')) {
         throw FormatException(l10n.folderInvalidName);
+      }
       final length = await f.length();
       await api.uploadCanvasFile(owner, f.name, f.openRead(), length);
       added = true;
     }
-    if (added && context.mounted)
+    if (added && context.mounted) {
       showToast(
         context,
         l10n.localVideosProgress(files.length, files.length),
         kind: ToastKind.success,
       );
+    }
   } catch (e) {
-    if (context.mounted)
+    if (context.mounted) {
       showToast(
         context,
         e is FormatException ? l10n.folderInvalidName : l10n.spaceImportFailed,
         kind: e is FormatException ? ToastKind.warning : ToastKind.error,
       );
+    }
   }
   return added;
 }

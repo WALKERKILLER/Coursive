@@ -119,8 +119,10 @@ Future<void> _openLibraryLink(BuildContext context, Uri uri) async {
       case 'canvas':
         final metadata = await api.canvasSummary(target['canvasId'] as String);
         final object = target['objectId'] as String?;
-        if (context.mounted) await openCanvasSummary(context, metadata,
+        if (context.mounted) {
+          await openCanvasSummary(context, metadata,
           initialCardId: q['ink'] == '1' ? 'ink/$object' : object);
+        }
       case 'material':
         final path = target['path'] as String;
         if (lecture != null && page != null && page > 0) {

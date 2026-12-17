@@ -31,8 +31,9 @@ final _playerRoutes = Expando<ModalRoute<dynamic>>('playerRoute');
 /// Closes the pages that cover [p]'s player (a note or practice opened from it).
 void revealPlayer(PlayerHandle p) {
   final r = _playerRoutes[p];
-  if (r != null && r.isActive && !r.isCurrent)
+  if (r != null && r.isActive && !r.isCurrent) {
     r.navigator?.popUntil((x) => x == r);
+  }
 }
 
 /// Seeks the open player when it shows [lectureId] (any lecture when empty)
@@ -197,8 +198,9 @@ class _PlayerPageState extends State<PlayerPage> {
     if (_resumeShown ||
         ctl.loading ||
         ctl.resumedFrom <= 0 ||
-        widget.startMs != null)
+        widget.startMs != null) {
       return;
+    }
     _resumeShown = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -251,8 +253,9 @@ class _PlayerPageState extends State<PlayerPage> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (_typing()) return KeyEventResult.ignored;
-    if (_canvasMode && (_canvas.currentState?.handleKey(e) ?? false))
+    if (_canvasMode && (_canvas.currentState?.handleKey(e) ?? false)) {
       return KeyEventResult.handled;
+    }
     if (_canvas.currentState?.readingDocument == true) return KeyEventResult.ignored;
     final prefs = context.read<UiPrefs>();
     final k = e.logicalKey;
@@ -275,8 +278,9 @@ class _PlayerPageState extends State<PlayerPage> {
       }
       return KeyEventResult.handled;
     }
-    if (e is! KeyDownEvent && e is! KeyRepeatEvent)
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
+    }
     if (k == LogicalKeyboardKey.space || k == LogicalKeyboardKey.keyK) {
       if (e is KeyDownEvent) ctl.togglePlayback();
     } else if (k == LogicalKeyboardKey.arrowLeft ||
@@ -306,11 +310,12 @@ class _PlayerPageState extends State<PlayerPage> {
       prefs.update((p) => p.showSubtitles = !p.showSubtitles);
     } else if (k == LogicalKeyboardKey.keyB && e is KeyDownEvent) {
       ctl.addBookmark().then((b) {
-        if (b != null)
+        if (b != null) {
           v?.toast(
             l10n.playerBookmarkAdded(fmtClock(b.tMs)),
             Icons.bookmark_added_rounded,
           );
+        }
       });
     } else if (k == LogicalKeyboardKey.keyP && e is KeyDownEvent) {
       setState(() => _panel = !_panel);

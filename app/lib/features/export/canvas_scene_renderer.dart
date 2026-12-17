@@ -52,8 +52,9 @@ class CanvasSceneRenderer {
         if (snapshot.connections.isNotEmpty ||
             snapshot.cards.any((c) => c.bounds.overlaps(page)) ||
             snapshot.strokes.any((s) => s.bounds.overlaps(page)) ||
-            page.topLeft == bounds.topLeft)
+            page.topLeft == bounds.topLeft) {
           yield page;
+        }
       }
     }
   }
@@ -80,8 +81,9 @@ class CanvasSceneRenderer {
             if (snapshot.connections.isEmpty &&
                 !snapshot.cards.any(
                   (c) => c.bounds.overlaps(start & const Size(360, 336)),
-                ))
+                )) {
               continue;
+            }
             const width = 1080, height = 1008;
             final rgba = await _pixels(
               start,

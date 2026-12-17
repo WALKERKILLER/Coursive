@@ -143,8 +143,9 @@ extension _CanvasCards on StudyCanvasState {
       except: card,
       preferred: bounds,
     );
-    if (next != bounds)
+    if (next != bounds) {
       card.rect = card.rect.shift(next.topLeft - bounds.topLeft);
+    }
   }
 
   void _setCardCollapsed(StudyCard card, bool collapsed) {
@@ -408,7 +409,7 @@ extension _CanvasCards on StudyCanvasState {
         if (aside)
           Builder(
             builder: (context) {
-              final thread = _conversationKeys[c.id]?.currentState;
+              final thread = _threadSessions[c.id];
               final enabled = thread?.usesCourseSources ?? false;
               return MenuItemButton(
                 leadingIcon: Icon(

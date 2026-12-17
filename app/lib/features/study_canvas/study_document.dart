@@ -1,10 +1,8 @@
 import 'dart:collection';
-import 'dart:convert' show utf8;
 import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart' show HSLColor;
 
 import '../../l10n/l10n.dart';
 import '../../core/ink_erase.dart';
@@ -12,8 +10,16 @@ import 'study_content.dart';
 import '../plugins/selection_context.dart';
 import '../plugins/srs.dart';
 import 'spatial_list.dart';
-import 'study_brush.dart';
 import 'study_plugin_objects.dart';
+import 'study_card.dart';
+import 'study_geometry.dart';
+import 'study_ink.dart';
+
+export 'study_geometry.dart' show studyId;
+export 'study_transcript.dart';
+export 'study_card.dart';
+export 'study_ink.dart';
+
 export 'study_content.dart';
 export 'study_brush.dart';
 export 'study_plugin_objects.dart';
@@ -21,738 +27,6 @@ export 'study_plugin_objects.dart';
 part 'study_document_index.dart';
 part 'study_history.dart';
 part 'study_learning.dart';
-part 'study_transcript.dart';
-
-String studyId() =>
-    '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_nextId++}';
-int _nextId = 0;
-double _n(dynamic v, [double fallback = 0]) =>
-    v is num && v.isFinite ? v.toDouble() : fallback;
-
-class StudyLayer {
-  StudyLayer(this.id, this.name, {this.visible = true, this.locked = false});
-  final String id;
-  String name;
-  bool visible, locked;
-  StudyLayer copy() => StudyLayer(id, name, visible: visible, locked: locked);
-  Map<String, dynamic> json() => {
-    'id': id,
-    'name': name,
-    'visible': visible,
-    'locked': locked,
-  };
-}
-
-class StudyCard {
-  StudyCard({
-    required this.id,
-    required this.type,
-    required this.layer,
-    required this._rect,
-    this.title = '',
-    this.headerTitle = '',
-    this.format = '',
-    this.text = '',
-    this.path = '',
-    this.source = '',
-    this.documentId = '',
-    this.page = 0,
-    this.pageCount = 0,
-    this.pageAspect = .75,
-    this.textBoxes = const [],
-    this._generation = '',
-    this.conversationId = '',
-    this.sourceLectureId = '',
-    this.originalPath = '',
-    this.pdfColumn = '',
-    this.pdfPaged = false,
-    this.collapsed = false,
-    this.positionLocked = false,
-    this.expandedH = 0,
-    this.quarterTurns = 0,
-    this._rotation = 0,
-    this.contentScale = 1,
-    this.origin,
-    this.originAnchor,
-    this.srs,
-    this.transcript,
-    List<StudyBlock>? blocks,
-    List<StudyAnchor>? sources,
-    Map<String, String>? responses,
-  }) : responses = responses ?? {},
-       blocks = blocks ?? [],
-       sources = sources ?? [];
-  final String id, type;
-  String layer, title, headerTitle, text, path, source, format;
-  // A card may be shared by a fixture or a second in-memory document.
-  final _indexes = <_CardIndex>{};
-  void _geometryChanged() {
-    for (final index in _indexes) {
-      index.moved(this);
-    }
-  }
-
-  Rect _rect;
-  Rect get rect => _rect;
-  set rect(Rect value) {
-    if (_rect == value) return;
-    _rect = value;
-    _geometryChanged();
-  }
-
-  String documentId, _generation, conversationId, sourceLectureId, originalPath;
-  String get generation => _generation;
-  set generation(String value) {
-    _generation = value;
-    _geometryChanged();
-  }
-
-  String pdfColumn;
-  bool pdfPaged;
-  // Set on a card copied from another canvas.
-  final StudyOrigin? origin;
-  final PdfOrigin? originAnchor;
-  StudySrs? srs;
-  final StudyTranscript? transcript;
-  bool collapsed;
-  // A user gesture or a saved document settles a card's position. Automatic
-  // layout only moves asides placed during this session.
-  bool settledPlacement = false;
-  bool positionLocked;
-
-  /// Saved expanded height in canvas units, before quarter-turn rotation.
-  double expandedH;
-  double get expandedLayoutHeight => expandedH / contentScale;
-  // A folded aside is drawn at its title width. The saved frame keeps the
-  // unfolded layout width so opening an older canvas needs no migration.
-  double? unfoldedLayoutWidth;
-
-  Rect withLayoutWidth(double width) {
-    final worldWidth = width * contentScale;
-    final delta = (worldWidth - contentRect.width) / 2;
-    final angle = rotation + quarterTurns * math.pi / 2;
-    return Rect.fromCenter(
-      center:
-          rect.center +
-          Offset(delta * math.cos(angle), delta * math.sin(angle)),
-      width: quarterTurns.isEven ? worldWidth : rect.width,
-      height: quarterTurns.isEven ? rect.height : worldWidth,
-    );
-  }
-
-  int page, pageCount, quarterTurns;
-  double _rotation, contentScale;
-  double get rotation => _rotation;
-  set rotation(double value) {
-    if (_rotation == value) return;
-    _rotation = value;
-    _geometryChanged();
-  }
-
-  double pageAspect;
-  Offset mapWorld(Offset world, double angle) {
-    final v = world - rect.center;
-    return rect.center +
-        Offset(
-          v.dx * math.cos(angle) - v.dy * math.sin(angle),
-          v.dx * math.sin(angle) + v.dy * math.cos(angle),
-        );
-  }
-
-  List<Offset> get corners => [
-    for (final p in [
-      rect.topLeft,
-      rect.topRight,
-      rect.bottomRight,
-      rect.bottomLeft,
-    ])
-      mapWorld(p, rotation),
-  ];
-  Rect get visualBounds {
-    if (rotation == 0) return rect;
-    final points = corners;
-    return points
-        .skip(1)
-        .fold(
-          Rect.fromPoints(points.first, points.first),
-          (r, p) => r.expandToInclude(Rect.fromPoints(p, p)),
-        );
-  }
-
-  /// Contact with the boundary counts, including the lasso's closing segment.
-  static const lassoTolerance = 1e-7;
-
-  bool touchesLasso(List<Offset> polygon, Path loop, Rect bounds) {
-    if (polygon.length < 3) return false;
-    const tolerance = lassoTolerance;
-    if (!visualBounds.inflate(tolerance).overlaps(bounds)) return false;
-    final frame = corners;
-    if (loop.contains(frame.first) || containsWorld(polygon.first)) return true;
-    for (var i = 0; i < polygon.length; i++) {
-      final a = polygon[i], b = polygon[(i + 1) % polygon.length];
-      for (var j = 0; j < frame.length; j++) {
-        if (_segmentsNear(
-          a,
-          b,
-          frame[j],
-          frame[(j + 1) % frame.length],
-          tolerance,
-        )) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  Rect get contentRect => quarterTurns.isEven
-      ? rect
-      : Rect.fromCenter(
-          center: rect.center,
-          width: rect.height,
-          height: rect.width,
-        );
-  Offset contentPoint(Offset p) =>
-      mapWorld(p, -rotation - quarterTurns * math.pi / 2);
-  bool containsWorld(Offset p) => rect.contains(mapWorld(p, -rotation));
-  List<Map> textBoxes;
-  List<StudyBlock> blocks;
-  List<StudyAnchor> sources;
-  Map<String, String> responses;
-  bool get lessonNote =>
-      type == 'text' &&
-      generation == 'lesson-note' &&
-      RegExp(r'^lesson-[0-9a-f]{32}$').hasMatch(documentId);
-  bool get linkedNote =>
-      type == 'text' && generation == 'linked-note' && documentId.isNotEmpty;
-  bool get importControl =>
-      transcript != null ||
-      const {
-        'import-pending',
-        'office-original',
-        'file-original',
-        'web-link',
-        'audio-recording',
-      }.contains(generation);
-  bool get assistantMarkdown =>
-      format == 'markdown' || lessonNote || pinnedAnswer;
-  bool get markdownReader =>
-      type == 'text' &&
-      (format == 'markdown' ||
-          format != 'text' &&
-              (lessonNote ||
-                  linkedNote ||
-                  pinnedAnswer ||
-                  source.toLowerCase().endsWith('.md') ||
-                  source.toLowerCase().endsWith('.markdown')));
-  bool get passageAside =>
-      type == 'conversation' && generation == 'markdown-aside';
-  bool get selectionAside =>
-      type == 'conversation' && generation == 'selection-aside';
-  bool get canvasAside => passageAside || selectionAside;
-  // For asides, a zero saved expanded height means fit the content.
-  bool get fitsAsideHeight => derivedAsideCard && expandedH == 0;
-  bool get passageNote =>
-      type == 'text' &&
-      (generation == 'markdown-annotation' || generation == 'pdf-annotation');
-  bool get passageLinked => canvasAside || passageNote;
-  bool get textPinnedAnswer => type == 'text' && pinnedAnswer;
-  bool get derivedAsideCard => passageLinked || textPinnedAnswer;
-  bool get onCanvas => type != 'conversation' || canvasAside;
-  bool get duplicable => type != 'lecture' && type != 'conversation';
-  bool get readerCard => generated || markdownReader;
-  bool get readingSurface =>
-      readerCard ||
-      canvasAside ||
-      type == 'text' ||
-      type == 'pdf' ||
-      type == 'pdfdoc';
-  bool get pinnedAnswer =>
-      (type == 'text' || type == 'practice') &&
-      generation.startsWith('canvas-turn:');
-  bool get generated =>
-      const {'note', 'explanation', 'knowledge', 'practice'}.contains(type);
-  String get contentText {
-    final value = generated ? blocks.map((b) => b.plainText).join('\n') : text;
-    final keys = responses.keys.toList()..sort();
-    return responses.isEmpty
-        ? value
-        : '$value\n用户作答\n${keys.map((k) => '$k: ${responses[k]}').join('\n')}';
-  }
-
-  factory StudyCard.fromJson(Map m) {
-    final card = StudyCard(
-      id: '${m['id']}',
-      type: '${m['type']}',
-      layer: '${m['layer']}',
-      rect: Rect.fromLTWH(
-        _n(m['x']),
-        _n(m['y']),
-        _n(m['w'], 600),
-        _n(m['h'], 440),
-      ),
-      title: '${m['title'] ?? ''}',
-      headerTitle: '${m['header_title'] ?? ''}',
-      format: '${m['format'] ?? ''}',
-      text: '${m['text'] ?? ''}',
-      path: '${m['path'] ?? ''}',
-      source: '${m['source'] ?? ''}',
-      documentId: '${m['document_id'] ?? m['source'] ?? ''}',
-      page: (m['page'] as num? ?? 0).toInt(),
-      pageCount: (m['page_count'] as num? ?? 0).toInt(),
-      pageAspect: _n(m['page_aspect'], .75),
-      textBoxes: (m['text_boxes'] as List? ?? []).cast<Map>(),
-      generation: '${m['generation'] ?? ''}',
-      conversationId: '${m['conversation_id'] ?? ''}',
-      sourceLectureId: '${m['source_lecture_id'] ?? ''}',
-      originalPath: '${m['original_path'] ?? ''}',
-      pdfColumn: '${m['pdf_column'] ?? ''}',
-      pdfPaged: m['pdf_paged'] == true,
-      collapsed: m['collapsed'] == true,
-      positionLocked: m['position_locked'] == true,
-      expandedH: _n(m['expanded_h']),
-      rotation: _n(m['rotation']),
-      contentScale: _n(m['content_scale'], 1),
-      quarterTurns: (m['quarter_turns'] as num? ?? 0).toInt(),
-      origin: StudyOrigin.fromJson(m['origin']),
-      originAnchor: PdfOrigin.read(m['origin_anchor']),
-      srs: StudySrs.read(m['srs']),
-      transcript: StudyTranscript.read(m['transcript']),
-      responses: Map<String, String>.from(m['responses'] as Map? ?? {}),
-      blocks: [
-        for (final b in m['blocks'] as List? ?? [])
-          StudyBlock.fromJson(b as Map),
-      ],
-      sources: [
-        for (final a in m['sources'] as List? ?? [])
-          StudyAnchor.fromJson(a as Map),
-      ],
-    );
-    if (card.textPinnedAnswer &&
-        !card.collapsed &&
-        card.expandedH == 0 &&
-        m['fit_content'] != true) {
-      final height = card.contentRect.height;
-      if ((height - 240).abs() > .01 && (height - 300).abs() > .01) {
-        card.expandedH = height;
-      }
-    }
-    return card..settledPlacement = true;
-  }
-
-  StudyCard copy({String? id}) =>
-      StudyCard(
-          id: id ?? this.id,
-          type: type,
-          layer: layer,
-          rect: rect,
-          title: title,
-          headerTitle: headerTitle,
-          format: format,
-          text: text,
-          path: path,
-          source: source,
-          documentId: documentId,
-          page: page,
-          pageCount: pageCount,
-          pageAspect: pageAspect,
-          textBoxes: [for (final box in textBoxes) Map.of(box)],
-          generation: generation,
-          conversationId: conversationId,
-          sourceLectureId: sourceLectureId,
-          originalPath: originalPath,
-          pdfColumn: pdfColumn,
-          pdfPaged: pdfPaged,
-          collapsed: collapsed,
-          positionLocked: positionLocked,
-          expandedH: expandedH,
-          quarterTurns: quarterTurns,
-          rotation: rotation,
-          contentScale: contentScale,
-          origin: origin,
-          originAnchor: originAnchor,
-          srs: srs,
-          transcript: transcript,
-          blocks: [for (final block in blocks) block.copy()],
-          sources: List.of(sources),
-          responses: Map.of(responses),
-        )
-        ..unfoldedLayoutWidth = unfoldedLayoutWidth
-        ..settledPlacement = settledPlacement;
-  Map<String, dynamic> json() {
-    final frame = collapsed && unfoldedLayoutWidth != null
-        ? withLayoutWidth(unfoldedLayoutWidth!)
-        : rect;
-    return {
-      'id': id,
-      'type': type,
-      'layer': layer,
-      'x': frame.left,
-      'y': frame.top,
-      'w': frame.width,
-      'h': frame.height,
-      'title': title,
-      if (headerTitle.isNotEmpty) 'header_title': headerTitle,
-      if (format.isNotEmpty) 'format': format,
-      if (!linkedNote) 'text': text,
-      'path': path,
-      'source': source,
-      'document_id': documentId,
-      'page': page,
-      'page_count': pageCount,
-      'page_aspect': pageAspect,
-      'text_boxes': textBoxes,
-      'generation': generation,
-      'conversation_id': conversationId,
-      'source_lecture_id': sourceLectureId,
-      'original_path': originalPath,
-      if (pdfColumn.isNotEmpty) 'pdf_column': pdfColumn,
-      if (pdfPaged) 'pdf_paged': true,
-      'collapsed': collapsed,
-      if (positionLocked) 'position_locked': true,
-      'expanded_h': expandedH,
-      if (textPinnedAnswer && fitsAsideHeight) 'fit_content': true,
-      if (rotation != 0) 'rotation': rotation,
-      if (contentScale != 1) 'content_scale': contentScale,
-      if (quarterTurns != 0) 'quarter_turns': quarterTurns,
-      if (origin != null) 'origin': origin!.json(),
-      if (originAnchor != null) 'origin_anchor': originAnchor!.json(),
-      if (srs != null) 'srs': srs!.json(),
-      if (transcript != null) 'transcript': transcript!.json(),
-      'responses': responses,
-      'blocks': blocks.map((b) => b.json()).toList(),
-      'sources': sources.map((a) => a.json()).toList(),
-    };
-  }
-}
-
-/// The card a copy was made from, at the source canvas's revision then.
-class PdfOrigin {
-  const PdfOrigin(this.cardId, this.source, this.first, this.last, {this.canvasId, this.spaceId, this.materialId});
-  final String? canvasId, spaceId, materialId;
-  final String cardId, source;
-  final int first, last;
-
-  static PdfOrigin? read(Object? value) => switch (value) {
-    {
-      'objectId': String id,
-      'source': String file,
-      'first_page': int a,
-      'last_page': int b,
-    }
-        when a > 0 && b >= a && b <= 5000 =>
-      PdfOrigin(id, file, a, b, canvasId:value['canvasId'] as String?, spaceId:value['spaceId'] as String?,materialId:value['materialId'] as String?),
-    _ => null,
-  };
-
-  Map<String, dynamic> json() => {
-    'objectId': cardId, 'spaceId':?spaceId,'materialId':?materialId,'canvasId':?canvasId,
-    'source': source,
-    'first_page': first,
-    'last_page': last,
-  };
-}
-
-class StudyOrigin {
-  const StudyOrigin(this.canvasId, this.cardId, this.revision, this.forkedAt);
-  final String canvasId, cardId;
-  final int revision, forkedAt;
-  static StudyOrigin? fromJson(Object? m) =>
-      m is Map && m['canvas_id'] is String && m['card_id'] is String
-      ? StudyOrigin(
-          m['canvas_id'] as String,
-          m['card_id'] as String,
-          (m['revision'] as num? ?? 0).toInt(),
-          (m['forked_at'] as num? ?? 0).toInt(),
-        )
-      : null;
-  Map<String, dynamic> json() => {
-    'canvas_id': canvasId,
-    'card_id': cardId,
-    'revision': revision,
-    'forked_at': forkedAt,
-  };
-}
-
-class InkPoint {
-  const InkPoint(this.p, this.pressure);
-  final Offset p;
-  final double pressure;
-  static InkPoint lerp(InkPoint a, InkPoint b, double t) => InkPoint(
-    Offset.lerp(a.p, b.p, t)!,
-    a.pressure + (b.pressure - a.pressure) * t,
-  );
-  List<double> json() => [p.dx, p.dy, pressure];
-}
-
-/// Transfer-only view. A typed buffer keeps isolate handoff proportional to
-/// the byte count instead of traversing two heap objects per sample. Doubles
-/// retain their exact precision. Never retained in the document or its history.
-class _PackedPoints extends ListBase<InkPoint> {
-  _PackedPoints(List<InkPoint> source) : data = Float64List(source.length * 3) {
-    for (var n = 0, offset = 0; n < source.length; n++) {
-      final sample = source[n];
-      data[offset++] = sample.p.dx;
-      data[offset++] = sample.p.dy;
-      data[offset++] = sample.pressure;
-    }
-  }
-  final Float64List data;
-  @override
-  int get length => data.length ~/ 3;
-  @override
-  set length(int value) => throw UnsupportedError('read only');
-  @override
-  InkPoint operator [](int i) =>
-      InkPoint(Offset(data[i * 3], data[i * 3 + 1]), data[i * 3 + 2]);
-  @override
-  void operator []=(int i, InkPoint point) =>
-      throw UnsupportedError('read only');
-}
-
-class StudyStroke {
-  StudyStroke({
-    required this.id,
-    required this.layer,
-    required this.points,
-    required this.color,
-    required this.width,
-    this.tool = 'pen',
-    this.anchor = '',
-    this.page = 0,
-    String? gesture,
-    this.brush,
-  }) : gesture = gesture ?? id;
-  final String id, layer, tool, anchor, gesture;
-  final int page;
-  final List<InkPoint> points;
-  final int color;
-  final double width;
-  final StudyBrush? brush;
-  late final Rect bounds = points.fold<Rect>(
-    Rect.fromCircle(center: points.first.p, radius: width),
-    (r, p) => r.expandToInclude(Rect.fromCircle(center: p.p, radius: width)),
-  );
-  List<InkPoint> mappedPoints(Offset Function(Offset) project) => [
-    for (final p in points) InkPoint(project(p.p), p.pressure),
-  ];
-
-  StudyStroke withPoints(
-    List<InkPoint> samples, {
-    String? id,
-    double? width,
-    int? color,
-    String? layer,
-    String? gesture,
-    String? anchor,
-  }) => StudyStroke(
-    id: id ?? this.id,
-    layer: layer ?? this.layer,
-    points: samples,
-    color: color ?? this.color,
-    width: width ?? this.width,
-    tool: tool,
-    anchor: anchor ?? this.anchor,
-    page: page,
-    gesture: gesture ?? this.gesture,
-    brush: brush,
-  );
-
-  // A stroke may outlive its document in history. Borrow the last attached
-  // collection's renderer without keeping it or the other strokes alive.
-  WeakReference<_StrokePictures>? _pictures;
-
-  void paint(Canvas canvas, {bool dark = false}) {
-    final pictures = _pictures?.target;
-    if (pictures == null) {
-      recordInk(canvas, dark: dark);
-    } else {
-      pictures.paint(canvas, this, dark);
-    }
-  }
-
-  /// Record the original samples once, into either a batch or a direct replay.
-  void recordInk(Canvas canvas, {bool dark = false}) {
-    paintInk(
-      canvas,
-      points,
-      dark ? inkOnDark(color, tool) : color,
-      width,
-      tool,
-      brush: brush,
-      darkPaper: dark,
-    );
-  }
-
-  Map<String, dynamic> json() => {
-    'id': id,
-    'layer': layer,
-    'anchor': anchor,
-    'page': page,
-    'gesture': gesture,
-    if (brush != null) 'brush': brush!.json(),
-    'color': color,
-    'width': width,
-    'tool': tool,
-    'points': points.map((p) => p.json()).toList(),
-  };
-  factory StudyStroke.fromJson(Map m) => StudyStroke(
-    id: '${m['id']}',
-    layer: '${m['layer']}',
-    anchor: '${m['anchor'] ?? ''}',
-    page: (m['page'] as num? ?? 0).toInt(),
-    gesture: m['gesture'] as String?,
-    brush: m['brush'] is Map ? StudyBrush.fromJson(m['brush'] as Map) : null,
-    color: (m['color'] as num).toInt(),
-    width: _n(m['width'], 3),
-    tool: '${m['tool']}',
-    points: [
-      for (final p in m['points'] as List)
-        InkPoint(Offset(_n(p[0]), _n(p[1])), _n(p[2], .5)),
-    ],
-  );
-}
-
-/// The colour ink takes on dark paper: dark ink turns light with its hue
-/// kept, so notes written on white paper stay legible in dark mode. Saved
-/// colours never change; highlighters and light ink stay as they are.
-int inkOnDark(int color, [String tool = 'pen']) {
-  if (tool == 'highlighter') return color;
-  final hsl = HSLColor.fromColor(Color(color));
-  if (hsl.lightness >= .55) return color;
-  return hsl
-      .withLightness((1 - hsl.lightness).clamp(.74, .92))
-      .toColor()
-      .toARGB32();
-}
-
-/// Whether ink anchored to [type] sits on a printed page (PDF, image) that
-/// keeps its light background in dark mode.
-bool studyOnPrintedPage(String? type) =>
-    type == 'pdf' || type == 'pdfdoc' || type == 'image';
-
-double sampleInkWidth(double width, StudyBrush? brush, double a, double b) {
-  final pressure = (a + b) * .5;
-  return width * (brush?.radiusScale(pressure) ?? (.35 + .65 * pressure));
-}
-
-void paintInk(
-  Canvas canvas,
-  List<InkPoint> points,
-  int color,
-  double width,
-  String tool, {
-  bool darkPaper = false,
-  Path? markerPath,
-  StudyBrush? brush,
-}) {
-  if (points.isEmpty) return;
-  final paint = Paint()
-    ..color = Color(color)
-        .withValues(alpha: brush?.opacity ?? (tool == 'highlighter' ? .3 : 1))
-    ..blendMode = tool == 'highlighter' && !darkPaper
-        ? BlendMode.darken
-        : BlendMode.srcOver
-    ..strokeCap = brush?.squareTip == true ? StrokeCap.square : StrokeCap.round
-    ..strokeJoin = StrokeJoin.round;
-  if (points.length == 1) {
-    if (tool == 'highlighter' && brush?.squareTip == true) {
-      canvas.drawRect(
-        Rect.fromCenter(center: points.first.p, width: width, height: width),
-        paint,
-      );
-    } else {
-      canvas.drawCircle(points.first.p, width * .5, paint);
-    }
-    return;
-  }
-  if (tool == 'highlighter') {
-    final path =
-        markerPath ?? (Path()..moveTo(points.first.p.dx, points.first.p.dy));
-    if (markerPath == null) {
-      for (final point in points.skip(1)) {
-        path.lineTo(point.p.dx, point.p.dy);
-      }
-    }
-    canvas.drawPath(
-      path,
-      paint
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = width,
-    );
-    return;
-  }
-  // A constant-width opaque round pen has the same outline along a single
-  // round-joined path. Submit it once, including when replaying legacy ink.
-  final fixedWidth =
-      brush?.family == 'ballpoint' ||
-      brush?.pressure == 0 ||
-      points.every((p) => p.pressure == points.first.pressure);
-  if (fixedWidth &&
-      brush?.family != 'pencil' &&
-      brush?.squareTip != true &&
-      (brush?.opacity ?? 1) == 1 &&
-      points.length > 2) {
-    paint.strokeWidth =
-        width *
-        (brush?.radiusScale(points.first.pressure) ??
-            (.35 + .65 * points.first.pressure));
-    final path = Path()..moveTo(points.first.p.dx, points.first.p.dy);
-    var hasLength = false;
-    for (final p in points.skip(1)) {
-      hasLength |= p.p != points.first.p;
-      path.lineTo(p.p.dx, p.p.dy);
-    }
-    if (hasLength) {
-      canvas.drawPath(path, paint..style = PaintingStyle.stroke);
-    } else {
-      canvas.drawCircle(points.first.p, paint.strokeWidth / 2, paint);
-    }
-    return;
-  }
-  // Adjacent pressure samples with nearly identical radii share a stroked
-  // path. The original samples still drive editing, export and subsequent zoom.
-  if (points.length >= 4 &&
-      brush?.family != 'pencil' &&
-      brush?.squareTip != true &&
-      (brush?.opacity ?? 1) == 1) {
-    final tolerance = math.min(.06, width * .025);
-    var path = Path()..moveTo(points.first.p.dx, points.first.p.dy);
-    double? runWidth;
-    paint.style = PaintingStyle.stroke;
-    for (var i = 1; i < points.length; i++) {
-      final a = points[i - 1], b = points[i];
-      final next = sampleInkWidth(width, brush, a.pressure, b.pressure);
-      if (runWidth != null && (runWidth - next).abs() > tolerance) {
-        canvas.drawPath(path, paint..strokeWidth = runWidth);
-        path = Path()..moveTo(a.p.dx, a.p.dy);
-        runWidth = null;
-      }
-      runWidth ??= next;
-      path.lineTo(b.p.dx, b.p.dy);
-    }
-    canvas.drawPath(path, paint..strokeWidth = runWidth!);
-    return;
-  }
-  for (var i = 1; i < points.length; i++) {
-    paint.strokeWidth = sampleInkWidth(width, brush, points[i-1].pressure, points[i].pressure);
-    canvas.drawLine(points[i - 1].p, points[i].p, paint);
-    if (brush?.family == 'pencil') {
-      final delta = points[i].p - points[i - 1].p;
-      if (delta.distance > 0) {
-        final normal =
-            Offset(-delta.dy, delta.dx) /
-            delta.distance *
-            paint.strokeWidth *
-            .22;
-        final grain = Paint()
-          ..color = Color(color).withValues(alpha: brush!.opacity * .18)
-          ..strokeWidth = math.max(.25, width * .08);
-        canvas.drawLine(points[i - 1].p + normal, points[i].p + normal, grain);
-      }
-    }
-  }
-}
 
 class StudyDocument extends ChangeNotifier {
   static const currentFormatVersion = 9;
@@ -940,8 +214,8 @@ class StudyDocument extends ChangeNotifier {
       (m['applied_runs'] as List? ?? []).cast<String>(),
     );
     if (m['camera'] case final Map c) {
-      d.camera = Offset(_n(c['x']), _n(c['y']));
-      d.zoom = _n(c['z'], 1).clamp(.05, 8);
+      d.camera = Offset(studyNumber(c['x']), studyNumber(c['y']));
+      d.zoom = studyNumber(c['z'], 1).clamp(.05, 8);
     }
     d.layers = [
       for (final a in m['layers'] as List)
@@ -1039,7 +313,7 @@ class StudyDocument extends ChangeNotifier {
             ? _committedInk
             : [
                 for (final s in snapshot.strokes)
-                  s.withPoints(_PackedPoints(s.points)),
+                  s.withPoints(PackedInkPoints(s.points)),
               ],
         (a) => a.json(),
       ),
@@ -1138,16 +412,18 @@ class StudyDocument extends ChangeNotifier {
             pluginObjects.length +
             batch.created.length -
             batch.deleted.length >
-        2000)
+        2000) {
       throw const FormatException('画布对象数量超过限制');
+    }
     return batch;
   }
 
   /// Commits a checked batch as one undo entry. A batch checked before
   /// another change to the plugin objects is refused whole.
   void commitPluginBatch(StudyPluginBatch batch) {
-    if (batch.revision != pluginRevision || batch.edit != edit)
+    if (batch.revision != pluginRevision || batch.edit != edit) {
       throw const FormatException('画布已改变，请重新读取后再试');
+    }
     final updated = {for (final o in batch.updated) o.id: o};
     final deleted = {for (final o in batch.deleted) o.id};
     checkpoint();
@@ -1171,8 +447,9 @@ class StudyDocument extends ChangeNotifier {
   void movePluginObject(StudyPluginObject object, Offset delta) {
     if (!object.movable ||
         delta == Offset.zero ||
-        pluginById(object.id) != object)
+        pluginById(object.id) != object) {
       return;
+    }
     final value = object.json();
     value['geometry']['x'] = object.rect.left + delta.dx;
     value['geometry']['y'] = object.rect.top + delta.dy;
@@ -1268,8 +545,9 @@ class StudyDocument extends ChangeNotifier {
 
     final selected = cardsById(cardIds).toList();
     final ink = selectedInk(cardIds, inkIds);
-    if (recordUndo)
+    if (recordUndo) {
       checkpointTransform([for (final c in selected) c.copy()], ink);
+    }
     for (final c in selected) {
       c.rect = Rect.fromCenter(
         center: turn(c.rect.center),
@@ -1400,10 +678,12 @@ class StudyDocument extends ChangeNotifier {
     for (final s in inkIn(hit)) {
       if (!editable(s.layer) || !strokeVisible(s)) continue;
       if (s.points.length == 1 &&
-          _distanceToSegment(s.points.first.p, a, b) <= radius + s.width / 2)
+          distanceToInkSegment(s.points.first.p, a, b) <=
+              radius + s.width / 2) {
         gestures.add(s.gesture);
+      }
       for (var i = 1; i < s.points.length; i++) {
-        if (_segmentsNear(
+        if (segmentsNear(
           s.points[i - 1].p,
           s.points[i].p,
           a,
@@ -1424,15 +704,17 @@ class StudyDocument extends ChangeNotifier {
   bool eraseLasso(List<Offset> polygon) {
     if (polygon.length < 3) return false;
     var bounds = Rect.fromPoints(polygon.first, polygon.first);
-    for (final p in polygon)
+    for (final p in polygon) {
       bounds = bounds.expandToInclude(Rect.fromPoints(p, p));
+    }
     bool inside(Offset p) {
       var yes = false;
       for (var i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
         final a = polygon[i], b = polygon[j];
         if ((a.dy > p.dy) != (b.dy > p.dy) &&
-            p.dx < (b.dx - a.dx) * (p.dy - a.dy) / (b.dy - a.dy) + a.dx)
+            p.dx < (b.dx - a.dx) * (p.dy - a.dy) / (b.dy - a.dy) + a.dx) {
           yes = !yes;
+        }
       }
       return yes;
     }
@@ -1441,8 +723,9 @@ class StudyDocument extends ChangeNotifier {
     for (final s in inkIn(bounds)) {
       if (editable(s.layer) &&
           strokeVisible(s) &&
-          s.points.any((p) => inside(p.p)))
+          s.points.any((p) => inside(p.p))) {
         hit.add(s.gesture);
+      }
     }
     if (hit.isEmpty) return false;
     _removeGestures(hit);
@@ -1454,8 +737,9 @@ class StudyDocument extends ChangeNotifier {
   Set<String> strokesInPolygon(List<Offset> polygon) {
     if (polygon.length < 3) return {};
     var region = Rect.fromPoints(polygon.first, polygon.first);
-    for (final p in polygon)
+    for (final p in polygon) {
       region = region.expandToInclude(Rect.fromPoints(p, p));
+    }
     final loop = Path()..addPolygon(polygon, true);
     final hit = <String>{};
     for (final s in inkIn(region).where(strokeVisible)) {
@@ -1521,99 +805,3 @@ class StudyDocument extends ChangeNotifier {
     return value.length <= 12000 ? value : value.substring(0, 12000);
   }
 }
-
-double _distanceToSegment(Offset p, Offset a, Offset b) {
-  final v = b - a;
-  final t = v.distanceSquared == 0
-      ? 0.0
-      : (((p - a).dx * v.dx + (p - a).dy * v.dy) / v.distanceSquared).clamp(
-          0.0,
-          1.0,
-        );
-  return (p - a - v * t).distance;
-}
-
-bool _segmentsNear(Offset a, Offset b, Offset c, Offset d, double r) {
-  double cross(Offset p, Offset q) => p.dx * q.dy - p.dy * q.dx;
-  final v = b - a, w = d - c, denominator = cross(v, w);
-  if (denominator.abs() > 1e-8) {
-    final t = cross(c - a, w) / denominator, u = cross(c - a, v) / denominator;
-    if (t >= 0 && t <= 1 && u >= 0 && u <= 1) return true;
-  }
-  return math.min(
-        math.min(_distanceToSegment(a, c, d), _distanceToSegment(b, c, d)),
-        math.min(_distanceToSegment(c, a, b), _distanceToSegment(d, a, b)),
-      ) <=
-      r;
-}
-
-/// Filled hit geometry matches the segment widths and caps used by paintInk.
-/// Chunk grouping remains a separate selection policy in strokesInPolygon.
-Path studyStrokeOutline(StudyStroke stroke) {
-  final outline = Path();
-  final points = stroke.points;
-  if (points.isEmpty) return outline;
-  if (points.length == 1) {
-    return outline..addOval(
-      Rect.fromCircle(center: points.first.p, radius: stroke.width / 2),
-    );
-  }
-  for (var i = 1; i < points.length; i++) {
-    final a = points[i - 1], b = points[i];
-    final pressure = (a.pressure + b.pressure) / 2;
-    final radius =
-        stroke.width /
-        2 *
-        (stroke.tool == 'highlighter'
-            ? 1
-            : stroke.brush?.radiusScale(pressure) ?? (.35 + .65 * pressure));
-    final delta = b.p - a.p;
-    if (delta.distance == 0) {
-      outline.addOval(Rect.fromCircle(center: a.p, radius: radius));
-      continue;
-    }
-    final tangent = delta / delta.distance;
-    final normal = Offset(-tangent.dy, tangent.dx) * radius;
-    final square = stroke.brush?.squareTip == true;
-    final start =
-        a.p -
-        (square && (stroke.tool != 'highlighter' || i == 1)
-            ? tangent * radius
-            : Offset.zero);
-    final end =
-        b.p +
-        (square && (stroke.tool != 'highlighter' || i == points.length - 1)
-            ? tangent * radius
-            : Offset.zero);
-    // Clockwise contours share a winding with addOval.
-    outline.addPolygon([
-      start - normal,
-      end - normal,
-      end + normal,
-      start + normal,
-    ], true);
-    if (!square || stroke.tool == 'highlighter' && i > 1)
-      outline.addOval(Rect.fromCircle(center: a.p, radius: radius));
-    if (!square || stroke.tool == 'highlighter' && i < points.length - 1)
-      outline.addOval(Rect.fromCircle(center: b.p, radius: radius));
-  }
-  return outline;
-}
-
-enum StudySelectionKind { ink, text, document, video, other }
-
-StudySelectionKind studyCardSelectionKind(StudyCard card) =>
-    switch (card.type) {
-      'text' ||
-      'note' ||
-      'explanation' ||
-      'knowledge' ||
-      'practice' => StudySelectionKind.text,
-      'pdfdoc' || 'pdf' || 'image' => StudySelectionKind.document,
-      'lecture' || 'video' => StudySelectionKind.video,
-      _ => StudySelectionKind.other,
-    };
-
-/// Only an explicitly requested card set enters batch review.
-bool studyAnswerNeedsDraft(Map turn) =>
-    turn['result']?['keep_intent'] == 'cards';

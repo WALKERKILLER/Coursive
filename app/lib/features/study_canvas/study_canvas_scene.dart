@@ -143,7 +143,7 @@ extension _CanvasScene on StudyCanvasState {
 
   bool _runningAside(StudyCard card) =>
       card.canvasAside &&
-      _conversationKeys[card.id]?.currentState?.busy == true;
+      _threadSessions[card.id]?.busy == true;
 
   Widget _overviewCard(
     StudyCard card,
@@ -280,8 +280,8 @@ extension _CanvasScene on StudyCanvasState {
     // selection mounted so a drag can bring a group member back into view.
     final retained = <String>{
       ...?_transformSession?.cardIds,
-      for (final entry in _conversationKeys.entries)
-        if (entry.value.currentState?.busy == true) entry.key,
+      for (final entry in _threadSessions.entries)
+        if (entry.value.busy == true) entry.key,
       if (_textCard != null && !_newText) _textCard!.id,
     };
     _cardHeaderActions.removeWhere((id, _) => d.cardById(id) == null);
@@ -693,8 +693,9 @@ extension _CanvasScene on StudyCanvasState {
           },
           onPointerPanZoomUpdate: (e) {
             final target = _contacts.updateTrackpad(e);
-            if (target != null)
+            if (target != null) {
               _motion.anchor(d, target.$1, target.$2, target.$3);
+            }
           },
           onPointerPanZoomEnd: _contacts.endTrackpad,
           child: MouseRegion(

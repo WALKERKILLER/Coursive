@@ -34,8 +34,9 @@ String exportTitle(String title) {
   if (RegExp(
     r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])($|\.)',
     caseSensitive: false,
-  ).hasMatch(value))
+  ).hasMatch(value)) {
     value = '_$value';
+  }
   return value;
 }
 

@@ -409,8 +409,9 @@ void main() {
           );
         }
         expect(app.api.decisions.length, approve ? 1 : 0);
-        if (!approve)
+        if (!approve) {
           await captureDeskWidget(t, boundary, 'COURSIVE_CLOUD_CAPTURE');
+        }
         final button = find.descendant(
           of: dialog,
           matching: find.widgetWithText(

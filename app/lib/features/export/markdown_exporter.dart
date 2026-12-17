@@ -22,8 +22,9 @@ class MarkdownExporter {
     final paths = <String>{};
     Future<String> add(List<int> bytes, String ext) async {
       final name = '${sha256.convert(bytes)}.$ext';
-      if (paths.add(name))
+      if (paths.add(name)) {
         await File(p.join(assets.path, name)).writeAsBytes(bytes, flush: true);
+      }
       return 'assets/$name';
     }
 
@@ -102,7 +103,7 @@ class MarkdownExporter {
   }
 
   Uri _reference(String canvas, String card, StudyAnchor a) {
-    if (a.materialId.isNotEmpty)
+    if (a.materialId.isNotEmpty) {
       return Uri(
         scheme: 'coursive',
         host: 'material',
@@ -115,6 +116,7 @@ class MarkdownExporter {
           },
         },
       );
+    }
     return CanvasRef(
       a.workspaceId.isEmpty ? canvas : a.workspaceId,
       a.objectId.isEmpty ? card : a.objectId,
@@ -149,8 +151,9 @@ class MarkdownExporter {
     if (b.length >= 3 && b[0] == 255 && b[1] == 216) return 'jpg';
     if (b.length >= 6 && b[0] == 71 && b[1] == 73) return 'gif';
     if (b.length >= 12 &&
-        ascii.decode(b.sublist(8, 12), allowInvalid: true) == 'WEBP')
+        ascii.decode(b.sublist(8, 12), allowInvalid: true) == 'WEBP') {
       return 'webp';
+    }
     return 'bin';
   }
 }

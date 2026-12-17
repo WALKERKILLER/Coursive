@@ -96,8 +96,9 @@ extension _StudyDesk on StudyCanvasState {
     final generation = ++_deskListGeneration;
     try {
       final list = await widget.api.get('$_deskPath/drafts');
-      if (!mounted || generation != _deskListGeneration || list is! List)
+      if (!mounted || generation != _deskListGeneration || list is! List) {
         return false;
+      }
       final drafts = list.whereType<Map>().toList();
       if (drafts.isEmpty && _deskDrafts.isEmpty) return true;
       _update(() {
@@ -120,8 +121,9 @@ extension _StudyDesk on StudyCanvasState {
   Future<void> _deskChanged(Map event) async {
     if (_changingDraft != null && _changingDraft == event['task']) return;
     await _loadDeskDrafts();
-    if (mounted && ['accepted', 'undone'].contains(event['state']))
+    if (mounted && ['accepted', 'undone'].contains(event['state'])) {
       await _refreshFromSync();
+    }
   }
 
   void _trackDesk(String task, {int? recoverUntil}) {
@@ -345,8 +347,9 @@ extension _StudyDesk on StudyCanvasState {
           _update(() => document?.removeReceiptUndo(key));
           if ((result['changes'] as List? ?? []).any(
             (c) => c['state'] == 'retained',
-          ))
+          )) {
             _toast(l10n.bridgeRetained, kind: ToastKind.warning);
+          }
         } catch (error) {
           if (mounted) {
             _undoneFolderReceipts.add(id);
@@ -393,8 +396,9 @@ extension _StudyDesk on StudyCanvasState {
         final d = document;
         if (d != null) {
           final original = _deskBaselines.remove(task);
-          if (kept != 0 || original != null && _deskContent(d) != original)
+          if (kept != 0 || original != null && _deskContent(d) != original) {
             d.discardSnapshotUndo();
+          }
           _update(() => d.removeReceiptUndo('draft/$task'));
         }
         _toast(kept == 0 ? l10n.deskUndoDone : l10n.deskUndoneKept(kept));

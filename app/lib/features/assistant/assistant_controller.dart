@@ -353,8 +353,9 @@ class AssistantController extends ChangeNotifier {
     if (provider is! String ||
         provider.isEmpty ||
         model is! String ||
-        model.isEmpty)
+        model.isEmpty) {
       return null;
+    }
     return {'provider': provider, 'model': model};
   }
 
@@ -423,15 +424,18 @@ class AssistantController extends ChangeNotifier {
     final now = DateTime.now();
     if (busy) {
       final r = messages.last;
-      if (r.blocks.any((b) => b.kind == 'tool' && b.running))
+      if (r.blocks.any((b) => b.kind == 'tool' && b.running)) {
         return BotMood.working;
+      }
       final b = r.lastBlock;
-      if (b != null && b.kind == 'text' && b.text.isNotEmpty)
+      if (b != null && b.kind == 'text' && b.text.isNotEmpty) {
         return BotMood.talking;
+      }
       return BotMood.thinking;
     }
-    if (_confusedUntil != null && now.isBefore(_confusedUntil!))
+    if (_confusedUntil != null && now.isBefore(_confusedUntil!)) {
       return BotMood.confused;
+    }
     if (_happyUntil != null && now.isBefore(_happyUntil!)) return BotMood.happy;
     if (consolidating) return BotMood.dreaming;
     if (pendingProposals > 0) return BotMood.notify;
@@ -492,8 +496,9 @@ class AssistantController extends ChangeNotifier {
           id.isNotEmpty &&
           _selection == 0 &&
           view == 'bot' &&
-          sessionId == null)
+          sessionId == null) {
         await openSession(id);
+      }
     } catch (_) {}
   }
 
@@ -639,8 +644,9 @@ class AssistantController extends ChangeNotifier {
     final result = (r['result'] as Map?)?.cast<String, dynamic>();
     b.details = {...?b.details, 'proposal': p, 'result': ?result};
     notifyListeners();
-    if (result?['app'] is Map)
+    if (result?['app'] is Map) {
       _appOps.add({'op': 'prefs', 'set': result!['app'], 'silent': true});
+    }
     if (result?['app_op'] is Map) {
       _appOps.add((result!['app_op'] as Map).cast<String, dynamic>());
     }
@@ -667,8 +673,9 @@ class AssistantController extends ChangeNotifier {
       'app': {...?b.appOp, 'undone': true},
     };
     final result = (r['result'] as Map?)?.cast<String, dynamic>();
-    if (result?['app'] is Map)
+    if (result?['app'] is Map) {
       _appOps.add({'op': 'prefs', 'set': result!['app'], 'silent': true});
+    }
     if (result?['app_op'] is Map) {
       _appOps.add((result!['app_op'] as Map).cast<String, dynamic>());
     }
@@ -760,11 +767,13 @@ class AssistantController extends ChangeNotifier {
           for (final b in jsonList(m['blocks']).whereType<Map>()) {
             switch (b['type']) {
               case 'text':
-                if ('${b['text']}'.trim().isNotEmpty)
+                if ('${b['text']}'.trim().isNotEmpty) {
                   turn.blocks.add(ChatBlock.text('${b['text']}'));
+                }
               case 'thinking':
-                if ('${b['text']}'.trim().isNotEmpty)
+                if ('${b['text']}'.trim().isNotEmpty) {
                   turn.blocks.add(ChatBlock.thinking('${b['text']}'));
+                }
               case 'tool':
                 final tb = ChatBlock.tool(
                   id: '${b['id']}',
@@ -776,16 +785,18 @@ class AssistantController extends ChangeNotifier {
             }
           }
           if (m['error'] != null) turn.error = '${m['error']}';
-          if (m['usage'] is Map)
+          if (m['usage'] is Map) {
             turn.usage = (m['usage'] as Map).cast<String, dynamic>();
+          }
           turn.model = m['model']?.toString();
         case 'tool':
           final tb = toolIndex['${m['id']}'];
           if (tb != null) {
             tb.result = '${m['text'] ?? ''}';
             tb.error = m['error'] == true;
-            if (m['details'] is Map)
+            if (m['details'] is Map) {
               tb.details = (m['details'] as Map).cast<String, dynamic>();
+            }
           }
       }
     }
@@ -815,8 +826,9 @@ class AssistantController extends ChangeNotifier {
         selection != _selection ||
         busy ||
         loadingSession ||
-        !ready)
+        !ready) {
       return;
+    }
     if (_preferenceError != null) {
       final reply = ChatMessage.assistant()..error = l10n.modelPrefsSaveFailed;
       messages = [...messages, reply];
@@ -910,8 +922,9 @@ class AssistantController extends ChangeNotifier {
         r.lastBlock!.text += '${e['delta']}';
       case 'thinking':
         final b = r.lastBlock;
-        if (b == null || b.kind != 'thinking')
+        if (b == null || b.kind != 'thinking') {
           r.blocks.add(ChatBlock.thinking());
+        }
         r.lastBlock!.text += '${e['delta']}';
       case 'tool_call':
         r.blocks.add(
@@ -937,8 +950,9 @@ class AssistantController extends ChangeNotifier {
           b.error = e['error'] == true;
           b.result = '${e['text'] ?? ''}';
           b.ms = (e['ms'] as num?)?.toInt() ?? 0;
-          if (e['details'] is Map)
+          if (e['details'] is Map) {
             b.details = (e['details'] as Map).cast<String, dynamic>();
+          }
           final op = b.appOp;
           if (op != null && !b.error) _appOps.add(op);
         }
@@ -968,8 +982,9 @@ class AssistantController extends ChangeNotifier {
         r.error = '${e['message']}';
       case 'done':
         if (e['path'] != null) core.store.restore(e);
-        if (e['stats'] is Map)
+        if (e['stats'] is Map) {
           stats = (e['stats'] as Map).cast<String, dynamic>();
+        }
     }
     notifyListeners();
   }
@@ -982,8 +997,9 @@ class AssistantController extends ChangeNotifier {
   }
 
   void _finish(ChatMessage r) {
-    if (r.streaming)
+    if (r.streaming) {
       r.error == null ? _flash(happy: true) : _flash(confused: true);
+    }
     r.streaming = false;
     r.status = null;
     for (final b in r.blocks) {

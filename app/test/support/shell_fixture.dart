@@ -52,8 +52,9 @@ class ShellFixtureApi extends FixtureApi {
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
     if(path==canvasPath(fixtureNotebook))return {'id':fixtureNotebook,'kind':'notebook','title':'Exam map'};
-    if (path == '/api/canvases/$fixtureNotebook/document')
+    if (path == '/api/canvases/$fixtureNotebook/document') {
       return studyCanvas(fixtureNotebook);
+    }
     return super.get(path, query);
   }
 

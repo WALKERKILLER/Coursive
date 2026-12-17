@@ -5,7 +5,6 @@ import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:coursive/theme/tokens.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/painting.dart' show debugNetworkImageHttpClientProvider;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/desk_capture.dart';
@@ -95,8 +94,9 @@ void main() {
       expect(rect.right, lessThanOrEqualTo(area.right + .01));
       expect(doc.zoom, lessThanOrEqualTo(1.25));
       if (id == 'plain') expect(doc.zoom, 1.25);
-      if (id == 'handout' && !pinned)
+      if (id == 'handout' && !pinned) {
         await captureDeskWidget(t, boundary, 'COURSIVE_FOCUS_CAPTURE');
+      }
       await fixture.close(t);
     }
   });

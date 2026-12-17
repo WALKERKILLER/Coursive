@@ -1,3 +1,10 @@
+import 'drawer_message.dart';
+import 'evidence_navigation.dart';
+import 'material_shelf.dart';
+import 'study_citations.dart';
+import 'citation_preview.dart';
+import '../assistant/chat_session_adapter.dart';
+import '../assistant/shared_chat_surface.dart';
 import '../export/bundle_exporter.dart';
 import '../export/canvas_scene_renderer.dart';
 import '../export/export_destination.dart';
@@ -5,7 +12,6 @@ import '../export/export_snapshot.dart';
 import '../export/export_menu.dart';
 import '../export/markdown_exporter.dart';
 import '../export/unsaved_draft.dart';
-import '../assistant/attachment_preview.dart';
 import '../assistant/attachment_composer.dart';
 
 import 'dart:async';
@@ -27,7 +33,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart'
-    show GptMarkdownAnimation, GptMarkdownTheme, TableOverflow, TableStyle;
+    show GptMarkdownTheme, TableOverflow, TableStyle;
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
@@ -47,16 +53,13 @@ import '../../core/format.dart';
 import '../../core/models.dart' hide Source;
 import '../../core/plugins.dart';
 import '../../core/plugin_navigation.dart';
-import '../../core/profile.dart' show UserProfile;
 import '../../core/ui_slots.dart';
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
 import '../../core/study_reference.dart';
 import '../../widgets/coursive_markdown.dart';
-import '../../widgets/loading.dart' show ExpressiveLoader;
 import '../../widgets/md_reader.dart' show MdReaderController;
 import '../../widgets/reading_selection_menu.dart';
-import '../../widgets/user_avatar.dart' show UserAvatar;
 import '../../l10n/l10n.dart';
 import '../player/lecture_player.dart';
 import '../player/recording_page_builder.dart';
@@ -71,7 +74,7 @@ import '../plugins/plugin_contributions.dart'
     show PluginViewPatchScope, PluginRenderFallback;
 import '../player/pdf_dock.dart';
 import '../settings/models_page.dart'
-    show AssistantModelButton, showModelPicker;
+    show AssistantModelButton;
 import '../assistant/assistant_aurora.dart' show AssistantLiveText, AuroraEdge;
 import '../assistant/assistant_controller.dart';
 import '../assistant/bot_avatar.dart'
@@ -119,6 +122,8 @@ import 'study_input_router.dart';
 import 'package:val_latex_flutter/val_latex_flutter.dart' hide Segment;
 import '../../widgets/states.dart';
 
+export 'material_shelf.dart' show StudyAsset;
+export 'study_citations.dart';
 part 'study_clip_transcript.dart';
 part 'study_link_import.dart';
 part 'study_paper_focus.dart';
@@ -159,6 +164,7 @@ part 'study_interaction_widgets.dart';
 part 'study_markdown_reader.dart';
 part 'study_material_reader.dart';
 part 'study_conversation_ui.dart';
+part 'canvas_thread_session.dart';
 part 'study_pdf_ui.dart';
 part 'study_toolbar_ui.dart';
 part 'study_edge_dock.dart';
@@ -430,7 +436,13 @@ class StudyCanvasState extends State<StudyCanvas>
   final _draftBarKey = GlobalKey();
   final _topBarKey = GlobalKey();
   final _moduleKey = GlobalKey(), _toolbarKey = GlobalKey();
-  final _conversationKeys = <String, GlobalKey<_ConversationBodyState>>{};
+  final _conversationKeys=<String,GlobalKey>{};
+ final _threadSessions=<String,_CanvasThreadSession>{};
+ void _endConversations(){
+   for(final session in _threadSessions.values){session.dispose();}
+   _threadSessions.clear();
+   _conversationKeys.clear();
+ }
   final _initialConversations = <String, Map>{};
   String? _activeConversation;
 
@@ -457,7 +469,7 @@ class StudyCanvasState extends State<StudyCanvas>
 
   /// True while a stroke, pan or drag is under way; the stage steps back.
   final _sourceNavigations = <String, Future<void>>{};
-  final _markdownScroll = <String, _MarkdownScroll>{};
+  final _markdownScroll = <String, MarkdownScroll>{};
   final _messageScroll = <String?, ScrollController>{};
   bool _snapshotting = false, _snapshotPreparing = false;
   final _snapshotFrames = <String, Uint8List>{};
@@ -466,7 +478,7 @@ class StudyCanvasState extends State<StudyCanvas>
   /// The screenshot previewed in the quick composer once 「看图」 is on.
 
   /// Views left by following citations, newest last; see [_goBack].
-  final _bookmarks = <_ViewMark>[];
+  final _bookmarks = <EvidenceReturnPoint>[];
 
   /// The citation under the pointer or keyboard focus, or the one just followed.
   final _passageRevisions = Expando<PassageRevision>();
@@ -482,7 +494,7 @@ class StudyCanvasState extends State<StudyCanvas>
   );
 
   /// The open 课次素材 tab, or null when the shelf is away.
-  _ShelfTab? _shelfTab, _shelfShown;
+  ShelfTab? _shelfTab, _shelfShown;
   final _shelfKey = GlobalKey();
 
   /// Where a dragged shelf item would land, in canvas pixels.
@@ -535,13 +547,17 @@ class StudyCanvasState extends State<StudyCanvas>
   void initState() {
     super.initState();
     _detachLibrary=widget.api.leases.register(flush:()async{
+     for(final session in _threadSessions.values.toList()){
+       if(!await session.flush())throw StateError(l10n.upgradeSaveFailed);
+     }
      if(!_disposed&&!await _flushCanvas()){throw StateError(l10n.upgradeSaveFailed);}
     },release:_papers.releaseForLibrarySwitch);
     _pinching.addListener(_releaseOverviewReaders);
     WidgetsBinding.instance.addObserver(this);
     widget._player?.position.addListener(_lessonPosition);
-    if (widget._player?.playing == true || widget.playheadMs > 0)
+    if (widget._player?.playing == true || widget.playheadMs > 0) {
       _lessonPosition();
+    }
     FocusManager.instance.addEarlyKeyEventHandler(_earlyCanvasKey);
     _load();
     unawaited(_restoreDesk());
@@ -677,8 +693,9 @@ class StudyCanvasState extends State<StudyCanvas>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed)
+    if (state != AppLifecycleState.resumed) {
       _drawerKey.currentState?._persistDraft();
+    }
     if (state == AppLifecycleState.resumed) {
       if (_hasUnsavedEdits &&
           !_storage.remotePending &&
@@ -806,8 +823,9 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   bool handleKey(KeyEvent e) {
-    if (document == null || (e is! KeyDownEvent && e is! KeyRepeatEvent))
+    if (document == null || (e is! KeyDownEvent && e is! KeyRepeatEvent)) {
       return false;
+    }
     if (e.logicalKey == LogicalKeyboardKey.escape && _contacts.active) {
       _cancelInteraction();
       return true;
@@ -882,6 +900,7 @@ class StudyCanvasState extends State<StudyCanvas>
   @override
   void didUpdateWidget(StudyCanvas oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if(oldWidget.canvasId!=widget.canvasId||oldWidget.api!=widget.api)_endConversations();
     if (oldWidget._player != widget._player ||
         oldWidget.notebookId != widget.notebookId) {
       oldWidget._player?.position.removeListener(_lessonPosition);
@@ -891,14 +910,16 @@ class StudyCanvasState extends State<StudyCanvas>
       _documentLinks = null;
       _receiptLectures.clear();
       _receiptReads.clear();
-      if (widget._player?.playing == true || widget.playheadMs > 0)
+      if (widget._player?.playing == true || widget.playheadMs > 0) {
         _lessonPosition();
+      }
     }
   }
 
   late final void Function() _detachLibrary;
   @override
   void dispose() {
+    _endConversations();
     _detachLibrary();
     unawaited(widget.api.flushSync());
     widget._player?.position.removeListener(_lessonPosition);

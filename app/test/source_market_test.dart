@@ -105,7 +105,7 @@ class _App extends AppState {
   Future<void> loadCourses({bool sync = false, bool quiet = false}) async {}
 }
 
-Future<_App> pump(WidgetTester tester, MarketApi api) async {
+Future<_App> _pump(WidgetTester tester, MarketApi api) async {
   tester.view.physicalSize = const Size(1000, 1200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -152,7 +152,7 @@ void main() {
     tester,
   ) async {
     final api = MarketApi();
-    await pump(tester, api);
+    await _pump(tester, api);
     expect(find.text('示例大学'), findsOneWidget);
     expect(find.text('Coursive 官方'), findsOneWidget);
     expect(find.text('版本 0.1.0'), findsOneWidget);
@@ -176,7 +176,7 @@ void main() {
     tester,
   ) async {
     final api = MarketApi()..installed = true;
-    await pump(tester, api);
+    await _pump(tester, api);
     expect(find.text('未登录'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, '登录'), findsOneWidget);
 
@@ -198,7 +198,7 @@ void main() {
     testWidgets('the market notes a $notice index (listed: $listed)', (
       tester,
     ) async {
-      await pump(
+      await _pump(
         tester,
         MarketApi()
           ..notice = notice
@@ -211,7 +211,7 @@ void main() {
   }
 
   testWidgets('a verified index shows no note', (tester) async {
-    await pump(tester, MarketApi());
+    await _pump(tester, MarketApi());
     expect(find.byIcon(Icons.gpp_maybe_outlined), findsNothing);
   });
 }

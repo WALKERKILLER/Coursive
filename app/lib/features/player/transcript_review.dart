@@ -335,12 +335,13 @@ class ReviewedTranscriptText extends StatelessWidget {
     try {
       await onDismiss('${a['id']}');
     } catch (e) {
-      if (context.mounted)
+      if (context.mounted) {
         showToast(
           context,
           l10n.reviewLoadFailed(e.toString()),
           kind: ToastKind.error,
         );
+      }
     }
   }
 }

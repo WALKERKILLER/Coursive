@@ -402,7 +402,9 @@ extension _StudyMaterialReader on StudyCanvasState {
     final start = range.start;
     final section = await _focusedMarkdown.revealSourceOffset(start);
     if (section == null || !mounted || document != origin || !_readerHostsAside(aside) ||
-        source.text != body) return;
+        source.text != body) {
+      return;
+    }
     _readerEvidence.value = {
       'section_offset': section,
       'anchor': {...anchor.json(), 'start': start, 'end': range.end,
@@ -459,7 +461,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       : _ConversationBody(
           key: _conversationKeys.putIfAbsent(
             card.id,
-            () => GlobalKey<_ConversationBodyState>(),
+            () => GlobalKey(),
           ),
           owner: this,
           card: card,
@@ -690,7 +692,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       builder: (_, pinching, child) => SingleChildScrollView(
         key: PageStorageKey('study-reader/${card.id}'),
         controller: canvas && card.markdownReader
-            ? _markdownScroll.putIfAbsent(card.id, _MarkdownScroll.new)
+            ? _markdownScroll.putIfAbsent(card.id, MarkdownScroll.new)
             : null,
         primary: false,
         physics: pinching ? const NeverScrollableScrollPhysics() : null,

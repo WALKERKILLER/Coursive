@@ -1,257 +1,5 @@
 part of 'study_canvas.dart';
 
-// Grounded answers: numbered citations, the view a citation leads to and the
-// way back. Contract: docs/specs/0027-grounded-canvas-answers.md.
-
-final _evidenceMarker = RegExp(r'\[\[e:([A-Za-z0-9_-]{1,12})\]\]');
-
-/// Replaces host-issued markers with numbered links in the order of
-/// [evidence]; a marker without kept evidence is dropped.
-String studyEvidenceMarkdown(String answer, List evidence) {
-  final order = {
-    for (var i = 0; i < evidence.length; i++)
-      '${(evidence[i] as Map)['id']}': i + 1,
-  };
-  return answer.replaceAllMapped(_evidenceMarker, (m) {
-    final n = order[m[1]];
-    return n == null ? '' : '[$n](coursive-evidence:${m[1]})';
-  });
-}
-
-/// The answer as a reader keeps it: no markers.
-String studyPlainAnswer(String answer) =>
-    answer.replaceAll(RegExp(r'\[\[(?:e|next):[^\]\n]*\]\]'), '');
-
-final _legacyCitation = RegExp(r'\[[^\]\n]+\]\(coursive://citation/(e\d+)\)');
-
-/// Course answers from the first course-scope builds linked citations as
-/// `[n](coursive://citation/eN)` beside a `citations` table. They load as
-/// schema 2 evidence, so one renderer and one way back serve every answer.
-void studyUpgradeCitations(Map turn) {
-  final result = turn['result'];
-  if (result is! Map ||
-      result['schema_version'] == 2 ||
-      result['citations'] is! List) {
-    return;
-  }
-  final evidence = [
-    for (final c in (result['citations'] as List).whereType<Map>())
-      if (c['source'] is Map && '${c['id']}'.startsWith('e'))
-        _legacyEvidence(c),
-  ].take(24).toList();
-  final ids = {for (final e in evidence) e['id']};
-  turn['answer'] = '${turn['answer'] ?? ''}'.replaceAllMapped(
-    _legacyCitation,
-    (m) => ids.contains(m[1]) ? '[[e:${m[1]}]]' : '',
-  );
-  turn['result'] = {
-    'sources': result['sources'] ?? const [],
-    'schema_version': 2,
-    'evidence': evidence,
-    'suggestions': const [],
-  };
-}
-
-Map<String, dynamic> _legacyEvidence(Map c) {
-  final s = Map<String, dynamic>.from(c['source'] as Map)
-    ..remove('text')
-    ..remove('snippet');
-  final from = (s['time_start_ms'] as num? ?? 0).toInt();
-  final to = (s['time_end_ms'] as num? ?? 0).toInt();
-  final page = (s['page'] as num? ?? 0).toInt();
-  final label = '${c['label'] ?? ''}';
-  return {
-    'id': '${c['id']}',
-    'source_id': 'course-${s['id']}',
-    'kind': to > from ? 'timestamped_transcript' : 'exact_text',
-    'status': 'verified',
-    'label': label.substring(0, math.min(120, label.length)),
-    'anchor': {
-      'id': '${s['id']}',
-      'canvasId': '',
-      'objectId': '',
-      'kind': to > from
-          ? 'video'
-          : page > 0
-          ? 'pdf'
-          : 'text',
-      'source_lecture_id': '${s['lecture_id'] ?? ''}',
-      'original_path': '${s['path'] ?? ''}',
-      if (page > 0) 'page': page,
-      if (to > from) ...{'time_start_ms': from, 'time_end_ms': to},
-      'fingerprint': '${s['fingerprint'] ?? ''}',
-    },
-    'course_source': s,
-  };
-}
-
-/// A pinned answer's identity: its conversation turn, hashed (FNV-1a) when
-/// the key would exceed the 100 characters a card generation may hold.
-String studyPinGeneration(String conversation, String turn) {
-  final key = 'canvas-turn:$conversation:$turn';
-  if (key.length <= 100) return key;
-  var h = 0xcbf29ce484222325;
-  for (final b in utf8.encode(key)) {
-    h = (h ^ b) * 0x100000001b3;
-  }
-  return 'canvas-turn:#${h.toUnsigned(64).toRadixString(16)}';
-}
-
-/// Schema 2 citations of a saved turn, or null for older turns.
-List<Map>? studyTurnEvidence(Map turn) {
-  final result = turn['result'];
-  if (result is! Map || result['schema_version'] != 2) return null;
-  return (result['evidence'] as List? ?? const []).whereType<Map>().toList();
-}
-
-/// Ordered provenance for both ways of keeping an answer.
-List<StudyAnchor> studyAnswerSources(
-  Map turn,
-  Iterable<StudyCard> cards,
-  String workspaceId,
-) {
-  final ids = cards.map((c) => c.id).toSet();
-  final selected = <StudyAnchor>[],
-      citations = <StudyAnchor>[],
-      sources = <StudyAnchor>[];
-  for (final chip in (turn['chips'] as List? ?? []).whereType<Map>()) {
-    final raw = chip['anchor'];
-    final anchor = raw is Map
-        ? StudyAnchor.fromJson(raw)
-        : StudyAnchor(
-            id: 'object-${chip['object_id']}',
-            objectId: '${chip['object_id']}',
-            kind: 'text',
-          );
-    final passage =
-        chip['kind'] == 'passage' &&
-        (anchor.quote.isNotEmpty || anchor.timeEndMs > anchor.timeStartMs);
-    (passage ? selected : sources).add(anchor);
-  }
-  for (final e in studyTurnEvidence(turn) ?? <Map>[]) {
-    if (e['status'] != 'verified' || e['course_source'] != null) continue;
-    if (e['anchor'] case final Map raw) {
-      final anchor = StudyAnchor.fromJson(raw);
-      final precise = const {'exact_text', 'timestamped_transcript'}.contains(e['kind']);
-      (precise ? citations : sources).add(anchor);
-    }
-  }
-  for (final raw
-      in ((turn['result'] as Map?)?['sources'] as List? ?? [])
-          .whereType<Map>()) {
-    sources.add(
-      StudyAnchor.fromJson({'id': 'object-${raw['objectId']}', ...raw}),
-    );
-  }
-  final seen = <String>{};
-  String location(StudyAnchor a) {
-    final fields = a.json()
-      ..remove('fingerprint')
-      ..remove('canvasId');
-    // A legacy rendered-only locator distinguishes repeated quotations.
-    if (a.end > a.start || markdownBlockIndex(a.id) == null) fields.remove('id');
-    return jsonEncode(fields);
-  }
-
-  return [
-    for (final a in [...selected, ...citations, ...sources])
-      if ((a.workspaceId.isEmpty || a.workspaceId == workspaceId) &&
-          (ids.contains(a.objectId) ||
-              a.kind == 'ink' ||
-              a.objectId == 'lecture') &&
-          seen.add(location(a)))
-        a,
-  ].take(24).toList();
-}
-
-/// Where a citation points on the canvas, in world coordinates.
-class _EvidenceView {
-  const _EvidenceView(this.card, this.rects, {this.page = 0}) : problem = null;
-  const _EvidenceView.invalid(this.problem)
-    : card = null,
-      rects = const [],
-      page = 0;
-  final StudyCard? card;
-
-  /// Text lines, a region or ink bounds; empty means the whole card.
-  final List<Rect> rects;
-
-  /// A PDF page the card is not showing.
-  final int page;
-
-  /// Why the citation cannot be followed; null when it can.
-  final String? problem;
-
-  Rect? get bounds =>
-      rects.isEmpty ? card?.rect : rects.reduce((a, b) => a.expandToInclude(b));
-}
-
-/// Retains the reading position when viewport culling unmounts a card.
-class _MarkdownScroll extends ScrollController {
-  _MarkdownScroll() : super(keepScrollOffset: false);
-  double _saved = 0;
-  @override
-  double get initialScrollOffset => _saved;
-  double get readingOffset => hasClients ? offset : _saved;
-  @override
-  void detach(ScrollPosition position) {
-    if (position.hasPixels) _saved = position.pixels;
-    super.detach(position);
-  }
-
-  void restore(double offset) {
-    _saved = offset;
-    if (hasClients && position.hasContentDimensions) {
-      jumpTo(offset.clamp(position.minScrollExtent, position.maxScrollExtent));
-    }
-  }
-}
-
-/// A view left by following a citation.
-class _ViewMark {
-  _ViewMark({
-    required this.camera,
-    required this.zoom,
-    required this.selection,
-    required this.reading,
-    this.focus,
-    this.thread,
-    this.readerId,
-    this.scroll,
-    this.region,
-  });
-  final Offset camera;
-  final double zoom;
-  final Set<String> selection;
-  final Map<String, double> reading;
-
-  /// The conversation and reader to restore after following a source.
-  final String? thread, readerId;
-  final double? scroll;
-
-  /// A lassoed region, kept so the learner can ask about it again.
-  final ({
-    Rect region,
-    Rect? bounds,
-    List<Offset> polygon,
-    StudySelection detail,
-  })?
-  region;
-
-  /// What had keyboard focus, such as the outline item being edited.
-  final FocusNode? focus;
-
-  /// The PDF page a card showed before navigation turned it, and the page
-  /// navigation turned it to.
-  String? card;
-  int shownPage = 0;
-  ({int page, String path, String text, List<Map> boxes, double aspect})? page;
-
-  /// The video navigation paused, its earlier time and the time it went to.
-  String? video;
-  int videoBefore = 0, videoAt = 0;
-}
-
 extension _StudyEvidence on StudyCanvasState {
   void _showVideoFrame(String id, int ms) {
     final focus = PlaybackFocus.instance;
@@ -260,7 +8,9 @@ extension _StudyEvidence on StudyCanvasState {
     _localVideoTimes[id] = ms;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _activeLocalVideo == id && focus.current(ticket)) {
-        unawaited(_localVideoKeys[id]?.currentState?.seekPaused(ms, ticket: ticket));
+        unawaited(
+          _localVideoKeys[id]?.currentState?.seekPaused(ms, ticket: ticket),
+        );
       }
     });
   }
@@ -275,30 +25,33 @@ extension _StudyEvidence on StudyCanvasState {
   bool _samePdfSource(StudyCard card, StudyAnchor a) =>
       (card.pageCount <= 0 || a.page <= card.pageCount) &&
       (a.documentId.isEmpty ||
-          a.documentId == (card.documentId.isEmpty ? card.source : card.documentId));
+          a.documentId ==
+              (card.documentId.isEmpty ? card.source : card.documentId));
 
   /// Validates [evidence] against the canvas as it is now.
-  _EvidenceView _evidenceView(Map evidence) {
+  EvidenceView _evidenceView(Map evidence) {
     final d = document!;
     final a = StudyAnchor.fromJson(evidence['anchor'] as Map? ?? const {});
     if ((evidence['status'] ?? 'verified') != 'verified') {
-      return _EvidenceView.invalid(l10n.studyEvidenceStale);
+      return EvidenceView.invalid(l10n.studyEvidenceStale);
     }
     // A course passage is checked against its file when it is followed.
-    if (evidence['teaching_ref'] is String || evidence['course_source'] is Map) return const _EvidenceView(null, []);
+    if (evidence['teaching_ref'] is String || evidence['course_source'] is Map) {
+      return const EvidenceView(null, []);
+    }
     if (a.workspaceId.isNotEmpty && a.workspaceId != widget.canvasId) {
-      return _EvidenceView.invalid(l10n.studyEvidenceOtherLecture);
+      return EvidenceView.invalid(l10n.studyEvidenceOtherLecture);
     }
     if (a.kind == 'ink') {
       final bounds = d.linkedInkBounds(a.strokeIds, region: a.inkRegion);
       if (bounds == null) {
-        return _EvidenceView.invalid(l10n.studyEvidenceStale);
+        return EvidenceView.invalid(l10n.studyEvidenceStale);
       }
-      return _EvidenceView(null, [bounds]);
+      return EvidenceView(null, [bounds]);
     }
     final card = _evidenceCard(a);
     if (card == null || !d.visible(card.layer)) {
-      return _EvidenceView.invalid(l10n.studyEvidenceMissing);
+      return EvidenceView.invalid(l10n.studyEvidenceMissing);
     }
     if (card.markdownReader && a.quote.isNotEmpty) {
       var revision = _passageRevisions[card];
@@ -320,33 +73,38 @@ extension _StudyEvidence on StudyCanvasState {
                 end: a.end,
               ), a.fingerprint) ==
               null) {
-        return _EvidenceView.invalid(l10n.studyEvidenceStale);
+        return EvidenceView.invalid(l10n.studyEvidenceStale);
       }
     }
     final upright = card.rotation == 0 && card.quarterTurns % 4 == 0;
     if (card.type == 'pdfdoc' && a.page > 0 && !_samePdfSource(card, a)) {
-      return _EvidenceView.invalid(l10n.studyEvidenceStale);
+      return EvidenceView.invalid(l10n.studyEvidenceStale);
     }
-    if (card.type == 'pdfdoc' && a.page > 0 &&
-        (card.page != a.page || (a.end > a.start && (card.textBoxes.isEmpty ||
-            a.end > card.text.length || a.start < 0 ||
-            card.text.substring(a.start, a.end) != a.quote)))) {
-      return _EvidenceView(card, const [], page: a.page);
+    if (card.type == 'pdfdoc' &&
+        a.page > 0 &&
+        (card.page != a.page ||
+            (a.end > a.start &&
+                (card.textBoxes.isEmpty ||
+                    a.end > card.text.length ||
+                    a.start < 0 ||
+                    card.text.substring(a.start, a.end) != a.quote)))) {
+      return EvidenceView(card, const [], page: a.page);
     }
     if (evidence['kind'] == 'exact_text' && a.end > a.start) {
       final text = card.type == 'pdfdoc' ? card.text : card.contentText;
-      if (a.start < 0 || a.end > text.length ||
+      if (a.start < 0 ||
+          a.end > text.length ||
           (a.quote.isNotEmpty && text.substring(a.start, a.end) != a.quote)) {
-        return _EvidenceView.invalid(l10n.studyEvidenceStale);
+        return EvidenceView.invalid(l10n.studyEvidenceStale);
       }
       if (card.type == 'pdfdoc' && upright) {
         final lines = _textLines(card, a.start, a.end);
-        if (lines.isNotEmpty) return _EvidenceView(card, lines);
+        if (lines.isNotEmpty) return EvidenceView(card, lines);
       }
     }
     if (a.region != null && upright && card.type != 'lecture') {
       final b = _sourceBounds(card), r = a.region!;
-      return _EvidenceView(card, [
+      return EvidenceView(card, [
         Rect.fromLTWH(
           b.left + r.left * b.width,
           b.top + r.top * b.height,
@@ -355,7 +113,7 @@ extension _StudyEvidence on StudyCanvasState {
         ),
       ]);
     }
-    return _EvidenceView(card, const []);
+    return EvidenceView(card, const []);
   }
 
   /// The cited range's text lines on a page, from its real word boxes.
@@ -453,8 +211,11 @@ extension _StudyEvidence on StudyCanvasState {
     }
     Map? page;
     // The displayed text can outlive a replacement or a page move.
-    if (card != null && card.type == 'pdfdoc' && a.page > 0 && a.end > a.start) {
-      view = _EvidenceView(card, const [], page: a.page);
+    if (card != null &&
+        card.type == 'pdfdoc' &&
+        a.page > 0 &&
+        a.end > a.start) {
+      view = EvidenceView(card, const [], page: a.page);
     }
     if (view.page > 0 && card != null) {
       try {
@@ -467,24 +228,31 @@ extension _StudyEvidence on StudyCanvasState {
       final text = '${page['text']}';
       final count = page['count'];
       if (!_samePdfSource(card, a) ||
-          (count is int && count > 0 && (a.page > count ||
-              (card.pageCount > 0 && count != card.pageCount))) ||
-          (a.end > a.start && a.fingerprint.isNotEmpty &&
+          (count is int &&
+              count > 0 &&
+              (a.page > count ||
+                  (card.pageCount > 0 && count != card.pageCount))) ||
+          (a.end > a.start &&
+              a.fingerprint.isNotEmpty &&
               sha256.convert(utf8.encode(text)).toString() != a.fingerprint) ||
-          a.start < 0 || a.end < a.start || a.end > text.length ||
+          a.start < 0 ||
+          a.end < a.start ||
+          a.end > text.length ||
           (a.quote.isNotEmpty && text.substring(a.start, a.end) != a.quote)) {
         _toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
         return;
       }
     }
-    final mark = _ViewMark(
+    final mark = EvidenceReturnPoint(
       camera: d.camera,
       zoom: d.zoom,
       selection: {..._selection},
       reading: {
         for (final id in {..._selection, ?card?.id, ?_focusedMaterial?.id})
-          if (_markdownScroll[id] case final controller?) id: controller.readingOffset
-          else if (id == card?.id && markdownPassage) id: 0,
+          if (_markdownScroll[id] case final controller?)
+            id: controller.readingOffset
+          else if (id == card?.id && markdownPassage)
+            id: 0,
       },
       thread: _activeConversation,
       readerId: _focusedMaterial?.id,
@@ -538,10 +306,7 @@ extension _StudyEvidence on StudyCanvasState {
         unawaited(widget.ctl.showFrameAt(a.timeStartMs));
       } else {
         final local = _localVideoKeys[card.id]?.currentState;
-        mark.videoBefore =
-            local?.positionMs ??
-            _localVideoTimes[card.id] ??
-            0;
+        mark.videoBefore = local?.positionMs ?? _localVideoTimes[card.id] ?? 0;
         _showVideoFrame(card.id, a.timeStartMs);
       }
     }
@@ -551,16 +316,14 @@ extension _StudyEvidence on StudyCanvasState {
     FocusManager.instance.primaryFocus?.unfocus(
       disposition: UnfocusDisposition.previouslyFocusedChild,
     );
-    final readerSec = card != null && card.markdownReader && a.start == 0 && a.end == 0
+    final readerSec =
+        card != null && card.markdownReader && a.start == 0 && a.end == 0
         ? markdownReaderSectionOffset(a.id)
         : null;
     final openReaderSection =
         readerSec != null &&
-        PassageRevision(card!.text).source(
-              a.quote,
-              (start: 0, end: 0),
-              a.fingerprint,
-            ) ==
+        PassageRevision(card!.text)
+                .source(a.quote, (start: 0, end: 0), a.fingerprint) ==
             null;
     _update(() {
       _focusedMaterial = openReaderSection ? card : null;
@@ -586,7 +349,9 @@ extension _StudyEvidence on StudyCanvasState {
     if (a.kind == 'pdf' && card?.type == 'pdfdoc' && a.page > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && document == d && card!.page == a.page) {
-          _pdfBodies[card.id]?.currentState?._reader.currentState?.jumpToPage(a.page);
+          _pdfBodies[card.id]?.currentState?._reader.currentState?.jumpToPage(
+            a.page,
+          );
         }
       });
     }
@@ -602,7 +367,8 @@ extension _StudyEvidence on StudyCanvasState {
     var available = _viewport.width;
     if (drawer?.expanded == true) {
       final covered = drawer!.drawerWidth(available);
-      if ((!drawer.pinned && covered > available / 2) || available - covered <= Space.lg * 2) {
+      if ((!drawer.pinned && covered > available / 2) ||
+          available - covered <= Space.lg * 2) {
         drawer.dismiss();
       } else {
         available -= covered;
@@ -616,7 +382,7 @@ extension _StudyEvidence on StudyCanvasState {
     );
   }
 
-  void _flyToEvidence(_EvidenceView view) {
+  void _flyToEvidence(EvidenceView view) {
     final target = view.bounds;
     if (target != null) _centerInReadingArea(target);
   }
@@ -628,8 +394,12 @@ extension _StudyEvidence on StudyCanvasState {
     final center = area.center - target.center * zoom;
     final position = fromStart
         ? Offset(
-            target.width * zoom > area.width ? area.left - target.left * zoom : center.dx,
-            target.height * zoom > area.height ? area.top - target.top * zoom : center.dy,
+            target.width * zoom > area.width
+                ? area.left - target.left * zoom
+                : center.dx,
+            target.height * zoom > area.height
+                ? area.top - target.top * zoom
+                : center.dy,
           )
         : center;
     _flyTo(position, zoom);
@@ -665,11 +435,8 @@ extension _StudyEvidence on StudyCanvasState {
       } else {
         final local = _localVideoKeys[video.id]?.currentState;
         final at =
-            local?.positionMs ??
-            _localVideoTimes[video.id] ??
-            mark.videoAt;
-        if (local?.isPlaying != true &&
-            (at - mark.videoAt).abs() <= 1500) {
+            local?.positionMs ?? _localVideoTimes[video.id] ?? mark.videoAt;
+        if (local?.isPlaying != true && (at - mark.videoAt).abs() <= 1500) {
           _showVideoFrame(video.id, mark.videoBefore);
         }
       }
@@ -776,7 +543,7 @@ class _CitationMarkState extends State<_CitationMark> {
     if (box == null || !box.hasSize) return 0;
     final width = MediaQuery.sizeOf(overlay).width;
     final x = box.localToGlobal(box.size.topCenter(Offset.zero)).dx;
-    const half = _CitationPreview.maxWidth / 2, edge = 12.0;
+    const half = CitationPreview.maxWidth / 2, edge = 12.0;
     if (width < 2 * (half + edge)) return width / 2 - x;
     if (x - half < edge) return edge - (x - half);
     if (x + half > width - edge) return width - edge - (x + half);
@@ -855,8 +622,8 @@ class _CitationMarkState extends State<_CitationMark> {
             },
             child: IgnorePointer(
               ignoring: !_pinned,
-              child: _CitationPreview(
-                owner: owner,
+              child: CitationPreview(
+                locator: owner._evidenceLocator(widget.evidence),
                 evidence: widget.evidence,
                 number: widget.number,
                 problem: problem,
@@ -930,100 +697,6 @@ class _CitationMarkState extends State<_CitationMark> {
 }
 
 /// What a citation points at: where, the quoted words, and whether it still holds.
-class _CitationPreview extends StatelessWidget {
-  const _CitationPreview({
-    required this.owner,
-    required this.evidence,
-    required this.number,
-    required this.problem,
-    this.onLocate,
-  });
-  final StudyCanvasState owner;
-  final Map evidence;
-  final int number;
-  final String? problem;
-  final VoidCallback? onLocate;
-
-  static const double maxWidth = 300;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final quote = '${(evidence['anchor'] as Map?)?['quote'] ?? ''}'.trim();
-    final label = '${evidence['label'] ?? ''}';
-    final locator = owner._evidenceLocator(evidence);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: maxWidth),
-      child: GlassSurface(
-        depth: GlassDepth.float,
-        radius: Corners.md,
-        padding: const EdgeInsets.fromLTRB(
-          Space.md,
-          Space.sm,
-          Space.md,
-          Space.sm,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              [
-                if (label.isNotEmpty && label != locator) label,
-                locator,
-              ].join(' · '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-            ),
-            if (quote.isNotEmpty) ...[
-              const SizedBox(height: Space.xs),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  border: BorderDirectional(
-                    start: BorderSide(
-                      color: cs.primary.withValues(alpha: .5),
-                      width: 2,
-                    ),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(start: Space.sm),
-                  child: Text(
-                    quote,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: tt.bodySmall?.copyWith(height: 1.5),
-                  ),
-                ),
-              ),
-            ] else if (evidence['kind'] == 'visual_observation') ...[
-              const SizedBox(height: Space.xs),
-              Text(l10n.studyEvidenceSeenBody, style: tt.bodySmall),
-            ],
-            if (problem != null) ...[
-              const SizedBox(height: Space.xs),
-              Text(problem!, style: tt.labelSmall?.copyWith(color: cs.error)),
-            ],
-            if (onLocate != null)
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: TextButton.icon(
-                  onPressed: onLocate,
-                  icon: const Icon(Icons.my_location_rounded, size: 16),
-                  label: Text(l10n.studyEvidenceLocate),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// How much of an answer rests on material: passages, transcript lines and
-/// inspected images, and how many of those no longer hold.
 class _Provenance extends StatelessWidget {
   const _Provenance({
     required this.owner,

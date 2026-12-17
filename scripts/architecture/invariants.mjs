@@ -16,11 +16,25 @@ const rules = [
   [/^daemon\/internal\/upgrade\//, /\btime\.Now\(|\buuid\.New\(/, "non-deterministic migration"],
 ];
 
+// Apply the tighter budget before package defaults. New files also inherit
+// a ceiling so extracting a feature cannot simply move the monolith.
+const budgets = [
+  [/^app\/lib\/features\/.*\/(assistant_panel|plugins_page|home_modules|settings_page|study_document|study_drawer_view|study_shelf_ui|provider_setup_page|pdf_dock|downloads_page|study_conversation_ui|study_evidence|side_panel|canvas_start)\.dart$/, 1120],
+  [/^app\/lib\/features\//, 1300],
+  [/^daemon\/internal\/(vault|library|spaces|canvas|canvasfiles|export|datasync|upgrade)\/.*\.go$/, 850],
+  [/^agent\/src\/(plugins|tool-registry)\//, 600],
+];
+
 for (const [root, extension] of [["daemon/internal", ".go"], ["agent/src", ".mjs"], ["app/lib", ".dart"]]) {
   for (const entry of await readdir(root, { recursive: true })) {
     const file = join(root, entry).replaceAll("\\", "/");
     if (!(entry.endsWith(extension) || entry.endsWith(".sql")) || /(_test\.go|\.test\.mjs)$|\/(testdata|testfixture)\//.test(file)) continue;
     const source = await readFile(file, "utf8");
+    const limit = budgets.find(([scope]) => scope.test(file))?.[1];
+    const lines = source.trimEnd().split("\n").length;
+    if (limit && lines > limit) {
+      throw new Error(`${file} has ${lines} lines (limit ${limit}). Extract a cohesive module.`);
+    }
     for (const [scope, forbidden, message] of rules) {
       if (scope.test(file) && forbidden.test(source)) {
         throw new Error(file + ": " + message);

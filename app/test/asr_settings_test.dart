@@ -38,7 +38,7 @@ class _App extends AppState {
   Api get api => _api;
 }
 
-Future<void> open(WidgetTester tester, List<Map<String, dynamic>> channels, {_Api? api}) async {
+Future<void> _open(WidgetTester tester, List<Map<String, dynamic>> channels, {_Api? api}) async {
   tester.view.physicalSize = const Size(900, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -59,7 +59,7 @@ Future<void> open(WidgetTester tester, List<Map<String, dynamic>> channels, {_Ap
 
 void main() {
   testWidgets('the local channel wears its model maker\'s mark, not a 本', (tester) async {
-    await open(tester, [channel('local', '本地 · Qwen3-ASR 0.6B', model: 'qwen3-asr-0.6b'), channel('bcut', '必剪')]);
+    await _open(tester, [channel('local', '本地 · Qwen3-ASR 0.6B', model: 'qwen3-asr-0.6b'), channel('bcut', '必剪')]);
     final marks = tester.widgetList<AsrMarkImage>(find.byType(AsrMarkImage)).map((m) => m.mark.asset);
     expect(marks, everyElement('assets/providers/qwen-color.svg'));
     expect(marks, hasLength(2), reason: 'the 本地识别 card and the channel badge');
@@ -71,7 +71,7 @@ void main() {
   });
 
   testWidgets('an unknown local model falls back to its own initial', (tester) async {
-    await open(tester, [channel('local', '本地 · Zeta', model: 'zeta')]);
+    await _open(tester, [channel('local', '本地 · Zeta', model: 'zeta')]);
     expect(find.byType(AsrMarkImage), findsNothing);
     expect(find.text('Z'), findsOneWidget);
     expect(find.text('本'), findsNothing);
@@ -79,7 +79,7 @@ void main() {
 
   testWidgets('a poll with unchanged status leaves the group alone', (tester) async {
     final api = _Api([channel('local', '本地 · Qwen3-ASR 0.6B', model: 'qwen3-asr-0.6b')]);
-    await open(tester, api.channels, api: api);
+    await _open(tester, api.channels, api: api);
     var rebuilds = 0;
     debugOnRebuildDirtyWidget = (element, _) {
       if (element.widget is AsrSettings) rebuilds++;
@@ -106,7 +106,7 @@ void main() {
         {'at': 1797400000, 'channel': '必剪', 'chunk': '2/5', 'secs': 1200.0, 'took': 31.4, 'ok': true},
         {'at': 1797400100, 'channel': '剪映', 'chunk': '3/5', 'secs': 1200.0, 'took': 2.0, 'ok': false, 'error': 'HTTP 429 too many requests'},
       ];
-    await open(tester, api.channels, api: api);
+    await _open(tester, api.channels, api: api);
     expect(tester.takeException(), isNull);
     expect(find.byIcon(Icons.history_rounded), findsOneWidget);
     await tester.tap(find.byIcon(Icons.history_rounded));

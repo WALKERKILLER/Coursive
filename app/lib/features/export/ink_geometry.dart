@@ -39,8 +39,9 @@ class InkPath {
     final hex = (color.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0');
     final p = points.first;
     if (points.length == 1) {
-      if (square)
+      if (square) {
         return '<rect x="${p.dx - width / 2}" y="${p.dy - width / 2}" width="$width" height="$width" fill="#$hex" opacity="${color.a}"/>';
+      }
       return '<circle cx="${p.dx}" cy="${p.dy}" r="${width / 2}" fill="#$hex" opacity="${color.a}"/>';
     }
     final path = points.map((p) => '${p.dx} ${p.dy}').join(' L');

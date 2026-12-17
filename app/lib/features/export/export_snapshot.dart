@@ -90,8 +90,9 @@ class ExportSnapshot {
         for (final turn
             in (tree['turns'] as List? ?? const []).whereType<Map>()) {
           final question = '${turn["question"] ?? ""}';
-          if (question.isNotEmpty)
+          if (question.isNotEmpty) {
             lines.add('> ${question.replaceAll("\n", "\n> ")}');
+          }
           final answer = '${turn["answer"] ?? ""}'.replaceAll(
             RegExp(r'\[\[(?:e|next):[^\]\n]*\]\]'),
             '',
@@ -100,8 +101,9 @@ class ExportSnapshot {
           for (final row
               in ((turn['result'] as Map?)?['evidence'] as List? ?? const [])
                   .whereType<Map>()) {
-            if (row['anchor'] is Map)
+            if (row['anchor'] is Map) {
               sources.add(StudyAnchor.fromJson(row['anchor'] as Map));
+            }
           }
         }
       }
@@ -190,8 +192,9 @@ Iterable<ExportCard> readingOrder(
     if (!byId.containsKey(e.from) ||
         !byId.containsKey(e.to) ||
         e.direction == 'none' ||
-        e.direction == 'both')
+        e.direction == 'both') {
       continue;
+    }
     final (from, to) = e.direction == 'reverse'
         ? (e.to, e.from)
         : (e.from, e.to);
@@ -206,8 +209,9 @@ Iterable<ExportCard> readingOrder(
     yield node;
     for (final id in children[node.id] ?? const <String>[]) {
       incoming[id] = incoming[id]! - 1;
-      if (incoming[id] == 0 && remaining.contains(byId[id]))
+      if (incoming[id] == 0 && remaining.contains(byId[id])) {
         ready.add(byId[id]!);
+      }
     }
   }
 }

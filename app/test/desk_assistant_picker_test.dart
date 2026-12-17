@@ -48,8 +48,9 @@ class LostDeskReceiptApi extends RestartedDeskApi {
 
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
-    if (path.startsWith('/agent/desk/runs/') && lookups > 0)
+    if (path.startsWith('/agent/desk/runs/') && lookups > 0) {
       return {'state': 'running'};
+    }
     return super.get(path, query);
   }
 

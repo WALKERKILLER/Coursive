@@ -129,7 +129,7 @@ class _Library extends AppState {
   }
 }
 
-Future<_Library> landing(WidgetTester t) async {
+Future<_Library> _landing(WidgetTester t) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await UiPrefs.load()
     ..compactDensity = true;
@@ -167,7 +167,7 @@ void main() {
   testWidgets(
     'reconnect distinguishes absent endpoint from damaged ownership and retries',
     (t) async {
-      final app = await landing(t);
+      final app = await _landing(t);
       expect(app.api.requests, 0);
       app.api.failure = 422;
       app.connect();
@@ -215,7 +215,7 @@ void main() {
   testWidgets(
     'course-only shelf, direct destinations and no persistent space filter',
     (t) async {
-      final app = await landing(t);
+      final app = await _landing(t);
       app.connect();
       await t.pumpAndSettle();
       noFilters();
@@ -256,7 +256,7 @@ void main() {
       t.view.physicalSize = const Size(1280, 1100);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
-      final app = await landing(t);
+      final app = await _landing(t);
       app.api
         ..hasFile = true
         ..hasCanvas = true;
@@ -329,7 +329,7 @@ void main() {
     t.view.physicalSize = const Size(360, 1050);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    final app = await landing(t);
+    final app = await _landing(t);
     app.api.hasFile = true;
     app.connect();
     await t.pumpAndSettle();
@@ -360,7 +360,7 @@ void main() {
       t.view.physicalSize = const Size(360, 800);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
-      final app = await landing(t);
+      final app = await _landing(t);
       app.courses = [];
       app.api.hasCourse = false;
       app.connect();

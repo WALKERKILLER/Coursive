@@ -310,8 +310,9 @@ extension _CanvasConversations on StudyCanvasState {
       if (barrier.top >= y + size.height) break;
       if (barrier.bottom > y &&
           barrier.right > start.left &&
-          barrier.left < start.right)
+          barrier.left < start.right) {
         y = barrier.bottom + gap;
+      }
     }
     return Offset(start.left, y) & size;
   }

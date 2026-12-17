@@ -159,8 +159,9 @@ class Api {
     await for (final chunk in response.stream.timeout(
       const Duration(seconds: 30),
     )) {
-      if (bytes.length + chunk.length > limit)
+      if (bytes.length + chunk.length > limit) {
         throw FormatException(l10n.studyVisualFileTooLarge);
+      }
       bytes.add(chunk);
     }
     return bytes.takeBytes();
@@ -482,8 +483,9 @@ class Api {
         .timeout(const Duration(seconds: 60));
     final text = await response.stream.bytesToString();
     final result = jsonDecode(text);
-    if (response.statusCode >= 400)
+    if (response.statusCode >= 400) {
       throw ApiError(response.statusCode, '${result['error']}');
+    }
     return result;
   }
 
@@ -623,13 +625,14 @@ class Api {
     } catch (_) {
       out = text;
     }
-    if (res.statusCode >= 400)
+    if (res.statusCode >= 400) {
       throw ApiError(
         res.statusCode,
         out is Map && out['error'] != null
             ? '${out['error']}'
             : 'HTTP ${res.statusCode}',
       );
+    }
     return out;
   }
 

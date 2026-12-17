@@ -64,8 +64,9 @@ class _DataSettingsState extends State<DataSettings> {
     _sub = (widget.events ?? context.read<AppState>().events).listen((e) {
       final t = '${e['type']}';
       if (t == 'sync_done' || t == 'sync_changed') _load();
-      if (t == 'sync_progress' && mounted && _sync['running'] != true)
+      if (t == 'sync_progress' && mounted && _sync['running'] != true) {
         setState(() => _sync = {..._sync, 'running': true});
+      }
     });
   }
 
@@ -98,6 +99,10 @@ class _DataSettingsState extends State<DataSettings> {
     // Android saves through the system's document screen after the export.
     final android = !kIsWeb && Platform.isAndroid;
     final staging = MobilePlatform.embedded ? await Directory.systemTemp.createTemp('coursive-export-') : null;
+    if (!mounted) {
+      await staging?.delete(recursive:true);
+      return;
+    }
     final path = staging != null ? '${staging.path}/$name' : android
         ? '${(await AndroidBridge.info())['cacheDir']}/$name'
         : await pickSavePath(
@@ -139,12 +144,13 @@ class _DataSettingsState extends State<DataSettings> {
           mime: 'application/zip',
         );
         await File(path).delete().catchError((_) => File(path));
-        if (mounted)
+        if (mounted) {
           showToast(
             context,
             saved ? l10n.backupSaved(fmtBytes(_done)) : l10n.backupNotSaved,
             kind: saved ? ToastKind.success : ToastKind.info,
           );
+        }
         return;
       }
       showToast(
@@ -276,11 +282,12 @@ class _DataSettingsState extends State<DataSettings> {
     setState(() => _task = done);
     try {
       final r = _map(await _call('POST', '/api/storage/clean', {what: true}));
-      if (mounted)
+      if (mounted) {
         showToast(
           context,
           l10n.storageFreed(fmtBytes(r['freed'] as num? ?? 0)), kind: ToastKind.success,
         );
+      }
     } catch (e) {
       if (mounted) showToast(context, l10n.storageCleanFailed(e), kind: ToastKind.error);
     } finally {

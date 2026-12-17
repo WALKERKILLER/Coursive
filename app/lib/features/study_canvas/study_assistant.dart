@@ -15,7 +15,9 @@ extension StudyAssistant on StudyCanvasState {
         ) as Map;
         if (!mounted || document != d || !d.cards.contains(card)) return;
         if (n['course_id'] != widget.ctl.course?.id || card.text != priorText ||
-            _textCard?.id == card.id) continue;
+            _textCard?.id == card.id) {
+          continue;
+        }
         final text = n['body'] as String? ?? '';
         final title = n['title'] as String? ?? card.title;
         if (card.text == text && card.title == title) continue;
@@ -53,8 +55,9 @@ extension StudyAssistant on StudyCanvasState {
         _editingCanvas ||
         _remotePending ||
         op['lecture_id'] != widget.ctl.lectureId ||
-        op['base_hash'] != d.baseHash)
+        op['base_hash'] != d.baseHash) {
       return false;
+    }
     final c = d.cards.where((c) => c.id == op['card_id']).firstOrNull;
     if (c == null || !d.visible(c.layer)) return false;
     double? coordinate(String key) {
@@ -83,8 +86,9 @@ extension StudyAssistant on StudyCanvasState {
               w < 24 ||
               h < 24 ||
               w > 100000 ||
-              h > 100000)
+              h > 100000) {
             return false;
+          }
           final size = c.contentRect.size;
           final angle = StudyCardTransform(c).angle;
           final dw = w - size.width, dh = h - size.height;
@@ -104,8 +108,9 @@ extension StudyAssistant on StudyCanvasState {
             page is! int ||
             page < 1 ||
             page > c.pageCount ||
-            c.collapsed)
+            c.collapsed) {
           return false;
+        }
         if (c.pdfColumn.isNotEmpty) {
           final target = d
               .pdfPages(c.id)
@@ -133,8 +138,9 @@ extension StudyAssistant on StudyCanvasState {
         if (c.type != 'pdfdoc' ||
             !d.editable(c.layer) ||
             view is! String ||
-            !const {'scroll', 'paged', 'column'}.contains(view))
+            !const {'scroll', 'paged', 'column'}.contains(view)) {
           return false;
+        }
         await _setPDFView(c, view);
         return mounted &&
             (view == 'column'

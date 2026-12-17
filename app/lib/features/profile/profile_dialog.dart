@@ -189,7 +189,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                     await p.restoreOfflineEdit();
                     if (mounted) _name.text = p.nickname;
                   } catch (e) {
-                    if (mounted) showToast(context, e.toString(), kind: ToastKind.error);
+                    if (context.mounted) showToast(context, e.toString(), kind: ToastKind.error);
                   }
                 },
               ),

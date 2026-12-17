@@ -89,11 +89,11 @@ class PlayerViewState extends State<PlayerView> {
     _bump();
   }
   @override
-  void didUpdateWidget(PlayerView old){
-    super.didUpdateWidget(old);
-    if(old.ctl!=ctl){
-      old.ctl.removeListener(_playState);
-      old.ctl.detachView();
+  void didUpdateWidget(PlayerView oldWidget){
+    super.didUpdateWidget(oldWidget);
+    if(oldWidget.ctl!=ctl){
+      oldWidget.ctl.removeListener(_playState);
+      oldWidget.ctl.detachView();
       ctl.attachView();
       ctl.addListener(_playState);
       _wasPlaying=ctl.playing;
@@ -208,8 +208,9 @@ class PlayerViewState extends State<PlayerView> {
                 onTapUp: (details) {
                   if (cardHold?.writing == true &&
                       (details.kind == PointerDeviceKind.stylus ||
-                          details.kind == PointerDeviceKind.invertedStylus))
+                          details.kind == PointerDeviceKind.invertedStylus)) {
                     return;
+                  }
                   if (mobile) {
                     setState(() => _controls = !_controls);
                     if (_controls) _bump();
@@ -280,8 +281,9 @@ class PlayerViewState extends State<PlayerView> {
                     : null,
                 onPanEnd: mobile && cardHold == null
                     ? (_) {
-                        if (_dragSeekMs != null)
+                        if (_dragSeekMs != null) {
                           ctl.seekTo(_dragSeekMs!.round());
+                        }
                         setState(() {
                           _dragSeekMs = null;
                           _dragVol = null;

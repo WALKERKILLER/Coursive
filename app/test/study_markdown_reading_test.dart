@@ -383,7 +383,7 @@ void main() {
     expect(doc.cards.singleWhere((c) => c.id == source.id).text, first);
     await edit();
     expect(t.widget<TextField>(editor).controller!.text, first);
-    final second = '${first}再写几个字';
+    final second = '$first再写几个字';
     await t.enterText(editor, second);
     // Undoing an unrelated layout change restores new instances of the same cards.
     doc.checkpoint();

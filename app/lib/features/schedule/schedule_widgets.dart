@@ -297,12 +297,13 @@ class ScheduleTile extends StatelessWidget {
                     color: st.accent,
                     onChanged: (v) =>
                         store.patch(item, {'done': v}).catchError((Object e) {
-                          if (context.mounted)
+                          if (context.mounted) {
                             showToast(
                               context,
                               errorText(e),
                               kind: ToastKind.error,
                             );
+                          }
                         }),
                   ),
                 Expanded(
@@ -394,17 +395,19 @@ class ScheduleTile extends StatelessWidget {
                             ],
                           ),
                         );
-                        if (result != null)
+                        if (result != null) {
                           try {
                             await store.patch(item, {'local_note': result});
                           } catch (e) {
-                            if (context.mounted)
+                            if (context.mounted) {
                               showToast(
                                 context,
                                 errorText(e),
                                 kind: ToastKind.error,
                               );
+                            }
                           }
+                        }
                         return;
                       }
                       if (v == 'edit') showScheduleEditor(context, item: item);
@@ -542,8 +545,9 @@ Future<void> showScheduleEditor(
   ScheduleItem? item,
   DateTime? day,
 }) {
-  if (item != null && item.isLms)
+  if (item != null && item.isLms) {
     return openPlainLink(context, item.url); // edited on the learning platform
+  }
   final wide = !context.isCompact;
   final editor = _Editor(item: item, day: day);
   if (wide) {
@@ -725,11 +729,12 @@ class _EditorState extends State<_Editor> {
                             minute: int.parse(parts[1]),
                           ),
                   );
-                  if (t != null)
+                  if (t != null) {
                     setState(
                       () => _time =
                           '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}',
                     );
+                  }
                 },
               ),
             ],

@@ -74,10 +74,11 @@ extension _StudyPenPalette on StudyCanvasState {
       anchor: _penItemKeys.putIfAbsent(i, GlobalKey.new),
       selected: selected,
       pick: () {
-        if (i == _presetIndex && _ink && !_wholeCardSelected)
+        if (i == _presetIndex && _ink && !_wholeCardSelected) {
           _penSettings();
-        else
+        } else {
           _pickPen(i);
+        }
       },
       settings: () {
         _pickPen(i);
@@ -862,7 +863,7 @@ class _PalettePenPainter extends CustomPainter {
           ..close(),
         Paint()..color = const Color(0xff454a53),
       );
-      for (var y = 20.0; y < 40; y += 5)
+      for (var y = 20.0; y < 40; y += 5) {
         c.drawLine(
           Offset(10, y + 4),
           Offset(22, y),
@@ -870,6 +871,7 @@ class _PalettePenPainter extends CustomPainter {
             ..color = Colors.white70
             ..strokeWidth = 2,
         );
+      }
       c.drawOval(
         const Rect.fromLTWH(12, 54, 10, 15),
         Paint()

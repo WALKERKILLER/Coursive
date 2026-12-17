@@ -162,12 +162,13 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
         picked = dir == null ? null : {'local_folder': dir};
       }
       final selected = picked;
-      if (mounted && selected != null)
+      if (mounted && selected != null) {
         setState(() {
           _bridge = selected;
           _localFolder = _bridge['local_folder'] as String;
           _formError = null;
         });
+      }
     } catch (e) {
       if (mounted) setState(() => _formError = '$e');
     }

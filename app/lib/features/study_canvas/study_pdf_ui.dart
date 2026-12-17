@@ -241,13 +241,14 @@ class _CanvasPdfState extends State<_CanvasPdf> {
   Widget build(BuildContext context) => FutureBuilder<DockPDF>(
     future: _opening,
     builder: (context, s) {
-      if (s.hasError)
+      if (s.hasError) {
         return Center(
           child: TextButton(
             onPressed: () => setState(() => _opening = _open()),
             child: Text('${s.error}\n${l10n.commonRetry}'),
           ),
         );
+      }
       if (!s.hasData) return const Center(child: CircularProgressIndicator());
       _doc = s.data!;
       _scheduleFollow();

@@ -119,8 +119,9 @@ class ChatCoreController {
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getBool('chat.files.$thread') != true) return;
     final saved = await api.get('/api/attachments/draft', {'thread': thread});
-    if (fileThread == thread && files.isEmpty && saved is List)
+    if (fileThread == thread && files.isEmpty && saved is List) {
       files.addAll(saved.whereType<Map>());
+    }
   }
 
   Future<void> persistFiles(Api api, String thread) {

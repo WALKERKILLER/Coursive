@@ -208,8 +208,9 @@ class _NodeRenderer {
                 : build(context, children.first, depth + 1),
           ),
         );
-        if (face.isEmpty || MediaQuery.disableAnimationsOf(context))
+        if (face.isEmpty || MediaQuery.disableAnimationsOf(context)) {
           return card;
+        }
         return AnimatedSwitcher(
           duration: const Duration(milliseconds: 260),
           transitionBuilder: (child, animation) => AnimatedBuilder(

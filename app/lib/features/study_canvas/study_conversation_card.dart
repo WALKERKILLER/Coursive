@@ -18,7 +18,7 @@ class _ConversationCardView extends StatefulWidget {
     this.onRetry,
     this.branchActions,
     this.detachFile,
-    this.core,
+    required this.core,
     this.onRemoveSource,
     this.onPickSources,
     this.onInspectSources,
@@ -58,7 +58,7 @@ class _ConversationCardView extends StatefulWidget {
   final ValueChanged<Map>? onRetry;
   final Widget Function(Map)? branchActions;
   final Future<bool> Function(Map, Map)? detachFile;
-  final ChatCoreController? core;
+  final ChatCoreController core;
   final ValueChanged<Map>? onRemoveSource, onEditVideo;
 
   /// Null hides the vision switch (no visual selection is bound).
@@ -135,8 +135,9 @@ class _ConversationCardViewState extends State<_ConversationCardView> {
   void dispose() {
     _focus.removeListener(_focusChanged);
     _focus.dispose();
-    if (owner._messageScroll[widget.thread?.id] == _messages)
+    if (owner._messageScroll[widget.thread?.id] == _messages) {
       owner._messageScroll.remove(widget.thread?.id);
+    }
     _messages.dispose();
     super.dispose();
   }
@@ -164,6 +165,24 @@ class _ConversationCardViewState extends State<_ConversationCardView> {
   @override
   Widget build(BuildContext context) {
     final card = widget.thread!;
+    final session = CanvasConversationAdapter(
+      api: owner.widget.api,
+      thread: card.conversationId,
+      core: widget.core,
+      canvas: owner._canvasId,
+      turns: widget.turns,
+      busy: widget.busy,
+      send: (text, retry) async {
+        if (retry == null) {
+          widget.onSend(text);
+        } else {
+          widget.onRetry?.call(retry);
+        }
+      },
+      cancel: () async => widget.onStop?.call(),
+      remove: (turn, file) async =>
+          await widget.detachFile?.call(turn, file) ?? false,
+    );
     final inReader = owner._readerHostsAside(card);
     if (card.collapsed && !inReader) return const SizedBox.shrink();
     final anchor = card.sources.firstOrNull;
@@ -195,7 +214,7 @@ class _ConversationCardViewState extends State<_ConversationCardView> {
                                 style: Theme.of(context).textTheme.bodyMedium,
                               ),
                             )
-                          : _conversation(context),
+                          : _conversation(context, session),
                     ),
                     const SizedBox(height: Space.xs),
                     ConstrainedBox(
@@ -210,17 +229,12 @@ class _ConversationCardViewState extends State<_ConversationCardView> {
                       ),
                       child: SingleChildScrollView(
                         primary: false,
-                        child: widget.core == null
-                            ? _composerPane(context)
-                            : AttachmentComposer(
-                                api: owner.widget.api,
-                                thread: widget.thread!.conversationId,
-                                canvas: owner._canvasId,
-                                place: owner._placeChatCards,
-                                core: widget.core!,
-                                input: widget.input,
-                                child: _composerPane(context),
-                              ),
+                        child: SharedChatComposer(
+                          session: session,
+                          input: widget.input,
+                          place: owner._placeChatCards,
+                          child: _composerPane(context),
+                        ),
                       ),
                     ),
                   ],
@@ -231,33 +245,27 @@ class _ConversationCardViewState extends State<_ConversationCardView> {
     );
   }
 
-  Widget _conversation(BuildContext context) {
-    final turns = widget.turns.reversed.toList();
-    return ListView.builder(
+  Widget _conversation(
+    BuildContext context,
+    CanvasConversationAdapter session,
+  ) {
+    return SharedChatSurface<Map>(
+      session: session,
       controller: _messages,
-      reverse: true,
       shrinkWrap: true,
-      padding: EdgeInsets.only(top: Space.sm),
-      itemCount: turns.length,
-      itemBuilder: (context, i) => Column(
+      padding: const EdgeInsets.only(top: Space.sm),
+      message: (context, row) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _turn(context, turns[i] as Map, newest: i == 0),
-          if (turns[i]['files'] is List)
-            AttachmentChips(
-              owner.widget.api,
-              turns[i]['files'],
-              remove: widget.busy || widget.detachFile == null
-                  ? null
-                  : (file) => widget.detachFile!(turns[i], file),
-              canvas: owner._canvasId,
+          _turn(context, row.value, newest: row.newest),
+          if (session.files(row.value).isNotEmpty)
+            row.attachments(
               place: owner._placeChatCards,
               contains: owner._hasChatCard,
             ),
-          if (widget.branchActions != null)
-            widget.branchActions!(turns[i] as Map),
         ],
       ),
+      actions: widget.branchActions,
     );
   }
 
@@ -539,25 +547,28 @@ class _ConversationCardViewState extends State<_ConversationCardView> {
         (widget.onContextScope != null || widget.contextScope == 'course');
     return DragTarget<Object>(
       onWillAcceptWithDetails: (details) {
-        if (details.data is! String && details.data is! StudySelectionDrop)
+        if (details.data is! String && details.data is! StudySelectionDrop) {
           return false;
+        }
         if (widget.loading ||
             (details.data is StudySelectionDrop &&
-                (passage != null || widget.thread?.selectionAside == true)))
+                (passage != null || widget.thread?.selectionAside == true))) {
           return false;
+        }
         setState(() => _hover = true);
         return true;
       },
       onLeave: (_) => setState(() => _hover = false),
       onAcceptWithDetails: (v) {
         setState(() => _hover = false);
-        if (v.data is StudySelectionDrop)
+        if (v.data is StudySelectionDrop) {
           owner._acceptSnapshot(
             v.data as StudySelectionDrop,
             threadId: widget.thread?.id,
           );
-        else
+        } else {
           widget.onDrop(v.data as String);
+        }
       },
       builder: (context, _, _) => _Well(
         key: _composer,

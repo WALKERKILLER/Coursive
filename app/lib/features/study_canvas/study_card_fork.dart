@@ -19,14 +19,16 @@ extension _StudyCardFork on StudyCanvasState {
         hit['card_id'] as String,
       );
       if (!mounted || document != d) return;
-      if (!d.editable(d.activeLayer))
+      if (!d.editable(d.activeLayer)) {
         throw StateError(l10n.studyLayerUnavailable);
+      }
       final rows = (result['objects'] as List).cast<Map>();
       final ink = (result['strokes'] as List? ?? []).cast<Map>();
       if (rows.isEmpty) return;
       if (d.cards.length + rows.length > 2000 ||
-          d.strokes.length + ink.length > 29000)
+          d.strokes.length + ink.length > 29000) {
         throw StateError(l10n.studyCardLimit);
+      }
       final card = StudyCard.fromJson({...rows.first, 'layer': d.activeLayer});
       final delta = _visibleWorld.center - card.rect.center;
       d.checkpoint();
@@ -56,8 +58,9 @@ extension _StudyCardFork on StudyCanvasState {
         ..add(card.id);
       d.changed();
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         _toast(l10n.studyForkCardFailed('$e'), kind: ToastKind.error);
+      }
     }
   }
 
@@ -102,17 +105,19 @@ class _CardPickerState extends State<_CardPicker> {
                   (h) => h['kind'] == 'card' && h['canvas_id'] != widget.canvas,
                 )
                 .toList();
-        if (mounted && token == version)
+        if (mounted && token == version) {
           setState(() {
             hits = rows;
             loading = false;
           });
+        }
       } catch (_) {
-        if (mounted && token == version)
+        if (mounted && token == version) {
           setState(() {
             failed = true;
             loading = false;
           });
+        }
       }
     });
   }

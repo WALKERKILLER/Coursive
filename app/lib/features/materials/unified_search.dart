@@ -47,8 +47,9 @@ class _UnifiedResultsState extends State<UnifiedResults> {
     if (old.api != widget.api ||
         old.query != widget.query ||
         old.canvas != widget.canvas ||
-        old.pack != widget.pack)
+        old.pack != widget.pack) {
       schedule();
+    }
   }
 
   void schedule() {
@@ -65,17 +66,19 @@ class _UnifiedResultsState extends State<UnifiedResults> {
           canvasId: widget.canvas,
           packId: widget.pack,
         ) as List).cast<Map>();
-        if (mounted && token == version)
+        if (mounted && token == version) {
           setState(() {
             hits = rows;
             loading = false;
           });
+        }
       } catch (e) {
-        if (mounted && token == version)
+        if (mounted && token == version) {
           setState(() {
             error = e;
             loading = false;
           });
+        }
       }
     });
   }
@@ -154,11 +157,12 @@ class _UnifiedResultsState extends State<UnifiedResults> {
   @override
   Widget build(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
-    if (error != null)
+    if (error != null) {
       return ErrorState(
         error: l10n.shelfSearchFailed,
         onRetry: () => setState(schedule),
       );
+    }
     if (hits.isEmpty && widget.hasCourseMatches) return const SizedBox.shrink();
     if (hits.isEmpty) return Center(child: Text(l10n.readerNoMatches));
     final scoped = widget.canvas != null || widget.pack != null;

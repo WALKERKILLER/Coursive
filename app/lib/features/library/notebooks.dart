@@ -78,8 +78,9 @@ Future<void> createBlankCanvas(BuildContext context, String courseId) async {
   if (name == null || !context.mounted) return;
   try {
     final created=await context.read<AppState>().api.createCanvas(title:name,packIds:[courseId]);
-    if (context.mounted)
+    if (context.mounted) {
       await openNotebook(context, created['id'] as String, name);
+    }
   } catch (e) {
     if (context.mounted) showToast(context, '$e', kind: ToastKind.error);
   }

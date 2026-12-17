@@ -45,8 +45,9 @@ extension _CanvasAudio on StudyCanvasState {
     var owned = false;
     try {
       if (!await recorder.hasPermission()) {
-        if (mounted)
+        if (mounted) {
           _toast(l10n.studyRecordPermission, kind: ToastKind.warning);
+        }
         return;
       }
       if (!mounted || document != d || !d.editable(d.activeLayer)) return;

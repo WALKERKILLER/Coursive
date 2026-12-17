@@ -141,11 +141,12 @@ extension _RichDeskPreview on StudyCanvasState {
           if (s.hasError) return Text('${s.error}');
           final value = s.data as Map?;
           if (value == null) return const LinearProgressIndicator();
-          if (value['png'] is String)
+          if (value['png'] is String) {
             return Image.memory(
               base64Decode(value['png'] as String),
               height: 240,
             );
+          }
           return CoursiveMarkdown(
             '${value['text'] ?? ''}',
             allowRemoteImages: false,

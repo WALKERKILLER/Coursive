@@ -16,8 +16,9 @@ Future<void> streamPng(
   int dpi,
   RenderTile render,
 ) async {
-  if (width <= 0 || height <= 0 || width > 0x7fffffff || height > 0x7fffffff)
+  if (width <= 0 || height <= 0 || width > 0x7fffffff || height > 0x7fffffff) {
     throw RangeError('Invalid image size');
+  }
   final out = target.openWrite();
   final chunks = _PngChunks(out);
   try {

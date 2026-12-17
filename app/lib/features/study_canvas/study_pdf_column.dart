@@ -101,7 +101,7 @@ extension StudyPDFColumn on StudyDocument {
         continue;
       }
       touched = true;
-      for (final f in fragments)
+      for (final f in fragments) {
         next.add(
           StudyStroke(
             id: studyId(),
@@ -116,6 +116,7 @@ extension StudyPDFColumn on StudyDocument {
             points: f,
           ),
         );
+      }
     }
     if (touched) {
       checkpoint();

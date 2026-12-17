@@ -10,10 +10,11 @@ extension _CanvasEditing on StudyCanvasState {
     final folder = file_path.normalize(
       file_path.join(base, scope, 'courseware'),
     );
-    if (!file_path.isWithin(base, source) || !file_path.isWithin(base, folder))
+    if (!file_path.isWithin(base, source) || !file_path.isWithin(base, folder)) {
       throw StateError(l10n.pdfDockChanged);
+    }
     final title = file_path.basenameWithoutExtension(root.title);
-    final output = file_path.join(folder, title + l10n.pdfDockSuffix + '.pdf');
+    final output = file_path.join(folder, '$title${l10n.pdfDockSuffix}.pdf');
     return _papers.acquire(source, output, () async {
       await Directory(folder).create(recursive: true);
       return widget.openCanvasPDF(source, output);

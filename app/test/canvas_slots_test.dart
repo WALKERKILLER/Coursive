@@ -111,8 +111,9 @@ void main() {
       ]);
       await t.pumpAndSettle();
       expect(bars(), before);
-      for (final k in ['study-plugins', 'study-paste-link'])
+      for (final k in ['study-plugins', 'study-paste-link']) {
         expect(find.byKey(ValueKey(k)), findsNothing);
+      }
       await t.tap(find.byKey(const ValueKey('study-menu')));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('study-menu-plugins')));
@@ -333,13 +334,14 @@ void main() {
       await t.tap(find.byKey(const ValueKey('study-overlay/$owner/status')));
       await t.pumpAndSettle();
       final close = find.byKey(const ValueKey('study-overlay-close'));
-      for (final bar in ['navigation', 'tools'])
+      for (final bar in ['navigation', 'tools']) {
         expect(
           t.getTopLeft(close).dy,
           greaterThan(
             t.getBottomLeft(find.byKey(ValueKey('study-top-$bar'))).dy,
           ),
         );
+      }
       // A plugin refresh mints new contribution instances with the same keys.
       slots.replaceAll(catalog());
       await t.pumpAndSettle();

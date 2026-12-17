@@ -23,8 +23,9 @@ void main() {
           input.complete();
           await resume.future;
         }
-        if (!r.uri.path.contains('upgrade'))
+        if (!r.uri.path.contains('upgrade')) {
           expect(r.headers.value('X-Coursive-Library'), session.key);
+        }
         r.response.write(jsonEncode({}));
         await r.response.close();
       });

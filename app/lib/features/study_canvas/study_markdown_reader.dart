@@ -157,8 +157,9 @@ extension _StudyMarkdownEditing on StudyCanvasState {
       );
     }
 
-    if (_tool != StudyTool.select || _snapshotting)
+    if (_tool != StudyTool.select || _snapshotting) {
       return passage(false, content);
+    }
     return ValueListenableBuilder<bool>(
       valueListenable: _pinching,
       child: content,

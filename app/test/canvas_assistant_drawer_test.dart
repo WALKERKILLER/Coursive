@@ -848,7 +848,7 @@ void main() {
       await fixture.open(t, api, fullscreen: true);
       expect(byKey('drawer-input'), findsNothing);
       expect(api.conversations[session]!['draft'], 'before fullscreen');
-      api.responses[api.canvasPath('other') + '/document'] = board()
+      api.responses['${api.canvasPath('other')}/document'] = board()
           .json();
       await fixture.open(t, api, notebookId: 'other');
       await show(t);
@@ -1026,7 +1026,7 @@ void main() {
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
       expect(byKey('canvas-drawer'), findsNothing);
-      api.responses[api.canvasPath('different') + '/document'] = board()
+      api.responses['${api.canvasPath('different')}/document'] = board()
           .json();
       await fixture.open(t, api, notebookId: 'different');
       await show(t);

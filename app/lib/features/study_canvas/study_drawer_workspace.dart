@@ -56,12 +56,14 @@ extension _DrawerWorkspace on _CanvasDrawerState {
         .where((c) => c.id == id && c.onCanvas && d.visible(c.layer))
         .firstOrNull;
     final focus = card == null ? null : _cardFocus(card, followSelection: true);
-    if (ignoredFocus != null && ignoredFocus != focus?['id'])
+    if (ignoredFocus != null && ignoredFocus != focus?['id']) {
       ignoredFocus = null;
+    }
     if (focus == null ||
         ignoredFocus == focus['id'] ||
-        chips.any((c) => c['object_id'] == id))
+        chips.any((c) => c['object_id'] == id)) {
       return null;
+    }
     return focus;
   }
 
@@ -93,8 +95,9 @@ extension _DrawerWorkspace on _CanvasDrawerState {
         ],
       ),
     );
-    if (mounted && page != null)
+    if (mounted && page != null) {
       _finishMention(_cardFocus(card, selectedPage: page));
+    }
   }
 
   Widget _resourceMenu() {

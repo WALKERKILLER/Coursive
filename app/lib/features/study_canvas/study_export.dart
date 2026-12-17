@@ -66,8 +66,9 @@ extension _StudySelectionExport on StudyCanvasState {
         saved = await destination.save(context, title, choice.format, (
           file,
         ) async {
-          if (!mounted || document != d || edit != d.edit)
+          if (!mounted || document != d || edit != d.edit) {
             throw StateError(l10n.exportPending);
+          }
           await BundleExporter(api)
               .write(canvasId, file, media: choice.media, saved: d);
         });
@@ -102,11 +103,13 @@ extension _StudySelectionExport on StudyCanvasState {
           );
         }
       }
-      if (mounted && saved != null)
+      if (mounted && saved != null) {
         _toast(l10n.exportSaved, kind: ToastKind.success);
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         _toast(l10n.studyExportError(errorText(e)), kind: ToastKind.error);
+      }
     }
   }
 
@@ -123,8 +126,9 @@ extension _StudySelectionExport on StudyCanvasState {
         final file = await File(
           file_path.join(temp.path, file_path.basename(name)),
         ).writeAsString(content);
-        if (MobilePlatform.embedded)
+        if (MobilePlatform.embedded) {
           return await MobilePlatform.share(file.path);
+        }
         return await AndroidBridge.saveAs(file.path, name: name, mime: mime);
       } finally {
         await temp.delete(recursive: true);

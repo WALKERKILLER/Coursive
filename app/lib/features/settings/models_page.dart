@@ -64,8 +64,9 @@ class _ModelsPageState extends State<ModelsPage> {
                       final s = await a.importPi();
                       if (context.mounted) showToast(context, s);
                     } catch (e) {
-                      if (context.mounted)
+                      if (context.mounted) {
                         showToast(context, '$e', kind: ToastKind.error);
+                      }
                     }
                   },
                   child: Text(l10n.modelsImportPi),
@@ -75,15 +76,17 @@ class _ModelsPageState extends State<ModelsPage> {
                 onPressed: () async {
                   try {
                     await a.catalogProviders(refresh: true);
-                    if (context.mounted)
+                    if (context.mounted) {
                       showToast(
                         context,
                         l10n.modelsCatalogUpdated,
                         kind: ToastKind.success,
                       );
+                    }
                   } catch (e) {
-                    if (context.mounted)
+                    if (context.mounted) {
                       showToast(context, '$e', kind: ToastKind.error);
+                    }
                   }
                 },
                 child: Text(l10n.modelsUpdateCatalog),
@@ -690,12 +693,13 @@ class _PreferencesState extends State<_Preferences> {
                   icon: const Icon(Icons.check_rounded),
                   onPressed: () async {
                     await a.setPrefs({'persona': _persona.text.trim()});
-                    if (context.mounted)
+                    if (context.mounted) {
                       showToast(
                         context,
                         l10n.modelsPersonaSaved,
                         kind: ToastKind.success,
                       );
+                    }
                   },
                 ),
               ),
@@ -1093,11 +1097,12 @@ class _ModelPickerState extends State<_ModelPicker> {
                                   });
                                   if (context.mounted) Navigator.pop(context);
                                 } catch (_) {
-                                  if (mounted)
+                                  if (mounted) {
                                     setState(() {
                                       _saving = false;
                                       _error = l10n.modelsSwitchFailed;
                                     });
+                                  }
                                 }
                               },
                             ),

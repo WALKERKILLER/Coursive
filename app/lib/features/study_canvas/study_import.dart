@@ -19,10 +19,12 @@ String? _clipboardImageExtension(Uint8List bytes) {
       listEquals(bytes.sublist(at, at + signature.length), signature);
   if (matches([137, 80, 78, 71, 13, 10, 26, 10])) return 'png';
   if (matches([255, 216, 255])) return 'jpg';
-  if (matches(ascii.encode('GIF87a')) || matches(ascii.encode('GIF89a')))
+  if (matches(ascii.encode('GIF87a')) || matches(ascii.encode('GIF89a'))) {
     return 'gif';
-  if (matches(ascii.encode('RIFF')) && matches(ascii.encode('WEBP'), 8))
+  }
+  if (matches(ascii.encode('RIFF')) && matches(ascii.encode('WEBP'), 8)) {
     return 'webp';
+  }
   return null;
 }
 
@@ -69,8 +71,9 @@ extension _StudyImport on StudyCanvasState {
             // Some hosts provide only Flutter's text clipboard.
           }
           if (bytes != null && bytes.isNotEmpty) {
-            if (bytes.length > 300 << 20)
+            if (bytes.length > 300 << 20) {
               throw _ImportIssue(l10n.studyImportSizeLimit(300));
+            }
             var ext = _clipboardImageExtension(bytes);
             if (ext == null) {
               // Windows clipboard bitmaps and platform-specific image encodings.
@@ -81,8 +84,9 @@ extension _StudyImport on StudyCanvasState {
                   final png = await frame.image.toByteData(
                     format: ui.ImageByteFormat.png,
                   );
-                  if (png == null)
+                  if (png == null) {
                     throw _ImportIssue(l10n.studyShelfUnsupported);
+                  }
                   bytes = png.buffer.asUint8List(
                     png.offsetInBytes,
                     png.lengthInBytes,
@@ -106,8 +110,9 @@ extension _StudyImport on StudyCanvasState {
           } else {
             final data = await Clipboard.getData(Clipboard.kTextPlain);
             final uri = _webAddress(data?.text);
-            if (mounted && document == d && uri != null)
+            if (mounted && document == d && uri != null) {
               await _importMediaLink(pasted: uri, at: at);
+            }
             return;
           }
         }
@@ -189,12 +194,13 @@ extension _StudyImport on StudyCanvasState {
         await _fillImport(d, pending[i], inputs[i], courseware, wholeCourse);
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         _toast(
           l10n.studyImportError(
             e is _ImportIssue ? e.message : l10n.studyCheckFile,
           ),
         );
+      }
     } finally {
       if (picked.isNotEmpty) await AndroidBridge.releaseCanvasMaterials(picked);
     }
@@ -326,12 +332,13 @@ extension _StudyImport on StudyCanvasState {
       d.changed();
       await flush(commitEditor: false);
     } catch (e) {
-      if (current())
+      if (current()) {
         _toast(
           l10n.studyImportError(
             e is _ImportIssue ? e.message : l10n.studyCheckFile,
           ),
         );
+      }
     } finally {
       _importProgress.remove(placeholder.id);
       if (mounted) _update(() {});

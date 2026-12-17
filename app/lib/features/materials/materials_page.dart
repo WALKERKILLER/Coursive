@@ -272,12 +272,13 @@ class _MaterialsPageState extends State<MaterialsPage> {
         currentOwner: () => mounted && connected,
       );
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         showToast(
           context,
           l10n.studyOriginalUnavailable,
           kind: ToastKind.warning,
         );
+      }
     }
   }
 

@@ -51,7 +51,8 @@ func (m Mutations) OpenFile(name string, flags int, mode fs.FileMode) (*os.File,
 	leaf := path.Base(name)
 	if flags&os.O_EXCL == 0 {
 		info, e := d.Lstat(leaf)
-		if e == nil && !info.Mode().IsRegular() {
+		readonly := flags&(os.O_RDWR|os.O_WRONLY|os.O_CREATE|os.O_TRUNC|os.O_APPEND) == 0
+		if e == nil && !info.Mode().IsRegular() && !(readonly && info.IsDir()) {
 			return nil, fs.ErrInvalid
 		}
 		if e != nil && !errors.Is(e, fs.ErrNotExist) {

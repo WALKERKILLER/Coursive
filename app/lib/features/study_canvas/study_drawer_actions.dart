@@ -89,12 +89,13 @@ extension _DrawerActions on StudyCanvasState {
         ),
       );
     } on ApiError catch (error) {
-      if (mounted)
+      if (mounted) {
         _toast(switch (error.status) {
           404 => l10n.studyEvidenceMissing,
           412 => l10n.studyEvidenceStale,
           _ => error.message,
         }, kind: ToastKind.warning);
+      }
     } catch (_) {
       if (mounted) _toast(l10n.studyEvidenceMissing, kind: ToastKind.warning);
     }

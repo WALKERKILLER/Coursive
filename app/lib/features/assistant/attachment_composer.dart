@@ -122,8 +122,9 @@ class _Composer extends State<AttachmentComposer> {
       var sent = 0;
       final bytes = f.openRead().map((chunk) {
         sent += chunk.length;
-        if (current() && length > 0)
+        if (current() && length > 0) {
           setState(() => pending[f] = (sent / length).clamp(0, 1));
+        }
         return chunk;
       });
       final ref = await widget.api.upload(
@@ -134,8 +135,9 @@ class _Composer extends State<AttachmentComposer> {
       ) as Map;
       if (!current()) return;
       pending.remove(f);
-      if (!core.files.any((e) => e['sha256'] == ref['sha256']))
+      if (!core.files.any((e) => e['sha256'] == ref['sha256'])) {
         core.files.add(ref);
+      }
       await save();
     } catch (_) {
       if (current()) setState(() => pending[f] = null);
@@ -271,8 +273,9 @@ class AttachmentTray extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.dependOnInheritedWidgetOfExactType<_FileScope>()?.state;
-    if (s == null || s.core.files.isEmpty && s.pending.isEmpty)
+    if (s == null || s.core.files.isEmpty && s.pending.isEmpty) {
       return const SizedBox.shrink();
+    }
     final w = s.widget;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxHeight: 112),

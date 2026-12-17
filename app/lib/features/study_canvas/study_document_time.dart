@@ -127,8 +127,9 @@ extension _StudyDocumentTime on StudyCanvasState {
             // Reuse the note editor's revision checks and annotation rebasing.
             await _text(card);
             if (!mounted || _textCard != card || _textBase != body) {
-              if (mounted)
+              if (mounted) {
                 _toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
+              }
               return;
             }
             _textInput.text = next;
