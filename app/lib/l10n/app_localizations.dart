@@ -8879,7 +8879,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKnowledgeHint.
   ///
   /// In zh, this message translates to:
-  /// **'课程库位置、文件夹命名和导出'**
+  /// **'Obsidian、Notion 同步与课程库位置'**
   String get settingsKnowledgeHint;
 
   /// No description provided for @settingsLibraryLocation.
@@ -18012,6 +18012,66 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'下载 {version}'**
   String aboutDownload(Object version);
+
+  /// No description provided for @knowledgeScopeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步内容'**
+  String get knowledgeScopeTitle;
+
+  /// No description provided for @knowledgeScopeAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部课程'**
+  String get knowledgeScopeAll;
+
+  /// No description provided for @knowledgeScopeSome.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {count} 门课程'**
+  String knowledgeScopeSome(int count);
+
+  /// No description provided for @knowledgeScopeChosen.
+  ///
+  /// In zh, this message translates to:
+  /// **'指定课程'**
+  String get knowledgeScopeChosen;
+
+  /// No description provided for @knowledgeScopeAllHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'包括以后新增的课程'**
+  String get knowledgeScopeAllHint;
+
+  /// No description provided for @knowledgeScopeNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'至少选择一门课程'**
+  String get knowledgeScopeNone;
+
+  /// No description provided for @knowledgeScopePickTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择要同步的课程'**
+  String get knowledgeScopePickTitle;
+
+  /// No description provided for @knowledgeScopeTranscripts.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含转写稿'**
+  String get knowledgeScopeTranscripts;
+
+  /// No description provided for @knowledgeScopeTranscriptsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'转写稿篇幅较长，关闭后只同步笔记'**
+  String get knowledgeScopeTranscriptsHint;
+
+  /// No description provided for @knowledgeScopeFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'同时适用于 Obsidian 和 Notion。缩小范围后，之前同步且未在那边改过的页面会被移除。'**
+  String get knowledgeScopeFooter;
 }
 
 class _AppLocalizationsDelegate

@@ -4942,7 +4942,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsKnowledge => '知识库';
 
   @override
-  String get settingsKnowledgeHint => '课程库位置、文件夹命名和导出';
+  String get settingsKnowledgeHint => 'Obsidian、Notion 同步与课程库位置';
 
   @override
   String get settingsLibraryLocation => '课程库位置';
@@ -10119,4 +10119,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String aboutDownload(Object version) {
     return '下载 $version';
   }
+
+  @override
+  String get knowledgeScopeTitle => '同步内容';
+
+  @override
+  String get knowledgeScopeAll => '全部课程';
+
+  @override
+  String knowledgeScopeSome(int count) {
+    return '已选 $count 门课程';
+  }
+
+  @override
+  String get knowledgeScopeChosen => '指定课程';
+
+  @override
+  String get knowledgeScopeAllHint => '包括以后新增的课程';
+
+  @override
+  String get knowledgeScopeNone => '至少选择一门课程';
+
+  @override
+  String get knowledgeScopePickTitle => '选择要同步的课程';
+
+  @override
+  String get knowledgeScopeTranscripts => '包含转写稿';
+
+  @override
+  String get knowledgeScopeTranscriptsHint => '转写稿篇幅较长，关闭后只同步笔记';
+
+  @override
+  String get knowledgeScopeFooter =>
+      '同时适用于 Obsidian 和 Notion。缩小范围后，之前同步且未在那边改过的页面会被移除。';
 }

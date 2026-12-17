@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/api.dart';
 import '../../theme/tokens.dart';
@@ -146,6 +147,30 @@ class _SettingsGroupState extends State<SettingsGroup> {
           ),
         ),
       ]),
+    );
+  }
+}
+
+/// A third-party mark (assets/brands, see NOTICE) on a neutral tile.
+/// Single-colour marks take the theme's text colour.
+class BrandMark extends StatelessWidget {
+  const BrandMark(this.asset, {super.key, this.size = 40, this.mono = false});
+  final String asset;
+  final double size;
+  final bool mono;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final logo = size * 0.6;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(size * 0.3)),
+      child: asset.endsWith('.svg')
+          ? SvgPicture.asset(asset, width: logo, height: logo, colorFilter: mono ? ColorFilter.mode(cs.onSurface, BlendMode.srcIn) : null)
+          : ClipRRect(borderRadius: BorderRadius.circular(Corners.xs), child: Image.asset(asset, width: logo, height: logo)),
     );
   }
 }
