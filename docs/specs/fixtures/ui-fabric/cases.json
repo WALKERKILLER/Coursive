@@ -693,5 +693,77 @@
     "plain": "````dart\n```ui:plot\n[00:04]\n```\n````",
     "portable": "````dart\n```ui:plot\n[00:04]\n```\n````",
     "noDeepLinks": "````dart\n```ui:plot\n[00:04]\n```\n````"
+  },
+  {
+    "name": "compact-reference",
+    "markdown": "```ui:ref\nkind: quiz id: test-21\n```",
+    "blocks": [
+      {
+        "kind": "ref",
+        "closed": true,
+        "fallback": false,
+        "fields": [
+          [
+            "kind",
+            "quiz"
+          ],
+          [
+            "id",
+            "test-21"
+          ]
+        ]
+      }
+    ],
+    "plain": "**quiz test-21**",
+    "portable": "**quiz test-21**",
+    "noDeepLinks": "**quiz test-21**"
+  },
+  {
+    "name": "unstarred-answer",
+    "markdown": "```ui:check\nq: One?\na: A | B\nanswer: B\n```",
+    "blocks": [
+      {
+        "kind": "check",
+        "closed": true,
+        "fallback": false,
+        "fields": [
+          [
+            "q",
+            "One?"
+          ],
+          [
+            "a",
+            "A | B"
+          ],
+          [
+            "answer",
+            "B"
+          ]
+        ]
+      }
+    ],
+    "plain": "1. One?\n   - A\n   - B\n\n> B",
+    "portable": "1. One?\n   - A\n   - B\n\n> B",
+    "noDeepLinks": "1. One?\n   - A\n   - B\n\n> B"
+  },
+  {
+    "name": "item-with-colon",
+    "markdown": "```ui:cards\nTerm: first | definition\n```",
+    "blocks": [
+      {
+        "kind": "cards",
+        "closed": true,
+        "fallback": false,
+        "fields": [
+          [
+            "",
+            "Term: first | definition"
+          ]
+        ]
+      }
+    ],
+    "plain": "| 概念 | 说明 |\n| --- | --- |\n| Term: first | definition |",
+    "portable": "| 概念 | 说明 |\n| --- | --- |\n| Term: first | definition |",
+    "noDeepLinks": "| 概念 | 说明 |\n| --- | --- |\n| Term: first | definition |"
   }
 ]

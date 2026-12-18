@@ -79,6 +79,28 @@ bool canvasFabricEnabled(CanvasScope owner) => canvasFabricInteractive(
 
 final _keys = Expando<Map<int, GlobalKey>>();
 
+/// A one-block pin keeps its portable heading in storage. On the canvas
+/// the card chrome already shows it. Return the exact UTF-16 prefix so a
+/// selection or a timestamp still addresses the original Markdown.
+int pinnedFabricPrefix(StudyCard card) {
+  if (!card.pinnedAnswer ||
+      card.title.isEmpty ||
+      card.headerTitle.isNotEmpty && card.headerTitle != card.title) {
+    return 0;
+  }
+  final heading = '# ${card.title}\n\n';
+  if (!card.text.startsWith(heading)) return 0;
+  final b = fabricBlocks(card.text).firstOrNull;
+  if (b == null ||
+      b.fallback ||
+      !b.closed ||
+      b.start != heading.length ||
+      b.end != card.text.length) {
+    return 0;
+  }
+  return heading.length;
+}
+
 UiFabricContext cardFabric(
   CanvasScope owner,
   StudyCard card, {
@@ -89,6 +111,9 @@ UiFabricContext cardFabric(
   return UiFabricContext(
     reader ? UiFabricSurface.reader : UiFabricSurface.canvas,
     scopeId: card.id,
+    displayedTitle: reader || !card.pinnedAnswer
+        ? null
+        : owner.scene.cardHeader(card),
     resolveRef: (kind, id) => canvasFabricRef(owner, kind, id),
     store: CanvasCardFabricStateStore(
       card,
@@ -108,13 +133,24 @@ UiFabricContext cardFabric(
         : (b) => b.tier0
               ? null
               : (_keys[card] ??= {}).putIfAbsent(b.index, GlobalKey.new),
-    onAskStep: (b, step) {
+    onAskStep: (b, index) {
       final text = card.contentText;
-      final start = blockIndex >= 0 ? text.indexOf(b.source) : offset + b.start;
-      final relative = b.source.indexOf(step);
-      if (start < 0 || relative < 0) return;
+      // A lazy reader section has its own start, but keeps the global index.
+      final start = reader
+          ? fabricBlocks(text).elementAtOrNull(b.index)?.start ?? -1
+          : blockIndex >= 0
+          ? text.indexOf(b.source)
+          : offset + b.start;
+      if (start < 0 || !text.startsWith(b.source, start)) return;
+      final steps = b.items;
+      final step = steps[index];
+      var relative = b.source.indexOf('\n');
+      for (var i = 0; i <= index; i++) {
+        relative = b.source.indexOf(steps[i], relative + 1);
+        if (relative < 0) return;
+        if (i < index) relative += steps[i].length - 1;
+      }
       final from = start + relative;
-      if (!text.startsWith(step, from)) return;
       owner.drawer.startConversation(
         beside: card,
         sourceQuery: {

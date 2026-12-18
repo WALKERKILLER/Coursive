@@ -239,15 +239,19 @@ class _NodeRenderer {
       case 'divider':
         return const Divider();
       case 'chart':
-        final raw = _resolve(
-          node['values'] ?? node['data'] ?? node['points'] ?? node['items'],
-        );
+        final source =
+            node['values'] ?? node['data'] ?? node['points'] ?? node['items'];
+        // Check the series length before resolving any of its samples.
+        final raw = source is List ? source : _binding(source);
         if (raw is! List || raw.isEmpty || raw.length > 240) {
           throw const DeclarativeError('invalid chart size');
         }
         final samples = <double>[];
         for (final item in raw) {
-          final value = item is Map ? item['value'] ?? item['y'] : item;
+          final sample = _binding(item);
+          final value = sample is Map
+              ? _binding(sample['value'] ?? sample['y'])
+              : sample;
           if (value is! num || !value.isFinite) {
             throw const DeclarativeError('invalid sample');
           }
@@ -518,15 +522,24 @@ class _NodeRenderer {
   /// A bound value as display text; a missing binding is empty, not "null".
   String _display(Object? value) => '${_resolve(value) ?? ''}';
 
-  Object? _resolve(Object? value) {
+  Object? _binding(Object? value) {
+    if (value is Map && value['ref'] is String) {
+      return _readPath('${value['ref']}');
+    }
     if (value is String) {
       final match = RegExp(r'^\$\{([^}]+)\}$').firstMatch(value);
       if (match != null) return _readPath(match.group(1)!);
       return value;
     }
+    return value;
+  }
+
+  Object? _resolve(Object? value) {
+    if (value is String || value is Map && value['ref'] is String) {
+      return _binding(value);
+    }
     if (value is List) return [for (final x in value) _resolve(x)];
     if (value is Map) {
-      if (value['ref'] is String) return _readPath('${value['ref']}');
       return {for (final e in value.entries) '${e.key}': _resolve(e.value)};
     }
     return value;

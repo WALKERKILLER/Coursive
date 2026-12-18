@@ -25,6 +25,21 @@ void main() {
       ], c['blocks']);
     });
   }
+  test('outer example stays opaque across headings and shorter fences', () {
+    const text =
+        '````dart\n```ui:steps\n# hidden\n```\n````\n# visible\n```ui:check\n';
+    final doc = MdDoc(text);
+    expect(doc.headings.single.title, 'visible');
+    expect(doc.fabricPrefix, [0, 0]);
+    expect(
+      fabricBlocks('```ui:steps\n${'item\n' * 64}').single.fallback,
+      isFalse,
+    );
+    expect(
+      fabricBlocks('```ui:steps\n${'item\n' * 64}x').single.fallback,
+      isTrue,
+    );
+  });
   test('section order cannot reset budget or change raw offsets', () {
     final text = List.generate(
       6,

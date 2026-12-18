@@ -424,16 +424,25 @@ void main() {
   });
 
   testWidgets('single teaching block pin inherits state, deduplicates and undoes once', (t) async {
-    final api = DrawerApi(board().json())
+    final api = DrawerApi(citations.canvas().json())
+      ..evidence = [citations.evidence('e1', 'far', end: 4, quote: 'Far ')]
       ..answer = '```ui:steps\ntitle: Lesson\n1. Start | detail [[e:e1]]\n```\n```ui:actions\n- ask: more\n```';
     final key = await fixture.open(t, api);
     await show(t);
     await query(t, 'Explain');
     await t.pumpAndSettle();
-    await t.tap(find.text('Start', findRichText:true).last);
+    await t.tap(find.widgetWithText(ActionChip, 'more'));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(byKey('drawer-input')).controller!.text, 'more');
+    expect(api.request?['question'], 'Explain');
+    await t.tap(find.text('Start', findRichText: true).last);
     await t.pumpAndSettle();
     final doc = key.currentState!.document!;
-    for (var i=0;i<2;i++) {
+    final before = doc.camera;
+    await t.tap(find.text('[1]').first);
+    await t.pumpAndSettle();
+    expect(doc.camera, isNot(before));
+    for (var i = 0; i < 2; i++) {
       await t.tap(find.byTooltip(l10n.fabricPin));
       await t.pumpAndSettle();
     }
@@ -441,11 +450,16 @@ void main() {
     expect(pinned.text, startsWith('# Lesson\n\n```ui:steps'));
     expect(pinned.text, isNot(contains('actions')));
     expect(pinned.text, isNot(contains('[[e:')));
-    expect(pinned.responses.values,contains('1'));
-    expect(api.signals.single['kind'],'answer_pasted');
+    expect(pinned.responses.values, contains('1'));
+    final mounted = byKey('study-card/${pinned.id}');
+    expect(find.descendant(of: mounted, matching: find.text('Lesson', findRichText: true)), findsOneWidget);
+    expect(find.descendant(of: mounted, matching: find.text(l10n.fabricSteps)), findsOneWidget);
+    expect(pinned.sources.single.objectId, 'far');
+    expect(pinned.sources.single.quote, 'Far ');
+    expect(api.signals.single['kind'], 'answer_pasted');
     await doc.undo();
     await t.pumpAndSettle();
-    expect(doc.cards.where((c)=>c.pinnedAnswer),isEmpty);
+    expect(doc.cards.where((c) => c.pinnedAnswer), isEmpty);
     await fixture.close(t);
   });
   testWidgets('a long sectioned explanation can be pasted as one note', (

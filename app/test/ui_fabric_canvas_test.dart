@@ -92,6 +92,69 @@ void main() {
       }
     },
   );
+  for (final lasso in [false, true]) {
+    testWidgets(
+      'canvas question attaches just the ${lasso ? "enclosed block" : "chosen step"} without sending',
+      (t) async {
+        final doc = StudyDocument()
+          ..zoom = 1
+          ..camera = Offset.zero
+          ..cards.add(card());
+        await fixture.open(t, fixture.FixtureApi(doc.json()));
+        final focus = find.text('Focus', findRichText: true);
+        if (lasso) {
+          await t.tap(find.byKey(const ValueKey('study-tool-region')));
+          await t.pumpAndSettle();
+          await t.tap(find.byTooltip('自由套索'));
+          await t.pumpAndSettle();
+          final rect = t.getRect(focus).inflate(8);
+          final pen = await t.startGesture(
+            rect.topLeft,
+            kind: PointerDeviceKind.stylus,
+          );
+          for (final p in [
+            rect.topRight,
+            rect.bottomRight,
+            rect.bottomLeft,
+            rect.topLeft,
+          ]) {
+            await pen.moveTo(p);
+            await t.pump();
+          }
+          await pen.up();
+          await t.pumpAndSettle();
+          await t.tap(find.text('问 AI').last);
+        } else {
+          await t.tap(focus);
+          await t.pumpAndSettle();
+          await t.tap(find.text('此步不懂'));
+        }
+        await t.pumpAndSettle();
+        final chip = find.byType(InputChip);
+        expect(
+          find.descendant(
+            of: chip,
+            matching: find.textContaining(
+              lasso ? 'ui:steps' : 'Focus | Formula',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: chip, matching: find.textContaining('before')),
+          findsNothing,
+        );
+        expect(
+          t
+              .widget<TextField>(find.byKey(const ValueKey('drawer-input')))
+              .controller!
+              .text,
+          isEmpty,
+        );
+        await fixture.close(t);
+      },
+    );
+  }
   testWidgets(
     'stylus marks the paper through the component without revealing a step',
     (t) async {

@@ -7,11 +7,7 @@ import '../fabric_context.dart';
 /// IDs are lookup keys in the caller's capability set. There is no global
 /// lookup, network request or plugin activation on a miss.
 Widget fabricRef(BuildContext context, FabricBinding view) {
-  final kind = view.block.value('kind'), id = view.block.value('id');
-  if (view.block.closed &&
-      const {'quiz', 'timeline', 'plugin'}.contains(kind) &&
-      id.isNotEmpty &&
-      id.length <= 160) {
+  if (view.block.reference case (final kind, final id)) {
     final resolved = view.host.resolveRef?.call(kind, id);
     if (resolved != null) return resolved;
   }

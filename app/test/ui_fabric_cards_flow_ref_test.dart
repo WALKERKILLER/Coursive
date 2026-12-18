@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:coursive/features/chat/chat_citations.dart';
+import 'package:coursive/features/chat/chat_message_view.dart';
 import 'package:coursive/features/chat/chat_session_adapter.dart';
 import 'package:coursive/features/chat/chat_message.dart';
 import 'package:coursive/features/chat/chat_cards.dart';
@@ -122,19 +122,15 @@ void main() {
       );
       final md = [
         for (final ref in ['quiz:q', 'timeline:lec', 'plugin:c', 'quiz:other'])
-          '```ui:ref\nkind: ${ref.split(':').first}\nid: ${ref.split(':').last}\n```',
+          '```ui:ref\nkind: ${ref.split(':').first} id: ${ref.split(':').last}\n```',
       ].join('\n');
+      message.blocks.add(ChatBlock.text(md));
       Widget build() => ChangeNotifierProvider.value(
         value: store,
         child: MaterialApp(
           home: Scaffold(
             body: SingleChildScrollView(
-              child: ChatCitations(
-                model: message,
-                text: md,
-                lecture: '',
-                live: false,
-              ),
+              child: ChatMessageView(model: message, busy: false),
             ),
           ),
         ),

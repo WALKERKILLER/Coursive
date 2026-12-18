@@ -68,6 +68,28 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+  testWidgets(
+    'unstarred choices with a separate answer are safe before picking',
+    (t) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CoursiveMarkdown(
+              '```ui:check\nq: one?\na: A | B\nanswer: B\n```',
+              fabric: UiFabricContext(
+                UiFabricSurface.reader,
+                scopeId: 'question',
+                store: UiFabricSessionStore(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('B', findRichText: true));
+      await t.pumpAndSettle();
+      expect(find.text('回答正确'), findsOneWidget);
+    },
+  );
   testWidgets('shared live citation entry works with no onAction', (t) async {
     await t.pumpWidget(
       MaterialApp(

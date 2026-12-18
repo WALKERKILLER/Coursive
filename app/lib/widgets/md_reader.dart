@@ -25,15 +25,18 @@ class MdHeading {
 class MdDoc {
   MdDoc(String md) {
     final heading = RegExp(r'^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*\r?$');
-    final fence = RegExp(r'^\s*(```|~~~)');
     final ids = MarkdownHeadingIds();
     var buf = StringBuffer();
-    var inFence = false;
+    String? marker;
     var offset = coursiveMarkdownBodyStart(md);
     var sectionStart = offset;
     for (final line in md.substring(offset).split('\n')) {
-      if (fence.hasMatch(line)) inFence = !inFence;
-      final m = inFence ? null : heading.firstMatch(line);
+      if (marker == null) {
+        marker = fabricFenceMarker(line);
+      } else if (closesFabricFence(line, marker)) {
+        marker = null;
+      }
+      final m = marker == null ? heading.firstMatch(line) : null;
       if (m != null) {
         if (buf.toString().trim().isNotEmpty || sections.isNotEmpty) { sections.add(buf.toString()); starts.add(sectionStart); }
         sectionStart = offset;

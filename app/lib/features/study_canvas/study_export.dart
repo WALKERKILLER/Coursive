@@ -1,3 +1,4 @@
+import '../../widgets/ui_fabric/fabric_fallback.dart';
 import 'canvas_ports.dart';
 import '../../core/android_bridge.dart';
 import '../../core/api.dart';
@@ -131,6 +132,9 @@ mixin StudySelectionExport on ImportExportBase {
     required String mime,
     List<XTypeGroup> types = const [],
   }) async {
+    if (mime.startsWith('text/markdown') || name.toLowerCase().endsWith('.md')) {
+      content = portableFabricMarkdown(content);
+    }
     if (MobilePlatform.embedded || defaultTargetPlatform == TargetPlatform.android) {
       final temp = await Directory.systemTemp.createTemp('coursive-export-');
       try {

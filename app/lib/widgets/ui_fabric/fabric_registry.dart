@@ -101,7 +101,8 @@ class FabricRegistry extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: block.title.isEmpty
+                  child:
+                      block.title.isEmpty || block.title == host.displayedTitle
                       ? Text(label, style: theme.textTheme.titleSmall)
                       : markdown(block.title),
                 ),
@@ -139,7 +140,7 @@ class FabricRegistry extends StatelessWidget {
                 'flow' => FabricFlow(view),
                 'ref' => fabricRef(context, view),
                 'formula' || 'plot' => FabricFormula(view),
-                'check' => fabricCheck(view),
+                'check' => fabricCheck(context, view),
                 'compare' => fabricCompare(context, view),
                 'actions' => fabricActions(view),
                 _ => Text(block.body),

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import '../../widgets/ui_fabric/fabric_fallback.dart';
 import 'study_document.dart';
 import '../../widgets/ui_fabric/fabric_parser.dart';
 import 'markdown_passage_locator.dart';
@@ -28,8 +29,7 @@ String studyCanvasAnswer(String answer) => replaceFabricBlocks(answer,
     (block) => block.kind == 'actions' ? '' : block.source).replaceAll(fabricMarkers, '');
 
 /// The answer as a reader keeps it: no markers.
-String studyPlainAnswer(String answer) =>
-    answer.replaceAll(RegExp(r'\[\[(?:e|next):[^\]\n]*\]\]'), '');
+String studyPlainAnswer(String answer) => portableAnswerMarkdown(answer);
 
 final _legacyCitation = RegExp(r'\[[^\]\n]+\]\(coursive://citation/(e\d+)\)');
 

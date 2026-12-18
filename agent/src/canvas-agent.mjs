@@ -1,4 +1,4 @@
-import {compactUiBlocks, quotationText, uiFabricPrompt} from "./ui-fabric.mjs";
+import {compactUiBlocks, fabricSourceIds, quotationText, uiFabricPrompt} from "./ui-fabric.mjs";
 import {skillPrompt} from "./builtin-skills.mjs";
 import {ExecutionContext,ToolRegistry} from "./tool-registry/index.mjs";
 import { prepareFiles } from "./attachments.mjs";
@@ -294,6 +294,7 @@ export function assembleAnswer(raw,issued,max=12000){
  if(text.length>max)text=text.slice(0,max).replace(/\[\[[^\]]*\]?$/,"");
  const order=[];
  text=text.replace(/\[\[e:(e\d+)\]\]/g,(m,id)=>{if(order.includes(id))return m;if(order.length>=24)return "";order.push(id);return m;});
+ for(const id of fabricSourceIds(text))if(issued.has(id))used.add(id);
  for(const id of used)if(!order.includes(id)&&order.length<24)order.push(id);
  const kept=suggestions.filter(s=>s.kind!=="open_source"||order.includes(s.evidence_id));
  return {answer:text,evidence:order.map(id=>issued.get(id)),suggestions:kept};

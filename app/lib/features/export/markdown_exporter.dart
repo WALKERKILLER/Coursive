@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import '../../widgets/ui_fabric/fabric_fallback.dart';
 import '../../core/study_reference.dart';
 import '../study_canvas/study_document.dart';
 import 'export_snapshot.dart';
@@ -59,7 +60,7 @@ class MarkdownExporter {
             '${anchor.timeStartMs}–${anchor.timeEndMs} ms',
           if (anchor.end > anchor.start) '[${anchor.start}, ${anchor.end})',
           if (anchor.quote.isNotEmpty)
-            await clean(anchor.quote.replaceAll('\n', ' ')),
+            await clean(portableFabricMarkdown(anchor.quote).replaceAll('\n', ' ')),
         ].join(' · ');
         final url = _reference(snapshot.canvasId, c.id, anchor);
         refs.add('[^${refs.length + 1}]: $label [↗]($url)');
@@ -127,7 +128,7 @@ class MarkdownExporter {
     r'data:image/[a-z0-9.+-]+;base64,([a-z0-9+/]+={0,2})',
     caseSensitive: false,
   );
-  static String portableText(String text) => text
+  static String portableText(String text) => portableFabricMarkdown(text)
       .replaceAll(
         RegExp(r'data:image/[^)\s>]+', caseSensitive: false),
         '[image]',

@@ -7,22 +7,15 @@
 > 跟踪 Epic：[Epic #173](https://github.com/WALKERKILLER/Coursive/issues/173)（子任务 [#174](https://github.com/WALKERKILLER/Coursive/issues/174)–[#181](https://github.com/WALKERKILLER/Coursive/issues/181)）
 > 目标读者：产品负责人、Flutter/Go/Node.js 开发者、Agent 工程师、代码审查者。
 
-本文件记录 Coursive Intelligent UI Fabric 层的产品调研、协议设计、双界面交互策略、源码切入点与分期交付计划，供跨端研发与交接参考。可观察契约以两份 Spec为准。
+本文件记录 Coursive Intelligent UI Fabric 层的产品调研、协议设计、双界面交互策略、源码切入点与分期交付计划，供跨端研发与交接参考。可观察契约以两份 Spec 为准。
 
 ---
 
-## 1. 背景与现状诊断
+## 1. 使用场景
 
-Coursive 的学习工作流围绕“画布 + 侧栏助手”展开。模型输出的内容目前以纯文本 Markdown、LaTeX 公式和静态表格为主。用户在学习数学推导、算法流程、概念辨析和随堂自测时，只能被动阅读长段文本，缺少类似 ChatGPT 网页版 Intelligent UI 的交互式学习体验。
+学生可以在回复到达时展开推导、调整函数参数、检查答案，再把要保留的内容钉到画布。助手、抽屉和画布对话卡经[共享聊天入口](../app/lib/features/chat/chat_citations.dart)渲染同一份 Markdown。画布和精读器使用相同的原生组件，但分别处理笔墨、缩放和划词定位。
 
-通过源码盘点，Coursive 当前在富交互渲染上存在四处结构性断层：
-
-1. **渲染入口割裂**：全应用共用 [coursive_markdown.dart](../app/lib/widgets/coursive_markdown.dart) 的 `CoursiveMarkdown`（底层基于 `gpt_markdown: ^1.3.4` 与 `val_latex_flutter`）。但现有的 `coursive-view` 围栏块（[plugin_views.dart](../app/lib/features/plugins/plugin_views.dart)）仅在全局助手面板 [assistant_panel.dart](../app/lib/features/assistant/assistant_panel.dart) 中挂载，画布侧栏抽屉 [study_drawer_view.dart](../app/lib/features/study_canvas/study_drawer_view.dart)、画布 Markdown 卡片 [study_markdown_reader.dart](../app/lib/features/study_canvas/study_markdown_reader.dart) 和全屏阅读器 [md_reader.dart](../app/lib/widgets/md_reader.dart) 均未接入。
-2. **两套声明式渲染能力尚未贯通**：
-   - [plugin_views.dart](../app/lib/features/plugins/plugin_views.dart) 仅支持闭合 JSON 格式的 `checklist` 只读视图，不支持流式渲染，且要求激活插件显式声明 `contributes.blocks`。
-   - Plugin Fabric（[spec 0032](specs/0032-ui-extension-protocol.md)）已在 [declarative_renderer.dart](../app/lib/features/plugins/declarative_renderer.dart) 实现主机托管的声明式组件树和 3D 翻卡动画，但 `chart`、`math`、`mediaRef`、`sourceRef`、`canvasGraph` 仍为占位，且其嵌套 JSON 结构过重，不适合 LLM 在对话正文里实时输出。
-3. **侧栏与画布缺少界面语义分层**：当前从侧栏点击「留在画布」（[study_drawer_actions.dart](../app/lib/features/study_canvas/study_drawer_actions.dart)），只是把 `studyPlainAnswer(answer)` 原样复制成一张 `StudyCard(type: 'text')`。侧栏对话流需要轻量探索与高交互密度，而画布纸面需要兼容手写笔墨迹（`StudyStroke`）、缩放 LOD 和划词锚点（`_rebaseMarkdownNotes`），二者不能共用同一套交互策略。
-4. **导出降级缺口**：[portable.go](../daemon/internal/portable/portable.go) 当前对所有代码围栏原样拷贝。如果模型在 Markdown 里写入 JSON 结构块，导出到 Obsidian、Notion 或纯 Markdown 时会暴露大段机器配置，破坏笔记可读性。
+组件只接收宿主已有的能力。选择一步追问时，抽屉显示所引用的原文，学生决定何时发送。保存组件状态不会改变原文。需要分享时，应用根据[协议](specs/0053-intelligent-ui-fabric-protocol.md)将交互内容转换为普通 Markdown。
 
 ---
 
@@ -40,18 +33,9 @@ Coursive 的学习工作流围绕“画布 + 侧栏助手”展开。模型输�
 | **Vercel `json-render`** ([vercel-labs/json-render](https://github.com/vercel-labs/json-render)) | JSON Spec + RFC 6902 JSON Patch (JSONL) | 低（补丁路径与 JSON 结构冗余） | 高（增量 Patch） | 否（纯 JSON） | 类型化组件目录 | 面向 React/Web 生态 | **借鉴**：对局部状态更新采用增量补丁思想（与 Coursive Spec 0032 `statePatch` 一致）。 |
 | **AG-UI / MCP-UI** ([ag-ui.com](https://ag-ui.com/) / [mcpui.dev](https://mcpui.dev/)) | 事件流传输协议 + 沙箱 iframe / WebView | 取决于工具返回 | 高（事件流） | 否（HTML/iframe 负载） | iframe 沙箱 + CSP + Bridge | 依赖 WebView | **定位区分**：与 Coursive 现有的 Spec 0032 L3 Isolated Web UI 同构，适合重型第三方插件，不适合轻量高频的日常教学输出。 |
 
-### 2.2 核心选型结论
+### 2.2 选型
 
-> 核心结论：Coursive 不应照搬纯 JSON 协议（A2UI / json-render），也不应把整条回复替换成独立 DSL（OpenUI Lang）。
-
-最优解是构建 **Markdown 原生三层渐进增强层**（Coursive Intelligent UI Fabric）：
-
-1. **外壳保持 100% 合法 CommonMark / GFM**：对话记录（`StudyTurn.answer`）、画布卡片（`StudyCard.text`）和笔记文件全部保持纯 Markdown 存储。
-2. **三层按需升格，压低 Token 消耗**：
-   - **Tier 0**（0 额外 Token）：对模型天然输出的标准 Markdown 语义（Callout、`details` 折叠、表格、复选框）在客户端直接升格为交互组件。
-   - **Tier 1**（行式微 DSL，`ui:<kind>` 围栏块）：借鉴 OpenUI Lang 的行式语法，用自定义围栏语言承载高价值互动组件（分步推导、调参公式、函数绘图、随堂快测、概念翻卡、对比矩阵、流程图）。不写 JSON 大括号和双引号，LaTeX 公式无需双反斜杠转义，较 JSON 节省 **60%–72% Token**，且未闭合时可逐行流式渲染。
-   - **Tier 2**（工具数据引用，`ui:ref` 围栏块）：复用现有工具与 Spec 0032 `DeclarativeRenderer`，重型数据（完整测验、大纲时间轴、插件数据）由工具产出，模型仅输出 1 行引用，不重复消耗输出 Token。
-3. **确定性降级替代双轨生成**：导出到 Obsidian / Notion / 纯文本时，由 Go 侧 [portable.go](../daemon/internal/portable/portable.go) 按固定规则将 `ui:*` 围栏块转译为标准 Markdown 段落、表格或引用块，零模型开销。
+对话、画布卡片和笔记保留 Markdown。客户端先识别常用 Markdown 模式，再按需渲染教学围栏。已有工具结果通过短引用挂载。选型依据和备选方案见[决策 0125](decisions/0125-markdown-native-intelligent-ui-fabric.md)。
 
 ---
 
@@ -61,14 +45,14 @@ Coursive 的学习工作流围绕“画布 + 侧栏助手”展开。模型输�
 
 1. **低消耗**：日常普通问答新增系统提示词开销控制在 **≤ 280 tokens**；输出一个交互式组件块（如 4 步推导或 3 题快测）的结构开销较等价 JSON 降低 **≥ 60%**。
 2. **格式不变**：所有消息和画布文本卡的持久化内容仍是纯 UTF-8 Markdown，可直接用外部文本编辑器打开阅读，且不破坏现有 `StudyDocument` 格式版本（保持 v9）。
-3. **流式无抖动**：基于 `gpt_markdown` 的 `codeBuilder(..., closed)` 回调，在 `closed == false` 阶段逐行渲染组件骨架和已到达条目，用户无需等整块输出完毕。
+3. **流式无抖动**：在普通 Markdown 渲染前扫描教学围栏，在 `closed == false` 阶段逐行渲染组件骨架和已到达条目，用户无需等整块输出完毕。
 4. **双界面各司其职**：侧栏承担高交互、临时探索；画布承担空间持久化、可手写批注、可回溯引用和缩放流畅。
 5. **证据与安全保障**：组件内部完整支持 `[[e:ID]]` 证据角标和 `[mm:ss]` 时间戳芯片；零任意 HTML/JS 执行。
 
 ### 3.2 非目标（本阶段不做）
 
 - 不允许模型直接输出任意 HTML、CSS、JavaScript 或可执行 Dart 代码（遵守 [canvas-agent.mjs](../agent/src/canvas-agent.mjs) 与 [spec 0032](specs/0032-ui-extension-protocol.md)）。
-- 不依赖 WebView 作为默认渲染器（保证 Linux、Windows、macOS、Android、iPadOS 离线一致与 60/120 fps 画布帧率）。
+- 教学组件使用原生控件，离线渲染不依赖 WebView。
 - 不替代现有的持久化练习系统（`create_quiz` / `create_canvas_quiz`）或插件重型页面（Spec 0032 L3 Web UI）。
 - 不自动将对话中的 UI 块写入画布；用户必须显式点击「钉到画布」或接受提案（遵守 [AGENTS.md](../AGENTS.md) 与 [spec 0040](specs/0040-canvas-ai-drawer-and-layered-memory.md) 审批规则）。
 
@@ -89,7 +73,7 @@ Coursive 的学习工作流围绕“画布 + 侧栏助手”展开。模型输�
 flowchart TD
     LLM["LLM 流式输出 (Markdown 与 ui 围栏)"] --> Agent["Agent Host (agent/src)"]
     Agent -->|"引文核验 / 证据组装 / 历史压缩"| Store["Markdown 原文持久化 (对话与画布卡片)"]
-    Store --> Parser["Fabric 增量解析器 (ui_fabric/parser)"]
+    Store --> Parser["Fabric 增量解析器 (ui_fabric/fabric_parser.dart)"]
     Store --> Export["Portable 确定性降级器 (portable.go)"]
     Parser -->|"Tier 0 / Tier 1 / Tier 2"| Registry["UI Fabric 组件目录与数学求值器"]
     Registry --> Policy{"Surface Policy Adapter"}
@@ -109,7 +93,7 @@ flowchart TD
 |---|---|---|
 | `> [!theorem] 标题`（支持 `theorem`、`proof`、`pitfall`、`tip`、`example`、`warning`） | 语义化知识卡片（Material 3 tonal surface + 左侧色条 + 图标） | 支持折叠/展开（`> [!proof]- 标题` 默认收起） |
 | `<details><summary>提示/推导</summary>...</details>` | 交互式渐进揭示卡片（M3 Expressive 展开动效） | 点击逐层展开，记住展开态 |
-| 标准 GFM 表格（≥ 3 行且含可对比列） | 增强数据表（横向滚动容器 + 粘性表头） | 点击列头排序、关键词过滤、复制单行 |
+| 标准 GFM 表格（表头和至少两行数据） | 增强数据表（横向滚动容器 + 粘性表头） | 点击列头排序、关键词过滤、复制单行 |
 | 任务列表 `- [ ]` / `- [x]` | 交互式学习清单 | 点击勾选，记录进度（侧栏存内存，画布存 `responses`） |
 
 #### Tier 1：行式微 DSL 围栏协议（`ui:<kind>` 围栏块）
@@ -123,10 +107,7 @@ flowchart TD
   3. 单元格和条目内直接支持行内 Markdown、LaTeX（`$...$`）、时间戳（`[12:48]`）和宿主证据角标（`[[e:e3]]`），**无需任何转义**。
   4. 容错原则：流式未闭合时按已收到的完整行渲染；单行格式异常时将该行回退为普通文本，绝不抛出整块红屏错误。
 
-**Token 消耗实测对比**（以“交互式正态分布参数探索 + 曲线图”为例）：
-
-- **等价 A2UI JSONL / `coursive-view` JSON**（约 215–245 tokens）：需要声明 `createSurface`、`updateComponents`、6 个节点的 `id`/`children`/`properties`，以及 `\\frac{1}{\\sigma\\sqrt{2\\pi}}` 双重转义。
-- **Coursive `ui:plot` 微 DSL**（约 58–68 tokens，节省约 70%）。使用标准三反引号围栏，语言标记写为 `ui:plot`，正文内容如下：
+以下是 `ui:plot` 围栏的正文示例。参数行依次给出默认值、上下界、步长和显示名称。
 
 ```text
 title: 正态分布密度函数
@@ -149,7 +130,7 @@ id: qz_9f2a1c
 title: 本节特征值随堂测验
 ```
 
-客户端解析后直接复用现有原生组件（如 `QuizCard`、`DeclarativeRenderer` 或 `PluginView`），模型输出开销降至 **~18 tokens**。同时将现有 [plugin_views.dart](../app/lib/features/plugins/plugin_views.dart) 的 `coursive-view` 与 [declarative_renderer.dart](../app/lib/features/plugins/declarative_renderer.dart) 统一纳入 UI Fabric 注册表，补齐 `chart`、`math`、`mediaRef`、`sourceRef` 四个原占位节点。
+也可以把正文简写为 `kind: quiz id: qz_9f2a1c`。聊天宿主在本轮工具结果或当前画布可见的实体中查找，插件引用还要核对启用状态和视图声明。找不到时显示不可用提示。原有 `coursive-view` 仍由[插件入口](../app/lib/features/plugins/plugin_views.dart)校验。
 
 ---
 
@@ -162,13 +143,13 @@ v1 版本聚焦 8 个最高频、最贴合录播课与画布学习的原生组�
 | 组件标识 | 中文名 | 典型学习场景 | 紧凑微 DSL 结构说明 | 本地反应式交互 | 纯 Markdown 降级产物（`portable.go`） |
 |---|---|---|---|---|---|
 | `ui:steps` | 分步推导卡 | 数学证明、算法执行过程、解题步骤 | `title:` + 编号行（步骤名与正文用竖线分隔，支持公式与 `[[e:ID]]`） | 逐条展开/全部展开、进度条、标记「此步不懂」一键带入侧栏追问 | 标准有序列表（`1. **步骤名**：正文`） |
-| `ui:formula` | 变量探索卡 | 物理/工程/统计公式拆解与代值验算 | `tex:` + `expr:` + `param 变量: 默认 (最小..最大, 步长) 含义` | 拖动滑块实时重算结果、高亮公式变量映射、查看敏感度 | 块级 LaTeX 公式 + 参数说明无序列表 |
-| `ui:plot` | 交互函数图 | 函数性质、微积分导数/面积、分布形态、对比曲线 | `expr:`（可多条曲线）+ `x: a..b` + `param ...` + `mark:` | 60fps `CustomPainter` 实时重绘、触摸/悬停读坐标、切线/阴影开关 | 公式块 + 参数范围与图注 |
-| `ui:check` | 随堂快测 | 讲完概念后的 1–3 道即时自查（单选/判断/挖空） | `q:` + `a: 选项`（`*` 标正确项）+ `why: 解析` | 点击选项即时判正误、展开解析、显示掌握标记（不污染正式题库） | 题目 + 选项列表 + 引用块答案与解析 |
-| `ui:cards` | 概念翻翻卡 | 术语定义、易混定理、外语/公式记忆 | 每行一卡，正面与背面用竖线分隔（支持公式与时间戳） | 复用 `declarative_renderer.dart` 3D 翻面动画、左右切换、一键转入 SRS 复习 | 标准两列 GFM 表格（概念 / 说明） |
+| `ui:formula` | 变量探索卡 | 物理/工程/统计公式拆解与代值验算 | `tex:` + `expr:` + `param 变量: 默认 (最小..最大, 步长) 含义` | 拖动滑块实时重算结果，可重置参数 | 块级 LaTeX 公式 + 参数说明无序列表 |
+| `ui:plot` | 交互函数图 | 函数性质、微积分导数/面积、分布形态、对比曲线 | `expr:`（可多条曲线）+ `x: a..b` + `param ...` + `mark:` | `CustomPainter` 绘制多曲线和标记点，触摸或悬停可读坐标 | 公式块 + 参数范围与图注 |
+| `ui:check` | 随堂快测 | 讲完概念后的 1–3 道即时自查（单选/判断/挖空） | `q:` + `a: 选项`（`*` 标正确项）+ `why: 解析` | 即时判分与解析，结果只保存在组件状态中 | 题目 + 选项列表 + 引用块答案与解析 |
+| `ui:cards` | 概念翻翻卡 | 术语定义、易混定理、外语/公式记忆 | 每行一卡，正面与背面用竖线分隔（支持公式与时间戳） | 共享 3D 翻面，键盘左右切换，减少动效时淡入淡出 | 标准两列 GFM 表格（概念 / 说明） |
 | `ui:compare` | 多项对比矩阵 | 两种算法/协议/定理的优缺点与适用条件对比 | `cols:` 定义列头（竖线分隔）+ 数据行 + `verdict:` 一句话选型 | 点击高亮差异项、窄栏自动切“按项切换卡片模式”、宽栏切表格 | 标准 GFM 表格 + 底部引用结论 |
-| `ui:flow` | 结构流程图 | 状态机、系统调用链、解题决策树、因果关系 | `dir: TB` 或 `LR` + `A[名称] -> B[名称]: 边说明` + 节点关联 `[mm:ss]` | 原生布局渲染、点击节点高亮前后驱路径、点击关联时间戳直接跳播 | 嵌套列表或保留纯文本箭头图 |
-| `ui:actions` | 快捷引导条 | 仅侧栏使用：推荐下一步追问、回看某页/某时刻 | `- ask: 追问文案` / `- seek: 12:48 回到讲解` | 点击填入输入框或跳转源材料（**不自动发送**，遵守 Spec 0027） | **导出与钉入画布时自动剥离** |
+| `ui:flow` | 结构流程图 | 状态机、系统调用链、解题决策树、因果关系 | `dir: TB` 或 `LR` + `A[名称] -> B[名称]: 边说明` + 节点关联 `[mm:ss]` | 原生布局渲染、点击节点高亮前后驱路径、点击关联时间戳直接跳播 | 有序箭头清单 |
+| `ui:actions` | 快捷引导条 | 助手与抽屉可推荐追问、打开来源或跳播 | `- ask: 追问文案` / `- seek: 12:48 回到讲解` | 点击填入输入框或跳转源材料（**不自动发送**，遵守 Spec 0027） | **导出与钉入画布时自动剥离** |
 
 ### 5.2 安全数学表达式求值器（Safe Math Evaluator）
 
@@ -192,54 +173,32 @@ v1 版本聚焦 8 个最高频、最贴合录播课与画布学习的原生组�
 | **核心定位** | **流式探索与互动实验台**（边聊边试） | **空间持久知识纸面**（可排布、可手写、可连线） | **沉浸式精读工作台**（宽屏大视野） |
 | **容器宽度** | 340–680 dp 窄单栏（手机全宽） | 卡片自由宽高 + 0.05×–8× 世界缩放 + `content_scale` | 居中最大 760–960 dp 宽栏 |
 | **流式渲染** | 完整支持（`closed == false` 逐行渐进绘制） | 静态为主（已固化内容，编辑保存后即时重渲染） | 静态阅读（支持分节懒加载） |
-| **交互命中规则** | 始终响应触摸与鼠标；不干扰文本 `SelectionArea` 复制 | **笔墨优先**：仅 `StudyTool.select` 且非 `_pinching` 且输入源为触摸/鼠标时可交互；`pen` / `eraser` / `pan` / `region` 全部 `IgnorePointer` | 始终响应触摸与鼠标；兼容划词注释与旁问 |
-| **交互状态存储** | 会话级内存缓存（`UiFabricSessionStore`，切页不丢，重启重置） | **持久化至 `StudyCard.responses`**（键格式 `_ui.<hash>.<key>`），**绝不修改 `card.text`**，随画布保存与同步 | 与所属画布卡片共享 `StudyCard.responses` |
+| **交互命中规则** | 始终响应触摸与鼠标；不干扰文本 `SelectionArea` 复制 | **笔墨优先**：选择工具下，非缩放、非快照时可用手指或鼠标交互；`pen` / `eraser` / `pan` / `region` 全部 `IgnorePointer` | 始终响应触摸与鼠标；兼容划词注释与旁问 |
+| **交互状态存储** | 会话级内存缓存（`UiFabricSessionStore`，切页不丢，重启重置） | **持久化至 `StudyCard.responses`**（键格式 `_ui.<hash>.<key>`），**绝不修改 `card.text`**，随画布保存与同步 | 有来源卡时共享其 `responses`，独立阅读时使用文档内存 |
 | **视觉表面规范** | 遵循 M3 tonal surface（`surfaceContainerHigh`），严禁嵌套 `GlassSurface` | 遵循 `StudyChrome.paper` 纸张色调，随深浅色同步，阴影克制 | 遵循文档阅读器浅/深色调 |
 | **允许组件范围** | 全部 Tier 0 + Tier 1（含 `ui:actions`）+ Tier 2 | 全部 Tier 0 + Tier 1（**自动隐藏 `ui:actions`**）+ Tier 2 | 全部 Tier 0 + Tier 1（`ui:plot`/`ui:compare` 自动展开宽布局） |
 | **缩放 LOD 策略** | 无缩放问题，窄屏下宽表自动转卡片或横向滚动 | 当 `camera.zoom * card.contentScale < 0.45` 时，复杂 `ui:plot` / `ui:flow` 切为轻量静态摘要占位，保障平移缩放流畅 | 无缩放问题 |
-| **特色操作** | 每个 UI 块右上角提供「**钉到画布**」按钮（单块提取）与「展开大图」 | 支持 **套索圈住组件局部** 后点击「问 AI」（自动附带该块原 Markdown 与截图）；支持双指或按钮进入全屏精读 | 支持「查看/编辑 Markdown 源码」与「返回画布定位」 |
+| **特色操作** | 抽屉可钉入已完成的教学块 | 从步骤或单块套索选区发起追问 | 阅读、查看原文、划词旁注 |
 
-### 6.2 侧栏 → 画布的“固化（Promotion）”流转设计
+### 6.2 从抽屉保留内容
 
-目前侧栏仅支持整条回答「留在画布」（`_keepDrawerTurn`，见 [study_drawer_actions.dart](../app/lib/features/study_canvas/study_drawer_actions.dart)）。引入 UI Fabric 后，提供两种互补的保存路径：
+[抽屉操作](../app/lib/features/study_canvas/study_drawer_actions.dart)支持整条回答和单个教学块。「贴到画布」保留整条回答。需要分成多卡的草稿仍须预览。直接生成卡片时，`studyCanvasAnswer` 移除证据标记、建议标记和 `ui:actions`，其他教学块保留 Markdown 原文。
 
-1. **整条回答留在画布**（保持并增强）：
-   - `studyCanvasAnswer(answer)` 保留 `ui:<kind>` 围栏块，仅剔除 `[[e:...]]`、`[[next:...]]` 和纯对话型 `ui:actions` 围栏块。
-   - 生成的 `StudyCard(type: 'text', format: 'markdown')` 在画布上自动按 Canvas Surface Policy 渲染出交互组件；卡片底部仍保留溯源链接与虚线连线。
-   - 继承侧栏中用户的当前交互态（如用户刚把 `ui:plot` 滑块调到了 `sigma = 0.6`），作为初始值写入新卡片的 `responses`。
-2. **单块组件钉到画布**（新增高频入口）：
-   - 每个 `ui:*` 组件卡片右上角提供轻量化图标按钮「钉到画布」（`Icons.push_pin_outlined`）。
-   - 点击后仅提取该块的 Markdown 源码（加 `# <block.title>` 标题）和本轮关联的 `sources` 锚点，在源材料旁空白处新建一张紧凑画布卡（默认宽 420–480 dp，高度自适应上限 440 dp）。
-   - 使用稳定幂等键 `generation = studyPinGeneration(session, '$turnId#$blockHash')`：同一块再次点击时直接定位已有卡片并提示「已在画布」，不重复创建。
-   - 完整进入 `d.checkpoint()` 撤销栈，并复用 `_drawerSignal('answer_pasted', ...)` 上报学习信号。
+「钉到画布」提取一个已闭合的教学块。标题优先使用块标题，缺省时取问题。新卡继承来源和已保存的交互值。同一会话、轮次和块哈希再次钉入时会定位到原卡。新建只占一次撤销，保存后上报 `answer_pasted`。
 
 ### 6.3 画布手写、划词与撤销的兼容性保障
 
-- **划词锚点零破坏**：[study_markdown_reader.dart](../app/lib/features/study_canvas/study_markdown_reader.dart) 的 `_rebaseMarkdownNotes` 依赖 `card.text` 的精确 UTF-16 偏移。因为所有 UI Fabric 交互态都存在 `card.responses` 而不回写 `card.text`，用户在正文上做的黄色批注、虚线旁问和原文定位不会因点击交互控件而失效。
+- **划词锚点零破坏**：[study_markdown_reader.dart](../app/lib/features/study_canvas/study_markdown_reader.dart) 的划词批注重定位依赖 `card.text` 的精确 UTF-16 偏移。因为所有 UI Fabric 交互态都存在 `card.responses` 而不回写 `card.text`，用户在正文上做的黄色批注、虚线旁问和原文定位不会因点击交互控件而失效。
 - **手写笔穿透**：当画布工具为 `StudyTool.pen` 或 `StudyTool.eraser`，或在卡片上识别到 `PointerDeviceKind.stylus` 时，UI Fabric 外层包装与 `_cardBody` 一致的指针门控，笔迹落在上层 ink 图层，可直接在 `ui:steps` 或 `ui:plot` 上圈画演算。
 - **画布卡片文本编辑**：点击卡片「编辑 Markdown」时，直接编辑原始 Markdown 源码，用户可手动微调 `ui:plot` 公式或 `ui:steps` 步骤，保存后即刻生效。
 
 ---
 
-## 7. Prompt 策略与低 Token 消耗控制
+## 7. 提示与上下文
 
-模型能否用最少 Token 输出高质量、不泛滥的 Intelligent UI，取决于严格克制的 Prompt 设计与上下文管理：
+[提示策略](../agent/src/ui-fabric.mjs)由助手和画布共享。普通问题只用 Markdown。推导、对比、绘图、公式、翻卡和快测可触发一到两个三行示例。单轮最多建议两个教学块。正式测验由工具生成，回复中避免重复快测。开启「偏好简洁纯文本回复」后仅提示使用普通 Markdown。后台任务不注入这组提示。
 
-1. **极简指令注入**（≤ 280 tokens）：
-   - 在 [canvas-agent.mjs](../agent/src/canvas-agent.mjs)（`SYSTEM`）和 [host.mjs](../agent/src/host.mjs)（`SYSTEM`）末尾增加一段紧凑的「交互组件规范」。
-   - **明确节制原则**：
-     - 普通概念解答、简短问答**不要使用** `ui:*` 块，直接用自然 Markdown。
-     - 仅在“分步推导（≥ 3 步）、公式参数敏感度/图像直观演示、概念翻卡/多维对比、1–3 题即时自查”能明显降低理解成本时使用。
-     - 单次回答最多输出 **2 个** `ui:*` 块（严禁把整篇回复套进 UI 块）。
-     - 已调用 `create_quiz` / `create_canvas_quiz` 时，不要再手写 `ui:check`。
-2. **按场景动态按需加载语法细节**（Zero-Waste）：
-   - 默认系统提示只放 6 行极简语法速查表（约 220 tokens），不塞冗长 JSON Schema。
-   - 仅当学生提问命中“画图/图像/变化/推导/对比/闪卡/自测”关键词时，或按课程学科特征，才在当轮提示中补充对应 1–2 个组件的 3 行示例，避免所有对话白交 Prompt 税。
-3. **历史回放瘦身**：
-   - 在 [canvas-agent.mjs](../agent/src/canvas-agent.mjs) 的 `conversationMessages()` 中，将早于最近 2 轮的历史回答里的 `ui:<kind>` 围栏块压缩为单行语义摘要（如 `[已展示交互组件: 正态分布密度函数 (ui:plot)]`），在 8 KiB 的回放预算内保留更多真实对话上下文。
-4. **证据核验与引号校验一致性**：
-   - 当前 [canvas-agent.mjs](../agent/src/canvas-agent.mjs) 的 `invalidQuotations()` 会用正则移除所有三反引号围栏代码块后再校验引号引文。
-   - **必须改造**：仅跳过非 `ui:*` 的普通代码围栏，保留 `ui:<kind>` 围栏块内的文本参与直接引文校验与 `[[e:ID]]` 证据保留，杜绝模型借 UI 块绕过来源真实性检查。
+[画布会话](../agent/src/canvas-agent.mjs)回放时保留最近两轮的完整教学块，更早的块先压缩为单行摘要，再应用单条字符上限和总字节预算。引文检查跳过普通代码围栏，保留教学块正文。只有本轮签发的证据编号才能用于引用和打开来源。
 
 ---
 
@@ -247,12 +206,12 @@ v1 版本聚焦 8 个最高频、最贴合录播课与画布学习的原生组�
 
 ### 8.1 确定性 Markdown 降级（`daemon/internal/portable/portable.go`）
 
-改造 `Converter.Markdown()`（[portable.go](../daemon/internal/portable/portable.go)）：
+[导出转换器](../daemon/internal/portable/portable.go)先处理教学块，再重写内部链接和时间戳。
 
 - 遇到普通代码围栏（如 `python`）继续原样保留。
-- 遇到 `ui:<kind>` 围栏块时，调用新增的 `daemon/internal/portable/ui_fallback.go`：
-  - `ui:steps` → `**标题**` 加标准有序列表
-  - `ui:formula` / `ui:plot` → `**标题**` 加块级 LaTeX 公式与参数说明列表
+- 遇到 `ui:<kind>` 围栏块时，按[降级实现](../daemon/internal/portable/ui_fallback.go)转换。
+  - `ui:steps` → 三级标题和标准有序列表
+  - `ui:formula` / `ui:plot` → 三级标题、块级 LaTeX 公式和参数说明列表
   - `ui:check` → 题目 + 选项列表 + 引用块答案解析
   - `ui:cards` / `ui:compare` → 标准 GFM 表格
   - `ui:flow` → 箭头清单或 Mermaid 兼容块（可选开关，Obsidian 导出可转为 `mermaid` 围栏块，Notion 导出转为有序列表）
@@ -265,49 +224,21 @@ v1 版本聚焦 8 个最高频、最贴合录播课与画布学习的原生组�
 |---|---|
 | 恶意代码注入 / XSS | 零 HTML 渲染、零 JS `eval`、零动态 Dart 代码；所有组件由 Flutter 原生白名单渲染；数学求值器仅支持白名单纯函数。 |
 | Prompt 注入诱导执行写操作 | `ui:actions` 仅支持 `ask`（填入输入框，不自动发送）和 `seek`/`open_source`（只读跳转）；所有写画布/删文件仍走现有 `operate.mjs` 与审批弹窗。 |
-| 超大或畸形输出导致卡顿/OOM | 单块源码上限 **4 KiB / 64 行**；单条消息最多解析 **4 个** `ui:*` 块，超出部分静默退化为折叠代码块；单图采样点 ≤ 240；表达式 AST 深度 ≤ 16。 |
+| 超大或畸形输出导致卡顿/OOM | 单块源码上限 **4 KiB / 64 行**；单条消息最多解析 **4 个** `ui:*` 块，超出部分静默退化为折叠代码块；每条曲线的采样点 ≤ 240；表达式 AST 深度 ≤ 16。 |
 | 外部追踪与隐私泄露 | 组件内图片遵循 `allowRemoteImages: false`；外部链接仅允许 `http/https/mailto` 且经系统外链提示打开。 |
 | 旧版客户端兼容 | 未支持某新 `<kind>` 时，不报错，显示带标题的柔和卡片并可展开查看人类可读的原文本。 |
 
 ---
 
-## 9. 源码位置调研与改动映射
+## 9. 实现入口
 
-### 9.1 `app/`（Flutter 客户端）
-
-三处聊天视图统一由 [chat_citations.dart](../app/lib/features/chat/chat_citations.dart) 注入策略。画布文档保持 v9，交互状态配额见[界面契约](specs/0054-intelligent-ui-fabric-surfaces.md)。
-
-| 模块 / 文件路径 | 现有职责 | 本需求改动点 |
-|---|---|---|
-| [coursive_markdown.dart](../app/lib/widgets/coursive_markdown.dart) | 全局唯一 Markdown 渲染入口（封装 `GptMarkdown`） | 增加可选参数 `UiFabricContext? fabric`；默认在 `codeBuilder` 中接入 UI Fabric 解析与分发（优先处理 `ui:*` 与 `coursive-view`，保留外部覆盖能力）；接入 Tier 0 Callout/Details/Table/TaskList 增强。 |
-| [markdown_time.dart](../app/lib/core/markdown_time.dart) | `prepareMarkdown`（修复公式边界、转换 `[mm:ss]`） | 放行 `ui:*` 块内正文参与时间链接识别（或提供子片段预处理 helper），使组件内 `[12:48]` 同样生成 `TimestampChip`。 |
-| `app/lib/widgets/ui_fabric/`（新建目录） | 无 | 新建 Fabric 核心层：`fabric_context.dart`、`fabric_parser.dart`、`fabric_registry.dart`、`fabric_state.dart`、`math_eval.dart`、`components/`（8 个原生组件实现）。 |
-| [study_drawer_view.dart](../app/lib/features/study_canvas/study_drawer_view.dart) | 画布右侧 AI 抽屉消息气泡渲染 | 为 `CoursiveMarkdown` 注入 `UiFabricContext.sidebar(...)`，透传 `onPinBlock`、`onAskFollowup`、`onFollowEvidence`、`sessionId/turnId`。 |
-| [study_drawer_actions.dart](../app/lib/features/study_canvas/study_drawer_actions.dart) | 侧栏回答「留在画布」与信号上报 | 新增 `_keepDrawerBlock(turn, session, block, localState)` 支持单块提取为画布卡并继承本地交互态；`_keepDrawerTurn` 清理 `ui:actions` 并迁移已有交互态到 `card.responses`。 |
-| [study_markdown_reader.dart](../app/lib/features/study_canvas/study_markdown_reader.dart) | 画布卡片内 Markdown 渲染与划词批注 | 为 `CoursiveMarkdown` 注入 `UiFabricContext.canvas(...)`：绑定 `card.responses` 持久化读写、传入 `interactive` 笔墨门控和当前 `lodScale`。 |
-| [study_evidence.dart](../app/lib/features/study_canvas/study_evidence.dart) | `studyEvidenceMarkdown` 与 `studyPlainAnswer` | 新增 `studyCanvasAnswer(answer)`（剔除 `[[e:...]]`、`[[next:...]]` 与 `ui:actions` 围栏块，保留其他 `ui:*` 块）；调整 `studyPlainAnswer` 供纯文本复制时选择降级文本。 |
-| [study_conversation_card.dart](../app/lib/features/study_canvas/study_conversation_card.dart) | 选区旁问卡渲染 | 接入紧凑版 `UiFabricContext.aside(...)`（默认折叠重型绘图、支持展开与单块提取）。 |
-| [assistant_panel.dart](../app/lib/features/assistant/assistant_panel.dart) | 常驻助手与课程助手聊天面板 | 统一将 `codeBuilder` 切至 `UiFabricContext.assistant(...)`，兼容保留现有 `coursiveViewBlock` 插件块路径。 |
-| [md_reader.dart](../app/lib/widgets/md_reader.dart) | 全屏精读器（笔记/讲义/画布放大视图） | 注入 `UiFabricContext.reader(...)`，宽屏下自动开启宽版布局（如 `ui:plot` 控件与图左右并排）。 |
-| [declarative_renderer.dart](../app/lib/features/plugins/declarative_renderer.dart) & [plugin_views.dart](../app/lib/features/plugins/plugin_views.dart) | Spec 0032 声明式渲染器与 v1 插件视图 | 复用 UI Fabric 原生渲染器补齐 `chart`、`math`、`mediaRef`、`sourceRef` 四个占位节点，将 `ui:ref` 接入插件视图注册表。 |
-| [app_zh.arb](../app/lib/l10n/app_zh.arb) | 中文界面文案 | 新增组件交互文案并运行 `flutter gen-l10n`。 |
-
-### 9.2 `agent/`（Node.js 助手宿主）
-
-| 模块 / 文件路径 | 现有职责 | 本需求改动点 |
-|---|---|---|
-| `agent/src/ui-fabric.mjs`（新建） | 无 | 集中维护 UI Fabric Prompt 片段（≤ 280 tokens）、意图触发器、历史消息 `ui:*` 压缩器及围栏感知引文提取器。 |
-| [canvas-agent.mjs](../agent/src/canvas-agent.mjs) | 画布 Agent 提示词、历史回放、引文校验 | 向 `SYSTEM` 注入轻量 UI Fabric 规则；在 `conversationMessages()` 压缩 2 轮之前的 `ui:*` 块；修正 `invalidQuotations()` 使其校验 `ui:*` 块内的引号引文而不跳过。 |
-| [host.mjs](../agent/src/host.mjs) | 常驻助手与课程助手系统提示词 | 向 `BODY` 注入一致的 UI Fabric 输出规范与节制约束，与 `create_quiz` / `generate_timeline` 明确分工。 |
-| [canvas-workspace.mjs](../agent/src/canvas-workspace.mjs) | `propose_canvas_changes` 工具 | 允许提案新增的笔记卡正文包含 `ui:*` 块（仍受 12000 字符上限与 `evidence_ids` 核验约束）。 |
-
-### 9.3 `daemon/`（Go 守护进程与导出层）
-
-| 模块 / 文件路径 | 现有职责 | 本需求改动点 |
-|---|---|---|
-| [portable.go](../daemon/internal/portable/portable.go) & `ui_fallback.go`（新建） | 导出为纯 Markdown（Obsidian / Notion / 通用导出） | 识别 `ui:<kind>` 围栏块并确定性转译为纯 Markdown；新增基于共享 `cases.json` 的单元测试 `ui_fallback_test.go`。 |
-| [study_context.go](../daemon/internal/canvas/study_context.go) | `StudyObject` 校验与保存 | 复核 `Responses map[string]string` 的键值长度与条目数校验（支持 `_ui.*` 持久态存储，防膨胀）。 |
-| [readme.go](../daemon/internal/courses/readme.go) | 面向外部 AI 工具的库格式说明 | 补充 `ui:<kind>` 围栏块在库内 Markdown 的可读性与降级约定。 |
+| 职责 | 实现 |
+|---|---|
+| Markdown 原文、分节与流式渲染 | [共享入口](../app/lib/widgets/coursive_markdown.dart)、[扫描器](../app/lib/widgets/ui_fabric/fabric_parser.dart)、[文档分节](../app/lib/widgets/md_reader.dart) |
+| 原生组件与宿主能力 | [组件目录](../app/lib/widgets/ui_fabric/fabric_registry.dart)、[界面策略](../app/lib/widgets/ui_fabric/fabric_context.dart)、[插件渲染](../app/lib/features/plugins/declarative_renderer.dart) |
+| 画布卡片与引用 | [画布桥接](../app/lib/features/study_canvas/study_ui_fabric_bridge.dart)、[来源与复制](../app/lib/features/study_canvas/study_citations.dart)、[卡片校验](../daemon/internal/canvas/study_context.go) |
+| 助手与画布提案 | [助手宿主](../agent/src/host.mjs)、[画布宿主](../agent/src/canvas-agent.mjs)、[提案校验](../agent/src/canvas-workspace.mjs) |
+| 导出 | [客户端](../app/lib/widgets/ui_fabric/fabric_fallback.dart)、[守护进程](../daemon/internal/portable/ui_fallback.go)、[共享样例](specs/fixtures/ui-fabric/cases.json)、[资料库说明](../daemon/internal/courses/readme.go) |
 
 ---
 
@@ -322,7 +253,7 @@ v1 版本聚焦 8 个最高频、最贴合录播课与画布学习的原生组�
 | [UF-03 #176](https://github.com/WALKERKILLER/Coursive/issues/176) | Phase 1 | `app` | 首批 4 个核心组件（`ui:steps`、`ui:check`、`ui:compare`、`ui:actions`）与侧栏/全局助手接线 | `#175` |
 | [UF-04 #177](https://github.com/WALKERKILLER/Coursive/issues/177) | Phase 1 | `agent` | `ui-fabric.mjs` 低 Token Prompt 路由、多轮历史压缩、`invalidQuotations` 引文核验穿透 | `#174` |
 | [UF-05 #178](https://github.com/WALKERKILLER/Coursive/issues/178) | Phase 2 | `app` / `daemon` | 画布卡片/旁问/精读接线、笔墨优先、缩放 LOD、`StudyCard.responses` 持久化与单块「钉到画布」 | `#176` |
-| [UF-06 #179](https://github.com/WALKERKILLER/Coursive/issues/179) | Phase 3 | `app` | 纯 Dart 安全数学求值器 `math_eval.dart`、`ui:formula` 与 60fps `ui:plot` | `#175` |
+| [UF-06 #179](https://github.com/WALKERKILLER/Coursive/issues/179) | Phase 3 | `app` | 纯 Dart 安全数学求值器 `math_eval.dart`、`ui:formula` 与 `ui:plot` | `#175` |
 | [UF-07 #180](https://github.com/WALKERKILLER/Coursive/issues/180) | Phase 3 | `app` / `plugin-contract` | `ui:cards`、`ui:flow`、Tier 2 `ui:ref` 绑定与补齐 Spec 0032 `DeclarativeRenderer` 占位节点 | `#176`、`#179` |
 | [UF-08 #181](https://github.com/WALKERKILLER/Coursive/issues/181) | Phase 3 | `daemon` / `app` / `docs` | `portable/ui_fallback.go` 确定性纯 Markdown 降级、文档更新与全量门禁验收 | `#174`、`#178`、`#180` |
 
@@ -330,7 +261,9 @@ v1 版本聚焦 8 个最高频、最贴合录播课与画布学习的原生组�
 
 ## 11. 验收指标与风险缓解
 
-### 11.1 产品与工程验收指标
+### 11.1 产品与工程验收目标
+
+以下是评测目标。提示词长度取决于分词器，输出节省比例取决于对照格式。模型容错率、首帧延迟和掉帧率需分别用模型样本和目标设备测量。
 
 - **Token 效率**：对比等价 JSON 方案，8 类组件平均输出结构 Token 降低 **≥ 60%**；普通纯问答轮次额外 Prompt 消耗 **≤ 280 tokens**，输出 0 额外 Token。
 - **首帧流式延迟**：`ui:*` 围栏块首个有效行到达后 **≤ 50 ms** 渲染出组件骨架，无闭合前整块闪烁或高度剧烈跳动。
@@ -342,7 +275,7 @@ v1 版本聚焦 8 个最高频、最贴合录播课与画布学习的原生组�
 
 | 风险 | 影响 | 缓解策略 |
 |---|---|---|
-| 模型滥用 UI 块导致“花哨过度”、干扰严肃阅读 | 阅读体验碎片化，Token 反而上升 | Prompt 设硬上限（单轮 ≤ 2 块，简单问答禁用）；提供设置项「偏好简洁纯文本回复」让用户随时降级为仅 Tier 0。 |
-| `gpt_markdown` 在流式刷新时频繁重建有状态子 Widget，导致用户刚拖动的滑块或勾选状态重置 | 交互状态丢失、体验割裂 | 所有状态抽离出 Widget 树，按 `(turnId/cardId, blockIndex, blockKind)` 托管在外部 `UiFabricStateStore`（侧栏内存态 / 画布 `card.responses`），Widget 仅为无状态或薄壳视图。 |
+| 模型滥用 UI 块导致“花哨过度”、干扰严肃阅读 | 阅读体验碎片化，Token 反而上升 | 提示词限制生成数量（单轮 ≤ 2 块，简单问答禁用）；提供设置项「偏好简洁纯文本回复」让用户随时降级为仅 Tier 0。 |
+| `gpt_markdown` 在流式刷新时频繁重建有状态子 Widget，导致用户刚拖动的滑块或勾选状态重置 | 交互状态丢失、体验割裂 | 所有状态抽离出 Widget 树，按 `(scopeId, blockHash, key)` 托管在外部 `UiFabricStateStore`（侧栏内存态 / 画布 `card.responses`），Widget 仅为无状态或薄壳视图。 |
 | 复杂数学表达式导致绘制异常或极值爆炸 | 图像空白或坐标轴失真 | `math_eval.dart` 隔离 `NaN`/`Infinity`，自动采用分位数裁剪（P5–P95）计算默认 Y 轴范围，并允许用户手动重置视图。 |
 | 用户在画布上修改了 `card.text` 中的 `ui:*` 内容，导致旧 `responses` 键残留 | 冗余数据缓慢累积 | 卡片保存时按当前文本中存在的 `ui:*` 块哈希清理孤立的 `_ui.*` 键，保持 `StudyDocument` 精简。 |

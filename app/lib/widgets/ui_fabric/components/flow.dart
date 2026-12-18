@@ -4,11 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../../theme/tokens.dart';
 import '../fabric_context.dart';
+import '../fabric_parser.dart';
 
 typedef _Edge = (String, String, String);
-final _edge = RegExp(
-  r'^([\w-]+)(?:\[(.*?)\])?\s*->\s*([\w-]+)(?:\[(.*?)\])?\s*(?:[:：]\s*(.*))?$',
-);
 
 class FabricFlow extends StatelessWidget {
   const FabricFlow(this.view, {super.key});
@@ -20,7 +18,7 @@ class FabricFlow extends StatelessWidget {
     final edges = <_Edge>[];
     final plain = <String>[];
     for (final line in view.block.items) {
-      final m = _edge.firstMatch(line);
+      final m = fabricEdge.firstMatch(line);
       if (m == null) {
         plain.add(line);
         continue;
@@ -72,7 +70,14 @@ class FabricFlow extends StatelessWidget {
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: CustomPaint(
-            painter: _Edges(edges, positions, horizontal, active, colors),
+            painter: _Edges(
+              edges,
+              positions,
+              horizontal,
+              active,
+              colors,
+              Theme.of(context).textTheme.labelMedium!,
+            ),
             child: SizedBox(
               width: bounds.width,
               height: bounds.height,
@@ -110,7 +115,15 @@ class FabricFlow extends StatelessWidget {
 }
 
 class _Edges extends CustomPainter {
-  _Edges(this.edges, this.nodes, this.horizontal, this.active, this.colors);
+  _Edges(
+    this.edges,
+    this.nodes,
+    this.horizontal,
+    this.active,
+    this.colors,
+    this.labelStyle,
+  );
+  final TextStyle labelStyle;
   final List<_Edge> edges;
   final Map<String, Rect> nodes;
   final bool horizontal;
@@ -146,9 +159,8 @@ class _Edges extends CustomPainter {
         final text = TextPainter(
           text: TextSpan(
             text: label,
-            style: TextStyle(
+            style: labelStyle.copyWith(
               color: colors.onSurface,
-              fontSize: 12,
               backgroundColor: colors.surfaceContainerHigh,
             ),
           ),

@@ -45,7 +45,7 @@ Widget fabricSteps(FabricBinding view) {
                   if (ask != null) {
                     ask(steps[i]);
                   } else {
-                    view.host.onAskStep!(view.block, steps[i]);
+                    view.host.onAskStep!(view.block, i);
                   }
                 },
                 label: Text(l10n.fabricAskStep),
@@ -61,13 +61,14 @@ Widget fabricSteps(FabricBinding view) {
       Row(
         children: [
           Text('$count / ${steps.length}'),
-          const Spacer(),
-          Flexible(
-            flex: 4,
-            child: TextButton(
-              onPressed: () =>
-                  view.set('steps', (all ? '0' : '1') * steps.length),
-              child: Text(all ? l10n.fabricCollapse : l10n.fabricExpand),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: () =>
+                    view.set('steps', (all ? '0' : '1') * steps.length),
+                child: Text(all ? l10n.fabricCollapse : l10n.fabricExpand),
+              ),
             ),
           ),
         ],

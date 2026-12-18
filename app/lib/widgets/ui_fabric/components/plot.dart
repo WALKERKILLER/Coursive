@@ -25,6 +25,7 @@ class FabricSeries extends StatelessWidget {
         PlotSamples.series(values),
         Theme.of(context).colorScheme,
         null,
+        Theme.of(context).textTheme.labelMedium!,
       ),
     ),
   );
@@ -150,6 +151,7 @@ class _PlotState extends State<FabricPlot> {
                 samples,
                 Theme.of(context).colorScheme,
                 _probe,
+                Theme.of(context).textTheme.labelMedium!,
               ),
             ),
           ),
@@ -160,7 +162,9 @@ class _PlotState extends State<FabricPlot> {
 }
 
 class FabricPlotPainter extends CustomPainter {
-  FabricPlotPainter(this.data, this.colors, this.probe) : super(repaint: probe);
+  FabricPlotPainter(this.data, this.colors, this.probe, this.labelStyle)
+    : super(repaint: probe);
+  final TextStyle labelStyle;
   final PlotSamples data;
   final ColorScheme colors;
   final ValueNotifier<double?>? probe;
@@ -232,10 +236,9 @@ class FabricPlotPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: text,
-          style: TextStyle(
+          style: labelStyle.copyWith(
             color: colors.onSurface,
             backgroundColor: colors.surfaceContainerHigh,
-            fontSize: 12,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
@@ -278,5 +281,8 @@ class FabricPlotPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(FabricPlotPainter old) =>
-      old.data != data || old.colors != colors || old.probe != probe;
+      old.data != data ||
+      old.colors != colors ||
+      old.probe != probe ||
+      old.labelStyle != labelStyle;
 }

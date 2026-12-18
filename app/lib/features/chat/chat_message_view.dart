@@ -149,6 +149,17 @@ class ChatMessageView extends StatelessWidget {
         ctxLecture = '${a['lecture_id']}';
       }
     }
+    // A valid inline reference takes the place of its automatic tool card.
+    // Keep the approval, undo and tool history controls in the host.
+    late final inline = {
+      for (final part in model.blocks
+          .where((b) => b.kind == 'text')
+          .expand((b) => fabricBlocks(b.text))
+          .take(maxFabricBlocks))
+        ?part.reference,
+    };
+    bool referenced(String kind, Object? id) =>
+        id is String && answer.contains('ui:ref') && inline.contains((kind, id));
     var fabricPrefix = 0;
     for (var i = 0; i < model.blocks.length; i++) {
       final b = model.blocks[i];
@@ -217,17 +228,21 @@ class ChatMessageView extends StatelessWidget {
           }
           if (b.name == 'create_quiz' && (result?['quiz'] ?? d?['quiz']) is Map) {
             final q = Quiz(((result?['quiz'] ?? d?['quiz']) as Map).cast<String, dynamic>());
-            children.add(QuizCard(key: ValueKey(q.id), quiz: q, live: true));
+            if (!referenced('quiz', q.id)) {
+              children.add(QuizCard(key: ValueKey(q.id), quiz: q, live: true));
+            }
           }
           if (b.name == 'save_note' && (result?['note'] ?? d?['note']) is Map) {
             final note = (result?['note'] ?? d?['note']) as Map;
             children.add(AssistantNoteCard(note: note.cast<String, dynamic>(), onAction: onAction));
           }
-          if (d?['view'] is Map) {
-            children.add(PluginView(view: (d!['view'] as Map).cast<String, dynamic>()));
+          final view = d?['view'];
+          if (view is Map && !referenced('plugin', b.id) && !referenced('plugin', view['id'])) {
+            children.add(PluginView(view: view.cast<String, dynamic>()));
           }
           final timeline = result?['timeline'] ?? d?['timeline'];
-          if (timeline is List && timeline.isNotEmpty) {
+          if (timeline is List && timeline.isNotEmpty &&
+              !referenced('timeline', result?['lecture_id'] ?? d?['lecture_id'])) {
             children.add(
               AssistantOutlineCard(
                 lectureId: '${result?['lecture_id'] ?? d?['lecture_id'] ?? ''}',
@@ -295,7 +310,7 @@ class ChatMessageView extends StatelessWidget {
                   },
           ),
       if (turn['result'] case {'quiz': final Map quiz}) ...[
-        if (quiz['undone'] != true)
+        if (quiz['undone'] != true && !referenced('quiz', quiz['quiz_id']))
           QuizCard(
             quiz: Quiz({'id': quiz['quiz_id'], 'title': quiz['title'], 'count': quiz['count']}),
             dense: true,

@@ -24,6 +24,8 @@ test("workspace text bounds and proposal-scoped citations also apply to componen
   const md="```ui:steps\n1. A | [[e:e1]]\n```";
   validateFabricNote(md,["e1"]);
   assert.throws(()=>validateFabricNote(md,["e2"]));
+  assert.throws(()=>validateFabricNote("```ui:actions\n- open_source: e2\n```",["e1"]));
+  assert.throws(()=>validateFabricNote("```ui:steps\n1. `[[e:e2]]`\n```",["e1"]));
   assert.throws(()=>validateFabricNote("a".repeat(12001)));
 });
 

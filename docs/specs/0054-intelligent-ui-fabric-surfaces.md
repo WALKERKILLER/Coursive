@@ -1,7 +1,7 @@
 # Intelligent UI Fabric: Flutter renderer, component catalog and sidebar/canvas surfaces
 
 Artifact-Version: 1
-Status: Approved
+Status: Implemented
 
 ## Intent
 
@@ -15,7 +15,7 @@ Non-goals: introducing WebView as a default widget host; modifying `StudyCard.te
 
 ### Unified Markdown entry and external state store
 
-- [coursive_markdown.dart](../../app/lib/widgets/coursive_markdown.dart) accepts an optional `UiFabricContext? fabric` parameter and routes Tier 0 enhancements plus `ui:*`, `ui:ref` and `coursive-view` fenced blocks through a host-owned registry while keeping explicit `codeBuilder` overrides compatible.
+- [coursive_markdown.dart](../../app/lib/widgets/coursive_markdown.dart) accepts an optional `UiFabricContext? fabric` parameter and routes Tier 0 enhancements and `ui:*` blocks through a host-owned registry. Explicit `codeBuilder` overrides retain ordinary code and the existing gated `coursive-view` path.
 - Interactive widget state is never owned solely by ephemeral `gpt_markdown` child `State` objects. It lives in an external `UiFabricStateStore` keyed by `(surfaceOwnerId, blockHash, key)` so streaming token refreshes never reset sliders, step toggles or quiz picks.
 - All rendered surfaces use Material 3 tonal surfaces and design tokens from [tokens.dart](../../app/lib/theme/tokens.dart) without nesting `GlassSurface`. All user-visible labels come from [app_zh.arb](../../app/lib/l10n/app_zh.arb).
 - Remote images stay blocked (`allowRemoteImages: false`); external links use the existing `openPlainLink` allowlist (`http`, `https`, `mailto`).
@@ -28,13 +28,13 @@ Non-goals: introducing WebView as a default widget host; modifying `StudyCard.te
 - **Tier 1** (8 native widgets):
   - `ui:steps`: progressive step disclosure, progress indicator, inline `CoursiveMarkdown` (LaTeX, `[mm:ss]`, `[[e:ID]]`), and per-step "ask about this step" hook.
   - `ui:formula`: LaTeX display formula via `val_latex_flutter`, bounded parameter sliders, live evaluated output and reset action.
-  - `ui:plot`: 60 fps `CustomPainter` multi-curve plot with parameter sliders, coordinate probe, optional markers and P5–P95 quantile Y-axis clamping on extreme values.
+  - `ui:plot`: `CustomPainter` multi-curve plot targeting 60 fps with parameter sliders, coordinate probe, optional markers and P5–P95 quantile Y-axis clamping on extreme values.
   - `ui:check`: 1–3 lightweight inline self-check items with immediate local feedback and rationale (isolated from persistent quiz storage).
-  - `ui:cards`: flashcard deck reusing the 3D flip animation from [declarative_renderer.dart](../../app/lib/features/plugins/declarative_renderer.dart) (with reduced-motion fade fallback) and optional SRS hook.
+  - `ui:cards`: flashcard deck reusing the 3D flip animation from [declarative_renderer.dart](../../app/lib/features/plugins/declarative_renderer.dart) with a reduced-motion fade fallback.
   - `ui:compare`: responsive comparison matrix switching between table layout on wide surfaces and dimension-by-dimension cards on narrow widths (<= 420 dp).
   - `ui:flow`: native directed node layout highlighting upstream/downstream paths and supporting `[mm:ss]` jump chips.
   - `ui:actions`: read-only jump or composer-prefill chips visible only on conversational surfaces.
-- **Tier 2 and Plugin Fabric unification**: `ui:ref` binds native `QuizCard`, timelines and active `PluginView` instances without duplicating payloads. The UI Fabric primitives also implement the previously unsupported `chart`, `math`, `mediaRef` and `sourceRef` nodes in [declarative_renderer.dart](../../app/lib/features/plugins/declarative_renderer.dart) ([spec 0032](0032-ui-extension-protocol.md)).
+- **Tier 2 and Plugin Fabric unification**: `ui:ref` binds native `QuizCard`, timelines and active `PluginView` instances without duplicating payloads. The UI Fabric primitives also implement the `chart`, `math`, `mediaRef` and `sourceRef` nodes in [declarative_renderer.dart](../../app/lib/features/plugins/declarative_renderer.dart) ([spec 0032](0032-ui-extension-protocol.md)).
 - **Safe math evaluator**: `math_eval.dart` is a pure-Dart recursive-descent parser with zero `eval`. Allowed operations are arithmetic, `^`, unary minus, parentheses, constants (`pi`, `e`) and whitelisted math functions (`sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `exp`, `ln`, `log`, `sqrt`, `abs`, `floor`, `ceil`, `min`, `max`, `clamp`). Hard limits: expression length <= 256 chars, AST depth <= 16, plot samples <= 240 per curve, `NaN`/`Infinity` isolated as curve breaks.
 
 ### Sidebar versus canvas surface policies
@@ -43,15 +43,15 @@ Non-goals: introducing WebView as a default widget host; modifying `StudyCard.te
 |---|---|---|---|
 | Entry points | [study_drawer_view.dart](../../app/lib/features/study_canvas/study_drawer_view.dart), [assistant_panel.dart](../../app/lib/features/assistant/assistant_panel.dart) | [study_markdown_reader.dart](../../app/lib/features/study_canvas/study_markdown_reader.dart), [study_conversation_card.dart](../../app/lib/features/study_canvas/study_conversation_card.dart) | [md_reader.dart](../../app/lib/widgets/md_reader.dart) |
 | Streaming | Progressive incremental render (`closed == false`) | Static rendered document | Static sectioned reader |
-| Pointer hit-testing | Interactive for touch/mouse; preserves `SelectionArea` copy | **Stylus-first**: interactive only when `_tool == StudyTool.select && !_pinching && !_snapshotting` and pointer is touch/mouse; `pen`, `eraser`, `pan`, `region` and stylus input pass through via `IgnorePointer` | Interactive; preserves passage annotation and aside menu |
-| State storage | Ephemeral `UiFabricSessionStore` | Persisted in existing `StudyCard.responses` under `_ui.<blockHash>.<key>`; `card.text` never mutated | Shared with backing `StudyCard.responses` |
+| Pointer hit-testing | Interactive for touch/mouse; preserves `SelectionArea` copy | **Stylus-first**: interactive only when `activeTool == StudyTool.select && !pinching && !snapshotting` and pointer is touch/mouse; `pen`, `eraser`, `pan`, `region` and stylus input pass through via `IgnorePointer` | Interactive; preserves passage annotation and aside menu |
+| State storage | Ephemeral `UiFabricSessionStore` | Markdown cards persist `_ui.<blockHash>.<key>` in `StudyCard.responses`. Aside conversations keep their session state. The source text stays intact. | Shared with the backing card, or local to a standalone document |
 | Allowed widgets | All Tier 0, Tier 1 (including `ui:actions`), Tier 2 | All Tier 0, Tier 1 (auto-hides `ui:actions`), Tier 2 | All Tier 0, Tier 1 (wide two-column layout for `ui:plot` / `ui:compare`), Tier 2 |
 | Zoom LOD | None | When `camera.zoom * card.contentScale < 0.45`, heavy widgets (`ui:plot`, `ui:flow`) render lightweight static summary headers | None |
 
 ### Promotion from sidebar to canvas and state hygiene
 
 - Whole-turn "keep on canvas" ([study_drawer_actions.dart](../../app/lib/features/study_canvas/study_drawer_actions.dart)) strips `[[e:...]]`, `[[next:...]]` and `ui:actions` blocks while retaining other `ui:*` blocks in `StudyCard(type: 'text', format: 'markdown')` and migrating the user's active sidebar widget state into `card.responses`.
-- Each sidebar `ui:*` block offers a single-block "pin to canvas" action that creates one compact Markdown card carrying `# <title>`, the block's Markdown source, turn provenance `sources` anchors, idempotent `generation = studyPinGeneration(session, '$turnId#$blockHash')`, and migrated state in `card.responses`. Pinning pushes one undo entry via `d.checkpoint()`, reveals an already-pinned card instead of duplicating it, and emits the existing `answer_pasted` signal.
+- Each supported, closed teaching block in a completed sidebar turn, excluding `ui:actions`, offers a single-block "pin to canvas" action that creates one compact Markdown card carrying `# <title>`, the block's Markdown source, turn provenance `sources` anchors, idempotent `generation = studyPinGeneration(session, '$turnId#$blockHash')`, and migrated state in `card.responses`. Pinning pushes one undo entry via `d.checkpoint()`, reveals an already-pinned card instead of duplicating it, and emits the existing `answer_pasted` signal.
 - Because widget interaction writes only to `StudyCard.responses`, `_rebaseMarkdownNotes` UTF-16 passage anchors on `card.text` remain intact. Saving a card prunes orphaned `_ui.*` keys whose block hash no longer exists in `card.text`. Daemon validation in [study_context.go](../../daemon/internal/canvas/study_context.go) enforces bounded key count and string lengths on `StudyObject.Responses`.
 
 ## Plan
@@ -74,4 +74,7 @@ Non-goals: introducing WebView as a default widget host; modifying `StudyCard.te
 
 ## Evidence
 
-Pending until implementation.
+- [Standard Markdown controls](../../app/test/ui_fabric_tier0_test.dart) and [streamed chat components](../../app/test/ui_fabric_components_test.dart) exercise both themes, narrow and wide layouts, citation chips, timestamps and local interaction during rebuilds. [Reader tests](../../app/test/study_markdown_reading_test.dart) check passage selection and small tables.
+- [Canvas tests](../../app/test/ui_fabric_canvas_test.dart) exercise pen input, lasso and step focus, response persistence and orphan removal. [Drawer tests](../../app/test/canvas_assistant_drawer_test.dart) cover pinning, repeated activation and undo. [Daemon tests](../../daemon/internal/canvas/ui_responses_test.go) verify separate quotas and model context filtering.
+- [Math tests](../../app/test/ui_fabric_math_eval_test.dart) check supported operations, rejection limits and undefined results. [Plot and formula tests](../../app/test/ui_fabric_plot_formula_test.dart) check samples, markers, restored sliders and the zoom threshold.
+- [Deck, flow and reference tests](../../app/test/ui_fabric_cards_flow_ref_test.dart) exercise keyboard navigation, reduced motion, cyclic graphs, turn-scoped resolution, plugin revocation and native plugin nodes. [Declarative renderer tests](../../app/test/declarative_renderer_test.dart) cover host limits and action routing.

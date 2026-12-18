@@ -85,7 +85,7 @@ class _SortableTable extends StatelessWidget {
     final sort = int.tryParse(view.read('sort') ?? '');
     final descending = view.flag('desc');
     String cell(List<String> r, int i) => r.elementAtOrNull(i) ?? '';
-    if (sort != null) {
+    if (sort != null && sort >= 0 && sort < cols.length) {
       rows.sort((a, b) {
         final x = cell(a, sort), y = cell(b, sort);
         final l = num.tryParse(x), r = num.tryParse(y);
@@ -128,8 +128,10 @@ class _SortableTable extends StatelessWidget {
       children: [
         TextFormField(
           initialValue: filter,
+          maxLength: 100,
           decoration: InputDecoration(
             hintText: l10n.fabricFilter,
+            counterText: '',
             prefixIcon: const Icon(Icons.search),
           ),
           onChanged: (s) => view.set('filter', s),

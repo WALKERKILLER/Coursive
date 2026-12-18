@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
+import '../../widgets/ui_fabric/fabric_fallback.dart';
 import '../study_canvas/study_document.dart';
 
 typedef ConversationReader = Future<Map> Function(String id);
@@ -83,23 +84,20 @@ class ExportSnapshot {
     for (final c in cards) {
       final sources = List.of(c.sources);
       final lines = [
-        if (c.text.isNotEmpty) c.text,
-        for (final b in c.blocks) blockMarkdown(b),
+        if (c.text.isNotEmpty) portableFabricMarkdown(c.text),
+        for (final b in c.blocks) portableFabricMarkdown(blockMarkdown(b)),
         for (final entry in c.responses.entries)
-          if (entry.value.isNotEmpty) '> ${entry.value}',
+          if (!entry.key.startsWith('_ui.') && entry.value.isNotEmpty) '> ${entry.value}',
       ];
       if (c.conversationId.isNotEmpty) {
         final tree = await conversation(c.conversationId);
         for (final turn
             in (tree['turns'] as List? ?? const []).whereType<Map>()) {
-          final question = '${turn["question"] ?? ""}';
+          final question = portableFabricMarkdown('${turn["question"] ?? ""}');
           if (question.isNotEmpty) {
             lines.add('> ${question.replaceAll("\n", "\n> ")}');
           }
-          final answer = '${turn["answer"] ?? ""}'.replaceAll(
-            RegExp(r'\[\[(?:e|next):[^\]\n]*\]\]'),
-            '',
-          );
+          final answer = portableAnswerMarkdown('${turn["answer"] ?? ""}');
           if (answer.isNotEmpty) lines.add(answer);
           for (final row
               in ((turn['result'] as Map?)?['evidence'] as List? ?? const [])

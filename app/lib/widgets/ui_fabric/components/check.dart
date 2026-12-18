@@ -5,42 +5,8 @@ import '../../../theme/tokens.dart';
 import '../fabric_context.dart';
 import '../fabric_parser.dart';
 
-class FabricQuestion {
-  FabricQuestion(this.prompt);
-  final String prompt;
-  final choices = <String>[];
-  String answer = '', why = '';
-  int? correct;
-}
-
-List<FabricQuestion> fabricQuestions(FabricBlock block) {
-  final questions = <FabricQuestion>[];
-  for (final (key, text) in block.fields) {
-    if (key == 'q') {
-      questions.add(FabricQuestion(text));
-      continue;
-    }
-    final q = questions.lastOrNull;
-    if (q == null) continue;
-    switch (key) {
-      case 'a':
-        for (final option in text.split('|').map((s) => s.trim())) {
-          if (option.startsWith('*')) {
-            q.correct = q.choices.length;
-            q.answer = option.substring(1).trim();
-          }
-          q.choices.add(option.replaceFirst(RegExp(r'^\*\s*'), ''));
-        }
-      case 'answer':
-        q.answer = text;
-      case 'why':
-        q.why = text;
-    }
-  }
-  return questions;
-}
-
-Widget fabricCheck(FabricBinding view) {
+Widget fabricCheck(BuildContext context, FabricBinding view) {
+  final colors = Theme.of(context).colorScheme;
   final questions = fabricQuestions(view.block);
   if (questions.isEmpty) return Text(view.block.body);
   Widget item(int i) {
@@ -48,11 +14,13 @@ Widget fabricCheck(FabricBinding view) {
     final key = 'pick$i';
     final pick = view.read(key);
     final options = q.choices;
+    final selected = int.tryParse(pick ?? '');
     final correct = options.isEmpty
         ? pick?.trim().toLowerCase() == q.answer.toLowerCase()
         : (q.correct == null
-              ? q.answer ==
-                    options.elementAtOrNull(int.tryParse(pick ?? '') ?? -1)
+              ? selected != null &&
+                    selected >= 0 &&
+                    q.answer == options.elementAtOrNull(selected)
               : pick == '${q.correct}');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -69,7 +37,10 @@ Widget fabricCheck(FabricBinding view) {
           for (var j = 0; j < options.length; j++)
             InkWell(
               onTap: () => view.set(key, '$j'),
-              child: Padding(
+              child: Container(
+                constraints: const BoxConstraints(
+                  minHeight: kMinInteractiveDimension,
+                ),
                 padding: const EdgeInsets.symmetric(vertical: Space.xs),
                 child: Row(
                   children: [
@@ -77,6 +48,9 @@ Widget fabricCheck(FabricBinding view) {
                       pick == '$j'
                           ? Icons.radio_button_checked
                           : Icons.radio_button_unchecked,
+                      color: pick == '$j'
+                          ? colors.primary
+                          : colors.onSurfaceVariant,
                     ),
                     const SizedBox(width: Space.sm),
                     Expanded(child: view.markdown(options[j])),
@@ -84,11 +58,42 @@ Widget fabricCheck(FabricBinding view) {
                 ),
               ),
             ),
-        if (pick != null && q.answer.isNotEmpty) ...[
-          Text(correct ? l10n.fabricCorrect : l10n.fabricIncorrect),
-          if (!correct) view.markdown(q.answer),
-          if (q.why.isNotEmpty) view.markdown(q.why),
-        ],
+        if (pick != null && q.answer.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.all(Space.md),
+            decoration: BoxDecoration(
+              color: correct ? colors.primaryContainer : colors.errorContainer,
+              borderRadius: Corners.all(Corners.sm),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      correct ? Icons.check_circle_outline : Icons.info_outline,
+                      size: 18,
+                      color: correct
+                          ? colors.onPrimaryContainer
+                          : colors.onErrorContainer,
+                    ),
+                    const SizedBox(width: Space.sm),
+                    Expanded(
+                      child: Text(
+                        correct ? l10n.fabricCorrect : l10n.fabricIncorrect,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                  ],
+                ),
+                if (!correct || q.why.isNotEmpty)
+                  const SizedBox(height: Space.xs),
+                if (!correct) view.markdown(q.answer),
+                if (q.why.isNotEmpty) view.markdown(q.why),
+              ],
+            ),
+          ),
+        if (i + 1 < questions.length) const Divider(),
       ],
     );
   }

@@ -206,6 +206,8 @@ test('assembly keeps issued markers only, numbers by first use and bounds sugges
  assert.equal(r.answer,'A [[e:e2]] B  C [[e:e1]][[e:e2]] [[e:e3]]');
  assert.deepEqual(r.evidence.map(e=>e.id),['e2','e1','e3']);
  assert.deepEqual(r.suggestions,[{kind:'open_source',evidence_id:'e3'},{kind:'ask_followup',text:'再举一例'}]);
+ const actions=assembleAnswer('```ui:actions\n- open_source: e2\n- open_source: e99\n```\n```dart\n- open_source: e3\n```',issued);
+ assert.deepEqual(actions.evidence,[{id:'e2'}]);
  const forged=assembleAnswer('x [[e:e99]] [[next:open_source:e99]]',issued);
  assert.equal(forged.answer,'x');assert.deepEqual(forged.evidence,[]);assert.deepEqual(forged.suggestions,[]);
  const short=assembleAnswer('课堂补充 [[e2]] [[e99]]',issued);

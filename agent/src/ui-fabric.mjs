@@ -1,15 +1,15 @@
 // Six lines kept in the system prompt. Only append examples for this turn.
 export const UI_FABRIC = [
   "普通问答只用 Markdown，禁用 ui:*。确有教学价值时每轮最多两个三反引号围栏，首行 ui:类型，正文逐行，可加 title: 标题。",
-  "ui:steps 推导至少三步，1. 名 | 解释；ui:flow 用 A[名] -> B[名]",
+  "ui:steps 推导至少三步，1. 名 | 解释；ui:flow 用 A[名] -> B[名]；ui:actions 仅 - ask: 提问、- seek: 01:20、- open_source: e1",
   "ui:compare 用 cols: 项 | 甲 | 乙 后接数据行；ui:cards 正面 | 背面",
   "ui:formula 用 tex:、expr:；ui:plot 用 expr:、x: -5..5；调参 param a: 1 (0..2, 0.1)",
   "ui:check 用 q:、多行 a:（正确项前加 *）、why:；调用 create_quiz 或 create_canvas_quiz 后禁写 ui:check",
-  "ui:ref 只引用本轮工具返回的 kind: quiz/timeline/plugin 和 id:，勿重复 generate_timeline 数据。保留证据标记。",
+  "ui:ref 仅引用本轮工具结果，写一行 kind: quiz id: 编号（也可 timeline/plugin）。勿重复 generate_timeline 数据。保留证据标记。",
 ].join("\n");
 
 const examples = [
-  [/推导|推演|分步证明|derive\b|derivation\b/iu, "steps\n1. 设元 | 令 $t=x^2$\n2. 代入 | 得 $t+1$"],
+  [/推导|推演|分步证明|derive\b|derivation\b/iu, "steps\n1. 设元 | 令 $t=x^2$\n2. 代入 | 得 $t+1$（继续写完后续步骤）"],
   [/对比|比较|辨析|compare\b|contrast\b/iu, "compare\ncols: 项 | 甲 | 乙\n空间 | 大 | 小"],
   [/画图|绘图|画.{0,5}曲线|函数图[像象]|plot\b|graph the/iu, "plot\nexpr: sin(x)\nx: -5..5"],
   [/公式|调参|参数.{0,6}变化|formula\b/iu, "formula\nexpr: a^2\nparam a: 1 (0..3, 0.1)"],
@@ -31,14 +31,14 @@ export function uiFabricPrompt(question, prefs, kind) {
 
 // A shorter backtick run inside an example cannot terminate its outer fence.
 // An unfinished teaching fence still participates in quotation checks.
-function mapFences(text, convert) {
+function mapFences(text, convert, prose = s => s) {
   const lines = text.split("\n");
   const out = [];
   for (let i = 0; i < lines.length; i++) {
     const start = i;
     const open = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(lines[i].replace(/\r$/, ""));
     if (!open) {
-      out.push(lines[i]);
+      out.push(prose(lines[i]));
       continue;
     }
     const [, fence, info] = open;
@@ -53,8 +53,22 @@ function mapFences(text, convert) {
 }
 
 export function quotationText(text) {
-  return mapFences(text, (kind, body, _, info) => kind ? info + "\n" + body : "")
-    .replace(/`[^`\n]*`/g, "");
+  return mapFences(text, (kind, body, _, info) => kind ? info + "\n" + body : "",
+    line => line.replace(/`[^`\n]*`/g, ""));
+}
+
+// A source button can be the only use of an issued ID. It must never
+// promote an example inside an ordinary code block to a citation.
+export function fabricSourceIds(text) {
+  const ids = new Set();
+  if (!text.includes("open_source")) return ids;
+  mapFences(text, (kind, body) => {
+    if (kind === "actions") {
+      for (const [, id] of body.matchAll(/^[ \t]*(?:[-*][ \t]+)?open_source[ \t]*[:：][ \t]*(e\d+)(?=\s|$)/gm)) ids.add(id);
+    }
+    return "";
+  });
+  return ids;
 }
 
 export function compactUiBlocks(text) {
@@ -68,6 +82,9 @@ export function compactUiBlocks(text) {
 
 export function validateFabricNote(text, evidenceIds = []) {
   if (typeof text !== "string" || text.length > 12000) throw Error("画布卡片正文过长或格式无效");
+  for (const id of fabricSourceIds(text)) {
+    if (!evidenceIds.includes(id)) throw Error("引用须使用本轮证据编号");
+  }
   for (const [, id] of quotationText(text).matchAll(/\[\[e:([^\]\n]+)\]\]/g)) {
     if (!evidenceIds.includes(id)) throw Error("引用须使用本轮证据编号");
   }

@@ -16,10 +16,22 @@ const fabricKinds = {
 const maxFabricBlocks = 4;
 const _maxBytes = 4096;
 const _maxLines = 64;
-final _opening = RegExp(r'^[ \t]*(`{3,}|~{3,})(.*)$');
+final _opening = RegExp(r'^[ \t]*(`{3,}|~{3,})(.*)\r?$');
+String? fabricFenceMarker(String line) => _opening.firstMatch(line)?[1];
+bool closesFabricFence(String line, String marker) {
+  final candidate = line.trim();
+  return candidate.startsWith(marker) &&
+      candidate.split(marker[0]).every((v) => v.isEmpty);
+}
+
 final _language = RegExp(r'^ui:([^\s]+)');
 final _title = RegExp(r'(\s|^)title\s*=\s*"([^"]*)"');
 final _field = RegExp(r'^([a-zA-Z_]\w*(?:\s+\w+)?)\s*[:：]\s*(.*)$');
+final fabricEdge = RegExp(
+  r'^([\w-]+)(?:\[(.*?)\])?\s*->\s*([\w-]+)(?:\[(.*?)\])?\s*(?:[:：]\s*(.*))?$',
+);
+
+final _compactRef = RegExp(r'^kind\s*[:：]\s*(\w+)\s+id\s*[:：]\s*(\S+)$');
 final _bullet = RegExp(r'^(?:[-*]|\d+[.)])\s+');
 final _callout = RegExp(
   r'^ *> *\[!(theorem|proof|pitfall|tip|example|warning)\](-?) *(.*)$',
@@ -65,6 +77,17 @@ class FabricBlock {
       fields.where((f) => f.$1 == key).map((f) => f.$2);
   String value(String key) => values(key).firstOrNull ?? '';
   String get title => value('title');
+  (String, String)? get reference {
+    if (kind != 'ref' || !closed || fallback) return null;
+    final type = value('kind'), id = value('id');
+    if (!const {'quiz', 'timeline', 'plugin'}.contains(type) ||
+        id.isEmpty ||
+        id.length > 160) {
+      return null;
+    }
+    return (type, id);
+  }
+
   List<String> get items => values('').toList();
   // Evidence is removed on promotion. The hash survives that edit.
   late final hash = sha256
@@ -80,6 +103,7 @@ class FabricBlock {
 List<FabricField> parseFabricLines(
   String body, {
   String header = '',
+  String kind = '',
   bool closed = true,
 }) {
   final title = _title.firstMatch(header);
@@ -90,7 +114,18 @@ List<FabricField> parseFabricLines(
     final line = raw.trim();
     if (line.isEmpty || line == '---') continue;
     final item = line.replaceFirst(_bullet, '');
+    final ref = kind == 'ref' ? _compactRef.firstMatch(item) : null;
+    if (ref != null) {
+      fields.addAll([('kind', ref[1]!), ('id', ref[2]!)]);
+      continue;
+    }
     final m = _field.firstMatch(item);
+    if ((kind == 'cards' || kind == 'steps' || kind == 'compare') &&
+        item.contains('|') &&
+        !const {'cols', 'title', 'verdict'}.contains(m?[1]?.toLowerCase())) {
+      fields.add(('', item));
+      continue;
+    }
     if (m != null &&
         (item == line || const {'ask', 'seek', 'open_source'}.contains(m[1]))) {
       fields.add((
@@ -137,9 +172,7 @@ Iterable<FabricBlock> fabricBlocks(
       var closed = false;
       while (i < lines.length) {
         final at = offset;
-        final candidate = take().trim();
-        if (candidate.startsWith(marker) &&
-            candidate.split(marker[0]).every((v) => v.isEmpty)) {
+        if (closesFabricFence(take(), marker)) {
           closed = true;
           to = at;
           break;
@@ -155,16 +188,19 @@ Iterable<FabricBlock> fabricBlocks(
           !fabricKinds.contains(kind) ||
           body.length > _maxBytes ||
           utf8.encode(body).length > _maxBytes ||
-          '\n'.allMatches(body).length >= _maxLines;
+          '\n'.allMatches(body).length +
+                  (closed || !body.endsWith('\n') ? 1 : 0) >
+              _maxLines;
       yield FabricBlock(
         kind,
-        source(),
+        closed ? source() : text.substring(start),
         body,
         invalid
             ? []
             : parseFabricLines(
                 body,
                 header: header,
+                kind: kind,
                 closed: closed || !streaming,
               ),
         start: start,
@@ -226,7 +262,9 @@ Iterable<FabricBlock> fabricBlocks(
           !_opening.hasMatch(lines[i])) {
         rows.add(('', take()));
       }
-      yield upgrade('table', rows);
+      // The GFM separator is markup, not a row. Keep a single record in
+      // the reader's wrapping table so small examples fit without scrolling.
+      if (rows.length >= 3) yield upgrade('table', rows);
     }
   }
 }
@@ -241,4 +279,39 @@ String replaceFabricBlocks(String text, String Function(FabricBlock) convert) {
     at = b.end;
   }
   return (out..write(text.substring(at))).toString();
+}
+
+class FabricQuestion {
+  FabricQuestion(this.prompt);
+  final String prompt;
+  final choices = <String>[];
+  String answer = '', why = '';
+  int? correct;
+}
+
+List<FabricQuestion> fabricQuestions(FabricBlock block) {
+  final questions = <FabricQuestion>[];
+  for (final (key, text) in block.fields) {
+    if (key == 'q') {
+      questions.add(FabricQuestion(text));
+      continue;
+    }
+    final q = questions.lastOrNull;
+    if (q == null) continue;
+    switch (key) {
+      case 'a':
+        for (final option in text.split('|').map((s) => s.trim())) {
+          if (option.startsWith('*')) {
+            q.correct = q.choices.length;
+            q.answer = option.substring(1).trim();
+          }
+          q.choices.add(option.replaceFirst(RegExp(r'^\*\s*'), ''));
+        }
+      case 'answer':
+        q.answer = text;
+      case 'why':
+        q.why = text;
+    }
+  }
+  return questions;
 }

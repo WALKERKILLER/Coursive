@@ -100,7 +100,7 @@ mixin StudyMarkdownEditing on MaterialReaderBase {
     Widget? rendered,
   }) {
     final header = sectionOffset == null && block < 0 && body == card.text
-        ? coursiveMarkdownBodyStart(body)
+        ? math.max(coursiveMarkdownBodyStart(body), pinnedFabricPrefix(card))
         : 0;
     if (header > 0) body = body.substring(header);
     final rawOffset = sectionOffset ?? (header == 0 ? null : header);

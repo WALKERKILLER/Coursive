@@ -1,3 +1,4 @@
+import '../../widgets/ui_fabric/fabric_fallback.dart';
 import 'chat_turn_actions.dart';
 
 import 'dart:async';
@@ -121,7 +122,7 @@ class _TurnActionsState extends State<AssistantTurnActions> {
           ? null
           : () async {
               try {
-                await Clipboard.setData(ClipboardData(text: text));
+                await Clipboard.setData(ClipboardData(text: portableFabricMarkdown(text)));
                 if (context.mounted) {
                   showToast(context, l10n.commonCopied, kind: ToastKind.success);
                 }

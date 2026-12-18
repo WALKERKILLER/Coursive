@@ -1,7 +1,7 @@
 # Intelligent UI Fabric: Markdown-native protocol, agent policy and portable fallback
 
 Artifact-Version: 1
-Status: Approved
+Status: Implemented
 
 ## Intent
 
@@ -16,7 +16,7 @@ Non-goals: replacing Markdown with standalone JSONL or a proprietary full-respon
 ### Storage invariant and three-tier model
 
 - Every assistant reply (`StudyTurn.answer`), canvas text card (`StudyCard.text`) and library note remains valid UTF-8 CommonMark/GFM. No parallel binary or non-Markdown sidecar is required to read the content.
-- **Tier 0** (zero extra LLM tokens): standard Markdown patterns already produced by models — callouts (`> [!theorem]`, `proof`, `pitfall`, `tip`, `example`, `warning`, with optional `-` collapsed modifier), `<details><summary>`, GFM tables with at least three rows, and task lists (`- [ ]` / `- [x]`) — are upgraded client-side with zero prompt overhead.
+- **Tier 0** (zero extra LLM tokens): standard Markdown patterns already produced by models — callouts (`> [!theorem]`, `proof`, `pitfall`, `tip`, `example`, `warning`, with optional `-` collapsed modifier), `<details><summary>`, GFM tables with a header and at least two data rows, and task lists (`- [ ]` / `- [x]`) — are upgraded client-side with zero prompt overhead.
 - **Tier 1** (line-oriented micro-DSL fenced blocks): fenced code blocks whose info string starts with `ui:<kind>` carry interactive learning widgets in human-readable, quote-free, brace-free line syntax. Supported v1 kinds are `steps`, `formula`, `plot`, `check`, `cards`, `compare`, `flow` and `actions`.
 - **Tier 2** (tool data reference blocks): fenced blocks with info string `ui:ref` reference durable tool-produced entities (`kind: quiz`, `timeline` or `plugin` plus `id` and optional `title`) so the model emits a single compact reference instead of repeating structured tool payloads.
 
@@ -32,7 +32,7 @@ Non-goals: replacing Markdown with standalone JSONL or a proprietary full-respon
 
 The [shared cases](fixtures/ui-fabric/cases.json) encode ordered pairs of field name and value. An empty name denotes an item. Repeated names preserve order. A title may follow the opening language as `title="…"`. In a streaming preview the last unfinished line waits for a newline. A static export retains that line. Body limits exclude the line break immediately before the closing fence. Unknown or excessive blocks export as quoted text. Actions are always omitted. Ordinary fences match their opening character and minimum length.
 
-Steps use numbered `name | detail` items. Cards use `front | back`. Comparisons use `cols`, pipe rows and `verdict`. A check starts at `q`, uses repeated `a` options with a leading star on the correct choice or a free response `answer`, then `why`. Math accepts `tex`, repeated `expr`, `x` ranges, `param name` values with range and step, `mark` coordinates and a `note`. Flow uses `dir` and `A[label] -> B[label]: caption`. References bind only to results the host already authorizes. The [library guide](../../daemon/internal/courses/readme.go) describes storage in v5 Spaces. StudyDocument stays at v9. The [surface contract](0054-intelligent-ui-fabric-surfaces.md) defines the response quota.
+Steps use numbered `name | detail` items. Cards use `front | back`. Comparisons use `cols`, pipe rows and `verdict`. A check starts at `q`, uses repeated `a` options with a leading star on the correct choice or a free response `answer`, then `why`. Math accepts `tex`, repeated `expr`, `x` ranges, `param name` values with range and step, `mark` coordinates and a `note`. Flow uses `dir` and `A[label] -> B[label]: caption`. A reference uses `kind` and `id` on separate lines or on one line (`kind: quiz id: q42`). The host resolves only authorized results. The [library guide](../../daemon/internal/courses/readme.go) describes storage in v5 Spaces. StudyDocument stays at v9. The [surface contract](0054-intelligent-ui-fabric-surfaces.md) defines the response quota.
 
 ### Agent prompt, history compaction and citation integrity
 
@@ -65,4 +65,6 @@ Steps use numbered `name | detail` items. Cards use `front | back`. Comparisons 
 
 ## Evidence
 
-Pending until implementation.
+- [Dart parser tests](../../app/test/ui_fabric_parser_test.dart) and [Go portable tests](../../daemon/internal/portable/ui_fallback_test.go) read the same [fixtures](fixtures/ui-fabric/cases.json) for ordered fields, partial lines, limits, ordinary fences and malformed input.
+- [Agent policy tests](../../agent/src/ui-fabric.test.mjs) exercise intent examples, ordinary code, the plain preference, proposal evidence and paste receipts. [Canvas runner tests](../../agent/src/canvas-agent.test.mjs) cover history budgets, source buttons and the literal quotation repair loop.
+- [Flutter copy and export tests](../../app/test/ui_fabric_fallback_test.dart) verify the shared Markdown projection and exclude interaction state. The Go suite also checks both link policies, missing library files and opt-in flow diagrams.

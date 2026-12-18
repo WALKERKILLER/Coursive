@@ -31,16 +31,18 @@ class UiFabricContext {
     this.resolveRef,
     this.prepareEvidence,
     this.blockKey,
+    this.displayedTitle,
   });
   final UiFabricSurface surface;
   final String scopeId;
+  final String? displayedTitle;
   final UiFabricStateStore store;
   final bool _interactive;
   final double _lodScale;
   final Listenable? viewport;
   final bool Function()? canInteract;
   final double Function()? scale;
-  final void Function(FabricBlock, String)? onAskStep;
+  final void Function(FabricBlock, int)? onAskStep;
   bool get interactive => _interactive && (canInteract?.call() ?? true);
   double get lodScale => scale?.call() ?? _lodScale;
   final Set<String> allowed;
