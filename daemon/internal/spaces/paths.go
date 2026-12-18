@@ -50,7 +50,7 @@ func validMaterialPath(name string) bool {
 		return false
 	}
 	for _, seg := range strings.Split(name, "/") {
-		if strings.HasPrefix(seg, ".") || strings.TrimRight(seg, " .") != seg || len(seg) > 255 || portable.ReservedName(seg) || portable.InvalidName(seg) {
+		if strings.HasPrefix(seg, ".") || !portable.ValidComponent(seg) {
 			return false
 		}
 	}
@@ -58,15 +58,12 @@ func validMaterialPath(name string) bool {
 }
 
 func (p MaterialPaths) Allocate(folder, name, hash string) string {
-	leaf := portable.Component(path.Base(name), "asset", 160, 200)
+	leaf := portable.Filename(name)
 	ext := path.Ext(leaf)
 	if len(ext) > 24 {
 		ext = ""
 	}
 	stem := strings.TrimSuffix(leaf, ext)
-	if original := path.Ext(name); len(original) > 1 && len(original) <= 24 && ext == "" {
-		ext = "." + portable.Component(original[1:], "bin", 16, 24)
-	}
 	switch strings.ToLower(leaf) {
 	case "library.migrating", "library.v4.bak", "library.db", "device.db", "learning.db", "sync.json", "keys.json", "seal.key", "auth.json", "notes":
 		stem = "_" + stem

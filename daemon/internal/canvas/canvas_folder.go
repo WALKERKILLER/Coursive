@@ -9,9 +9,9 @@ import (
 	"path"
 	"sort"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
+	"github.com/walkerkiller/coursive/daemon/internal/portable"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
@@ -23,13 +23,7 @@ func ValidMaterialPath(rel string, allowRoot bool) bool {
 		return false
 	}
 	for _, part := range strings.Split(rel, "/") {
-		if len(part) > 255 || strings.HasPrefix(part, ".") || strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ") ||
-			strings.ContainsAny(part, `\:*?"<>|`) || strings.IndexFunc(part, unicode.IsControl) >= 0 {
-			return false
-		}
-		base, _, _ := strings.Cut(part, ".")
-		switch strings.ToUpper(strings.TrimRight(base, " ")) {
-		case "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "COM¹", "COM²", "COM³", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9", "LPT¹", "LPT²", "LPT³":
+		if strings.HasPrefix(part, ".") || !portable.ValidComponent(part) {
 			return false
 		}
 	}

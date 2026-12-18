@@ -140,7 +140,7 @@
     },
     {
       "path": "scripts/verify-endgame.mjs",
-      "sha256": "6b340670edcb3b75a95d0b0bf51a2417000f25143a7dc20d613bb8aca854840c",
+      "sha256": "1e29a67ffe0b0767dcb63f61e436b8e411a64b64eec4973553a278dff2e86401",
       "category": "gate"
     },
     {

@@ -40,3 +40,19 @@ func TestMaterialPaths(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+func TestPortableMaterialNames(t *testing.T) {
+	p := NewMaterialPaths(Space{})
+	h := strings.Repeat("c", 64)
+	for _, name := range []string{strings.Repeat("a", 158) + ".pdf", strings.Repeat("材", 66) + ".pdf", strings.Repeat("b", 140) + ".扫描清晰版.pdf"} {
+		rel := p.Allocate("", name, h)
+		if !validMaterialPath(rel) || !strings.HasSuffix(rel, ".pdf") {
+			t.Errorf("lost extension: %q", rel)
+		}
+	}
+	for _, bad := range []string{"NUL .pdf", "LPT².txt", "data\u0085.pdf", "data\u007f.pdf", "COM1", "a. ", ".tmp"} {
+		if validMaterialPath("materials/" + bad) {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+}

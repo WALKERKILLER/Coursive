@@ -239,7 +239,7 @@ func TestThreePlatformLibraryExchange(t *testing.T) {
 }
 
 func TestPortableLibraryNames(t *testing.T) {
-	for _, name := range []string{"CON", "NUL.txt", "Aux", "PRN.md", "com1", "LPT9.doc", "a:stream", "a<b", "a>b", "a\"b", "a|b", "a?b", "a*b", "end ", "dot."} {
+	for _, name := range []string{"CON", "NUL.txt", "Aux", "PRN.md", "com1", "LPT9.doc", "LPT².doc", "NUL .txt", "COM1 .txt", "COM³.txt", "data\u0085.pdf", "a:stream", "a<b", "a>b", "a\"b", "a|b", "a?b", "a*b", "end ", "dot."} {
 		if portablePath("library/" + testContent + "notes/" + name) {
 			t.Fatal(name)
 		}

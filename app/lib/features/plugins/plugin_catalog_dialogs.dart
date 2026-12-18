@@ -144,7 +144,9 @@ class _CatalogsDialogState extends State<PluginCatalogsDialog> {
         ];
         _errors = jsonList(c['errors']);
       });
-    } catch (_) {}
+    } catch (e) {
+      if (mounted) showToast(context, pluginErr(e), kind: ToastKind.error);
+    }
   }
 
   Future<void> _run(Future<void> Function() f) async {

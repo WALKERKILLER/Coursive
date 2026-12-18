@@ -1,6 +1,7 @@
 package portable
 
 import (
+	"path"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -22,9 +23,29 @@ func ReservedName(name string) bool {
 	return false
 }
 
-// Component returns a single canonical segment. Escape a device name even
-// if it only becomes one after truncation (for example CON.longname).
-func Component(value, fallback string, runes, bytes int) string {
+// ValidComponent checks a complete filesystem segment, including imported
+// names. Callers separately enforce NFC and their own hidden-file policy.
+func ValidComponent(s string) bool {
+	return s != "" && len(s) <= 255 && utf8.ValidString(s) &&
+		strings.TrimRight(s, " .") == s && !ReservedName(s) && !InvalidName(s) &&
+		strings.IndexFunc(s, unicode.IsControl) < 0
+}
+
+// Filename keeps the extension intact when shortening a long material name.
+func Filename(name string) string {
+	name = cleanComponent(path.Base(name))
+	ext := path.Ext(name)
+	if ReservedName(name) {
+		name = "_" + name
+	}
+	if len(ext) > 1 && len(ext) <= 24 && (len(name) > 200 || utf8.RuneCountInString(name) > 160) {
+		stem := Component(strings.TrimSuffix(name, ext), "asset", 160-utf8.RuneCountInString(ext), 200-len(ext))
+		return stem + ext
+	}
+	return Component(name, "asset", 160, 200)
+}
+
+func cleanComponent(value string) string {
 	clean := strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || strings.ContainsRune(`<>:"/\|?*`, r) {
 			return -1
@@ -32,7 +53,13 @@ func Component(value, fallback string, runes, bytes int) string {
 		return r
 	}, strings.ToValidUTF8(value, ""))
 	clean = norm.NFC.String(strings.Join(strings.Fields(clean), " "))
-	clean = strings.Trim(clean, " .")
+	return strings.Trim(clean, " .")
+}
+
+// Component returns a single canonical segment. Escape a device name even
+// if it only becomes one after truncation (for example CON.longname).
+func Component(value, fallback string, runes, bytes int) string {
+	clean := cleanComponent(value)
 	var b strings.Builder
 	for _, r := range clean {
 		if runes <= 0 || b.Len()+utf8.RuneLen(r) > bytes {

@@ -50,7 +50,7 @@ class CanvasThreadSession extends ChangeNotifier {
   bool _stopRequested = false;
   Timer? saveTimer, pollTimer;
   int asideAnswerVersion = 0;
-  Future<void> saving = Future.value();
+  Future<bool> _saving = Future.value(true);
   Map<String, dynamic> get query => jsonDecode(jsonEncode(data!['query'])) as Map<String, dynamic>;
   final core = ChatCoreController();
   List get turns => data!['turns'] as List;
@@ -160,22 +160,27 @@ class CanvasThreadSession extends ChangeNotifier {
   }
 
   Future<bool> flush() async {
-    if (saveTimer?.isActive == true) return save();
-    await saving;
-    return true;
+    // A completed autosave may have failed. Retry the latest snapshot in
+    // the switch lease, and veto release if the draft is still not durable.
+    while (true) {
+      if (saveTimer?.isActive == true) return save();
+      final pending = _saving;
+      final saved = await pending;
+      if (pending != _saving || saveTimer?.isActive == true) continue;
+      return saved || await save();
+    }
   }
 
   Future<bool> save() async {
     saveTimer?.cancel();
     if (data == null) return false;
     summarize();
-    bool ok = true;
     data!.remove('activeLeafId');
     data!.addAll(core.store.snapshot(turns));
     final snapshot = jsonDecode(jsonEncode(data!)) as Map;
     snapshot['draft'] = input.text;
     snapshot['version'] = 2;
-    saving = saving.catchError((_) {}).then((_) async {
+    return _saving = _saving.then((_) async {
       snapshot['revision'] = data!['revision'];
       try {
         final out = await owner.widget.api.saveStudyConversation(
@@ -185,15 +190,14 @@ class CanvasThreadSession extends ChangeNotifier {
         );
         data!['revision'] = out['revision'];
         data!['version'] = 2;
+        return true;
       } catch (e) {
-        ok = false;
         if (mounted) {
           change(() => error = l10n.studyConversationSaveFailed('$e'));
         }
+        return false;
       }
     });
-    await saving;
-    return ok;
   }
 
   Future<void> attachSnapshot(StudySnapshot snapshot) async {
@@ -681,7 +685,7 @@ class CanvasThreadSession extends ChangeNotifier {
     if (busy && runId != null) {
       unawaited(owner.widget.api.cancelCanvasRun(runId!).catchError((_) => null));
     }
-    if (data != null) unawaited(save());
+    if (data != null && !owner.widget.api.leases.frozen) unawaited(save());
     input.dispose();
     _closed = true;
     super.dispose();

@@ -79,7 +79,13 @@ gate("G1", () => {
   const spaces = directories(join(root, "spaces"));
   check(spaces.length === 50, "expected 50 spaces, got " + spaces.length);
   let boards = 0;
-  function verifyKey(key) {
+  const { libraryId } = json(join(root,"library-format.json"));
+  function verifyKey(key, kind, id) {
+    // Mirror encoding/json's HTML and line separator escapes before hashing.
+    const input = JSON.stringify([libraryId, kind, id]).replace(/[<>&\u2028\u2029]/g,
+      ch => "\\u" + ch.charCodeAt(0).toString(16).padStart(4,"0"));
+    const suffix = createHash("sha256").update(input).digest("hex").slice(0,12);
+    check(typeof id === "string" && id.length && key.endsWith("-" + suffix), kind + " identity hash mismatch");
     const k = key.normalize("NFC");
     const title = k.slice(0,-13);
     check([...title].length<=32 && Buffer.byteLength(title)<=72 &&
@@ -87,15 +93,21 @@ gate("G1", () => {
     check(/^[^<>:"/\\|?*\p{Cc}]+-[a-f0-9]{12}$/u.test(k) && !/[ .]-[a-f0-9]{12}$/.test(k), "unsafe directory " + key);
   }
   for (const key of spaces) {
-    verifyKey(key);
     const record = json(join(root,"spaces",key,"space.json"));
+    verifyKey(key, "space-key", record.spaceId);
     check(record.spaceKey.normalize('NFC')===key.normalize('NFC'), "space key mismatch");
     for (const file of record.materials ?? []) {
       check(/^materials\//.test(file.path) && !/\/[0-9a-f]{64}\//.test(file.path) &&
         /^[a-f0-9]{64}$/.test(file.sha256), "unreadable path or invalid file digest");
     }
     const dir = join(root, "spaces", key, "canvases");
-    if (existsSync(dir)) for (const child of directories(dir)) { verifyKey(child); boards++; }
+    if (existsSync(dir)) for (const child of directories(dir)) {
+      const board = json(join(dir,child,"canvas.json"));
+      verifyKey(child, "canvas", board.canvasId);
+      check(board.spaceId === record.spaceId && board.canvasKey.normalize("NFC") === child.normalize("NFC"),
+        "canvas owner or key mismatch");
+      boards++;
+    }
   }
   check(boards === c.canvases, "canvas directory closure");
 });
@@ -113,8 +125,8 @@ gate("G3", () => {
   const tracker = read("app/lib/core/activity_tracker.dart");
   check(/\.leases\.register\(/.test(tracker) && /final Api\?? _api;/.test(tracker) && /generation\s*==\s*app\.session\.key/.test(tracker) &&
     /Future<void>\?\s+_flushing/.test(tracker), "activity needs lease, fixed API and awaitable flush");
-  runLog(record("endgame-tests"), "flutter", [/activity.*A.*B.*A/i]);
-  runLog(record("endgame-preview"), "switch", [/media disposed/, /ACK ready=true/, /PASS switched/]);
+  runLog(record("endgame-tests"), "flutter", [/activity offline A to B to A/, /activity switch retries/, /failed autosave blocks switching/]);
+  runLog(record("endgame-preview"), "switch", [/gallery=3 errors=0/, /media disposed/, /ACK ready=true/, /PASS switched/, /lsof MP4 [1-9]\d* -> 0/]);
 });
 gate("G4", () => {
   const chain = ["vault", "spaces", "canvas", "courses", "export", "library"];
@@ -199,14 +211,18 @@ gate("G9", () => {
   check(Number(node.match(/pass (\d+)/)?.[1]) >= 304, "agent test count");
   runLog(r, "analyze", [/No issues found/]);
   const flutter = runLog(r, "flutter", [/All tests passed!/]);
-  check(Number(flutter.match(/\+(\d+): All tests passed!/)?.[1]) >= 930, "Flutter test count");
+  check(Number(flutter.match(/\+(\d+): All tests passed!/)?.[1]) >= 941, "Flutter test count");
   const checks = runLog(r, "invariants", [/^PASS\s*$/m]);
   for (const test of ["ReindexMutationSequence","SyncSlowTransferConcurrentWrites","UpgradeDeterministic","UpgradeCrashMatrix",
     "JournalRecoveryWithoutDB","PublicToolSnapshot","SchemaParity","UpgradeRemoteV5LocalV4","ConcurrentUpgradePublish"]) {
     check(checks.includes("--- PASS: Test" + test + " ("), "missing invariant " + test);
   }
+  runLog(r, "vet", [/go vet/]);
+  runLog(r, "syntax", [/check/]);
   const preview = record("endgame-preview");
-  runLog(preview, "smoke", [/offline catalog/, /handout/, /socratic/, /round-trip cards=/, /failures 0/]);
+  runLog(preview, "smoke", [/offline catalog signed cards 3/, /handout/, /socratic/, /round-trip cards=/,
+    /scene\.png bytes=[1-9]/, /scene\.pdf bytes=[1-9]/, /Notes\.md bytes=[1-9]/, /failures 0/,
+    /Installed native UI/, /both isolated ports released/]);
   const manifest = json(join(installed,"Resources/build-manifest.json"));
   check(manifest.commit === git("rev-parse","HEAD"), "installed build must match HEAD");
   for (const key of ["Info.plist","MacOS/preview-service","MacOS/coursive-daemon","Frameworks/App.framework/Versions/A/App",
