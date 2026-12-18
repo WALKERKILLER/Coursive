@@ -1,3 +1,5 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
 import '../../core/api.dart';
 import '../../core/plugin_navigation.dart';
 import '../../core/plugins.dart';
@@ -24,13 +26,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import 'study_canvas.dart';
-import 'study_canvas_cards.dart';
-import 'study_canvas_scene.dart';
 import 'study_document.dart';
-import 'study_export.dart';
-import 'study_link_import.dart';
-import 'study_source_navigation.dart';
+import 'study_learning.dart';
 
 /// The slot target plugin canvas tools render in (`uiSlotCatalog`).
 const _canvasTools = 'canvas.toolbar.tools';
@@ -39,7 +36,8 @@ const _canvasSlotWidth = 240.0;
 
 const _pluginActionExtent = 40.0;
 
-extension StudyPlugins on SceneRenderer {
+mixin StudyPlugins on SceneBase {
+  @override
   /// The enabled plugin ids, or none outside the app shell.
   Set<String> activePlugins() {
     try {
@@ -49,6 +47,7 @@ extension StudyPlugins on SceneRenderer {
     }
   }
 
+  @override
   Widget overlayPanel(StudyDocument d, String key) {
     final active = context.watch<UiSlotRegistry?>()?.contributions('canvas.overlay');
     final overlay = active?.where((c) => c.registrationKey == key).firstOrNull;
@@ -145,6 +144,7 @@ extension StudyPlugins on SceneRenderer {
     return sha256.convert(utf8.encode(ref)).toString();
   }
 
+  @override
   Iterable<Widget> cardSlotItems(StudyCard card) sync* {
     final registry = context.read<UiSlotRegistry?>();
     if (registry == null) return;
@@ -195,6 +195,7 @@ extension StudyPlugins on SceneRenderer {
     }
   }
 
+  @override
   Widget pluginObject(StudyPluginObject o, Rect stage, bool active) => Positioned(
     key: ValueKey('study-plugin/${o.id}'),
     left: o.rect.left - stage.left,
@@ -386,6 +387,7 @@ extension StudyPlugins on SceneRenderer {
     };
   }
 
+  @override
   void plugins() {
     final d = document!;
     showModalBottomSheet<void>(
@@ -470,6 +472,7 @@ extension StudyPlugins on SceneRenderer {
     );
   }
 
+  @override
   /// Commits a tool's `canvas` batch: checked whole against the current plugin
   /// objects, shown for approval when it overwrites or deletes, and refused
   /// whole when the canvas changed in between.

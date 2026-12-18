@@ -1,3 +1,4 @@
+import 'canvas_ports.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 
@@ -8,7 +9,6 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart' hide DrawerController;
 
-import 'study_canvas_conversations.dart';
 import 'study_document.dart';
 import 'study_theme.dart';
 import 'study_transform.dart';
@@ -39,7 +39,8 @@ Rect sourceBounds(StudyCard card) {
   return Rect.fromCenter(center: area.center, width: width, height: height);
 }
 
-extension StudyAgentUI on DrawerController {
+mixin StudyAgentUI on DrawerBase {
+  @override
   Future<void> editKnowledge(StudyCard original) async {
     final card = original.copy();
     final title = TextEditingController(text: card.title);
@@ -180,6 +181,7 @@ extension StudyAgentUI on DrawerController {
     d.changed();
   }
 
+  @override
   Future<void> connectionSettings() async {
     await showModalBottomSheet<void>(
       context: context,

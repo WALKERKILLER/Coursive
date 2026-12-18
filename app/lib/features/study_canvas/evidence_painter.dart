@@ -1,5 +1,5 @@
+import 'canvas_ports.dart';
 import '../../theme/tokens.dart';
-import 'canvas_workspace.dart';
 
 import 'dart:math' as math;
 
@@ -18,7 +18,7 @@ class CanvasEvidencePainter extends CustomPainter {
           s.evidence.evidenceLanding,
         ]),
       );
-  final CanvasWorkspace s;
+  final CanvasScope s;
 
   @override
   void paint(Canvas canvas, Size size) {

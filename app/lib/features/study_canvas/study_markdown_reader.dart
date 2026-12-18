@@ -1,3 +1,5 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
 import '../../core/reference_navigation.dart';
 import '../../core/study_reference.dart';
 import '../../l10n/l10n.dart';
@@ -22,12 +24,8 @@ import 'package:flutter/rendering.dart';
 import 'package:path/path.dart' as file_path;
 import 'package:val_latex_flutter/val_latex_flutter.dart' hide Segment;
 
-import 'study_canvas.dart';
-import 'study_canvas_cards.dart';
 import 'study_document.dart';
-import 'study_material_reader.dart';
 import 'study_pdf_selection.dart';
-import 'study_source_navigation.dart';
 import 'text_fingerprint.dart';
 
 /// Native selection offsets address rendered text. Only a verified, literal
@@ -55,7 +53,7 @@ class _MarkdownPassage {
   }
 }
 
-typedef CanvasMarkdownMark = ({StudyAnchor anchor, bool highlight});
+
 
 typedef _MarkdownFragment = ({
   RenderBox renderObject,
@@ -65,7 +63,7 @@ typedef _MarkdownFragment = ({
   String? mathSource,
 });
 
-extension StudyMarkdownEditing on MaterialReaderController {
+mixin StudyMarkdownEditing on MaterialReaderBase {
   List<CanvasMarkdownMark> _marksFor(StudyCard card, int block) {
     final d = document!;
     if (!identical(markdownMarksDocument, d) || markdownMarksEdit != d.edit) {
@@ -91,6 +89,7 @@ extension StudyMarkdownEditing on MaterialReaderController {
     return [...?marks?[block], ...?marks?[null]];
   }
 
+  @override
   Widget markdownPassage(
     StudyCard card,
     String body, {
@@ -202,6 +201,7 @@ extension StudyMarkdownEditing on MaterialReaderController {
     );
   }
 
+  @override
   void openMarkdownReference(CoursiveRef ref) {
     final lectureId = widget.player?.lectureId ?? '';
     if (focusedMaterial == null && canvasScope.evidence.followCanvasReference(ref, lectureId)) {
@@ -223,6 +223,7 @@ extension StudyMarkdownEditing on MaterialReaderController {
 
   // Keep exact anchors in the unchanged prefix and suffix of a source edit.
   // An annotation whose passage was replaced keeps its original quotation.
+  @override
   void rebaseMarkdownNotes(StudyCard card, String next) {
     final old = card.text;
     if (!card.markdownReader || old == next) return;
@@ -255,6 +256,7 @@ extension StudyMarkdownEditing on MaterialReaderController {
     quote: passage.sourceQuote,
   );
 
+  @override
   Map<String, dynamic> passageQuery(StudyAnchor a) => {
     'objects': [a.objectId],
     'include_video': false,
@@ -299,6 +301,7 @@ extension StudyMarkdownEditing on MaterialReaderController {
     showPassageCard(note);
   }
 
+  @override
   Widget passageEditor(StudyCard card, {required bool canvas}) {
     final field = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 40),

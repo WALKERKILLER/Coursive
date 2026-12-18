@@ -1,3 +1,6 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
+import 'canvas_tool_widgets.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
@@ -7,22 +10,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'study_agent_ui.dart';
 import 'study_audio.dart';
-import 'study_canvas.dart';
-import 'study_canvas_scene.dart';
 import 'study_card.dart';
-import 'study_card_fork.dart';
-import 'study_card_memory.dart';
-import 'study_clip_transcript.dart';
-import 'study_conversation_ui.dart';
 import 'study_document.dart';
-import 'study_document_parse.dart';
-import 'study_interaction.dart';
 import 'study_pdf_column.dart';
-import 'study_plugin_ui.dart';
-import 'study_source_navigation.dart';
-import 'study_toolbar_ui.dart';
 import 'study_transform.dart';
 
 enum _AsideAction { center, reader, source, fold, more }
@@ -35,7 +26,8 @@ List<_AsideAction> _asideActions(StudyCard card) => [
   _AsideAction.more,
 ];
 
-extension CanvasCards on SceneRenderer {
+mixin CanvasCards on SceneBase {
+  @override
   String cardHeader(StudyCard card) {
     if (card.headerTitle.isNotEmpty) return card.headerTitle;
     // Older local recordings were imported under their private recovery filename.
@@ -61,6 +53,7 @@ extension CanvasCards on SceneRenderer {
     return card.title;
   }
 
+  @override
   Future<String?> askCardTitle(String initial) async {
     var title = initial;
     return showDialog<String>(
@@ -121,6 +114,7 @@ extension CanvasCards on SceneRenderer {
         : '${l10n.studyHandoutAside} · $question';
   }
 
+  @override
   void fitFoldedAside(StudyCard card) {
     card.rect = StudyCardTransform(card).withLayoutHeight(asideCollapsedHeight);
     final expanded = card.unfoldedLayoutWidth ??= card.contentRect.width / card.contentScale;
@@ -156,6 +150,7 @@ extension CanvasCards on SceneRenderer {
     }
   }
 
+  @override
   void setCardCollapsed(StudyCard card, bool collapsed) {
     if (card.derivedAsideCard) {
       if (collapsed && canvasScope.edits.editingPassage == card.id) {
@@ -193,6 +188,7 @@ extension CanvasCards on SceneRenderer {
       );
   }
 
+  @override
   void fitAsideHeight(StudyCard card, double bodyHeight) {
     final d = document;
     if (!mounted ||
@@ -227,6 +223,7 @@ extension CanvasCards on SceneRenderer {
     invalidateScene();
   }
 
+  @override
   Widget plainCardText(StudyCard c) => Padding(
     key: ValueKey('${c.id}:$cardTextEpoch'),
     padding: EdgeInsets.all(c.passageNote ? Space.md : 20),
@@ -251,6 +248,7 @@ extension CanvasCards on SceneRenderer {
     ),
   );
 
+  @override
   Widget buildCard(StudyCard c) {
     final d = document!, chrome = StudyChrome.of(context), cs = Theme.of(context).colorScheme;
     Widget action(String tooltip, IconData icon, VoidCallback? onPressed) {

@@ -1,3 +1,5 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
 import '../../core/api.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
@@ -14,18 +16,12 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'study_agent_ui.dart';
-import 'study_canvas.dart';
-import 'study_canvas_editing.dart';
-import 'study_conversation_ui.dart';
 import 'study_document.dart';
-import 'study_export.dart';
-import 'study_interaction.dart';
 import 'study_interaction_widgets.dart';
 import 'study_shape.dart';
-import 'study_source_navigation.dart';
 import 'study_transform.dart';
 
-extension StudySelectionTools on EditingController {
+mixin StudySelectionTools on EditingBase {
   String _kindLabel(StudySelectionKind kind) => switch (kind) {
     StudySelectionKind.ink => l10n.studySelectInk,
     StudySelectionKind.text => l10n.studySelectText,
@@ -34,6 +30,7 @@ extension StudySelectionTools on EditingController {
     StudySelectionKind.other => l10n.studySelectOther,
   };
 
+  @override
   Future<void> editSelectionFilters() async {
     final chosen = Set.of(selectionKinds);
     final applied = await showDialog<bool>(
@@ -76,6 +73,7 @@ extension StudySelectionTools on EditingController {
     await prefs.setStringList('study.selection.kinds', chosen.map((k) => k.name).toList());
   }
 
+  @override
   bool get canDuplicateSelection =>
       detail.strokeIds.isNotEmpty || document!.cardsById(selection).any((c) => c.duplicable);
 
@@ -95,6 +93,7 @@ extension StudySelectionTools on EditingController {
     styleInk(r, width: w);
   }
 
+  @override
   /// Editing actions for a selection, behind the bar's 「…」.
   Widget selectionActions({StudyCard? directCard}) {
     final content = selection.isNotEmpty || detail.strokeIds.isNotEmpty;
@@ -171,6 +170,7 @@ extension StudySelectionTools on EditingController {
     );
   }
 
+  @override
   Future<void> selectionJob(Future<void> Function() work) async {
     if (selectionBusy || document == null) return;
     update(() => selectionBusy = true);
@@ -183,6 +183,7 @@ extension StudySelectionTools on EditingController {
     }
   }
 
+  @override
   void checkSelectionEdit(StudyDocument d, int edit) {
     if (!mounted || document != d || d.edit != edit) {
       throw FormatException(l10n.studySelectionChanged);
@@ -191,6 +192,7 @@ extension StudySelectionTools on EditingController {
     if (d.cards.length >= 1998) throw FormatException(l10n.studyCardLimit);
   }
 
+  @override
   Future<List<StudyAnchor>> selectionSources(Map<String, dynamic> query) async {
     if (!await canvasScope.mount.flush()) throw FormatException(l10n.studySelectionChanged);
     if (!mounted) return [];
@@ -199,6 +201,7 @@ extension StudySelectionTools on EditingController {
     return [for (final s in context['sources'] as List? ?? []) StudyAnchor.fromJson(s['anchor'] as Map)];
   }
 
+  @override
   Future<Uint8List> regionImage(Rect region, {List<Offset> polygon = const []}) async {
     update(() => canvasScope.viewport.visibility.capture = region);
     try {
@@ -267,6 +270,7 @@ extension StudySelectionTools on EditingController {
     }
   }
 
+  @override
   Future<void> captureRegionCard() => selectionJob(() async {
     final d = document!, edit = d.edit, region = regionSelection;
     if (region == null) throw FormatException(l10n.studySelectionEmpty);
@@ -303,6 +307,7 @@ extension StudySelectionTools on EditingController {
     if (mounted) await canvasScope.mount.flush();
   });
 
+  @override
   Future<void> linkSelection() async {
     final d = document!, edit = d.edit, bounds = regionSelection;
     if (bounds == null) throw FormatException(l10n.studySelectionEmpty);
@@ -415,6 +420,7 @@ extension StudySelectionTools on EditingController {
     await canvasScope.mount.flush();
   }
 
+  @override
   Future<void> recognizeSelectedInk() async {
     final d = document!, edit = d.edit;
     final ink = d.strokes.where((s) => detail.strokeIds.contains(s.id) && d.strokeVisible(s)).toList();

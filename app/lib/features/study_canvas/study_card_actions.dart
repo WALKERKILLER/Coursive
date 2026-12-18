@@ -1,3 +1,5 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
 import '../../l10n/l10n.dart';
 
 import 'dart:async';
@@ -9,20 +11,16 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'study_canvas.dart';
-import 'study_canvas_editing.dart';
 import 'study_document.dart';
-import 'study_interaction.dart';
 import 'study_interaction_widgets.dart';
 import 'study_selection_geometry.dart';
-import 'study_selection_overlay.dart';
-import 'study_selection_tools.dart';
 import 'study_transform.dart';
 
-extension StudyCardActions on EditingController {
+mixin StudyCardActions on EditingBase {
   static const _overviewTarget = 44.0;
   static const _overviewSize = Size(_overviewTarget * 2 + 1, _overviewTarget);
 
+  @override
   Rect? overviewActionRect(StudyDocument d, StudyCard card) {
     final bounds = card.visualBounds;
     if (canvasScope.viewport.visibility.showsDetail(card) ||
@@ -51,6 +49,7 @@ extension StudyCardActions on EditingController {
     return at == null ? null : at & _overviewSize;
   }
 
+  @override
   Widget overviewActions(StudyDocument d, StudyCard card) {
     Widget action(IconData icon, String label, VoidCallback run) => SizedBox.square(
       dimension: _overviewTarget,
@@ -97,6 +96,7 @@ extension StudyCardActions on EditingController {
     );
   }
 
+  @override
   List<Widget> cardSelectionActions(StudyCard card) {
     final d = document!;
     final busy = selectionBusy || canvasScope.repository.importing;
@@ -148,6 +148,7 @@ extension StudyCardActions on EditingController {
     ];
   }
 
+  @override
   Widget cardSelectionBar(StudyCard card) => KeyedSubtree(
     key: cardActionsKey,
     child: selectionBar(directCard: card),

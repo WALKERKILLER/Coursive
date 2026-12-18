@@ -1,3 +1,4 @@
+import 'canvas_ports.dart';
 import '../../l10n/l10n.dart';
 
 import 'dart:async';
@@ -6,11 +7,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'study_document.dart';
-import 'study_material_reader.dart';
 import 'study_paper_reader.dart';
-import 'study_selection_tools.dart';
 
-extension StudyPaperFocus on MaterialReaderController {
+mixin StudyPaperFocus on MaterialReaderBase {
+  @override
   Widget paperReader(StudyDocument d, StudyCard card, Widget body) {
     final paged = card.type == 'pdfdoc';
     final native = paged && inlinePDF;

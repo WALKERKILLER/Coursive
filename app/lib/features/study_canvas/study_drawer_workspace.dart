@@ -1,3 +1,5 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 
@@ -6,11 +8,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'study_canvas_cards.dart';
 import 'study_document.dart';
-import 'study_drawer.dart';
 
-extension CanvasDrawerWorkspace on CanvasDrawerState {
+mixin CanvasDrawerWorkspace<W extends StatefulWidget> on CanvasDrawerBase<W> {
   Map<String, dynamic> _cardFocus(StudyCard card, {int? selectedPage, bool followSelection = false}) {
     final detail = owner.edits.detail, body = card.contentText;
     final passage =
@@ -42,6 +42,7 @@ extension CanvasDrawerWorkspace on CanvasDrawerState {
     };
   }
 
+  @override
   Map<String, dynamic>? get ambientFocus {
     final d = owner.document;
     final id =
@@ -90,6 +91,7 @@ extension CanvasDrawerWorkspace on CanvasDrawerState {
     }
   }
 
+  @override
   Widget resourceMenu() {
     final style = Theme.of(context).textTheme.labelSmall;
     return ConstrainedBox(

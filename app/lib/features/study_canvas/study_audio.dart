@@ -1,3 +1,5 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
 
@@ -12,8 +14,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
 import 'study_document.dart';
-import 'study_document_time.dart';
-import 'study_import.dart';
 
 String recordingTitle(DateTime time) {
   String two(int value) => value.toString().padLeft(2, '0');
@@ -24,7 +24,7 @@ String recordingTitle(DateTime time) {
 String takeKey(String workspace, String cardId) =>
     sha256.convert(utf8.encode('$workspace/$cardId')).toString();
 
-extension CanvasAudio on MediaController {
+mixin CanvasAudio on MediaBase {
   Future<File> _localTake(String cardId) async {
     final root = await getApplicationSupportDirectory();
     final dir = Directory(file_path.join(root.path, 'recordings'));
@@ -33,6 +33,7 @@ extension CanvasAudio on MediaController {
     return File(file_path.join(dir.path, '$key.m4a'));
   }
 
+  @override
   Future<void> closeMicrophone(AudioRecorder recorder) async {
     try {
       await recorder.stop();
@@ -41,6 +42,7 @@ extension CanvasAudio on MediaController {
     }
   }
 
+  @override
   Future<void> startRecording() async {
     final d = document;
     if (d == null || recordingTransition || microphone != null || !d.editable(d.activeLayer)) {
@@ -94,6 +96,7 @@ extension CanvasAudio on MediaController {
     }
   }
 
+  @override
   Future<void> finishRecording() async {
     final recorder = microphone, id = recordingCard, d = document;
     if (recorder == null || id == null || recordingTransition) return;
@@ -134,6 +137,7 @@ extension CanvasAudio on MediaController {
     if (saved != null && await canvasScope.mount.flush(commitEditor: false)) await file.delete();
   }
 
+  @override
   Widget recordingBody(StudyCard card) {
     if (canvasScope.transfer.importProgress.containsKey(card.id)) {
       return canvasScope.transfer.importBody(card);

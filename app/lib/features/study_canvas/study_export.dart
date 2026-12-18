@@ -1,3 +1,4 @@
+import 'canvas_ports.dart';
 import '../../core/android_bridge.dart';
 import '../../core/api.dart';
 import '../../core/mobile_platform.dart';
@@ -19,10 +20,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as file_path;
 
-import 'study_assistant.dart';
-import 'study_import.dart';
 
-extension StudySelectionExport on ImportExportService {
+mixin StudySelectionExport on ImportExportBase {
+  @override
   bool showExportTarget(String id) {
     final d = document;
     if (d == null || canvasScope.viewport.size.isEmpty) return false;
@@ -46,6 +46,7 @@ extension StudySelectionExport on ImportExportService {
     return true;
   }
 
+  @override
   Future<void> chooseExport() async {
     final choice = await showDialog<ExportChoice>(
       context: context,
@@ -56,6 +57,7 @@ extension StudySelectionExport on ImportExportService {
     if (mounted && choice != null) await _writeExport(choice);
   }
 
+  @override
   Future<void> exportSelectionMarkdown() =>
       _writeExport((format: CanvasFormat.markdown, selected: true, media: false, dpi: 192));
 
@@ -122,6 +124,7 @@ extension StudySelectionExport on ImportExportService {
     }
   }
 
+  @override
   Future<bool> saveCanvasText(
     String content, {
     required String name,

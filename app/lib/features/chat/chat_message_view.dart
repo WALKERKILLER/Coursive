@@ -15,7 +15,7 @@ import '../practice/quiz.dart';
 import '../practice/quiz_models.dart';
 import '../schedule/schedule_widgets.dart';
 import '../assistant/assistant_controller.dart';
-import '../assistant/bot_ops.dart';
+import '../assistant/bot_op_history.dart';
 import 'chat_approval_card.dart';
 import '../../l10n/l10n.dart';
 import 'chat_cards.dart';
@@ -441,9 +441,7 @@ class ChatMessageView extends StatelessWidget {
               for (final shot in (turn['attachments'] as List).whereType<Map>())
                 CanvasShot(
                   key: ValueKey('study-turn-shot-${shot['id']}'),
-                  image: NetworkImage(
-                    owner.widget.api.studyAttachmentUrl(owner.widget.apiWorkspace, '${shot['id']}'),
-                  ),
+                  image: NetworkImage(owner.attachmentUrl('${shot['id']}')),
                 ),
             ],
           ),
@@ -579,7 +577,7 @@ Widget _appChip(BuildContext context, ChatBlock b, Map<String, dynamic> op) {
     actionLabel: op['op'] == 'open' ? l10n.commonBack : l10n.commonUndo,
     doneLabel: op['op'] == 'open' ? l10n.toolReturned : l10n.commonUndone,
     onAction: op['op'] == 'open'
-        ? (BotOps.canGoBackFrom(op) ? () async => BotOps.back() : null)
+        ? (BotOpHistory.canGoBackFrom(op) ? () async => BotOpHistory.back() : null)
         : undoable
         ? () => a.undoApplied(b)
         : null,

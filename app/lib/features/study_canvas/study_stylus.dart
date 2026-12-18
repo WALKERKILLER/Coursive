@@ -1,3 +1,5 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
 import 'dart:async';
 import 'dart:ui';
 
@@ -6,12 +8,11 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'study_canvas.dart';
-import 'study_canvas_input.dart';
 import 'study_document.dart';
 import 'study_ink.dart';
 
-extension StudyStylus on InkInputController {
+mixin StudyStylus on InkInputBase {
+  @override
   Future<void> startStylus() async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
     // Probe first: EventChannel reports a missing native plugin globally.
@@ -29,6 +30,7 @@ extension StudyStylus on InkInputController {
     unawaited(configureStylus());
   }
 
+  @override
   Future<void> configureStylus() async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
     try {
@@ -39,6 +41,7 @@ extension StudyStylus on InkInputController {
     } on PlatformException catch (_) {}
   }
 
+  @override
   void clearPrediction() {
     predictionExpiry?.cancel();
     predictionExpiry = null;
@@ -106,12 +109,14 @@ extension StudyStylus on InkInputController {
     });
   }
 
+  @override
   void realStylus(PointerEvent e) {
     clearPrediction();
     lastRealStylusTime = e.kind == PointerDeviceKind.stylus ? e.timeStamp.inMilliseconds : null;
     lastRealStylusPosition = e.position;
   }
 
+  @override
   Future<void> stylusSettings() async {
     Map status = {};
     if (defaultTargetPlatform == TargetPlatform.android) {

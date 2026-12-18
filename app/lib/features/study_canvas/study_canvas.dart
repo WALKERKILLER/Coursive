@@ -1,12 +1,13 @@
 import '../../core/api.dart';
 import '../../core/clipboard_files.dart';
 import '../../l10n/l10n.dart';
-import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../player/lecture_player.dart';
 import '../player/pdf_dock.dart';
 import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;
+import 'canvas_config.dart';
 import 'canvas_workspace.dart';
+export 'canvas_config.dart';
 
 import 'dart:async';
 import 'dart:ui' as ui;
@@ -16,15 +17,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'study_assistant.dart';
-import 'study_audio.dart';
-import 'study_conversation_ui.dart';
 import 'study_document.dart';
-import 'study_plugin_ui.dart';
-import 'study_source_navigation.dart';
-import 'study_stylus.dart';
-import 'study_theme.dart';
-import 'study_viewport.dart';
 export 'material_shelf.dart' show StudyAsset;
 export 'study_citations.dart';
 export 'study_canvas_local_video.dart' show CanvasVideoPlayerBuilder;
@@ -35,27 +28,27 @@ export 'study_edge_dock.dart'
     show StudyDockEdge, studyDockMargin, StudyDockPlacement, StudyEdgeDock, studyDockRect;
 export 'study_theme.dart' show StudyChrome;
 
-const studyZoomInset = Space.md;
 
-const studyZoomWidth = 172.0;
 
-enum StudyTool { pan, select, pen, highlighter, eraser, region }
 
-enum RecoveryBaseRead { reopenedDraft, rejectedSave }
 
-const double cardHeaderHeight = 36;
 
-const double asideCollapsedHeight = 40;
 
-const double passageActionWidth = 40;
 
-const double asideOpeningHeight = 160;
 
-const double asideMinHeight = 120;
 
-const double asideMaxHeight = 440;
 
-class StudyCanvas extends StatefulWidget {
+
+
+
+
+
+
+
+
+
+
+class StudyCanvas extends StatefulWidget implements StudyCanvasConfig {
   const StudyCanvas({
     super.key,
     required this.api,
@@ -104,38 +97,66 @@ class StudyCanvas extends StatefulWidget {
        fullscreen = false,
        onInitialCardShown = null,
        seedLessonMaterials = false;
+  @override
   final String? notebookId, title;
+  @override
   bool get standalone => notebookId != null;
+  @override
   String get workspaceId => notebookId ?? ctl.lectureId;
+  @override
   String get canvasId => notebookId ?? ctl.canvasId;
+  @override
   String get apiWorkspace => canvasId;
+  @override
   Map<String, String> get agentWorkspace => {
     'canvas_id': canvasId,
     if (standalone) 'notebook_id': canvasId else 'lecture_id': ctl.lectureId,
   };
+  @override
   int get playheadMs => player?.position.value.inMilliseconds ?? 0;
+  @override
   String get draftKey => standalone ? 'notebook-draft-$notebookId' : 'study-draft-${ctl.lectureId}';
+  @override
   String get canvasPath => api.canvasPath(canvasId);
+  @override
   Future<dynamic> load() => api.studyCanvas(canvasId);
+  @override
   Future<dynamic> save(Map<String, dynamic> document) => api.saveStudyCanvas(canvasId, document);
+  @override
   final Api api;
+  @override
   final LecturePlayer? player;
+  @override
   LecturePlayer get ctl => player!;
+  @override
   final Widget video, panel;
+  @override
   final Widget Function(VoidCallback close)? buildLectureReader;
+  @override
   final VoidCallback? onClassic, onNewCanvas;
+  @override
   final bool seedLessonMaterials;
+  @override
   final String? pdfLibraryRoot;
+  @override
   final Future<List<String>> Function() readClipboardFiles;
+  @override
   final Future<Uint8List?> Function() readClipboardImage;
+  @override
   final Future<DockPDF> Function(String, String) openCanvasPDF;
+  @override
   final VoidCallback onBack;
+  @override
   final ValueChanged<String>? onAsk;
+  @override
   final bool fullscreen;
+  @override
   final String? initialCardId;
 
+  @override
   /// Files dropped on the home screen to start this canvas with.
   final List<XFile> initialFiles;
+  @override
   final VoidCallback? onInitialCardShown;
   @override
   State<StudyCanvas> createState() => StudyCanvasState();

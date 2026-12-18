@@ -1,3 +1,5 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
 
@@ -5,20 +7,17 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
-import 'study_audio.dart';
-import 'study_canvas.dart';
-import 'study_canvas_editing.dart';
 import 'study_document.dart';
-import 'study_selection_tools.dart';
-import 'study_transforms.dart';
 
-extension StudyInteraction on EditingController {
+mixin StudyInteraction on EditingBase {
+  @override
   void updateEraserCursor(Offset local) {
     canvasScope.input.eraserCursor = local;
     canvasScope.input.cursorRadius = canvasScope.tools.eraserSize;
     canvasScope.input.cursor.value++;
   }
 
+  @override
   void eraseAt(Offset a, Offset b) {
     final d = document!;
     final hit = canvasScope.tools.eraserMode == 'stroke'
@@ -27,6 +26,7 @@ extension StudyInteraction on EditingController {
     if (hit) canvasScope.scene.invalidateScene();
   }
 
+  @override
   void startErase(Offset local, Offset p, {StudyStroke? prefix}) {
     document!.beginErase(prefix: prefix);
     if (selectionReady || selection.isNotEmpty) {
@@ -47,6 +47,7 @@ extension StudyInteraction on EditingController {
     updateEraserCursor(local);
   }
 
+  @override
   void finishSelection(Offset end) {
     final d = document!, rectangle = Rect.fromPoints(canvasScope.input.lasso.first, end);
     final polygon = lassoRectangle
@@ -60,6 +61,7 @@ extension StudyInteraction on EditingController {
     if (captureLasso) unawaited(captureRegionCard());
   }
 
+  @override
   void setRegionSelection(Rect r, List<Offset> polygon, {bool keepCrop = false}) {
     final d = document!;
     detail.clear();
@@ -92,6 +94,7 @@ extension StudyInteraction on EditingController {
 
   // Keep the attachment and its handles on the same area, even if the lasso
   // intersects only part of a stroke or document.
+  @override
   void setSelectionCrop(Rect region, List<Offset> polygon) {
     selectionPolygon = List<Offset>.of(polygon);
     regionSelection = region;
@@ -102,6 +105,7 @@ extension StudyInteraction on EditingController {
     canvasScope.input.cursor.value++;
   }
 
+  @override
   Rect? boundsOfSelection() {
     final d = document!;
     final bounds = [
@@ -111,6 +115,7 @@ extension StudyInteraction on EditingController {
     return bounds.isEmpty ? null : bounds.reduce((a, b) => a.expandToInclude(b));
   }
 
+  @override
   void styleInk(Rect bounds, {int? color, double? width}) {
     final d = document!;
     final ink = d.selectedInk(const {}, detail.strokeIds).where((s) => d.editable(s.layer)).toList();
@@ -121,6 +126,7 @@ extension StudyInteraction on EditingController {
     update(() {});
   }
 
+  @override
   void duplicateSelection({Offset? offset}) {
     final d = document!;
     final bounds = selectionBounds ?? boundsOfSelection();
@@ -182,8 +188,10 @@ extension StudyInteraction on EditingController {
     d.changed();
   }
 
+  @override
   void deleteSelection() => removeCards(selection, includeSelectedInk: true);
 
+  @override
   void removeCards(Set<String> ids, {bool includeSelectedInk = false}) {
     if (ids.contains(canvasScope.media.recordingCard)) unawaited(canvasScope.media.finishRecording());
     final d = document!;
@@ -212,6 +220,7 @@ extension StudyInteraction on EditingController {
     d.changed();
   }
 
+  @override
   void clearSelection() => update(() {
     selectionReady = false;
     selectionBounds = null;
@@ -221,6 +230,7 @@ extension StudyInteraction on EditingController {
     canvasScope.input.cursor.value++;
   });
 
+  @override
   bool get hasSelectedImage => document!.cards.any(
     (card) =>
         selection.contains(card.id) &&

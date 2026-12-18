@@ -13,6 +13,7 @@ import 'study_content.dart';
 import 'study_document_index.dart';
 import 'study_geometry.dart';
 import 'study_history.dart';
+import 'study_history_target.dart';
 import 'study_ink.dart';
 import 'study_plugin_objects.dart';
 export 'study_geometry.dart' show studyId;
@@ -22,17 +23,17 @@ export 'study_ink.dart';
 export 'study_content.dart';
 export 'study_brush.dart';
 export 'study_plugin_objects.dart';
-export 'study_learning.dart';
 
 typedef StudyDocument = DocumentModel;
 
-class DocumentModel extends ChangeNotifier {
+class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   static const currentFormatVersion = 9;
   static const _positionLockFormat = 8;
   int revision = 0, edit = 0, formatVersion = 3;
 
   /// The plugin-object revision a plugin batch is checked against. It moves on
   /// every change to [pluginObjects], undo and redo included, and is not saved.
+  @override
   int pluginRevision = 0;
   String baseHash = "";
   // Historical receipts survive saves but do not participate in canvas edits.
@@ -47,12 +48,17 @@ class DocumentModel extends ChangeNotifier {
   }
 
   double zoom = .75;
+  @override
   String activeLayer = 'main';
+  @override
   List<StudyLayer> layers = [StudyLayer('main', l10n.studyDefaultLayer)];
   final _cards = CardIndex();
+  @override
   List<StudyCard> get cards => _cards;
+  @override
   set cards(List<StudyCard> values) => _cards.replaceRange(0, _cards.length, values);
   Iterable<StudyCard> get derivedCards => _cards.ordered(_cards.derived);
+  @override
   StudyCard? cardById(String id) => _cards.byId(id);
   Iterable<StudyCard> cardsIn(Rect area, {Iterable<String> include = const []}) =>
       _cards.within(area, include: include);
@@ -74,7 +80,9 @@ class DocumentModel extends ChangeNotifier {
     return card?.type == 'pdfdoc' ? card!.page : 0;
   }
 
+  @override
   StudyStroke? strokeById(String id) => _ink.byId(id);
+  @override
   int strokeSlot(String id) => _ink.indexOfId(id);
   List<StudyStroke> selectedInk(Set<String> cards, Set<String> ink) {
     final ids = {...ink, for (final id in cards) ...?_ink.anchors[id]};
@@ -82,7 +90,9 @@ class DocumentModel extends ChangeNotifier {
   }
 
   IndexedStrokes _ink = IndexedStrokes(const []);
+  @override
   List<StudyStroke> get strokes => _ink;
+  @override
   set strokes(List<StudyStroke> value) {
     _ink.pictures.dispose();
     _ink = IndexedStrokes(value);
@@ -110,9 +120,13 @@ class DocumentModel extends ChangeNotifier {
       _ink.within(area, include: include);
   Iterable<StudyStroke> inkOnCard(String id) => _ink.anchored(id);
   late final _edges = ConnectionIndex((id) => cardById(id)?.visualBounds ?? _plugins.byId(id)?.rect);
+  @override
   List<StudyConnection> get connections => _edges;
+  @override
   set connections(List<StudyConnection> values) => _edges.replaceRange(0, _edges.length, values);
+  @override
   int connectionSlot(String id) => _edges.indexOfId(id);
+  @override
   StudyConnection? connectionById(String id) => _edges.byId(id);
   Iterable<StudyConnection> connectionsFor(Iterable<String> ids) =>
       _edges.ordered({for (final id in ids) ...?_edges.adjacent[id]});
@@ -122,7 +136,9 @@ class DocumentModel extends ChangeNotifier {
   /// `plugin_objects` in format 5. The canvas draws them and never hit-tests
   /// them, so they cannot take a stroke or a selection.
   final _plugins = SpatialList<StudyPluginObject>((o) => o.id, (o) => o.rect);
+  @override
   List<StudyPluginObject> get pluginObjects => _plugins;
+  @override
   set pluginObjects(List<StudyPluginObject> values) => _plugins.replaceRange(0, _plugins.length, values);
   StudyPluginObject? pluginById(String id) => _plugins.byId(id);
   Iterable<StudyPluginObject> pluginsIn(Rect area) => _plugins.within(area);
@@ -297,6 +313,7 @@ class DocumentModel extends ChangeNotifier {
     _redo.clear();
   }
 
+  @override
   void changed() {
     edit++;
     notifyListeners();
@@ -484,6 +501,7 @@ class DocumentModel extends ChangeNotifier {
 
   EraseUndo? _erase;
   // An in-flight save or recovery checkpoint must never see provisional cuts.
+  @override
   List<StudyStroke> get committedInk {
     final journal = _erase;
     if (journal == null) return strokes;

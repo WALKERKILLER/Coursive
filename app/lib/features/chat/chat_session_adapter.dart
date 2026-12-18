@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'chat_canvas_actions.dart';
 import 'chat_turn_actions.dart';
 import '../study_canvas/study_citations.dart';
-import '../study_canvas/canvas_workspace.dart';
 import '../../core/api.dart';
 import '../../core/chat_core.dart';
 import '../assistant/assistant_controller.dart';
@@ -223,7 +223,7 @@ class CanvasTurnLinks {
     this.retry,
     this.binding = false,
   });
-  final CanvasWorkspace owner;
+  final ChatCanvasActions owner;
   final Key? anchor, answerAnchor;
   final double minimumHeight;
   final ChatBranch? branch;

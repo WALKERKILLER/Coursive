@@ -1,3 +1,5 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
 import '../../core/ui_slots.dart';
 import '../../l10n/l10n.dart';
 import '../player/pdf_dock.dart';
@@ -12,11 +14,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'pdf_selection.dart';
-import 'study_canvas.dart';
 import 'study_document.dart';
-import 'study_material_reader.dart';
 import 'study_plugin_ui.dart';
-import 'study_selection_tools.dart';
 
 enum _PaperAction { annotate, ask, link }
 
@@ -58,7 +57,8 @@ Widget passageSelectionToolbar(
   );
 }
 
-extension CanvasPaperSelection on MaterialReaderController {
+mixin CanvasPaperSelection on MaterialReaderBase {
+  @override
   Widget pdfTextLayer(StudyCard card, int page, {StudyCard? root, DockPDF? pdf}) {
     final source = root ?? card;
     return ValueListenableBuilder<bool>(

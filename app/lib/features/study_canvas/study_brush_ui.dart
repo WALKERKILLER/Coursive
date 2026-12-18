@@ -1,5 +1,8 @@
-import 'canvas_workspace.dart';
 
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
+import 'canvas_tool_widgets.dart';
+import 'study_pen_palette.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -7,32 +10,42 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'study_canvas.dart';
-import 'study_connection_tools.dart';
 import 'study_document.dart';
-import 'study_interaction.dart';
-import 'study_pen_palette.dart';
-import 'study_stylus.dart';
 
-class DrawingTools extends CanvasComponent {
+class DrawingTools extends DrawingToolsBase with StudyPenPalette {
   DrawingTools(super.canvasScope);
+  @override
   StudyTool activeTool = StudyTool.select;
+  @override
   int penColor = 0xff25344a;
+  @override
   double penWidth = 3;
   final _normalWidths = <double>[1, 3, 6];
   final _highlightWidths = <double>[12, 22, 32];
+  @override
   List<double> get widthSlots => brush.family == 'highlighter' ? _highlightWidths : _normalWidths;
+  @override
   StudyBrush brush = const StudyBrush();
+  @override
   double eraserSize = 18;
+  @override
   int presetIndex = 0;
+  @override
   List<StudyPenPreset> presets = StudyPenPreset.defaults();
+  @override
   String eraserMode = 'partial', paperStyle = 'ruled';
+  @override
   int paperColor = 0xffffffff;
+  @override
   StudyDockPlacement penPlacement = const StudyDockPlacement(StudyDockEdge.bottom);
+  @override
   StudyDockPlacement aiPlacement = const StudyDockPlacement(StudyDockEdge.right, .34);
+  @override
   final penItemKeys = <int, GlobalKey>{};
+  @override
   final eraserKey = GlobalKey();
 
+  @override
   Future<void> loadBrushSettings() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -100,6 +113,7 @@ class DrawingTools extends CanvasComponent {
     }
   }
 
+  @override
   Future<void> saveBrushSettings() async {
     final p = presets[presetIndex];
     if (brushNames.values.contains(p.name)) {
@@ -131,6 +145,7 @@ class DrawingTools extends CanvasComponent {
     }
   }
 
+  @override
   void pickPen(int index) {
     update(() {
       if (canvasScope.edits.wholeCardSelected) {
@@ -153,6 +168,7 @@ class DrawingTools extends CanvasComponent {
     unawaited(saveBrushSettings());
   }
 
+  @override
   void chooseTool(StudyTool tool) {
     canvasScope.input.contacts.toolSelected();
     if (canvasScope.edits.editingConnectionId != null) canvasScope.edits.dismissConnection();
@@ -189,6 +205,7 @@ class DrawingTools extends CanvasComponent {
     update(() => activeTool = tool);
   }
 
+  @override
   void quickPen({int? color, double? width}) {
     // Color and width controls resume the selected pen, including after erasing.
     pickPen(presetIndex);
@@ -199,6 +216,7 @@ class DrawingTools extends CanvasComponent {
     unawaited(saveBrushSettings());
   }
 
+  @override
   Future<void> advancedPenSettings({bool eraser = false, int tab = 0}) async {
     final hex = TextEditingController(
       text: (penColor & 0xffffff).toRadixString(16).padLeft(6, '0').toUpperCase(),
@@ -541,78 +559,4 @@ class DrawingTools extends CanvasComponent {
     );
     Future.delayed(const Duration(milliseconds: 400), hex.dispose);
   }
-}
-
-const brushNames = {
-  'ballpoint': '圆珠笔',
-  'fountain': '钢笔',
-  'pencil': '铅笔',
-  'brush': '软笔',
-  'highlighter': '荧光笔',
-};
-
-const penPalette = [
-  0xff26354a,
-  0xff000000,
-  0xff566473,
-  0xff9aa4b0,
-  0xffe65365,
-  0xffb72c45,
-  0xffea7b3c,
-  0xffffb449,
-  0xffffd34f,
-  0xffe4e99a,
-  0xffb1d75c,
-  0xff3ba97e,
-  0xff2d8986,
-  0xff43c9d7,
-  0xff2382ce,
-  0xff3c5bb3,
-  0xff6254d7,
-  0xff9a68ce,
-  0xffc964b3,
-  0xfff2a7ca,
-  0xffb38e72,
-  0xff7d5f4c,
-  0xffffffff,
-  0xffcbd4e4,
-];
-
-class CanvasBrushPreview extends CustomPainter {
-  CanvasBrushPreview(this.color, this.width, this.brush, this.chrome);
-  final int color;
-  final double width;
-  final StudyBrush brush;
-  final StudyChrome chrome;
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-    final paper = Color(color).computeLuminance() > .88 && brush.family != 'highlighter'
-        ? const Color(0xff404348)
-        : Colors.white;
-    canvas.drawRect(Offset.zero & size, Paint()..color = paper);
-    final points = [
-      for (var i = 0; i < 100; i++)
-        InkPoint(
-          Offset(
-            24 + (size.width - 48) * i / 99,
-            size.height / 2 + math.sin(i / 99 * math.pi * 3) * math.min(18, size.height * .3),
-          ),
-          .1 + .9 * math.sin(i / 99 * math.pi),
-        ),
-    ];
-    paintInk(
-      canvas,
-      points,
-      color,
-      width,
-      brush.family == 'highlighter' ? 'highlighter' : 'pen',
-      brush: brush,
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(CanvasBrushPreview old) => true;
 }

@@ -1,3 +1,4 @@
+import 'canvas_ports.dart';
 import '../../core/api.dart';
 import '../../core/reference_navigation.dart';
 import '../../core/study_reference.dart';
@@ -9,12 +10,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'study_canvas_editing.dart';
 import 'study_document.dart';
 
-extension StudyCardFork on EditingController {
+mixin StudyCardFork on EditingBase {
+  @override
   String get canvasId => widget.canvasId;
 
+  @override
   Future<void> forkCard() async {
     final hit = await showDialog<Map>(
       context: context,
@@ -71,6 +73,7 @@ extension StudyCardFork on EditingController {
     }
   }
 
+  @override
   void openOrigin(StudyOrigin origin) => openRef(context, CanvasRef(origin.canvasId, origin.cardId));
 }
 

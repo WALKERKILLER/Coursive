@@ -1,3 +1,4 @@
+import 'canvas_ports.dart';
 import '../../core/api.dart';
 import '../../core/study_reference.dart';
 import '../../l10n/l10n.dart';
@@ -8,13 +9,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'study_canvas_cards.dart';
-import 'study_desk_rich.dart';
 import 'study_document.dart';
-import 'study_evidence.dart';
-import 'study_export.dart';
 
-extension StudySourceNavigation on EvidenceController {
+mixin StudySourceNavigation on EvidenceBase {
+  @override
   /// A bound material's pill or a card's source, shown like a citation.
   Future<void> focusSource(StudyAnchor anchor) => followEvidence({
     'id': anchor.id,
@@ -23,6 +21,7 @@ extension StudySourceNavigation on EvidenceController {
     'anchor': anchor.json(),
   });
 
+  @override
   bool showCanvasRecording(String lecture, int? time, {bool play = false}) {
     final d = document!;
     if (lecture.isEmpty) return false;
@@ -66,6 +65,7 @@ extension StudySourceNavigation on EvidenceController {
     return true;
   }
 
+  @override
   bool followCanvasReference(CoursiveRef ref, String lecture) {
     if (ref is CanvasRef && ref.canvasId == widget.canvasId) {
       return canvasScope.transfer.showExportTarget(ref.targetId);
@@ -92,6 +92,7 @@ extension StudySourceNavigation on EvidenceController {
     return true;
   }
 
+  @override
   void showCanvasReference(StudyCard card, {int? time}) {
     if (canvasScope.reader.focusedMaterial != null) {
       update(() {
@@ -115,6 +116,7 @@ extension StudySourceNavigation on EvidenceController {
     );
   }
 
+  @override
   /// A course passage is re-read by the daemon first; a second click while
   /// that runs joins it instead of importing the material twice.
   Future<void> followCourseEvidence(Map evidence) {

@@ -2,7 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import 'study_document.dart';
+import 'study_card.dart';
+import 'study_content.dart';
+import 'study_history_target.dart';
+import 'study_ink.dart';
+import 'study_plugin_objects.dart';
 
 sealed class UndoStep {
   UndoStep([int? at]) : time = at ?? DateTime.now().microsecondsSinceEpoch;
@@ -16,22 +20,22 @@ class ReceiptUndo extends UndoStep {
 }
 
 sealed class DocumentUndo extends UndoStep {
-  DocumentUndo inverse(StudyDocument d);
-  void restore(StudyDocument d);
+  DocumentUndo inverse(StudyHistoryTarget d);
+  void restore(StudyHistoryTarget d);
 }
 
 /// A link edit preserves both endpoint adjacency and the original paint slot.
 class ConnectionUndo extends DocumentUndo {
-  ConnectionUndo.capture(StudyDocument d, this.id)
+  ConnectionUndo.capture(StudyHistoryTarget d, this.id)
     : slot = d.connectionSlot(id),
       old = d.connectionById(id)?.copy();
   final String id;
   final int slot;
   final StudyConnection? old;
   @override
-  ConnectionUndo inverse(StudyDocument d) => ConnectionUndo.capture(d, id);
+  ConnectionUndo inverse(StudyHistoryTarget d) => ConnectionUndo.capture(d, id);
   @override
-  void restore(StudyDocument d) {
+  void restore(StudyHistoryTarget d) {
     final current = d.connectionSlot(id);
     if (old == null) {
       if (current >= 0) d.connections.removeAt(current);
@@ -52,14 +56,14 @@ class AppendUndo extends DocumentUndo {
   final int start;
   final List<StudyStroke> tail;
   @override
-  AppendUndo inverse(StudyDocument d) => AppendUndo(
+  AppendUndo inverse(StudyHistoryTarget d) => AppendUndo(
     start,
     d.strokes.sublist(start),
     cardStart: cardStart,
     cards: cardStart == null ? const [] : d.cards.skip(cardStart!).map((c) => c.copy()).toList(),
   );
   @override
-  void restore(StudyDocument d) {
+  void restore(StudyHistoryTarget d) {
     if (cardStart != null) {
       d.cards.replaceRange(cardStart!, d.cards.length, cards.map((c) => c.copy()));
     }
@@ -70,9 +74,9 @@ class AppendUndo extends DocumentUndo {
 
 class HistorySnapshot extends DocumentUndo {
   @override
-  HistorySnapshot inverse(StudyDocument d) => HistorySnapshot(d);
+  HistorySnapshot inverse(StudyHistoryTarget d) => HistorySnapshot(d);
   @override
-  void restore(StudyDocument d) {
+  void restore(StudyHistoryTarget d) {
     d.layers = layers.map((a) => a.copy()).toList();
     d.cards = cards.map((a) => a.copy()).toList();
     d.strokes = strokes;
@@ -85,7 +89,7 @@ class HistorySnapshot extends DocumentUndo {
     d.changed();
   }
 
-  HistorySnapshot(StudyDocument d)
+  HistorySnapshot(StudyHistoryTarget d)
     : layers = d.layers.map((a) => a.copy()).toList(),
       cards = d.cards.map((a) => a.copy()).toList(),
       connections = [for (final link in d.connections) link.copy()],
@@ -106,13 +110,13 @@ class TransformUndo extends DocumentUndo {
   final List<StudyStroke> ink;
 
   @override
-  TransformUndo inverse(StudyDocument d) => TransformUndo(
+  TransformUndo inverse(StudyHistoryTarget d) => TransformUndo(
     [for (final source in cards) ?d.cardById(source.id)?.copy()],
     [for (final source in ink) ?d.strokeById(source.id)],
   );
 
   @override
-  void restore(StudyDocument d) {
+  void restore(StudyHistoryTarget d) {
     for (final old in cards) {
       final c = d.cardById(old.id);
       if (c == null) continue;
@@ -146,10 +150,10 @@ class EraseUndo extends DocumentUndo {
   }
 
   @override
-  EraseUndo inverse(StudyDocument d) => EraseUndo(changes, !_reverse);
+  EraseUndo inverse(StudyHistoryTarget d) => EraseUndo(changes, !_reverse);
 
   @override
-  void restore(StudyDocument d) {
+  void restore(StudyHistoryTarget d) {
     apply(d.strokes);
     d.changed();
   }

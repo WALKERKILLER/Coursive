@@ -1,3 +1,4 @@
+import 'canvas_ports.dart';
 import '../../core/api.dart';
 import '../../core/models.dart' hide Source;
 import '../../l10n/l10n.dart';
@@ -14,9 +15,7 @@ import 'package:path/path.dart' as file_path;
 
 import 'study_canvas_local_video.dart';
 import 'study_content.dart';
-import 'study_desk.dart';
 import 'study_document.dart';
-import 'study_source_navigation.dart';
 
 bool _hasDeskRecording(Map data) {
   final lecture = Lecture(Map<String, dynamic>.from(data['lecture'] as Map? ?? {}));
@@ -26,7 +25,8 @@ bool _hasDeskRecording(Map data) {
       );
 }
 
-extension CanvasRichDeskPreview on DeskController {
+mixin CanvasRichDeskPreview on DeskBase {
+  @override
   Future<void> openDeskTime(String lecture, int? time, {bool waitForFocus = false}) async {
     final focus = PlaybackFocus.instance;
     final ticket = focus.request();
@@ -47,6 +47,7 @@ extension CanvasRichDeskPreview on DeskController {
     }
   }
 
+  @override
   Widget deskSourceButtons(List<StudyAnchor> sources) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
     child: Row(
@@ -61,6 +62,7 @@ extension CanvasRichDeskPreview on DeskController {
     ),
   );
 
+  @override
   Future<Map> deskSourceReceipt(StudyAnchor source) async {
     final task = source.documentId.substring('desk-source/'.length);
     return await widget.api.get(
@@ -91,6 +93,7 @@ extension CanvasRichDeskPreview on DeskController {
     }
   }
 
+  @override
   Future<void> previewRichDesk(Map draft) => showDialog<void>(
     context: context,
     builder: (dialog) => AlertDialog(

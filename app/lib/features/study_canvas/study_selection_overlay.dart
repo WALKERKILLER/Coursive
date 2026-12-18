@@ -1,3 +1,6 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
+import 'canvas_tool_widgets.dart';
 import '../../l10n/l10n.dart';
 
 import 'dart:async';
@@ -6,20 +9,12 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'study_brush_ui.dart';
-import 'study_canvas.dart';
-import 'study_canvas_editing.dart';
 import 'study_card.dart';
-import 'study_card_actions.dart';
 import 'study_document.dart';
-import 'study_interaction.dart';
 import 'study_interaction_widgets.dart';
 import 'study_selection_geometry.dart';
-import 'study_selection_tools.dart';
-import 'study_snapshot_capture.dart';
-import 'study_transforms.dart';
 
-extension StudySelectionOverlay on EditingController {
+mixin StudySelectionOverlay on EditingBase {
   bool get _showSelectionControls =>
       selectionTransform.transformSession == null &&
       !selectionDragging &&
@@ -28,6 +23,7 @@ extension StudySelectionOverlay on EditingController {
                   canvasScope.tools.activeTool == StudyTool.region) &&
               wholeCardSelected));
 
+  @override
   void measureSelectionControls() {
     if (selectionMeasurePending || !_showSelectionControls) return;
     selectionMeasurePending = true;
@@ -65,6 +61,7 @@ extension StudySelectionOverlay on EditingController {
     return ink == null ? anchor : anchor.expandToInclude(ink);
   }
 
+  @override
   Rect? selectionMenuRect() {
     final r = _selectionMenuAnchor;
     if (r == null) return null;
@@ -88,6 +85,7 @@ extension StudySelectionOverlay on EditingController {
     return position == null ? null : position & size;
   }
 
+  @override
   Widget selectionToolbar({bool docked = false}) {
     if (canvasScope.tools.activeTool != StudyTool.region ||
         !selectionReady ||
@@ -194,6 +192,7 @@ extension StudySelectionOverlay on EditingController {
     ];
   }
 
+  @override
   Widget selectionBar({StudyCard? directCard}) => _floatingActionBar(
     key: ValueKey(directCard == null ? 'study-selection-bar' : 'study-card-selection-bar'),
     actions: _selectionButtons(directCard: directCard),

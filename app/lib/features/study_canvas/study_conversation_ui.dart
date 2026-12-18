@@ -1,10 +1,10 @@
+import 'canvas_ports.dart';
+import 'canvas_tool_widgets.dart';
 import '../chat/chat_turn_actions.dart';
 import '../../core/api.dart';
 import '../../core/chat_core.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
-import 'canvas_thread_session.dart';
-import 'canvas_workspace.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -12,15 +12,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart' hide DrawerController;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'study_canvas_conversations.dart';
 import 'study_card.dart';
 import 'study_conversation_card.dart';
 import 'study_document.dart';
 import 'study_edge_dock.dart';
-import 'study_interaction.dart';
-import 'study_toolbar_ui.dart';
 
-extension StudyModules on DrawerController {
+mixin StudyModules on DrawerBase {
+  @override
   Map<String, dynamic> selectedQuery() {
     final selected = {
       ...canvasScope.edits.selection,
@@ -55,6 +53,7 @@ extension StudyModules on DrawerController {
     };
   }
 
+  @override
   /// Opens the current conversation card or starts one beside the selection.
   Future<void> openConversation({bool newConversation = false, bool bind = true}) async {
     await startConversation(
@@ -66,6 +65,7 @@ extension StudyModules on DrawerController {
     );
   }
 
+  @override
   /// Bind the card to the current conversation or a new one.
   Future<void> chooseConversation(StudyCard source, {bool newConversation = false}) async {
     canvasScope.edits.selection
@@ -77,6 +77,7 @@ extension StudyModules on DrawerController {
     await openConversation(newConversation: newConversation);
   }
 
+  @override
   Future<void> courseMaterials() async {
     final course = widget.ctl.lecture?.courseId;
     if (course == null) {
@@ -92,6 +93,7 @@ extension StudyModules on DrawerController {
     }
   }
 
+  @override
   Future<void> loadLayout() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
@@ -118,6 +120,7 @@ extension StudyModules on DrawerController {
     }
   }
 
+  @override
   Future<void> saveLayout() async {
     final p = await SharedPreferences.getInstance();
     await p.setString(
@@ -132,6 +135,7 @@ extension StudyModules on DrawerController {
     );
   }
 
+  @override
   Future<void> videoModules() async {
     final action = await showDialog<String>(
       context: context,
@@ -301,21 +305,18 @@ class _CourseMaterialsState extends State<_CourseMaterials> {
 
 class CanvasConversationBody extends StatelessWidget {
   const CanvasConversationBody({super.key, required this.owner, required this.card, this.initial});
-  final CanvasWorkspace owner;
+  final CanvasScope owner;
   final StudyCard card;
   final Map? initial;
   @override
   Widget build(BuildContext context) {
-    final session = owner.drawer.threadSessions.putIfAbsent(
-      card.id,
-      () => CanvasThreadSession(owner, card, initial)..load(),
-    );
-    session.threadCard = card;
+    final session = owner.drawer.openThreadSession(card, initial);
     return ListenableBuilder(listenable: session, builder: (context, _) => session.view(context));
   }
 }
 
-extension CanvasThreadPresentation on CanvasThreadSession {
+mixin CanvasThreadPresentation on CanvasThreadSessionBase {
+  @override
   Widget view(BuildContext context) {
     final ready = data != null;
     final sources = preview?['sources'] as List? ?? const [];
@@ -438,6 +439,7 @@ extension CanvasThreadPresentation on CanvasThreadSession {
     );
   }
 
+  @override
   Future<void> editVideo(Map source) async {
     final a = source['anchor'] as Map;
     final from = TextEditingController(text: ((a['time_start_ms'] as num? ?? 0) / 1000).toStringAsFixed(1));
@@ -499,6 +501,7 @@ extension CanvasThreadPresentation on CanvasThreadSession {
     await refreshContext();
   }
 
+  @override
   void inspectSources() {
     showDialog<void>(
       context: context,
@@ -528,6 +531,7 @@ extension CanvasThreadPresentation on CanvasThreadSession {
     );
   }
 
+  @override
   Future<void> pickSources() async {
     final current = (query['objects'] as List? ?? []).cast<String>().toSet();
     final selected = await showDialog<Set<String>>(

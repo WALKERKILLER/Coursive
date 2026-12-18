@@ -1,10 +1,12 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
+import 'study_source_navigation.dart';
 import '../../core/format.dart';
 import '../../core/study_reference.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../player/playback_focus.dart';
-import 'canvas_workspace.dart';
 import 'citation_preview.dart';
 
 import 'dart:async';
@@ -19,18 +21,16 @@ import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/material.dart';
 
 import 'study_agent_ui.dart';
-import 'study_canvas.dart';
-import 'study_canvas_cards.dart';
 import 'study_document.dart';
-import 'study_markdown_reader.dart';
-import 'study_source_navigation.dart';
 
-class EvidenceController extends CanvasComponent {
+class EvidenceController extends EvidenceBase with StudySourceNavigation {
   EvidenceController(super.canvasScope);
 
+  @override
   /// True while a stroke, pan or drag is under way; the stage steps back.
   final sourceNavigations = <String, Future<void>>{};
 
+  @override
   /// The screenshot previewed in the quick composer once 「看图」 is on.
 
   /// Views left by following citations, newest last; see [goBack].
@@ -38,14 +38,19 @@ class EvidenceController extends CanvasComponent {
 
   /// The citation under the pointer or keyboard focus, or the one just followed.
   final _passageRevisions = Expando<PassageRevision>();
+  @override
   Map? locatedEvidence;
+  @override
   final evidenceFocus = ValueNotifier<Map?>(null);
+  @override
   late final evidenceSweep = AnimationController(vsync: canvasScope.mount, duration: Motion.medium2);
+  @override
   late final evidenceLanding = AnimationController(
     vsync: canvasScope.mount,
     duration: const Duration(milliseconds: 2400),
   );
 
+  @override
   /// The system back action first returns from a followed citation.
   bool returnFromSource() {
     if (canvasScope.reader.focusedMaterial != null && !widget.fullscreen) {
@@ -79,6 +84,7 @@ class EvidenceController extends CanvasComponent {
       (card.pageCount <= 0 || a.page <= card.pageCount) &&
       (a.documentId.isEmpty || a.documentId == (card.documentId.isEmpty ? card.source : card.documentId));
 
+  @override
   /// Validates [evidence] against the canvas as it is now.
   EvidenceView evidenceView(Map evidence) {
     final d = document!;
@@ -187,6 +193,7 @@ class EvidenceController extends CanvasComponent {
     return lines;
   }
 
+  @override
   /// A short locator: page, time range, region or ink.
   String evidenceLocator(Map evidence) {
     // Saved classroom references carry their verified interval in the link.
@@ -210,7 +217,8 @@ class EvidenceController extends CanvasComponent {
   }
 
   /// Hover and keyboard focus show the cited material; nothing moves.
-  void _previewEvidence(Map? evidence) {
+  @override
+  void previewEvidence(Map? evidence) {
     if (identical(evidenceFocus.value, evidence)) return;
     evidenceLanding.reset();
     locatedEvidence = null;
@@ -218,6 +226,7 @@ class EvidenceController extends CanvasComponent {
     if (evidence != null) evidenceSweep.forward(from: 0);
   }
 
+  @override
   /// Validates, remembers the current view and carries it to [evidence].
   Future<void> followEvidence(Map evidence) async {
     final d = document;
@@ -448,6 +457,7 @@ class EvidenceController extends CanvasComponent {
     evidenceLanding.forward(from: 0);
   }
 
+  @override
   /// The canvas area between the top controls and the pen dock.
   Rect openArea() {
     final drawer = canvasScope.drawer.panelKey.currentState;
@@ -473,6 +483,7 @@ class EvidenceController extends CanvasComponent {
     if (target != null) centerInReadingArea(target);
   }
 
+  @override
   void centerInReadingArea(Rect target, {bool fromStart = false}) {
     final area = openArea();
     if (area.isEmpty || target.isEmpty) return;
@@ -487,6 +498,7 @@ class EvidenceController extends CanvasComponent {
     canvasScope.viewport.flyTo(position, zoom);
   }
 
+  @override
   /// Restores the newest view left by a citation; false when there is none.
   /// Alt+← / ⌘[ follow PDF readers' back navigation, e.g. Zotero's
   /// (https://www.zotero.org/support/kb/keyboard_shortcuts).
@@ -579,7 +591,7 @@ class EvidenceController extends CanvasComponent {
 /// touch, a tap opens the preview with an explicit 「定位」.
 class CanvasCitationMark extends StatefulWidget {
   const CanvasCitationMark({super.key, required this.owner, required this.evidence, required this.number});
-  final CanvasWorkspace owner;
+  final CanvasScope owner;
   final Map evidence;
   final int number;
 
@@ -593,16 +605,16 @@ class _CitationMarkState extends State<CanvasCitationMark> {
   bool _hover = false, _focus = false, _pinned = false;
   PointerDeviceKind? _kind;
 
-  CanvasWorkspace get owner => widget.owner;
+  CanvasScope get owner => widget.owner;
 
   void _sync() {
     final open = _hover || _focus || _pinned;
     open ? _portal.show() : _portal.hide();
     if (open) {
-      owner.evidence._previewEvidence(widget.evidence);
+      owner.evidence.previewEvidence(widget.evidence);
     } else if (owner.evidence.evidenceFocus.value == widget.evidence &&
         !owner.evidence.evidenceLanding.isAnimating) {
-      owner.evidence._previewEvidence(null);
+      owner.evidence.previewEvidence(null);
     }
     setState(() {});
   }
@@ -772,7 +784,7 @@ class CanvasProvenance extends StatelessWidget {
     required this.onFollowup,
     this.trailing,
   });
-  final CanvasWorkspace owner;
+  final CanvasScope owner;
   final List<Map> evidence;
   final List suggestions;
   final ValueChanged<String> onFollowup;

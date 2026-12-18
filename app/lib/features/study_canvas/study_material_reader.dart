@@ -1,3 +1,10 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
+import 'canvas_tool_widgets.dart';
+import 'study_markdown_reader.dart';
+import 'study_pdf_selection.dart';
+import 'study_paper_focus.dart';
+import 'study_document_parse.dart';
 import 'knowledge_card.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
@@ -16,27 +23,20 @@ import '../player/playback_focus.dart';
 import '../player/player_view.dart';
 import '../player/recording_navigation.dart';
 import '../player/recording_page_builder.dart';
-import 'canvas_workspace.dart';
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
 import 'evidence_navigation.dart';
 import 'markdown_passage_locator.dart';
 
-import 'package:crypto/crypto.dart' show sha256;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:gpt_markdown/gpt_markdown.dart' show GptMarkdownTheme, TableOverflow, TableStyle;
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'study_audio.dart';
-import 'study_canvas.dart';
-import 'study_canvas_cards.dart';
 import 'study_canvas_local_video.dart';
 import 'study_canvas_papers.dart';
 import 'study_conversation_ui.dart';
@@ -44,43 +44,50 @@ import 'study_desk_rich.dart';
 import 'study_document.dart';
 import 'study_drawer_view.dart';
 import 'study_image_reader.dart';
-import 'study_import.dart';
-import 'study_link_import.dart';
-import 'study_markdown_reader.dart';
-import 'study_paper_focus.dart';
-import 'study_pdf_selection.dart';
 import 'study_pdf_ui.dart';
-import 'study_shelf_ui.dart';
-import 'study_snapshot_capture.dart';
-import 'study_source_navigation.dart';
-import 'study_toolbar_ui.dart';
 
-class MaterialReaderController extends CanvasComponent {
+class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEditing, CanvasPaperSelection, StudyPaperFocus, CanvasDocumentParse {
   MaterialReaderController(super.canvasScope);
+  @override
   StudyCard? focusedMaterial;
-  String? readerAsideId, _positionedReaderAside;
+  @override
+  String? readerAsideId;
+  String? _positionedReaderAside;
   bool? _readerWideLayout;
   bool _readerFollowingPassage = false;
+  @override
   final focusedMarkdown = MdReaderController();
+  @override
   final readerEvidence = ValueNotifier<Map?>(null);
+  @override
   bool get readingDocument => focusedMaterial != null && focusedMaterial?.type != 'lecture';
+  @override
   StudyCard? returnToMaterial;
+  @override
   final documentReaders = <String, GlobalKey>{};
   Object? _frameRequest;
   final _materialReaders = <String, GlobalKey>{};
+  @override
   StudyDocument? markdownMarksDocument;
+  @override
   int markdownMarksEdit = -1;
+  @override
   Map<String, Map<int?, List<CanvasMarkdownMark>>> markdownMarks = {};
+  @override
   bool get inlinePDF =>
       widget.pdfLibraryRoot != null &&
       (Platform.isMacOS ||
           Platform.isWindows ||
           MobilePlatform.mobile ||
           widget.openCanvasPDF != DockPDF.open);
+  @override
   final pdfBodies = <String, GlobalKey<CanvasPdfState>>{};
+  @override
   final papers = StudyCanvasPapers();
+  @override
   final markdownScroll = <String, MarkdownScroll>{};
 
+  @override
   Widget cardBody(StudyDocument d, StudyCard c) {
     if (c.transcript == null) return _cardContent(d, c);
     if (c.blocks.isEmpty) return canvasScope.transfer.transcriptBody(c);
@@ -152,6 +159,7 @@ class MaterialReaderController extends CanvasComponent {
     _ => SingleChildScrollView(child: canvasScope.scene.plainCardText(c)),
   };
 
+  @override
   void openMaterialReader(StudyCard card) {
     if (card.type == 'video') {
       unawaited(openVideo(card, expanded: true));
@@ -172,6 +180,7 @@ class MaterialReaderController extends CanvasComponent {
     });
   }
 
+  @override
   void closeMaterialReader() {
     _frameRequest = null;
     focusedMarkdown.saveVisiblePosition();
@@ -187,6 +196,7 @@ class MaterialReaderController extends CanvasComponent {
     });
   }
 
+  @override
   Widget materialReader(StudyCard card) {
     if (card == canvasScope.edits.textCard && card.markdownReader) {
       return Scaffold(
@@ -250,7 +260,7 @@ class MaterialReaderController extends CanvasComponent {
           : card.source.isNotEmpty
           ? 'source/${card.source}'
           : 'card/${card.id}';
-      final page = _DocumentReadingPosition(
+      final page = DocumentReadingPosition(
         key: ValueKey((widget.apiWorkspace, source)),
         api: widget.api,
         board: widget.apiWorkspace,
@@ -571,6 +581,7 @@ class MaterialReaderController extends CanvasComponent {
     WidgetsBinding.instance.scheduleFrame();
   }
 
+  @override
   bool readerHostsAside(StudyCard aside) {
     final source = returnToMaterial ?? focusedMaterial;
     return source != null &&
@@ -582,6 +593,7 @@ class MaterialReaderController extends CanvasComponent {
         aside.sources.any((a) => a.objectId == source.id);
   }
 
+  @override
   void dismissReaderAside() {
     if (canvasScope.edits.editingPassage == readerAsideId) {
       canvasScope.edits.editingPassage = null;
@@ -591,6 +603,7 @@ class MaterialReaderController extends CanvasComponent {
     _readerFollowingPassage = false;
   }
 
+  @override
   void showPassageCard(StudyCard card) {
     final source = focusedMaterial;
     if (source != null && source.markdownReader && card.sources.any((a) => a.objectId == source.id)) {
@@ -715,6 +728,7 @@ class MaterialReaderController extends CanvasComponent {
     );
   }
 
+  @override
   Future<void> openVideo(StudyCard card, {required bool expanded, int? at}) async {
     final focus = PlaybackFocus.instance;
     final ticket = focus.request();
@@ -838,6 +852,7 @@ class MaterialReaderController extends CanvasComponent {
     return readingScroll(card, body, canvas: canvas);
   }
 
+  @override
   Widget readingScroll(StudyCard card, Widget body, {required bool canvas}) {
     return ValueListenableBuilder<bool>(
       key: ObjectKey(document),
@@ -857,6 +872,7 @@ class MaterialReaderController extends CanvasComponent {
     );
   }
 
+  @override
   Future<void> playReadingReference(String lecture, int? ms, {int? ticket}) async {
     if (!mounted || lecture.isEmpty) return;
     final focus = PlaybackFocus.instance;
@@ -897,54 +913,4 @@ class MaterialReaderController extends CanvasComponent {
   }
 
 
-}
-
-class _DocumentReadingPosition extends StatefulWidget {
-  const _DocumentReadingPosition({
-    super.key,
-    required this.api,
-    required this.board,
-    required this.source,
-    required this.buildPage,
-  });
-  final Api api;
-  final String board, source;
-  final Widget Function(Map?, ValueChanged<Map<String, dynamic>>) buildPage;
-
-  @override
-  State<_DocumentReadingPosition> createState() => _DocumentReadingPositionState();
-}
-
-class _DocumentReadingPositionState extends State<_DocumentReadingPosition> {
-  late final material = sha256.convert(utf8.encode(widget.source)).toString();
-  Map? _initial, _lastWrite;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_load());
-  }
-
-  Future<void> _load() async {
-    try {
-      final mark = await widget.api.studyReadingPosition(widget.board, material);
-      if (mounted && mark != null && _lastWrite == null) setState(() => _initial = mark);
-    } catch (e) {
-      debugPrint('Could not restore Markdown reading position: $e');
-    }
-  }
-
-  Future<void> _write(Map<String, dynamic> mark) async {
-    if (mapEquals(_lastWrite, mark)) return;
-    _lastWrite = mark;
-    try {
-      await widget.api.saveStudyReadingPosition(widget.board, material, mark);
-    } catch (e) {
-      if (identical(_lastWrite, mark)) _lastWrite = null;
-      debugPrint('Could not save Markdown reading position: $e');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.buildPage(_initial, (m) => unawaited(_write(m)));
 }

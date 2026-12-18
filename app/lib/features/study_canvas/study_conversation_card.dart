@@ -1,3 +1,4 @@
+import 'canvas_ports.dart';
 import '../chat/chat_turn_actions.dart';
 import '../../core/chat_core.dart';
 import '../../l10n/l10n.dart';
@@ -6,7 +7,6 @@ import '../assistant/attachment_composer.dart';
 import '../chat/chat_session_adapter.dart';
 import '../chat/shared_chat_surface.dart';
 import '../settings/models_page.dart' show AssistantModelButton;
-import 'canvas_workspace.dart';
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -15,14 +15,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'study_attachment.dart';
-import 'study_canvas_cards.dart';
-import 'study_card_fork.dart';
 import 'study_conversation_sources.dart';
 import 'study_conversation_widgets.dart';
 import 'study_document.dart';
-import 'study_shelf_ui.dart';
-import 'study_snapshot_capture.dart';
-import 'study_source_navigation.dart';
 
 class CanvasConversationCardView extends StatefulWidget {
   const CanvasConversationCardView({
@@ -60,7 +55,7 @@ class CanvasConversationCardView extends StatefulWidget {
     this.onRemovePending,
   });
 
-  final CanvasWorkspace owner;
+  final CanvasScope owner;
 
   final TextEditingController input;
   final ValueChanged<String> onSend;
@@ -106,7 +101,7 @@ class CanvasConversationCardViewState extends State<CanvasConversationCardView> 
 
   final _focus = FocusNode();
 
-  CanvasWorkspace get owner => widget.owner;
+  CanvasScope get owner => widget.owner;
 
   @override
   void initState() {
@@ -199,7 +194,7 @@ class CanvasConversationCardViewState extends State<CanvasConversationCardView> 
       live: widget.busy ? widget.live ?? const {} : null,
       progress: stepLabel(widget.live, widget.sources),
       bind: (turn, newest) => CanvasTurnLinks(
-        owner,
+        owner.chatActions,
         branch: widget.branchActions?.call(turn),
         answerAnchor: newest && card.canvasAside ? _latestAnswer : null,
         history: widget.turns,

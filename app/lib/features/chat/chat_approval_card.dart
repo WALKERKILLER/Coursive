@@ -1,9 +1,8 @@
-import '../study_canvas/canvas_workspace.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../theme/tokens.dart';
 import '../../l10n/l10n.dart';
+import 'chat_canvas_actions.dart';
 
 // Chat pieces of the bot operating the app: a chip for an operation done at
 // once, and a card for a change that waits for the user
@@ -242,14 +241,14 @@ class _ChatApprovalCardState extends State<ChatApprovalCard> {
 
 class ChatReceipt extends StatelessWidget {
   const ChatReceipt({super.key, required this.owner, required this.receipt});
-  final CanvasWorkspace owner;
+  final ChatCanvasActions owner;
   final Map receipt;
   @override
   Widget build(BuildContext context) {
     final task = receipt['task'] as String;
-    final draft = owner.desk.deskDrafts.where((d) => d['id'] == task).firstOrNull;
-    final state = draft?['decision']?['state'] ?? receipt['state'];
-    final card = owner.document?.cards.where((c) => c.id == receipt['card_id']).firstOrNull;
+    final state = owner.deskDraftState(task) ?? receipt['state'];
+    final cardId = receipt['card_id'];
+    final hasCard = owner.hasCard(cardId);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(Space.sm),
@@ -267,17 +266,17 @@ class ChatReceipt extends StatelessWidget {
               children: [
                 if (state == 'pending')
                   TextButton(
-                    onPressed: () => owner.desk.decideDesk(task, 'accepted'),
+                    onPressed: () => owner.decideDesk(task, 'accepted'),
                     child: Text(l10n.workspaceApply),
                   ),
-                if (state == 'accepted' && card != null)
+                if (state == 'accepted' && hasCard)
                   TextButton(
-                    onPressed: () => owner.drawer.revealCard(card),
+                    onPressed: () => owner.revealCardById(cardId),
                     child: Text(l10n.workspaceLocate),
                   ),
                 if (state == 'accepted')
                   TextButton(
-                    onPressed: () => owner.desk.decideDesk(task, 'undone'),
+                    onPressed: () => owner.decideDesk(task, 'undone'),
                     child: Text(l10n.workspaceUndo),
                   ),
               ],

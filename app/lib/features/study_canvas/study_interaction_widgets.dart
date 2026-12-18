@@ -1,17 +1,16 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
+import 'canvas_tool_widgets.dart';
 import '../../theme/tokens.dart';
 import '../player/video_card_hold.dart';
 import 'canvas_snap.dart';
-import 'canvas_workspace.dart';
 
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'study_canvas.dart';
 import 'study_selection_geometry.dart';
-import 'study_toolbar_ui.dart';
-import 'study_transforms.dart';
 
 /// A source the quick composer will send.
 ButtonStyle actionBarButtonStyle(BuildContext context, {Color? color}) =>
@@ -146,7 +145,7 @@ class CanvasAppear extends StatelessWidget {
 
 class CanvasInteractionFeedback extends CustomPainter {
   CanvasInteractionFeedback(this.state, Listenable repaint) : super(repaint: repaint);
-  final CanvasWorkspace state;
+  final CanvasScope state;
   @override
   void paint(Canvas canvas, Size size) {
     final s = state, d = s.document!;

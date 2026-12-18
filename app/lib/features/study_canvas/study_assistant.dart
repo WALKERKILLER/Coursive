@@ -1,3 +1,4 @@
+import 'canvas_ports.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -7,13 +8,12 @@ import 'package:flutter/material.dart' hide DrawerController;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
-import 'study_canvas_conversations.dart';
 import 'study_document.dart';
-import 'study_markdown_reader.dart';
 import 'study_pdf_column.dart';
 import 'study_transform.dart';
 
-extension StudyAssistant on DrawerController {
+mixin StudyAssistant on DrawerBase {
+  @override
   Future<void> refreshLinkedNotes(StudyDocument d, {String? noteId}) async {
     for (final card
         in d.cards.where((c) => c.linkedNote && (noteId == null || c.documentId == noteId)).toList()) {
@@ -42,6 +42,7 @@ extension StudyAssistant on DrawerController {
     }
   }
 
+  @override
   void showAssistantCard(StudyCard card) {
     if (canvasScope.viewport.size.isEmpty) return;
     final r = card.visualBounds;
@@ -55,6 +56,7 @@ extension StudyAssistant on DrawerController {
     canvasScope.viewport.flyTo(canvasScope.viewport.size.center(Offset.zero) - r.center * zoom, zoom);
   }
 
+  @override
   Future<bool> runAssistantCommand(Map<String, dynamic> op) async {
     final d = document;
     if (!mounted ||

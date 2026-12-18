@@ -1,19 +1,19 @@
+import 'canvas_ports.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'study_canvas_input.dart';
 import 'study_document.dart';
 import 'study_shape.dart';
-import 'study_stylus.dart';
 
-extension StudyShapeInteraction on InkInputController {
+mixin StudyShapeInteraction on InkInputBase {
   void _cancelShapeHold() {
     shapeTimer?.cancel();
     shapeTimer = null;
     shapeHoldOrigin = null;
   }
 
+  @override
   void resetShape() {
     _cancelShapeHold();
     pendingShape = null;
@@ -21,6 +21,7 @@ extension StudyShapeInteraction on InkInputController {
     shapePreview = null;
   }
 
+  @override
   void watchShape(PointerEvent event) {
     if (!canvasScope.tools.presets[canvasScope.tools.presetIndex].shapeAssist ||
         contacts.holding ||
@@ -58,6 +59,7 @@ extension StudyShapeInteraction on InkInputController {
     });
   }
 
+  @override
   void adjustShape(Offset point) {
     // Ignore sensor jitter before the user deliberately adjusts the fitted shape.
     final points = (point - shapeHandle!).distance * document!.zoom <= 6

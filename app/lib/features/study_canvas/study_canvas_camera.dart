@@ -1,5 +1,7 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
+import 'study_viewport.dart';
 import 'canvas_camera_motion.dart';
-import 'canvas_workspace.dart';
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -8,20 +10,25 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'study_canvas.dart';
 import 'study_card.dart';
 import 'study_document.dart';
-import 'study_viewport.dart';
 import 'study_viewport_culling.dart';
 
-class ViewportController extends CanvasComponent {
+class ViewportController extends ViewportBase with StudyViewport {
   ViewportController(super.canvasScope);
+  @override
   late final motion = CameraController(canvasScope.mount, _publishCamera);
+  @override
   Size get size => motion.viewport;
+  @override
   ValueNotifier<int> get cameraRevision => motion.revision;
+  @override
   AnimationController get fly => motion.fly;
+  @override
   final visibility = StudyViewportCulling();
+  @override
   Timer? viewportTimer;
+  @override
   void releaseOverviewReaders() {
     if (!canvasScope.input.pdfPinching &&
         visibility.overview &&
@@ -30,17 +37,24 @@ class ViewportController extends CanvasComponent {
     }
   }
 
+  @override
   ViewportTransform get transform => ViewportTransform.of(document!);
+  @override
   Offset toWorld(Offset p) => transform.world(p);
+  @override
   Offset toScreen(Offset p) => transform.screen(p);
+  @override
   StudyTool get brushTool =>
       canvasScope.tools.brush.family == 'highlighter' ? StudyTool.highlighter : StudyTool.pen;
+  @override
   bool get inking =>
       canvasScope.tools.activeTool == StudyTool.pen || canvasScope.tools.activeTool == StudyTool.highlighter;
+  @override
   bool get writing =>
       inking ||
       canvasScope.tools.activeTool == StudyTool.eraser ||
       canvasScope.tools.activeTool == StudyTool.region;
+  @override
   void cameraChanged() {
     motion.interrupt();
     motion.queueFrame();
@@ -55,6 +69,7 @@ class ViewportController extends CanvasComponent {
     visibility.cameraMoved(visibleWorld, d.zoom);
   }
 
+  @override
   void flyTo(Offset camera, double zoom) {
     final d = document!;
     motion.flyTo(
@@ -66,6 +81,7 @@ class ViewportController extends CanvasComponent {
     );
   }
 
+  @override
   void scroll(PointerSignalEvent e) {
     if (e is! PointerScrollEvent ||
         canvasScope.edits.links.press != null ||
@@ -91,8 +107,10 @@ class ViewportController extends CanvasComponent {
     });
   }
 
+  @override
   void zoomBy(double factor) => motion.zoomBy(document!, size.center(Offset.zero), factor);
 
+  @override
   void centerCard(StudyCard card) {
     final bounds = card.visualBounds;
     final area = canvasScope.evidence.openArea();
@@ -101,6 +119,7 @@ class ViewportController extends CanvasComponent {
     flyTo(area.center - bounds.center * zoom, zoom);
   }
 
+  @override
   void fit({bool animate = true}) {
     final d = document!;
     final cards = d.cards.where((a) => a.onCanvas && d.visible(a.layer));
@@ -111,6 +130,7 @@ class ViewportController extends CanvasComponent {
     fitBounds(r, animate: animate);
   }
 
+  @override
   void fitBounds(Rect r, {bool animate = true}) {
     final d = document!;
     final zoom = math
@@ -127,5 +147,6 @@ class ViewportController extends CanvasComponent {
     }
   }
 
+  @override
   Rect get visibleWorld => transform.visible(size);
 }

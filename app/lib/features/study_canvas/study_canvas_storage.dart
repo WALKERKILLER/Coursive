@@ -1,8 +1,9 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
 import '../../core/api.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
 import '../export/unsaved_draft.dart';
-import 'canvas_workspace.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -11,39 +12,47 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'study_assistant.dart';
-import 'study_canvas.dart';
 import 'study_document.dart';
-import 'study_export.dart';
-import 'study_interaction.dart';
 import 'study_recovery_draft.dart';
-import 'study_viewport.dart';
 
-class DocumentRepository extends CanvasComponent {
+class DocumentRepository extends DocumentRepositoryBase {
   DocumentRepository(super.canvasScope);
-  late final persistence = _CanvasPersistence(widget.draftKey, widget.api);
+  @override
+  late final persistence = CanvasPersistence(widget.draftKey, widget.api);
+  @override
   bool get remotePending => persistence.remotePending;
+  @override
   Object? get saveError => persistence.saveError;
+  @override
   var seedingMaterials = false;
+  @override
   int? initialMaterialsEdit;
+  @override
   String status = l10n.studyOpening;
+  @override
   bool importing = false, disposed = false;
 
+  @override
   /// Whether everything shown is saved on the daemon, with nothing kept only
   /// in a local recovery draft.
   bool get settled =>
       document != null && persistence.loadError == null && !hasUnsavedEdits && !persistence.remotePending;
+  @override
   bool get hasUnsavedEdits =>
       document != null && document!.edit != persistence.savedEdit && document!.edit != initialMaterialsEdit;
+  @override
   late final String externalView = List.generate(
     16,
     (_) => _viewRandom.nextInt(256).toRadixString(16).padLeft(2, '0'),
   ).join();
   final _viewRandom = math.Random.secure();
-  bool externalAttached = false, _externalRefreshing = false;
+  @override
+  bool externalAttached = false;
+  bool _externalRefreshing = false;
   bool _visitRecorded = false;
   bool _initialFilesImported = false;
 
+  @override
   Map<String, Object>? get externalViewport {
     if (document == null) return null;
     final rect = canvasScope.viewport.visibleWorld;
@@ -53,6 +62,7 @@ class DocumentRepository extends CanvasComponent {
     };
   }
 
+  @override
   Future<void> touchExternalDesk() async {
     if (!(Platform.isMacOS || Platform.isWindows || Platform.isLinux) ||
         !mounted ||
@@ -88,6 +98,7 @@ class DocumentRepository extends CanvasComponent {
     }
   }
 
+  @override
   Future<void> loadDocument({Map? synced, int? replacingSeed, bool adoptingRemote = false}) async {
     try {
       final rawDraft = !adoptingRemote && synced == null && document == null
@@ -202,6 +213,7 @@ class DocumentRepository extends CanvasComponent {
     }
   }
 
+  @override
   Future<void> refreshFromSync({bool refreshNotes = false}) async {
     if (persistence.refreshing ||
         !mounted ||
@@ -235,6 +247,7 @@ class DocumentRepository extends CanvasComponent {
     }
   }
 
+  @override
   Future<void> resolveRemote(bool keepLocal) async {
     final remote = persistence.remoteDocument;
     final local = document;
@@ -281,6 +294,7 @@ class DocumentRepository extends CanvasComponent {
     }
   }
 
+  @override
   Future<bool> checkpointRecoveryDraft(StudyDocument d) async {
     if (persistence.adoptingRemote) return false;
     try {
@@ -292,6 +306,7 @@ class DocumentRepository extends CanvasComponent {
     }
   }
 
+  @override
   void showSaveError(Object error) {
     if (mounted && !disposed) {
       update(() {
@@ -301,6 +316,7 @@ class DocumentRepository extends CanvasComponent {
     }
   }
 
+  @override
   void changed() {
     if (disposed) return;
     // Undo and canvas operations may replace card instances while preserving IDs.
@@ -332,6 +348,7 @@ class DocumentRepository extends CanvasComponent {
     }
   }
 
+  @override
   void saveWhenIdle() {
     if (canvasScope.input.contacts.active || canvasScope.edits.transformSession != null) {
       persistence.scheduleSave(saveWhenIdle);
@@ -340,6 +357,7 @@ class DocumentRepository extends CanvasComponent {
     }
   }
 
+  @override
   Future<bool> flushCanvas({bool commitEditor = true, bool allowLocalRecovery = false}) async {
     if (persistence.adoptingRemote || disposed) return false;
     if (commitEditor && !await canvasScope.edits.saveText()) return false;
@@ -482,6 +500,7 @@ class DocumentRepository extends CanvasComponent {
     }
   }
 
+  @override
   Future<void> exportRecovery() async {
     final current = document;
     if (current == null) return;
@@ -496,26 +515,4 @@ class DocumentRepository extends CanvasComponent {
       if (mounted) toast(l10n.studyExportError('$e'), kind: ToastKind.error);
     }
   }
-}
-
-class _CanvasPersistence {
-  _CanvasPersistence(String key, Api api) : recoveryDraft = StudyRecoveryDraft(key, api.encodeCanvasText);
-  Object? loadError, saveError;
-  Timer? _saveTimer;
-  Timer? syncCheck;
-  StreamSubscription? syncSubscription;
-  bool remotePending = false, refreshing = false;
-  Map? remoteDocument;
-  bool adoptingRemote = false, keepingLocal = false;
-  RecoveryBaseRead? recoveryBaseRead;
-  final StudyRecoveryDraft recoveryDraft;
-  Future<bool>? saving;
-  int savedEdit = 0;
-
-  void scheduleSave(VoidCallback save, {Duration delay = const Duration(seconds: 1)}) {
-    cancelSave();
-    _saveTimer = Timer(delay, save);
-  }
-
-  void cancelSave() => _saveTimer?.cancel();
 }

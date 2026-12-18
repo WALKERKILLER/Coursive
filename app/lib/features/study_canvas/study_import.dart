@@ -1,12 +1,15 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
+import 'study_export.dart';
+import 'study_link_import.dart';
+import 'study_snapshot_capture.dart';
 import '../../core/platform_drop_target.dart';
 import '../../core/api.dart';
 import '../../core/models.dart' hide Source;
-import 'study_shelf_ui.dart';
 import '../../core/android_bridge.dart';
 import '../../core/open_path.dart' show revealPath, openStudyOriginal;
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
-import 'canvas_workspace.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -19,19 +22,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as file_path;
 
-import 'study_canvas.dart';
 import 'study_document.dart';
-import 'study_link_import.dart';
 
-class ImportExportService extends CanvasComponent {
+class ImportExportService extends ImportExportBase with StudySelectionExport, CanvasLinkImport, StudySnapshotCapture {
   ImportExportService(super.canvasScope);
+  @override
   bool snapshotting = false, snapshotPreparing = false;
+  @override
   final snapshotFrames = <String, Uint8List>{};
 
+  @override
   /// Where a dragged shelf item would land, in canvas pixels.
   final dropHint = ValueNotifier<Rect?>(null);
+  @override
   final importProgress = <String, ValueNotifier<double?>>{};
 
+  @override
   Future<void> import({
     String? courseware,
     bool wholeCourse = false,
@@ -166,6 +172,7 @@ class ImportExportService extends CanvasComponent {
     }
   }
 
+  @override
   Future<void> insertPlainLink(StudyDocument d, Uri uri, Offset? at) async {
     if (!d.editable(d.activeLayer)) return;
     if (d.cards.length >= 2000) {
@@ -195,6 +202,7 @@ class ImportExportService extends CanvasComponent {
     await canvasScope.mount.flush(commitEditor: false);
   }
 
+  @override
   Future<void> fillImport(
     StudyDocument d,
     StudyCard placeholder,
@@ -288,6 +296,7 @@ class ImportExportService extends CanvasComponent {
     }
   }
 
+  @override
   Widget importBody(StudyCard card) {
     final progress = importProgress[card.id];
     if (progress == null) {
@@ -313,6 +322,7 @@ class ImportExportService extends CanvasComponent {
     );
   }
 
+  @override
   Future<void> openOffice(StudyCard card) async {
     final base = widget.pdfLibraryRoot;
     if (base == null ||
@@ -341,6 +351,7 @@ class ImportExportService extends CanvasComponent {
     if (mounted) toast(l10n.studyOriginalUnavailable, kind: ToastKind.warning);
   }
 
+  @override
   Future<void> importDroppedFiles(List<DropItemFile> files, Offset at) async {
     final access = <Uint8List>[];
     try {
@@ -369,6 +380,7 @@ class ImportExportService extends CanvasComponent {
     }
   }
 
+  @override
   Future<void> seedLessonMaterials(StudyDocument d) async {
     if (canvasScope.repository.seedingMaterials) return;
     canvasScope.repository.seedingMaterials = true;
@@ -442,24 +454,9 @@ String? _clipboardImageExtension(Uint8List bytes) {
   return null;
 }
 
-class StudyImportFile {
-  StudyImportFile(this.name, this.length, this.openRead);
-  factory StudyImportFile.local(XFile file) => StudyImportFile(file.name, file.length, file.openRead);
-  final String name;
-  final Future<int> Function() length;
-  final Stream<List<int>> Function() openRead;
-}
 
-Uri? webAddress(String? raw) {
-  if (raw == null || raw.length > 8192) return null;
-  final uri = Uri.tryParse(raw.trim());
-  return uri != null &&
-          const {'https', 'http'}.contains(uri.scheme) &&
-          uri.host.isNotEmpty &&
-          uri.userInfo.isEmpty
-      ? uri
-      : null;
-}
+
+
 
 class _ImportIssue implements Exception {
   const _ImportIssue(this.message);

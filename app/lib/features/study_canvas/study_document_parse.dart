@@ -1,3 +1,4 @@
+import 'canvas_ports.dart';
 import '../../core/api.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
@@ -10,10 +11,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'study_document.dart';
-import 'study_material_reader.dart';
-import 'study_source_navigation.dart';
 
-extension CanvasDocumentParse on MaterialReaderController {
+mixin CanvasDocumentParse on MaterialReaderBase {
+  @override
   Widget pageLinks(StudyCard card) {
     final origin = card.originAnchor!;
     final pages = card.sources.where((a) => a.kind == 'pdf' && a.objectId == origin.cardId).toList();
@@ -34,6 +34,7 @@ extension CanvasDocumentParse on MaterialReaderController {
     );
   }
 
+  @override
   Future<void> returnToPDF(StudyCard card, StudyAnchor a) async {
     if (document?.cardById(a.objectId)?.source != card.originAnchor!.source) {
       toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
@@ -42,6 +43,7 @@ extension CanvasDocumentParse on MaterialReaderController {
     await canvasScope.evidence.focusSource(a);
   }
 
+  @override
   Future<void> convertPDF(StudyDocument d, StudyCard card) async {
     if (!d.editable(card.layer)) {
       toast(l10n.studyLocked, kind: ToastKind.warning);

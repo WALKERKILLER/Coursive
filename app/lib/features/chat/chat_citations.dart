@@ -1,4 +1,3 @@
-import '../study_canvas/study_source_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
@@ -11,8 +10,7 @@ import '../../widgets/coursive_markdown.dart';
 import '../../l10n/l10n.dart';
 import '../plugins/plugin_views.dart';
 import '../study_canvas/study_citations.dart';
-import '../study_canvas/study_evidence.dart';
-import '../study_canvas/study_document.dart';
+import '../study_canvas/study_content.dart';
 import '../study_canvas/study_conversation_widgets.dart';
 import 'chat_session_adapter.dart';
 import 'chat_cards.dart';
@@ -45,9 +43,9 @@ class ChatCitations extends StatelessWidget {
     final pin = turn != null && turn['state'] == 'done' && owner != null && conversation != null
         ? CanvasPinButton(
             key: ValueKey('study-pin-answer-${model.id}'),
-            pinned: owner.drawer.pinnedCard(turn, conversation, links!.history),
-            onPin: () => owner.drawer.pinAnswer(turn, conversation),
-            onShow: owner.drawer.revealCard,
+            pinned: owner.pinnedCard(turn, conversation, links!.history),
+            onPin: () => owner.pinAnswer(turn, conversation),
+            onShow: owner.revealCard,
           )
         : null;
     final cite = links?.cite;
@@ -66,14 +64,14 @@ class ChatCitations extends StatelessWidget {
         if (refs != null && owner != null)
           for (final ref in refs)
             if (ref['teaching_ref'] case final String url)
-              url: () => cite == null ? owner.evidence.followEvidence(ref) : cite(ref),
+              url: () => cite == null ? owner.followEvidence(ref) : cite(ref),
       },
       evidenceBuilder: refs == null
           ? null
           : (id, _) {
               final i = refs.indexWhere((e) => '${e['id']}' == id);
               if (i < 0 || owner == null) return const SizedBox.shrink();
-              if (cite == null) return CanvasCitationMark(owner: owner, evidence: refs[i], number: i + 1);
+              if (cite == null) return owner.citationMark(refs[i], i + 1);
               return InkWell(
                 onTap: () => cite(refs[i]),
                 child: Text('[${i + 1}]', style: TextStyle(color: cs.primary)),
@@ -102,8 +100,7 @@ class ChatCitations extends StatelessWidget {
         if (refs != null && links?.onFollowup != null && turn?['state'] == 'done')
           Padding(
             padding: const EdgeInsets.only(top: Space.sm),
-            child: CanvasProvenance(
-              owner: owner,
+            child: owner.provenance(
               evidence: refs,
               suggestions: result?['suggestions'] as List? ?? const [],
               trailing: pin,
@@ -134,7 +131,7 @@ class ChatCitations extends StatelessWidget {
                     ),
                     onPressed: () => cite != null && refs != null
                         ? cite(ref)
-                        : owner.evidence.focusSource(StudyAnchor.fromJson(ref)),
+                        : owner.focusSource(StudyAnchor.fromJson(ref)),
                   ),
                 ),
             ],

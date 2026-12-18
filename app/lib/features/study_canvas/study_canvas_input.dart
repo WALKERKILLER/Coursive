@@ -1,3 +1,7 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
+import 'study_stylus.dart';
+import 'study_shape_interaction.dart';
 import '../../core/stylus_contact.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
@@ -5,7 +9,6 @@ import '../player/video_card_hold.dart';
 import 'canvas_ink_gesture.dart';
 import 'canvas_pointer_contacts.dart';
 import 'canvas_snap.dart';
-import 'canvas_workspace.dart';
 
 import 'dart:async';
 import 'dart:ui';
@@ -15,47 +18,66 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'study_canvas.dart';
-import 'study_connection_tools.dart';
 import 'study_document.dart';
 import 'study_input_router.dart';
-import 'study_interaction.dart';
-import 'study_pdf_ui.dart';
 import 'study_selection_geometry.dart';
 import 'study_shape.dart';
-import 'study_shape_interaction.dart';
-import 'study_stylus.dart';
 import 'study_transform.dart';
-import 'study_transforms.dart';
 
-class InkInputController extends CanvasComponent {
+class InkInputController extends InkInputBase with StudyStylus, StudyShapeInteraction {
   InkInputController(super.canvasScope);
+  @override
   late final contacts = CanvasGestureArbiter(editing: () => canvasScope.edits.textCard != null);
+  @override
   final inkGesture = CanvasInkGesture();
+  @override
   final eraserLasso = <Offset>[], lasso = <Offset>[];
+  @override
   final cursor = ValueNotifier(0);
+  @override
   Offset? eraserCursor;
+  @override
   double cursorRadius = 18, pressureThreshold = .8;
+  @override
   bool pressureEraser = true;
+  @override
   bool get usingTemporaryEraser => erasing && canvasScope.tools.activeTool != StudyTool.eraser;
+  @override
   Timer? shapeTimer;
+  @override
   final inputSurface = GlobalKey();
+  @override
   StreamSubscription? stylusEvents;
+  @override
   Timer? predictionExpiry;
+  @override
   bool predictionEnabled = true, penButtons = true;
+  @override
   List<InkPoint> predicted = [];
+  @override
   int acceptedPredictions = 0;
+  @override
   int? lastRealStylusTime;
+  @override
   Offset lastRealStylusPosition = Offset.zero;
+  @override
   Offset? shapeHoldOrigin, shapeHandle;
+  @override
   StudyShape? pendingShape;
+  @override
   List<InkPoint>? shapePreview;
+  @override
   ValueNotifier<bool> get pinching => contacts.pinching;
+  @override
   bool get pdfPinching => pinching.value;
+  @override
   Rect? marquee;
+  @override
   bool get erasing => contacts.role == CanvasGesture.inkErasing;
+  @override
   int? get drawingPointer => contacts.drawingPointer;
 
+  @override
   bool overReader(Offset local) {
     final point = canvasScope.viewport.toWorld(local);
     final card = document!.cardAt(point);
@@ -71,8 +93,8 @@ class InkInputController extends CanvasComponent {
     );
   }
 
-  Iterable<GlobalKey<CanvasPdfState>> get _visiblePdfs => canvasScope.reader.pdfBodies.values.where((key) {
-    final card = key.currentState?.widget.card;
+  Iterable<GlobalKey<CanvasPdfBase>> get _visiblePdfs => canvasScope.reader.pdfBodies.values.where((key) {
+    final card = key.currentState?.card;
     return card != null && canvasScope.viewport.visibility.showsDetail(card);
   });
 
@@ -81,8 +103,10 @@ class InkInputController extends CanvasComponent {
     return box != null && box.hasSize && box.size.contains(box.globalToLocal(global));
   }
 
+  @override
   bool onPdf(Offset global) => _visiblePdfs.any((key) => _hit(key, global));
 
+  @override
   void clearPaperCursor() {
     if (eraserCursor != null) {
       eraserCursor = null;
@@ -96,6 +120,7 @@ class InkInputController extends CanvasComponent {
           canvasScope.edits.selection.contains(id) &&
           canvasScope.edits.detail.objectId == null);
 
+  @override
   bool overControls(Offset global, {bool expandedInk = false, bool includePdf = true}) {
     for (final key in [
       canvasScope.bars.dockKey,
@@ -110,8 +135,8 @@ class InkInputController extends CanvasComponent {
       canvasScope.bars.shelfKey,
       if (includePdf)
         for (final key in _visiblePdfs)
-          if (!_selectsPdf(key.currentState!.widget.card.id) &&
-              (key.currentState!.widget.root == null || expandedInk))
+          if (!_selectsPdf(key.currentState!.card.id) &&
+              (key.currentState!.root == null || expandedInk))
             key,
     ]) {
       if (_hit(key, global)) return true;
@@ -119,6 +144,7 @@ class InkInputController extends CanvasComponent {
     return false;
   }
 
+  @override
   bool routeContact(PointerDownEvent e) {
     final d = document!;
     final decision = contacts.begin(e, d.camera, d.zoom);
@@ -217,10 +243,12 @@ class InkInputController extends CanvasComponent {
     canvasScope.repository.persistence.cancelSave();
   }
 
+  @override
   void preemptTouch() {
     if (contacts.touching) cancelInteraction();
   }
 
+  @override
   void down(PointerDownEvent e) {
     final d = document!;
     if (canvasScope.edits.editingConnectionId != null) canvasScope.edits.dismissConnection();
@@ -433,6 +461,7 @@ class InkInputController extends CanvasComponent {
     canvasScope.viewport.motion.beginPan(e, defaultTargetPlatform);
   }
 
+  @override
   void move(PointerMoveEvent e) {
     if (!contacts.move(e)) return;
     if (drawingPointer == e.pointer) realStylus(e);
@@ -560,6 +589,7 @@ class InkInputController extends CanvasComponent {
     cursor.value++;
   }
 
+  @override
   Widget videoInput(Widget child) => VideoCardHoldScope(
     writing: canvasScope.viewport.writing,
     onControlDown: (e) => contacts.controlPointers.add(e.pointer),
@@ -586,6 +616,7 @@ class InkInputController extends CanvasComponent {
     cursor.value++;
   }
 
+  @override
   void cancelInteraction() {
     canvasScope.viewport.motion.interrupt();
     final d = document;
@@ -628,6 +659,7 @@ class InkInputController extends CanvasComponent {
 
   // Erase is a press-and-hold at touchdown. Once the pen has travelled,
   // endpoint holds belong to shape recognition, even with heavy pressure.
+  @override
   void watchPressure(PointerEvent e) {
     final pointer = e.pointer, keep = inkGesture.points.length - 1;
     inkGesture.press.observe(e, pressureEraser ? pressureThreshold : null, () {
@@ -660,6 +692,7 @@ class InkInputController extends CanvasComponent {
     lasso.clear();
   }
 
+  @override
   void up(PointerEvent e) {
     if (!contacts.owns(e.pointer)) return;
     if (e is PointerCancelEvent) {

@@ -1,9 +1,10 @@
+import 'canvas_ports.dart';
+import 'study_desk_rich.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
-import 'canvas_workspace.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -15,33 +16,40 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'reading_glow.dart';
-import 'study_card_fork.dart';
-import 'study_desk_rich.dart';
 import 'study_document.dart';
-import 'study_drawer_actions.dart';
 import 'study_transform.dart';
 
-class DeskController extends CanvasComponent {
+class DeskController extends DeskBase with CanvasRichDeskPreview {
   DeskController(super.canvasScope);
+  @override
   List<Map> deskDrafts = [];
+  @override
   final deskReading = <String, String>{};
+  @override
   final deskReadTimers = <String, Timer>{};
+  @override
   String? deskRun, deskPreview;
   String? _deskRetry;
+  @override
   Timer? deskPoll;
   bool _deskBusy = false, _deskChecking = false;
+  @override
   String? changingDraft;
   final _undoneFolderReceipts = <String>{};
   final _deskBaselines = <String, String>{};
   int _deskListGeneration = 0;
 
+  @override
   String get deskKind => widget.standalone ? 'notebook' : 'lecture';
+  @override
   String get deskPath => '/api/desk/$deskKind/${widget.workspaceId}';
   String get _deskRunPref => 'desk-task:$deskPath';
 
+  @override
   Map? get activeDeskDraft =>
       deskDrafts.where((d) => d['id'] == deskPreview && d['decision']?['state'] == 'pending').firstOrNull;
 
+  @override
   Future<void> manageDeskSessions() async {
     final canvas = canvasScope.edits.canvasId;
     try {
@@ -79,6 +87,7 @@ class DeskController extends CanvasComponent {
     }
   }
 
+  @override
   Future<void> restoreDesk() async {
     await loadDeskDrafts();
     if (!mounted) return;
@@ -103,6 +112,7 @@ class DeskController extends CanvasComponent {
     }
   }
 
+  @override
   Future<bool> loadDeskDrafts() async {
     final generation = ++_deskListGeneration;
     try {
@@ -126,6 +136,7 @@ class DeskController extends CanvasComponent {
     }
   }
 
+  @override
   Future<void> deskChanged(Map event) async {
     if (changingDraft != null && changingDraft == event['task']) return;
     await loadDeskDrafts();
@@ -254,6 +265,7 @@ class DeskController extends CanvasComponent {
     }
   }
 
+  @override
   Future<void> openDesk() async {
     await loadDeskDrafts();
     if (!context.mounted) return;
@@ -325,6 +337,7 @@ class DeskController extends CanvasComponent {
     return sha256.convert(utf8.encode(jsonEncode(data))).toString();
   }
 
+  @override
   Future<void> restoreFolderUndo() async {
     try {
       final receipts = await widget.api.get('$deskPath/folder-undo') as List;
@@ -338,6 +351,7 @@ class DeskController extends CanvasComponent {
     }
   }
 
+  @override
   void folderReceipt(Map r) {
     final id = r['request_id'];
     if (id is! String || !mounted || document == null) return;
@@ -377,6 +391,7 @@ class DeskController extends CanvasComponent {
     );
   }
 
+  @override
   Future<void> decideDesk(String task, String action) async {
     if (_deskBusy) {
       toast(l10n.deskRetryBusy, kind: ToastKind.warning);
@@ -431,6 +446,7 @@ class DeskController extends CanvasComponent {
     }
   }
 
+  @override
   /// Lights a card while a desk assistant reads it. The host reports each
   /// read; the light fades when no read follows for a few seconds.
   void deskRead(Map event) {
@@ -444,6 +460,7 @@ class DeskController extends CanvasComponent {
     });
   }
 
+  @override
   Widget deskReadingOverlay(StudyDocument doc) => Positioned.fill(
     child: IgnorePointer(
       child: AnimatedBuilder(
@@ -491,6 +508,7 @@ class DeskController extends CanvasComponent {
     ),
   );
 
+  @override
   Widget deskOverlay(Map draft, StudyDocument doc) {
     final layout = _DeskLayout(draft, doc);
     return Positioned.fill(

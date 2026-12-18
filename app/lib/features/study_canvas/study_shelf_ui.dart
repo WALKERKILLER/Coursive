@@ -1,3 +1,4 @@
+import 'canvas_ports.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../core/models.dart' hide Source;
@@ -16,13 +17,13 @@ import 'package:flutter/material.dart';
 
 import 'study_document.dart';
 import 'study_edge_dock.dart';
-import 'study_toolbar_ui.dart';
 
-extension StudyShelf on CanvasChrome {
+mixin StudyShelf on CanvasChromeBase {
   /// The shelf sits beside the canvas on wide windows and above the bottom
   /// edge on phones, where dragging needs a long press.
   bool get _shelfSide => canvasScope.viewport.size.width >= 720;
 
+  @override
   Future<void> openMaterialFolder() async {
     final d = document;
     if (d == null) return;
@@ -70,11 +71,13 @@ extension StudyShelf on CanvasChrome {
     }
   }
 
+  @override
   void toggleShelf() => update(() {
     shelfTab = shelfTab == null ? shelfShown ?? ShelfTab.transcript : null;
     shelfShown = shelfTab ?? shelfShown;
   });
 
+  @override
   Widget shelf() {
     final tab = shelfTab;
     // Built once first opened, so it can slide away with its content.
@@ -114,6 +117,7 @@ extension StudyShelf on CanvasChrome {
     );
   }
 
+  @override
   /// Takes shelf items anywhere on the canvas and outlines where they land.
   Widget assetDropTarget() => Positioned.fill(
     child: DragTarget<StudyAsset>(
@@ -135,6 +139,7 @@ extension StudyShelf on CanvasChrome {
     ),
   );
 
+  @override
   Widget dropOutline() => Positioned.fill(
     child: IgnorePointer(
       child: ValueListenableBuilder<Rect?>(
@@ -197,6 +202,7 @@ extension StudyShelf on CanvasChrome {
     );
   }
 
+  @override
   StudyCard transcriptCard(List<Segment> all, Offset at, {StudyCard? source}) {
     // Eight lines a paragraph, within the 32 blocks a card holds.
     final segments = all.take(256).toList();
@@ -269,6 +275,7 @@ extension StudyShelf on CanvasChrome {
     );
   }
 
+  @override
   Future<StudyCard?> noteCard(String id, {Offset? at}) async {
     final d = document!;
     final note = Note(
@@ -387,8 +394,10 @@ class _DropOutline extends CustomPainter {
   bool shouldRepaint(_DropOutline o) => o.rect != rect || o.color != color;
 }
 
-extension CanvasPlaceChatCards on CanvasChrome {
+mixin CanvasPlaceChatCards on CanvasChromeBase {
+  @override
   bool hasChatCard(String id) => document?.cards.any((c) => c.id == id) ?? false;
+  @override
   void placeChatCards(List rows) {
     final d = document;
     if (!mounted || d == null || !d.editable(d.activeLayer) || rows.isEmpty) {

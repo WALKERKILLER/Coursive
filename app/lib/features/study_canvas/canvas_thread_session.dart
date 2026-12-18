@@ -1,7 +1,8 @@
+import 'canvas_ports.dart';
+import 'study_conversation_ui.dart';
 import '../../core/chat_core.dart';
 import '../../l10n/l10n.dart';
 import '../assistant/assistant_controller.dart';
-import 'canvas_workspace.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -11,52 +12,69 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'study_attachment.dart';
-import 'study_canvas_cards.dart';
 import 'study_citations.dart';
-import 'study_conversation_ui.dart';
 import 'study_document.dart';
-import 'study_interaction.dart';
-import 'study_markdown_reader.dart';
 import 'study_query.dart';
-import 'study_snapshot_capture.dart';
 import 'study_visual.dart';
 import 'text_fingerprint.dart';
 
 /// One run per card, retained by the open canvas even when the corresponding
 /// reader or aside is offscreen. Only ending the canvas session cancels a run.
-class CanvasThreadSession extends ChangeNotifier {
+class CanvasThreadSession extends CanvasThreadSessionBase with CanvasThreadPresentation {
   CanvasThreadSession(this.owner, this.threadCard, this.initialData);
-  final CanvasWorkspace owner;
+  @override
+  final CanvasScope owner;
+  @override
   StudyCard threadCard;
+  @override
   final Map? initialData;
   bool _closed = false;
+  @override
   bool get mounted => !_closed && owner.mounted && !owner.repository.disposed;
+  @override
   BuildContext get context => owner.context;
+  @override
   void change(VoidCallback mutation) {
     if (!mounted) return;
     mutation();
     notifyListeners();
   }
 
+  @override
   final input = TextEditingController();
+  @override
   Map<String, dynamic>? data;
+  @override
   Map? preview, live;
+  @override
   final pendingSnapshots = <StudySnapshot>[];
+  @override
   List get attachments => data!['draft_attachments'] as List;
+  @override
   final visuals = <String, Map<String, dynamic>>{};
+  @override
   final visualFingerprints = <String, String>{};
+  @override
   String? error, runId, referenceNotice;
+  @override
   bool busy = false, loading = false;
   bool _stopRequested = false;
+  @override
   Timer? saveTimer, pollTimer;
+  @override
   int asideAnswerVersion = 0;
   Future<bool> _saving = Future.value(true);
+  @override
   Map<String, dynamic> get query => jsonDecode(jsonEncode(data!['query'])) as Map<String, dynamic>;
+  @override
   final core = ChatCoreController();
+  @override
   List get turns => data!['turns'] as List;
   StudyAnchor? get _asideAnchor => threadCard.passageAside ? threadCard.sources.firstOrNull : null;
+  @override
   bool get usesCourseSources => data?['context_scope'] == 'course';
 
+  @override
   void setCourseScope(bool enabled) {
     if (owner.widget.standalone || data == null || busy || usesCourseSources == enabled) {
       return;
@@ -65,6 +83,7 @@ class CanvasThreadSession extends ChangeNotifier {
     unawaited(save());
   }
 
+  @override
   Future<void> load() async {
     try {
       final value = await owner.widget.api.studyConversation(
@@ -125,6 +144,7 @@ class CanvasThreadSession extends ChangeNotifier {
     }
   }
 
+  @override
   /// Tells this conversation's node how far it went.
   void summarize() {
     if (data == null || owner.repository.disposed) return;
@@ -159,6 +179,7 @@ class CanvasThreadSession extends ChangeNotifier {
     }
   }
 
+  @override
   Future<bool> flush() async {
     // A completed autosave may have failed. Retry the latest snapshot in
     // the switch lease, and veto release if the draft is still not durable.
@@ -171,6 +192,7 @@ class CanvasThreadSession extends ChangeNotifier {
     }
   }
 
+  @override
   Future<bool> save() async {
     saveTimer?.cancel();
     if (data == null) return false;
@@ -200,6 +222,7 @@ class CanvasThreadSession extends ChangeNotifier {
     });
   }
 
+  @override
   Future<void> attachSnapshot(StudySnapshot snapshot) async {
     if (data == null) return;
     if (!pendingSnapshots.contains(snapshot)) {
@@ -226,6 +249,7 @@ class CanvasThreadSession extends ChangeNotifier {
     }
   }
 
+  @override
   Future<void> bind(Map<String, dynamic> added, List<Map<String, dynamic>> images) async {
     if (data == null || busy || loading) return;
     final previous = query;
@@ -264,6 +288,7 @@ class CanvasThreadSession extends ChangeNotifier {
     await refreshContext();
   }
 
+  @override
   Future<bool> refreshContext() async {
     if (data == null || !mounted) return false;
     bool repaired = false;
@@ -366,6 +391,7 @@ class CanvasThreadSession extends ChangeNotifier {
     (t) => studyVisualFingerprint(source, quarterTurns: t),
   ).contains(visualFingerprints[id]);
 
+  @override
   /// 「看图」 was off when this selection was bound, so nothing was captured.
   /// Opting in takes the screenshot now, while the canvas still shows exactly
   /// that selection; otherwise crops are rebuilt or reported at send.
@@ -385,6 +411,7 @@ class CanvasThreadSession extends ChangeNotifier {
     }
   }
 
+  @override
   Future<void> removeSource(Map source) async {
     final q = query;
     final id = source['anchor']['objectId'];
@@ -402,6 +429,7 @@ class CanvasThreadSession extends ChangeNotifier {
     await refreshContext();
   }
 
+  @override
   /// Asks the composer's question, [question], or again a failed [retry]
   Future<void> start({Map? retry, String? question}) async {
     question = (question ?? retry?['question'] as String? ?? input.text).trim();
@@ -616,6 +644,7 @@ class CanvasThreadSession extends ChangeNotifier {
     }
   }
 
+  @override
   Future<void> stop() async {
     _stopRequested = true;
     final id = runId;
@@ -627,6 +656,7 @@ class CanvasThreadSession extends ChangeNotifier {
     }
   }
 
+  @override
   Future<void> poll(Map turn) async {
     try {
       final out = await owner.widget.api.canvasRun(runId!);

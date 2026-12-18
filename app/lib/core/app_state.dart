@@ -8,7 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import 'api.dart';
 import 'library_session.dart';
-import 'deep_links.dart';
+import 'deep_link_gate.dart';
 import 'shell_navigation.dart';
 import 'android_bridge.dart';
 import 'daemon_service.dart';
@@ -157,7 +157,7 @@ class AppState extends ChangeNotifier
     if (_disposed || ticket != _connecting) return;
     _courseRequest++;
     if (old != null) {
-      DeepLinks.pause();
+      DeepLinkGate.pause();
       rootNavigatorKey.currentState?.popUntil((r) => r.isFirst);
       old.close();
       PaintingBinding.instance.imageCache
@@ -239,7 +239,7 @@ class AppState extends ChangeNotifier
       final id = status['operationId'] as String;
       if (_acknowledging != id) {
         _acknowledging = id;
-        DeepLinks.pause();
+        DeepLinkGate.pause();
         unawaited(_quiesce(api, id));
       }
     }

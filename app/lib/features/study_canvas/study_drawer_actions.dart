@@ -1,3 +1,5 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
 import '../../core/api.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
@@ -7,13 +9,10 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart' hide DrawerController;
 
-import 'study_canvas_conversations.dart';
-import 'study_card_fork.dart';
-import 'study_citations.dart';
 import 'study_document.dart';
-import 'study_drawer.dart';
 
-extension CanvasDrawerActions on DrawerController {
+mixin CanvasDrawerActions on DrawerBase {
+  @override
   Future<bool> drawerSignal(
     String kind,
     String source, {
@@ -43,6 +42,7 @@ extension CanvasDrawerActions on DrawerController {
     }
   }
 
+  @override
   Future<void> drawerCitation(Map evidence) async {
     final anchor = evidence['anchor'] as Map?;
     if (anchor != null &&
@@ -116,6 +116,7 @@ extension CanvasDrawerActions on DrawerController {
     }
   }
 
+  @override
   Future<void> keepDrawerTurn(Map turn, String session) async {
     final d = document;
     if (d == null || !d.editable(d.activeLayer)) return;

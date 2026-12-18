@@ -1,10 +1,19 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
+import 'study_interaction.dart';
+import 'study_transforms.dart';
+import 'study_selection_tools.dart';
+import 'study_selection_overlay.dart';
+import 'study_card_actions.dart';
+import 'study_card_fork.dart';
+import 'study_card_memory.dart';
+import 'study_connection_tools.dart';
 import 'study_agent_ui.dart' show sourceBounds, normalizeRegion;
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
 import 'canvas_pointer_contacts.dart';
 import 'canvas_selection_transform.dart';
 import 'canvas_snap.dart';
-import 'canvas_workspace.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -15,70 +24,98 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as file_path;
 
-import 'study_canvas.dart';
-import 'study_canvas_cards.dart';
 import 'study_canvas_papers.dart';
-import 'study_connection_tools.dart';
-import 'study_conversation_ui.dart';
 import 'study_document.dart';
-import 'study_interaction.dart';
-import 'study_markdown_reader.dart';
 import 'study_pdf_column.dart';
 import 'study_transform.dart';
 
-class EditingController extends CanvasComponent {
+class EditingController extends EditingBase with StudyInteraction, StudyTransforms, StudySelectionTools, StudySelectionOverlay, StudyCardActions, StudyCardFork, StudyCardMemory, StudyConnectionTools {
   EditingController(super.canvasScope);
+  @override
   final selectionTransform = CanvasSelectionTransform();
+  @override
   StudyTransformSession? get transformSession => selectionTransform.transformSession;
   @override
   DocumentModel? get document => _document;
   DocumentModel? _document;
+  @override
   void attach(DocumentModel model) {
     _document = model;
   }
 
+  @override
   StudyCard? textCard;
+  @override
   final textInput = TextEditingController();
+  @override
   final textFocus = FocusNode();
+  @override
   String textBase = '';
   int _textOpenRequest = 0;
+  @override
   bool newText = false, textSaving = false;
+  @override
   String? editingPassage, passageEditCheckpoint;
+  @override
   final selectionMenuKey = GlobalKey();
+  @override
   final cardActionsKey = GlobalKey();
+  @override
   final overviewActionsKey = GlobalKey();
+  @override
   Rect? selectionBounds;
+  @override
   bool draggingSnapshot = false;
+  @override
   bool selectionReady = false;
+  @override
   bool get selectionDragging =>
       selectionTransform.selectionHandle != null ||
       (selectionReady && canvasScope.input.contacts.role == CanvasGesture.objectDragging);
+  @override
   bool selectionToolbarDocked = false, selectionMeasurePending = false;
+  @override
   List<Rect> selectionObstacles = [];
+  @override
   bool groupTransform = false, cropOnly = false;
+  @override
   bool get groupSelected =>
       selectionReady &&
       !cropOnly &&
       selectionBounds != null &&
       (selection.length > 1 || detail.strokeIds.isNotEmpty);
+  @override
   bool insideGroup(Offset point) =>
       groupSelected &&
       selectionBounds!.contains(point) &&
       (groupTransform ||
           selectionPolygon.isEmpty ||
           (Path()..addPolygon(selectionPolygon, true)).contains(point));
+  @override
   bool lassoRectangle = false, captureLasso = false;
+  @override
   final selectionKinds = StudySelectionKind.values.toSet();
+  @override
   bool selectionBusy = false;
+  @override
   List<StudyAnchor>? linkStart;
+  @override
   Rect? linkStartBounds;
+  @override
   final links = ConnectionGesture();
+  @override
   String? editingConnectionId;
+  @override
   CanvasEdgePanel? edgePanel;
+  @override
   List<Offset> selectionPolygon = [];
+  @override
   final selection = <String>{};
+  @override
   final detail = StudySelection();
+  @override
   Rect? regionSelection, sourceHighlight;
+  @override
   bool get editingCanvas =>
       textCard != null ||
       transformSession != null ||
@@ -90,8 +127,10 @@ class EditingController extends CanvasComponent {
       canvasScope.input.erasing ||
       selectionTransform.rotatePivot != null ||
       canvasScope.input.pdfPinching;
+  @override
   bool get wholeCardSelected => selection.isNotEmpty && detail.objectId == null;
 
+  @override
   StudyPaperLease acquirePaper(StudyCard root) {
     final base = file_path.normalize(widget.pdfLibraryRoot!);
     final source = file_path.normalize(file_path.join(base, root.source));
@@ -108,6 +147,7 @@ class EditingController extends CanvasComponent {
     });
   }
 
+  @override
   Future<void> setPDFView(StudyCard c, String view) async {
     if (canvasScope.repository.importing ||
         !await canvasScope.mount.flush() ||
@@ -137,6 +177,7 @@ class EditingController extends CanvasComponent {
     }
   }
 
+  @override
   Future<dynamic> loadPDFPage(StudyCard card, int page) => widget.standalone
       ? widget.api.get('${widget.canvasPath}/pdf-page', {'source': card.source, 'page': '$page'})
       : widget.api.studyPDFPage(widget.canvasId, card.source, page);
@@ -174,6 +215,7 @@ class EditingController extends CanvasComponent {
     }
   }
 
+  @override
   Future<void> expandPDFColumn(StudyCard root) async {
     if (canvasScope.repository.importing) return;
     final d = document!;
@@ -205,6 +247,7 @@ class EditingController extends CanvasComponent {
     }
   }
 
+  @override
   Future<void> collapsePDFColumn(String id) async {
     try {
       document!.collapsePDFColumn(id);
@@ -214,6 +257,7 @@ class EditingController extends CanvasComponent {
     }
   }
 
+  @override
   StudyCard? liveTextCard(StudyDocument doc, StudyCard card) => doc.cards
       .where(
         (c) =>
@@ -233,6 +277,7 @@ class EditingController extends CanvasComponent {
     return current;
   }
 
+  @override
   Future<void> text([StudyCard? card, TextRange? passage]) async {
     if (textSaving) return;
     final request = ++_textOpenRequest;
@@ -312,6 +357,7 @@ class EditingController extends CanvasComponent {
     });
   }
 
+  @override
   Future<bool> saveText() async {
     final editing = textCard;
     if (editing == null) return true;
@@ -377,6 +423,7 @@ class EditingController extends CanvasComponent {
     return true;
   }
 
+  @override
   Widget textEditor(StudyCard card) => CallbackShortcuts(
     bindings: {
       const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () => unawaited(saveText()),
@@ -437,8 +484,10 @@ class EditingController extends CanvasComponent {
     ),
   );
 
+  @override
   Future<void> ask() => canvasScope.drawer.openConversation();
 
+  @override
   void openPlayerPanel() => showDialog<void>(
     context: context,
     builder: (_) => Dialog(
@@ -450,6 +499,7 @@ class EditingController extends CanvasComponent {
     ),
   );
 
+  @override
   void layers() {
     showModalBottomSheet(
       context: context,
@@ -519,6 +569,7 @@ class EditingController extends CanvasComponent {
     );
   }
 
+  @override
   void moveDock(String id, StudyDockPlacement next) {
     update(() {
       switch (id) {
@@ -532,13 +583,17 @@ class EditingController extends CanvasComponent {
     unawaited(canvasScope.drawer.saveLayout());
   }
 
+  @override
   Future<void> undo() async {
     await document?.undo();
   }
 
+  @override
   void redo() => document?.redo();
+  @override
   void finishErase({required bool cancel}) => document?.finishErase(cancel: cancel);
 
+  @override
   /// One pointer sequence, including a stroke split across storage chunks,
   /// enters history exactly once. Shape recognition remains a separate edit.
   void commitStroke(StudyStroke stroke, List<InkPoint>? shape) {

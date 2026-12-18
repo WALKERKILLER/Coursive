@@ -1,3 +1,8 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
+import 'canvas_tool_widgets.dart';
+import 'study_canvas_cards.dart';
+import 'study_plugin_ui.dart';
 import '../../core/platform_drop_target.dart';
 import '../../core/ui_slots.dart';
 import '../../l10n/l10n.dart';
@@ -5,7 +10,6 @@ import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
 import 'canvas_ink_pictures.dart';
 import 'canvas_snap.dart';
-import 'canvas_workspace.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -17,50 +21,50 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'study_agent_ui.dart';
-import 'study_canvas.dart';
-import 'study_canvas_cards.dart';
 import 'study_canvas_paint.dart';
-import 'study_card_actions.dart';
-import 'study_connection_tools.dart';
 import 'study_document.dart';
 import 'study_drawer.dart';
 import 'study_edge_dock.dart';
 import 'evidence_painter.dart';
-import 'study_interaction.dart';
 import 'study_interaction_widgets.dart';
-import 'study_pen_palette.dart';
-import 'study_plugin_ui.dart';
-import 'study_selection_overlay.dart';
-import 'study_shelf_ui.dart';
-import 'study_toolbar_ui.dart';
-import 'study_transforms.dart';
 import 'study_viewport_culling.dart';
 import 'transient_transform_layer.dart';
 
-class SceneRenderer extends CanvasComponent {
+class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
   SceneRenderer(super.canvasScope);
 
+  @override
   /// Enabled plugins and whether one offers a canvas tool, read in [canvasScope.mount.build].
   Set<String> enabledPlugins = const {};
+  @override
   bool pdfPageCard(StudyCard c) =>
       c.type == 'pdf' &&
       canvasScope.reader.inlinePDF &&
       c.pdfColumn.isNotEmpty &&
       document!.cardById(c.pdfColumn)?.type == 'pdfdoc';
+  @override
   final cardHeaderActions = <String, GlobalKey>{};
   final _revision = ValueNotifier(0), _liveInk = ValueNotifier(0);
+  @override
   ValueListenable<int> get revision => _revision;
+  @override
   Listenable get liveInk => _liveInk;
+  @override
   void invalidateScene() => _revision.value++;
+  @override
   void repaintInk() => _liveInk.value++;
+  @override
   void dispose() {
     _liveInk.dispose();
     _revision.dispose();
   }
 
+  @override
   final capture = GlobalKey();
+  @override
   final int cardTextEpoch = 0;
 
+  @override
   Widget buildWorkspace(BuildContext context) {
     if (canvasScope.repository.persistence.loadError != null) {
       return Center(
@@ -191,6 +195,7 @@ class SceneRenderer extends CanvasComponent {
     );
   }
 
+  @override
   bool runningAside(StudyCard card) =>
       card.canvasAside && canvasScope.drawer.threadSessions[card.id]?.busy == true;
 

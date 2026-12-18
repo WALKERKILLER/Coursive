@@ -1,3 +1,6 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
+import 'canvas_tool_widgets.dart';
 import '../../l10n/l10n.dart';
 import 'canvas_snap.dart';
 
@@ -8,20 +11,19 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'study_agent_ui.dart';
-import 'study_canvas_editing.dart';
 import 'study_document.dart';
-import 'study_theme.dart';
-import 'study_toolbar_ui.dart';
 import 'study_transform.dart';
 
-enum CanvasEdgePanel { label, color, direction }
 
-extension StudyConnectionTools on EditingController {
+
+mixin StudyConnectionTools on EditingBase {
+  @override
   StudyCard? editableConnectionCard(StudyDocument d, String id) {
     final c = d.cardById(id);
     return c != null && c.onCanvas && d.editable(c.layer) ? c : null;
   }
 
+  @override
   bool beginConnectionPress(PointerDownEvent e, StudyDocument d, Offset point) {
     if (e.buttons != kPrimaryButton ||
         e.kind == PointerDeviceKind.invertedStylus ||
@@ -54,11 +56,13 @@ extension StudyConnectionTools on EditingController {
     return true;
   }
 
+  @override
   void dismissConnection() => update(() {
     editingConnectionId = null;
     edgePanel = null;
   });
 
+  @override
   Widget connectionControls(StudyDocument d) {
     final link = d.connectionById(editingConnectionId!);
     if (link == null) return const SizedBox.shrink();

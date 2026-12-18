@@ -1,3 +1,4 @@
+import 'canvas_ports.dart';
 import '../../core/api.dart';
 import '../../l10n/l10n.dart';
 
@@ -7,9 +8,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'study_document.dart';
-import 'study_document_time.dart';
 
-extension StudyClipTranscription on MediaController {
+mixin StudyClipTranscription on MediaBase {
+  @override
   Future<void> transcribeClip(StudyDocument doc, StudyCard card) async {
     final video = localVideoKeys[card.id]?.currentState;
     final lecture = card.type == 'lecture';

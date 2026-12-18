@@ -1,3 +1,5 @@
+import 'canvas_ports.dart';
+import 'canvas_tool_widgets.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
@@ -12,14 +14,10 @@ import 'package:flutter/services.dart';
 import 'reading_glow.dart';
 import 'study_attachment.dart';
 import 'study_card.dart';
-import 'study_conversation_ui.dart';
 import 'study_document.dart';
-import 'study_import.dart';
-import 'study_selection_tools.dart';
-import 'study_toolbar_ui.dart';
-import 'study_transforms.dart';
 
-extension StudySnapshotCapture on ImportExportService {
+mixin StudySnapshotCapture on ImportExportBase {
+  @override
   Future<StudySnapshot> prepareSelectionSnapshot() async {
     // An IME can shrink the canvas after the selection was made. Restore the
     // reading viewport before measuring/rasterising it; do not move the camera.
@@ -89,6 +87,7 @@ extension StudySnapshotCapture on ImportExportService {
     }
   }
 
+  @override
   Future<Uint8List> recordingFrame(StudyCard c, int ms, VoidCallback check) async {
     final task = await widget.api.prepareStudyMedia(widget.apiWorkspace, {
       'object_id': c.id,
@@ -121,6 +120,7 @@ extension StudySnapshotCapture on ImportExportService {
     }
   }
 
+  @override
   Widget snapshotVideo(StudyCard card, Widget child) => Stack(
     fit: StackFit.expand,
     children: [
@@ -135,6 +135,7 @@ extension StudySnapshotCapture on ImportExportService {
     ],
   );
 
+  @override
   Widget snapshotDragHandle() {
     final drop = StudySelectionDrop();
     return Draggable<StudySelectionDrop>(
@@ -201,6 +202,7 @@ extension StudySnapshotCapture on ImportExportService {
     );
   }
 
+  @override
   Future<void> acceptSnapshot(StudySelectionDrop drop, {String? threadId}) async {
     try {
       final pending = drop.snapshot;

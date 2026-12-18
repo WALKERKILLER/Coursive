@@ -1,3 +1,6 @@
+import 'canvas_ports.dart';
+import 'study_audio.dart';
+import 'study_clip_transcript.dart';
 import '../../core/api.dart';
 import '../../core/app_state.dart' show AppState;
 import '../../core/format.dart';
@@ -8,7 +11,6 @@ import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
 import '../../widgets/timestamp_links.dart';
 import '../player/lecture_player.dart';
-import 'canvas_workspace.dart';
 
 import 'dart:async';
 
@@ -18,31 +20,43 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:record/record.dart';
 
-import 'study_canvas_cards.dart';
 import 'study_canvas_local_video.dart';
-import 'study_desk_rich.dart';
 import 'study_document.dart';
-import 'study_source_navigation.dart';
 
-class MediaController extends CanvasComponent {
+class MediaController extends MediaBase with CanvasAudio, StudyClipTranscription {
   MediaController(super.canvasScope);
+  @override
   AudioRecorder? microphone;
+  @override
   String? recordingCard;
+  @override
   bool recordingTransition = false;
+  @override
   DateTime? recordingStarted;
+  @override
   String? activeLocalVideo;
+  @override
   final videoRates = <String, double>{};
+  @override
   final localVideoKeys = <String, GlobalKey<CanvasLocalVideoState>>{};
+  @override
   final recordings = <(String, String), Future<LinkedRecording?>>{};
+  @override
   final hasLecturePosition = ValueNotifier(false);
+  @override
   final lecturePosition = ValueNotifier<LecturePosition?>(null);
+  @override
   final receiptLectures = <String, String>{};
+  @override
   final receiptReads = <String, Future<void>>{};
+  @override
   DocumentLectureLinks? documentLinks;
   StudyDocument? _linkDocument;
   int? _linkEdit;
+  @override
   final localVideoTimes = <String, int>{};
 
+  @override
   DocumentLectureLinks get lectureLinks {
     final d = document!;
     if (documentLinks == null || _linkDocument != d || _linkEdit != d.edit) {
@@ -55,6 +69,7 @@ class MediaController extends CanvasComponent {
 
   // Desk cards store workspace-scoped receipts, not the original lecture ID.
   // Keep the validated identity in memory and never copy it into the document.
+  @override
   Future<void> readTimeSources(StudyCard card, TimeRef ref, {bool retry = false}) async {
     if (ref.lectureId.isNotEmpty) return;
     final doc = document;
@@ -90,12 +105,14 @@ class MediaController extends CanvasComponent {
     }
   }
 
+  @override
   void publishPosition(String id, int ms) {
     if (id.isEmpty || ms < 0) return;
     lecturePosition.value = (lectureId: id, seconds: ms ~/ 1000);
     hasLecturePosition.value = true;
   }
 
+  @override
   void lessonPosition() {
     final player = widget.player;
     if (player != null) {
@@ -103,6 +120,7 @@ class MediaController extends CanvasComponent {
     }
   }
 
+  @override
   Future<void> openDocumentTime(StudyCard card, MarkdownTime stamp, int offset, int block) async {
     final d = document!;
     if (card.sources.any(DocumentLectureLinks.receipt)) {
@@ -274,6 +292,7 @@ class MediaController extends CanvasComponent {
     await canvasScope.desk.openDeskTime(id, ms);
   }
 
+  @override
   void focusDocumentTarget(StudyCard card) {
     canvasScope.reader.focusedMarkdown.saveVisiblePosition();
     update(() {
@@ -286,6 +305,7 @@ class MediaController extends CanvasComponent {
     canvasScope.viewport.centerCard(card);
   }
 
+  @override
   Future<void> locateDocument(List<StudyCard> cards) async {
     final card = cards.length == 1
         ? cards.single
@@ -307,6 +327,7 @@ class MediaController extends CanvasComponent {
     }
   }
 
+  @override
   void insertLectureTime(StudyCard card) {
     final p = lecturePosition.value;
     if (p == null || canvasScope.edits.textSaving) return;

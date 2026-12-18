@@ -1,37 +1,40 @@
+import 'canvas_ports.dart';
+import 'study_agent_ui.dart';
+import 'study_assistant.dart';
+import 'study_conversation_ui.dart';
+import 'study_drawer_actions.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
 import 'canvas_thread_session.dart';
-import 'canvas_workspace.dart';
 
 import 'dart:async';
 
 import 'package:flutter/material.dart' hide DrawerController;
 
-import 'study_agent_ui.dart';
 import 'study_attachment.dart';
-import 'study_canvas_cards.dart';
-import 'study_card_fork.dart';
 import 'study_citations.dart';
-import 'study_conversation_ui.dart';
 import 'study_document.dart';
-import 'study_drawer.dart';
-import 'study_snapshot_capture.dart';
 
-class DrawerController extends CanvasComponent {
+class DrawerController extends DrawerBase with StudyAgentUI, StudyAssistant, StudyModules, CanvasDrawerActions {
   DrawerController(super.canvasScope);
+  @override
   final pendingDrawerPastes = <String>{};
   String? _drawerCanvasId;
-  var _currentDrawerKey = GlobalKey<CanvasDrawerState>();
-  GlobalKey<CanvasDrawerState> get panelKey {
+  var _currentDrawerKey = GlobalKey<CanvasDrawerBase>();
+  @override
+  GlobalKey<CanvasDrawerBase> get panelKey {
     if (_drawerCanvasId != canvasScope.edits.canvasId) {
       _drawerCanvasId = canvasScope.edits.canvasId;
-      _currentDrawerKey = GlobalKey<CanvasDrawerState>();
+      _currentDrawerKey = GlobalKey<CanvasDrawerBase>();
     }
     return _currentDrawerKey;
   }
 
+  @override
   final conversationKeys = <String, GlobalKey>{};
-  final threadSessions = <String, CanvasThreadSession>{};
+  @override
+  final threadSessions = <String, CanvasThreadSessionBase>{};
+  @override
   void endConversations() {
     for (final session in threadSessions.values) {
       session.dispose();
@@ -40,18 +43,25 @@ class DrawerController extends CanvasComponent {
     conversationKeys.clear();
   }
 
+  @override
   final initialConversations = <String, Map>{};
+  @override
   String? activeConversation;
 
+  @override
   /// Conversations mounted this session; a hidden one keeps its run going.
 
   /// Last known turn count and question per conversation, for thread nodes.
   final threadSummary = <String, Map>{};
+  @override
   final threadTick = ValueNotifier(0);
+  @override
   final messageScroll = <String?, ScrollController>{};
 
+  @override
   List<StudyCard> get threads => document?.cards.where((c) => c.type == 'conversation').toList() ?? [];
 
+  @override
   /// Retain conversation identities and histories without moving saved objects.
   void adoptThreads(StudyDocument d) {
     if (!d.cards.any((c) => c.id == activeConversation)) {
@@ -62,6 +72,7 @@ class DrawerController extends CanvasComponent {
     }
   }
 
+  @override
   /// Attach this selection to the drawer without changing the paper or its camera.
   Future<void> startConversation({
     String? send,
@@ -177,6 +188,7 @@ class DrawerController extends CanvasComponent {
     }
   }
 
+  @override
   /// A place for a new node at the right of what is in view, clear of cards.
   Rect freeSpot(Size size) {
     final view = canvasScope.viewport.visibleWorld;
@@ -196,6 +208,7 @@ class DrawerController extends CanvasComponent {
     return rect;
   }
 
+  @override
   /// Keep an editable answer linked to the original turn and sources.
   void pinAnswer(Map turn, String conversation, {String? text, String? title}) {
     final d = document;
@@ -235,6 +248,7 @@ class DrawerController extends CanvasComponent {
     toast('已留在画布，可移动、编辑或撤销');
   }
 
+  @override
   Future<void> askAboutExercise(StudyCard card, int index, {required bool review}) {
     final question = card.blocks[index].text;
     final answer = card.responses['$index']?.trim() ?? '';
@@ -260,6 +274,7 @@ class DrawerController extends CanvasComponent {
 
   // Use painted bounds, even on hidden layers that can be revealed later.
   // Each downward step clears at least one more obstacle.
+  @override
   Rect placeNear(Rect? source, Size size, {StudyCard? except, Rect? preferred}) {
     final d = document!;
     const gap = 24.0;
@@ -301,6 +316,7 @@ class DrawerController extends CanvasComponent {
     canvasScope.viewport.flyTo(canvasScope.viewport.size.center(Offset.zero) - rect.center * d.zoom, d.zoom);
   }
 
+  @override
   /// The card a turn was pinned as, found by its generation; edits keep the
   /// link. Cards pinned before generations match by text only when that
   /// answer occurs once in [turns].
@@ -319,6 +335,7 @@ class DrawerController extends CanvasComponent {
         .lastOrNull;
   }
 
+  @override
   /// Selects a pinned card and carries the view to it.
   void revealCard(StudyCard card) {
     if (canvasScope.reader.focusedMaterial != null && canvasScope.reader.focusedMaterial?.id != card.id) {
@@ -343,6 +360,7 @@ class DrawerController extends CanvasComponent {
     }
   }
 
+  @override
   void activateThread(String? id) {
     if (id == null) return;
     final card = document?.cards.where((c) => c.id == id).firstOrNull;
@@ -354,4 +372,8 @@ class DrawerController extends CanvasComponent {
       canvasScope.reader.openMaterialReader(card);
     }
   }
+
+  @override
+  CanvasThreadSessionBase openThreadSession(StudyCard card, Map? initial) =>
+      threadSessions.putIfAbsent(card.id, () => CanvasThreadSession(canvasScope, card, initial)..load())..threadCard = card;
 }

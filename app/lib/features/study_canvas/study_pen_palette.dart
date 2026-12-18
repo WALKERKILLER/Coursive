@@ -1,3 +1,6 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
+import 'canvas_tool_widgets.dart';
 import '../../l10n/l10n.dart';
 
 import 'dart:async';
@@ -6,13 +9,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import 'study_brush_ui.dart';
-import 'study_canvas.dart';
-import 'study_conversation_ui.dart';
 import 'study_document.dart';
-import 'study_selection_tools.dart';
-import 'study_stylus.dart';
-import 'study_toolbar_ui.dart';
 
 const _quickColors = [
   0xff26354a,
@@ -27,7 +24,7 @@ const _quickColors = [
   0xffffffff,
 ];
 
-extension StudyPenPalette on DrawingTools {
+mixin StudyPenPalette on DrawingToolsBase {
   int get _penRotation => switch (penPlacement.edge) {
     StudyDockEdge.left => 1,
     StudyDockEdge.right => 3,
@@ -129,6 +126,7 @@ extension StudyPenPalette on DrawingTools {
     ),
   );
 
+  @override
   StudyEdgeDock penDock() => StudyEdgeDock(
     key: const ValueKey('dock-pens'),
     id: 'pens',
@@ -384,6 +382,7 @@ extension StudyPenPalette on DrawingTools {
     if (mounted) await saveBrushSettings();
   }
 
+  @override
   Future<void> penSettings({bool eraser = false}) async {
     final box =
         (eraser ? eraserKey : penItemKeys[presetIndex])?.currentContext?.findRenderObject() as RenderBox?;

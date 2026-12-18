@@ -1,3 +1,5 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/glass.dart';
 import '../../theme/prefs.dart';
@@ -11,7 +13,6 @@ import '../assistant/bot_page.dart' show BotPage;
 import '../chat/chat_session_adapter.dart';
 import '../chat/shared_chat_surface.dart';
 import '../settings/models_page.dart' show AssistantModelButton;
-import 'canvas_workspace.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -28,14 +29,8 @@ import 'study_attachment.dart';
 import 'study_card.dart';
 import 'study_citations.dart';
 import 'study_document.dart';
-import 'study_drawer.dart';
-import 'study_drawer_actions.dart';
-import 'study_drawer_workspace.dart';
-import 'study_shelf_ui.dart';
-import 'study_snapshot_capture.dart';
-import 'study_toolbar_ui.dart';
 
-extension CanvasDrawerView on CanvasDrawerState {
+mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
   Widget _dropZone(Widget child) => DragTarget<StudySelectionDrop>(
     onAcceptWithDetails: (drop) => owner.transfer.acceptSnapshot(drop.data),
     builder: (_, _, _) => Focus(
@@ -95,7 +90,7 @@ extension CanvasDrawerView on CanvasDrawerState {
       child: Tooltip(
         message: name,
         child: SizedBox(
-          height: CanvasChrome.topBarHeight,
+          height: CanvasChromeBase.topBarHeight,
           child: AuroraEdge(
             active: live,
             strong: busy,
@@ -296,7 +291,7 @@ extension CanvasDrawerView on CanvasDrawerState {
       final id = turn['id'] as String;
       final open = thinkingExpanded[id] ?? false;
       return CanvasTurnLinks(
-        owner,
+        owner.chatActions,
         anchor: turnKey(id),
         minimumHeight: identical(raw, tail) && id == anchorTurnId ? height : 0,
         thinkingOpen: open,
@@ -628,6 +623,7 @@ extension CanvasDrawerView on CanvasDrawerState {
     );
   }
 
+  @override
   Widget surface(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final assistant = context.watch<AssistantController?>();
@@ -648,7 +644,7 @@ extension CanvasDrawerView on CanvasDrawerState {
                 Positioned(
                   top: owner.bars.topBarsInset + (owner.reader.focusedMaterial == null ? 0 : 116),
                   right: owner.reader.focusedMaterial == null
-                      ? Space.sm + CanvasChrome.topBarHeight + Space.sm
+                      ? Space.sm + CanvasChromeBase.topBarHeight + Space.sm
                       : Space.md,
                   child: _collapsedPill(context, assistant),
                 ),
@@ -826,7 +822,7 @@ extension CanvasDrawerView on CanvasDrawerState {
 /// the canvas drawer only on the learner's next submission.
 class CanvasHistoricalAside extends StatefulWidget {
   const CanvasHistoricalAside({super.key, required this.owner, required this.card});
-  final CanvasWorkspace owner;
+  final CanvasScope owner;
   final StudyCard card;
   @override
   State<CanvasHistoricalAside> createState() => _HistoricalAsideState();
@@ -868,7 +864,7 @@ class _HistoricalAsideState extends State<CanvasHistoricalAside> {
               ChatMessageView(
                 model: ChatMessageModel.canvas(
                   t,
-                  links: CanvasTurnLinks(widget.owner, cite: widget.owner.drawer.drawerCitation),
+                  links: CanvasTurnLinks(widget.owner.chatActions, cite: widget.owner.drawer.drawerCitation),
                 ),
                 busy: false,
               ),

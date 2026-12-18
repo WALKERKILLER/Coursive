@@ -1,3 +1,4 @@
+import 'canvas_ports.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../l10n/l10n.dart';
@@ -13,16 +14,14 @@ import 'package:flutter/material.dart';
 
 import 'study_canvas_local_video.dart';
 import 'study_document.dart';
-import 'study_import.dart';
 import 'study_pdf_selection.dart';
-import 'study_plugin_ui.dart';
-import 'study_source_navigation.dart';
 
 const _linksPath = '/api/sources/links';
 
-extension CanvasLinkImport on ImportExportService {
+mixin CanvasLinkImport on ImportExportBase {
   Future<List<Map>> _linkSources() async => (await widget.api.get(_linksPath) as List).cast<Map>();
 
+  @override
   Future<void> chooseImport() async {
     final sources = _linkSources().catchError((Object _) => <Map>[]);
     final choice = await showModalBottomSheet<String>(
@@ -67,6 +66,7 @@ extension CanvasLinkImport on ImportExportService {
     await importMediaLink(selected: choice);
   }
 
+  @override
   Future<void> importMediaLink({String? selected, Uri? pasted, Offset? at}) async {
     final d = document;
     if (d == null || !d.editable(d.activeLayer)) return;
@@ -145,6 +145,7 @@ extension CanvasLinkImport on ImportExportService {
     return null;
   }
 
+  @override
   StudyCue? selectedCue(StudyCard card, Map data) {
     if (card.transcript case final timeline?) return timeline.find(data);
     if (card.type != 'video' && card.type != 'lecture') return null;
@@ -157,6 +158,7 @@ extension CanvasLinkImport on ImportExportService {
     return cue.matches(data) ? cue : null;
   }
 
+  @override
   Future<void> replaySubtitle(StudyCard card, StudyCue cue) async {
     final timeline = card.transcript;
     final imported = timeline != null && timeline.provider.isNotEmpty;
@@ -177,6 +179,7 @@ extension CanvasLinkImport on ImportExportService {
     );
   }
 
+  @override
   Widget liveCaption(StudyCard card, LecturePlayer player) => SafeArea(
     top: false,
     child: Material(
@@ -200,6 +203,7 @@ extension CanvasLinkImport on ImportExportService {
     ),
   );
 
+  @override
   Widget transcriptBody(StudyCard card) {
     final timeline = card.transcript!;
     return ListView.builder(

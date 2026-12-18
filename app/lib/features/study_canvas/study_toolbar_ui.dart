@@ -1,9 +1,12 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
+import 'canvas_tool_widgets.dart';
+import 'study_shelf_ui.dart';
 import '../../core/desktop_window.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
 import 'canvas_toolbar_layout.dart';
-import 'canvas_workspace.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -14,43 +17,40 @@ import 'material_shelf.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'study_agent_ui.dart';
-import 'study_audio.dart';
-import 'study_canvas.dart';
-import 'study_canvas_cards.dart';
 import 'study_canvas_paint.dart';
 import 'study_card.dart';
-import 'study_card_fork.dart';
-import 'study_connection_tools.dart';
 import 'study_conversation_card.dart';
-import 'study_conversation_ui.dart';
 import 'study_document.dart';
-import 'study_export.dart';
-import 'study_interaction.dart';
-import 'study_link_import.dart';
-import 'study_plugin_ui.dart';
-import 'study_shelf_ui.dart';
-import 'study_transforms.dart';
 
-class CanvasChrome extends CanvasComponent {
+class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCards {
   CanvasChrome(super.canvasScope);
 
+  @override
   /// Dark paper: ink and paper are toned for the dark scheme.
   bool get dark => Theme.of(context).brightness == Brightness.dark;
 
+  @override
   /// The overlay the learner opened, by registration key: a plugin refresh
   /// replaces contribution instances but keeps their keys.
   String? openOverlay;
+  @override
   bool dockSmall = false;
   bool _keyboardFramePending = false;
+  @override
   final draftBarKey = GlobalKey();
+  @override
   final topBarKey = GlobalKey();
+  @override
   final moduleKey = GlobalKey(), toolbarKey = GlobalKey();
 
+  @override
   /// The open 课次素材 tab, or null when the shelf is away.
   ShelfTab? shelfTab, shelfShown;
+  @override
   final shelfKey = GlobalKey();
+  @override
   final dockKey = GlobalKey(), zoomKey = GlobalKey();
+  @override
   Future<void> titlebar(bool canvas) async {
     try {
       await DesktopWindow.canvasTitleBar(canvas);
@@ -62,6 +62,7 @@ class CanvasChrome extends CanvasComponent {
     } on MissingPluginException catch (_) {}
   }
 
+  @override
   void revealKeyboardComposer() {
     if (!mounted || document == null || _keyboardFramePending) return;
     final view = View.of(context);
@@ -108,6 +109,7 @@ class CanvasChrome extends CanvasComponent {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
+  @override
   KeyEventResult earlyCanvasKey(KeyEvent event) {
     if (event is! KeyDownEvent ||
         !mounted ||
@@ -153,6 +155,7 @@ class CanvasChrome extends CanvasComponent {
         !pressed.contains(LogicalKeyboardKey.alt);
   }
 
+  @override
   bool handleKey(KeyEvent e) {
     if (document == null || (e is! KeyDownEvent && e is! KeyRepeatEvent)) {
       return false;
@@ -224,6 +227,7 @@ class CanvasChrome extends CanvasComponent {
     return false;
   }
 
+  @override
   Widget buildAction(
     String label,
     IconData icon,
@@ -251,6 +255,7 @@ class CanvasChrome extends CanvasComponent {
     );
   }
 
+  @override
   Widget divider(bool vertical, {bool compact = false}) => SizedBox(
     width: vertical ? 28 : (compact ? 8 : 16),
     height: vertical ? (compact ? 8 : 16) : 28,
@@ -267,9 +272,12 @@ class CanvasChrome extends CanvasComponent {
       buildAction(label, icon, action, key: key, selected: selected, compact: true);
 
   static const topBarHeight = CanvasToolbarLayout.height;
+  @override
   double get topBarsInset => CanvasToolbarLayout.top;
   bool get _stackTopBars => CanvasToolbarLayout.stacked(canvasScope.viewport.size.width);
+  @override
   bool get showZoomControls => canvasScope.viewport.size.width >= 600;
+  @override
   double get topBarsBottom => CanvasToolbarLayout.bottom(canvasScope.viewport.size.width);
 
   /// Related buttons share one glass capsule, as iOS 26 toolbars group
@@ -303,6 +311,7 @@ class CanvasChrome extends CanvasComponent {
     ),
   );
 
+  @override
   Widget fixedTopBars() {
     // 返回 stands alone; the rest of each side is one group.
     final nav = _navigationActions();
@@ -411,6 +420,7 @@ class CanvasChrome extends CanvasComponent {
 
   // During a gesture only the history and mode buttons can change. Keep
   // both appearances local to the current document, theme and layout.
+  @override
   Widget toolbarChoice(bool Function() active, Widget Function(bool) button) {
     final on = button(true), off = button(false);
     return ValueListenableBuilder(
@@ -704,104 +714,4 @@ class CanvasChrome extends CanvasComponent {
     document!.camera = canvasScope.viewport.size.center(Offset.zero) - card.rect.center * document!.zoom;
     canvasScope.viewport.cameraChanged();
   }
-}
-
-const paperColors = {0xffffffff: '白色', 0xfffff6dd: '米色', 0xffeef5e8: '浅绿', 0xffeef0f4: '浅灰'};
-
-/// Only the foreground reacts. A selection action has a 44 dp hit target
-/// over a 32 dp surface, so painting the target would spill onto the paper.
-ButtonStyle canvasToolFeedback(BuildContext context, {Color? color, bool alert = false}) {
-  final scheme = Theme.of(context).colorScheme;
-  final normal = color ?? scheme.onSurface;
-  final active = alert ? Color.lerp(normal, scheme.onSurface, .24)! : scheme.primary;
-  final foreground = WidgetStateProperty.resolveWith<Color>((states) {
-    if (states.contains(WidgetState.disabled)) {
-      return normal.withValues(alpha: .38);
-    }
-    if (states.contains(WidgetState.pressed)) {
-      return active.withValues(alpha: .72);
-    }
-    if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
-      return active;
-    }
-    return normal;
-  });
-  return ButtonStyle(
-    iconColor: foreground,
-    foregroundColor: foreground,
-    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-    splashFactory: NoSplash.splashFactory,
-    animationDuration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 100),
-  );
-}
-
-/// Pens, swatches and width samples already encode information in their colour.
-Widget artworkFeedback(BuildContext context, Set<WidgetState> states, Widget? child) {
-  final focused = states.contains(WidgetState.focused);
-  final opacity = states.contains(WidgetState.pressed)
-      ? .72
-      : states.contains(WidgetState.hovered)
-      ? .82
-      : 1.0;
-  return DecoratedBox(
-    position: DecorationPosition.foreground,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(4),
-      border: focused ? Border.all(color: Theme.of(context).colorScheme.primary) : null,
-    ),
-    child: AnimatedOpacity(
-      opacity: opacity,
-      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 100),
-      child: child,
-    ),
-  );
-}
-
-/// Feed the same InkWell states to the custom-painted pen controls.
-class CanvasInkTool extends StatefulWidget {
-  const CanvasInkTool({super.key, this.inkKey, required this.onTap, this.onLongPress, required this.child});
-  final Key? inkKey;
-  final VoidCallback onTap;
-  final VoidCallback? onLongPress;
-  final Widget child;
-
-  @override
-  State<CanvasInkTool> createState() => _CanvasInkToolState();
-}
-
-class _CanvasInkToolState extends State<CanvasInkTool> {
-  final states = WidgetStatesController();
-  @override
-  void dispose() {
-    states.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<Set<WidgetState>>(
-    valueListenable: states,
-    builder: artworkFeedback,
-    child: InkWell(
-      key: widget.inkKey,
-      statesController: states,
-      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-      splashFactory: NoSplash.splashFactory,
-      onTap: widget.onTap,
-      onLongPress: widget.onLongPress,
-      child: widget.child,
-    ),
-  );
-}
-
-/// Leave native macOS window controls free to receive clicks.
-class CanvasMacWindowDragStrip extends StatelessWidget {
-  const CanvasMacWindowDragStrip({super.key});
-
-  @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.only(left: 80),
-    child: DragToMoveArea(child: SizedBox.expand()),
-  );
 }

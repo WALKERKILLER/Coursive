@@ -1,3 +1,5 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
 import 'canvas_pointer_contacts.dart';
 import 'canvas_snap.dart';
 
@@ -10,18 +12,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'study_agent_ui.dart';
-import 'study_canvas.dart';
-import 'study_canvas_editing.dart';
-import 'study_card_actions.dart';
-import 'study_connection_tools.dart';
 import 'study_document.dart';
-import 'study_interaction.dart';
 import 'study_interaction_widgets.dart';
 import 'study_selection_geometry.dart';
-import 'study_selection_overlay.dart';
 import 'study_transform.dart';
 
-extension StudyTransforms on EditingController {
+mixin StudyTransforms on EditingBase {
   PointerEvent _surfaceEvent(PointerEvent e) {
     final box = canvasScope.input.inputSurface.currentContext!.findRenderObject() as RenderBox;
     return e.transformed(Matrix4.inverted(box.getTransformTo(null)));
@@ -30,6 +26,7 @@ extension StudyTransforms on EditingController {
   Offset _surfacePoint(Offset global) =>
       (canvasScope.input.inputSurface.currentContext!.findRenderObject() as RenderBox).globalToLocal(global);
 
+  @override
   bool keyboardTransform(LogicalKeyboardKey key, HardwareKeyboard keys) {
     final zoom = switch (key) {
       LogicalKeyboardKey.equal || LogicalKeyboardKey.add || LogicalKeyboardKey.numpadAdd => 1.2,
@@ -70,6 +67,7 @@ extension StudyTransforms on EditingController {
     return true;
   }
 
+  @override
   void refreshSelection() {
     // Region controls can dock below the workspace and resize it. Direct
     // manipulation in Select changes only placements and selection chrome.
@@ -82,6 +80,7 @@ extension StudyTransforms on EditingController {
     measureSelectionControls();
   }
 
+  @override
   void finishTransform({bool cancel = false}) {
     final session = selectionTransform.transformSession;
     final copy = selectionTransform.drag?.operation == DragOperation.copy;
@@ -213,6 +212,7 @@ extension StudyTransforms on EditingController {
     links.move(_surfacePoint(e.position));
   }
 
+  @override
   void endCardLink(PointerEvent e) {
     final drag = links.press;
     if (drag == null || drag.pointer != e.pointer) return;
@@ -280,6 +280,7 @@ extension StudyTransforms on EditingController {
     );
   }
 
+  @override
   Widget cardLinkPreview(StudyDocument d) => Positioned.fill(
     child: IgnorePointer(
       child: AnimatedBuilder(
@@ -320,13 +321,16 @@ extension StudyTransforms on EditingController {
     ),
   );
 
+  @override
   List<Offset> rectCorners(Rect r) => [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft];
 
+  @override
   Rect pointsBounds(List<Offset> points) => points.fold(
     Rect.fromPoints(points.first, points.first),
     (bounds, p) => bounds.expandToInclude(Rect.fromPoints(p, p)),
   );
 
+  @override
   StudyCard? get singleFrameCard =>
       (!selectionReady || !cropOnly) &&
           detail.objectId == null &&
@@ -335,8 +339,10 @@ extension StudyTransforms on EditingController {
       ? document!.cardById(selection.single)
       : null;
 
+  @override
   bool get regionCanTransform => document!.canRotateSelection(selection, detail.strokeIds);
 
+  @override
   Widget transformFrame(Widget? actions) {
     final d = document!;
     if (canvasScope.input.drawingPointer != null ||

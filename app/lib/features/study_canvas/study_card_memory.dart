@@ -1,3 +1,4 @@
+import 'canvas_ports.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
@@ -7,12 +8,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'study_canvas_editing.dart';
 import 'study_card.dart';
-import 'study_card_fork.dart';
 import 'study_document.dart';
 
-extension StudyCardMemory on EditingController {
+mixin StudyCardMemory on EditingBase {
+  @override
   Future<void> editCardMemory(StudyCard card) async {
     final Map memory;
     try {

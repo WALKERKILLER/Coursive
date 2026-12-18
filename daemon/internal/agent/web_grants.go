@@ -14,8 +14,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 // Model configuration inside WebKit contains only this reference. Secrets and

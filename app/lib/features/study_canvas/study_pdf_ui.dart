@@ -1,8 +1,10 @@
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
+import 'canvas_tool_widgets.dart';
 import '../../core/models.dart' hide Source;
 import '../../l10n/l10n.dart';
 import '../player/lecture_player.dart';
 import '../player/pdf_dock.dart';
-import 'canvas_workspace.dart';
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -10,16 +12,13 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'study_canvas.dart';
 import 'study_canvas_papers.dart';
 import 'study_document.dart';
 import 'study_pdf_column.dart';
-import 'study_pdf_selection.dart';
-import 'study_toolbar_ui.dart';
 
 class CanvasPDFBody extends StatefulWidget {
   const CanvasPDFBody({super.key, required this.owner, required this.card});
-  final CanvasWorkspace owner;
+  final CanvasScope owner;
   final StudyCard card;
   @override
   State<CanvasPDFBody> createState() => _PDFBodyState();
@@ -146,13 +145,14 @@ int? studySlidePage(String path, List<Slide> slides, int pages, int ms) {
 class CanvasPdf extends StatefulWidget {
   const CanvasPdf({super.key, required this.owner, required this.card, this.root});
   final StudyCard? root;
-  final CanvasWorkspace owner;
+  final CanvasScope owner;
   final StudyCard card;
   @override
   State<CanvasPdf> createState() => CanvasPdfState();
 }
 
-class CanvasPdfState extends State<CanvasPdf> {
+class CanvasPdfState extends CanvasPdfBase<CanvasPdf> {
+  @override
   final reader = GlobalKey<PDFDockState>();
   LecturePlayer? _linked;
   int? _pendingMs;
@@ -214,8 +214,14 @@ class CanvasPdfState extends State<CanvasPdf> {
     super.dispose();
   }
 
+  @override
+  StudyCard get card => widget.card;
+  @override
+  StudyCard? get root => widget.root;
+  @override
   late Future<DockPDF> opening = _open();
   DockPDF? _doc;
+  @override
   Future<bool> flush() async => await reader.currentState?.flush() ?? true;
 
   StudyPaperLease? _lease;

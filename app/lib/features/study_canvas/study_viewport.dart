@@ -1,3 +1,4 @@
+import 'canvas_ports.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ui';
@@ -8,12 +9,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'study_canvas_camera.dart';
-import 'study_card_fork.dart';
 
-extension StudyViewport on ViewportController {
+mixin StudyViewport on ViewportBase {
   String get _viewportKey => 'study.viewport.v1:${canvasScope.edits.canvasId}';
 
+  @override
   Future<(Offset, double)?> savedViewport() async {
     try {
       final raw = (await SharedPreferences.getInstance()).getString(_viewportKey);
@@ -28,6 +28,7 @@ extension StudyViewport on ViewportController {
     return null;
   }
 
+  @override
   void scheduleViewportSave() {
     viewportTimer?.cancel();
     viewportTimer = Timer(const Duration(milliseconds: 800), () {
@@ -38,6 +39,7 @@ extension StudyViewport on ViewportController {
     });
   }
 
+  @override
   void saveViewport() {
     viewportTimer?.cancel();
     final d = document;

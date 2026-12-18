@@ -1,4 +1,3 @@
-import '../study_canvas/study_shelf_ui.dart';
 import 'package:flutter/material.dart';
 
 import '../assistant/attachment_composer.dart';
@@ -32,7 +31,7 @@ class SharedChatSurface<T> extends StatelessWidget {
       final row = session.project(i);
       final value = session.rows[i];
       final files = session.files(value);
-      final bars = row.links?.owner.bars;
+      final actions = row.links?.owner;
       return Semantics(
         container: true,
         liveRegion: i == count - 1 && (row.streaming || session.running(value)),
@@ -46,8 +45,8 @@ class SharedChatSurface<T> extends StatelessWidget {
                   files,
                   space: session.space,
                   canvas: session.canvas,
-                  place: bars?.placeChatCards,
-                  contains: bars?.hasChatCard,
+                  place: actions?.placeChatCards,
+                  contains: actions?.hasChatCard,
                   remove: session.busy ? null : (file) => session.detach(value, file),
                 ),
         ),
