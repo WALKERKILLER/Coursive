@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/walkerkiller/coursive/daemon/internal/library"
+	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 func TestScheduledCredentialCanStageButOnlyUserCanApply(t *testing.T) {
@@ -36,7 +36,7 @@ func TestScheduledCredentialCanStageButOnlyUserCanApply(t *testing.T) {
 	base := "/api/canvases/" + c.ID + "/document"
 	drafts := "/api/desk/notebook/" + c.ID + "/drafts/" + strings.Repeat("a", 32)
 	doc := request(s.ScheduledToken, "GET", base, "", 200)
-	var original library.StudyDocument
+	var original board.StudyDocument
 	if err := json.Unmarshal([]byte(doc), &original); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestScheduledCredentialCanStageButOnlyUserCanApply(t *testing.T) {
 		t.Fatal("staging changed the accepted document")
 	}
 	request(s.Token, "POST", drafts+"/accepted", "{}", 200)
-	var accepted library.StudyDocument
+	var accepted board.StudyDocument
 	got := request(s.ScheduledToken, "GET", base, "", 200)
 	if err := json.Unmarshal([]byte(got), &accepted); err != nil || len(accepted.Objects) != len(original.Objects)+1 || accepted.Objects[len(original.Objects)].ID != "review" || accepted.Revision <= original.Revision {
 		t.Fatalf("accepted document = %s", got)

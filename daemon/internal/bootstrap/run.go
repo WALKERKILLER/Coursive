@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
 	"log/slog"
 	"net"
 	"net/http"
@@ -14,9 +13,12 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
+
 	"github.com/walkerkiller/coursive/daemon/internal/agent"
 	"github.com/walkerkiller/coursive/daemon/internal/agentenv"
 	"github.com/walkerkiller/coursive/daemon/internal/asr"
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/datasync"
 	"github.com/walkerkiller/coursive/daemon/internal/dl"
 	"github.com/walkerkiller/coursive/daemon/internal/events"
@@ -56,7 +58,7 @@ type Options struct {
 	ExternalProcessReason            string
 	AcquireFolder                    datasync.FolderAccess
 	Media                            media.MediaProvider
-	PDF                              library.PDFProvider
+	PDF                              canvas.PDFProvider
 }
 
 type Ready struct {
@@ -184,7 +186,7 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 	g.closeWith(reg.Stop)
 	// The market reads the signed official index; COURSIVE_PLUGIN_INDEX names
 	// a local, unsigned index.json instead (docs/specs/0025-plugin-marketplace.md).
-	market := &sources.Market{Index: os.Getenv("COURSIVE_PLUGIN_INDEX"), IndexURL: sources.OfficialIndex, Keys: sources.OfficialKeys,
+	market := &sources.Market{OfflinePreview: os.Getenv("COURSIVE_PREVIEW_CHILD") == "1", Index: os.Getenv("COURSIVE_PLUGIN_INDEX"), IndexURL: sources.OfficialIndex, Keys: sources.OfficialKeys,
 		Cache: filepath.Join(dataDir, "plugins", ".index"), Staging: filepath.Join(dataDir, "plugins", ".staging"),
 		Registry: reg, HTTP: &http.Client{Transport: transport, Timeout: 5 * time.Minute}}
 	market.Config = func(ctx context.Context) sources.MirrorConfig {

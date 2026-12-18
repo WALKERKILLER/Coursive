@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
+
 	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
@@ -20,7 +22,7 @@ func OpenPath(root *os.Root, rel string) (*os.Root, error) {
 		return nil, err
 	}
 	for _, part := range strings.Split(rel, "/") {
-		if err := dir.Mkdir(part, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+		if err := vault.At(dir).Mkdir(part, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
 			dir.Close()
 			return nil, err
 		}

@@ -12,9 +12,9 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
-	"github.com/walkerkiller/coursive/daemon/internal/library"
+	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 // Only the foreground owner changes the policy. Persist it beside the local
@@ -84,7 +84,7 @@ func (b *appBridge) saveTrust(p deskTrustPolicy) error {
 		return err
 	}
 	if len(envelope) > 8192 {
-		return library.ErrStudyLimit
+		return board.ErrStudyLimit
 	}
 	if err = filecommit.WriteFile(b.trustPath, envelope, 0600); err != nil {
 		return err
@@ -149,7 +149,7 @@ func (s *Server) deskTrustSettings(w http.ResponseWriter, r *http.Request) (any,
 	}
 	var courses []string
 	if canvas != "" {
-		if summary, err := s.Lib.CanvasSummaryOf(r.Context(), canvas); err == nil {
+		if summary, err := s.Lib.Boards.CanvasSummaryOf(r.Context(), canvas); err == nil {
 			courses = summary.PackIDs
 		}
 	}
@@ -166,7 +166,7 @@ func (s *Server) deskTrustSettings(w http.ResponseWriter, r *http.Request) (any,
 		switch q.Mode {
 		case "ask", "full":
 			if q.Course != "" {
-				return nil, library.ErrStudyInvalid
+				return nil, board.ErrStudyInvalid
 			}
 			if q.Mode == "ask" {
 				p = deskTrustPolicy{Mode: "ask"}
@@ -180,7 +180,7 @@ func (s *Server) deskTrustSettings(w http.ResponseWriter, r *http.Request) (any,
 			}
 			p.Canvas, p.Course = canvas, q.Course
 		default:
-			return nil, library.ErrStudyInvalid
+			return nil, board.ErrStudyInvalid
 		}
 		if err := s.changeDeskTrust(p); err != nil {
 			return nil, err

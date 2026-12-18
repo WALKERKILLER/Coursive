@@ -1,6 +1,7 @@
 package canvas
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -415,4 +416,221 @@ func OpenStudySource(r *os.Root, dir, rel string) (*os.File, error) {
 		return nil, ErrStudyInvalid
 	}
 	return r.Open(rel)
+}
+
+func (l *Service) StudyRoot(ctx context.Context, id string) (*os.Root, string, error) {
+	if IsStandalone(ctx, id) {
+		return l.notebookRoot(id)
+	}
+	g := l.Native.Snapshot()
+	b, ok := g.Lecture(id)
+	if !ok {
+		if _, _, _, e := l.courses.EnsureLecture(ctx, id); e != nil {
+			return nil, "", e
+		}
+		g = l.Native.Snapshot()
+		b, ok = g.Lecture(id)
+		if !ok {
+			return nil, "", os.ErrNotExist
+		}
+	}
+	return l.boardRoot(b)
+}
+
+func (l *Service) boardRoot(b spaces.Canvas) (*os.Root, string, error) {
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return nil, "", err
+	}
+	dir := b.Dir(l.Native.Snapshot().Spaces[b.SpaceID])
+	if err = CheckedStudyDir(root, dir, false); err != nil {
+		root.Close()
+		return nil, "", err
+	}
+	return root, dir, nil
+}
+
+func (l *Service) StudyCanvas(ctx context.Context, id string) (StudyDocument, error) {
+	if IsStandalone(ctx, id) {
+		return l.NotebookCanvas(ctx, id, nil)
+	}
+	defer l.Entities.Acquire(l.boardKey(id))()
+	r, dir, e := l.StudyRoot(ctx, id)
+	if e != nil {
+		return StudyDocument{}, e
+	}
+	defer r.Close()
+	return ReadStudy(r, dir)
+}
+
+func (l *Service) SaveStudyCanvas(ctx context.Context, id string, d StudyDocument) (StudyDocument, error) {
+	defer l.Entities.Acquire(l.boardKey(id))()
+	r, dir, e := l.StudyRoot(ctx, id)
+	if e != nil {
+		return d, e
+	}
+	defer r.Close()
+	return l.SaveStudy(ctx, r, dir, id, d)
+}
+
+func (l *Service) SaveStudy(ctx context.Context, r *os.Root, dir, id string, d StudyDocument) (StudyDocument, error) {
+	return l.saveStudyDecision(ctx, r, dir, id, d, nil)
+}
+
+func (l *Service) saveStudyDecision(ctx context.Context, r *os.Root, dir, id string, d StudyDocument, decision *DeskDecision, patches ...canvasfiles.DeskPatch) (StudyDocument, error) {
+	var boardMeta spaces.Canvas
+	if e := spaces.Read(r, dir+"/canvas.json", &boardMeta); e != nil {
+		return d, e
+	}
+	old, e := ReadStudy(r, dir)
+	if e != nil {
+		return d, e
+	}
+	if old.Revision != d.Revision || d.BaseHash != "" && d.BaseHash != old.BaseHash {
+		return d, ErrStudyConflict
+	}
+	// Decisions are daemon-owned. Ordinary card edits cannot erase or forge receipts.
+	d.DeskDecisions = old.DeskDecisions
+	if decision != nil {
+		d.Version = max(d.Version, DeskDecisionFormat)
+		d.DeskDecisions = append([]DeskDecision(nil), old.DeskDecisions...)
+		replaced := false
+		for i, current := range d.DeskDecisions {
+			if current.ID == decision.ID {
+				d.DeskDecisions[i] = *decision
+				replaced = true
+				break
+			}
+		}
+		if !replaced {
+			d.DeskDecisions = append(d.DeskDecisions, *decision)
+		}
+	}
+	for _, object := range d.Objects {
+		if object.Origin != nil {
+			if _, exists := l.Native.Snapshot().Canvases[object.Origin.CanvasID]; !exists {
+				retained := false
+				for _, prior := range old.Objects {
+					if prior.ID == object.ID && prior.Origin != nil && *prior.Origin == *object.Origin {
+						retained = true
+						break
+					}
+				}
+				if !retained {
+					return d, ErrStudyInvalid
+				}
+			}
+		}
+		if id == "" {
+			switch object.Type {
+			case "text", "pdf", "pdfdoc", "image", "video", "conversation":
+			case "practice":
+				if object.Generation != "desk-quiz" || !ValidStudyID(object.DocumentID) {
+					return d, ErrStudyInvalid
+				}
+			default:
+				return d, ErrStudyInvalid
+			}
+			if object.OriginalPath != "" || object.SourceLectureID != "" || object.Generation == "linked-note" {
+				return d, ErrStudyInvalid
+			}
+			for _, a := range object.Sources {
+				if (a.WorkspaceID != "" && a.WorkspaceID != boardMeta.ID) || a.SourceLectureID != "" || a.OriginalPath != "" {
+					return d, ErrStudyInvalid
+				}
+			}
+		}
+		if object.Type == "video" && object.OriginalPath != "" && object.Path == "" {
+			f, err := l.StudyCourseSource(ctx, id, object.OriginalPath)
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
+				return d, err
+			}
+			if f != nil {
+				f.Close()
+			}
+		}
+	}
+	if e = ValidateStudy(d, r, dir, id == ""); e != nil {
+		return d, e
+	}
+	if old.Version > d.Version {
+		return d, ErrStudyInvalid
+	}
+	if d.Version < StudyPositionLockFormat {
+		for _, card := range old.Objects {
+			if card.PositionLocked {
+				return d, ErrStudyInvalid
+			}
+		}
+	}
+	d.Camera = old.Camera
+	d.Revision++
+	d.BaseHash = ""
+	b, e := json.Marshal(d)
+	if e != nil {
+		return d, e
+	}
+	if len(b) > StudyDocumentLimit {
+		return d, ErrStudyLimit
+	}
+	board, e := r.OpenRoot(dir)
+	if e != nil {
+		return d, e
+	}
+	defer board.Close()
+	var v canvasfiles.View
+	if decision != nil {
+		v, e = canvasfiles.SaveDeskChange(board, old.BaseHash, decision.ID, b, patches...)
+	} else {
+		v, e = canvasfiles.SaveCurrent(board, old.BaseHash, b)
+	}
+	if errors.Is(e, canvasfiles.ErrConflict) || errors.Is(e, canvasfiles.ErrIncomplete) {
+		return d, errors.Join(ErrStudyConflict, e)
+	}
+	if e != nil {
+		return d, e
+	}
+	d.BaseHash = v.Token
+	if l.PublishInk != nil {
+		scope := boardMeta.ID
+		if delta := InkChanges(old, d); len(delta) > 0 {
+			l.PublishInk(StudyHash(scope), delta)
+		}
+	}
+	return d, nil
+}
+
+func (l *Service) StudySource(ctx context.Context, id, rel string) (*os.File, error) {
+	defer l.Entities.Acquire(l.boardKey(id))()
+	r, dir, e := l.StudyRoot(ctx, id)
+	if e != nil {
+		return nil, e
+	}
+	defer r.Close()
+	if strings.HasPrefix(rel, "spaces/") {
+		base := path.Dir(path.Dir(dir)) + "/"
+		if local, ok := strings.CutPrefix(rel, base); ok && strings.HasPrefix(local, "materials/") {
+			if !IsStandalone(ctx, id) {
+				assets, err := l.Store.Assets(ctx, id)
+				if err != nil {
+					return nil, err
+				}
+				for _, a := range assets {
+					if a.Path == rel {
+						return vault.OpenFile(r, rel)
+					}
+				}
+			}
+			return nil, ErrStudyInvalid
+		}
+	}
+	return OpenStudySource(r, dir, rel)
+}
+
+func (l *Service) ApplySyncFiles(fn func() error) error {
+	l.Entities.Lock()
+	defer l.Entities.Unlock()
+	l.Commits.Lock()
+	defer l.Commits.Unlock()
+	return fn()
 }

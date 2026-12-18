@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/courses"
 	"github.com/walkerkiller/coursive/daemon/internal/datasync"
 	"github.com/walkerkiller/coursive/daemon/internal/events"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
@@ -350,7 +352,7 @@ func TestFolderUnpinRefreshesCanvasWithoutReindex(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, pinned := range []bool{true, false} {
-		if _, err := a.Lib.PatchCanvas(a.Ctx, canvas.ID, library.CanvasPatch{Pinned: &pinned}); err != nil {
+		if _, err := a.Lib.PatchCanvas(a.Ctx, canvas.ID, board.CanvasPatch{Pinned: &pinned}); err != nil {
 			t.Fatal(err)
 		}
 		syncIntegrated(t, a)
@@ -486,8 +488,8 @@ func TestFolderImportPrefersSyncedSlidesOverACachedRemoteListing(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.slideHeaders.Store("one", map[string]map[string]string{})
-	inputs := []library.SlideDownload{{Name: "first.jpg", TSec: 0}, {Name: "second.jpg", TSec: 11}}
-	if err := a.Lib.DownloadSlides(a.Ctx, "one", inputs, func(targets []library.SlideDownloadTarget) error {
+	inputs := []courses.SlideDownload{{Name: "first.jpg", TSec: 0}, {Name: "second.jpg", TSec: 11}}
+	if err := a.Lib.DownloadSlides(a.Ctx, "one", inputs, func(targets []courses.SlideDownloadTarget) error {
 		return os.WriteFile(targets[0].Destination, []byte("local snapshot"), 0600)
 	}); err != nil {
 		t.Fatal(err)
@@ -533,7 +535,7 @@ func TestFolderImportRetractsRemovedRecordingAndTranscript(t *testing.T) {
 	if _, err := a.Lib.Reindex(a.Ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Lib.DownloadVideo(a.Ctx, "one", library.LectureVideoMetadata{DurationS: 120}, func(dest string, publish func(string) error) error {
+	if err := a.Lib.DownloadVideo(a.Ctx, "one", courses.LectureVideoMetadata{DurationS: 120}, func(dest string, publish func(string) error) error {
 		if err := os.WriteFile(dest+".part", []byte("recording"), 0600); err != nil {
 			return err
 		}
@@ -567,7 +569,7 @@ func TestFolderImportRetractsRemovedRecordingAndTranscript(t *testing.T) {
 	}
 	syncIntegrated(t, a)
 	syncIntegrated(t, b)
-	for _, name := range []string{library.DownloadedVideoFilename, "transcript.srt", "transcript.md"} {
+	for _, name := range []string{courses.DownloadedVideoFilename, "transcript.srt", "transcript.md"} {
 		if _, err := os.Lstat(b.Lib.Abs(lecture.Dir + "/" + name)); !os.IsNotExist(err) {
 			t.Fatalf("removed file survived delivery: %s, %v", name, err)
 		}

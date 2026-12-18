@@ -32,7 +32,7 @@ func scheduledRoute(pattern string) bool {
 }
 
 func (s *Server) serveCourseImage(w http.ResponseWriter, r *http.Request, rel string) bool {
-	f, err := s.Lib.OpenCourseImage(rel)
+	f, err := s.Lib.Courses.OpenCourseImage(rel)
 	if err != nil {
 		return false
 	}

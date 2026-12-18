@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
+	"golang.org/x/text/unicode/norm"
 )
 
 const Version = 5
@@ -30,6 +31,14 @@ func Key(library, kind, id string) string {
 	b, _ := json.Marshal([3]string{library, kind, id})
 	h := sha256.Sum256(b)
 	return hex.EncodeToString(h[:])
+}
+
+func validHash(h string) bool {
+	if len(h) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(h)
+	return err == nil && strings.ToLower(h) == h
 }
 
 func validID(id string) bool {
@@ -102,10 +111,10 @@ func (c Conversation) Dir(f Format, s Space) string {
 
 func (f Format) NewSpace(origin, title string) Space {
 	id := Key(f.LibraryID, "space", origin)
-	return Space{ID: id, Key: Key(f.LibraryID, "space-key", id), Title: title, State: "active", Capabilities: []string{}}
+	return Space{ID: id, Key: DirectoryKey(f.LibraryID, "space-key", id, title), Title: title, State: "active", Capabilities: []string{}}
 }
 func (f Format) NewCanvas(s Space, id, title string) Canvas {
-	return Canvas{ID: id, Key: Key(f.LibraryID, "canvas", id), SpaceID: s.ID, Title: title}
+	return Canvas{ID: id, Key: DirectoryKey(f.LibraryID, "canvas", id, title), SpaceID: s.ID, Title: title}
 }
 
 func Write(root *os.Root, name string, v any) error {
@@ -183,7 +192,7 @@ func Validate(f Format, read func(string, any) error, walk func(string, string, 
 		if err := read(name, &s); err != nil {
 			return err
 		}
-		if !validID(s.ID) || s.Key != Key(f.LibraryID, "space-key", s.ID) || s.Dir() != path.Dir(name) || g.Spaces[s.ID].ID != "" {
+		if !validID(s.ID) || !matchesKey(s.Key, f.LibraryID, "space-key", s.ID) || s.Dir() != path.Dir(name) || g.Spaces[s.ID].ID != "" {
 			return ErrGraph
 		}
 		switch s.State {
@@ -194,10 +203,10 @@ func Validate(f Format, read func(string, any) error, walk func(string, string, 
 		g.Spaces[s.ID] = s
 		paths := map[string]bool{}
 		for _, m := range s.Materials {
-			if !validID(m.ID) || m.SpaceID != s.ID || g.Materials[m.ID].ID != "" || !fs.ValidPath(m.Path) || !strings.HasPrefix(m.Path, "materials/") || strings.ContainsAny(m.Path, "\\:\x00") || paths[strings.ToLower(m.Path)] || m.Size < 0 || len(m.Hash) != 64 {
+			if !validID(m.ID) || m.SpaceID != s.ID || g.Materials[m.ID].ID != "" || !validMaterialPath(m.Path) || strings.ContainsAny(m.Path, "\\:\x00") || paths[folded(m.Path)] || m.Size < 0 || !validHash(m.Hash) {
 				return ErrGraph
 			}
-			paths[strings.ToLower(m.Path)] = true
+			paths[folded(m.Path)] = true
 			g.Materials[m.ID] = m
 		}
 		err := walk(s.Dir()+"/canvases", "canvas.json", func(name string) error {
@@ -205,7 +214,7 @@ func Validate(f Format, read func(string, any) error, walk func(string, string, 
 			if err := read(name, &c); err != nil {
 				return err
 			}
-			if !validID(c.ID) || c.SpaceID != s.ID || c.Key != Key(f.LibraryID, "canvas", c.ID) || c.Dir(s) != path.Dir(name) || g.Canvases[c.ID].ID != "" {
+			if !validID(c.ID) || c.SpaceID != s.ID || !matchesKey(c.Key, f.LibraryID, "canvas", c.ID) || c.Dir(s) != path.Dir(name) || g.Canvases[c.ID].ID != "" {
 				return ErrGraph
 			}
 			g.Canvases[c.ID] = c
@@ -278,7 +287,7 @@ func visit(root *os.Root, dir, file string, read func(string) error) error {
 		if !entry.IsDir() {
 			return fmt.Errorf("%w: %s/%s", ErrGraph, dir, entry.Name())
 		}
-		name := dir + "/" + entry.Name() + "/" + file
+		name := dir + "/" + norm.NFC.String(entry.Name()) + "/" + file
 		if err := read(name); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}

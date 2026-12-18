@@ -3,10 +3,11 @@ package library
 import (
 	"context"
 	"database/sql"
-	"github.com/walkerkiller/coursive/daemon/internal/store"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 // A deadline that lands in the tail phases must fail the reindex. Those phases

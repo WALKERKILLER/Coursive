@@ -27,7 +27,7 @@ type Installation struct {
 func (c *Catalog) Install(ctx context.Context, root *os.Root, in Installation) (err error) {
 	g, b := in.Base, in.Board
 	s, ok := g.Spaces[b.SpaceID]
-	if !ok || !validID(b.ID) || g.Canvases[b.ID].SpaceID != in.replaces || b.Key != Key(g.Format.LibraryID, "canvas", b.ID) ||
+	if !ok || !validID(b.ID) || g.Canvases[b.ID].SpaceID != in.replaces || !matchesKey(b.Key, g.Format.LibraryID, "canvas", b.ID) ||
 		!fs.ValidPath(in.Stage) || path.Dir(in.Stage) != s.Dir()+"/.incoming" {
 		return ErrGraph
 	}
@@ -53,13 +53,15 @@ func (c *Catalog) Install(ctx context.Context, root *os.Root, in Installation) (
 			}
 		}
 	}
+	occupied := NewMaterialPaths(s)
 	for _, from := range slices.Sorted(maps.Keys(in.NewFiles)) {
 		m := in.NewFiles[from]
 		if !fs.ValidPath(from) || !strings.HasPrefix(from, in.Stage+"/assets/") || !fs.ValidPath(m.Path) ||
-			m.SpaceID != s.ID || !strings.HasPrefix(m.Path, "materials/"+m.ID+"/") || next.Materials[m.ID].ID != "" ||
+			m.SpaceID != s.ID || !validMaterialPath(m.Path) || !validHash(m.Hash) || occupied[folded(m.Path)].Path != "" || next.Materials[m.ID].ID != "" ||
 			m.ID != Key(g.Format.LibraryID, "material-content", s.ID+"/"+m.Hash) {
 			return ErrGraph
 		}
+		occupied[folded(m.Path)] = m
 		s.Materials = append(s.Materials, m)
 		next.Materials[m.ID] = m
 		moves = append(moves, move{from, s.Dir() + "/" + m.Path})

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/events"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/mineru"
@@ -84,7 +85,7 @@ func TestParseJobAnnouncesOnlyPublishedResults(t *testing.T) {
 	if err != nil || len(assets) != 1 {
 		t.Fatalf("assets = %+v, %v", assets, err)
 	}
-	if p := library.CoursewareInfo(assets[0]).Parse; p == nil || p.State != "done" || p.Pages != 2 {
+	if p := canvas.CoursewareInfo(assets[0]).Parse; p == nil || p.State != "done" || p.Pages != 2 {
 		t.Fatalf("parse = %+v", p)
 	}
 }
@@ -112,7 +113,7 @@ func TestQueuedParseKeepsHistoricalTextAcrossRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := library.ParsedDir(old.Path)
+	dir := canvas.ParsedDir(old.Path)
 	if err := os.MkdirAll(lib.Abs(dir), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +121,7 @@ func TestQueuedParseKeepsHistoricalTextAcrossRestart(t *testing.T) {
 	if err := os.WriteFile(lib.Abs(legacy), []byte("历史文本"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := lib.SetParse(ctx, old, &library.ParseInfo{State: "done", MD: legacy}); err != nil {
+	if err := lib.SetParse(ctx, old, &canvas.ParseInfo{State: "done", MD: legacy}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := lib.ImportCourseware(ctx, "lecture", "新课件.pdf", strings.NewReader("new bytes"), 1024); err != nil {

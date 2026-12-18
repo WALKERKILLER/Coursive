@@ -2,9 +2,14 @@ package canvas
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
+	"io"
 	"os"
 	"path"
+	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 func FileChanged(rel string) error {
@@ -28,4 +33,46 @@ func (r CourseFileReader) Read(p []byte) (int, error) {
 		return 0, err
 	}
 	return r.File.Read(p)
+}
+
+func HasCleanCoursePath(course store.Course, rel string) bool {
+	if course.Dir == "" || path.Clean(rel) != rel || strings.Contains(rel, "\\") || !strings.HasPrefix(rel, course.Dir+"/") {
+		return false
+	}
+	for _, part := range strings.Split(rel, "/") {
+		if strings.HasPrefix(part, ".") {
+			return false
+		}
+	}
+	return true
+}
+
+func CourseFileVersion(ctx context.Context, root *os.Root, rel string) (string, int64, error) {
+	f, err := CourseFileOpen(root, rel)
+	if err != nil {
+		return "", 0, err
+	}
+	defer f.Close()
+	return HashCourseFile(ctx, f)
+}
+
+func HashCourseFile(ctx context.Context, f *os.File) (string, int64, error) {
+	h := sha256.New()
+	n, err := io.Copy(h, CourseFileReader{Ctx: ctx, File: f})
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		return "", n, err
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), n, nil
+}
+
+func LookupCourseFile(items []CatalogItem, rel string) (CatalogItem, bool) {
+	for _, item := range items {
+		if item.Path == rel {
+			return item, true
+		}
+	}
+	return CatalogItem{}, false
 }

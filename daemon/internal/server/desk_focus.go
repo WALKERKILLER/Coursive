@@ -72,7 +72,7 @@ func (s *Server) deskFocus(w http.ResponseWriter, r *http.Request) (any, error) 
 		if s.DeskPairFile == "" {
 			return nil, apiError{503, "外部画布接口未启用"}
 		}
-		if _, err = s.Lib.StudyCanvas(ctx, id); err != nil {
+		if _, err = s.Lib.Boards.StudyCanvas(ctx, id); err != nil {
 			return nil, studyError(err)
 		}
 		key := rand.Text()

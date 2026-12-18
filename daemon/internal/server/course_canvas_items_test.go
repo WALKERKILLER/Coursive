@@ -12,7 +12,6 @@ import (
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 
-	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -70,7 +69,7 @@ func TestCourseWorkspacePlacement(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		doc.Objects = append(doc.Objects, library.StudyObject{ID: "existing", Type: "text", Layer: "main", W: 200, H: 120})
+		doc.Objects = append(doc.Objects, canvas.StudyObject{ID: "existing", Type: "text", Layer: "main", W: 200, H: 120})
 		if err := s.St.UpsertLectures(ctx, []store.Lecture{{ID: "long-title", CourseID: "course-b", Title: strings.Repeat("x", 961)}}); err != nil {
 			t.Fatal(err)
 		}
@@ -127,11 +126,11 @@ func TestCourseWorkspacePlacement(t *testing.T) {
 }
 func listedCourseCanvas(t *testing.T, data []byte, id string) bool {
 	t.Helper()
-	var canvases []library.CanvasSummary
+	var canvases []canvas.CanvasSummary
 	if err := json.Unmarshal(data, &canvases); err != nil {
 		t.Fatal(err)
 	}
-	return slices.ContainsFunc(canvases, func(c library.CanvasSummary) bool { return c.ID == id })
+	return slices.ContainsFunc(canvases, func(c canvas.CanvasSummary) bool { return c.ID == id })
 }
 
 func TestLocalCourseDiscoveryPublishesAfterIndexing(t *testing.T) {

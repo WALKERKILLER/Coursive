@@ -7,13 +7,13 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/walkerkiller/coursive/daemon/internal/library"
+	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 // Called with bridge.mu held. A catalog credential alone never grants content access.
 func (s *Server) trustedDeskTarget(ctx context.Context, canvas string) bool {
 	p := s.bridge.trust
-	if id, course := s.Lib.SpaceCourse(canvas); course {
+	if id, course := s.Lib.Boards.SpaceCourse(canvas); course {
 		return id != "" && (p.Mode == "full" || p.Mode == "canvas" && p.Course == id)
 	}
 	return canvas != "" && (p.Mode == "full" || p.Mode == "canvas" && (p.Canvas == canvas || p.Course != "" && s.checkCourse(ctx, canvas, p.Course) == nil))
@@ -25,13 +25,13 @@ func (s *Server) resolveDeskTarget(w http.ResponseWriter, r *http.Request, g app
 		return g, e
 	}
 	if body == nil {
-		return g, library.ErrStudyInvalid
+		return g, board.ErrStudyInvalid
 	}
 	target := g.Canvas
 	courseScope := false
 	if raw, ok := body["canvas_id"]; ok {
 		if json.Unmarshal(raw, &target) != nil || target == "" {
-			return g, library.ErrStudyInvalid
+			return g, board.ErrStudyInvalid
 		}
 	}
 	if g.View != "" {
@@ -46,7 +46,7 @@ func (s *Server) resolveDeskTarget(w http.ResponseWriter, r *http.Request, g app
 					if q, e := s.St.Quiz(r.Context(), id); e == nil {
 						target = q.CanvasID
 						if target == "" && q.LectureID != "" {
-							target, _ = s.Lib.CanvasForLecture(r.Context(), q.LectureID)
+							target, _ = s.Lib.Boards.CanvasForLecture(r.Context(), q.LectureID)
 						}
 					}
 				}
@@ -57,7 +57,7 @@ func (s *Server) resolveDeskTarget(w http.ResponseWriter, r *http.Request, g app
 				_ = json.Unmarshal(body["lecture_id"], &lesson)
 				if lesson != "" {
 					var err error
-					target, err = s.Lib.CanvasForLecture(r.Context(), lesson)
+					target, err = s.Lib.Boards.CanvasForLecture(r.Context(), lesson)
 					if err != nil {
 						return g, err
 					}
@@ -69,7 +69,7 @@ func (s *Server) resolveDeskTarget(w http.ResponseWriter, r *http.Request, g app
 							return g, apiError{404, "课程不存在"}
 						}
 						target = s.courseTarget(course)
-					} else if rows, e := s.Lib.ListCanvases(r.Context(), course, "", 0); e == nil {
+					} else if rows, e := s.Lib.Boards.ListCanvases(r.Context(), course, "", 0); e == nil {
 						for _, c := range rows {
 							if s.trustedDeskTarget(r.Context(), c.ID) {
 								target = c.ID
@@ -90,7 +90,7 @@ func (s *Server) resolveDeskTarget(w http.ResponseWriter, r *http.Request, g app
 			return g, apiError{403, "目标画布尚未授权"}
 		}
 		if !courseScope {
-			if _, e := s.Lib.CanvasSummaryOf(r.Context(), target); e != nil {
+			if _, e := s.Lib.Boards.CanvasSummaryOf(r.Context(), target); e != nil {
 				return g, e
 			}
 		}

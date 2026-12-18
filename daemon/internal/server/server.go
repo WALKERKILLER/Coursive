@@ -26,9 +26,12 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/agent"
 	"github.com/walkerkiller/coursive/daemon/internal/agentenv"
 	"github.com/walkerkiller/coursive/daemon/internal/asr"
+	canvaspkg "github.com/walkerkiller/coursive/daemon/internal/canvas"
+	coursepkg "github.com/walkerkiller/coursive/daemon/internal/courses"
 	"github.com/walkerkiller/coursive/daemon/internal/datasync"
 	"github.com/walkerkiller/coursive/daemon/internal/dl"
 	"github.com/walkerkiller/coursive/daemon/internal/events"
+	publisher "github.com/walkerkiller/coursive/daemon/internal/export"
 	"github.com/walkerkiller/coursive/daemon/internal/jobs"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/lms"
@@ -188,10 +191,10 @@ func (s *Server) Handler() http.Handler {
 	})
 	h("GET /api/recent", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.St.RecentLectures(r.Context(), 20) })
 	h("GET /api/recent/canvases", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		return s.Lib.RecentCanvases(r.Context(), 20)
+		return s.Lib.Boards.RecentCanvases(r.Context(), 20)
 	})
 	h("POST /api/recent/canvases/{kind}/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		err := s.Lib.VisitCanvas(r.Context(), r.PathValue("kind"), r.PathValue("id"))
+		err := s.Lib.Boards.VisitCanvas(r.Context(), r.PathValue("kind"), r.PathValue("id"))
 		if err == nil {
 			s.Bus.Publish("canvas_opened", map[string]string{"kind": r.PathValue("kind"), "id": r.PathValue("id")})
 		}
@@ -256,7 +259,7 @@ func (s *Server) Handler() http.Handler {
 	})
 	h("PUT /api/notes", s.putNote)
 	h("GET /api/canvases/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		v, e := s.Lib.CanvasSummaryOf(r.Context(), r.PathValue("id"))
+		v, e := s.Lib.Boards.CanvasSummaryOf(r.Context(), r.PathValue("id"))
 		return v, studyError(e)
 	})
 	h("GET /api/canvases/{id}/drafts", s.canvasRequest(false, s.deskDraftList))
@@ -290,7 +293,7 @@ func (s *Server) Handler() http.Handler {
 	h("PATCH /api/canvases/{id}/memory/cards/{card}", s.patchCardMemory)
 	h("GET /api/unified-search", s.unifiedSearch)
 	h("DELETE /api/notes/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		err := s.Lib.DeleteNote(r.Context(), r.PathValue("id"))
+		err := s.Lib.Courses.DeleteNote(r.Context(), r.PathValue("id"))
 		if err == nil {
 			s.Bus.Publish("notes_changed", map[string]string{"id": r.PathValue("id")})
 			s.knowledgeChanged()
@@ -302,15 +305,15 @@ func (s *Server) Handler() http.Handler {
 	h("PUT /api/settings", s.putSettings)
 	h("GET /api/library", s.library)
 	h("GET /api/library/catalog", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		return s.Lib.CourseCatalog(r.Context(), r.URL.Query().Get("course_id"))
+		return s.Lib.Boards.CourseCatalog(r.Context(), r.URL.Query().Get("course_id"))
 	})
 	h("GET /api/lectures/{id}/transcript-review", s.transcriptReview)
 	h("PUT /api/lectures/{id}/transcript-review", s.transcriptReview)
 	h("PATCH /api/lectures/{id}/transcript-review", s.transcriptReview)
 	h("GET /api/lectures/{id}/transcript-review/context", s.transcriptReviewContext)
 	h("POST /api/library/reindex", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		n, err := s.Lib.RepairAndReindex(r.Context())
-		var pending *library.MirrorRepairPending
+		n, err := s.Lib.Courses.RepairAndReindex(r.Context())
+		var pending *coursepkg.MirrorRepairPending
 		if errors.As(err, &pending) {
 			return nil, apiError{http.StatusConflict, pending.Error()}
 		}
@@ -687,7 +690,7 @@ func (s *Server) lecture(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	l.CanvasID, err = s.Lib.CanvasForLecture(ctx, l.ID)
+	l.CanvasID, err = s.Lib.Boards.CanvasForLecture(ctx, l.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -706,7 +709,7 @@ func (s *Server) lecture(_ http.ResponseWriter, r *http.Request) (any, error) {
 		}
 	}
 	tl, _ := s.St.Timeline(ctx, id)
-	attached, err := s.Lib.LectureAttachments(ctx, l)
+	attached, err := s.Lib.Courses.LectureAttachments(ctx, l)
 	if err != nil {
 		return nil, err
 	}
@@ -774,8 +777,8 @@ func (s *Server) media(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if as, err := s.St.Assets(ctx, id); err == nil {
 		for _, a := range as {
 			if a.Kind == "video" {
-				if _, err := os.Stat(s.Lib.Abs(a.Path)); err == nil {
-					local = s.Lib.Abs(a.Path)
+				if _, err := os.Stat(s.Lib.Boards.Abs(a.Path)); err == nil {
+					local = s.Lib.Boards.Abs(a.Path)
 				}
 			}
 		}
@@ -848,7 +851,7 @@ func (s *Server) slides(_ http.ResponseWriter, r *http.Request) (any, error) {
 	for i, x := range sl {
 		res[i] = out{Slide: x}
 		if x.Path != "" {
-			res[i].Abs = s.Lib.Abs(x.Path)
+			res[i].Abs = s.Lib.Boards.Abs(x.Path)
 		}
 	}
 	return res, nil
@@ -942,7 +945,7 @@ func (s *Server) slideImage(w http.ResponseWriter, r *http.Request) {
 				if s.serveCourseImage(w, r, x.Path) {
 					return
 				}
-			} else if abs := s.Lib.Abs(x.Path); fileExists(abs) {
+			} else if abs := s.Lib.Boards.Abs(x.Path); fileExists(abs) {
 				serveFile(w, r, abs)
 				return
 			}
@@ -1070,8 +1073,8 @@ func (s *Server) putNote(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if err := decode(r, &n); err != nil {
 		return nil, err
 	}
-	n, err := s.Lib.SaveNote(r.Context(), n)
-	if errors.Is(err, library.ErrStudyConflict) {
+	n, err := s.Lib.Courses.SaveNote(r.Context(), n)
+	if errors.Is(err, canvaspkg.ErrStudyConflict) {
 		return nil, apiError{409, "其他设备已修改此笔记，请另存本机编辑"}
 	}
 	if err == nil {
@@ -1118,9 +1121,9 @@ func (s *Server) ApplySettings(ctx context.Context) {
 	}
 	s.Jobs.ASR.SetConfig(pc)
 	s.applyLocalASR(ctx)
-	var tpl library.Templates
+	var tpl coursepkg.Templates
 	if get("library.templates", &tpl) {
-		s.Lib.SetTemplates(tpl)
+		s.Lib.Courses.SetTemplates(tpl)
 	}
 }
 
@@ -1155,7 +1158,7 @@ func (s *Server) export(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if in.Root == "" || !filepath.IsAbs(in.Root) {
 		return nil, badRequest("请提供绝对路径")
 	}
-	n, err := s.Lib.ExportSkill(r.Context(), in.Root)
+	n, err := s.Lib.Exports.ExportSkill(r.Context(), in.Root)
 	return map[string]any{"exported": n, "root": in.Root}, err
 }
 
@@ -1173,8 +1176,8 @@ func (s *Server) obsidianTarget(ctx context.Context) (vault, folder string, auto
 
 // knowledgeScope reads what the Obsidian and Notion exports carry
 // (setting knowledge.scope). An unreadable value exports everything.
-func (s *Server) knowledgeScope(ctx context.Context) library.KnowledgeScope {
-	var scope library.KnowledgeScope
+func (s *Server) knowledgeScope(ctx context.Context) publisher.KnowledgeScope {
+	var scope publisher.KnowledgeScope
 	if kv, err := s.St.Settings(ctx); err == nil {
 		json.Unmarshal(kv["knowledge.scope"], &scope)
 	}
@@ -1194,10 +1197,10 @@ func (s *Server) exportObsidian(_ http.ResponseWriter, r *http.Request) (any, er
 	if in.Vault == "" {
 		in.Vault, in.Folder, _ = s.obsidianTarget(r.Context())
 	}
-	if _, err := s.Lib.ObsidianRoot(in.Vault, in.Folder); err != nil {
+	if _, err := s.Lib.Exports.ObsidianRoot(in.Vault, in.Folder); err != nil {
 		return nil, badRequest(err.Error())
 	}
-	return s.Lib.ExportObsidian(r.Context(), in.Vault, in.Folder, s.knowledgeScope(r.Context()))
+	return s.Lib.Exports.ExportObsidian(r.Context(), in.Vault, in.Folder, s.knowledgeScope(r.Context()))
 }
 
 // exportObsidianSoon refreshes the Obsidian export shortly after notes
@@ -1233,7 +1236,7 @@ func (s *Server) runObsidianExport() {
 
 	ctx, cancel := context.WithTimeout(s.lifetime(), 5*time.Minute)
 	if vault, folder, auto := s.obsidianTarget(ctx); auto && vault != "" {
-		res, err := s.Lib.ExportObsidian(ctx, vault, folder, s.knowledgeScope(ctx))
+		res, err := s.Lib.Exports.ExportObsidian(ctx, vault, folder, s.knowledgeScope(ctx))
 		event := map[string]any{"result": res}
 		if err != nil {
 			slog.Warn("obsidian export", "err", err)
@@ -1308,7 +1311,7 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 	for _, open := range []func(string) (*os.File, bool, error){s.Lib.OpenSpaceFile, s.Lib.OpenDerivedMaterial} {
 		if file, handled, err := open(name); handled {
 			if errors.Is(err, os.ErrNotExist) {
-				file, err = s.Lib.OpenFormerCourseware(r.Context(), name)
+				file, err = s.Lib.Courses.OpenFormerCourseware(r.Context(), name)
 			}
 			if err != nil {
 				http.NotFound(w, r)
@@ -1324,7 +1327,7 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	abs := s.Lib.Abs(name)
+	abs := s.Lib.Boards.Abs(name)
 	if !strings.HasPrefix(abs, filepath.Clean(s.Lib.Root)+string(filepath.Separator)) {
 		http.NotFound(w, r)
 		return
@@ -1334,7 +1337,7 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := os.Lstat(abs); os.IsNotExist(err) {
-		if f, err := s.Lib.OpenFormerCourseware(r.Context(), strings.TrimPrefix(rel, "/")); err == nil {
+		if f, err := s.Lib.Courses.OpenFormerCourseware(r.Context(), strings.TrimPrefix(rel, "/")); err == nil {
 			defer f.Close()
 			if info, err := f.Stat(); err == nil {
 				serveContent(w, r, info.Name(), info.ModTime(), f)

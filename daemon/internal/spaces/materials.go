@@ -54,7 +54,7 @@ func (c *Catalog) AdoptMaterial(ctx context.Context, root *os.Root, spaceID, sta
 		return Material{}, ErrChanged
 	}
 	id := Key(g.Format.LibraryID, "material-content", spaceID+"/"+digest)
-	m := Material{ID: id, SpaceID: spaceID, Path: "materials/" + id + "/m-" + filename, Hash: digest, Size: size}
+	m := Material{ID: id, SpaceID: spaceID, Hash: digest, Size: size}
 	for {
 		snapshot := c.Snapshot()
 		s, ok = snapshot.Spaces[spaceID]
@@ -81,6 +81,7 @@ func (c *Catalog) AdoptMaterial(ctx context.Context, root *os.Root, spaceID, sta
 			}
 			return existing, nil
 		}
+		m.Path = NewMaterialPaths(s).Allocate("", filename, digest)
 		err = c.publishMaterial(ctx, root, snapshot, m, stage)
 		if errors.Is(err, ErrChanged) {
 			continue

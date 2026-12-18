@@ -9,12 +9,14 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	boardpkg "github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 func TestPersonalIsWritableWithoutCourses(t *testing.T) {
 	l, _ := openLib(t)
 	ctx := context.Background()
-	s, err := l.Spaces(ctx, nil, "", SpaceAction{})
+	s, err := l.Spaces(ctx, nil, "", boardpkg.SpaceAction{})
 	if err != nil || len(s) != 1 || s[0].ID != l.PersonalSpace() {
 		t.Fatal(s, err)
 	}
@@ -38,10 +40,10 @@ func TestSpaceProjectionSurvivesInterruptedMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sessions := map[string]SessionOwner{"s": {Canvas: nb.ID}, "course": {Course: "os"}}
-	query := func(id, action, canvas string) *Space {
+	sessions := map[string]boardpkg.SessionOwner{"s": {Canvas: nb.ID}, "course": {Course: "os"}}
+	query := func(id, action, canvas string) *boardpkg.Space {
 		t.Helper()
-		spaces, err := l.Spaces(ctx, sessions, id, SpaceAction{Action: action, Canvas: canvas, Confirm: true})
+		spaces, err := l.Spaces(ctx, sessions, id, boardpkg.SpaceAction{Action: action, Canvas: canvas, Confirm: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,7 +72,7 @@ func TestSpaceProjectionSurvivesInterruptedMigration(t *testing.T) {
 	if next := query(course, "moveCanvas", nb.ID); !reflect.DeepEqual(first, next) {
 		t.Fatal(next)
 	}
-	if _, err := l.Spaces(ctx, nil, course, SpaceAction{Action: "trash"}); err == nil {
+	if _, err := l.Spaces(ctx, nil, course, boardpkg.SpaceAction{Action: "trash"}); err == nil {
 		t.Fatal("missing confirmation")
 	}
 	for _, action := range []string{"trash", "restore", "archive", "restore", "dissolve"} {
@@ -89,7 +91,7 @@ func TestSpaceProjectionSurvivesInterruptedMigration(t *testing.T) {
 
 func TestRejectUnknownCanvasAndDamagedOwnership(t *testing.T) {
 	l, _ := openLib(t)
-	if _, e := l.Spaces(t.Context(), nil, l.PersonalSpace(), SpaceAction{Action: "moveCanvas", Canvas: "nb:absent"}); !errors.Is(e, ErrStudyInvalid) {
+	if _, e := l.Spaces(t.Context(), nil, l.PersonalSpace(), boardpkg.SpaceAction{Action: "moveCanvas", Canvas: "nb:absent"}); !errors.Is(e, boardpkg.ErrStudyInvalid) {
 		t.Fatal(e)
 	}
 	path := l.Abs(l.Native.Snapshot().Personal().Dir() + "/space.json")
@@ -112,7 +114,7 @@ func TestMovePersonalOriginalToActiveCourse(t *testing.T) {
 	owner, _ := l.Native.Snapshot().Course("os")
 	course := owner.ID
 	move := func(dest, name string) error {
-		_, err := l.Spaces(ctx, nil, dest, SpaceAction{Action: "moveMaterial", Path: name})
+		_, err := l.Spaces(ctx, nil, dest, boardpkg.SpaceAction{Action: "moveMaterial", Path: name})
 		return err
 	}
 	upload := func(root, name, body string) {
@@ -140,7 +142,7 @@ func TestMovePersonalOriginalToActiveCourse(t *testing.T) {
 		t.Fatal(err)
 	}
 	upload(l.PersonalSpace(), "one.pdf", "keep")
-	if err := move(course, "one.pdf"); !errors.Is(err, ErrStudyConflict) {
+	if err := move(course, "one.pdf"); !errors.Is(err, boardpkg.ErrStudyConflict) {
 		t.Fatal(err)
 	}
 	for root, want := range map[string]string{course: "original", l.PersonalSpace(): "keep"} {
@@ -154,11 +156,11 @@ func TestMovePersonalOriginalToActiveCourse(t *testing.T) {
 			t.Fatal(root, string(b), err)
 		}
 	}
-	if _, err := l.Spaces(ctx, nil, course, SpaceAction{Action: "archive"}); err != nil {
+	if _, err := l.Spaces(ctx, nil, course, boardpkg.SpaceAction{Action: "archive"}); err != nil {
 		t.Fatal(err)
 	}
 	upload(l.PersonalSpace(), "two.pdf", "keep")
-	if err := move(course, "two.pdf"); !errors.Is(err, ErrStudyInvalid) {
+	if err := move(course, "two.pdf"); !errors.Is(err, boardpkg.ErrStudyInvalid) {
 		t.Fatal(err)
 	}
 }
@@ -182,7 +184,7 @@ func TestShelfSearchFollowsMovesWithoutExpandingScopedSearch(t *testing.T) {
 	check("")
 	owner, _ := l.Native.Snapshot().Course("os")
 	course := owner.ID
-	if _, err := l.Spaces(ctx, nil, course, SpaceAction{Action: "moveMaterial", Path: "Methods.pdf"}); err != nil {
+	if _, err := l.Spaces(ctx, nil, course, boardpkg.SpaceAction{Action: "moveMaterial", Path: "Methods.pdf"}); err != nil {
 		t.Fatal(err)
 	}
 	check("os")
@@ -215,7 +217,7 @@ func TestMoveCanvasRebasesSharedMaterials(t *testing.T) {
 	if _, e = l.NotebookCanvas(ctx, book.ID, &doc); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = l.Spaces(ctx, nil, dest.ID, SpaceAction{Action: "moveCanvas", Canvas: book.ID}); e != nil {
+	if _, e = l.Spaces(ctx, nil, dest.ID, boardpkg.SpaceAction{Action: "moveCanvas", Canvas: book.ID}); e != nil {
 		t.Fatal(e)
 	}
 	if _, e = l.Reindex(ctx); e != nil {

@@ -24,7 +24,7 @@ const rules = [
 const budgets = [
   [/^app\/lib\/features\/.*\/(assistant_panel|plugins_page|home_modules|settings_page|study_document|study_drawer_view|study_shelf_ui|provider_setup_page|pdf_dock|downloads_page|study_conversation_ui|study_evidence|side_panel|canvas_start)\.dart$/, 1120],
   [/^app\/lib\/features\//, 1300],
-  [/^daemon\/internal\/(vault|library|spaces|canvas|canvasfiles|export|datasync|upgrade)\/.*\.go$/, 850],
+  [/^daemon\/internal\/(vault|library|spaces|canvas|courses|canvasfiles|export|datasync|upgrade)\/.*\.go$/, 850],
   [/^agent\/src\/(plugins|tool-registry)\//, 600],
 ];
 

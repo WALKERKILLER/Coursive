@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/walkerkiller/coursive/daemon/internal/library"
+	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -31,14 +31,14 @@ func (s *Server) quizCourse(ctx context.Context, g appGrant, course, lecture str
 			return "", apiError{404, "课时不存在"}
 		}
 		if course != "" && course != l.CourseID {
-			return "", library.ErrStudyInvalid
+			return "", board.ErrStudyInvalid
 		}
 		course = l.CourseID
 	}
 	if course != "" {
 		return course, s.checkCourse(ctx, g.Canvas, course)
 	}
-	c, e := s.Lib.CanvasSummaryOf(ctx, g.Canvas)
+	c, e := s.Lib.Boards.CanvasSummaryOf(ctx, g.Canvas)
 	if e != nil {
 		return "", e
 	}
@@ -67,7 +67,7 @@ func (s *Server) quizTool(w http.ResponseWriter, r *http.Request, g appGrant, na
 			return nil, e
 		}
 		if course == "" {
-			c, e := s.Lib.CanvasSummaryOf(ctx, g.Canvas)
+			c, e := s.Lib.Boards.CanvasSummaryOf(ctx, g.Canvas)
 			if e != nil {
 				return nil, e
 			}
@@ -147,7 +147,7 @@ func (s *Server) verifyQuizEvidence(ctx context.Context, p evidenceRead) error {
 	case "read_material_page", "read_transcript", "read_material_passage":
 		return nil
 	case "source_slice":
-		kind, id, e := s.Lib.ResolveCanvas(p.Canvas)
+		kind, id, e := s.Lib.Boards.ResolveCanvas(p.Canvas)
 		if e != nil {
 			return e
 		}
@@ -159,7 +159,7 @@ func (s *Server) verifyQuizEvidence(ctx context.Context, p evidenceRead) error {
 			return nil
 		}
 		if p.Anchor.Kind == "pdf" && p.Anchor.Page > 0 && text != "" {
-			d, e := s.Lib.StudyCanvas(ctx, id)
+			d, e := s.Lib.Boards.StudyCanvas(ctx, id)
 			if e != nil {
 				return e
 			}
@@ -239,7 +239,7 @@ func (s *Server) applyDeskQuiz(ctx context.Context, a *appAction) error {
 			return e
 		}
 	}
-	q, _, e := s.Lib.SaveQuizOperation(ctx, digest([]byte(a.ID)), w.Quiz)
+	q, _, e := s.Lib.Courses.SaveQuizOperation(ctx, digest([]byte(a.ID)), w.Quiz)
 	if e != nil {
 		return quizErr(e)
 	}
@@ -249,14 +249,14 @@ func (s *Server) applyDeskQuiz(ctx context.Context, a *appAction) error {
 	}
 	return nil
 }
-func deskPracticeCard(q store.Quiz) library.StudyObject {
-	c := library.StudyObject{Type: "practice", Title: q.Title, DocumentID: q.ID, Generation: "desk-quiz", W: 540, H: 480}
+func deskPracticeCard(q store.Quiz) board.StudyObject {
+	c := board.StudyObject{Type: "practice", Title: q.Title, DocumentID: q.ID, Generation: "desk-quiz", W: 540, H: 480}
 	for _, v := range q.Questions {
 		var options []string
 		for i, o := range v.Options {
 			options = append(options, fmt.Sprintf("%c. %s", 'A'+i, o.Text))
 		}
-		c.Blocks = append(c.Blocks, library.StudyBlock{Type: "exercise", Text: v.Stem + "\n" + strings.Join(options, "\n"), Hint: v.Hint, Answer: v.Options[v.Answer].Text})
+		c.Blocks = append(c.Blocks, board.StudyBlock{Type: "exercise", Text: v.Stem + "\n" + strings.Join(options, "\n"), Hint: v.Hint, Answer: v.Options[v.Answer].Text})
 	}
 	return c
 }
@@ -267,15 +267,15 @@ func (s *Server) quizMaterialCitation(_ http.ResponseWriter, r *http.Request) (a
 	q := r.URL.Query()
 	canvas, file, want := q.Get("canvas"), q.Get("file"), q.Get("sha256")
 	if len(want) != 64 || file == "" {
-		return nil, library.ErrStudyInvalid
+		return nil, board.ErrStudyInvalid
 	}
-	if _, _, e := s.Lib.ResolveCanvas(canvas); e != nil {
+	if _, _, e := s.Lib.Boards.ResolveCanvas(canvas); e != nil {
 		return nil, e
 	}
 	if raw := q.Get("page"); raw != "" {
 		page, e := strconv.Atoi(raw)
 		if e != nil {
-			return nil, library.ErrStudyInvalid
+			return nil, board.ErrStudyInvalid
 		}
 		p, proof, e := s.drawerPage(r.Context(), canvas, q.Get("lecture_id"), file, page)
 		if e != nil {
@@ -288,11 +288,11 @@ func (s *Server) quizMaterialCitation(_ http.ResponseWriter, r *http.Request) (a
 	}
 	start, e := strconv.Atoi(q.Get("start"))
 	if e != nil {
-		return nil, library.ErrStudyInvalid
+		return nil, board.ErrStudyInvalid
 	}
 	end, e := strconv.Atoi(q.Get("end"))
 	if e != nil || end <= start || start < 0 {
-		return nil, library.ErrStudyInvalid
+		return nil, board.ErrStudyInvalid
 	}
 	_, text, e := s.readEvidence(r.Context(), canvas, "read_material_passage", catalogInput{Path: file, Offset: start, Limit: end - start, ExpectedVersion: want})
 	if e != nil {

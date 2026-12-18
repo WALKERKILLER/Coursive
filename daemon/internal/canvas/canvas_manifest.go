@@ -3,6 +3,7 @@ package canvas
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math"
 	"os"
 	"path"
@@ -237,4 +238,42 @@ func ManifestFiles(ctx context.Context, root *os.Root) ([]string, bool, error) {
 	}
 	err := visit(root, "")
 	return files, more, err
+}
+
+func (l *Service) CanvasManifest(ctx context.Context, id string, v *ManifestViewport, limit int) (CanvasManifest, error) {
+	if (v != nil && !v.Valid()) || limit < 1024 || limit > 8192 {
+		return CanvasManifest{}, ErrStudyInvalid
+	}
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return CanvasManifest{}, err
+	}
+	defer root.Close()
+	l.Entities.Lock()
+	ref, err := l.CanvasRefLocked(ctx, root, id)
+	var doc StudyDocument
+	var folder *os.Root
+	if err == nil {
+		doc, err = ReadStudy(root, ref.Dir)
+	}
+	if err == nil {
+		folder, _, err = l.OpenCanvasFolderRoot(ctx, id, false)
+		if errors.Is(err, os.ErrNotExist) {
+			err = nil
+		}
+	}
+	l.Entities.Unlock()
+	if err != nil {
+		return CanvasManifest{}, err
+	}
+	var names []string
+	var more bool
+	if folder != nil {
+		defer folder.Close()
+		names, more, err = ManifestFiles(ctx, folder)
+		if err != nil {
+			return CanvasManifest{}, err
+		}
+	}
+	return ProjectManifest(ref.id, ref.course, ref.title, doc, v, names, more, limit)
 }

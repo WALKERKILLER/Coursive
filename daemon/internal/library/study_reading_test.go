@@ -31,7 +31,7 @@ func TestReadingPositionMovesBetweenDevicesAndPreservesSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	get := func(lib *Library) *ReadingPosition {
+	get := func(lib *Library) *canvas.ReadingPosition {
 		t.Helper()
 		v, e := lib.StudyReadingPosition(ctx, "one", material, "", nil)
 		if e != nil {
@@ -39,9 +39,9 @@ func TestReadingPositionMovesBetweenDevicesAndPreservesSource(t *testing.T) {
 		}
 		return v
 	}
-	put := func(lib *Library, dev string, at float64) *ReadingPosition {
+	put := func(lib *Library, dev string, at float64) *canvas.ReadingPosition {
 		t.Helper()
-		v, e := lib.StudyReadingPosition(ctx, "one", material, dev, &ReadingPosition{Quote: "同一句", Heading: "上下文切换", Section: 12, Occurrence: 1, Ratio: at})
+		v, e := lib.StudyReadingPosition(ctx, "one", material, dev, &canvas.ReadingPosition{Quote: "同一句", Heading: "上下文切换", Section: 12, Occurrence: 1, Ratio: at})
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -96,7 +96,7 @@ func TestReadingPositionMovesBetweenDevicesAndPreservesSource(t *testing.T) {
 	if e != nil || v != nil {
 		t.Fatal("leaked another board's reading position", v, e)
 	}
-	if _, e = a.StudyReadingPosition(ctx, "one", "../other", mac, mark); !errors.Is(e, ErrStudyInvalid) {
+	if _, e = a.StudyReadingPosition(ctx, "one", "../other", mac, mark); !errors.Is(e, canvas.ErrStudyInvalid) {
 		t.Fatal(e)
 	}
 }

@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvas"
-	"github.com/walkerkiller/coursive/daemon/internal/library"
 )
 
 type studyMediaTask struct {
@@ -71,8 +70,8 @@ func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error)
 	id, cancel := job.id, job.cancel
 	s.studyMediaWorkers.Go(func() {
 		defer cancel()
-		result, e := s.Lib.PrepareStudyClip(ctx, job.lecture, q.ObjectID, q.From, q.To, q.Frame, q.Transcribe, func(ctx context.Context, f *os.File, temp string) (library.StudyMediaClip, error) {
-			var out library.StudyMediaClip
+		result, e := s.Lib.Boards.PrepareStudyClip(ctx, job.lecture, q.ObjectID, q.From, q.To, q.Frame, q.Transcribe, func(ctx context.Context, f *os.File, temp string) (canvas.StudyMediaClip, error) {
+			var out canvas.StudyMediaClip
 			from, to := float64(q.From)/1000, float64(q.To)/1000
 			var nativeSource string
 			if s.Lib.Media != nil {
@@ -151,7 +150,7 @@ func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error)
 }
 
 func (s *Server) studyMediaFile(w http.ResponseWriter, r *http.Request) {
-	f, e := s.Lib.StudyVideoSource(r.Context(), r.PathValue("id"), r.PathValue("object"))
+	f, e := s.Lib.Boards.StudyVideoSource(r.Context(), r.PathValue("id"), r.PathValue("object"))
 	if e != nil {
 		http.Error(w, "视频文件不可用", 404)
 		return
@@ -223,7 +222,7 @@ func (s *Server) newMediaJobLocked(r *http.Request, timeout time.Duration, messa
 		base = canvas.StandaloneContext(base, r.PathValue("id"))
 	}
 	ctx, cancel := context.WithTimeout(base, timeout)
-	job := &studyMediaTask{notebook: notebook, owner: s, lecture: r.PathValue("id"), id: id, state: "running", message: message, result: library.StudyMediaClip{}, cancel: cancel}
+	job := &studyMediaTask{notebook: notebook, owner: s, lecture: r.PathValue("id"), id: id, state: "running", message: message, result: canvas.StudyMediaClip{}, cancel: cancel}
 	studyMediaTasks.jobs[id] = job
 	return job, ctx, nil
 }

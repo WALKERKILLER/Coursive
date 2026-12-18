@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/walkerkiller/coursive/daemon/internal/library"
+	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/pdftest"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
@@ -75,8 +75,8 @@ func TestDrawerReadsWorksheetAndPreservesLaterWork(t *testing.T) {
 	card.ID = "sheet"
 	card.Layer = "main"
 	card.Page = 2
-	d.Layers = append(d.Layers, library.StudyLayer{ID: "hidden", Name: "hidden", Visible: false})
-	d.Objects = append(d.Objects, card, library.StudyObject{ID: "note", Type: "text", Layer: "main", Title: "文字笔记", Text: "notes", W: 120, H: 80}, library.StudyObject{ID: "private", Type: "text", Layer: "hidden", Title: "hidden title", Text: "hidden body", W: 120, H: 80})
+	d.Layers = append(d.Layers, board.StudyLayer{ID: "hidden", Name: "hidden", Visible: false})
+	d.Objects = append(d.Objects, card, board.StudyObject{ID: "note", Type: "text", Layer: "main", Title: "文字笔记", Text: "notes", W: 120, H: 80}, board.StudyObject{ID: "private", Type: "text", Layer: "hidden", Title: "hidden title", Text: "hidden body", W: 120, H: 80})
 	d, e = s.Lib.NotebookCanvas(ctx, id, &d)
 	if e != nil {
 		t.Fatal(e)
@@ -163,7 +163,7 @@ func TestDrawerReadsWorksheetAndPreservesLaterWork(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	d.Strokes = append(d.Strokes, library.StudyStroke{ID: "later", Layer: "main", Anchor: "summary", Tool: "pen", Width: 2, Points: [][3]float64{{610, 110, 1}, {620, 115, 1}}})
+	d.Strokes = append(d.Strokes, board.StudyStroke{ID: "later", Layer: "main", Anchor: "summary", Tool: "pen", Width: 2, Points: [][3]float64{{610, 110, 1}, {620, 115, 1}}})
 	d, e = s.Lib.NotebookCanvas(ctx, id, &d)
 	if e != nil {
 		t.Fatal(e)
@@ -193,7 +193,7 @@ func TestDrawerReadsLatestRevisionAndReviewsBeforeWriting(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := strings.TrimPrefix(canvas.ID, "nb:")
-	document := func(next *library.StudyDocument) library.StudyDocument {
+	document := func(next *board.StudyDocument) board.StudyDocument {
 		t.Helper()
 		d, err := s.Lib.NotebookCanvas(s.Ctx, id, next)
 		if err != nil {
@@ -202,7 +202,7 @@ func TestDrawerReadsLatestRevisionAndReviewsBeforeWriting(t *testing.T) {
 		return d
 	}
 	d := document(nil)
-	d.Objects = append(d.Objects, library.StudyObject{ID: "note", Type: "text", Layer: "main", Text: "first", W: 120, H: 80})
+	d.Objects = append(d.Objects, board.StudyObject{ID: "note", Type: "text", Layer: "main", Text: "first", W: 120, H: 80})
 	d = document(&d)
 	base := "/api/canvases/" + url.PathEscape(canvas.ID)
 	call := drawerTestClient(t, s)
@@ -215,7 +215,7 @@ func TestDrawerReadsLatestRevisionAndReviewsBeforeWriting(t *testing.T) {
 	}
 	original := read()
 	d.Objects[0].Text = "learner revision"
-	d.Strokes = append(d.Strokes, library.StudyStroke{ID: "ink", Tool: "pen", Layer: "main", Width: 2, Points: [][3]float64{{0, 0, 1}, {10, 10, 1}}})
+	d.Strokes = append(d.Strokes, board.StudyStroke{ID: "ink", Tool: "pen", Layer: "main", Width: 2, Points: [][3]float64{{0, 0, 1}, {10, 10, 1}}})
 	document(&d)
 	before := document(nil)
 	fresh := read()
@@ -237,7 +237,7 @@ func TestDrawerReadsLatestRevisionAndReviewsBeforeWriting(t *testing.T) {
 	call("POST", "/api/desk/notebook/"+id+"/drafts/"+receipt["task"].(string)+"/accepted", nil, 200)
 	after := document(nil)
 	if after.Revision <= before.Revision || len(after.Objects) != len(before.Objects)+1 ||
-		!slices.ContainsFunc(after.Objects, func(c library.StudyObject) bool { return c.ID == "summary" && c.Text == "Reviewed note" }) ||
+		!slices.ContainsFunc(after.Objects, func(c board.StudyObject) bool { return c.ID == "summary" && c.Text == "Reviewed note" }) ||
 		!reflect.DeepEqual(after.Strokes, before.Strokes) {
 		t.Fatal("confirmation did not apply the reviewed card and preserve ink")
 	}

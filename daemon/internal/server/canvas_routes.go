@@ -39,7 +39,7 @@ func (s *Server) registerStudyCanvasRoutes(handle func(string, canvasHTTPAction)
 
 func (s *Server) canvasRequest(lectureOnly bool, action canvasHTTPAction) canvasHTTPAction {
 	return func(w http.ResponseWriter, r *http.Request) (any, error) {
-		kind, id, err := s.Lib.ResolveCanvas(r.PathValue("id"))
+		kind, id, err := s.Lib.Boards.ResolveCanvas(r.PathValue("id"))
 		if err != nil {
 			return nil, studyError(err)
 		}

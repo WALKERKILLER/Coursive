@@ -17,7 +17,7 @@ const notionDelay = time.Minute // notes are often saved in bursts
 
 // NotionDocs adapts the library's page tree for the Notion sync.
 func (s *Server) NotionDocs(ctx context.Context) ([]notion.Doc, error) {
-	docs, err := s.Lib.KnowledgeDocs(ctx, s.knowledgeScope(ctx))
+	docs, err := s.Lib.Exports.KnowledgeDocs(ctx, s.knowledgeScope(ctx))
 	if err != nil {
 		return nil, err
 	}

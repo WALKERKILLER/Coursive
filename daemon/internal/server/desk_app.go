@@ -19,7 +19,7 @@ import (
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/asr"
-	"github.com/walkerkiller/coursive/daemon/internal/library"
+	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -60,7 +60,7 @@ type appBridge struct {
 	actions     map[string]*appAction
 	proofs      evidenceStore
 	download    func(context.Context, string, []string) ([]store.Job, error)
-	parser      library.MaterialParser
+	parser      board.MaterialParser
 	localSpeech asr.Engine
 }
 type appAction struct {
@@ -75,21 +75,21 @@ type appAction struct {
 	Prepare                                *deskPreparation `json:"preparation,omitempty"`
 	cancel                                 context.CancelFunc
 	permit                                 chan struct{}
-	ID                                     string                     `json:"request_id"`
-	Name                                   string                     `json:"action"`
-	State                                  string                     `json:"state"`
-	Caller                                 string                     `json:"caller"`
-	Input                                  json.RawMessage            `json:"input"`
-	Target                                 string                     `json:"canvas_id,omitempty"`
-	Receipt                                map[string]any             `json:"receipt,omitempty"`
-	Failure                                string                     `json:"reason,omitempty"`
-	Session, Nonce, Previous, PreviousView string                     `json:"-"`
-	Deadline                               time.Time                  `json:"-"`
-	Approved                               bool                       `json:"approved"`
-	Undone                                 bool                       `json:"-"`
-	Binding                                map[string]any             `json:"-"`
-	ImportSources                          []library.DeskImportSource `json:"-"`
-	View                                   string                     `json:"-"`
+	ID                                     string                   `json:"request_id"`
+	Name                                   string                   `json:"action"`
+	State                                  string                   `json:"state"`
+	Caller                                 string                   `json:"caller"`
+	Input                                  json.RawMessage          `json:"input"`
+	Target                                 string                   `json:"canvas_id,omitempty"`
+	Receipt                                map[string]any           `json:"receipt,omitempty"`
+	Failure                                string                   `json:"reason,omitempty"`
+	Session, Nonce, Previous, PreviousView string                   `json:"-"`
+	Deadline                               time.Time                `json:"-"`
+	Approved                               bool                     `json:"approved"`
+	Undone                                 bool                     `json:"-"`
+	Binding                                map[string]any           `json:"-"`
+	ImportSources                          []board.DeskImportSource `json:"-"`
+	View                                   string                   `json:"-"`
 }
 
 func deskLoopback(next http.Handler) http.Handler {
@@ -448,7 +448,7 @@ func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) 
 	case "list_material_pages", "read_material_page":
 		return s.inspectMaterial(w, r, g, name)
 	case "canvas_map", "get_canvas", "source_slice", "propose", "list_annotations", "read_canvas_region":
-		kind, id, err := s.Lib.ResolveCanvas(g.Canvas)
+		kind, id, err := s.Lib.Boards.ResolveCanvas(g.Canvas)
 		if err != nil {
 			return nil, err
 		}
@@ -490,7 +490,7 @@ func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) 
 				return nil, apiError{404, "操作不存在"}
 			}
 			if pin := r.Header.Get("X-Coursive-Target"); pin != "" && pin != s.targetPin(rec.Canvas) {
-				return nil, library.ErrStudyConflict
+				return nil, board.ErrStudyConflict
 			}
 			return rec.Result, nil
 		}
@@ -535,16 +535,16 @@ func (s *Server) actionStatus(a *appAction) map[string]any {
 	}
 	return out
 }
-func (s *Server) documentFor(ctx context.Context, canvas string) (library.StudyDocument, error) {
-	k, id, e := s.Lib.ResolveCanvas(canvas)
+func (s *Server) documentFor(ctx context.Context, canvas string) (board.StudyDocument, error) {
+	k, id, e := s.Lib.Boards.ResolveCanvas(canvas)
 	if e != nil {
-		return library.StudyDocument{}, e
+		return board.StudyDocument{}, e
 	}
 	ctx, e = deskCtx(ctx, k, id)
 	if e != nil {
-		return library.StudyDocument{}, e
+		return board.StudyDocument{}, e
 	}
-	return s.Lib.StudyCanvas(ctx, id)
+	return s.Lib.Boards.StudyCanvas(ctx, id)
 }
 
 func (s *Server) foregroundActions(_ http.ResponseWriter, _ *http.Request) (any, error) {
@@ -630,7 +630,7 @@ func (s *Server) stageAppAction(w http.ResponseWriter, r *http.Request, g appGra
 	}
 	if name == "create_canvas" {
 		if strings.TrimSpace(q.Title) == "" || len([]rune(q.Title)) > 160 || q.Canvas != "" {
-			return nil, library.ErrStudyInvalid
+			return nil, board.ErrStudyInvalid
 		}
 		if q.Course != "" {
 			if _, e := s.St.Course(r.Context(), q.Course); e != nil {
@@ -638,7 +638,7 @@ func (s *Server) stageAppAction(w http.ResponseWriter, r *http.Request, g appGra
 			}
 		}
 	} else {
-		summary, e := s.Lib.CanvasSummaryOf(r.Context(), q.Canvas)
+		summary, e := s.Lib.Boards.CanvasSummaryOf(r.Context(), q.Canvas)
 		if e != nil {
 			return nil, e
 		}
@@ -671,7 +671,7 @@ func (s *Server) stageAppAction(w http.ResponseWriter, r *http.Request, g appGra
 }
 func (s *Server) registerAppAction(g appGrant, name, nonce string, input any) (*appAction, error) {
 	if len(nonce) > 128 {
-		return nil, library.ErrStudyLimit
+		return nil, board.ErrStudyLimit
 	}
 	data, e := json.Marshal(input)
 	if e != nil {
@@ -689,7 +689,7 @@ func (s *Server) registerAppAction(g appGrant, name, nonce string, input any) (*
 			return a, nil
 		}
 		if nonce != "" {
-			return nil, library.ErrStudyConflict
+			return nil, board.ErrStudyConflict
 		}
 	}
 	if sessionActions >= 256 || len(s.bridge.actions) >= 4096 {
@@ -777,7 +777,7 @@ func (s *Server) decideAppAction(w http.ResponseWriter, r *http.Request) (any, e
 			return s.undoFolder(r.Context(), id)
 		}
 		if a.State != "accepted" {
-			return nil, library.ErrStudyConflict
+			return nil, board.ErrStudyConflict
 		}
 		if a.Name == "propose_schedule" {
 			if a.Receipt["undo_available"] != true {
@@ -791,20 +791,20 @@ func (s *Server) decideAppAction(w http.ResponseWriter, r *http.Request) (any, e
 		}
 		if !a.Undone {
 			if a.Name != "open_canvas" && a.Name != "create_canvas" {
-				return nil, library.ErrStudyConflict
+				return nil, board.ErrStudyConflict
 			}
 			if a.Binding == nil {
 				a.Undone = true
 				return map[string]any{"undone": true, "retained_canvas": a.Target}, nil
 			}
 			if a.Target != "" && s.focusCanvas(s.activeDesk()) != a.Target {
-				return nil, library.ErrStudyConflict
+				return nil, board.ErrStudyConflict
 			}
 			a.Undone = true
 			return map[string]any{"undone": true, "restore_canvas": a.Previous}, nil
 		}
 	default:
-		return nil, library.ErrStudyInvalid
+		return nil, board.ErrStudyInvalid
 	}
 	return map[string]any{"request_id": a.ID, "state": a.State, "phase": a.Phase, "undo_available": a.Name == "propose_schedule" && a.Receipt["undo_available"] == true && !a.Undone || a.Name == "open_canvas" || a.Name == "create_canvas" || a.Name == "import_materials" || a.Name == "organize_folder", "open": a.Approved && a.State == "pending", "canvas_id": a.Target, "receipt": a.Receipt}, nil
 }
@@ -866,7 +866,7 @@ func (s *Server) applyAppAction(ctx context.Context, a *appAction) error {
 			packs = []string{q.Course}
 		}
 		if a.Target == "" {
-			summary, e := s.Lib.CreateDeskCanvas(ctx, a.ID, q.Title, packs)
+			summary, e := s.Lib.Boards.CreateDeskCanvas(ctx, a.ID, q.Title, packs)
 			if e != nil {
 				return e
 			}
@@ -887,7 +887,7 @@ func (s *Server) applyAppAction(ctx context.Context, a *appAction) error {
 	a.Approved = true
 	a.Receipt = map[string]any{"canvas_id": a.Target, "base": doc.BaseHash}
 	if a.Name == "create_canvas" {
-		image, e := s.Lib.DeskCreationImage(ctx, "canvas", a.Target)
+		image, e := s.Lib.Courses.DeskCreationImage(ctx, "canvas", a.Target)
 		if e != nil {
 			return e
 		}

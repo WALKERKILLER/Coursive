@@ -3,7 +3,6 @@ package export
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -18,8 +17,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/courses"
 	"github.com/walkerkiller/coursive/daemon/internal/portable"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
@@ -114,8 +116,8 @@ func (l *Service) ExportObsidian(ctx context.Context, vault, folder string, scop
 	if err != nil {
 		return ObsidianResult{}, err
 	}
-	l.Publication.Lock()
-	defer l.Publication.Unlock()
+	l.exportMu.Lock()
+	defer l.exportMu.Unlock()
 	dir, err := openExportRoot(vault, root)
 	if err != nil {
 		return ObsidianResult{}, err
@@ -185,7 +187,7 @@ func (e *obsidianExport) SlidePath(lectureID string, idx int) string {
 // FileExists reports whether a note's link names a regular file inside the
 // library. Symbolic links are not followed out of it.
 func (e *obsidianExport) FileExists(rel string) bool {
-	if IsVideoFile(rel) {
+	if portable.IsVideoFile(rel) {
 		return false
 	}
 	p, ok := libraryPath(rel)
@@ -397,7 +399,7 @@ func (e *obsidianExport) transcript(c store.Course, lec store.Lecture, notes []s
 	if len(segments) == 0 {
 		return "", nil
 	}
-	_, raw := e.lib.RenderTranscript(c, lec, segments, "")
+	_, raw := courses.RenderTranscript(c, lec, segments, "")
 	page := e.names.transcript(lec)
 	var b strings.Builder
 	duration := ""
@@ -669,7 +671,7 @@ func (e *obsidianExport) put(rel, content string) error {
 // copy places a library file in the export. An attachment changed in the
 // vault (or one the export did not write) is kept as it is.
 func (e *obsidianExport) copy(rel string) error {
-	if IsVideoFile(rel) {
+	if portable.IsVideoFile(rel) {
 		return nil
 	}
 	dst := e.names.place(rel)
@@ -742,27 +744,16 @@ func hashFile(f *os.File) (string, error) {
 // file beside it, created exclusively under a random name, so no existing
 // file is ever opened for writing. All of it happens inside dir.
 func writeAtomic(dir *os.Root, p string, r io.Reader) error {
-	if err := dir.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		return err
+	parent := filepath.ToSlash(filepath.Dir(p))
+	if parent != "." {
+		d, err := OpenPath(dir, parent)
+		if err != nil {
+			return err
+		}
+		defer d.Close()
+		dir = d
 	}
-	var rnd [8]byte
-	rand.Read(rnd[:])
-	tmp := filepath.Join(filepath.Dir(p), ".coursive-"+hex.EncodeToString(rnd[:])+".tmp")
-	f, err := dir.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-	if err != nil {
-		return err
-	}
-	_, err = io.Copy(f, r)
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = dir.Rename(tmp, p)
-	}
-	if err != nil {
-		dir.Remove(tmp)
-	}
-	return err
+	return filecommit.Replace(dir, filepath.Base(p), r, 0644)
 }
 
 // removeStale deletes what the previous export wrote and this one did not,
@@ -779,10 +770,10 @@ func (e *obsidianExport) removeStale() {
 		if cur, err := hashAt(e.dir, p); err != nil || cur != want {
 			continue
 		}
-		if e.dir.Remove(p) == nil {
+		if vault.At(e.dir).Remove(filepath.ToSlash(p)) == nil {
 			e.res.Removed++
 			for d := filepath.Dir(p); d != "."; d = filepath.Dir(d) {
-				if e.dir.Remove(d) != nil {
+				if vault.At(e.dir).Remove(filepath.ToSlash(d)) != nil {
 					break
 				}
 			}

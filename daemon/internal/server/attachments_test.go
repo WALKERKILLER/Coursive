@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"github.com/walkerkiller/coursive/daemon/internal/datasync"
 	"image"
 	"image/png"
 	"io"
@@ -17,7 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/walkerkiller/coursive/daemon/internal/library"
+	"github.com/walkerkiller/coursive/daemon/internal/datasync"
+
+	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 type attachmentPDF struct{}
@@ -34,7 +35,7 @@ func (attachmentPDF) Render(_ context.Context, source, dir string, page int) err
 	if err = os.WriteFile(filepath.Join(dir, "page.png"), b.Bytes(), 0600); err != nil {
 		return err
 	}
-	raw, _ := json.Marshal(library.StudyPDFPage{Width: 20, Height: 30, File: "page.png", Text: "page", Count: 2})
+	raw, _ := json.Marshal(board.StudyPDFPage{Width: 20, Height: 30, File: "page.png", Text: "page", Count: 2})
 	return os.WriteFile(filepath.Join(dir, "page.json"), raw, 0600)
 }
 
@@ -46,7 +47,7 @@ func TestAttachmentExchangePromotionAndDeletion(t *testing.T) {
 	ctx := a.Ctx
 	root := a.Data.Roots.Data
 	const pdf = "%PDF-simulated-two-pages"
-	send := func(name, body, canvas string) library.AttachmentRef {
+	send := func(name, body, canvas string) board.AttachmentRef {
 		ref, e := a.Lib.Attach(ctx, root, canvas, name, strings.NewReader(body))
 		if e != nil {
 			t.Fatal(e)
@@ -65,7 +66,7 @@ func TestAttachmentExchangePromotionAndDeletion(t *testing.T) {
 		t.Fatal(listing, e)
 	}
 
-	raw, _ := json.Marshal([]library.AttachmentRef{ref, photo})
+	raw, _ := json.Marshal([]board.AttachmentRef{ref, photo})
 	log := `{"type":"session","id":"example"}
 {"type":"custom","customType":"coursive.run","data":{"runId":"r1","files":` + string(raw) + "}}\n"
 	session := putAssistantLog(t, a, "example", log)
@@ -74,7 +75,7 @@ func TestAttachmentExchangePromotionAndDeletion(t *testing.T) {
 	}
 	syncIntegrated(t, a)
 	syncIntegrated(t, b)
-	for _, file := range []library.AttachmentRef{ref, photo} {
+	for _, file := range []board.AttachmentRef{ref, photo} {
 		f, e := b.Lib.OpenAttachment(ctx, b.Data.Roots.Data, file)
 		if e != nil {
 			t.Fatal(file, e)
@@ -97,7 +98,7 @@ func TestAttachmentExchangePromotionAndDeletion(t *testing.T) {
 	if local.Source != "canvas" {
 		t.Fatal(local)
 	}
-	var material library.AttachmentRef
+	var material board.AttachmentRef
 	for range 2 {
 		material, e = a.Lib.PromoteMaterial(ctx, root, ref, a.Lib.PersonalSpace())
 		if e != nil {
@@ -142,7 +143,7 @@ func TestAttachmentExchangePromotionAndDeletion(t *testing.T) {
 			t.Fatal("peer retained deleted attachment", err)
 		}
 	}
-	for _, r := range []library.AttachmentRef{material, local} {
+	for _, r := range []board.AttachmentRef{material, local} {
 		f, e := a.Lib.OpenAttachment(ctx, root, r)
 		if e != nil {
 			t.Fatal(e)
@@ -179,7 +180,7 @@ func TestAttachmentUploadRejectsDeclaredOversizeBeforeReading(t *testing.T) {
 	s := folderIntegratedServer(t, t.TempDir())
 	body := strings.NewReader("unread")
 	req := httptest.NewRequest(http.MethodPost, "/api/attachments?name=file.pdf", body)
-	req.ContentLength = library.StudyAssetLimit + 1
+	req.ContentLength = board.StudyAssetLimit + 1
 	req.Header.Set("Authorization", "Bearer "+s.Token)
 	res := httptest.NewRecorder()
 	s.Handler().ServeHTTP(res, req)
@@ -204,7 +205,7 @@ func TestAttachmentDraftReleaseAndPeerCollection(t *testing.T) {
 		return w.Body.Bytes()
 	}
 	raw := post("?name=draft.txt", "temporary")
-	var ref library.AttachmentRef
+	var ref board.AttachmentRef
 	if err := json.Unmarshal(raw, &ref); err != nil {
 		t.Fatal(err)
 	}

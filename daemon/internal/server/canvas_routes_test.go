@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/walkerkiller/coursive/daemon/internal/agent"
+	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/events"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -84,9 +85,9 @@ func TestCanvasIDsKeepIdenticalExternalIDsSeparate(t *testing.T) {
 		}
 		return w.Body.Bytes()
 	}
-	decode := func(b []byte) library.StudyDocument {
+	decode := func(b []byte) board.StudyDocument {
 		t.Helper()
-		var d library.StudyDocument
+		var d board.StudyDocument
 		if err := json.Unmarshal(b, &d); err != nil {
 			t.Fatal(err)
 		}
@@ -106,7 +107,7 @@ func TestCanvasIDsKeepIdenticalExternalIDsSeparate(t *testing.T) {
 				t.Fatal("cross-canvas read", tc.kind)
 			}
 		}
-		before.Objects = append(before.Objects, library.StudyObject{ID: "contract-card", Type: "text", Layer: "main", Title: tc.kind, W: 220, H: 100})
+		before.Objects = append(before.Objects, board.StudyObject{ID: "contract-card", Type: "text", Layer: "main", Title: tc.kind, W: 220, H: 100})
 		payload, err := json.Marshal(before)
 		if err != nil {
 			t.Fatal(err)

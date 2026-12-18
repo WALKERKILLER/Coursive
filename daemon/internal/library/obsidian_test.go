@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/walkerkiller/coursive/daemon/internal/export"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -43,12 +44,12 @@ func TestExportObsidian(t *testing.T) {
 
 	vault := t.TempDir()
 	must(os.Mkdir(filepath.Join(vault, ".obsidian"), 0o755))
-	res, err := lib.ExportObsidian(ctx, vault, "", KnowledgeScope{})
+	res, err := lib.ExportObsidian(ctx, vault, "", export.KnowledgeScope{})
 	must(err)
 	if !res.Vault || res.Written == 0 || len(res.Conflicts) != 0 {
 		t.Fatalf("first export: %+v", res)
 	}
-	out := filepath.Join(vault, ObsidianFolder)
+	out := filepath.Join(vault, export.ObsidianFolder)
 	courseDir := filepath.Join(out, "海洋地质学")
 	notesDir := filepath.Join(courseDir, "笔记", "2026-09-10 第一讲")
 	filesDir := filepath.Join(notesDir, "附件")
@@ -100,7 +101,7 @@ func TestExportObsidian(t *testing.T) {
 	}
 
 	// Unchanged library: nothing is rewritten.
-	res, err = lib.ExportObsidian(ctx, vault, "", KnowledgeScope{})
+	res, err = lib.ExportObsidian(ctx, vault, "", export.KnowledgeScope{})
 	must(err)
 	if res.Written != 0 || res.Removed != 0 {
 		t.Fatalf("second export rewrote files: %+v", res)
@@ -112,7 +113,7 @@ func TestExportObsidian(t *testing.T) {
 	note.Body += "\n补充一句\n"
 	_, err = lib.SaveNote(ctx, note)
 	must(err)
-	res, err = lib.ExportObsidian(ctx, vault, "", KnowledgeScope{})
+	res, err = lib.ExportObsidian(ctx, vault, "", export.KnowledgeScope{})
 	must(err)
 	if len(res.Conflicts) != 1 || readFile(t, edited) != "我在 Obsidian 里改过" {
 		t.Fatalf("edited note not protected: %+v", res)
@@ -127,7 +128,7 @@ func TestExportObsidian(t *testing.T) {
 	note.Body += "\n再补一句\n"
 	_, err = lib.SaveNote(ctx, note)
 	must(err)
-	_, err = lib.ExportObsidian(ctx, vault, "", KnowledgeScope{})
+	_, err = lib.ExportObsidian(ctx, vault, "", export.KnowledgeScope{})
 	must(err)
 	if readFile(t, copyPath) != "副本也改了" || !strings.Contains(readFile(t, filepath.Join(notesDir, "板块构造 (Coursive 2).md")), "再补一句") {
 		t.Fatal("edited conflict copy was overwritten")
@@ -140,7 +141,7 @@ func TestExportObsidian(t *testing.T) {
 	if readFile(t, lib.Abs(dir+"/slides/0012_t00-12-03.jpg")) != "jpg" {
 		t.Fatal("editing the exported slide changed the library")
 	}
-	res, err = lib.ExportObsidian(ctx, vault, "", KnowledgeScope{})
+	res, err = lib.ExportObsidian(ctx, vault, "", export.KnowledgeScope{})
 	must(err)
 	if readFile(t, slide) != "annotated" {
 		t.Fatalf("edited attachment overwritten: %+v", res)
@@ -151,7 +152,7 @@ func TestExportObsidian(t *testing.T) {
 	must(err)
 	must(os.WriteFile(slide, []byte("ANNOTATED"), 0o644))
 	must(os.Chtimes(slide, fi.ModTime(), fi.ModTime()))
-	_, err = lib.ExportObsidian(ctx, vault, "", KnowledgeScope{})
+	_, err = lib.ExportObsidian(ctx, vault, "", export.KnowledgeScope{})
 	must(err)
 	if readFile(t, slide) != "ANNOTATED" {
 		t.Fatal("same-size edit with restored mtime was overwritten")
@@ -159,7 +160,7 @@ func TestExportObsidian(t *testing.T) {
 
 	// A note deleted in the app disappears from the vault.
 	must(lib.DeleteNote(ctx, loose.ID))
-	res, err = lib.ExportObsidian(ctx, vault, "", KnowledgeScope{})
+	res, err = lib.ExportObsidian(ctx, vault, "", export.KnowledgeScope{})
 	must(err)
 	if _, err := os.Stat(filepath.Join(out, "未归类笔记")); !os.IsNotExist(err) || res.Removed != 1 {
 		t.Fatalf("deleted note not cleaned up: %+v %v", res, err)
@@ -204,14 +205,14 @@ func TestExportObsidianStopsAtSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 	vault, elsewhere := t.TempDir(), t.TempDir()
-	out := filepath.Join(vault, ObsidianFolder)
+	out := filepath.Join(vault, export.ObsidianFolder)
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(elsewhere, filepath.Join(out, "未归类笔记")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := lib.ExportObsidian(ctx, vault, "", KnowledgeScope{}); err == nil {
+	if _, err := lib.ExportObsidian(ctx, vault, "", export.KnowledgeScope{}); err == nil {
 		t.Fatal("export wrote through a symlink")
 	}
 	if ents, _ := os.ReadDir(elsewhere); len(ents) != 0 {
@@ -232,7 +233,7 @@ func TestExportObsidianSkipsLibrarySymlinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	vault := t.TempDir()
-	if _, err := lib.ExportObsidian(ctx, vault, "", KnowledgeScope{}); err != nil {
+	if _, err := lib.ExportObsidian(ctx, vault, "", export.KnowledgeScope{}); err != nil {
 		t.Fatal(err)
 	}
 	filepath.WalkDir(vault, func(p string, d os.DirEntry, err error) error {
@@ -263,24 +264,24 @@ func TestExportObsidianScope(t *testing.T) {
 	must(err)
 
 	vault := t.TempDir()
-	courseDir := filepath.Join(vault, ObsidianFolder, "海洋地质学")
+	courseDir := filepath.Join(vault, export.ObsidianFolder, "海洋地质学")
 	transcript := filepath.Join(courseDir, "转写稿", "2026-09-10 第一讲.md")
 	note := filepath.Join(courseDir, "笔记", "2026-09-10 第一讲", "板块构造.md")
 	exists := func(p string) bool { _, err := os.Stat(p); return err == nil }
 
-	_, err = lib.ExportObsidian(ctx, vault, "", KnowledgeScope{})
+	_, err = lib.ExportObsidian(ctx, vault, "", export.KnowledgeScope{})
 	must(err)
 	if !exists(transcript) || !exists(note) {
 		t.Fatal("full export lacks the transcript or the note")
 	}
 	// Dropping transcripts removes the unedited transcript page only.
-	_, err = lib.ExportObsidian(ctx, vault, "", KnowledgeScope{SkipTranscripts: true})
+	_, err = lib.ExportObsidian(ctx, vault, "", export.KnowledgeScope{SkipTranscripts: true})
 	must(err)
 	if exists(transcript) || !exists(note) {
 		t.Fatal("transcripts off should keep the note and remove the transcript")
 	}
 	// A scope without the course removes its notes too.
-	_, err = lib.ExportObsidian(ctx, vault, "", KnowledgeScope{Courses: []string{"C9"}})
+	_, err = lib.ExportObsidian(ctx, vault, "", export.KnowledgeScope{Courses: []string{"C9"}})
 	must(err)
 	if exists(note) {
 		t.Fatal("a course outside the scope keeps its note")

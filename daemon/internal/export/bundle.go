@@ -4,17 +4,10 @@ import (
 	"bytes"
 	"context"
 	"io"
-	"path"
-	"slices"
 	"sort"
-	"strings"
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvasbundle"
 )
-
-func IsVideoFile(rel string) bool {
-	return slices.Contains([]string{".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".ts"}, strings.ToLower(path.Ext(rel)))
-}
 
 func WriteBundle(ctx context.Context, w io.Writer, title string, metadata map[string][]byte, files map[string]func() (io.ReadCloser, error)) (string, error) {
 	var err error

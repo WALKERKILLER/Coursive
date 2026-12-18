@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	dp "github.com/walkerkiller/coursive/daemon/internal/displayprofile"
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"golang.org/x/text/unicode/norm"
 	"io/fs"
 	"os"
@@ -50,8 +51,8 @@ func libraryFile(rel string, withMedia bool) bool {
 	if !portablePath(norm.NFC.String(rel)) || !withMedia && IsMedia(rel) {
 		return false
 	}
-	parts := strings.Split(rel, "/")
-	if len(parts) < 3 || parts[0] != "spaces" || !digestOK(parts[1]) {
+	parts := strings.Split(norm.NFC.String(rel), "/")
+	if len(parts) < 3 || parts[0] != "spaces" || !spaces.IsDirectoryKey(parts[1]) {
 		return false
 	}
 	for _, seg := range parts {
@@ -79,7 +80,7 @@ func libraryFile(rel string, withMedia bool) bool {
 			return true
 		}
 	case "canvases":
-		if len(parts) < 5 || !digestOK(parts[3]) {
+		if len(parts) < 5 || !spaces.IsDirectoryKey(parts[3]) {
 			return false
 		}
 		switch parts[4] {

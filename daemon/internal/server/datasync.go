@@ -92,7 +92,7 @@ func (s *Server) DataArrived(ctx context.Context, scope datasync.RefreshScope) d
 		}
 	}
 	if scope.Library {
-		if _, err := s.Lib.Reindex(ctx); err != nil {
+		if _, err := s.Lib.Courses.Reindex(ctx); err != nil {
 			slog.Warn("reindex after sync", "err", err)
 			failed.Library = true
 		} else {
@@ -336,7 +336,7 @@ func (s *Server) cacheEntries(ctx context.Context) (all, stale []string, err err
 			transcribing = true
 		}
 	}
-	dir := s.Lib.Abs(".cache")
+	dir := s.Lib.Boards.Abs(".cache")
 	ents, _ := os.ReadDir(dir)
 	for _, e := range ents {
 		p := filepath.Join(dir, e.Name())
@@ -411,7 +411,7 @@ func (s *Server) storage(_ http.ResponseWriter, r *http.Request) (any, error) {
 		rep.Cleanable["cache"] += dirSize(p)
 	}
 	rep.Cleanable["sync"] = cats["sync"].Bytes
-	if wal, err := os.Stat(s.Lib.Abs("library.db-wal")); err == nil {
+	if wal, err := os.Stat(s.Lib.Boards.Abs("library.db-wal")); err == nil {
 		rep.Cleanable["index"] = wal.Size() // at least; VACUUM may free more
 	}
 	if s.Local != nil {
@@ -450,7 +450,7 @@ func (s *Server) storageClean(_ http.ResponseWriter, r *http.Request) (any, erro
 	}
 	if in.Sync {
 		for _, d := range []string{datasync.ConflictDir, datasync.TrashDir} {
-			p := s.Lib.Abs(d)
+			p := s.Lib.Boards.Abs(d)
 			n := dirSize(p)
 			if os.RemoveAll(p) == nil {
 				freed += n
@@ -461,7 +461,7 @@ func (s *Server) storageClean(_ http.ResponseWriter, r *http.Request) (any, erro
 		size := func() int64 {
 			var n int64
 			for _, f := range []string{"library.db", "library.db-wal"} {
-				if fi, err := os.Stat(s.Lib.Abs(f)); err == nil {
+				if fi, err := os.Stat(s.Lib.Boards.Abs(f)); err == nil {
 					n += fi.Size()
 				}
 			}

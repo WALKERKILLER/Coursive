@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/courses"
 )
 
 func onlyRecording(t *testing.T, l *Library) string {
@@ -21,11 +23,12 @@ func onlyRecording(t *testing.T, l *Library) string {
 	}
 	return found[0]
 }
+
 func TestRemoveOnlyCanonicalRecording(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := t.Context()
 	fetch, _, _ := serveRangedDownload(t, ctx, "original classroom recording")
-	if err := l.DownloadVideo(ctx, "one", LectureVideoMetadata{Stream: "s", DurationS: 1}, fetch); err != nil {
+	if err := l.DownloadVideo(ctx, "one", courses.LectureVideoMetadata{Stream: "s", DurationS: 1}, fetch); err != nil {
 		t.Fatal(err)
 	}
 	copyPath := onlyRecording(t, l)
@@ -51,7 +54,7 @@ func TestRemovingVideoPreservesAnIndependentReplacement(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := t.Context()
 	fetch, _, _ := serveRangedDownload(t, ctx, "original classroom recording")
-	if err := l.DownloadVideo(ctx, "one", LectureVideoMetadata{Stream: "s", DurationS: 1}, fetch); err != nil {
+	if err := l.DownloadVideo(ctx, "one", courses.LectureVideoMetadata{Stream: "s", DurationS: 1}, fetch); err != nil {
 		t.Fatal(err)
 	}
 	copyPath := onlyRecording(t, l)

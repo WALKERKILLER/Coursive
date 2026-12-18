@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	dp "github.com/walkerkiller/coursive/daemon/internal/displayprofile"
-	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/sources"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
@@ -60,14 +60,14 @@ func TestHomeStateAcrossThreeReplicasAndBackup(t *testing.T) {
 	}
 	course := "/api/courses/pilot"
 	homeJSON(t, a, "PATCH", course, map[string]any{"pinned": true, "alias": "Review", "color": "#13AF99"}, nil)
-	var notebook, other library.CanvasSummary
+	var notebook, other canvas.CanvasSummary
 	homeJSON(t, a, "POST", "/api/canvases", map[string]string{"title": "First"}, &notebook)
 	homeJSON(t, a, "POST", "/api/canvases", map[string]string{"title": "Second"}, &other)
 	doc, err := a.Lib.StudyCanvas(t.Context(), "one")
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc.Objects = append(doc.Objects, library.StudyObject{ID: "q", Type: "text", Layer: "main", Text: "Review", W: 160, H: 90})
+	doc.Objects = append(doc.Objects, canvas.StudyObject{ID: "q", Type: "text", Layer: "main", Text: "Review", W: 160, H: 90})
 	if _, err := a.Lib.SaveStudyCanvas(t.Context(), "one", doc); err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestHomeStateAcrossThreeReplicasAndBackup(t *testing.T) {
 		if v.ID != "pilot" || v.Pinned != pinned || v.Color != "#13AF99" || v.Alias != "Review" {
 			t.Fatal(courses)
 		}
-		var canvases []library.CanvasSummary
+		var canvases []canvas.CanvasSummary
 		homeJSON(t, s, "GET", "/api/canvases", nil, &canvases)
 		if len(canvases) != 3 || canvases[0].ID != first {
 			t.Fatalf("recent canvases %v; expected %s first", canvases, first)

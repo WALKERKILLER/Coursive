@@ -2,11 +2,12 @@ package library
 
 import (
 	"errors"
-	"github.com/walkerkiller/coursive/daemon/internal/calendar"
-	"github.com/walkerkiller/coursive/daemon/internal/store"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/calendar"
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 func TestCalendarReviewIsIdempotent(t *testing.T) {

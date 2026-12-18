@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/walkerkiller/coursive/daemon/internal/agent"
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/events"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -62,7 +63,7 @@ func TestCanvasRoutesBundleAndForkCards(t *testing.T) {
 		t.Fatal(w.Code, w.Header(), w.Body.String())
 	}
 	got := send("POST", "/api/canvases/import-bundle", w.Body.String())
-	var s library.CanvasSummary
+	var s canvas.CanvasSummary
 	if got.Code != 200 || json.Unmarshal(got.Body.Bytes(), &s) != nil || s.Title != "复习 A" || s.ID == nb.ID {
 		t.Fatal(got.Code, got.Body.String())
 	}
@@ -78,14 +79,14 @@ func TestCanvasRoutesBundleAndForkCards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d.Objects = append(d.Objects, library.StudyObject{ID: "card", Type: "text", Layer: d.Layers[0].ID, Title: "定义", Text: "页表", W: 200, H: 100})
+	d.Objects = append(d.Objects, canvas.StudyObject{ID: "card", Type: "text", Layer: d.Layers[0].ID, Title: "定义", Text: "页表", W: 200, H: 100})
 	if _, err = lib.NotebookCanvas(ctx, raw, &d); err != nil {
 		t.Fatal(err)
 	}
 	fork := func(card string) *httptest.ResponseRecorder {
 		return send("POST", "/api/canvases/"+url.PathEscape(s.ID)+"/fork-card", `{"source_canvas_id":"`+nb.ID+`","source_card_id":"`+card+`"}`)
 	}
-	var forked library.ForkedCard
+	var forked canvas.ForkedCard
 	if w = fork("card"); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &forked) != nil || len(forked.Objects) != 1 || forked.Objects[0].Text != "页表" || forked.Objects[0].Origin.CardID != "card" {
 		t.Fatal(w.Code, w.Body.String())
 	}
@@ -97,7 +98,7 @@ func TestCanvasRoutesBundleAndForkCards(t *testing.T) {
 	if w = send("PATCH", "/api/canvases/"+url.PathEscape(nb.ID)+"/memory/cards/card", body); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	var memory library.CanvasMemory
+	var memory canvas.CanvasMemory
 	if w = send("GET", "/api/canvases/"+url.PathEscape(nb.ID)+"/memory", ""); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &memory) != nil || memory.Cards["card"].Mastery != "review" {
 		t.Fatal(w.Code, w.Body.String())
 	}

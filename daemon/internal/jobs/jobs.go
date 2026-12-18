@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/asr"
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/courses"
 	"github.com/walkerkiller/coursive/daemon/internal/dl"
 	"github.com/walkerkiller/coursive/daemon/internal/events"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
@@ -615,7 +617,7 @@ func (m *Manager) runVideo(ctx context.Context, j store.Job, p progressFn) error
 	if err != nil {
 		return err
 	}
-	metadata := library.LectureVideoMetadata{Stream: s.Label, DurationS: media.Duration, Thumb: s.Thumb}
+	metadata := courses.LectureVideoMetadata{Stream: s.Label, DurationS: media.Duration, Thumb: s.Thumb}
 	return m.Lib.DownloadVideo(ctx, j.LectureID, metadata, func(dest string, publish func(string) error) error {
 		req.Dest, req.Publish = dest, publish
 		return m.Eng.Fetch(ctx, req, func(pr dl.Progress) {
@@ -652,14 +654,14 @@ func (m *Manager) runSlides(ctx context.Context, j store.Job, p progressFn) erro
 	if err != nil {
 		return err
 	}
-	inputs := make([]library.SlideDownload, len(snaps))
+	inputs := make([]courses.SlideDownload, len(snaps))
 	for i, snap := range snaps {
-		inputs[i] = library.SlideDownload{
+		inputs[i] = courses.SlideDownload{
 			Name: fmt.Sprintf("%04d_t%s%s", i+1, clockName(snap.TSec), extOf(snap.URL)),
 			TSec: snap.TSec, IsKey: snap.Key, RemoteURL: snap.URL,
 		}
 	}
-	return m.Lib.DownloadSlides(ctx, j.LectureID, inputs, func(targets []library.SlideDownloadTarget) error {
+	return m.Lib.DownloadSlides(ctx, j.LectureID, inputs, func(targets []courses.SlideDownloadTarget) error {
 		var mu sync.Mutex
 		var done int
 		var size int64
@@ -730,7 +732,7 @@ func (m *Manager) runCourseware(ctx context.Context, j store.Job, p progressFn) 
 		if err != nil {
 			return err
 		}
-		name := library.Sanitize(cw.Name, fmt.Sprintf("课件%d%s", i+1, filepath.Ext(strings.SplitN(a.URL, "?", 2)[0])))
+		name := canvas.Sanitize(cw.Name, fmt.Sprintf("课件%d%s", i+1, filepath.Ext(strings.SplitN(a.URL, "?", 2)[0])))
 		err = m.Lib.DownloadCourseware(ctx, j.LectureID, name, cw.Name, func(dest string, publish func(string) error) error {
 			return m.Eng.Fetch(ctx, dl.Request{URL: a.URL, Header: a.Header(), Dest: dest, Publish: publish}, func(pr dl.Progress) {
 				p(func(j *store.Job) {
@@ -763,7 +765,7 @@ func (m *Manager) runParse(ctx context.Context, j store.Job, p progressFn) error
 	}
 	var failed []string
 	for i, a := range todo {
-		name := library.CoursewareInfo(a).Name
+		name := canvas.CoursewareInfo(a).Name
 		changed, err := m.Lib.GenerateCourseware(ctx, a, mineru.MaxBytes, func(file, out string) (int, string, error) {
 			return m.ParseCourseware(ctx, file, out, func(stage string, frac float64) {
 				p(func(j *store.Job) {
@@ -800,7 +802,7 @@ func (m *Manager) localVideo(ctx context.Context, lectureID string) string {
 	}
 	// A synced or re-indexed lecture can hold the standard file without an asset row.
 	if lec, err := m.St.Lecture(ctx, lectureID); err == nil && lec.Dir != "" {
-		standard := m.Lib.Abs(lec.Dir + "/" + library.DownloadedVideoFilename)
+		standard := m.Lib.Abs(lec.Dir + "/" + courses.DownloadedVideoFilename)
 		if fi, err := os.Stat(standard); err == nil && fi.Mode().IsRegular() {
 			return standard
 		}
@@ -837,7 +839,7 @@ func (m *Manager) removeVideoAfterTranscript(ctx context.Context, lectureID stri
 			slog.Info("video removed after transcript", "lecture", lectureID, "bytes", freed)
 			return nil
 		}
-		if !errors.Is(err, ErrJobStillActive) && !errors.Is(err, errRemovalInProgress) && !errors.Is(err, library.ErrStudyConflict) {
+		if !errors.Is(err, ErrJobStillActive) && !errors.Is(err, errRemovalInProgress) && !errors.Is(err, canvas.ErrStudyConflict) {
 			break
 		}
 		select {

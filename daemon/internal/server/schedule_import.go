@@ -41,7 +41,7 @@ func (s *Server) importSchedule(_ http.ResponseWriter, r *http.Request) (any, er
 	if req.Kind != "ics" {
 		return nil, badRequest("请选择日历文件或课程作业")
 	}
-	course, known := s.Lib.SpaceCourse(req.Space)
+	course, known := s.Lib.Boards.SpaceCourse(req.Space)
 	if !known {
 		return nil, badRequest("未知空间")
 	}
@@ -49,7 +49,7 @@ func (s *Server) importSchedule(_ http.ResponseWriter, r *http.Request) (any, er
 	if e != nil {
 		return nil, badRequest(e.Error())
 	}
-	out, e := s.Lib.ImportCalendar(ctx, rows, req.Token)
+	out, e := s.Lib.Courses.ImportCalendar(ctx, rows, req.Token)
 	if errors.Is(e, store.ErrScheduleChanged) {
 		return nil, apiError{409, e.Error()}
 	}

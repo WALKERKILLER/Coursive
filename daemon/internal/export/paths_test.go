@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/courses"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -82,7 +84,7 @@ func TestOpenExportRootRefusesSwappedFolder(t *testing.T) {
 // vault after the check: creating the folder must not follow it.
 func TestOpenExportRootCreatesInsideVault(t *testing.T) {
 	vault, elsewhere := t.TempDir(), t.TempDir()
-	lib := &Service{Root: t.TempDir()}
+	lib := &Service{Courses: &courses.Service{Boards: &canvas.Service{Root: t.TempDir()}}}
 	root, err := lib.ObsidianRoot(vault, "课程/Coursive")
 	if err != nil {
 		t.Fatal(err)

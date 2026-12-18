@@ -166,7 +166,7 @@ func (s *Server) maintainDeskReceipts(ctx context.Context, now time.Time, incomi
 }
 
 func (s *Server) receiptHasPendingDraft(ctx context.Context, rec deskReceipt) bool {
-	kind, id, err := s.Lib.ResolveCanvas(rec.Canvas)
+	kind, id, err := s.Lib.Boards.ResolveCanvas(rec.Canvas)
 	if err != nil {
 		return false
 	}
@@ -174,7 +174,7 @@ func (s *Server) receiptHasPendingDraft(ctx context.Context, rec deskReceipt) bo
 	if err != nil {
 		return false
 	}
-	pending, err := s.Lib.DeskDraftPending(ctx, id, rec.PendingTask)
+	pending, err := s.Lib.Boards.DeskDraftPending(ctx, id, rec.PendingTask)
 	if err != nil {
 		return !errors.Is(err, os.ErrNotExist) && !errors.Is(err, sql.ErrNoRows)
 	}

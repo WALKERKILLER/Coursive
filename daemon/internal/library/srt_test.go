@@ -7,11 +7,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/walkerkiller/coursive/daemon/internal/courses"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 func TestParseSRTReadsLeadingZerosAsDecimal(t *testing.T) {
-	got := ParseSRT("1\n00:01:08,100 --> 00:01:09,840\n角度\n\n2\n00:08:59,016 --> 00:09:08,5\n指向性\n")
+	got := courses.ParseSRT("1\n00:01:08,100 --> 00:01:09,840\n角度\n\n2\n00:08:59,016 --> 00:09:08,5\n指向性\n")
 	want := []store.Segment{
 		{Idx: 0, StartMs: 68100, EndMs: 69840, Text: "角度"},
 		{Idx: 1, StartMs: 539016, EndMs: 548500, Text: "指向性"},
@@ -59,9 +60,9 @@ func TestSRTRoundTripsEveryClock(t *testing.T) {
 	}
 	var b strings.Builder
 	for i, g := range segs {
-		fmt.Fprintf(&b, "%d\n%s --> %s\n%s\n\n", i+1, fmtSRT(g.StartMs), fmtSRT(g.EndMs), g.Text)
+		fmt.Fprintf(&b, "%d\n%s --> %s\n%s\n\n", i+1, courses.FmtSRT(g.StartMs), courses.FmtSRT(g.EndMs), g.Text)
 	}
-	if got := ParseSRT(b.String()); !reflect.DeepEqual(got, segs) {
+	if got := courses.ParseSRT(b.String()); !reflect.DeepEqual(got, segs) {
 		for i := range segs {
 			if i >= len(got) || got[i] != segs[i] {
 				t.Fatalf("cue %d: got %+v, want %+v", i, got[i], segs[i])

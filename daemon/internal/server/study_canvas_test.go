@@ -3,11 +3,6 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"github.com/walkerkiller/coursive/daemon/internal/agent"
-	"github.com/walkerkiller/coursive/daemon/internal/events"
-	"github.com/walkerkiller/coursive/daemon/internal/library"
-	"github.com/walkerkiller/coursive/daemon/internal/pdftest"
-	"github.com/walkerkiller/coursive/daemon/internal/store"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -16,6 +11,13 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/agent"
+	canvaspkg "github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/events"
+	"github.com/walkerkiller/coursive/daemon/internal/library"
+	"github.com/walkerkiller/coursive/daemon/internal/pdftest"
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
@@ -44,7 +46,7 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 		h.ServeHTTP(w, r)
 		return w
 	}
-	verifyDraftOrigin := func(t *testing.T, key, task string, want library.DeskDraftOrigin) {
+	verifyDraftOrigin := func(t *testing.T, key, task string, want canvaspkg.DeskDraftOrigin) {
 		t.Helper()
 		current := call("POST", "/desk/tool/canvas_map", "{}", key)
 		var canvas struct{ Base string }
@@ -61,7 +63,7 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 			t.Fatal("proposal failed", response.Code, response.Body.String())
 		}
 		rows := call("GET", "/api/desk/lecture/l/drafts", "", "fixture")
-		var listing []library.DeskDraft
+		var listing []canvaspkg.DeskDraft
 		if rows.Code != 200 || json.Unmarshal(rows.Body.Bytes(), &listing) != nil {
 			t.Fatal("failed to list drafts", rows.Code)
 		}
@@ -99,7 +101,7 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 		if json.Unmarshal(res.Body.Bytes(), &grant) != nil || grant.Key == "" {
 			t.Fatal("missing grant")
 		}
-		verifyDraftOrigin(t, grant.Key, grant.Task, library.DeskDraftExternal)
+		verifyDraftOrigin(t, grant.Key, grant.Task, canvaspkg.DeskDraftExternal)
 		check("/desk/tool/canvas_map", pair.Pair, 401)
 		check("/api/desk/lecture/l/drafts/"+grant.Task+"/accepted", grant.Key, 401)
 		check(second+"open", "fixture", 200)
@@ -126,7 +128,7 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &grant) != nil || grant.Key == "" {
 			t.Fatalf("grant status %d", w.Code)
 		}
-		verifyDraftOrigin(t, grant.Key, grant.Task, library.DeskDraftBuiltIn)
+		verifyDraftOrigin(t, grant.Key, grant.Task, canvaspkg.DeskDraftBuiltIn)
 		if w = call("POST", "/desk/tool/canvas_map", "{}", grant.Key); w.Code != 200 {
 			t.Fatal(w.Code, w.Body.String())
 		}
@@ -158,7 +160,7 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 	if w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	var d library.StudyDocument
+	var d canvaspkg.StudyDocument
 	if e = json.Unmarshal(w.Body.Bytes(), &d); e != nil {
 		t.Fatal(e)
 	}
@@ -166,14 +168,14 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 	if w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	var imported library.StudyImport
+	var imported canvaspkg.StudyImport
 	json.Unmarshal(w.Body.Bytes(), &imported)
 	d.Objects = append(d.Objects, imported.Objects...)
-	d.Objects = append(d.Objects, library.StudyObject{
+	d.Objects = append(d.Objects, canvaspkg.StudyObject{
 		ID: "connection-target", Type: "text", Layer: "main", X: 430, Y: 10,
 		W: 240, H: 100, Title: "Target", FitContent: true,
 	})
-	link := library.StudyConnection{
+	link := canvaspkg.StudyConnection{
 		ID: "fixture-edge", From: imported.Objects[0].ID, To: "connection-target",
 		FromEdge: "right", ToEdge: "top", Color: 0xffcf7733, Direction: "both", Label: "Example", ShowLabel: true,
 	}
@@ -184,7 +186,7 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 	}
 	t.Run("fit_content survives a canvas save and read", func(t *testing.T) {
 		read := call("GET", p+"/document", "", "fixture")
-		var saved library.StudyDocument
+		var saved canvaspkg.StudyDocument
 		if read.Code != http.StatusOK || json.Unmarshal(read.Body.Bytes(), &saved) != nil {
 			t.Fatal(read.Code, read.Body.String())
 		}
@@ -202,7 +204,7 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 			t.Fatal(session.Code, session.Body.String())
 		}
 		mapResult := call("POST", "/desk/tool/canvas_map", "{}", grant.Key)
-		var mapped struct{ Connections []library.StudyConnection }
+		var mapped struct{ Connections []canvaspkg.StudyConnection }
 		if mapResult.Code != 200 || json.Unmarshal(mapResult.Body.Bytes(), &mapped) != nil ||
 			len(mapped.Connections) != 1 || mapped.Connections[0] != link {
 			t.Fatal("card relationship was lost", mapResult.Code, mapResult.Body.String())
@@ -235,12 +237,12 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 			break
 		}
 	})
-	q, _ := json.Marshal(library.StudyContextRequest{Revision: 1, Objects: []string{imported.Objects[0].ID}, Selection: library.StudySelection{ObjectID: imported.Objects[0].ID, Start: 8, End: 13}})
+	q, _ := json.Marshal(canvaspkg.StudyContextRequest{Revision: 1, Objects: []string{imported.Objects[0].ID}, Selection: canvaspkg.StudySelection{ObjectID: imported.Objects[0].ID, Start: 8, End: 13}})
 	if w = call("POST", p+"/context", string(q), "wrong"); w.Code != 401 {
 		t.Fatal("context auth", w.Code)
 	}
 	w = call("POST", p+"/context", string(q), "fixture")
-	var scope library.StudyContext
+	var scope canvaspkg.StudyContext
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &scope) != nil || len(scope.Sources) != 1 || scope.Sources[0].Text != "local" {
 		t.Fatal("actual selection", w.Code, w.Body.String())
 	}
@@ -324,29 +326,29 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 			}
 		}
 	}
-	var n library.CanvasSummary
+	var n canvaspkg.CanvasSummary
 	call(t, "POST", "/api/canvases", `{"title":"进程与线程","pack_ids":["os"]}`, 200, &n)
 	base := "/api/canvases/" + n.ID
-	var d library.StudyDocument
+	var d canvaspkg.StudyDocument
 	call(t, "GET", base+"/document", "", 200, &d)
 	if len(d.Objects) != 0 {
 		t.Fatal("expected empty canvas")
 	}
-	var imported library.StudyImport
+	var imported canvaspkg.StudyImport
 	call(t, "POST", base+"/assets?name=snippet.md", "class notes", 200, &imported)
 	d.Objects = imported.Objects
-	d.Strokes = []library.StudyStroke{{ID: "a", Layer: "main", Tool: "pen", Width: 2, Points: [][3]float64{{1, 2, 1}, {3, 4, 1}}}}
-	d.Camera = library.StudyCamera{X: 95, Y: -23, Z: 1.5}
+	d.Strokes = []canvaspkg.StudyStroke{{ID: "a", Layer: "main", Tool: "pen", Width: 2, Points: [][3]float64{{1, 2, 1}, {3, 4, 1}}}}
+	d.Camera = canvaspkg.StudyCamera{X: 95, Y: -23, Z: 1.5}
 	data, _ := json.Marshal(d)
 	call(t, "PUT", base+"/document", string(data), 200, nil)
 	call(t, "PUT", base+"/document", string(data), 409, nil)
 	h = handler()
-	var reopened library.StudyDocument
+	var reopened canvaspkg.StudyDocument
 	call(t, "GET", base+"/document", "", 200, &reopened)
 	if reopened.Camera == d.Camera || len(reopened.Strokes) != 1 || reopened.Objects[0].Text != "class notes" {
 		t.Fatal("lost document state")
 	}
-	var items []library.CatalogItem
+	var items []canvaspkg.CatalogItem
 	call(t, "GET", "/api/library/catalog?pack_id=os", "", 200, &items)
 	count := 0
 	for _, item := range items {
@@ -360,7 +362,7 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 	if count != 1 {
 		t.Fatal(items)
 	}
-	var docs []library.CanvasSummary
+	var docs []canvaspkg.CanvasSummary
 	call(t, "GET", "/api/canvases?pack_id=os", "", 200, &docs)
 	if len(docs) != 1 || docs[0].ID != n.ID || docs[0].SpaceID != n.SpaceID || docs[0].CardCount != len(reopened.Objects) {
 		t.Fatal(docs)
@@ -370,22 +372,22 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 		t.Fatal(docs)
 	}
 	t.Run("handout binding and timestamp URI survive notebook save and reopen", func(t *testing.T) {
-		var book library.CanvasSummary
+		var book canvaspkg.CanvasSummary
 		call(t, "POST", "/api/canvases", `{"title":"Handout bindings"}`, http.StatusOK, &book)
 		path := "/api/canvases/" + book.ID + "/document"
-		var doc library.StudyDocument
+		var doc canvaspkg.StudyDocument
 		call(t, "GET", path, "", http.StatusOK, &doc)
 		const text = "[12:48] note and [20:00](coursive://lecture/other?t=1200)"
-		doc.Objects = []library.StudyObject{
+		doc.Objects = []canvaspkg.StudyObject{
 			{ID: "note", Type: "text", Layer: "main", W: 400, H: 240, Format: "markdown", Text: text},
 			{ID: "film", Type: "video", Layer: "main", W: 400, H: 240, Generation: "desk-lecture", DocumentID: "lesson"},
 		}
-		doc.Connections = []library.StudyConnection{{ID: "association", From: "note", To: "film"}}
+		doc.Connections = []canvaspkg.StudyConnection{{ID: "association", From: "note", To: "film"}}
 		body, err := json.Marshal(doc)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var saved, reopened library.StudyDocument
+		var saved, reopened canvaspkg.StudyDocument
 		call(t, "PUT", path, string(body), http.StatusOK, &saved)
 		h = handler()
 		call(t, "GET", path, "", http.StatusOK, &reopened)
@@ -402,7 +404,7 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var result library.StudyImport
+		var result canvaspkg.StudyImport
 		call(t, "POST", base+"/assets?name=two.pdf&paged=1", string(payload), 200, &result)
 		if len(result.Objects) != 1 || result.Objects[0].Type != "pdfdoc" {
 			t.Fatalf("expected a single paged PDF card, got %+v", result.Objects)
@@ -413,19 +415,19 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 		call(t, "PUT", base+"/document", string(canvas), 200, nil)
-		var restored library.StudyDocument
+		var restored canvaspkg.StudyDocument
 		call(t, "GET", base+"/document", "", 200, &restored)
 		object := restored.Objects[len(restored.Objects)-1]
 		if object.Type != "pdfdoc" || object.Source != result.Objects[0].Source {
 			t.Fatalf("paged PDF lost during canvas round-trip: %+v", object)
 		}
 		query := "/pdf-page?page=2&source=" + url.QueryEscape(object.Source)
-		var page library.StudyPDFPage
+		var page canvaspkg.StudyPDFPage
 		call(t, "GET", base+query, "", 200, &page)
 		if page.Count != 2 || !strings.Contains(page.Text, "Second page") {
 			t.Fatalf("unexpected page: %+v", page)
 		}
-		var other library.CanvasSummary
+		var other canvaspkg.CanvasSummary
 		call(t, "POST", "/api/canvases", `{"title":"Other"}`, 200, &other)
 		call(t, "GET", "/api/canvases/"+other.ID+query, "", 400, nil)
 	})

@@ -8,9 +8,9 @@ import (
 )
 
 const testLineage = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-const testSpace = "spaces/0f32fd943036c9edd73e41a3722f676bc84a00fe147da2edecd3f64d519a5d0f/"
+const testSpace = "spaces/个人空间-0f32fd943036/"
 const testContent = testSpace + "materials/"
-const testBoard = testSpace + "canvases/22d5b7482c56c145b4170b278993f07a5e04a97f97f31ad4a3c88fb67bca4408"
+const testBoard = testSpace + "canvases/Reader-22d5b7482c56"
 
 func initSpace(t *testing.T, root string) {
 	t.Helper()

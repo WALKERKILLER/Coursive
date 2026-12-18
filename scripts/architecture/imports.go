@@ -35,7 +35,7 @@ func main() {
 		}
 		owner := strings.TrimPrefix(path.Dir(filepath.ToSlash(name)), "daemon/")
 		switch owner {
-		case "internal/library", "internal/spaces", "internal/canvas", "internal/canvasfiles":
+		case "internal/library", "internal/spaces", "internal/canvas", "internal/courses", "internal/export", "internal/canvasfiles":
 			if err := checkWrites(files, f); err != nil {
 				return err
 			}
@@ -54,6 +54,10 @@ func main() {
 			}
 			if strings.HasPrefix(dep+"/", "internal/testfixture/") {
 				return fmt.Errorf("%s: test fixture imported by runtime", name)
+			}
+			order := map[string]int{"internal/vault": 1, "internal/spaces": 2, "internal/canvas": 3, "internal/courses": 4, "internal/export": 5, "internal/library": 6}
+			if order[owner] != 0 && order[dep] > order[owner] {
+				return fmt.Errorf("%s: %s must not import %s", name, owner, dep)
 			}
 			if dep == "internal/library" && (owner == "internal/canvas" || owner == "internal/spaces" || owner == "internal/export" || owner == "internal/vault" || owner == "internal/canvasfiles") {
 				return fmt.Errorf("%s: %s must not import the library facade", files.Position(imp.Pos()), owner)

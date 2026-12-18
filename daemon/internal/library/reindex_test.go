@@ -10,7 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/courses"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 func TestReindexDiscoversLibraryAtLiteralPath(t *testing.T) {
@@ -81,9 +83,9 @@ func TestReindexCoursewareRequiresRealLocalEntries(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := writeJSON(lib.Abs(lecture+"/lecture.json"), lectureManifest{
+	if err := vault.WriteJSON(lib.Abs(lecture+"/lecture.json"), courses.LectureManifest{
 		ID: "lesson", CourseID: "course", Title: "Lesson",
-		Files: []lectureManifestFile{
+		Files: []courses.LectureManifestFile{
 			{Path: real, Kind: "courseware", Bytes: 100},
 			{Path: "courseware/alias.pdf", Kind: "courseware"},
 			{Path: "linked-courseware", Kind: "courseware"},
@@ -244,12 +246,12 @@ func TestReindexDoesNotAttachOldRemoteURLToARetimedSlide(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	initial := []SlideDownload{
+	initial := []courses.SlideDownload{
 		{Name: "old.jpg", TSec: 2, RemoteURL: "https://example.test/old-time"},
 		{Name: "still-remote.jpg", TSec: 5, RemoteURL: "https://example.test/keep"},
 		{Name: "older-canvas-source.jpg", TSec: 7},
 	}
-	if err := l.DownloadSlides(ctx, lec.ID, initial, func(targets []SlideDownloadTarget) error {
+	if err := l.DownloadSlides(ctx, lec.ID, initial, func(targets []courses.SlideDownloadTarget) error {
 		for _, target := range targets {
 			if err := os.WriteFile(target.Destination, []byte("old local frame"), 0600); err != nil {
 				return err
@@ -265,9 +267,9 @@ func TestReindexDoesNotAttachOldRemoteURLToARetimedSlide(t *testing.T) {
 	}
 	index := l.Abs(dir + "/index.json")
 	retimedSec, missingSec := int64(13), int64(5)
-	frame, missing := slideInventoryItem{Idx: 1, TSec: &retimedSec, File: "retimed.jpg", IsKey: true},
-		slideInventoryItem{Idx: 2, TSec: &missingSec, File: "missing.jpg"}
-	if err := writeJSON(index, slideInventory{LectureID: lec.ID, Items: []slideInventoryItem{frame, missing}}); err != nil {
+	frame, missing := courses.SlideInventoryItem{Idx: 1, TSec: &retimedSec, File: "retimed.jpg", IsKey: true},
+		courses.SlideInventoryItem{Idx: 2, TSec: &missingSec, File: "missing.jpg"}
+	if err := vault.WriteJSON(index, courses.SlideInventory{LectureID: lec.ID, Items: []courses.SlideInventoryItem{frame, missing}}); err != nil {
 		t.Fatal(err)
 	}
 	want := []store.Slide{
@@ -289,12 +291,12 @@ func TestReindexDoesNotAttachOldRemoteURLToARetimedSlide(t *testing.T) {
 		t.Fatalf("reindex removed a frame that might still be referenced: %v", err)
 	}
 	frame.File = "old.jpg"
-	if err := writeJSON(index, slideInventory{LectureID: lec.ID, Items: []slideInventoryItem{frame, frame}}); err != nil {
+	if err := vault.WriteJSON(index, courses.SlideInventory{LectureID: lec.ID, Items: []courses.SlideInventoryItem{frame, frame}}); err != nil {
 		t.Fatal(err)
 	}
 	check()
 	frame.TSec = nil
-	if err := writeJSON(index, slideInventory{LectureID: lec.ID, Items: []slideInventoryItem{frame}}); err != nil {
+	if err := vault.WriteJSON(index, courses.SlideInventory{LectureID: lec.ID, Items: []courses.SlideInventoryItem{frame}}); err != nil {
 		t.Fatal(err)
 	}
 	check()

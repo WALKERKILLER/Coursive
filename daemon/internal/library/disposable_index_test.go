@@ -13,8 +13,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/courses"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
-	"github.com/walkerkiller/coursive/daemon/internal/testfixture/v4"
+	v4 "github.com/walkerkiller/coursive/daemon/internal/testfixture/v4"
 	"github.com/walkerkiller/coursive/daemon/internal/upgrade"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
@@ -58,21 +60,21 @@ func TestJournalRecoveryWithoutDB(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer root.Close()
-			dir, err := l.openMirrorJournal(false)
+			dir, err := l.OpenMirrorJournal(false)
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer dir.Close()
 			for _, next := range []vault.Phase{vault.FilesCommitted, vault.Indexed, vault.Cleaned} {
-				if pending.j.Phase == phase {
+				if pending.J.Phase == phase {
 					break
 				}
-				err = pending.j.Advance(root, next, func(j journal) error { return writeMirrorJournal(dir, j.Token+".json", j) })
+				err = pending.J.Advance(root, next, func(j courses.Journal) error { return courses.WriteMirrorJournal(dir, j.Token+".json", j) })
 				if err != nil {
 					t.Fatal(err)
 				}
 			}
-			after, err := root.ReadFile(l.activityDir() + ".json")
+			after, err := root.ReadFile(l.ActivityDir() + ".json")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -82,7 +84,7 @@ func TestJournalRecoveryWithoutDB(t *testing.T) {
 			if err != nil || journals(t, rebuilt) != 0 {
 				t.Fatal(err, "unsettled journal")
 			}
-			got, err := root.ReadFile(l.activityDir() + ".json")
+			got, err := root.ReadFile(l.ActivityDir() + ".json")
 			if phase == vault.Prepared {
 				if len(rows) != 0 || !errors.Is(err, os.ErrNotExist) {
 					t.Fatal("uncommitted image survived")
@@ -208,7 +210,7 @@ func TestReindexMutationSequence(t *testing.T) {
 			pos := r.IntN(len(boards))
 			key := boards[pos]
 			if key == "" {
-				var v CanvasSummary
+				var v canvas.CanvasSummary
 				v, err = l.CreateCanvas(ctx, id, nil)
 				boards[pos] = v.ID
 			} else {
@@ -217,11 +219,11 @@ func TestReindexMutationSequence(t *testing.T) {
 					err = l.DeleteCanvas(ctx, key, false)
 					boards[pos] = ""
 				case 1:
-					_, err = l.PatchCanvas(ctx, key, CanvasPatch{Title: &id})
+					_, err = l.PatchCanvas(ctx, key, canvas.CanvasPatch{Title: &id})
 				case 2:
-					var doc StudyDocument
+					var doc canvas.StudyDocument
 					if doc, err = l.NotebookCanvas(ctx, key, nil); err == nil {
-						doc.Objects = []StudyObject{{ID: "memo", Type: "text", Layer: "main", W: 200, H: 100, Text: id}}
+						doc.Objects = []canvas.StudyObject{{ID: "memo", Type: "text", Layer: "main", W: 200, H: 100, Text: id}}
 						_, err = l.NotebookCanvas(ctx, key, &doc)
 					}
 				}

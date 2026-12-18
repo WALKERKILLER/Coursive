@@ -15,7 +15,7 @@ func (s *Server) linkCourseNote(_ http.ResponseWriter, r *http.Request) (any, er
 	var card string
 	err := s.withCourseWorkspaceWrite(func() error {
 		var err error
-		card, err = s.Lib.LinkCourseNote(r.Context(), r.PathValue("id"), input.LectureID, input.NoteID)
+		card, err = s.Lib.Courses.LinkCourseNote(r.Context(), r.PathValue("id"), input.LectureID, input.NoteID)
 		return err
 	})
 	if err != nil {
@@ -39,7 +39,7 @@ func (s *Server) courseFolder(_ http.ResponseWriter, r *http.Request) (any, erro
 	var path string
 	err := s.withCourseWorkspaceWrite(func() error {
 		var err error
-		path, err = s.Lib.EnsureCourseFolder(r.Context(), r.PathValue("id"), input.Name)
+		path, err = s.Lib.Courses.EnsureCourseFolder(r.Context(), r.PathValue("id"), input.Name)
 		return err
 	})
 	return map[string]string{"path": path}, courseFileError(err)

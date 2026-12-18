@@ -127,7 +127,7 @@ func (s *Server) refreshLocalCourses(ctx context.Context, previous *[]string) {
 	if err != nil {
 		return
 	}
-	arrived, err := s.Lib.DiscoverCourseFolders(ctx, courses)
+	arrived, err := s.Lib.Courses.DiscoverCourseFolders(ctx, courses)
 	if err != nil {
 		slog.Warn("discover course folders", "err", err)
 		return

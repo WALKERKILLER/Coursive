@@ -139,7 +139,7 @@ func TestParseNotebookPagesAndReviewFallback(t *testing.T) {
 		return out
 	}
 	card := d.Objects[0]
-	origin := library.PDFOrigin{ObjectID: card.ID, Source: card.Source, First: 1, Last: 2}
+	origin := canvas.PDFOrigin{ObjectID: card.ID, Source: card.Source, First: 1, Last: 2}
 	start := call("POST", base+"/document-parse", origin, 200)
 	id := start["id"].(string)
 	route := base + "/document-parse/" + id
@@ -191,9 +191,9 @@ func TestDocumentRangeBeforeUpload(t *testing.T) {
 			first, last int
 			want        error
 		}{
-			{501, 500 + limit, nil}, {501, 501 + limit, library.ErrStudyLimit}, {0, 1, library.ErrStudyInvalid}, {4, 3, library.ErrStudyInvalid}, {5001, 5001, library.ErrStudyInvalid},
+			{501, 500 + limit, nil}, {501, 501 + limit, canvas.ErrStudyLimit}, {0, 1, canvas.ErrStudyInvalid}, {4, 3, canvas.ErrStudyInvalid}, {5001, 5001, canvas.ErrStudyInvalid},
 		} {
-			a := library.PDFOrigin{ObjectID: "pdf", Source: "book/source.pdf", First: tc.first, Last: tc.last}
+			a := canvas.PDFOrigin{ObjectID: "pdf", Source: "book/source.pdf", First: tc.first, Last: tc.last}
 			if err := a.CheckParseRange(mode); !errors.Is(err, tc.want) {
 				t.Fatalf("%s %v: %v", mode, a, err)
 			}

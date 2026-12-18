@@ -106,7 +106,7 @@ func (e *obsidianExport) canvasPages(index *strings.Builder) error {
 		if course != "" && !e.scope.Course(course) {
 			continue
 		}
-		exists, err := e.lib.HasCanvas(e.src, b.Dir(s))
+		exists, err := canvas.HasCanvas(e.src, b.Dir(s))
 		if err != nil {
 			return err
 		}
@@ -121,7 +121,7 @@ func (e *obsidianExport) canvasPages(index *strings.Builder) error {
 		if folder == "" {
 			folder = portable.Sanitize(s.Title, "个人空间")
 		}
-		page := path.Join(folder, "画布", portable.Sanitize(b.Title, e.lib.Untitled)+" ("+b.Key[:10]+").md")
+		page := path.Join(folder, "画布", portable.Sanitize(b.Title, canvas.UntitledCanvas)+" ("+b.Key[len(b.Key)-12:]+").md")
 		var body strings.Builder
 		body.WriteString(frontMatter([][2]string{{"title", b.Title}, {"canvasId", id}, {"spaceId", b.SpaceID}}, "coursive/canvas"))
 		fmt.Fprintf(&body, "# %s\n", b.Title)

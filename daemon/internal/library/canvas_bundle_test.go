@@ -38,27 +38,27 @@ func TestCanvasBundleRoundTripsALectureCanvasAsANotebook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	card := func(id, typ string) StudyObject {
-		return StudyObject{ID: id, Type: typ, Layer: "main", Title: id, X: 1, Y: 1, W: 200, H: 100}
+	card := func(id, typ string) canvas.StudyObject {
+		return canvas.StudyObject{ID: id, Type: typ, Layer: "main", Title: id, X: 1, Y: 1, W: 200, H: 100}
 	}
 	image, video, note, linked, chat := card("figure", "image"), card("clip", "video"), card("summary", "note"), card("linked", "text"), card("chat", "conversation")
 	image.Path, video.Path, note.Text = assets+"figure.png", assets+"clip.mp4", "要点"
 	linked.Generation, linked.DocumentID = "linked-note", "n1"
 	chat.ConversationID = "c1"
 	d.Objects = append(d.Objects, image, video, note, linked, chat)
-	d.Strokes = []StudyStroke{{ID: "ink", Layer: "main", Anchor: "figure", Tool: "pen", Color: 0xff333333, Width: 2, Points: [][3]float64{{3, 4, .5}}}}
+	d.Strokes = []canvas.StudyStroke{{ID: "ink", Layer: "main", Anchor: "figure", Tool: "pen", Color: 0xff333333, Width: 2, Points: [][3]float64{{3, 4, .5}}}}
 	if _, err = l.SaveStudyCanvas(ctx, "one", d); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = l.StudyConversation(ctx, "one", "c1", &StudyConversation{ID: "c1", Version: 2, ContextScope: "course", Turns: []StudyTurn{}}); err != nil {
+	if _, err = l.StudyConversation(ctx, "one", "c1", &canvas.StudyConversation{ID: "c1", Version: 2, ContextScope: "course", Turns: []canvas.StudyTurn{}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = l.PatchCanvas(ctx, lectureBoard(t, l, "one"), CanvasPatch{Title: ptr("期中复习")}); err != nil {
+	if _, err = l.PatchCanvas(ctx, lectureBoard(t, l, "one"), canvas.CanvasPatch{Title: ptr("期中复习")}); err != nil {
 		t.Fatal(err)
 	}
 
 	var stale bytes.Buffer
-	if _, err := l.ExportCanvasBundleAt(ctx, lectureBoard(t, l, "one"), false, &stale, 99999, ""); !errors.Is(err, ErrStudyConflict) || stale.Len() != 0 {
+	if _, err := l.ExportCanvasBundleAt(ctx, lectureBoard(t, l, "one"), false, &stale, 99999, ""); !errors.Is(err, canvas.ErrStudyConflict) || stale.Len() != 0 {
 		t.Fatalf("stale export emitted %d bytes, err %v", stale.Len(), err)
 	}
 	for _, media := range []bool{false, true} {
@@ -86,7 +86,7 @@ func TestCanvasBundleRoundTripsALectureCanvasAsANotebook(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		byID := map[string]StudyObject{}
+		byID := map[string]canvas.StudyObject{}
 		for _, o := range doc.Objects {
 			byID[o.ID] = o
 		}
@@ -138,7 +138,7 @@ func TestCanvasBundleRejectsTamperedPackagesWithoutTrace(t *testing.T) {
 	tampered := append([]byte{}, raw...)
 	tampered[at+1] = 'O'
 	for _, pkg := range [][]byte{tampered, []byte("not a zip")} {
-		if _, err = l.ImportCanvasBundle(ctx, bytes.NewReader(pkg), int64(len(pkg))); !errors.Is(err, ErrStudyInvalid) {
+		if _, err = l.ImportCanvasBundle(ctx, bytes.NewReader(pkg), int64(len(pkg))); !errors.Is(err, canvas.ErrStudyInvalid) {
 			t.Fatal(err)
 		}
 	}
@@ -158,11 +158,11 @@ func TestCanvasBundleOmitsPrivateChatFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := StudyConversation{Version: 2, ID: "chat", Turns: []StudyTurn{{ID: "q", State: "done", RefFiles: []AttachmentRef{ref}}}}
+	c := canvas.StudyConversation{Version: 2, ID: "chat", Turns: []canvas.StudyTurn{{ID: "q", State: "done", RefFiles: []canvas.AttachmentRef{ref}}}}
 	if _, err = l.StudyConversation(ctx, "one", "chat", &c); err != nil {
 		t.Fatal(err)
 	}
-	if err = l.DeleteCanvasAttachment(ctx, lectureBoard(t, l, "one"), ref.Hash); !errors.Is(err, ErrStudyConflict) {
+	if err = l.DeleteCanvasAttachment(ctx, lectureBoard(t, l, "one"), ref.Hash); !errors.Is(err, canvas.ErrStudyConflict) {
 		t.Fatal("active reference", err)
 	}
 	for _, withMedia := range []bool{false, true} {
@@ -192,11 +192,11 @@ func TestCanvasBundleOmitsPrivateChatFiles(t *testing.T) {
 		}
 	}
 	c.Inactive = c.Turns
-	c.Turns = []StudyTurn{}
+	c.Turns = []canvas.StudyTurn{}
 	if _, err = l.StudyConversation(ctx, "one", "chat", &c); err != nil {
 		t.Fatal(err)
 	}
-	if err = l.DeleteCanvasAttachment(ctx, lectureBoard(t, l, "one"), ref.Hash); !errors.Is(err, ErrStudyConflict) {
+	if err = l.DeleteCanvasAttachment(ctx, lectureBoard(t, l, "one"), ref.Hash); !errors.Is(err, canvas.ErrStudyConflict) {
 		t.Fatal("inactive reference", err)
 	}
 	c.Inactive = nil

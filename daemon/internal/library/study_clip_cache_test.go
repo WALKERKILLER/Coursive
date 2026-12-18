@@ -37,11 +37,11 @@ func TestClipCacheRetainsFrameAndTranscriptAndRebuildsMissingFrame(t *testing.T)
 		t.Fatal(err)
 	}
 	calls := 0
-	prepare := func(frame, speech bool) StudyMediaClip {
+	prepare := func(frame, speech bool) canvas.StudyMediaClip {
 		t.Helper()
-		clip, err := l.PrepareStudyClip(canvas.StandaloneContext(ctx, raw), raw, card.ID, 0, 1000, frame, speech, func(ctx context.Context, f *os.File, dir string) (StudyMediaClip, error) {
+		clip, err := l.PrepareStudyClip(canvas.StandaloneContext(ctx, raw), raw, card.ID, 0, 1000, frame, speech, func(ctx context.Context, f *os.File, dir string) (canvas.StudyMediaClip, error) {
 			calls++
-			clip := StudyMediaClip{}
+			clip := canvas.StudyMediaClip{}
 			if frame {
 				clip.ImagePath = "frame.png"
 				if err := os.WriteFile(filepath.Join(dir, "frame.png"), []byte("png"), 0600); err != nil {

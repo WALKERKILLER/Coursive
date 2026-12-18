@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	canvasdoc "github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"image/png"
 	"net/url"
 	"os"
@@ -15,9 +14,10 @@ import (
 	"strings"
 	"testing"
 
+	canvasdoc "github.com/walkerkiller/coursive/daemon/internal/canvas"
+
 	"github.com/walkerkiller/coursive/daemon/internal/agent"
 	"github.com/walkerkiller/coursive/daemon/internal/jobs"
-	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/pdftest"
 )
 
@@ -145,7 +145,7 @@ func runHeadlessStudyTask(t *testing.T, edited bool) {
 		}
 		return
 	}
-	doc.Strokes = append(doc.Strokes, library.StudyStroke{ID: "ink", Layer: "main", Anchor: "handout", Tool: "pen", Width: 3, Color: 0xff222222, Points: [][3]float64{{3, 4, 1}, {12, 19, 1}}})
+	doc.Strokes = append(doc.Strokes, canvasdoc.StudyStroke{ID: "ink", Layer: "main", Anchor: "handout", Tool: "pen", Width: 3, Color: 0xff222222, Points: [][3]float64{{3, 4, 1}, {12, 19, 1}}})
 	doc, e = f.server.Lib.SaveStudyCanvas(ctx, strings.TrimPrefix(canvas, "nb:"), doc)
 	if e != nil {
 		t.Fatal(e)
@@ -167,7 +167,7 @@ func runHeadlessStudyTask(t *testing.T, edited bool) {
 		t.Fatal(e)
 	}
 	cur := "learner edit"
-	if _, e = f.server.Lib.PatchCardMemory(ctx, canvas, "handout", library.CardMemoryPatch{Summary: &cur}); e != nil {
+	if _, e = f.server.Lib.PatchCardMemory(ctx, canvas, "handout", canvasdoc.CardMemoryPatch{Summary: &cur}); e != nil {
 		t.Fatal(e)
 	}
 	results := call("read_quiz_results", map[string]any{"canvas_id": canvas, "quiz_id": quiz})
@@ -390,7 +390,7 @@ func TestDeskStagedEditsAndOrderedEdgeUndo(t *testing.T) {
 	f.policy("full")
 	key := f.grant()["key"].(string)
 	canvas := f.tool(key, "create_canvas", map[string]any{"title": "Draft", "open_in_app": false}, 200).(map[string]any)["receipt"].(map[string]any)["canvas_id"].(string)
-	read := func() library.StudyDocument {
+	read := func() canvasdoc.StudyDocument {
 		d, e := f.server.documentFor(t.Context(), canvas)
 		if e != nil {
 			t.Fatal(e)

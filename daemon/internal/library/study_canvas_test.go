@@ -13,6 +13,7 @@ import (
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
+	"github.com/walkerkiller/coursive/daemon/internal/courses"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -29,12 +30,12 @@ func TestStudyCanvasPersistenceRevisionAndLimits(t *testing.T) {
 	d.Objects[0].PDFColumn = "column-owner"
 	d.Objects[0].PositionLocked = true
 	d.Version = canvas.StudyPositionLockFormat
-	d.Strokes = []StudyStroke{{ID: "s", Layer: "main", Tool: "pen", Color: 0xff111111, Width: 3, Points: [][3]float64{{1, 2, .5}, {5, 6, 1}}}}
+	d.Strokes = []canvas.StudyStroke{{ID: "s", Layer: "main", Tool: "pen", Color: 0xff111111, Width: 3, Points: [][3]float64{{1, 2, .5}, {5, 6, 1}}}}
 	saved, e := l.SaveStudyCanvas(ctx, "one", d)
 	if e != nil || saved.Revision != 1 {
 		t.Fatal(e, saved)
 	}
-	if _, e = l.SaveStudyCanvas(ctx, "one", d); !errors.Is(e, ErrStudyConflict) {
+	if _, e = l.SaveStudyCanvas(ctx, "one", d); !errors.Is(e, canvas.ErrStudyConflict) {
 		t.Fatal("lost update accepted", e)
 	}
 	again, e := l.StudyCanvas(ctx, "one")
@@ -43,13 +44,13 @@ func TestStudyCanvasPersistenceRevisionAndLimits(t *testing.T) {
 	}
 	invalid := again
 	invalid.Strokes[0].Points[0][2] = 2
-	if _, e = l.SaveStudyCanvas(ctx, "one", invalid); !errors.Is(e, ErrStudyInvalid) {
+	if _, e = l.SaveStudyCanvas(ctx, "one", invalid); !errors.Is(e, canvas.ErrStudyInvalid) {
 		t.Fatal("pressure accepted", e)
 	}
 	invalid = again
 	invalid.Strokes = nil
-	invalid.Layers = make([]StudyLayer, 33)
-	if _, e = l.SaveStudyCanvas(ctx, "one", invalid); !errors.Is(e, ErrStudyLimit) {
+	invalid.Layers = make([]canvas.StudyLayer, 33)
+	if _, e = l.SaveStudyCanvas(ctx, "one", invalid); !errors.Is(e, canvas.ErrStudyLimit) {
 		t.Fatal("layers accepted", e)
 	}
 	if _, e = l.StudyCanvas(ctx, "missing"); e == nil {
@@ -73,7 +74,7 @@ func TestLectureCardHeaderAndRemovalPersist(t *testing.T) {
 	if err != nil || len(d.Objects) != 1 || d.Objects[0].HeaderTitle != "进程与线程" || d.Objects[0].Title != "课程视频" {
 		t.Fatal(err, d)
 	}
-	d.Objects = []StudyObject{}
+	d.Objects = []canvas.StudyObject{}
 	if _, err = l.SaveStudyCanvas(ctx, "one", d); err != nil {
 		t.Fatal(err)
 	}
@@ -91,12 +92,12 @@ func TestStudyCanvasPositionLockVersion(t *testing.T) {
 	}
 	doc.Version = 3
 	doc.Objects[0].PositionLocked = true
-	if _, err = l.SaveStudyCanvas(ctx, "one", doc); !errors.Is(err, ErrStudyInvalid) {
+	if _, err = l.SaveStudyCanvas(ctx, "one", doc); !errors.Is(err, canvas.ErrStudyInvalid) {
 		t.Fatal("an unversioned position lock was accepted", err)
 	}
 
 	// A candidate version wrote this field without bumping its format.
-	root, dir, err := l.studyRoot(ctx, "one")
+	root, dir, err := l.StudyRoot(ctx, "one")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +121,7 @@ func TestStudyCanvasPositionLockVersion(t *testing.T) {
 		t.Fatal("legacy lock was lost on read", err)
 	}
 	found.Objects[0].PositionLocked = false
-	if _, err = l.SaveStudyCanvas(ctx, "one", found); !errors.Is(err, ErrStudyInvalid) {
+	if _, err = l.SaveStudyCanvas(ctx, "one", found); !errors.Is(err, canvas.ErrStudyInvalid) {
 		t.Fatal("older editor could remove an unversioned lock", err)
 	}
 	found.Version = 8
@@ -129,12 +130,12 @@ func TestStudyCanvasPositionLockVersion(t *testing.T) {
 		t.Fatal("version 8 unlock did not save", err)
 	}
 	backup, err := canvasfiles.Export(board, prior.Heads[0])
-	var preserved StudyDocument
+	var preserved canvas.StudyDocument
 	if err != nil || json.Unmarshal(backup.Document, &preserved) != nil || !preserved.Objects[0].PositionLocked {
 		t.Fatal("migration backup did not preserve the original", err)
 	}
 	saved.Version = 7
-	if _, err = l.SaveStudyCanvas(ctx, "one", saved); !errors.Is(err, ErrStudyInvalid) {
+	if _, err = l.SaveStudyCanvas(ctx, "one", saved); !errors.Is(err, canvas.ErrStudyInvalid) {
 		t.Fatal("downgrade accepted after unlocking", err)
 	}
 }
@@ -167,13 +168,13 @@ func TestStudyCanvasFirstUseSurvivesIndexRebuild(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			var manifest lectureManifest
+			var manifest courses.LectureManifest
 			raw, e := os.ReadFile(l.Abs(lecture.Dir + "/lecture.json"))
 			if e != nil {
 				t.Fatal(e)
 			}
 			if json.Unmarshal(raw, &manifest) != nil ||
-				manifest.Schema != lectureManifestSchema || manifest.ID != lecture.ID || manifest.Files == nil {
+				manifest.Schema != courses.LectureManifestSchema || manifest.ID != lecture.ID || manifest.Files == nil {
 				t.Fatalf("first-use lecture manifest = %+v", manifest)
 			}
 			rebuilt, e := store.Open(filepath.Join(t.TempDir(), "rebuilt.db"))
@@ -195,6 +196,7 @@ func TestStudyCanvasFirstUseSurvivesIndexRebuild(t *testing.T) {
 		})
 	}
 }
+
 func TestStudyCanvasConcurrentSaveAndSafeAssets(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
@@ -213,7 +215,7 @@ func TestStudyCanvasConcurrentSaveAndSafeAssets(t *testing.T) {
 	for e := range errs {
 		if e == nil {
 			wins++
-		} else if errors.Is(e, ErrStudyConflict) {
+		} else if errors.Is(e, canvas.ErrStudyConflict) {
 			conflicts++
 		} else {
 			t.Fatal(e)
@@ -249,7 +251,7 @@ func TestStudyCanvasConcurrentSaveAndSafeAssets(t *testing.T) {
 	}
 	os.Symlink(t.TempDir(), l.Abs(lec.Dir+"/study-assets/linked"))
 	d.Objects[1].Source = lec.Dir + "/study-assets/linked/private.txt"
-	if _, e = l.SaveStudyCanvas(ctx, "one", d); !errors.Is(e, ErrStudyInvalid) {
+	if _, e = l.SaveStudyCanvas(ctx, "one", d); !errors.Is(e, canvas.ErrStudyInvalid) {
 		t.Fatal("symlink accepted", e)
 	}
 	d, e = l.StudyCanvas(ctx, "one")
@@ -260,10 +262,10 @@ func TestStudyCanvasConcurrentSaveAndSafeAssets(t *testing.T) {
 	if _, e = l.StudySource(ctx, "one", lec.Dir+"/unsafe/file.md"); e == nil {
 		t.Fatal("symlink source accepted")
 	}
-	if _, e = l.ImportStudyAsset(ctx, "one", "bad.md", strings.NewReader(string([]byte{0xff}))); !errors.Is(e, ErrStudyInvalid) {
+	if _, e = l.ImportStudyAsset(ctx, "one", "bad.md", strings.NewReader(string([]byte{0xff}))); !errors.Is(e, canvas.ErrStudyInvalid) {
 		t.Fatal(e)
 	}
-	if _, e = l.ImportStudyAsset(ctx, "one", "large.txt", strings.NewReader(strings.Repeat("a", 800001))); !errors.Is(e, ErrStudyLimit) {
+	if _, e = l.ImportStudyAsset(ctx, "one", "large.txt", strings.NewReader(strings.Repeat("a", 800001))); !errors.Is(e, canvas.ErrStudyLimit) {
 		t.Fatal(e)
 	}
 }
@@ -282,10 +284,10 @@ func TestStudyImportedMarkdownKeepsOriginalAndAnchoredNote(t *testing.T) {
 	}
 	card.Text += "\n\n我的复习提要"
 	start := strings.LastIndex(original, "process")
-	anchor := StudyAnchor{ID: "md-0-17-24", WorkspaceID: "one", Kind: "text", ObjectID: card.ID,
+	anchor := canvas.StudyAnchor{ID: "md-0-17-24", WorkspaceID: "one", Kind: "text", ObjectID: card.ID,
 		Start: start, End: start + 7, Quote: "process", Fingerprint: "example"}
-	note := StudyObject{ID: "note-word", Type: "text", Layer: "main", W: 320, H: 180,
-		Title: "process", Text: "处理", Generation: "markdown-annotation", Sources: []StudyAnchor{anchor}}
+	note := canvas.StudyObject{ID: "note-word", Type: "text", Layer: "main", W: 320, H: 180,
+		Title: "process", Text: "处理", Generation: "markdown-annotation", Sources: []canvas.StudyAnchor{anchor}}
 	d, err := l.StudyCanvas(ctx, "one")
 	if err != nil {
 		t.Fatal(err)
@@ -326,7 +328,7 @@ func TestStudyCanvasSameRevisionRemoteReplacementCannotOverwrite(t *testing.T) {
 		t.Fatal(e)
 	}
 	remote := d
-	remote.Objects = append([]StudyObject{}, d.Objects...)
+	remote.Objects = append([]canvas.StudyObject{}, d.Objects...)
 	remote.Objects[0].Title = "other device"
 	remote.BaseHash = ""
 	b, e := json.Marshal(remote)
@@ -343,7 +345,7 @@ func TestStudyCanvasSameRevisionRemoteReplacementCannotOverwrite(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if _, e = l.SaveStudyCanvas(ctx, "one", d); !errors.Is(e, ErrStudyConflict) {
+	if _, e = l.SaveStudyCanvas(ctx, "one", d); !errors.Is(e, canvas.ErrStudyConflict) {
 		t.Fatal("same revision but different content was overwritten", e)
 	}
 	got, e := canvasfiles.Current(board)
@@ -375,6 +377,7 @@ func TestNeverOpenedBoardAndPartlyArrivedBoard(t *testing.T) {
 		t.Fatal("missing manifest was treated as blank", err)
 	}
 }
+
 func TestSpaceRelativeImageUsesOnlyCataloguedFile(t *testing.T) {
 	l := reopenIndex(t, upgradedFixture(t))
 	for _, m := range l.Native.Snapshot().Materials {

@@ -28,16 +28,6 @@ func Media(name string) bool {
 	return false
 }
 
-var unsafeLeaf = regexp.MustCompile(`[<>:"/\\|?*\x00-\x1f]`)
-
-func safeLeaf(file string) string {
-	leaf := strings.TrimRight(unsafeLeaf.ReplaceAllString(path.Base(file), "_"), ". ")
-	if leaf == "" || len(leaf) > 180 {
-		return "asset" + path.Ext(leaf)
-	}
-	return "m-" + leaf
-}
-
 // Deleted files and conflict copies can name cards that no longer exist.
 // Keep their exact bytes and original ledger path outside live replication.
 func recovery(name string) bool {
@@ -53,6 +43,8 @@ func (t *Tree) Plan() ([]Target, error) {
 	}
 	targets := make([]Target, 0, len(t.Files))
 	media := map[string]spaces.Material{}
+	paths := map[string]spaces.MaterialPaths{}
+	assigned := map[string]spaces.Material{}
 	slideNumbers := map[string]int{}
 	for _, file := range t.Files {
 		if recovery(file.Name) || !strings.HasSuffix(file.Name, "/slides/index.json") {
@@ -74,6 +66,9 @@ func (t *Tree) Plan() ([]Target, error) {
 	for _, file := range t.Files {
 		name := file.Name
 		s, board := t.Owner(name)
+		if paths[s.ID] == nil {
+			paths[s.ID] = spaces.NewMaterialPaths(*s)
+		}
 		target := Target{File: file, Space: s, Board: board}
 		var local, dir string
 		if board != nil {
@@ -115,7 +110,7 @@ func (t *Tree) Plan() ([]Target, error) {
 		case name == "schedule.json":
 			target.Role, target.To = "schedule", s.Dir()+"/space.json"
 		case strings.HasSuffix(name, ".md") && (strings.HasPrefix(name, "notes/") || strings.Contains(name, "/notes/")):
-			target.Role, target.To = "record", s.Dir()+"/materials/notes/"+spaces.Key(t.Format.LibraryID, "note", name)+"-"+safeLeaf(name)
+			target.Role, target.To = "record", s.Dir()+"/"+paths[s.ID].Allocate("notes", name, file.Hash)
 			t.Links.Aliases["file/"+name] = spaces.URI("space", s.ID)
 		case strings.HasPrefix(name, "quizzes/"):
 			var q struct {
@@ -141,11 +136,22 @@ func (t *Tree) Plan() ([]Target, error) {
 			m, exists := media[key]
 			if !exists {
 				id := spaces.Key(t.Format.LibraryID, "material", name)
-				m = spaces.Material{SpaceID: s.ID, ID: id, Path: "materials/" + id + "/" + safeLeaf(name), Size: file.Size, Hash: file.Hash}
+				folder := ""
+				if board != nil {
+					folder = board.Canvas.Key
+				}
+				rel := paths[s.ID].Allocate(folder, name, file.Hash)
+				m = spaces.Material{SpaceID: s.ID, ID: id, Path: rel, Size: file.Size, Hash: file.Hash}
+				if old, ok := assigned[s.Dir()+"/"+rel]; ok {
+					m = old
+					target.Role = "duplicate"
+				} else {
+					assigned[s.Dir()+"/"+rel] = m
+					s.Materials = append(s.Materials, m)
+				}
 				if Media(name) {
 					media[key] = m
 				}
-				s.Materials = append(s.Materials, m)
 			} else {
 				target.Role = "duplicate"
 			}

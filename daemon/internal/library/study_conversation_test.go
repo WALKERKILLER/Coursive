@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 )
 
@@ -22,8 +23,8 @@ func TestStudyConversationAmbientFocusRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, kind := range []string{"card", "passage"} {
-		focus := StudyFocusChip{ID: "focus", Kind: kind, ObjectID: "page", Label: "Worksheet", Anchor: &StudyAnchor{ID: "object-page", Kind: "pdf", ObjectID: "page", Page: 2}}
-		c.Turns = append(c.Turns, StudyTurn{ID: kind, State: "done", AmbientFocus: &focus})
+		focus := canvas.StudyFocusChip{ID: "focus", Kind: kind, ObjectID: "page", Label: "Worksheet", Anchor: &canvas.StudyAnchor{ID: "object-page", Kind: "pdf", ObjectID: "page", Page: 2}}
+		c.Turns = append(c.Turns, canvas.StudyTurn{ID: kind, State: "done", AmbientFocus: &focus})
 		if _, err = l.StudyConversation(ctx, "one", "drawer", &c); err != nil {
 			t.Fatal(err)
 		}
@@ -32,7 +33,7 @@ func TestStudyConversationAmbientFocusRoundTrip(t *testing.T) {
 			t.Fatal("lost ambient focus", err)
 		}
 	}
-	for _, focus := range []StudyFocusChip{
+	for _, focus := range []canvas.StudyFocusChip{
 		{ID: "focus", Kind: "file", Path: "notes.md"},
 		{ID: "focus", Kind: "region"},
 		{ID: "focus", Kind: "lesson", ObjectID: "lesson"},
@@ -40,7 +41,7 @@ func TestStudyConversationAmbientFocusRoundTrip(t *testing.T) {
 		{ID: "focus", Kind: "passage"},
 	} {
 		c.Turns[0].AmbientFocus = &focus
-		if _, err = l.StudyConversation(ctx, "one", "drawer", &c); !errors.Is(err, ErrStudyInvalid) {
+		if _, err = l.StudyConversation(ctx, "one", "drawer", &c); !errors.Is(err, canvas.ErrStudyInvalid) {
 			t.Fatalf("accepted invalid ambient focus %+v: %v", focus, err)
 		}
 	}
@@ -74,13 +75,13 @@ func TestStudyConversationIsolationCASAndSplitHistory(t *testing.T) {
 			t.Fatal(e)
 		}
 		c.Draft = "only " + id
-		c.Turns = []StudyTurn{{ID: "turn", Question: "question " + id, Answer: "answer", State: "done", ContextKey: id}}
+		c.Turns = []canvas.StudyTurn{{ID: "turn", Question: "question " + id, Answer: "answer", State: "done", ContextKey: id}}
 		saved, e := l.StudyConversation(ctx, "one", id, &c)
 		if e != nil || saved.Revision != 1 {
 			t.Fatal(e, saved)
 		}
 		c.Revision = 0
-		if _, e = l.StudyConversation(ctx, "one", id, &c); !errors.Is(e, ErrStudyConflict) {
+		if _, e = l.StudyConversation(ctx, "one", id, &c); !errors.Is(e, canvas.ErrStudyConflict) {
 			t.Fatal("stale chat overwrote history", e)
 		}
 	}
@@ -92,7 +93,7 @@ func TestStudyConversationIsolationCASAndSplitHistory(t *testing.T) {
 		t.Fatal("accepted traversal")
 	}
 	before.Version = 3
-	before.Objects = append(before.Objects, StudyObject{ID: "chat", Type: "conversation", ConversationID: "first", Layer: "main", W: 520, H: 620, Title: "AI"})
+	before.Objects = append(before.Objects, canvas.StudyObject{ID: "chat", Type: "conversation", ConversationID: "first", Layer: "main", W: 520, H: 620, Title: "AI"})
 	if _, e = l.SaveStudyCanvas(ctx, "one", before); e != nil {
 		t.Fatal(e)
 	}
@@ -105,6 +106,7 @@ func TestStudyConversationIsolationCASAndSplitHistory(t *testing.T) {
 		t.Fatal(e, reopened)
 	}
 }
+
 func TestCourseMaterialScopeAndOriginalBytes(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
@@ -151,16 +153,17 @@ func TestCourseMaterialScopeAndOriginalBytes(t *testing.T) {
 		}
 	}
 }
+
 func TestStudyContextIndependentTextSelections(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
 	d, _ := l.StudyCanvas(ctx, "one")
-	d.Objects = append(d.Objects, StudyObject{ID: "a", Type: "text", Layer: "main", W: 400, H: 300, Text: "one two"}, StudyObject{ID: "b", Type: "text", Layer: "main", W: 400, H: 300, Text: "three four"})
+	d.Objects = append(d.Objects, canvas.StudyObject{ID: "a", Type: "text", Layer: "main", W: 400, H: 300, Text: "one two"}, canvas.StudyObject{ID: "b", Type: "text", Layer: "main", W: 400, H: 300, Text: "three four"})
 	d, e := l.SaveStudyCanvas(ctx, "one", d)
 	if e != nil {
 		t.Fatal(e)
 	}
-	out, e := l.StudyContext(ctx, "one", StudyContextRequest{Revision: d.Revision, Objects: []string{"a", "b"}, Selections: map[string]StudySelection{"a": {ObjectID: "a", Start: 4, End: 7}, "b": {ObjectID: "b", Start: 0, End: 5}}})
+	out, e := l.StudyContext(ctx, "one", canvas.StudyContextRequest{Revision: d.Revision, Objects: []string{"a", "b"}, Selections: map[string]canvas.StudySelection{"a": {ObjectID: "a", Start: 4, End: 7}, "b": {ObjectID: "b", Start: 0, End: 5}}})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -183,7 +186,7 @@ func TestStudyConversationValidatesGroundedResults(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		c.Turns = []StudyTurn{{ID: "turn", Question: "q", Answer: "a", State: "done", Result: json.RawMessage(result)}}
+		c.Turns = []canvas.StudyTurn{{ID: "turn", Question: "q", Answer: "a", State: "done", Result: json.RawMessage(result)}}
 		_, e = l.StudyConversation(ctx, "one", id, &c)
 		return e
 	}
@@ -206,7 +209,7 @@ func TestStudyConversationValidatesGroundedResults(t *testing.T) {
 		"course escape":     `{"id":"x","path":"../b.md","offset_unit":"utf16","offset":3,"end":9,"fingerprint":"` + fp + `"}`,
 		"course codepoints": `{"id":"x","path":"a/b.md","offset_unit":"rune","offset":3,"end":9,"fingerprint":"` + fp + `"}`,
 	} {
-		if e := save("bad", course(source)); !errors.Is(e, ErrStudyInvalid) {
+		if e := save("bad", course(source)); !errors.Is(e, canvas.ErrStudyInvalid) {
 			t.Fatal(name, "accepted", e)
 		}
 	}
@@ -221,7 +224,7 @@ func TestStudyConversationValidatesGroundedResults(t *testing.T) {
 		"too many":          `{"schema_version":2,"suggestions":[{"kind":"ask_followup","text":"a"},{"kind":"ask_followup","text":"b"},{"kind":"ask_followup","text":"c"}]}`,
 		"future schema":     `{"schema_version":3}`,
 	} {
-		if e := save("bad", result); !errors.Is(e, ErrStudyInvalid) {
+		if e := save("bad", result); !errors.Is(e, canvas.ErrStudyInvalid) {
 			t.Fatal(name, "accepted", e)
 		}
 	}
@@ -230,9 +233,9 @@ func TestStudyConversationValidatesGroundedResults(t *testing.T) {
 func TestConversationTreeContract(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := t.Context()
-	c := StudyConversation{ID: "tree", Version: 2, ActiveLeafID: "b",
-		Turns:     []StudyTurn{{ID: "a", State: "done"}, {ID: "b", ParentID: "a", State: "done"}},
-		Inactive:  []StudyTurn{{ID: "c", ParentID: "a", State: "done"}, {ID: "d", ParentID: "c", State: "done"}},
+	c := canvas.StudyConversation{ID: "tree", Version: 2, ActiveLeafID: "b",
+		Turns:     []canvas.StudyTurn{{ID: "a", State: "done"}, {ID: "b", ParentID: "a", State: "done"}},
+		Inactive:  []canvas.StudyTurn{{ID: "c", ParentID: "a", State: "done"}, {ID: "d", ParentID: "c", State: "done"}},
 		TurnOrder: []string{"a", "b", "c", "d"}}
 	if _, err := l.StudyConversation(ctx, "one", c.ID, &c); err != nil {
 		t.Fatal(err)
@@ -241,12 +244,12 @@ func TestConversationTreeContract(t *testing.T) {
 	if err != nil || stored.ActiveLeafID != "b" || stored.Inactive[1].ParentID != "c" || stored.Turns[1].ParentID != "a" || !reflect.DeepEqual(stored.TurnOrder, c.TurnOrder) {
 		t.Fatal("tree roundtrip", stored, err)
 	}
-	for name, mutate := range map[string]func(*StudyConversation){
-		"wrong parent":   func(n *StudyConversation) { n.Turns[1].ParentID = "c" },
-		"missing parent": func(n *StudyConversation) { n.Inactive[1].ParentID = "absent" },
-		"wrong leaf":     func(n *StudyConversation) { n.ActiveLeafID = "c" },
-		"duplicate":      func(n *StudyConversation) { n.Inactive[1].ID = "b" },
-		"order limit":    func(n *StudyConversation) { n.TurnOrder = make([]string, 301) },
+	for name, mutate := range map[string]func(*canvas.StudyConversation){
+		"wrong parent":   func(n *canvas.StudyConversation) { n.Turns[1].ParentID = "c" },
+		"missing parent": func(n *canvas.StudyConversation) { n.Inactive[1].ParentID = "absent" },
+		"wrong leaf":     func(n *canvas.StudyConversation) { n.ActiveLeafID = "c" },
+		"duplicate":      func(n *canvas.StudyConversation) { n.Inactive[1].ID = "b" },
+		"order limit":    func(n *canvas.StudyConversation) { n.TurnOrder = make([]string, 301) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			next, err := l.StudyConversation(ctx, "one", c.ID, nil)
@@ -254,21 +257,21 @@ func TestConversationTreeContract(t *testing.T) {
 				t.Fatal(err)
 			}
 			mutate(&next)
-			if _, err = l.StudyConversation(ctx, "one", c.ID, &next); !errors.Is(err, ErrStudyInvalid) {
+			if _, err = l.StudyConversation(ctx, "one", c.ID, &next); !errors.Is(err, canvas.ErrStudyInvalid) {
 				t.Fatalf("got %v", err)
 			}
 		})
 	}
 	for i := 4; i < 300; i++ {
 		id := fmt.Sprintf("turn%d", i)
-		stored.Inactive = append(stored.Inactive, StudyTurn{ID: id, ParentID: "a", State: "done"})
+		stored.Inactive = append(stored.Inactive, canvas.StudyTurn{ID: id, ParentID: "a", State: "done"})
 		stored.TurnOrder = append(stored.TurnOrder, id)
 	}
 	if _, err = l.StudyConversation(ctx, "one", c.ID, &stored); err != nil {
 		t.Fatal("rejected 300", err)
 	}
-	stored.Inactive = append(stored.Inactive, StudyTurn{ID: "extra", State: "done"})
-	if _, err = l.StudyConversation(ctx, "one", c.ID, &stored); !errors.Is(err, ErrStudyInvalid) {
+	stored.Inactive = append(stored.Inactive, canvas.StudyTurn{ID: "extra", State: "done"})
+	if _, err = l.StudyConversation(ctx, "one", c.ID, &stored); !errors.Is(err, canvas.ErrStudyInvalid) {
 		t.Fatal("accepted 301", err)
 	}
 }

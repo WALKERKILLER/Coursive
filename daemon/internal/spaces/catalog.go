@@ -137,7 +137,7 @@ func (c *Catalog) AddSpace(root *os.Root, s Space) (Space, error) {
 	if old, ok := g.Spaces[s.ID]; ok {
 		return old, nil
 	}
-	if !validID(s.ID) || s.Key != Key(g.Format.LibraryID, "space-key", s.ID) || s.State != "active" || len(s.Materials) > 0 {
+	if !validID(s.ID) || s.Key != DirectoryKey(g.Format.LibraryID, "space-key", s.ID, s.Title) || s.State != "active" || len(s.Materials) > 0 {
 		return Space{}, ErrGraph
 	}
 	if err := createSpace(root, s); err != nil {
@@ -200,7 +200,7 @@ func (c *Catalog) PublishCanvas(root *os.Root, board Canvas, stage string) error
 	defer c.publish.Unlock()
 	g := c.Snapshot()
 	s, ok := g.Spaces[board.SpaceID]
-	if !ok || !validID(board.ID) || board.Key != Key(g.Format.LibraryID, "canvas", board.ID) {
+	if !ok || !validID(board.ID) || board.Key != DirectoryKey(g.Format.LibraryID, "canvas", board.ID, board.Title) {
 		return ErrGraph
 	}
 	if _, ok := g.Canvases[board.ID]; ok {

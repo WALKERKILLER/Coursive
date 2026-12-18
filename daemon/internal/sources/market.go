@@ -141,15 +141,16 @@ type staged struct {
 // files take the routes of mirrors.go: Config reads the user's choice
 // (auto when nil), Builtin stands in for BuiltinMirrors in tests.
 type Market struct {
-	Index    string
-	IndexURL string
-	Keys     []string
-	Cache    string
-	Staging  string
-	Registry *Registry
-	HTTP     *http.Client
-	Config   func(context.Context) MirrorConfig
-	Builtin  []Mirror
+	OfflinePreview bool
+	Index          string
+	IndexURL       string
+	Keys           []string
+	Cache          string
+	Staging        string
+	Registry       *Registry
+	HTTP           *http.Client
+	Config         func(context.Context) MirrorConfig
+	Builtin        []Mirror
 
 	tests mirrorTests
 
@@ -173,7 +174,17 @@ func (m *Market) read(ctx context.Context) (*Index, string, error) {
 	case m.Index != "":
 		b, err := os.ReadFile(m.Index)
 		if err != nil {
-			return nil, "", errorf(KindUnavailable, "无法读取插件目录：%v", err)
+			return nil, "", errorf(KindUnavailable, "%v", err)
+		}
+		if m.OfflinePreview {
+			// The local sample key is never a trust root for remote artifacts.
+			sig, err := os.ReadFile(m.Index + ".sig")
+			if err != nil {
+				return nil, "", errorf(KindUnavailable, "%v", err)
+			}
+			if err = verifyMinisign(b, sig, []string{"RWRmH6xuIUNfUk5JFYachahkma5ZtscjDLdOhA9y9HT5DgJ+Y47r/l0X"}); err != nil {
+				return nil, "", errorf(KindInvalid, "%v", err)
+			}
 		}
 		ix, err := parseIndex(b)
 		return ix, "", err
@@ -199,7 +210,7 @@ func (m *Market) read(ctx context.Context) (*Index, string, error) {
 func parseIndex(b []byte) (*Index, error) {
 	var ix Index
 	if err := json.Unmarshal(b, &ix); err != nil || ix.SchemaVersion != 1 {
-		return nil, errorf(KindInvalid, "无法读取插件目录：格式不受支持")
+		return nil, errorf(KindInvalid, "格式不受支持")
 	}
 	return &ix, nil
 }
@@ -217,7 +228,7 @@ func (m *Market) refresh(ctx context.Context) (*Index, string, error) {
 		if cached != nil {
 			return cached, NoticeStale, nil
 		}
-		return nil, "", errorf(KindUnavailable, "无法读取插件目录：%v", err)
+		return nil, "", errorf(KindUnavailable, "%v", err)
 	case err != nil:
 		slog.Warn("plugin index", "err", err)
 		if cached == nil {

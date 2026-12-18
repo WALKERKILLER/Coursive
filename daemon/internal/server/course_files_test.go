@@ -13,6 +13,8 @@ import (
 	"testing"
 
 	"github.com/walkerkiller/coursive/daemon/internal/agent"
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	coursepkg "github.com/walkerkiller/coursive/daemon/internal/courses"
 	"github.com/walkerkiller/coursive/daemon/internal/events"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -54,7 +56,7 @@ func TestCourseFileRoutesAndFormerFileURL(t *testing.T) {
 	if err != nil || len(assets) != 1 {
 		t.Fatalf("courseware = %+v, %v", assets, err)
 	}
-	md := library.CoursewareInfo(assets[0]).Parse.MD
+	md := canvas.CoursewareInfo(assets[0]).Parse.MD
 	s := &Server{Token: "fixture", St: st, Lib: lib, Bus: events.New(), Agent: &agent.Supervisor{}}
 	handler := s.Handler()
 	call := func(method, route, body string, authorized bool) *httptest.ResponseRecorder {
@@ -84,11 +86,11 @@ func TestCourseFileRoutesAndFormerFileURL(t *testing.T) {
 			t.Fatalf("page preview %s: %d, want %d", query, got.Code, code)
 		}
 	}
-	body, _ := json.Marshal(map[string]any{"edits": []library.CourseFileEdit{
+	body, _ := json.Marshal(map[string]any{"edits": []coursepkg.CourseFileEdit{
 		{Op: "rename", Path: a.Path, Name: "新名.pdf", Version: inspected.Version},
 	}})
 	w = call("POST", base+"/batches", string(body), true)
-	var batch library.CourseFileBatch
+	var batch coursepkg.CourseFileBatch
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &batch) != nil || batch.State != "pending" {
 		t.Fatal(w.Code, w.Body.String())
 	}
@@ -155,12 +157,12 @@ func TestCourseFileRoutesAndFormerFileURL(t *testing.T) {
 	}
 
 	// The user's earlier reading link still opens the historical Markdown.
-	legacy := library.ParsedDir(a.Path) + "/full.md"
+	legacy := canvas.ParsedDir(a.Path) + "/full.md"
 	const older = "Historical handout"
 	if err := os.WriteFile(lib.Abs(legacy), []byte(older), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := lib.SetParse(ctx, a, &library.ParseInfo{State: "done", MD: legacy}); err != nil {
+	if err := lib.SetParse(ctx, a, &canvas.ParseInfo{State: "done", MD: legacy}); err != nil {
 		t.Fatal(err)
 	}
 	file = (&url.URL{Path: "/files/" + legacy, RawQuery: "token=fixture"}).String()

@@ -29,7 +29,7 @@ func (s *Server) materialFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	space := g.Spaces[m.SpaceID]
-	f, handled, e := s.Lib.OpenSpaceFile(space.Dir() + "/" + m.Path)
+	f, handled, e := s.Lib.Boards.OpenSpaceFile(space.Dir() + "/" + m.Path)
 	if !handled || e != nil {
 		http.NotFound(w, r)
 		return

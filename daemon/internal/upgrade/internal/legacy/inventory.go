@@ -225,6 +225,7 @@ func Discover(ctx context.Context, root *os.Root, libraryID string) (*Tree, erro
 				}
 				if extra.Title != "" {
 					b.Canvas.Title = extra.Title
+					b.Canvas.Key = spaces.DirectoryKey(f.LibraryID, "canvas", id, extra.Title)
 				}
 				b.Canvas.Pinned = extra.Pinned
 				b.Canvas.Updated = max(b.Canvas.Updated, extra.clock())

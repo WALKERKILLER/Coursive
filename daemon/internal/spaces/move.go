@@ -47,7 +47,7 @@ func (c *Catalog) MoveCanvas(ctx context.Context, root *os.Root, id, target stri
 	}
 	defer vault.At(root).RemoveAll(stage)
 	in := Installation{Base: g, Board: after, Stage: stage, NewFiles: map[string]Material{}, replaces: from.ID}
-	m := relocation{ctx: ctx, root: root, in: &in, from: from, to: dest, refs: map[string]Material{}, moved: map[string]Material{}}
+	m := relocation{paths: NewMaterialPaths(dest), ctx: ctx, root: root, in: &in, from: from, to: dest, refs: map[string]Material{}, moved: map[string]Material{}}
 	for _, f := range from.Materials {
 		m.refs[f.Path] = f
 		m.refs[f.ID] = f
@@ -76,6 +76,7 @@ func (c *Catalog) MoveCanvas(ctx context.Context, root *os.Root, id, target stri
 }
 
 type relocation struct {
+	paths       MaterialPaths
 	ctx         context.Context
 	root        *os.Root
 	in          *Installation
@@ -102,7 +103,7 @@ func (m *relocation) material(orig Material) (Material, error) {
 		return next, nil
 	}
 	id := Key(m.in.Base.Format.LibraryID, "material-content", m.to.ID+"/"+orig.Hash)
-	next := Material{ID: id, SpaceID: m.to.ID, Hash: orig.Hash, Size: orig.Size, Path: "materials/" + id + "/" + path.Base(orig.Path)}
+	next := Material{ID: id, SpaceID: m.to.ID, Hash: orig.Hash, Size: orig.Size, Path: m.paths.Allocate("", path.Base(orig.Path), orig.Hash)}
 	blob := m.in.Stage + "/assets/" + id
 	if err := vault.Stage(m.ctx, m.root, m.from.Dir()+"/"+orig.Path, m.root, blob, false); err != nil {
 		return Material{}, err
