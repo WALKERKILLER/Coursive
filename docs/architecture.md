@@ -36,7 +36,7 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 
 | Boundary | Durable representation | Reader or writer |
 |---|---|---|
-| Space | A stable logical ID and an immutable, title-based directory under `spaces/` | [Space records](../daemon/internal/spaces/model.go) own material paths and references. [Decision 0125](decisions/0125-native-spaces.md) covers recovery. |
+| Space | A stable logical ID and an immutable, title-based directory under `spaces/` | [Space records](../daemon/internal/spaces/model.go) own material paths and references. [Decision 0126](decisions/0126-native-spaces.md) covers recovery. |
 | Material | Original files in their owner roots and lecture timelines in existing course directories | Folder APIs validate paths and publish independent snapshots. A lecture retains its legacy ID, subtitles and default canvas. |
 | Canvas | Revisioned documents, study assets and conversation sidecars | A host-rendered card retains content and source anchors. Plugin renderers are optional. |
 | Conversation | Parent-linked session entries and a selected leaf, or active and inactive turns in a canvas sidecar | [Chat controls](../app/lib/features/chat/chat_turn_actions.dart) share navigation. [Session projection](../agent/src/conversation-tree.mjs) selects the visible path. The run marker carries portable references. |
@@ -67,7 +67,7 @@ The host owns the canvas toolbar and command panel; plugins contribute to them w
 | `daemon/internal/localasr` | Local recognition: model catalog with digests and benchmarks, verified resumable installs, sherpa-onnx runner and punctuation realignment ([spec 0009](specs/0009-local-asr-models.md), [decision 0007](decisions/0007-sherpa-onnx-command-line-for-local-asr.md)) |
 | `daemon/internal/notify` | In-app notification feed (`notifications.json`), deduplicated by id and published as `notification` events |
 | `daemon/internal/mineru` | MinerU courseware parsing client and sealed token |
-| `daemon/internal/library` | Assembles services in [dependency order](decisions/0126-domain-ownership.md) |
+| `daemon/internal/library` | Assembles services in [dependency order](decisions/0127-domain-ownership.md) |
 | `daemon/internal/vault` and `spaces` | Safe publication and receipts, native Space ownership and readable paths |
 | `daemon/internal/canvas` | Canvas documents, reading, search, drafts, materials, attachments and scoped conversations ([study workspace](study-canvas.md)) |
 | `daemon/internal/courses` | Courses, lectures, parsing, schedules, transcripts, timelines and mirror recovery |

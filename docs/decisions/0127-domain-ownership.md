@@ -33,4 +33,4 @@ Explicit dependencies add wiring and a mapping step for paired conversation turn
 
 - [Native Space storage](../specs/0049-native-spaces.md)
 - [Library switch](../specs/0050-library-switch.md)
-- [Native ownership](0125-native-spaces.md)
+- [Native ownership](0126-native-spaces.md)
