@@ -137,13 +137,18 @@ class PdfTextLayer {
           ..rotateZ(-_angle),
       );
     }
+    // Tz is a percentage serialized to five decimal places. Rounding up
+    // turns a full-em space in Courier (0.6 em × 166.66667%) into a gap
+    // wider than one em, which Poppler interprets as a column break.
+    const scaleUnits = 100 * 100000;
+    final horizontalScale = _width / (.6 * _size);
     graphics.drawString(
       _subset!.font,
       _size * scale,
       _run.toString(),
       _angle == 0 ? x : 0,
       _angle == 0 ? y : 0,
-      scale: _width / (.6 * _size),
+      scale: (horizontalScale * scaleUnits).floorToDouble() / scaleUnits,
       mode: PdfTextRenderingMode.invisible,
     );
     if (_angle != 0) graphics.restoreContext();

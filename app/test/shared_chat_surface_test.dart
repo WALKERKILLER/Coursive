@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:coursive/features/assistant/assistant_panel.dart';
 import 'package:coursive/features/assistant/assistant_presentation.dart';
 import 'package:coursive/features/assistant/assistant_controller.dart';
@@ -126,14 +128,33 @@ void main() {
         ),
       ),
     );
+    late (Size, Size) anchoredSizes;
     for (final anchored in [true, false]) {
       await tester.pumpWidget(surface(anchored));
       await tester.pumpAndSettle();
-      expect(
-        tester.getTopLeft(find.byKey(const ValueKey('question'))).dy,
-        lessThan(tester.getTopLeft(find.byKey(const ValueKey('response'))).dy),
-      );
+      expect(find.text('Ask'), findsOneWidget);
+      expect(tester.widget<CoursiveMarkdown>(find.byType(CoursiveMarkdown)).data, 'Reply');
+      final content = tester.getRect(find.byKey(key)).deflate(8);
+      final question = tester.getRect(find.byKey(const ValueKey('question')));
+      final response = tester.getRect(find.byKey(const ValueKey('response')));
+      for (final row in [question, response]) {
+        expect(row.height, greaterThan(0));
+        expect(row.width, content.width);
+        expect(row.intersect(content), row);
+      }
+      expect(question.top, lessThan(response.top));
+      expect(question.bottom, response.top);
       if (anchored) {
+        expect(question.top, content.top);
+        anchoredSizes = (question.size, response.size);
+      } else {
+        expect(response.bottom, content.bottom);
+        expect((question.size, response.size), anchoredSizes);
+      }
+
+      // The reference image uses macOS font rasterization. Check the same
+      // layout on every host without comparing antialiasing across platforms.
+      if (anchored && Platform.isMacOS) {
         await expectLater(find.byKey(key), matchesGoldenFile('goldens/chat_layout.png'));
       }
     }
