@@ -282,11 +282,18 @@ func (l *Service) PromoteCanvas(ctx context.Context, data string, r AttachmentRe
 	if len(d.Layers) == 0 || d.Layers[0].Locked {
 		return out, ErrStudyConflict
 	}
-	if kind == "notebook" {
-		out, e = l.ImportNotebookAsset(ctx, raw, r.Name, f, true)
-	} else {
-		out, e = l.ImportStudyModule(ctx, raw, r.Name, f)
+	// Promotion explicitly publishes a Space material. Reuse its content
+	// identity, including when the original was already added to the shelf.
+	board, ok := l.Native.Snapshot().Canvases[target]
+	if !ok {
+		return out, ErrStudyConflict
 	}
+	root, dir, e := l.boardRoot(board)
+	if e != nil {
+		return out, e
+	}
+	defer root.Close()
+	out, e = l.importMaterial(ctx, root, dir, r.Name, f)
 	if e != nil {
 		return out, e
 	}
