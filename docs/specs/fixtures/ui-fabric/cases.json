@@ -765,5 +765,69 @@
     "plain": "| 概念 | 说明 |\n| --- | --- |\n| Term: first | definition |",
     "portable": "| 概念 | 说明 |\n| --- | --- |\n| Term: first | definition |",
     "noDeepLinks": "| 概念 | 说明 |\n| --- | --- |\n| Term: first | definition |"
+  },
+  {
+    "name": "escaped-step",
+    "markdown": "~~~ui:steps\n1. P(A\\|B) | $\\frac{P(A \\cap B)}{P(B)}$\n~~~",
+    "blocks": [
+      {
+        "kind": "steps",
+        "closed": true,
+        "fallback": false,
+        "fields": [
+          [
+            "",
+            "P(A\\|B) | $\\frac{P(A \\cap B)}{P(B)}$"
+          ]
+        ]
+      }
+    ],
+    "plain": "1. **P(A\\|B)**: $\\frac{P(A \\cap B)}{P(B)}$",
+    "portable": "1. **P(A\\|B)**: $\\frac{P(A \\cap B)}{P(B)}$",
+    "noDeepLinks": "1. **P(A\\|B)**: $\\frac{P(A \\cap B)}{P(B)}$"
+  },
+  {
+    "name": "missing-ref-id",
+    "markdown": "~~~ui:ref\nkind: quiz\n~~~",
+    "blocks": [
+      {
+        "kind": "ref",
+        "closed": true,
+        "fallback": false,
+        "fields": [
+          [
+            "kind",
+            "quiz"
+          ]
+        ]
+      }
+    ],
+    "plain": "**quiz**",
+    "portable": "**quiz**",
+    "noDeepLinks": "**quiz**"
+  },
+  {
+    "name": "rich-tex",
+    "markdown": "~~~ui:formula\ntex: \\int_{-\\infty}^\\infty e^{-x^2}\\,dx = \\sqrt{\\pi}\nnote: Gaussian [[e:01]]\n~~~",
+    "blocks": [
+      {
+        "kind": "formula",
+        "closed": true,
+        "fallback": false,
+        "fields": [
+          [
+            "tex",
+            "\\int_{-\\infty}^\\infty e^{-x^2}\\,dx = \\sqrt{\\pi}"
+          ],
+          [
+            "note",
+            "Gaussian [[e:01]]"
+          ]
+        ]
+      }
+    ],
+    "plain": "$$\n\\int_{-\\infty}^\\infty e^{-x^2}\\,dx = \\sqrt{\\pi}\n$$\n\nGaussian",
+    "portable": "$$\n\\int_{-\\infty}^\\infty e^{-x^2}\\,dx = \\sqrt{\\pi}\n$$\n\nGaussian",
+    "noDeepLinks": "$$\n\\int_{-\\infty}^\\infty e^{-x^2}\\,dx = \\sqrt{\\pi}\n$$\n\nGaussian"
   }
 ]

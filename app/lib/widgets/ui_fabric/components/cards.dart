@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../theme/tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../fabric_context.dart';
+import '../fabric_parser.dart';
 
 class FabricFlip extends StatelessWidget {
   const FabricFlip({super.key, required this.child});
@@ -64,7 +65,7 @@ class _CardsState extends State<FabricCards> {
       0,
       items.length - 1,
     );
-    final parts = items[index].split('|');
+    final parts = fabricCells(items[index], table: false);
     final front = parts.removeAt(0);
     final back = view.flag('back') && parts.isNotEmpty;
     void move(int d) {

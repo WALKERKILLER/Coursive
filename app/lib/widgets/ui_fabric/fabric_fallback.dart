@@ -47,7 +47,7 @@ String _lower(FabricBlock b) {
     case 'steps':
       final lines = <String>[];
       for (final (i, item) in items.indexed) {
-        final pipe = item.indexOf('|');
+        final pipe = fabricPipe(item);
         final line = pipe < 0
             ? item
             : '**${item.substring(0, pipe).trim()}**: ${item.substring(pipe + 1).trim()}';

@@ -74,3 +74,11 @@ func TestFlowTarget(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestTeachingHeaderBytes(t *testing.T) {
+	md := "~~~ui:steps title=\"" + strings.Repeat("🎓", 2048) + "\"\n1. Readable\n~~~"
+	c := Converter{}
+	if got := c.Markdown(md, Doc{}); got != "> 1. Readable" {
+		t.Errorf("oversized header produced %d bytes instead of the fallback", len(got))
+	}
+}

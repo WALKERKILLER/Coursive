@@ -20,8 +20,12 @@ final _opening = RegExp(r'^[ \t]*(`{3,}|~{3,})(.*)\r?$');
 String? fabricFenceMarker(String line) => _opening.firstMatch(line)?[1];
 bool closesFabricFence(String line, String marker) {
   final candidate = line.trim();
-  return candidate.startsWith(marker) &&
-      candidate.split(marker[0]).every((v) => v.isEmpty);
+  if (marker.isEmpty || !candidate.startsWith(marker)) return false;
+  final unit = marker.codeUnitAt(0);
+  for (var i = marker.length; i < candidate.length; i++) {
+    if (candidate.codeUnitAt(i) != unit) return false;
+  }
+  return true;
 }
 
 final _language = RegExp(r'^ui:([^\s]+)');
@@ -47,13 +51,30 @@ final _details = RegExp(
 final fabricMarkers = RegExp(r'\[\[(?:e|next):[^\]\n]*\]\]');
 
 typedef FabricField = (String, String);
-List<String> fabricCells(String line) => line
-    .trim()
-    .replaceFirst(RegExp(r'^\|'), '')
-    .replaceFirst(RegExp(r'\|$'), '')
-    .split(RegExp(r'(?<!\\)\|'))
-    .map((v) => v.trim())
-    .toList();
+// Escaped delimiters belong to the Markdown cell, including a final \|.
+int fabricPipe(String line, [int start = 0]) {
+  var escaped = false;
+  for (var i = start; i < line.length; i++) {
+    final unit = line.codeUnitAt(i);
+    if (unit == 0x7c && !escaped) return i;
+    escaped = unit == 0x5c && !escaped;
+  }
+  return -1;
+}
+
+List<String> fabricCells(String input, {bool table = true}) {
+  final line = input.trim();
+  final parts = <String>[];
+  var start = table && line.startsWith('|') ? 1 : 0;
+  for (var i = fabricPipe(line, start); i >= 0; i = fabricPipe(line, start)) {
+    parts.add(line.substring(start, i).trim());
+    start = i + 1;
+  }
+  if (!table || start != line.length || parts.isEmpty) {
+    parts.add(line.substring(start).trim());
+  }
+  return parts;
+}
 
 /// Offsets always address the unmodified UTF-16 source, including CRLF.
 class FabricBlock {
@@ -186,6 +207,8 @@ Iterable<FabricBlock> fabricBlocks(
       final invalid =
           index >= maxFabricBlocks ||
           !fabricKinds.contains(kind) ||
+          header.length > _maxBytes ||
+          utf8.encode(header).length > _maxBytes ||
           body.length > _maxBytes ||
           utf8.encode(body).length > _maxBytes ||
           '\n'.allMatches(body).length +

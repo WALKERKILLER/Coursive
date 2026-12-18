@@ -173,9 +173,11 @@ class _Parser {
     require(')');
     return _Node(1 + math.max(a.depth, math.max(b.depth, c.depth)), (env) {
       final x = a.value(env), lo = b.value(env), hi = c.value(env);
-      return x.isFinite && lo.isFinite && hi.isFinite && lo <= hi
-          ? x.clamp(lo, hi)
-          : double.nan;
+      if (!x.isFinite || !lo.isFinite || !hi.isFinite || lo > hi) {
+        return double.nan;
+      }
+      // double.clamp uses compareTo, which orders -0 before +0.
+      return lo == hi ? lo : x.clamp(lo, hi);
     });
   }
 }

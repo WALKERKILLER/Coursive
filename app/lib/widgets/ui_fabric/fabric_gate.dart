@@ -14,29 +14,36 @@ class FabricGate extends StatefulWidget {
 }
 
 class _FabricGateState extends State<FabricGate> {
-  int? _pen;
+  final _down = <int>{};
   static const pens = {
     PointerDeviceKind.stylus,
     PointerDeviceKind.invertedStylus,
   };
   void _release(PointerEvent e) {
-    if (_pen == e.pointer) setState(() => _pen = null);
+    if (_down.remove(e.pointer) && _down.isEmpty) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
     final host = widget.host;
-    final gated = IgnorePointer(
-      ignoring: !host.interactive || _pen != null,
-      child: widget.child,
+    final blocked = !host.interactive || _down.isNotEmpty;
+    final gated = ExcludeFocus(
+      excluding: blocked,
+      child: IgnorePointer(ignoring: blocked, child: widget.child),
     );
     if (host.surface != UiFabricSurface.canvas &&
         host.surface != UiFabricSurface.aside) {
       return gated;
     }
     return Listener(
+      // Keep receiving pen contacts while the first stroke covers the child.
+      behavior: HitTestBehavior.translucent,
       onPointerDown: (e) {
-        if (pens.contains(e.kind)) setState(() => _pen = e.pointer);
+        if (pens.contains(e.kind) &&
+            _down.add(e.pointer) &&
+            _down.length == 1) {
+          setState(() {});
+        }
       },
       onPointerUp: _release,
       onPointerCancel: _release,

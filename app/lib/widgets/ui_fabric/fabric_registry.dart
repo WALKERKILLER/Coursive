@@ -22,7 +22,9 @@ class FabricRegistry extends StatelessWidget {
   final FabricText markdown;
   @override
   Widget build(BuildContext context) {
-    if (block.kind == 'actions' && !host.chat) return const SizedBox.shrink();
+    if (block.kind == 'actions' && (!host.chat || !block.closed)) {
+      return const SizedBox.shrink();
+    }
     host.store.bind(host.scopeId, block);
     final changes = host.viewport;
     if (changes == null) return _build(context);
@@ -53,7 +55,13 @@ class FabricRegistry extends StatelessWidget {
             final view = FabricBinding(
               host,
               block,
-              markdown,
+              // Completed lines can expand while streaming. Embedded links
+              // become live only once the block is final.
+              block.closed
+                  ? markdown
+                  : (field) => ExcludeFocus(
+                      child: IgnorePointer(child: markdown(field)),
+                    ),
               () => update(() {}),
             );
             if (block.tier0) return fabricTier0(context, view);

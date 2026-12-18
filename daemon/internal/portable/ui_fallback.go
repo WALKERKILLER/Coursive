@@ -81,7 +81,7 @@ func parseTeaching(kind, header, body string, count int, closed, preview bool) t
 	if closed || !strings.HasSuffix(body, "\n") {
 		n++
 	}
-	if b.Fallback || count > 4 || len(body) > 4096 || n > 64 {
+	if b.Fallback || count > 4 || len(header) > 4096 || len(body) > 4096 || n > 64 {
 		b.Fallback = true
 		return b
 	}
@@ -166,7 +166,8 @@ func (b teachingBlock) markdown(body string, mermaid bool) string {
 	case "steps":
 		var lines []string
 		for i, item := range items {
-			if name, text, ok := strings.Cut(item, "|"); ok {
+			if i := teachingPipe(item); i >= 0 {
+				name, text := item[:i], item[i+1:]
 				item = "**" + strings.TrimSpace(name) + "**: " + strings.TrimSpace(text)
 			}
 			lines = append(lines, fmt.Sprintf("%d. %s", i+1, item))
@@ -230,17 +231,28 @@ func (b teachingBlock) markdown(body string, mermaid bool) string {
 	return strings.Join(parts, "\n\n")
 }
 
-func cells(line string) []string {
-	line = strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(line), "|"), "|")
-	var result []string
-	at := 0
+func teachingPipe(line string) int {
+	escaped := false
 	for i, r := range line {
-		if r == '|' && (i == 0 || line[i-1] != '\\') {
-			result = append(result, strings.TrimSpace(line[at:i]))
-			at = i + 1
+		if r == '|' && !escaped {
+			return i
 		}
+		escaped = r == '\\' && !escaped
 	}
-	return append(result, strings.TrimSpace(line[at:]))
+	return -1
+}
+
+func cells(line string) []string {
+	line = strings.TrimPrefix(strings.TrimSpace(line), "|")
+	var result []string
+	for i := teachingPipe(line); i >= 0; i = teachingPipe(line) {
+		result = append(result, strings.TrimSpace(line[:i]))
+		line = line[i+1:]
+	}
+	if len(result) == 0 || line != "" {
+		result = append(result, strings.TrimSpace(line))
+	}
+	return result
 }
 func tableRow(c []string) string { return "| " + strings.Join(c, " | ") + " |" }
 

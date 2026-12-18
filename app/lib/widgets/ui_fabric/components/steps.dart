@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../l10n/l10n.dart';
 import '../../../theme/tokens.dart';
 import '../fabric_context.dart';
+import '../fabric_parser.dart';
 
 Widget fabricSteps(FabricBinding view) {
   final steps = view.block.items;
@@ -12,7 +13,7 @@ Widget fabricSteps(FabricBinding view) {
   final all = count == steps.length;
   final ask = view.host.onAskFollowup;
   Widget step(int i) {
-    final parts = steps[i].split('|');
+    final parts = fabricCells(steps[i], table: false);
     final title = parts.removeAt(0).trim();
     final active = open[i] == '1';
     return Column(
@@ -36,7 +37,7 @@ Widget fabricSteps(FabricBinding view) {
         ),
         if (active) ...[
           if (parts.isNotEmpty) view.markdown(parts.join('|').trim()),
-          if (ask != null || view.host.onAskStep != null)
+          if (view.block.closed && (ask != null || view.host.onAskStep != null))
             Align(
               alignment: AlignmentDirectional.centerEnd,
               child: TextButton.icon(
