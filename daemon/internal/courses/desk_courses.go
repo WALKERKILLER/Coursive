@@ -80,7 +80,7 @@ func (l *Service) BindDeskLectureMaterials(ctx context.Context, r canvas.DeskFol
 		if len(items) < len(kinds) {
 			k = kinds[len(items)]
 		}
-		items = append(items, canvas.LectureAttachment{c.To, k})
+		items = append(items, canvas.LectureAttachment{Path: c.To, Kind: k})
 	}
 	if len(items) == 0 {
 		return items, nil
