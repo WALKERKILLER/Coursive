@@ -1362,6 +1362,11 @@ var windowsPDFReady = sync.OnceValue(func() bool {
 // mediaTools reports executables available to the same process that runs jobs.
 // On Windows the bundled PDF helper must also load its renderer.
 func mediaTools() map[string]bool {
+	exe, _ := os.Executable()
+	return mediaToolsAt(exe)
+}
+
+func mediaToolsAt(exe string) map[string]bool {
 	tools := make(map[string]bool)
 	for _, name := range []string{"ffmpeg", "ffprobe", "pdfinfo", "pdftoppm", "pdftotext"} {
 		_, err := exec.LookPath(name)
@@ -1372,8 +1377,8 @@ func mediaTools() map[string]bool {
 	case "pdfium":
 		tools["study_pdf"] = windowsPDFReady()
 	case "pdfkit":
-		if exe, err := os.Executable(); err == nil {
-			_, err = exec.LookPath(filepath.Join(filepath.Dir(exe), "coursive-study-pdf"))
+		if exe != "" {
+			_, err := exec.LookPath(filepath.Join(filepath.Dir(exe), "coursive-study-pdf"))
 			tools["study_pdf"] = err == nil
 		}
 	case "poppler":

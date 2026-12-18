@@ -43,8 +43,10 @@ func (l *Service) importStudyAsset(ctx context.Context, id, name string, reader 
 		return StudyImport{}, e
 	}
 	defer r.Close()
-	if !paged && strings.EqualFold(path.Ext(name), ".pdf") {
-		return l.importStudyAssetAt(ctx, r, dir, name, reader, false, nil)
+	// Direct PDF uploads are private canvas attachments. Only a deliberate
+	// placement from the Space shelf grants access to a shared original.
+	if strings.EqualFold(path.Ext(name), ".pdf") {
+		return l.importStudyAssetAt(ctx, r, dir, name, reader, paged, nil)
 	}
 	return l.importMaterial(ctx, r, dir, name, reader)
 }

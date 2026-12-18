@@ -207,13 +207,16 @@ gate("G9", () => {
   const r = record("endgame-tests");
   const go = runLog(r, "go", [/^ok\s+.*\/library\b/m,/^ok\s+.*\/server\b/m]);
   check(r.race === true && !go.includes("DATA RACE"), "race detection");
+  check(!go.includes("--- SKIP:"), "Go integration coverage incomplete, supply native PDF, Poppler and WebKit fixtures");
   const node = runLog(r, "node", [/pass [1-9]/, /fail 0/]);
-  check(Number(node.match(/pass (\d+)/)?.[1]) >= 304, "agent test count");
+  check(Number(node.match(/pass (\d+)/)?.[1]) >= 305, "agent test count");
   runLog(r, "analyze", [/No issues found/]);
   const flutter = runLog(r, "flutter", [/All tests passed!/]);
   check(Number(flutter.match(/\+(\d+): All tests passed!/)?.[1]) >= 941, "Flutter test count");
   const checks = runLog(r, "invariants", [/^PASS\s*$/m]);
   for (const test of ["ReindexMutationSequence","SyncSlowTransferConcurrentWrites","UpgradeDeterministic","UpgradeCrashMatrix",
+    "WebKitHost","StudyPopplerRealPDF","NotebookPagedPDFImportSaveAndReopen",
+    "PagedCanvasRetainsTextAndAnchorsWithoutOriginal","DrawerReadsWorksheetAndPreservesLaterWork",
     "JournalRecoveryWithoutDB","PublicToolSnapshot","SchemaParity","UpgradeRemoteV5LocalV4","ConcurrentUpgradePublish"]) {
     check(checks.includes("--- PASS: Test" + test + " ("), "missing invariant " + test);
   }

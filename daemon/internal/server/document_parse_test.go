@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image/png"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -119,7 +120,7 @@ func TestParseNotebookPagesAndReviewFallback(t *testing.T) {
 		}}}
 	}
 	handler := s.Handler()
-	base := "/api/canvases/nb%3A" + book.ID
+	base := "/api/canvases/" + url.PathEscape(book.ID)
 	call := func(method, path string, body any, code int) map[string]any {
 		t.Helper()
 		buf, _ := json.Marshal(body)

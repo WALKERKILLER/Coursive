@@ -56,7 +56,22 @@ func TestDrawerReadsWorksheetAndPreservesLaterWork(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	id := strings.TrimPrefix(canvas.ID, "nb:")
+	// Folder materials are shared within a Space. Give the other canvas
+	// its own Space so both originals exist under the same relative name.
+	root, e := os.OpenRoot(s.Lib.Root)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer root.Close()
+	catalog := s.Lib.Native
+	target, e := catalog.AddSpace(root, catalog.Snapshot().Format.NewSpace("other", "其他空间"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = catalog.MoveCanvas(ctx, root, other.ID, target.ID, nil); e != nil {
+		t.Fatal(e)
+	}
+	id := canvas.ID
 	pdf := filepath.Join(t.TempDir(), "worksheet.pdf")
 	pdftest.WriteCircuitWorksheet(t, pdf)
 	raw, e := os.ReadFile(pdf)
@@ -192,7 +207,7 @@ func TestDrawerReadsLatestRevisionAndReviewsBeforeWriting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := strings.TrimPrefix(canvas.ID, "nb:")
+	id := canvas.ID
 	document := func(next *board.StudyDocument) board.StudyDocument {
 		t.Helper()
 		d, err := s.Lib.NotebookCanvas(s.Ctx, id, next)
