@@ -10,6 +10,8 @@ import '../../widgets/coursive_markdown.dart';
 import '../../widgets/ui_fabric/fabric_context.dart';
 import '../../l10n/l10n.dart';
 import '../plugins/plugin_views.dart';
+import '../practice/quiz.dart';
+import '../practice/quiz_models.dart';
 import '../study_canvas/study_citations.dart';
 import '../study_canvas/study_content.dart';
 import '../study_canvas/study_conversation_widgets.dart';
@@ -31,6 +33,35 @@ class ChatCitations extends StatelessWidget {
   final String text, lecture;
   final bool live;
   final int fabricPrefix;
+  Widget? _resolve(BuildContext context, String kind, String id) {
+    final result = model.turn?['result'] as Map?;
+    if (result?['quiz'] case final Map quiz when kind == 'quiz') {
+      if (quiz['quiz_id'] == id && quiz['undone'] != true) {
+        return QuizCard(quiz: Quiz({'id': id, 'title': quiz['title'], 'count': quiz['count']}), dense: true);
+      }
+    }
+    for (final tool in model.blocks) {
+      if (tool.kind != 'tool' || tool.error || tool.running) continue;
+      final details = tool.details;
+      final data = details?['result'] is Map ? details!['result'] as Map : details;
+      if (kind == 'quiz' && tool.name == 'create_quiz') {
+        final quiz = data?['quiz'];
+        if (quiz is Map && quiz['id'] == id) return QuizCard(quiz: Quiz(quiz.cast<String,dynamic>()),dense:true);
+      }
+      if (kind == 'timeline' && data?['lecture_id'] == id && model.onAction != null) {
+        final chapters = data?['timeline'];
+        if (chapters is List && chapters.isNotEmpty) {
+          return AssistantOutlineCard(lectureId:id,chapters:chapters,onAction:model.onAction!);
+        }
+      }
+      if (kind == 'plugin') {
+        final view = details?['view'];
+        if (view is Map && (tool.id == id || view['id'] == id)) return pluginToolView(context,view);
+      }
+    }
+    return model.links?.owner.resolveFabricRef(kind,id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -64,6 +95,7 @@ class ChatCitations extends StatelessWidget {
         canInteract: links?.enabled,
         scale: links?.scale,
         onPinBlock: links?.pinBlock,
+        resolveRef: (kind, id) => _resolve(context, kind, id),
         onAskFollowup: model.prefill ?? links?.prefill ?? links?.onFollowup,
         prepareEvidence: refs == null ? null : (field) => studyEvidenceMarkdown(field, refs),
         onFollowEvidence: refs == null || owner == null ? null : (id) {

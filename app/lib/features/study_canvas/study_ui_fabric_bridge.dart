@@ -7,6 +7,9 @@ import '../../widgets/ui_fabric/fabric_parser.dart';
 import '../../widgets/ui_fabric/fabric_state.dart';
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
+import '../practice/quiz.dart';
+import '../practice/quiz_models.dart';
+import '../chat/chat_cards.dart';
 import 'study_document.dart';
 
 class CanvasCardFabricStateStore extends UiFabricStateStore {
@@ -86,6 +89,7 @@ UiFabricContext cardFabric(
   return UiFabricContext(
     reader ? UiFabricSurface.reader : UiFabricSurface.canvas,
     scopeId: card.id,
+    resolveRef: (kind, id) => canvasFabricRef(owner, kind, id),
     store: CanvasCardFabricStateStore(
       card,
       () => owner.document?.changed(),
@@ -124,6 +128,44 @@ UiFabricContext cardFabric(
       );
     },
   );
+}
+
+Widget? canvasFabricRef(CanvasScope owner, String kind, String id) {
+  final doc = owner.document;
+  if (doc == null) return null;
+  if (kind == 'quiz') {
+    final practice = doc.cards
+        .where(
+          (c) =>
+              c.type == 'practice' &&
+              c.generation == 'desk-quiz' &&
+              c.documentId == id &&
+              doc.visible(c.layer),
+        )
+        .firstOrNull;
+    if (practice != null) {
+      return QuizCard(
+        quiz: Quiz({
+          'id': id,
+          'title': practice.title,
+          'count': practice.blocks.length,
+        }),
+        dense: true,
+      );
+    }
+  }
+  final player = owner.widget.player;
+  if (kind == 'timeline' &&
+      player != null &&
+      player.lectureId == id &&
+      player.chapters.isNotEmpty) {
+    return AssistantOutlineCard(
+      lectureId: id,
+      chapters: [for (final chapter in player.chapters) chapter.j],
+      onAction: (a) => owner.chatActions.seekRecording(a['seconds'] as int),
+    );
+  }
+  return null;
 }
 
 /// Convert mounted block bounds back through the actual (possibly rotated)

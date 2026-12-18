@@ -18762,6 +18762,42 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'函数图像'**
   String get fabricPlot;
+
+  /// No description provided for @fabricCards.
+  ///
+  /// In zh, this message translates to:
+  /// **'概念翻卡'**
+  String get fabricCards;
+
+  /// No description provided for @fabricFlow.
+  ///
+  /// In zh, this message translates to:
+  /// **'流程图'**
+  String get fabricFlow;
+
+  /// No description provided for @fabricPrevious.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一张'**
+  String get fabricPrevious;
+
+  /// No description provided for @fabricNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一张'**
+  String get fabricNext;
+
+  /// No description provided for @fabricFlip.
+  ///
+  /// In zh, this message translates to:
+  /// **'翻面'**
+  String get fabricFlip;
+
+  /// No description provided for @fabricMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'此处无法查看该内容'**
+  String get fabricMissing;
 }
 
 class _AppLocalizationsDelegate

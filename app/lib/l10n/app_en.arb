@@ -391,5 +391,11 @@
   "fabricPlain": "Prefer concise, plain Markdown replies",
   "fabricReset": "Reset",
   "fabricFormula": "Formula",
-  "fabricPlot": "Function plot"
+  "fabricPlot": "Function plot",
+  "fabricCards": "Flashcards",
+  "fabricFlow": "Flow diagram",
+  "fabricPrevious": "Previous card",
+  "fabricNext": "Next card",
+  "fabricFlip": "Flip card",
+  "fabricMissing": "This item is unavailable here"
 }

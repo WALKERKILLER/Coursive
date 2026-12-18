@@ -72,7 +72,7 @@ void main() {
           .map((w) => w.painter)
           .whereType<FabricPlotPainter>()
           .single;
-      expect(p.probe.value, isNotNull);
+      expect(p.probe!.value, isNotNull);
       expect(p.data.curves, hasLength(2));
       await t.pumpWidget(build(scale: .44));
       expect(plot, wide ? findsOneWidget : findsNothing);

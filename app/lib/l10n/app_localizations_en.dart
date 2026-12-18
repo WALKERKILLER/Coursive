@@ -10628,4 +10628,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fabricPlot => 'Function plot';
+
+  @override
+  String get fabricCards => 'Flashcards';
+
+  @override
+  String get fabricFlow => 'Flow diagram';
+
+  @override
+  String get fabricPrevious => 'Previous card';
+
+  @override
+  String get fabricNext => 'Next card';
+
+  @override
+  String get fabricFlip => 'Flip card';
+
+  @override
+  String get fabricMissing => 'This item is unavailable here';
 }

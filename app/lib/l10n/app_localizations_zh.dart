@@ -10514,4 +10514,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fabricPlot => '函数图像';
+
+  @override
+  String get fabricCards => '概念翻卡';
+
+  @override
+  String get fabricFlow => '流程图';
+
+  @override
+  String get fabricPrevious => '上一张';
+
+  @override
+  String get fabricNext => '下一张';
+
+  @override
+  String get fabricFlip => '翻面';
+
+  @override
+  String get fabricMissing => '此处无法查看该内容';
 }

@@ -3,6 +3,11 @@ import 'package:flutter/services.dart';
 
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/coursive_markdown.dart' show RefChip;
+import '../../widgets/timestamp_links.dart';
+import '../../widgets/ui_fabric/components/cards.dart';
+import '../../widgets/ui_fabric/components/formula.dart';
+import '../../widgets/ui_fabric/components/plot.dart';
 
 /// A versioned, host-owned renderer for plugin data trees. Plugins submit
 /// JSON; the host maps the whitelisted node types to native widgets and never
@@ -208,30 +213,7 @@ class _NodeRenderer {
                 : build(context, children.first, depth + 1),
           ),
         );
-        if (face.isEmpty || MediaQuery.disableAnimationsOf(context)) {
-          return card;
-        }
-        return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 260),
-          transitionBuilder: (child, animation) => AnimatedBuilder(
-            animation: animation,
-            child: child,
-            builder: (_, face) {
-              final angle = (1 - animation.value) * 3.141592653589793;
-              return Transform(
-                alignment: Alignment.center,
-                transform: Matrix4.identity()
-                  ..setEntry(3, 2, .001)
-                  ..rotateY(angle),
-                child: Opacity(
-                  opacity: animation.value < .5 ? 0 : 1,
-                  child: face,
-                ),
-              );
-            },
-          ),
-          child: card,
-        );
+        return face.isEmpty ? card : FabricFlip(child: card);
       case 'text':
         return _text(context, node);
       case 'button':
@@ -257,9 +239,53 @@ class _NodeRenderer {
       case 'divider':
         return const Divider();
       case 'chart':
+        final raw = _resolve(
+          node['values'] ?? node['data'] ?? node['points'] ?? node['items'],
+        );
+        if (raw is! List || raw.isEmpty || raw.length > 240) {
+          throw const DeclarativeError('invalid chart size');
+        }
+        final samples = <double>[];
+        for (final item in raw) {
+          final value = item is Map ? item['value'] ?? item['y'] : item;
+          if (value is! num || !value.isFinite) {
+            throw const DeclarativeError('invalid sample');
+          }
+          samples.add(value.toDouble());
+        }
+        return FabricSeries(samples);
       case 'math':
+        return FabricMath(
+          _bounded(
+            node['tex'] ?? node['latex'] ?? node['text'] ?? node['value'],
+          ),
+        );
       case 'mediaRef':
       case 'sourceRef':
+        final label = _bounded(
+          node['label'] ??
+              node['text'] ??
+              node['time'] ??
+              node['title'] ??
+              node['ref'] ??
+              node['id'],
+        );
+        final action = _bounded(node['action'] ?? node['onPress']?['action']);
+        void open() {
+          if (action.isEmpty) return;
+          final args = _resolve(node['args'] ?? node['onPress']?['args']);
+          onAction?.call(
+            action,
+            args is Map ? args.cast<String, dynamic>() : const {},
+          );
+        }
+        return type == 'mediaRef'
+            ? TimestampChip(label: label, onTap: open)
+            : RefChip(
+                icon: Icons.menu_book_outlined,
+                label: label,
+                onTap: open,
+              );
       case 'canvasGraph':
         return _unsupported(context, type);
       default:
@@ -443,6 +469,14 @@ class _NodeRenderer {
         ],
       ),
     );
+  }
+
+  String _bounded(Object? raw) {
+    final value = _display(raw);
+    if (value.length > maxText) {
+      throw const DeclarativeError('text is too long');
+    }
+    return value;
   }
 
   Widget _unsupported(BuildContext context, String type) {

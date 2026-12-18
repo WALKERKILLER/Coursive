@@ -5697,5 +5697,11 @@
   "fabricPlain": "偏好简洁纯文本回复",
   "fabricReset": "重置",
   "fabricFormula": "公式探索",
-  "fabricPlot": "函数图像"
+  "fabricPlot": "函数图像",
+  "fabricCards": "概念翻卡",
+  "fabricFlow": "流程图",
+  "fabricPrevious": "上一张",
+  "fabricNext": "下一张",
+  "fabricFlip": "翻面",
+  "fabricMissing": "此处无法查看该内容"
 }

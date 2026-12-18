@@ -14,6 +14,7 @@ abstract interface class ChatCanvasActions {
   StudyCard? pinnedCard(Map turn, String conversation, List history);
   void pinAnswer(Map turn, String conversation);
   void revealCard(StudyCard card);
+  Widget? resolveFabricRef(String kind, String id);
   void seekRecording(int seconds);
   void followEvidence(Map ref);
   void focusSource(StudyAnchor anchor);

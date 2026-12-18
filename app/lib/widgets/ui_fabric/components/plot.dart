@@ -12,7 +12,37 @@ String formatScalar(double? n) {
       .replaceFirst(RegExp(r'\.0$'), '');
 }
 
+/// Numeric plugin series only. No script, expression or URL is evaluated.
+class FabricSeries extends StatelessWidget {
+  const FabricSeries(this.values, {super.key});
+  final List<double> values;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 180,
+    width: double.infinity,
+    child: CustomPaint(
+      painter: FabricPlotPainter(
+        PlotSamples.series(values),
+        Theme.of(context).colorScheme,
+        null,
+      ),
+    ),
+  );
+}
+
 class PlotSamples {
+  PlotSamples.series(List<double> values) {
+    left = 0;
+    right = math.max(1, values.length - 1).toDouble();
+    curves.add(values.length == 1 ? [values.first, values.first] : values);
+    final lo = values.reduce(math.min), hi = values.reduce(math.max);
+    final pad = lo == hi ? math.max(1.0, lo.abs() * .1) : (hi - lo) * .1;
+    if ((hi - lo + 2 * pad).isFinite) {
+      bottom = lo - pad;
+      top = hi + pad;
+    }
+  }
+
   PlotSamples(
     List<MathExpression> functions,
     Map<String, double> values,
@@ -133,7 +163,7 @@ class FabricPlotPainter extends CustomPainter {
   FabricPlotPainter(this.data, this.colors, this.probe) : super(repaint: probe);
   final PlotSamples data;
   final ColorScheme colors;
-  final ValueNotifier<double?> probe;
+  final ValueNotifier<double?>? probe;
   @override
   void paint(Canvas canvas, Size size) {
     if (size.width < 20 || size.height < 20) return;
@@ -171,7 +201,7 @@ class FabricPlotPainter extends CustomPainter {
           last = null;
           continue;
         }
-        final px = i * width / 239, py = sy(y);
+        final px = i * width / (curve.length - 1), py = sy(y);
         if (!py.isFinite) {
           last = null;
           continue;
@@ -227,7 +257,7 @@ class FabricPlotPainter extends CustomPainter {
     label(formatScalar(data.bottom), Offset(0, height - 32));
     label(formatScalar(data.left), Offset(0, height - 16));
     label(formatScalar(data.right), Offset(width, height - 16));
-    final cursor = probe.value;
+    final cursor = probe?.value;
     if (cursor != null) {
       final i = (cursor / width * 239).round().clamp(0, 239);
       paint

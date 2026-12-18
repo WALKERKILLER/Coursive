@@ -11,6 +11,9 @@ import 'components/check.dart';
 import 'components/compare.dart';
 import 'components/actions.dart';
 import 'components/formula.dart';
+import 'components/cards.dart';
+import 'components/flow.dart';
+import 'components/ref.dart';
 
 class FabricRegistry extends StatelessWidget {
   const FabricRegistry(this.host, this.block, this.markdown, {super.key});
@@ -73,6 +76,8 @@ class FabricRegistry extends StatelessWidget {
     final label = switch (kind) {
       'formula' => l10n.fabricFormula,
       'plot' => l10n.fabricPlot,
+      'cards' => l10n.fabricCards,
+      'flow' => l10n.fabricFlow,
       'steps' => l10n.fabricSteps,
       'check' => l10n.fabricCheck,
       'compare' => l10n.fabricCompare,
@@ -130,6 +135,9 @@ class FabricRegistry extends StatelessWidget {
             else if (!summary && reveal && block.fields.isNotEmpty)
               switch (kind) {
                 'steps' => fabricSteps(view),
+                'cards' => FabricCards(view),
+                'flow' => FabricFlow(view),
+                'ref' => fabricRef(context, view),
                 'formula' || 'plot' => FabricFormula(view),
                 'check' => fabricCheck(view),
                 'compare' => fabricCompare(context, view),
