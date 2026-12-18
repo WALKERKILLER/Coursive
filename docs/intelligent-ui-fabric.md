@@ -1,13 +1,13 @@
 # Coursive Intelligent UI Fabric 层产品需求与架构设计（PRD）
 
-> **设计参考**（Draft design reference）
+> **设计参考**
 > 适用仓库：[WALKERKILLER/Coursive](https://github.com/WALKERKILLER/Coursive)
-> 协议契约草案：[draft-intelligent-ui-fabric-protocol.md](specs/draft-intelligent-ui-fabric-protocol.md) · [draft-intelligent-ui-fabric-surfaces.md](specs/draft-intelligent-ui-fabric-surfaces.md)
+> 协议契约：[0053-intelligent-ui-fabric-protocol.md](specs/0053-intelligent-ui-fabric-protocol.md) · [0054-intelligent-ui-fabric-surfaces.md](specs/0054-intelligent-ui-fabric-surfaces.md)
 > 架构决策：[decision 0125](decisions/0125-markdown-native-intelligent-ui-fabric.md)
 > 跟踪 Epic：[Epic #173](https://github.com/WALKERKILLER/Coursive/issues/173)（子任务 [#174](https://github.com/WALKERKILLER/Coursive/issues/174)–[#181](https://github.com/WALKERKILLER/Coursive/issues/181)）
 > 目标读者：产品负责人、Flutter/Go/Node.js 开发者、Agent 工程师、代码审查者。
 
-本文件记录 Coursive Intelligent UI Fabric 层的产品调研、协议设计、双界面交互策略、源码切入点与分期交付计划，供跨端研发与交接参考。可观察契约以两份 Spec 草案（转正后以 Approved Spec）为准。
+本文件记录 Coursive Intelligent UI Fabric 层的产品调研、协议设计、双界面交互策略、源码切入点与分期交付计划，供跨端研发与交接参考。可观察契约以两份 Spec为准。
 
 ---
 
@@ -60,7 +60,7 @@ Coursive 的学习工作流围绕“画布 + 侧栏助手”展开。模型输�
 ### 3.1 产品目标
 
 1. **低消耗**：日常普通问答新增系统提示词开销控制在 **≤ 280 tokens**；输出一个交互式组件块（如 4 步推导或 3 题快测）的结构开销较等价 JSON 降低 **≥ 60%**。
-2. **格式不变**：所有消息和画布文本卡的持久化内容仍是纯 UTF-8 Markdown，可直接用外部文本编辑器打开阅读，且不破坏现有 `StudyDocument` 格式版本（无需强制升级到 version 9）。
+2. **格式不变**：所有消息和画布文本卡的持久化内容仍是纯 UTF-8 Markdown，可直接用外部文本编辑器打开阅读，且不破坏现有 `StudyDocument` 格式版本（保持 v9）。
 3. **流式无抖动**：基于 `gpt_markdown` 的 `codeBuilder(..., closed)` 回调，在 `closed == false` 阶段逐行渲染组件骨架和已到达条目，用户无需等整块输出完毕。
 4. **双界面各司其职**：侧栏承担高交互、临时探索；画布承担空间持久化、可手写批注、可回溯引用和缩放流畅。
 5. **证据与安全保障**：组件内部完整支持 `[[e:ID]]` 证据角标和 `[mm:ss]` 时间戳芯片；零任意 HTML/JS 执行。
@@ -204,7 +204,7 @@ v1 版本聚焦 8 个最高频、最贴合录播课与画布学习的原生组�
 目前侧栏仅支持整条回答「留在画布」（`_keepDrawerTurn`，见 [study_drawer_actions.dart](../app/lib/features/study_canvas/study_drawer_actions.dart)）。引入 UI Fabric 后，提供两种互补的保存路径：
 
 1. **整条回答留在画布**（保持并增强）：
-   - `studyPlainAnswer(answer)` 保留 `ui:<kind>` 围栏块，仅剔除 `[[e:...]]`、`[[next:...]]` 和纯对话型 `ui:actions` 围栏块。
+   - `studyCanvasAnswer(answer)` 保留 `ui:<kind>` 围栏块，仅剔除 `[[e:...]]`、`[[next:...]]` 和纯对话型 `ui:actions` 围栏块。
    - 生成的 `StudyCard(type: 'text', format: 'markdown')` 在画布上自动按 Canvas Surface Policy 渲染出交互组件；卡片底部仍保留溯源链接与虚线连线。
    - 继承侧栏中用户的当前交互态（如用户刚把 `ui:plot` 滑块调到了 `sigma = 0.6`），作为初始值写入新卡片的 `responses`。
 2. **单块组件钉到画布**（新增高频入口）：
@@ -275,6 +275,8 @@ v1 版本聚焦 8 个最高频、最贴合录播课与画布学习的原生组�
 
 ### 9.1 `app/`（Flutter 客户端）
 
+三处聊天视图统一由 [chat_citations.dart](../app/lib/features/chat/chat_citations.dart) 注入策略。画布文档保持 v9，交互状态配额见[界面契约](specs/0054-intelligent-ui-fabric-surfaces.md)。
+
 | 模块 / 文件路径 | 现有职责 | 本需求改动点 |
 |---|---|---|
 | [coursive_markdown.dart](../app/lib/widgets/coursive_markdown.dart) | 全局唯一 Markdown 渲染入口（封装 `GptMarkdown`） | 增加可选参数 `UiFabricContext? fabric`；默认在 `codeBuilder` 中接入 UI Fabric 解析与分发（优先处理 `ui:*` 与 `coursive-view`，保留外部覆盖能力）；接入 Tier 0 Callout/Details/Table/TaskList 增强。 |
@@ -304,7 +306,7 @@ v1 版本聚焦 8 个最高频、最贴合录播课与画布学习的原生组�
 | 模块 / 文件路径 | 现有职责 | 本需求改动点 |
 |---|---|---|
 | [portable.go](../daemon/internal/portable/portable.go) & `ui_fallback.go`（新建） | 导出为纯 Markdown（Obsidian / Notion / 通用导出） | 识别 `ui:<kind>` 围栏块并确定性转译为纯 Markdown；新增基于共享 `cases.json` 的单元测试 `ui_fallback_test.go`。 |
-| [study_canvas.go](../daemon/internal/canvas/study_canvas.go) | `StudyObject` 校验与保存 | 复核 `Responses map[string]string` 的键值长度与条目数校验（支持 `_ui.*` 持久态存储，防膨胀）。 |
+| [study_context.go](../daemon/internal/canvas/study_context.go) | `StudyObject` 校验与保存 | 复核 `Responses map[string]string` 的键值长度与条目数校验（支持 `_ui.*` 持久态存储，防膨胀）。 |
 | [readme.go](../daemon/internal/courses/readme.go) | 面向外部 AI 工具的库格式说明 | 补充 `ui:<kind>` 围栏块在库内 Markdown 的可读性与降级约定。 |
 
 ---
@@ -315,7 +317,7 @@ v1 版本聚焦 8 个最高频、最贴合录播课与画布学习的原生组�
 
 | Sub-issue | 阶段 | 作用域 | 核心交付 | 前置依赖 |
 |---|---|---|---|---|
-| [UF-01 #174](https://github.com/WALKERKILLER/Coursive/issues/174) | Phase 0 | `docs` | 评审转正两份 Draft Spec、确认 MADR 0125、建立跨端共享 `docs/specs/fixtures/ui-fabric/cases.json` | 无 |
+| [UF-01 #174](https://github.com/WALKERKILLER/Coursive/issues/174) | Phase 0 | `docs` | 两份编号 Spec、确认 MADR 0125、建立跨端共享 `docs/specs/fixtures/ui-fabric/cases.json` | 无 |
 | [UF-02 #175](https://github.com/WALKERKILLER/Coursive/issues/175) | Phase 1 | `app` | `ui_fabric/` 流式解析器、限额护栏、`UiFabricContext`、`UiFabricStateStore` 与 Tier 0 标准 Markdown 升格 | `#174` |
 | [UF-03 #176](https://github.com/WALKERKILLER/Coursive/issues/176) | Phase 1 | `app` | 首批 4 个核心组件（`ui:steps`、`ui:check`、`ui:compare`、`ui:actions`）与侧栏/全局助手接线 | `#175` |
 | [UF-04 #177](https://github.com/WALKERKILLER/Coursive/issues/177) | Phase 1 | `agent` | `ui-fabric.mjs` 低 Token Prompt 路由、多轮历史压缩、`invalidQuotations` 引文核验穿透 | `#174` |

@@ -1,15 +1,15 @@
 # Intelligent UI Fabric: Flutter renderer, component catalog and sidebar/canvas surfaces
 
 Artifact-Version: 1
-Status: Draft
+Status: Approved
 
 ## Intent
 
 The same Markdown document can appear in three distinct study surfaces inside Coursive: the narrow streaming assistant sidebar or drawer, a freely zoomed study canvas card covered by stylus ink and passage annotations, and the wide fullscreen focus reader. A single naive renderer breaks stylus writing, resets interactive state during streaming rebuilds, or drops canvas frame rates.
 
-This draft spec defines the client-side rendering architecture, native component catalog, safe pure-Dart math evaluator, surface policies differentiating sidebar and canvas behavior, single-block promotion to the canvas, and non-destructive state persistence. The Markdown-native wire protocol, agent rules and portable export fallback live in [draft-intelligent-ui-fabric-protocol.md](draft-intelligent-ui-fabric-protocol.md). Architectural rationale lives in [decision 0125](../decisions/0125-markdown-native-intelligent-ui-fabric.md) and the full design reference is [intelligent-ui-fabric.md](../intelligent-ui-fabric.md). Tracking epic: [#173](https://github.com/WALKERKILLER/Coursive/issues/173).
+This spec defines the client-side rendering architecture, native component catalog, safe pure-Dart math evaluator, surface policies differentiating sidebar and canvas behavior, single-block promotion to the canvas, and non-destructive state persistence. The Markdown-native wire protocol, agent rules and portable export fallback live in [0053-intelligent-ui-fabric-protocol.md](0053-intelligent-ui-fabric-protocol.md). Architectural rationale lives in [decision 0125](../decisions/0125-markdown-native-intelligent-ui-fabric.md) and the full design reference is [intelligent-ui-fabric.md](../intelligent-ui-fabric.md). Tracking epic: [#173](https://github.com/WALKERKILLER/Coursive/issues/173).
 
-Non-goals: introducing WebView as a default widget host; modifying `StudyCard.text` during normal widget interaction; bumping `StudyDocument` beyond format version 8; replacing persistent native quizzes (`create_quiz` / `create_canvas_quiz`) or Spec 0032 L3 Web UI plugins.
+Non-goals: introducing WebView as a default widget host; modifying `StudyCard.text` during normal widget interaction; bumping `StudyDocument` beyond format version 9; replacing persistent native quizzes (`create_quiz` / `create_canvas_quiz`) or Spec 0032 L3 Web UI plugins.
 
 ## Contract
 
@@ -19,6 +19,8 @@ Non-goals: introducing WebView as a default widget host; modifying `StudyCard.te
 - Interactive widget state is never owned solely by ephemeral `gpt_markdown` child `State` objects. It lives in an external `UiFabricStateStore` keyed by `(surfaceOwnerId, blockHash, key)` so streaming token refreshes never reset sliders, step toggles or quiz picks.
 - All rendered surfaces use Material 3 tonal surfaces and design tokens from [tokens.dart](../../app/lib/theme/tokens.dart) without nesting `GlassSurface`. All user-visible labels come from [app_zh.arb](../../app/lib/l10n/app_zh.arb).
 - Remote images stay blocked (`allowRemoteImages: false`); external links use the existing `openPlainLink` allowlist (`http`, `https`, `mailto`).
+
+[Shared chat citations](../../app/lib/features/chat/chat_citations.dart) pass unmodified fenced bodies to the component renderer. Evidence conversion runs once per inline field. [Canvas validation](../../daemon/internal/canvas/study_context.go) permits up to 64 additional response entries matching `^_ui\.[0-9a-f]{16}\.[a-z][a-z0-9_]{0,31}$`, each at most 512 UTF-8 bytes, independently of the 32 existing exercise responses of at most 16000 bytes each. Internal state is excluded from plain card text and model context. StudyDocument remains v9. The [library guide](../../daemon/internal/courses/readme.go) describes the stored documents.
 
 ### Native component catalog and safe math evaluator
 
@@ -50,7 +52,7 @@ Non-goals: introducing WebView as a default widget host; modifying `StudyCard.te
 
 - Whole-turn "keep on canvas" ([study_drawer_actions.dart](../../app/lib/features/study_canvas/study_drawer_actions.dart)) strips `[[e:...]]`, `[[next:...]]` and `ui:actions` blocks while retaining other `ui:*` blocks in `StudyCard(type: 'text', format: 'markdown')` and migrating the user's active sidebar widget state into `card.responses`.
 - Each sidebar `ui:*` block offers a single-block "pin to canvas" action that creates one compact Markdown card carrying `# <title>`, the block's Markdown source, turn provenance `sources` anchors, idempotent `generation = studyPinGeneration(session, '$turnId#$blockHash')`, and migrated state in `card.responses`. Pinning pushes one undo entry via `d.checkpoint()`, reveals an already-pinned card instead of duplicating it, and emits the existing `answer_pasted` signal.
-- Because widget interaction writes only to `StudyCard.responses`, `_rebaseMarkdownNotes` UTF-16 passage anchors on `card.text` remain intact. Saving a card prunes orphaned `_ui.*` keys whose block hash no longer exists in `card.text`. Daemon validation in [study_canvas.go](../../daemon/internal/canvas/study_canvas.go) enforces bounded key count and string lengths on `StudyObject.Responses`.
+- Because widget interaction writes only to `StudyCard.responses`, `_rebaseMarkdownNotes` UTF-16 passage anchors on `card.text` remain intact. Saving a card prunes orphaned `_ui.*` keys whose block hash no longer exists in `card.text`. Daemon validation in [study_context.go](../../daemon/internal/canvas/study_context.go) enforces bounded key count and string lengths on `StudyObject.Responses`.
 
 ## Plan
 
@@ -62,7 +64,7 @@ Non-goals: introducing WebView as a default widget host; modifying `StudyCard.te
 
 ## Verification
 
-- Commands: `(cd app && flutter test && flutter analyze --no-fatal-infos)`; `(cd daemon && go test -count=1 -race ./internal/library/...)`; `node scripts/run-gates.mjs`.
+- Commands: `(cd app && flutter test && flutter analyze --no-fatal-infos)`; `(cd daemon && go test -count=1 -race ./internal/canvas/...)`; `node scripts/run-gates.mjs`.
 - Scenarios:
   - **UI-01**: Streaming rebuilds preserve slider, step and check states in `UiFabricSessionStore`; narrow (340 dp) and wide (680 dp) widths produce zero layout overflow.
   - **UI-02**: Under `StudyTool.pen`, `eraser`, `pan`, `region` or active pinch, canvas UI Fabric widgets intercept zero pointer events and stylus ink draws cleanly over them.

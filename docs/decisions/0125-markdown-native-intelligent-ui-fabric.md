@@ -33,7 +33,7 @@ Chosen option: D. Coursive keeps standard Markdown as the single durable text re
 
 Standard Markdown constructs (callouts, `<details>`, GFM tables, checklists) upgrade automatically at zero token cost (Tier 0). High-value interactive learning widgets use compact line-oriented `ui:<kind>` fenced blocks that avoid JSON syntax noise and LaTeX double-escaping, reducing structured output tokens by roughly 60%–72% compared to equivalent JSON payloads while streaming line-by-line (Tier 1). Heavy tool-backed artifacts (`quiz`, `timeline`, plugin views) bind through single-line `ui:ref` blocks (Tier 2) and share native widgets with Spec 0032's `DeclarativeRenderer`. Surface behavior diverges explicitly by host policy (`sidebar`, `assistant`, `canvas`, `aside`, `reader`): canvas widget state persists in existing `StudyCard.responses` under `_ui.<blockHash>.<key>` so `card.text` and passage anchors never shift, stylus and pan tools retain hit-test priority, and `daemon/internal/portable` deterministically lowers `ui:*` blocks to plain Markdown on export.
 
-This decision complements [decision 0005](0005-plugins-as-pi-extensions-with-declarative-views.md), [decision 0029](0029-host-issued-evidence-markers.md), [decision 0033](0033-plugin-fabric-and-ui-extension-protocol.md) and [decision 0106](0106-reversible-local-assistant-actions.md) without superseding them. Normative contracts are drafted in [draft-intelligent-ui-fabric-protocol.md](../specs/draft-intelligent-ui-fabric-protocol.md) and [draft-intelligent-ui-fabric-surfaces.md](../specs/draft-intelligent-ui-fabric-surfaces.md).
+This decision complements [decision 0005](0005-plugins-as-pi-extensions-with-declarative-views.md), [decision 0029](0029-host-issued-evidence-markers.md), [decision 0033](0033-plugin-fabric-and-ui-extension-protocol.md) and [decision 0106](0106-reversible-local-assistant-actions.md) without superseding them. Normative contracts live in [0053-intelligent-ui-fabric-protocol.md](../specs/0053-intelligent-ui-fabric-protocol.md) and [0054-intelligent-ui-fabric-surfaces.md](../specs/0054-intelligent-ui-fabric-surfaces.md).
 
 ### Consequences
 
@@ -70,7 +70,7 @@ This decision complements [decision 0005](0005-plugins-as-pi-extensions-with-dec
 ## Links
 
 - Design reference (PRD): [intelligent-ui-fabric.md](../intelligent-ui-fabric.md)
-- Draft contracts: [draft-intelligent-ui-fabric-protocol.md](../specs/draft-intelligent-ui-fabric-protocol.md), [draft-intelligent-ui-fabric-surfaces.md](../specs/draft-intelligent-ui-fabric-surfaces.md)
+- Contracts: [0053-intelligent-ui-fabric-protocol.md](../specs/0053-intelligent-ui-fabric-protocol.md), [0054-intelligent-ui-fabric-surfaces.md](../specs/0054-intelligent-ui-fabric-surfaces.md)
 - Related repository decisions: [0005](0005-plugins-as-pi-extensions-with-declarative-views.md), [0029](0029-host-issued-evidence-markers.md), [0033](0033-plugin-fabric-and-ui-extension-protocol.md), [0106](0106-reversible-local-assistant-actions.md)
 - Tracking epic: https://github.com/WALKERKILLER/Coursive/issues/173
 - Google A2UI specification and repository: https://github.com/a2ui-project/a2ui and https://a2ui.org/

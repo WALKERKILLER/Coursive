@@ -1,13 +1,13 @@
 # Intelligent UI Fabric: Markdown-native protocol, agent policy and portable fallback
 
 Artifact-Version: 1
-Status: Draft
+Status: Approved
 
 ## Intent
 
 Coursive renders assistant replies and canvas notes as local-first Markdown. Learners working on derivations, formulas, function plots, concept comparisons and quick self-checks need inline interactive learning components without sacrificing Markdown storage, inflating LLM token cost, bypassing grounded citation verification or leaking machine syntax into external exports.
 
-This draft spec defines the cross-module wire and text contract for the Intelligent UI Fabric layer: the three-tier progressive enhancement model, the line-oriented micro-DSL fenced block syntax, token and size limits, agent prompt and history-compaction rules, citation verification inside UI blocks, and deterministic plain-Markdown export fallback. Flutter rendering, component behaviors, sidebar versus canvas surface policies and canvas state persistence live in [draft-intelligent-ui-fabric-surfaces.md](draft-intelligent-ui-fabric-surfaces.md). The architectural rationale is recorded in [decision 0125](../decisions/0125-markdown-native-intelligent-ui-fabric.md) and the full design reference is [intelligent-ui-fabric.md](../intelligent-ui-fabric.md). Tracking epic: [#173](https://github.com/WALKERKILLER/Coursive/issues/173).
+This spec defines the cross-module wire and text contract for the Intelligent UI Fabric layer: the three-tier progressive enhancement model, the line-oriented micro-DSL fenced block syntax, token and size limits, agent prompt and history-compaction rules, citation verification inside UI blocks, and deterministic plain-Markdown export fallback. Flutter rendering, component behaviors, sidebar versus canvas surface policies and canvas state persistence live in [0054-intelligent-ui-fabric-surfaces.md](0054-intelligent-ui-fabric-surfaces.md). The architectural rationale is recorded in [decision 0125](../decisions/0125-markdown-native-intelligent-ui-fabric.md) and the full design reference is [intelligent-ui-fabric.md](../intelligent-ui-fabric.md). Tracking epic: [#173](https://github.com/WALKERKILLER/Coursive/issues/173).
 
 Non-goals: replacing Markdown with standalone JSONL or a proprietary full-response DSL; permitting raw HTML, CSS, JavaScript or executable Dart from the model; creating new canvas-mutation tools outside existing approval and undo paths; changing `StudyDocument` major format versions or sync protocols.
 
@@ -28,6 +28,12 @@ Non-goals: replacing Markdown with standalone JSONL or a proprietary full-respon
 - Parsers process lines incrementally while a fence is unclosed (`closed == false`). A malformed line degrades to plain text; an unknown `<kind>` or over-limit block degrades to a collapsible readable card rather than throwing an error.
 - Hard bounds enforced identically by Flutter and Go: single `ui:*` block body at most **4 KiB** UTF-8 and **64 lines**; at most **4** `ui:*` blocks parsed per message or card (excess blocks render as collapsed plain blocks).
 
+### Field and line conventions
+
+The [shared cases](fixtures/ui-fabric/cases.json) encode ordered pairs of field name and value. An empty name denotes an item. Repeated names preserve order. A title may follow the opening language as `title="…"`. In a streaming preview the last unfinished line waits for a newline. A static export retains that line. Body limits exclude the line break immediately before the closing fence. Unknown or excessive blocks export as quoted text. Actions are always omitted. Ordinary fences match their opening character and minimum length.
+
+Steps use numbered `name | detail` items. Cards use `front | back`. Comparisons use `cols`, pipe rows and `verdict`. A check starts at `q`, uses repeated `a` options with a leading star on the correct choice or a free response `answer`, then `why`. Math accepts `tex`, repeated `expr`, `x` ranges, `param name` values with range and step, `mark` coordinates and a `note`. Flow uses `dir` and `A[label] -> B[label]: caption`. References bind only to results the host already authorizes. The [library guide](../../daemon/internal/courses/readme.go) describes storage in v5 Spaces. StudyDocument stays at v9. The [surface contract](0054-intelligent-ui-fabric-surfaces.md) defines the response quota.
+
 ### Agent prompt, history compaction and citation integrity
 
 - Base UI Fabric guidance added to the system prompts in [canvas-agent.mjs](../../agent/src/canvas-agent.mjs) and [host.mjs](../../agent/src/host.mjs) stays at or below **280 tokens**. It instructs the model to keep ordinary answers in plain Markdown, emit at most **2** `ui:*` blocks per reply, and avoid `ui:check` when `create_quiz` or `create_canvas_quiz` is called.
@@ -44,7 +50,7 @@ Non-goals: replacing Markdown with standalone JSONL or a proprietary full-respon
 
 ## Plan
 
-1. Review and approve this draft spec alongside [draft-intelligent-ui-fabric-surfaces.md](draft-intelligent-ui-fabric-surfaces.md) and publish shared cross-platform fixtures under `docs/specs/fixtures/ui-fabric/cases.json` ([UF-01 #174](https://github.com/WALKERKILLER/Coursive/issues/174)).
+1. Align this spec with [0054-intelligent-ui-fabric-surfaces.md](0054-intelligent-ui-fabric-surfaces.md) and publish shared cross-platform fixtures under `docs/specs/fixtures/ui-fabric/cases.json` ([UF-01 #174](https://github.com/WALKERKILLER/Coursive/issues/174)).
 2. Implement `agent/src/ui-fabric.mjs` and wire prompt policy, history compaction and citation verification in `canvas-agent.mjs`, `host.mjs` and `canvas-workspace.mjs` ([UF-04 #177](https://github.com/WALKERKILLER/Coursive/issues/177)).
 3. Implement `daemon/internal/portable/ui_fallback.go` and connect `portable.go` plus `study_export.dart` to the shared golden fixture suite ([UF-08 #181](https://github.com/WALKERKILLER/Coursive/issues/181)).
 
