@@ -189,6 +189,20 @@ void main() {
     doc.connections.first
       ..showLabel = true
       ..label = '连线说明';
+    doc.cards.first.title = 'No inferred caption';
+    doc.cards.add(
+      StudyCard(
+        id: 'original',
+        type: 'pdf',
+        layer: 'main',
+        path: 'original.png',
+        text: '原页选区',
+        textBoxes: const [
+          {'start': 0, 'end': 4, 'x': .1, 'y': .25, 'w': .8, 'h': .2},
+        ],
+        rect: const ui.Rect.fromLTWH(0, 430, 160, 160),
+      ),
+    );
     final file = target('unicode.pdf');
     await CanvasSceneRenderer(await capture(doc)).pdf(file, compress: false);
     final raw = latin1.decode(await file.readAsBytes());
@@ -219,11 +233,13 @@ function run(args) {
       '跨页卡片',
       '第一行',
       '第二页测试',
+      '原页选区',
     ]) {
       expect(text, contains(sent));
       expect(sent.allMatches(text), hasLength(1));
     }
     expect(text, isNot(contains('attachment')));
+    expect(text, isNot(contains('No inferred caption')));
   });
   test('rescue freezes RAM and failed disk publication retains the previous output', () async {
     final d = sample();

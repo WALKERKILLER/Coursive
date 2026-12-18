@@ -1,3 +1,5 @@
+import '../study_canvas/reading_glow.dart' show ReadingOrb, ReadingShimmer;
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -239,20 +241,21 @@ class ChatMessageView extends StatelessWidget {
       }
     }
     if (pending && (model.blocks.isEmpty || model.status != null)) {
+      final label = Text(
+        model.status ?? (drawer ? l10n.drawerBusy : l10n.chatThinking),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+      );
       children.add(
         Padding(
           padding: const EdgeInsets.symmetric(vertical: Space.sm),
           child: Row(
             children: [
-              const ExpressiveLoader(size: 22),
+              if (card) const ReadingOrb() else const ExpressiveLoader(size: 22),
               const SizedBox(width: Space.sm),
               Flexible(
-                child: Text(
-                  model.status ?? (drawer ? l10n.drawerBusy : l10n.chatThinking),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                ),
+                child: card ? ReadingShimmer(active: true, color: cs.onSurfaceVariant, child: label) : label,
               ),
             ],
           ),
