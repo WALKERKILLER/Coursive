@@ -5681,5 +5681,17 @@
   "fabricExample": "示例",
   "fabricDetails": "详情",
   "fabricCopyRow": "复制此行",
-  "fabricFilter": "筛选表格"
+  "fabricFilter": "筛选表格",
+  "fabricSteps": "分步推导",
+  "fabricCheck": "随堂快测",
+  "fabricCompare": "对比",
+  "fabricActions": "下一步",
+  "fabricPin": "钉到画布",
+  "fabricSource": "查看原文",
+  "fabricExpand": "全部展开",
+  "fabricCollapse": "全部收起",
+  "fabricAnswer": "输入答案并按回车",
+  "fabricCorrect": "回答正确",
+  "fabricIncorrect": "再想一想",
+  "fabricAskStep": "此步不懂"
 }

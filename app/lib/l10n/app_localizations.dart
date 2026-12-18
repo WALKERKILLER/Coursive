@@ -18666,6 +18666,78 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'筛选表格'**
   String get fabricFilter;
+
+  /// No description provided for @fabricSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'分步推导'**
+  String get fabricSteps;
+
+  /// No description provided for @fabricCheck.
+  ///
+  /// In zh, this message translates to:
+  /// **'随堂快测'**
+  String get fabricCheck;
+
+  /// No description provided for @fabricCompare.
+  ///
+  /// In zh, this message translates to:
+  /// **'对比'**
+  String get fabricCompare;
+
+  /// No description provided for @fabricActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一步'**
+  String get fabricActions;
+
+  /// No description provided for @fabricPin.
+  ///
+  /// In zh, this message translates to:
+  /// **'钉到画布'**
+  String get fabricPin;
+
+  /// No description provided for @fabricSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看原文'**
+  String get fabricSource;
+
+  /// No description provided for @fabricExpand.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部展开'**
+  String get fabricExpand;
+
+  /// No description provided for @fabricCollapse.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部收起'**
+  String get fabricCollapse;
+
+  /// No description provided for @fabricAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入答案并按回车'**
+  String get fabricAnswer;
+
+  /// No description provided for @fabricCorrect.
+  ///
+  /// In zh, this message translates to:
+  /// **'回答正确'**
+  String get fabricCorrect;
+
+  /// No description provided for @fabricIncorrect.
+  ///
+  /// In zh, this message translates to:
+  /// **'再想一想'**
+  String get fabricIncorrect;
+
+  /// No description provided for @fabricAskStep.
+  ///
+  /// In zh, this message translates to:
+  /// **'此步不懂'**
+  String get fabricAskStep;
 }
 
 class _AppLocalizationsDelegate

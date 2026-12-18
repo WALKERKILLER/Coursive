@@ -10580,4 +10580,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fabricFilter => 'Filter table';
+
+  @override
+  String get fabricSteps => 'Walkthrough';
+
+  @override
+  String get fabricCheck => 'Quick check';
+
+  @override
+  String get fabricCompare => 'Compare';
+
+  @override
+  String get fabricActions => 'Next steps';
+
+  @override
+  String get fabricPin => 'Pin to canvas';
+
+  @override
+  String get fabricSource => 'View source';
+
+  @override
+  String get fabricExpand => 'Expand all';
+
+  @override
+  String get fabricCollapse => 'Collapse all';
+
+  @override
+  String get fabricAnswer => 'Enter your answer and press return';
+
+  @override
+  String get fabricCorrect => 'Correct';
+
+  @override
+  String get fabricIncorrect => 'Try again';
+
+  @override
+  String get fabricAskStep => 'Ask about this step';
 }

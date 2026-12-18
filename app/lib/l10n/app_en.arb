@@ -375,5 +375,17 @@
   "fabricExample": "Example",
   "fabricDetails": "Details",
   "fabricCopyRow": "Copy row",
-  "fabricFilter": "Filter table"
+  "fabricFilter": "Filter table",
+  "fabricSteps": "Walkthrough",
+  "fabricCheck": "Quick check",
+  "fabricCompare": "Compare",
+  "fabricActions": "Next steps",
+  "fabricPin": "Pin to canvas",
+  "fabricSource": "View source",
+  "fabricExpand": "Expand all",
+  "fabricCollapse": "Collapse all",
+  "fabricAnswer": "Enter your answer and press return",
+  "fabricCorrect": "Correct",
+  "fabricIncorrect": "Try again",
+  "fabricAskStep": "Ask about this step"
 }

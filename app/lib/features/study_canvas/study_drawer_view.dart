@@ -293,6 +293,7 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
       return CanvasTurnLinks(
         owner.chatActions,
         anchor: turnKey(id),
+        prefill: (s) => input.text = s,
         minimumHeight: identical(raw, tail) && id == anchorTurnId ? height : 0,
         thinkingOpen: open,
         binding: binding > 0,

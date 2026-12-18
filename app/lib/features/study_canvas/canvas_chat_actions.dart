@@ -51,6 +51,12 @@ class CanvasChatActions implements ChatCanvasActions {
   void revealCard(StudyCard card) => owner.drawer.revealCard(card);
 
   @override
+  void seekRecording(int seconds) {
+    final lecture = owner.widget.player?.lectureId;
+    if (lecture != null) owner.evidence.showCanvasRecording(lecture, seconds * 1000, play: true);
+  }
+
+  @override
   void followEvidence(Map ref) => owner.evidence.followEvidence(ref);
 
   @override

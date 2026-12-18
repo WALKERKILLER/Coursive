@@ -10466,4 +10466,40 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fabricFilter => '筛选表格';
+
+  @override
+  String get fabricSteps => '分步推导';
+
+  @override
+  String get fabricCheck => '随堂快测';
+
+  @override
+  String get fabricCompare => '对比';
+
+  @override
+  String get fabricActions => '下一步';
+
+  @override
+  String get fabricPin => '钉到画布';
+
+  @override
+  String get fabricSource => '查看原文';
+
+  @override
+  String get fabricExpand => '全部展开';
+
+  @override
+  String get fabricCollapse => '全部收起';
+
+  @override
+  String get fabricAnswer => '输入答案并按回车';
+
+  @override
+  String get fabricCorrect => '回答正确';
+
+  @override
+  String get fabricIncorrect => '再想一想';
+
+  @override
+  String get fabricAskStep => '此步不懂';
 }

@@ -36,6 +36,7 @@ import '../study_canvas/study_conversation_widgets.dart';
 import 'chat_session_adapter.dart';
 import 'chat_turn_actions.dart';
 import 'chat_citations.dart';
+import '../../widgets/ui_fabric/fabric_parser.dart';
 
 class ChatMessageView extends StatelessWidget {
   const ChatMessageView({super.key, required this.model, required this.busy, this.attachments});
@@ -148,6 +149,7 @@ class ChatMessageView extends StatelessWidget {
         ctxLecture = '${a['lecture_id']}';
       }
     }
+    var fabricPrefix = 0;
     for (var i = 0; i < model.blocks.length; i++) {
       final b = model.blocks[i];
       final live = pending && i == model.blocks.length - 1;
@@ -236,7 +238,8 @@ class ChatMessageView extends StatelessWidget {
           }
         default:
           if (b.text.isNotEmpty) {
-            children.add(ChatCitations(model: model, text: b.text, lecture: ctxLecture, live: live));
+            children.add(ChatCitations(model: model, text: b.text, lecture: ctxLecture, live: live, fabricPrefix: fabricPrefix));
+            if (i + 1 < model.blocks.length) fabricPrefix += fabricBlocks(b.text).length;
           }
       }
     }

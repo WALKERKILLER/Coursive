@@ -7,6 +7,7 @@ import '../../core/study_reference.dart';
 import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/coursive_markdown.dart';
+import '../../widgets/ui_fabric/fabric_context.dart';
 import '../../l10n/l10n.dart';
 import '../plugins/plugin_views.dart';
 import '../study_canvas/study_citations.dart';
@@ -24,10 +25,12 @@ class ChatCitations extends StatelessWidget {
     required this.text,
     required this.lecture,
     required this.live,
+    this.fabricPrefix = 0,
   });
   final ChatMessageModel model;
   final String text, lecture;
   final bool live;
+  final int fabricPrefix;
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -50,8 +53,25 @@ class ChatCitations extends StatelessWidget {
         : null;
     final cite = links?.cite;
     final body = CoursiveMarkdown(
-      refs == null ? text : studyEvidenceMarkdown(text, refs),
-      allowRemoteImages: turn == null,
+      text,
+      allowRemoteImages: false,
+      fabricPrefix: fabricPrefix,
+      fabric: UiFabricContext(
+        turn == null ? UiFabricSurface.assistant : links?.aside == true ? UiFabricSurface.aside : UiFabricSurface.sidebar,
+        scopeId: model.fabricScope ?? model.id,
+        store: model.fabricStore ?? chatFabricState(turn ?? model),
+        interactive: links?.interactive ?? true,
+        lodScale: links?.lodScale ?? 1,
+        onPinBlock: links?.pinBlock,
+        onAskFollowup: model.prefill ?? links?.prefill ?? links?.onFollowup,
+        prepareEvidence: refs == null ? null : (field) => studyEvidenceMarkdown(field, refs),
+        onFollowEvidence: refs == null || owner == null ? null : (id) {
+          final ref = refs.where((e) => e['id'] == id).firstOrNull;
+          if (ref != null) cite == null ? owner.followEvidence(ref) : cite(ref);
+        },
+        onSeek: owner?.seekRecording ?? (onAction == null ? null : (seconds) =>
+          onAction({'kind': 'seek', 'lecture_id': lecture, 'seconds': seconds})),
+      ),
       isStreaming: live,
       style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.65),
       compactHeadings: turn != null,

@@ -198,6 +198,7 @@ class CanvasConversationCardViewState extends State<CanvasConversationCardView> 
         branch: widget.branchActions?.call(turn),
         answerAnchor: newest && card.canvasAside ? _latestAnswer : null,
         history: widget.turns,
+        aside: true,
         pinConversation: card.selectionAside ? null : card.conversationId,
         onFollowup: (text) {
           widget.input.text = text;

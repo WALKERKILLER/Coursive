@@ -332,7 +332,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
   Widget build(BuildContext context) {
     final a = context.watch<AssistantController>();
     _bindDraft(a);
-    final session = AssistantSessionAdapter(a, onAction: runAction, space: a.ready ? _space(a) : null);
+    final session = AssistantSessionAdapter(a, onAction: runAction, prefill: (s) => _input.text = s, space: a.ready ? _space(a) : null);
     final cs = Theme.of(context).colorScheme;
     return Column(
       children: [

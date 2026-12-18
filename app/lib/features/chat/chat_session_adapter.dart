@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/ui_fabric/fabric_context.dart';
+import '../../widgets/ui_fabric/fabric_state.dart';
 import 'chat_canvas_actions.dart';
 import 'chat_turn_actions.dart';
 import '../study_canvas/study_citations.dart';
 import '../../core/api.dart';
 import '../../core/chat_core.dart';
 import '../assistant/assistant_controller.dart';
+
+final _sessions = Expando<UiFabricSessionStore>();
+UiFabricSessionStore chatFabricState(Object owner) => _sessions[owner] ??= UiFabricSessionStore();
 
 /// A read projection and commands for an existing session. A surface may come
 /// and go without cancelling a run, persisting a draft or replaying appOps.
@@ -26,9 +31,10 @@ abstract interface class ChatSessionAdapter<T> {
 }
 
 class AssistantSessionAdapter implements ChatSessionAdapter<ChatMessage> {
-  AssistantSessionAdapter(this.session, {this.space, this.onAction})
+  AssistantSessionAdapter(this.session, {this.space, this.onAction, this.prefill})
     : rows = List.unmodifiable(session.messages);
   final AssistantController session;
+  final ValueChanged<String>? prefill;
   final ValueChanged<Map<String, dynamic>>? onAction;
   @override
   ChatMessageModel project(int index) {
@@ -43,6 +49,9 @@ class AssistantSessionAdapter implements ChatSessionAdapter<ChatMessage> {
     }
     return ChatMessageModel(
       blocks: m.blocks,
+      fabricScope: '$thread/${m.turnId ?? index}',
+      fabricStore: chatFabricState(core),
+      prefill: prefill,
       assistant: m,
       user: user,
       onAction: onAction,
@@ -103,6 +112,8 @@ class CanvasConversationAdapter implements ChatSessionAdapter<Map> {
     return ChatMessageModel.canvas(
       t,
       links: bind?.call(t, newest),
+      fabricScope: '$thread/${t['id']}',
+      fabricStore: chatFabricState(core),
       running: running(t),
       newest: newest,
       busy: busy,
@@ -145,6 +156,8 @@ class ChatMessageModel {
   factory ChatMessageModel.canvas(
     Map t, {
     CanvasTurnLinks? links,
+    String? fabricScope,
+    UiFabricStateStore? fabricStore,
     bool running = false,
     bool newest = false,
     bool busy = false,
@@ -160,6 +173,8 @@ class ChatMessageModel {
       question: t['question'] as String?,
       id: '${t['id'] ?? ''}',
       turn: t,
+      fabricScope: fabricScope,
+      fabricStore: fabricStore,
       links: links,
       blocks: [if (text.isNotEmpty) ChatBlock.text(text)],
       streaming: pending,
@@ -171,6 +186,7 @@ class ChatMessageModel {
   }
   const ChatMessageModel({
     this.id = '',
+    this.fabricScope, this.fabricStore, this.prefill,
     this.question,
     this.blocks = const [],
     this.assistant,
@@ -185,6 +201,9 @@ class ChatMessageModel {
     this.onAction,
   });
   final String id;
+  final String? fabricScope;
+  final UiFabricStateStore? fabricStore;
+  final ValueChanged<String>? prefill;
   final String? question, status, error;
   final List<ChatBlock> blocks;
   final bool streaming;
@@ -201,6 +220,8 @@ class CanvasTurnLinks {
   const CanvasTurnLinks(
     this.owner, {
     this.anchor,
+    this.prefill, this.pinBlock, this.aside = false,
+    this.interactive = true, this.lodScale = 1,
     this.answerAnchor,
     this.minimumHeight = 0,
     this.branch,
@@ -224,6 +245,10 @@ class CanvasTurnLinks {
     this.binding = false,
   });
   final ChatCanvasActions owner;
+  final ValueChanged<String>? prefill;
+  final FabricPin? pinBlock;
+  final bool aside, interactive;
+  final double lodScale;
   final Key? anchor, answerAnchor;
   final double minimumHeight;
   final ChatBranch? branch;
