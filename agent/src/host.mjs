@@ -1,4 +1,4 @@
-import {uiFabricPrompt} from "./ui-fabric.mjs";
+import {compactFabricHistory,uiFabricPrompt} from "./ui-fabric.mjs";
 import {migrateSocratic,skillPrompt} from "./builtin-skills.mjs";
 // Coursive agent host: a minimal Pi agent embedded through the SDK.
 // daemon starts this process, reads "AGENT_READY <port>" and proxies /agent/*.
@@ -360,7 +360,7 @@ async function openConversation(id, init = { kind: "chat" }) {
  const transform=session.agent.transformContext;
  session.agent.transformContext=async (messages,signal)=>{
   const current=transform?await transform(messages,signal):messages;
-  return withFileParts(current,conv.fileParts??[]);
+  return withFileParts(compactFabricHistory(current),conv.fileParts??[]);
  };
 	if (!id && conv.kind === "bot") await bot.setSession(session.sessionId);
 	else if (!id && conv.kind !== "chat") await bot.setKind(session.sessionId, { kind: conv.kind, course_id: conv.course_id });

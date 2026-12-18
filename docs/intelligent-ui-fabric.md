@@ -2,7 +2,7 @@
 
 > **设计参考**
 > 适用仓库：[WALKERKILLER/Coursive](https://github.com/WALKERKILLER/Coursive)
-> 协议契约：[0053-intelligent-ui-fabric-protocol.md](specs/0053-intelligent-ui-fabric-protocol.md) · [0054-intelligent-ui-fabric-surfaces.md](specs/0054-intelligent-ui-fabric-surfaces.md)
+> 协议契约：[draft-intelligent-ui-fabric-protocol.md](specs/draft-intelligent-ui-fabric-protocol.md) · [draft-intelligent-ui-fabric-surfaces.md](specs/draft-intelligent-ui-fabric-surfaces.md)
 > 架构决策：[decision 0125](decisions/0125-markdown-native-intelligent-ui-fabric.md)
 > 跟踪 Epic：[Epic #173](https://github.com/WALKERKILLER/Coursive/issues/173)（子任务 [#174](https://github.com/WALKERKILLER/Coursive/issues/174)–[#181](https://github.com/WALKERKILLER/Coursive/issues/181)）
 > 目标读者：产品负责人、Flutter/Go/Node.js 开发者、Agent 工程师、代码审查者。
@@ -15,7 +15,7 @@
 
 学生可以在回复到达时展开推导、调整函数参数、检查答案，再把要保留的内容钉到画布。助手、抽屉和画布对话卡经[共享聊天入口](../app/lib/features/chat/chat_citations.dart)渲染同一份 Markdown。画布和精读器使用相同的原生组件，但分别处理笔墨、缩放和划词定位。
 
-组件只接收宿主已有的能力。选择一步追问时，抽屉显示所引用的原文，学生决定何时发送。保存组件状态不会改变原文。需要分享时，应用根据[协议](specs/0053-intelligent-ui-fabric-protocol.md)将交互内容转换为普通 Markdown。
+组件只接收宿主已有的能力。选择一步追问时，抽屉显示所引用的原文，学生决定何时发送。保存组件状态不会改变原文。需要分享时，应用根据[协议](specs/draft-intelligent-ui-fabric-protocol.md)将交互内容转换为普通 Markdown。
 
 ---
 
@@ -164,7 +164,7 @@ v1 版本聚焦 8 个最高频、最贴合录播课与画布学习的原生组�
 
 ## 6. 侧栏与画布的差异化产品设计
 
-侧栏对话区与学习画布承载不同的学习心智。UI Fabric 层通过 `UiFabricSurfacePolicy` 注入渲染上下文，使同一份 Markdown 源码在两个界面下呈现恰当的形态与交互。
+侧栏对话区与学习画布承载不同的学习心智。UI Fabric 层通过 `UiFabricContext` 注入渲染上下文，使同一份 Markdown 源码在两个界面下呈现恰当的形态与交互。
 
 ### 6.1 双界面行为对照矩阵
 
@@ -224,7 +224,7 @@ v1 版本聚焦 8 个最高频、最贴合录播课与画布学习的原生组�
 |---|---|
 | 恶意代码注入 / XSS | 零 HTML 渲染、零 JS `eval`、零动态 Dart 代码；所有组件由 Flutter 原生白名单渲染；数学求值器仅支持白名单纯函数。 |
 | Prompt 注入诱导执行写操作 | `ui:actions` 仅支持 `ask`（填入输入框，不自动发送）和 `seek`/`open_source`（只读跳转）；所有写画布/删文件仍走现有 `operate.mjs` 与审批弹窗。 |
-| 超大或畸形输出导致卡顿/OOM | 单块源码上限 **4 KiB / 64 行**；单条消息最多解析 **4 个** `ui:*` 块，超出部分静默退化为折叠代码块；每条曲线的采样点 ≤ 240；表达式 AST 深度 ≤ 16。 |
+| 超大或畸形输出导致卡顿/OOM | 围栏首行信息与正文分别限 **4 KiB**，正文最多 **64 行**；单条消息最多解析 **4 个** `ui:*` 块，超出部分静默退化为折叠代码块；每条曲线的采样点 ≤ 240；表达式 AST 深度 ≤ 16。 |
 | 外部追踪与隐私泄露 | 组件内图片遵循 `allowRemoteImages: false`；外部链接仅允许 `http/https/mailto` 且经系统外链提示打开。 |
 | 旧版客户端兼容 | 未支持某新 `<kind>` 时，不报错，显示带标题的柔和卡片并可展开查看人类可读的原文本。 |
 

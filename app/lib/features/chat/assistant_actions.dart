@@ -122,7 +122,7 @@ class _TurnActionsState extends State<AssistantTurnActions> {
           ? null
           : () async {
               try {
-                await Clipboard.setData(ClipboardData(text: portableFabricMarkdown(text)));
+                await Clipboard.setData(ClipboardData(text: portableAnswerMarkdown(text)));
                 if (context.mounted) {
                   showToast(context, l10n.commonCopied, kind: ToastKind.success);
                 }

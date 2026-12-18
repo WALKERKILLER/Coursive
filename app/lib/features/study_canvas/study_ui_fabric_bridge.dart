@@ -30,7 +30,7 @@ class CanvasCardFabricStateStore extends UiFabricStateStore {
   @override
   void write(String scope, String hash, String key, String value) {
     final id = '_ui.$hash.$key';
-    final responses = card.responses;
+    var responses = card.responses;
     if (editable?.call() == false ||
         responses[id] == value ||
         !fabricStateKey.hasMatch(id) ||
@@ -39,7 +39,9 @@ class CanvasCardFabricStateStore extends UiFabricStateStore {
     }
     if (!responses.containsKey(id) &&
         responses.keys.where((k) => k.startsWith('_ui.')).length >= 64) {
-      return;
+      card.pruneFabricState();
+      responses = card.responses;
+      if (responses.keys.where((k) => k.startsWith('_ui.')).length >= 64) return;
     }
     responses[id] = value;
     changed();

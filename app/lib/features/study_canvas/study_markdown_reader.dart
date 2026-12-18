@@ -103,6 +103,10 @@ mixin StudyMarkdownEditing on MaterialReaderBase {
         ? math.max(coursiveMarkdownBodyStart(body), pinnedFabricPrefix(card))
         : 0;
     if (header > 0) body = body.substring(header);
+    final fabricIndex = FabricIndex();
+    for (var i=0; i<block; i++) {
+      fabricIndex.add(card.blocks[i].text);
+    }
     final rawOffset = sectionOffset ?? (header == 0 ? null : header);
     final links = canvasScope.media.lectureLinks;
     final content = MarkdownTimeScope(
@@ -125,8 +129,8 @@ mixin StudyMarkdownEditing on MaterialReaderBase {
           CoursiveMarkdown(
             body,
             fabric: cardFabric(canvasScope, card, blockIndex: block, offset: header),
-            fabricPrefix: block <= 0 ? 0 : card.blocks.take(block).fold<int>(
-              0, (n, item) => n + fabricBlocks(item.text).length),
+            fabricPrefix: fabricIndex.preceding,
+            fabricRepeats: block <= 0 ? const {} : fabricIndex.add(body),
             allowRemoteImages: !card.assistantMarkdown,
             lectureId: links.resolve(card).lectureId ?? '',
             onRef: openMarkdownReference,

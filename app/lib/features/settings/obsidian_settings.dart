@@ -170,6 +170,18 @@ class _ObsidianPageState extends State<ObsidianPage> {
           SettingsGroup(title: l10n.commonExport, children: [
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
+              title: Text(l10n.obsidianMermaid),
+              value: v['obsidian.mermaid'] == true,
+              onChanged: (on) async {
+                try {
+                  await widget.settings.put('obsidian.mermaid', on);
+                } catch (e) {
+                  if (context.mounted) showToast(context, l10n.commonSaveFailed(e), kind: ToastKind.error);
+                }
+              },
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
               title: Text(l10n.obsidianAutoExport),
               subtitle: Text(l10n.obsidianAutoExportHint),
               value: auto,

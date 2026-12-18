@@ -51,6 +51,23 @@ void main() {
     final s = '~~~ui:steps title="${'🎓' * 2048}"\n1. Readable\n~~~';
     expect(fabricBlocks(s).single.fallback, isTrue);
   });
+  test('plugin constant series cannot overflow the padded plot', () {
+    for (final y in [1.7e308, -1.7e308]) {
+      final data = PlotSamples.series([y]);
+      expect((data.top - data.bottom).isFinite, isTrue);
+      expect(data.top, greaterThan(data.bottom));
+    }
+    final marked = PlotSamples(
+      [
+        MathExpression.compile('x', variables: {'x'}),
+      ],
+      {},
+      '-1..1',
+      ['( 1, 2 )'],
+    );
+    expect(marked.markers, [const Offset(1, 2)]);
+  });
+
   test('extreme finite domains and signed zero stay safe', () {
     expect(MathExpression.compile('clamp(1,0,-0)').evaluate(), 0);
     final fn = MathExpression.compile('exp(x)', variables: {'x'});
@@ -64,6 +81,36 @@ void main() {
     expect(samples.curves.single.every((e) => e == null), isTrue);
     expect(samples.markers, isEmpty);
   });
+  testWidgets('links in streamed headers wait for a closed fence', (t) async {
+    var calls = 0;
+    final host = UiFabricContext(
+      UiFabricSurface.sidebar,
+      scopeId: 'a',
+      store: UiFabricSessionStore(),
+    );
+    Future<void> show(String close) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CoursiveMarkdown(
+              '~~~ui:steps title="[Open](https://example.invalid)"\n1. Step\n$close',
+              isStreaming: true,
+              fabric: host,
+              verifiedLinks: {'https://example.invalid': () => calls++},
+            ),
+          ),
+        ),
+      );
+      await t.pump();
+      await t.tap(find.text('Open', findRichText: true), warnIfMissed: false);
+    }
+
+    await show('');
+    expect(calls, 0);
+    await show('~~~');
+    expect(calls, 1);
+  });
+
   testWidgets(
     'unfinished actions never dispatch and a replacement starts clean',
     (t) async {

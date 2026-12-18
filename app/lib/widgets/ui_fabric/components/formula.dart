@@ -3,6 +3,7 @@ import 'package:val_latex_flutter/val_latex_flutter.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../theme/tokens.dart';
+import '../../charts.dart';
 import '../fabric_context.dart';
 import '../math_eval.dart';
 import 'plot.dart';
@@ -16,7 +17,7 @@ class FabricMath extends StatelessWidget {
     child: Math.tex(
       tex,
       parseOptions: const ParseOptions(strict: Strict.ignore, streaming: true),
-      textStyle: Theme.of(context).textTheme.titleMedium,
+      textStyle: Theme.of(context).textTheme.titleLarge,
       onError: (_, _) => Text(tex),
     ),
   );
@@ -32,7 +33,7 @@ class _Parameter {
   final double initial, low, high, step;
   static _Parameter? parse(String key, String text) {
     final id = key.substring(6);
-    if (!RegExp(r'^[a-z][a-z0-9_]{0,23}$').hasMatch(id) ||
+    if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9_]{0,23}$').hasMatch(id) ||
         {'pi', 'e'}.contains(id)) {
       return null;
     }
@@ -64,6 +65,7 @@ class FabricFormula extends StatefulWidget {
 class _FormulaState extends State<FabricFormula> {
   final _params = <_Parameter>[];
   final _expressions = <MathExpression>[];
+  final _labels = <String>[];
   final _invalid = <String>[];
   final _values = <String, double>{};
   int reset = 0;
@@ -84,10 +86,15 @@ class _FormulaState extends State<FabricFormula> {
     }
   }
 
+  // Parameter order is stable for a block hash. Use a separate namespace
+  // for uppercase identifiers outside the v9 state key grammar.
+  String _stateKey(_Parameter p) =>
+      p.id == p.id.toLowerCase() ? 'p_${p.id}' : 'var_${_params.indexOf(p)}';
+
   void _restore() {
     final state = widget.view.state;
     for (final p in _params) {
-      final value = double.tryParse(state['p_${p.id}'] ?? '');
+      final value = double.tryParse(state[_stateKey(p)] ?? '');
       _values[p.id] = value != null && value >= p.low && value <= p.high
           ? value
           : p.initial;
@@ -97,6 +104,7 @@ class _FormulaState extends State<FabricFormula> {
   void _compile() {
     _params.clear();
     _values.clear();
+    _labels.clear();
     _invalid.clear();
     _expressions.clear();
     final b = widget.view.block;
@@ -116,6 +124,7 @@ class _FormulaState extends State<FabricFormula> {
     for (final expr in b.values('expr')) {
       try {
         _expressions.add(MathExpression.compile(expr, variables: names));
+        _labels.add(expr);
       } on FormatException {
         _invalid.add(expr);
       }
@@ -124,7 +133,7 @@ class _FormulaState extends State<FabricFormula> {
 
   void _change(_Parameter p, double v) {
     _values[p.id] = v;
-    widget.view.set('p_${p.id}', v.toString());
+    widget.view.set(_stateKey(p), v.toString());
   }
 
   @override
@@ -132,13 +141,15 @@ class _FormulaState extends State<FabricFormula> {
     final view = widget.view, b = view.block;
     final plot = b.kind == 'plot';
     final theme = Theme.of(context);
-    final visual = Column(
+    final cs = theme.colorScheme, palette = curvePalette(theme.colorScheme);
+    const tabular = [FontFeature.tabularFigures()];
+    final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (b.value('tex').isNotEmpty)
-          FabricMath(b.value('tex'))
+          Center(child: FabricMath(b.value('tex')))
         else if (!plot)
-          for (final expr in b.values('expr')) FabricMath(expr),
+          for (final expr in b.values('expr')) Center(child: FabricMath(expr)),
         if (plot && _expressions.isNotEmpty)
           FabricPlot(
             key: ValueKey(reset),
@@ -147,24 +158,75 @@ class _FormulaState extends State<FabricFormula> {
             domain: b.value('x'),
             marks: b.values('mark').toList(),
           ),
-        if (plot)
-          for (final expr in b.values('expr'))
-            Text(expr, style: theme.textTheme.bodySmall),
+        if (plot && _labels.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: Space.sm),
+            child: ChartLegend(
+              series: [
+                for (final (i, name) in _labels.indexed)
+                  ChartSeries(name, palette[i % palette.length]),
+              ],
+            ),
+          ),
         if (!plot)
           for (final expr in _expressions)
             Text(
               '= ${formatScalar(expr.evaluate(_values))}',
-              style: theme.textTheme.titleMedium,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                color: cs.primary,
+                fontFeatures: tabular,
+              ),
             ),
         for (final s in _invalid) Text(s, style: theme.textTheme.bodySmall),
         for (final s in b.items) view.markdown(s),
       ],
     );
+    final visual = plot
+        ? content
+        : Container(
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              borderRadius: Corners.all(Corners.md),
+            ),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.all(Space.lg),
+            constraints: const BoxConstraints(minHeight: 114),
+            child: content,
+          );
     final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final p in _params) ...[
-          Text('${p.id} = ${formatScalar(_values[p.id])}   ${p.label}'),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  [p.id, if (p.label.isNotEmpty) p.label].join(' · '),
+                  style: theme.textTheme.labelLarge,
+                ),
+              ),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.md,
+                    vertical: Space.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cs.secondaryContainer,
+                    borderRadius: Corners.all(Corners.xl),
+                  ),
+                  child: Text(
+                    formatScalar(_values[p.id]),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: cs.onSecondaryContainer,
+                      fontFeatures: tabular,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
           Slider(
             min: p.low,
             max: p.high,
@@ -190,7 +252,7 @@ class _FormulaState extends State<FabricFormula> {
                 }
                 setState(() => reset++);
               },
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(Icons.refresh_rounded),
               label: Text(l10n.fabricReset),
             ),
           ),
@@ -200,7 +262,8 @@ class _FormulaState extends State<FabricFormula> {
     return LayoutBuilder(
       builder: (_, size) {
         if (view.host.surface == UiFabricSurface.reader &&
-            size.maxWidth >= 600) {
+            size.maxWidth >= 600 &&
+            (_params.isNotEmpty || plot || b.value('note').isNotEmpty)) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -212,7 +275,12 @@ class _FormulaState extends State<FabricFormula> {
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [visual, controls],
+          children: [
+            visual,
+            if (_params.isNotEmpty || b.value('note').isNotEmpty)
+              const SizedBox(height: Space.md),
+            controls,
+          ],
         );
       },
     );

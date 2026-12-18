@@ -19,8 +19,36 @@ Widget fabricCompare(BuildContext context, FabricBinding view) {
           for (var i = 0; i < cols.length; i++)
             Padding(
               padding: const EdgeInsets.all(Space.sm),
-              child: view.markdown(
-                '${narrow ? '**${cols[i]}**  ' : ''}${values.elementAtOrNull(i) ?? ''}',
+              child: DefaultTextStyle.merge(
+                style: TextStyle(
+                  color: selected
+                      ? colors.onSecondaryContainer
+                      : colors.onSurface,
+                  fontWeight: index < 0 ? FontWeight.w600 : null,
+                ),
+                child: narrow
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: Text(
+                              cols[i],
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: Space.sm),
+                          Expanded(
+                            flex: 3,
+                            child: view.markdown(
+                              values.elementAtOrNull(i) ?? '',
+                            ),
+                          ),
+                        ],
+                      )
+                    : view.markdown(values.elementAtOrNull(i) ?? ''),
               ),
             ),
         ];
@@ -31,6 +59,7 @@ Widget fabricCompare(BuildContext context, FabricBinding view) {
               ? colors.secondaryContainer
               : Colors.transparent,
           borderRadius: Corners.all(Corners.sm),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: index < 0
                 ? null
@@ -54,13 +83,18 @@ Widget fabricCompare(BuildContext context, FabricBinding view) {
           if (!narrow) row(cols, -1),
           for (var i = 0; i < rows.length; i++) ...[
             row(rows[i], i),
-            if (narrow) const Divider(),
+            if (i + 1 < rows.length) const Divider(height: Space.sm),
           ],
           if (verdict.isNotEmpty)
-            ColoredBox(
-              color: colors.tertiaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(Space.sm),
+            Container(
+              margin: const EdgeInsets.only(top: Space.md),
+              padding: const EdgeInsets.all(Space.md),
+              decoration: BoxDecoration(
+                color: colors.tertiaryContainer,
+                borderRadius: Corners.all(Corners.md),
+              ),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: colors.onTertiaryContainer),
                 child: view.markdown(verdict),
               ),
             ),

@@ -829,5 +829,201 @@
     "plain": "$$\n\\int_{-\\infty}^\\infty e^{-x^2}\\,dx = \\sqrt{\\pi}\n$$\n\nGaussian",
     "portable": "$$\n\\int_{-\\infty}^\\infty e^{-x^2}\\,dx = \\sqrt{\\pi}\n$$\n\nGaussian",
     "noDeepLinks": "$$\n\\int_{-\\infty}^\\infty e^{-x^2}\\,dx = \\sqrt{\\pi}\n$$\n\nGaussian"
+  },
+  {
+    "name": "fence-scope-0",
+    "markdown": "```x```\n```ui:steps\nVisible\n```",
+    "blocks": [
+      {
+        "kind": "steps",
+        "closed": true,
+        "fallback": false,
+        "fields": [
+          [
+            "",
+            "Visible"
+          ]
+        ]
+      }
+    ],
+    "plain": "```x```\n1. Visible",
+    "portable": "```x```\n1. Visible",
+    "noDeepLinks": "```x```\n1. Visible"
+  },
+  {
+    "name": "fence-scope-1",
+    "markdown": "    ```py\n```ui:steps\nVisible\n```",
+    "blocks": [
+      {
+        "kind": "steps",
+        "closed": true,
+        "fallback": false,
+        "fields": [
+          [
+            "",
+            "Visible"
+          ]
+        ]
+      }
+    ],
+    "plain": "    ```py\n1. Visible",
+    "portable": "    ```py\n1. Visible",
+    "noDeepLinks": "    ```py\n1. Visible"
+  },
+  {
+    "name": "fence-scope-2",
+    "markdown": "\t```py\n```ui:steps\nVisible\n```",
+    "blocks": [
+      {
+        "kind": "steps",
+        "closed": true,
+        "fallback": false,
+        "fields": [
+          [
+            "",
+            "Visible"
+          ]
+        ]
+      }
+    ],
+    "plain": "\t```py\n1. Visible",
+    "portable": "\t```py\n1. Visible",
+    "noDeepLinks": "\t```py\n1. Visible"
+  },
+  {
+    "name": "fence-scope-3",
+    "markdown": "   ~~~markdown\n    ~~~\n\t~~~\n   ~~~~\t\n```ui:steps\nVisible\n```",
+    "blocks": [
+      {
+        "kind": "steps",
+        "closed": true,
+        "fallback": false,
+        "fields": [
+          [
+            "",
+            "Visible"
+          ]
+        ]
+      }
+    ],
+    "plain": "   ~~~markdown\n    ~~~\n\t~~~\n   ~~~~\t\n1. Visible",
+    "portable": "   ~~~markdown\n    ~~~\n\t~~~\n   ~~~~\t\n1. Visible",
+    "noDeepLinks": "   ~~~markdown\n    ~~~\n\t~~~\n   ~~~~\t\n1. Visible"
+  },
+  {
+    "name": "unicode-whitespace",
+    "markdown": "```ui:steps　title=\"示例\"\n1.　计算\n```",
+    "blocks": [
+      {
+        "kind": "steps",
+        "closed": true,
+        "fallback": false,
+        "fields": [
+          [
+            "title",
+            "示例"
+          ],
+          [
+            "",
+            "计算"
+          ]
+        ]
+      }
+    ],
+    "plain": "### 示例\n\n1. 计算",
+    "portable": "### 示例\n\n1. 计算",
+    "noDeepLinks": "### 示例\n\n1. 计算"
+  },
+  {
+    "name": "choice-math",
+    "markdown": "```ui:check\nq: x\na: $|x|=1$ | *$P(A\\|B)$\n```",
+    "blocks": [
+      {
+        "kind": "check",
+        "closed": true,
+        "fallback": false,
+        "fields": [
+          [
+            "q",
+            "x"
+          ],
+          [
+            "a",
+            "$|x|=1$ | *$P(A\\|B)$"
+          ]
+        ]
+      }
+    ],
+    "plain": "1. x\n   - $|x|=1$\n   - $P(A\\|B)$\n\n> $P(A\\|B)$",
+    "portable": "1. x\n   - $|x|=1$\n   - $P(A\\|B)$\n\n> $P(A\\|B)$",
+    "noDeepLinks": "1. x\n   - $|x|=1$\n   - $P(A\\|B)$\n\n> $P(A\\|B)$"
+  },
+  {
+    "name": "choice-cleaning",
+    "markdown": "```ui:check\nq: x\na: [[e:e1]]*text | *right\n```",
+    "blocks": [
+      {
+        "kind": "check",
+        "closed": true,
+        "fallback": false,
+        "fields": [
+          [
+            "q",
+            "x"
+          ],
+          [
+            "a",
+            "[[e:e1]]*text | *right"
+          ]
+        ]
+      }
+    ],
+    "plain": "1. x\n   - *text\n   - right\n\n> right",
+    "portable": "1. x\n   - *text\n   - right\n\n> right",
+    "noDeepLinks": "1. x\n   - *text\n   - right\n\n> right"
+  },
+  {
+    "name": "empty-brackets",
+    "markdown": "```ui:flow\nA[] -> B[]\n```",
+    "blocks": [
+      {
+        "kind": "flow",
+        "closed": true,
+        "fallback": false,
+        "fields": [
+          [
+            "",
+            "A[] -> B[]"
+          ]
+        ]
+      }
+    ],
+    "plain": "1. A → B",
+    "portable": "1. A → B",
+    "noDeepLinks": "1. A → B"
+  },
+  {
+    "name": "case-sensitive-param",
+    "markdown": "```ui:formula\nexpr: A*x\nparam A: 1 (0..2, 1)\n```",
+    "blocks": [
+      {
+        "kind": "formula",
+        "closed": true,
+        "fallback": false,
+        "fields": [
+          [
+            "expr",
+            "A*x"
+          ],
+          [
+            "param A",
+            "1 (0..2, 1)"
+          ]
+        ]
+      }
+    ],
+    "plain": "$$\nA*x\n$$\n\n- A: 1 (0..2, 1)",
+    "portable": "$$\nA*x\n$$\n\n- A: 1 (0..2, 1)",
+    "noDeepLinks": "$$\nA*x\n$$\n\n- A: 1 (0..2, 1)"
   }
 ]

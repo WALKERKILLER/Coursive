@@ -15,14 +15,33 @@ import 'components/cards.dart';
 import 'components/flow.dart';
 import 'components/ref.dart';
 
-class FabricRegistry extends StatelessWidget {
+class FabricRegistry extends StatefulWidget {
   const FabricRegistry(this.host, this.block, this.markdown, {super.key});
   final UiFabricContext host;
   final FabricBlock block;
   final FabricText markdown;
   @override
+  State<FabricRegistry> createState() => _RegistryState();
+}
+
+class _RegistryState extends State<FabricRegistry> {
+  UiFabricContext get host => widget.host;
+  FabricBlock get block => widget.block;
+  FabricText get markdown => widget.markdown;
+  bool raw = false, expanded = false;
+
+  @override
+  void didUpdateWidget(FabricRegistry oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.host.scopeId != host.scopeId ||
+        (oldWidget.block.hash != block.hash && oldWidget.block.closed)) {
+      raw = expanded = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (block.kind == 'actions' && (!host.chat || !block.closed)) {
+    if (block.kind == 'actions' && (!host.allows('actions') || !block.closed)) {
       return const SizedBox.shrink();
     }
     host.store.bind(host.scopeId, block);
@@ -46,7 +65,7 @@ class FabricRegistry extends StatelessWidget {
   }
 
   Widget _build(BuildContext context) {
-    return FabricGate(
+    final content = FabricGate(
       host: host,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: Space.xs),
@@ -65,17 +84,19 @@ class FabricRegistry extends StatelessWidget {
               () => update(() {}),
             );
             if (block.tier0) return fabricTier0(context, view);
-            if (block.fallback || !host.allows(block.kind)) {
-              return ExpansionTile(
-                title: Text(l10n.fabricDetails),
-                children: [SelectableText(block.body)],
-              );
+            if (block.kind == 'actions' && !block.fallback) {
+              return fabricActions(view);
             }
             return _component(context, view);
           },
         ),
       ),
     );
+    // These controls synthesize labels or reorder the original rows.
+    // They must not participate in the enclosing prose selection registrar.
+    return !host.chat && (!block.tier0 || block.kind == 'table')
+        ? SelectionContainer.disabled(child: content)
+        : content;
   }
 
   Widget _component(BuildContext context, FabricBinding view) {
@@ -92,46 +113,90 @@ class FabricRegistry extends StatelessWidget {
       'actions' => l10n.fabricActions,
       _ => l10n.fabricDetails,
     };
-    final heavy = kind == 'plot' || kind == 'flow';
+    final cs = theme.colorScheme;
+    final fallback = block.fallback || !host.allows(kind);
+    final heavy = !fallback && (kind == 'plot' || kind == 'flow');
     final compact = heavy && host.surface == UiFabricSurface.aside;
     final summary = heavy && host.overview;
-    final reveal = !compact || view.flag('expanded');
-    final raw = view.flag('raw');
+    final reveal = (!compact && !fallback) || expanded;
     final pin = host.onPinBlock;
+    final ref = block.reference;
+    final resolved = ref == null || fallback
+        ? null
+        : host.resolveRef?.call(ref.$1, ref.$2);
+    final pinnable =
+        !fallback &&
+        block.closed &&
+        kind != 'actions' &&
+        (kind != 'ref' || resolved != null);
+    final title = fallback ? block.fallbackTitle : block.title;
+    final hasTitle = title.isNotEmpty && title != host.displayedTitle;
+    final dark = theme.brightness == Brightness.dark;
+    final base = dark ? cs.surfaceContainerHighest : cs.surfaceContainerLow;
+    final fill = Color.alphaBlend(
+      cs.primary.withValues(alpha: dark ? .055 : .025),
+      base,
+    );
     return Material(
-      color: theme.colorScheme.surfaceContainerHigh,
-      borderRadius: Corners.all(Corners.md),
+      color: fill,
+      shape: RoundedRectangleBorder(
+        borderRadius: Corners.all(Corners.lg),
+        side: BorderSide(
+          color: cs.outlineVariant.withValues(alpha: dark ? .65 : .48),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.all(Space.md),
+        padding: const EdgeInsets.fromLTRB(
+          Space.lg,
+          Space.sm,
+          Space.lg,
+          Space.lg,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
                 Expanded(
-                  child:
-                      block.title.isEmpty || block.title == host.displayedTitle
-                      ? Text(label, style: theme.textTheme.titleSmall)
-                      : markdown(block.title),
+                  child: DefaultTextStyle(
+                    style: theme.textTheme.titleSmall!.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurface,
+                    ),
+                    child: !hasTitle
+                        ? Text(label)
+                        : fallback
+                        ? Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          )
+                        : view.markdown(title),
+                  ),
                 ),
                 if (!summary) ...[
-                  if (compact)
+                  if (compact || fallback)
                     IconButton(
-                      tooltip: l10n.fabricExpand,
+                      tooltip: reveal ? l10n.fabricCollapse : l10n.fabricExpand,
                       icon: Icon(
-                        reveal ? Icons.expand_less : Icons.expand_more,
+                        reveal
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
                       ),
-                      onPressed: () => view.toggle('expanded'),
+                      onPressed: () => setState(() => expanded = !expanded),
                     ),
-                  IconButton(
-                    tooltip: l10n.fabricSource,
-                    icon: const Icon(Icons.code, size: 18),
-                    onPressed: () => view.toggle('raw'),
-                  ),
-                  if (pin != null && block.closed && kind != 'actions')
+                  if (!fallback)
+                    IconButton(
+                      tooltip: l10n.fabricSource,
+                      isSelected: raw,
+                      icon: const Icon(Icons.code_rounded, size: 20),
+                      onPressed: () => setState(() => raw = !raw),
+                    ),
+                  if (pin != null && pinnable)
                     IconButton(
                       tooltip: l10n.fabricPin,
-                      icon: const Icon(Icons.push_pin_outlined, size: 18),
+                      icon: const Icon(Icons.push_pin_rounded, size: 18),
                       onPressed: () => pin(block, view.state),
                     ),
                 ],
@@ -139,20 +204,25 @@ class FabricRegistry extends StatelessWidget {
             ),
             if (!block.closed)
               const LinearProgressIndicator(minHeight: Space.xxs),
-            if (!summary && raw)
-              SelectableText(block.source)
-            else if (!summary && reveal && block.fields.isNotEmpty)
-              switch (kind) {
-                'steps' => fabricSteps(view),
-                'cards' => FabricCards(view),
-                'flow' => FabricFlow(view),
-                'ref' => fabricRef(context, view),
-                'formula' || 'plot' => FabricFormula(view),
-                'check' => fabricCheck(context, view),
-                'compare' => fabricCompare(context, view),
-                'actions' => fabricActions(view),
-                _ => Text(block.body),
-              },
+            if (!summary && (raw || reveal)) ...[
+              const SizedBox(height: Space.sm),
+              if (raw || fallback)
+                SelectableText(
+                  raw ? block.source : block.body,
+                  style: theme.textTheme.bodySmall,
+                )
+              else if (block.fields.isNotEmpty || kind == 'ref')
+                switch (kind) {
+                  'steps' => fabricSteps(view),
+                  'cards' => FabricCards(view),
+                  'flow' => FabricFlow(view),
+                  'ref' => resolved ?? missingFabricRef(context),
+                  'formula' || 'plot' => FabricFormula(view),
+                  'check' => fabricCheck(context, view),
+                  'compare' => fabricCompare(context, view),
+                  _ => Text(block.body),
+                },
+            ],
           ],
         ),
       ),

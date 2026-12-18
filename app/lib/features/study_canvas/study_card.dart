@@ -362,7 +362,14 @@ class StudyCard {
         )
         ..unfoldedLayoutWidth = unfoldedLayoutWidth
         ..settledPlacement = settledPlacement;
+  void pruneFabricState() {
+    if (linkedNote && text.isEmpty) return;
+    final active = savedFabricResponses(responses, [text, for (final b in blocks) b.text]);
+    if (active.length != responses.length) responses = active;
+  }
+
   Map<String, dynamic> json() {
+    pruneFabricState();
     final frame = collapsed && unfoldedLayoutWidth != null
         ? withLayoutWidth(unfoldedLayoutWidth!)
         : rect;
@@ -402,7 +409,7 @@ class StudyCard {
       if (originAnchor != null) 'origin_anchor': originAnchor!.json(),
       if (srs != null) 'srs': srs!.json(),
       if (transcript != null) 'transcript': transcript!.json(),
-      'responses': linkedNote && text.isEmpty ? responses : savedFabricResponses(responses, [text, for (final b in blocks) b.text]),
+      'responses': Map.of(responses),
       'blocks': blocks.map((b) => b.json()).toList(),
       'sources': sources.map((a) => a.json()).toList(),
     };

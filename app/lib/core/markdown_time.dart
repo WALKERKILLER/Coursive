@@ -1,3 +1,4 @@
+import 'markdown_fences.dart';
 import 'study_reference.dart';
 
 /// Raw UTF-16 offset of the student-visible body of a Coursive note.
@@ -91,7 +92,7 @@ final _regions = RegExp(
     r'((?<![\\$])\$[^$\n]+?\$(?!\$))', // 8 inline $
   ].join('|'),
 );
-final _fenceLine = RegExp(r'^\s*(```|~~~)');
+
 final _mathy = RegExp(r'[\\^_=]');
 final _cjk = RegExp(r'[㐀-鿿]');
 
@@ -106,7 +107,7 @@ String prepareMarkdown(
 }) {
   final out = StringBuffer();
   final text = StringBuffer();
-  var fence = false;
+  String? fence;
   var offset = 0;
   void flushText() {
     if (text.isEmpty) return;
@@ -116,12 +117,16 @@ String prepareMarkdown(
   }
 
   for (final line in md.split('\n')) {
-    final isFence = _fenceLine.hasMatch(line);
-    if (fence || isFence) {
+    final opening = fence == null ? fabricFenceMarker(line) : null;
+    if (fence != null || opening != null) {
       flushText();
       out.write('$line\n');
       offset += line.length + 1;
-      if (isFence) fence = !fence;
+      if (fence == null) {
+        fence = opening;
+      } else if (closesFabricFence(line, fence)) {
+        fence = null;
+      }
     } else {
       text.write('$line\n');
     }

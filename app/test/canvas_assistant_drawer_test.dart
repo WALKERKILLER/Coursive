@@ -457,6 +457,7 @@ void main() {
     expect(pinned.sources.single.objectId, 'far');
     expect(pinned.sources.single.quote, 'Far ');
     expect(api.signals.single['kind'], 'answer_pasted');
+    expect(api.signals.single['source_id'],matches(RegExp(r'#[a-f0-9]{16}$')));
     await doc.undo();
     await t.pumpAndSettle();
     expect(doc.cards.where((c) => c.pinnedAnswer), isEmpty);

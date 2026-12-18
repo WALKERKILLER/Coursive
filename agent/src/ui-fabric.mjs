@@ -1,11 +1,13 @@
+import {createHash} from "node:crypto";
+
 // Six lines kept in the system prompt. Only append examples for this turn.
 export const UI_FABRIC = [
-  "普通问答只用 Markdown，禁用 ui:*。确有教学价值时每轮最多两个三反引号围栏，首行 ui:类型，正文逐行，可加 title: 标题。",
+  "普通问答只用 Markdown，禁用 ui:*。教学时每轮至多两个围栏，首行 ui:类型，逐行写，可加 title: 标题。",
   "ui:steps 推导至少三步，1. 名 | 解释；ui:flow 用 A[名] -> B[名]；ui:actions 仅 - ask: 提问、- seek: 01:20、- open_source: e1",
   "ui:compare 用 cols: 项 | 甲 | 乙 后接数据行；ui:cards 正面 | 背面",
   "ui:formula 用 tex:、expr:；ui:plot 用 expr:、x: -5..5；调参 param a: 1 (0..2, 0.1)",
   "ui:check 用 q:、多行 a:（正确项前加 *）、why:；调用 create_quiz 或 create_canvas_quiz 后禁写 ui:check",
-  "ui:ref 仅引用本轮工具结果，写一行 kind: quiz id: 编号（也可 timeline/plugin）。勿重复 generate_timeline 数据。保留证据标记。",
+  "ui:ref 仅用本轮结果，kind: quiz id: 编号（或 timeline/plugin）。勿复述时间轴，保留证据标记。",
 ].join("\n");
 
 const examples = [
@@ -36,16 +38,16 @@ function mapFences(text, convert, prose = s => s) {
   const out = [];
   for (let i = 0; i < lines.length; i++) {
     const start = i;
-    const open = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(lines[i].replace(/\r$/, ""));
-    if (!open) {
+    const open = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(lines[i].replace(/\r$/, ""));
+    if (!open || (open[1][0] === "`" && open[2].includes("`"))) {
       out.push(prose(lines[i]));
       continue;
     }
     const [, fence, info] = open;
     const kind = /^ui:(\S+)/.exec(info.trim())?.[1];
     for (i++; i < lines.length; i++) {
-      const line = lines[i].trim();
-      if (line.startsWith(fence) && !line.split(fence[0]).join("")) break;
+      const close = /^ {0,3}(`{3,}|~{3,})[ \t]*\r?$/.exec(lines[i]);
+      if (close?.[1].startsWith(fence)) break;
     }
     out.push(convert(kind, lines.slice(start + 1, i).join("\n"), lines.slice(start, i + 1).join("\n"), info));
   }
@@ -64,7 +66,13 @@ export function fabricSourceIds(text) {
   if (!text.includes("open_source")) return ids;
   mapFences(text, (kind, body) => {
     if (kind === "actions") {
-      for (const [, id] of body.matchAll(/^[ \t]*(?:[-*][ \t]+)?open_source[ \t]*[:：][ \t]*(e\d+)(?=\s|$)/gm)) ids.add(id);
+      for (const line of body.split("\n")) {
+        const item = line.trim().replace(/^(?:[-*]|\d+[.)])\s+/, "");
+        const action = /^open_source\s*[:：]\s*(\S+)/i.exec(item);
+        if (!action) continue;
+        const id = action[1].replace(/^\[\[e:|\]\]$/g, "");
+        if (/^[\w-]{1,12}$/.test(id)) ids.add(id);
+      }
     }
     return "";
   });
@@ -80,6 +88,29 @@ export function compactUiBlocks(text) {
   });
 }
 
+// Only change the context sent to the model. Never edit stored chat or
+// signed tool payloads. One turn can contain multiple tool round trips.
+export function compactFabricHistory(messages) {
+  let turns = 0, replied = false;
+  const result = messages.slice();
+  for (let i = result.length - 1; i >= 0; --i) {
+    const m = messages[i];
+    if (m.role === "user" && replied) {
+      replied = false;
+      turns++;
+    }
+    if (m.role !== "assistant") continue;
+    replied = true;
+    if (turns < 2) continue;
+    const compact = value => typeof value === "string" && value.includes("ui:") ? compactUiBlocks(value) : value;
+    const content = Array.isArray(m.content)
+      ? m.content.map(part => part.type === "text" ? {...part,text:compact(part.text)} : part)
+      : compact(m.content);
+    result[i] = {...m, content};
+  }
+  return result;
+}
+
 export function validateFabricNote(text, evidenceIds = []) {
   if (typeof text !== "string" || text.length > 12000) throw Error("画布卡片正文过长或格式无效");
   for (const id of fabricSourceIds(text)) {
@@ -92,15 +123,21 @@ export function validateFabricNote(text, evidenceIds = []) {
 
 // Reconstruct candidates from the bound, completed turn, never from an
 // event-supplied fragment or a substring of user-edited Markdown.
-export function matchesCanvasPaste(turn, text) {
+const digest = value => createHash("sha256").update(value).digest("hex").slice(0,16);
+
+export function matchesCanvasPaste(turn, text, pin = "") {
   const clean = value => value.replace(/\[\[(?:e|next):[^\]\n]*\]\]/g, "");
-  const candidates = [];
+  const candidates = [], seen = new Map();
   let count = 0;
   const whole = mapFences(turn.answer, (kind, body, source, info) => {
     if (!kind) return source;
     count++;
     if (kind === "actions") return "";
-    if (count <= 4 && /^(steps|plot|formula|compare|cards|flow|check|ref)$/.test(kind) &&
+    const hash = digest(clean(source).replaceAll("\r\n","\n").trim());
+    const occurrence = seen.get(hash) ?? 0;
+    seen.set(hash, occurrence + 1);
+    const key = occurrence ? digest(hash + "/" + occurrence) : hash;
+    if ((!pin || pin === key) && Buffer.byteLength(info.trim()) <= 4096 && count <= 4 && /^(steps|plot|formula|compare|cards|flow|check|ref)$/.test(kind) &&
         Buffer.byteLength(body) <= 4096 && body.split("\n").length <= 64) {
       const title = info.match(/\btitle\s*=\s*"([^"]*)"/)?.[1] ??
         body.match(/^[ \t]*title[ \t]*[:：][ \t]*(.*)$/im)?.[1] ?? "";
@@ -109,5 +146,5 @@ export function matchesCanvasPaste(turn, text) {
     }
     return source;
   });
-  return text === clean(whole) || candidates.includes(text);
+  return (!pin && text === clean(whole)) || candidates.includes(text);
 }

@@ -139,7 +139,7 @@ void main() {
       expect(find.byType(QuizCard), findsOneWidget);
       expect(find.byType(AssistantOutlineCard), findsOneWidget);
       expect(find.byType(PluginView), findsOneWidget);
-      expect(find.text('此处无法查看该内容'), findsOneWidget);
+      expect(find.text('无法在此处查看该内容'), findsOneWidget);
       store.installed.clear();
       await t.pumpWidget(build());
       expect(find.byType(PluginView), findsNothing);

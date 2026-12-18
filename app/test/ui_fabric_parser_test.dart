@@ -58,6 +58,54 @@ void main() {
       );
     }
   });
+  test('details stop exactly at closing tag and ignore headings and literal code inside', () {
+    const text =
+        '<details><summary>H</summary>\n## Inside\n~~~~txt\n</details>\n~~~~\nbody</details> Outside\n# Visible';
+    final b = fabricBlocks(text, tier0: true).single;
+    expect(text.substring(b.end), ' Outside\n# Visible');
+    expect(b.items.single, contains('~~~~txt\n</details>\n~~~~\nbody'));
+    expect(MdDoc(text).headings.map((h) => h.title), ['Visible']);
+  });
+
+  test('thousands of unfinished disclosure starts stay ordinary text', () {
+    final md = '<details><summary></summary>\n' * 8000;
+    expect(fabricBlocks(md, tier0: true), isEmpty);
+  });
+  test(
+    'repeated identical blocks keep separate picks through stream completion',
+    () {
+      const md = '~~~ui:check\nq: 1\na: *Y | N\n~~~';
+      final store = UiFabricSessionStore();
+      final first = fabricBlocks(md).single;
+      final next = fabricBlocks('$md\n${md.substring(0, md.length - 3)}').last;
+      store.bind('a', next);
+      store.write('a', first.hash, 'a0', '0');
+      store.write('a', next.hash, 'a0', '1');
+      final end = fabricBlocks('$md\n$md').last;
+      store.bind('a', end);
+      expect(store.snapshot('a', first.hash)['a0'], '0');
+      expect(store.snapshot('a', end.hash)['a0'], '1');
+      expect(
+        fabricBlocks(
+          '- [ ] a\n- [ ] a',
+          tier0: true,
+        ).map((b) => b.hash).toSet(),
+        hasLength(2),
+      );
+    },
+  );
+  test('lazy sections retain the document occurrence for identical blocks', () {
+    const block = '~~~ui:check\nq: ready?\na: *Y | N\n~~~';
+    const md = '# First\n$block\n# Second\n$block';
+    final doc = MdDoc(md);
+    final second = fabricBlocks(
+      doc.sections[1],
+      preceding: doc.fabricPrefix[1],
+      repeats: doc.fabricRepeats[1],
+    ).single;
+    expect(second.hash, fabricBlocks(md).last.hash);
+    expect(second.hash, isNot(fabricBlocks(md).first.hash));
+  });
   test('same stream inherits state through close, unrelated turns do not', () {
     final store = UiFabricSessionStore();
     const base = '```ui:steps\n1. done\n';

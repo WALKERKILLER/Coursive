@@ -47,6 +47,61 @@ void main() {
       expect(StudyDocument.currentFormatVersion, 9);
     },
   );
+  test(
+    'live response quota is reclaimed before save or another interaction',
+    () {
+      final c = card()..responses['0'] = 'exercise';
+      final store = CanvasCardFabricStateStore(c, () {});
+      for (var i = 0; i < 70; i++) {
+        c.text = source.replaceFirst('Focus', 'Focus $i');
+        final hash = fabricBlocks(c.text).single.hash;
+        store.write(c.id, hash, 'steps', '$i');
+        expect(store.snapshot(c.id, hash)['steps'], '$i');
+      }
+      c.json();
+      expect(c.responses, hasLength(2));
+      c.text = 'plain';
+      c.json();
+      expect(c.responses, {'0': 'exercise'});
+    },
+  );
+
+  testWidgets('view source and filter work without persisting to a locked card', (
+    t,
+  ) async {
+    final c = card()
+      ..text =
+          '$source\n\n| a | b |\n|---|---|\n${List.generate(7, (i) => '| row$i | $i |').join('\n')}';
+    var changes = 0;
+    final host = UiFabricContext(
+      UiFabricSurface.canvas,
+      scopeId: c.id,
+      store: CanvasCardFabricStateStore(
+        c,
+        () => changes++,
+        editable: () => false,
+      ),
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: CoursiveMarkdown(c.text, fabric: host),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.byTooltip('查看原文'));
+    await t.pumpAndSettle();
+    expect(find.byType(SelectableText), findsOneWidget);
+    await t.enterText(find.byType(TextFormField), 'row3');
+    await t.pumpAndSettle();
+    expect(find.text('row3', findRichText: true), findsWidgets);
+    expect(find.text('row0', findRichText: true), findsNothing);
+    expect(c.responses, isEmpty);
+    expect(changes, 0);
+  });
+
   test('whole-answer promotion strips only chat metadata and migrates state', () {
     const answer =
         '```ui:steps\n1. Focus | Test [[e:e1]]\n```\n```ui:actions\n- ask: More\n```[[next:ask]]';

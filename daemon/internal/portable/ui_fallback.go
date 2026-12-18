@@ -7,15 +7,16 @@ import (
 )
 
 var (
-	openFence    = regexp.MustCompile("^[ \t]*(`{3,}|~{3,})(.*)$")
-	uiTag        = regexp.MustCompile(`^ui:(\S+)`)
-	uiTitle      = regexp.MustCompile(`(?:\s|^)title\s*=\s*"([^"]*)"`)
-	uiField      = regexp.MustCompile(`^([a-zA-Z_]\w*(?:\s+\w+)?)\s*[:：]\s*(.*)$`)
-	uiCompactRef = regexp.MustCompile(`^kind\s*[:：]\s*(\w+)\s+id\s*[:：]\s*(\S+)$`)
-	uiItem       = regexp.MustCompile(`^(?:[-*]|\d+[.)])\s+`)
+	closeFence   = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})[ \t]*\\r?\\n?$")
+	openFence    = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
+	uiTag        = regexp.MustCompile(`^ui:([^\s\p{Z}\v\x{FEFF}]+)`)
+	uiTitle      = regexp.MustCompile(`(?:[\s\p{Z}\v\x{FEFF}]|^)title[\s\p{Z}\v\x{FEFF}]*=[\s\p{Z}\v\x{FEFF}]*"([^"]*)"`)
+	uiField      = regexp.MustCompile(`^([a-zA-Z_]\w*(?:[\s\p{Z}\v\x{FEFF}]+\w+)?)[\s\p{Z}\v\x{FEFF}]*[:：][\s\p{Z}\v\x{FEFF}]*(.*)$`)
+	uiCompactRef = regexp.MustCompile(`^kind[\s\p{Z}\v\x{FEFF}]*[:：][\s\p{Z}\v\x{FEFF}]*(\w+)[\s\p{Z}\v\x{FEFF}]+id[\s\p{Z}\v\x{FEFF}]*[:：][\s\p{Z}\v\x{FEFF}]*([^\s\p{Z}\v\x{FEFF}]+)$`)
+	uiItem       = regexp.MustCompile(`^(?:[-*]|\d+[.)])[\s\p{Z}\v\x{FEFF}]+`)
 	uiMarker     = regexp.MustCompile(`\[\[(?:e|next):[^\]\n]*\]\]`)
-	uiUnsafe     = regexp.MustCompile(`(?i)!?\[([^\]\n]*)\]\(\s*(?:javascript|data|vbscript):[^)\n]*\)`)
-	uiEdge       = regexp.MustCompile(`^([\w-]+)(?:\[(.*?)\])?\s*->\s*([\w-]+)(?:\[(.*?)\])?\s*(?:[:：]\s*(.*))?$`)
+	uiUnsafe     = regexp.MustCompile(`(?i)!?\[([^\]\n]*)\]\([\s\p{Z}\v\x{FEFF}]*(?:javascript|data|vbscript):[^)\n]*\)`)
+	uiEdge       = regexp.MustCompile(`^([\w-]+)(?:\[(.*?)\])?[\s\p{Z}\v\x{FEFF}]*->[\s\p{Z}\v\x{FEFF}]*([\w-]+)(?:\[(.*?)\])?[\s\p{Z}\v\x{FEFF}]*(?:[:：][\s\p{Z}\v\x{FEFF}]*(.*))?$`)
 	simpleLabel  = regexp.MustCompile(`^[\p{L}\p{N} _.-]+$`)
 )
 
@@ -33,15 +34,14 @@ func mapTeaching(md string, prose func(string) string, convert func(teachingBloc
 	at, count := 0, 0
 	for i := 0; i < len(lines); i++ {
 		open := openFence.FindStringSubmatch(strings.TrimRight(lines[i], "\r\n"))
-		if open == nil {
+		if open == nil || (open[1][0] == '`' && strings.Contains(open[2], "`")) {
 			continue
 		}
 		out.WriteString(prose(strings.Join(lines[at:i], "")))
 		start := i
 		fence, header := open[1], strings.TrimSpace(open[2])
 		for i++; i < len(lines); i++ {
-			candidate := strings.TrimSpace(lines[i])
-			if strings.HasPrefix(candidate, fence) && strings.Trim(candidate, fence[:1]) == "" {
+			if match := closeFence.FindStringSubmatch(lines[i]); match != nil && strings.HasPrefix(match[1], fence) {
 				break
 			}
 		}
@@ -113,7 +113,12 @@ func parseTeaching(kind, header, body string, count int, closed, preview bool) t
 			}
 		}
 		if m != nil && (line == item || m[1] == "ask" || m[1] == "seek" || m[1] == "open_source") {
-			b.Fields = append(b.Fields, [2]string{strings.ToLower(strings.Join(strings.Fields(m[1]), " ")), strings.TrimSpace(m[2])})
+			key := strings.Join(strings.Fields(m[1]), " ")
+			lower := strings.ToLower(key)
+			if strings.HasPrefix(lower, "param ") {
+				lower = "param " + key[6:]
+			}
+			b.Fields = append(b.Fields, [2]string{lower, strings.TrimSpace(m[2])})
 		} else {
 			b.Fields = append(b.Fields, [2]string{"", item})
 		}
@@ -256,12 +261,29 @@ func cells(line string) []string {
 }
 func tableRow(c []string) string { return "| " + strings.Join(c, " | ") + " |" }
 
+func checkOptions(line string) []string {
+	var items []string
+	escaped, math, at := false, false, 0
+	for i, c := range line {
+		if c == '$' && !escaped {
+			math = !math
+		}
+		if c == '|' && !escaped && !math {
+			items = append(items, strings.TrimSpace(line[at:i]))
+			at = i + 1
+		}
+		escaped = c == '\\' && !escaped
+	}
+	return append(items, strings.TrimSpace(line[at:]))
+}
+
 func (b teachingBlock) checks() []string {
 	var result []string
 	var question, answer, why string
+	var started bool
 	var choices []string
 	flush := func() {
-		if question == "" {
+		if !started {
 			return
 		}
 		s := fmt.Sprintf("%d. %s", len(result)+1, question)
@@ -281,15 +303,15 @@ func (b teachingBlock) checks() []string {
 		switch f[0] {
 		case "q":
 			flush()
+			started = true
 			question, answer, why, choices = v, "", "", nil
 		case "a":
-			for _, a := range strings.Split(v, "|") {
-				a = strings.TrimSpace(a)
+			for _, a := range checkOptions(f[1]) {
 				if strings.HasPrefix(a, "*") {
 					a = strings.TrimSpace(a[1:])
-					answer = a
+					answer = cleanTeaching(a)
 				}
-				choices = append(choices, a)
+				choices = append(choices, cleanTeaching(a))
 			}
 		case "answer":
 			answer = v

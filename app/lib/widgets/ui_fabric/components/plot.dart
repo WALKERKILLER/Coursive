@@ -5,6 +5,19 @@ import 'package:flutter/material.dart';
 import '../../../theme/tokens.dart';
 import '../math_eval.dart';
 
+List<Color> curvePalette(ColorScheme cs) => [
+  cs.primary,
+  cs.tertiary,
+  cs.error,
+  cs.secondary,
+];
+
+String _axis(double n) {
+  if (n == 0) return '0';
+  if (n.abs() >= 10000 || n.abs() < .01) return n.toStringAsExponential(1);
+  return n.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+}
+
 String formatScalar(double? n) {
   if (n == null || !n.isFinite) return '—';
   return double.parse(n.toStringAsPrecision(6))
@@ -35,12 +48,14 @@ class PlotSamples {
   PlotSamples.series(List<double> values) {
     left = 0;
     right = math.max(1, values.length - 1).toDouble();
-    curves.add(values.length == 1 ? [values.first, values.first] : values);
+    if (values.isEmpty || values.any((v) => !v.isFinite)) return;
     final lo = values.reduce(math.min), hi = values.reduce(math.max);
     final pad = lo == hi ? math.max(1.0, lo.abs() * .1) : (hi - lo) * .1;
-    if ((hi - lo + 2 * pad).isFinite) {
-      bottom = lo - pad;
-      top = hi + pad;
+    final lower = lo - pad, upper = hi + pad;
+    if ((upper - lower).isFinite && upper > lower) {
+      bottom = lower;
+      top = upper;
+      curves.add(values.length == 1 ? [values.first, values.first] : values);
     }
   }
 
@@ -74,6 +89,7 @@ class PlotSamples {
     for (final mark in marks) {
       final pair = mark
           .replaceAll(RegExp(r'[()]'), '')
+          .trim()
           .split(RegExp(r'[\s,，]+'));
       final x = double.tryParse(pair.first);
       if (x == null || !x.isFinite) continue;
@@ -135,23 +151,30 @@ class _PlotState extends State<FabricPlot> {
       widget.domain,
       widget.marks,
     );
+    final cs = Theme.of(context).colorScheme;
     return RepaintBoundary(
-      child: MouseRegion(
-        onHover: (e) => _probe.value = e.localPosition.dx,
-        onExit: (_) => _probe.value = null,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (e) => _probe.value = e.localPosition.dx,
-          onHorizontalDragUpdate: (e) => _probe.value = e.localPosition.dx,
-          child: SizedBox(
-            height: 210,
-            width: double.infinity,
-            child: CustomPaint(
-              painter: FabricPlotPainter(
-                samples,
-                Theme.of(context).colorScheme,
-                _probe,
-                Theme.of(context).textTheme.labelMedium!,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerLowest,
+          borderRadius: Corners.all(Corners.md),
+        ),
+        child: MouseRegion(
+          onHover: (e) => _probe.value = e.localPosition.dx,
+          onExit: (_) => _probe.value = null,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (e) => _probe.value = e.localPosition.dx,
+            onHorizontalDragUpdate: (e) => _probe.value = e.localPosition.dx,
+            child: SizedBox(
+              height: 210,
+              width: double.infinity,
+              child: CustomPaint(
+                painter: FabricPlotPainter(
+                  samples,
+                  Theme.of(context).colorScheme,
+                  _probe,
+                  Theme.of(context).textTheme.labelMedium!,
+                ),
               ),
             ),
           ),
@@ -170,13 +193,17 @@ class FabricPlotPainter extends CustomPainter {
   final ValueNotifier<double?>? probe;
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.width < 20 || size.height < 20) return;
-    final width = size.width, height = size.height;
+    if (size.width < 96 || size.height < 60 || data.curves.isEmpty) return;
+    const inset = 54.0;
+    final width = size.width - inset - Space.lg,
+        height = size.height - Space.xxxl;
+    canvas.save();
+    canvas.translate(inset, Space.lg);
     final yScale = data.top - data.bottom;
     double sx(double x) => (x - data.left) / (data.right - data.left) * width;
     double sy(double y) => (data.top - y) / yScale * height;
     final paint = Paint()
-      ..color = colors.outlineVariant
+      ..color = colors.outlineVariant.withValues(alpha: .5)
       ..strokeWidth = 1;
     void vertical(double x) =>
         canvas.drawLine(Offset(x, 0), Offset(x, height), paint);
@@ -191,12 +218,7 @@ class FabricPlotPainter extends CustomPainter {
     paint.color = colors.outline;
     if (data.left <= 0 && data.right >= 0) vertical(sx(0));
     if (data.bottom <= 0 && data.top >= 0) horizontal(sy(0));
-    final palette = [
-      colors.primary,
-      colors.tertiary,
-      colors.error,
-      colors.secondary,
-    ];
+    final palette = curvePalette(colors);
     for (final (n, curve) in data.curves.indexed) {
       final path = Path();
       double? last;
@@ -232,37 +254,41 @@ class FabricPlotPainter extends CustomPainter {
         canvas.drawCircle(point, Space.xs, paint..color = colors.error);
       }
     }
-    void label(String text, Offset origin) {
+    canvas.restore();
+    void label(String text, Offset origin, {bool axis = false}) {
       final tp = TextPainter(
         text: TextSpan(
           text: text,
           style: labelStyle.copyWith(
-            color: colors.onSurface,
-            backgroundColor: colors.surfaceContainerHigh,
+            color: axis ? colors.onSurfaceVariant : colors.onSurface,
+            backgroundColor: axis ? null : colors.surfaceContainerHigh,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
         textDirection: TextDirection.ltr,
         maxLines: 1,
         ellipsis: '…',
-      )..layout(maxWidth: width);
+      )..layout(maxWidth: axis ? inset - Space.sm : width);
+      final yLabel = axis && origin.dx < 0;
+      final x = yLabel
+          ? -tp.width - Space.sm
+          : origin.dx.clamp(0.0, math.max(0.0, width - tp.width));
       tp.paint(
         canvas,
-        Offset(
-          origin.dx.clamp(0.0, math.max(0.0, width - tp.width)),
-          origin.dy,
-        ),
+        Offset(x.toDouble(), yLabel ? origin.dy - tp.height / 2 : origin.dy),
       );
       tp.dispose();
     }
 
-    label(formatScalar(data.top), Offset.zero);
-    label(formatScalar(data.bottom), Offset(0, height - 32));
-    label(formatScalar(data.left), Offset(0, height - 16));
-    label(formatScalar(data.right), Offset(width, height - 16));
+    label(_axis(data.top), const Offset(-1, 0), axis: true);
+    label(_axis(data.bottom), Offset(-1, height), axis: true);
+    label(_axis(data.left), Offset(0, height + Space.xs), axis: true);
+    if (width > 90) {
+      label(_axis(data.right), Offset(width, height + Space.xs), axis: true);
+    }
     final cursor = probe?.value;
     if (cursor != null) {
-      final i = (cursor / width * 239).round().clamp(0, 239);
+      final i = ((cursor - inset) / width * 239).round().clamp(0, 239);
       paint
         ..color = colors.onSurface
         ..strokeWidth = 1;
@@ -273,7 +299,7 @@ class FabricPlotPainter extends CustomPainter {
       }
       label(
         'x = ${formatScalar(data.x(i))}   y = ${values.map(formatScalar).join(", ")}',
-        Offset(cursor + Space.sm, Space.lg),
+        Offset(cursor - inset + Space.sm, Space.lg),
       );
     }
     canvas.restore();

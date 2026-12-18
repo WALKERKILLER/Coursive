@@ -1,5 +1,6 @@
 import 'canvas_ports.dart';
 import 'study_ui_fabric_bridge.dart';
+import '../chat/chat_session_adapter.dart';
 import 'study_agent_ui.dart';
 import 'study_assistant.dart';
 import 'study_conversation_ui.dart';
@@ -231,9 +232,7 @@ class DrawerController extends DrawerBase with StudyAgentUI, StudyAssistant, Stu
     final anchors = studyAnswerSources(turn, d.cards, widget.canvasId);
     final source = d.cards.where((c) => anchors.any((a) => a.objectId == c.id)).firstOrNull;
     final rect = placeNear(source?.visualBounds, const Size(400, 300));
-    d.checkpoint();
-    d.cards.add(
-      StudyCard(
+    final card = StudyCard(
         id: studyId(),
         type: 'text',
         layer: d.activeLayer,
@@ -242,8 +241,13 @@ class DrawerController extends DrawerBase with StudyAgentUI, StudyAssistant, Stu
         text: answer,
         generation: studyPinGeneration(conversation, '${turn['id']}'),
         sources: anchors,
-      ),
     );
+    final thread = threadSessions.values.where((s) => s.threadCard.conversationId == conversation).firstOrNull;
+    final historical = d.cards.where((c) => c.canvasAside && c.conversationId == conversation).firstOrNull;
+    final owner = thread?.core ?? historical ?? panelKey.currentState?.core;
+    if (owner != null) migrateFabricState(card, chatFabricState(owner), '$conversation/${turn['id']}');
+    d.checkpoint();
+    d.cards.add(card);
     d.changed();
     // Pinning is an explicit placement action; carry the view to the card.
     if (canvasScope.reader.focusedMaterial != null) canvasScope.reader.closeMaterialReader();

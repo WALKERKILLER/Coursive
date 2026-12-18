@@ -20,6 +20,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../../widgets/md_reader.dart';
 import '../../widgets/ui_fabric/fabric_context.dart';
+import '../../widgets/ui_fabric/fabric_fallback.dart';
 import '../../widgets/states.dart';
 import '../courseware/courseware_reader.dart';
 import '../plugins/plugin_views.dart';
@@ -200,7 +201,7 @@ class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
                   MenuItemButton(
                     leadingIcon: const Icon(Icons.copy_rounded),
                     onPressed: () {
-                      Clipboard.setData(ClipboardData(text: n.body));
+                      Clipboard.setData(ClipboardData(text: portableFabricMarkdown(n.body)));
                       showToast(context, l10n.noteCopiedMarkdown, kind: ToastKind.success);
                     },
                     child: Text(l10n.noteCopyMarkdown),

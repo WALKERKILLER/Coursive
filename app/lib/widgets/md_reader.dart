@@ -7,6 +7,7 @@ import '../theme/tokens.dart';
 import '../core/study_reference.dart';
 import 'coursive_markdown.dart';
 import 'ui_fabric/fabric_parser.dart';
+import 'ui_fabric/fabric_details.dart';
 import 'ui_fabric/fabric_context.dart';
 import 'ui_fabric/fabric_state.dart';
 import 'reading_selection_menu.dart';
@@ -30,13 +31,16 @@ class MdDoc {
     String? marker;
     var offset = coursiveMarkdownBodyStart(md);
     var sectionStart = offset;
+    final disclosures = markdownDisclosures(md);
+    var hiddenUntil = 0;
     for (final line in md.substring(offset).split('\n')) {
+      hiddenUntil = disclosures[offset]?.end ?? hiddenUntil;
       if (marker == null) {
         marker = fabricFenceMarker(line);
       } else if (closesFabricFence(line, marker)) {
         marker = null;
       }
-      final m = marker == null ? heading.firstMatch(line) : null;
+      final m = marker == null && offset >= hiddenUntil ? heading.firstMatch(line) : null;
       if (m != null) {
         if (buf.toString().trim().isNotEmpty || sections.isNotEmpty) { sections.add(buf.toString()); starts.add(sectionStart); }
         sectionStart = offset;
@@ -53,11 +57,12 @@ class MdDoc {
   }
 
   late final List<int> fabricPrefix = _prefixCounts();
+  final fabricRepeats = <Map<int,int>>[];
   List<int> _prefixCounts() {
-    var seen = 0;
+    final index = FabricIndex();
     return sections.map((section) {
-      final prefix = seen;
-      seen += fabricBlocks(section).length;
+      final prefix = index.preceding;
+      fabricRepeats.add(index.add(section));
       return prefix;
     }).toList();
   }
@@ -456,6 +461,7 @@ class _MarkdownReaderState extends State<MarkdownReader> {
                   doc.sections[i],
                   fabric: widget.fabric ?? doc.fabric,
                   fabricPrefix: doc.fabricPrefix[i],
+                  fabricRepeats: doc.fabricRepeats[i],
                   allowRemoteImages: widget.allowRemoteImages,
                   style: tt.bodyLarge?.copyWith(height: 1.75),
                   lectureId: widget.lectureId,

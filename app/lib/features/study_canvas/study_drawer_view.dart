@@ -1,5 +1,6 @@
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
+import 'study_ui_fabric_bridge.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/glass.dart';
 import '../../theme/prefs.dart';
@@ -843,6 +844,8 @@ class _HistoricalAsideState extends State<CanvasHistoricalAside> {
       if (data.hasError) return Text('${data.error}');
       if (!data.hasData) return const SizedBox.shrink();
       final draft = data.data['draft'] as String? ?? '';
+      final owner = widget.owner;
+      final inReader = owner.reader.readerHostsAside(widget.card);
       final turns = [
         for (final t in (data.data['turns'] as List? ?? []).whereType<Map>()) Map<String, dynamic>.from(t),
       ];
@@ -867,7 +870,17 @@ class _HistoricalAsideState extends State<CanvasHistoricalAside> {
               ChatMessageView(
                 model: ChatMessageModel.canvas(
                   t,
-                  links: CanvasTurnLinks(widget.owner.chatActions, cite: widget.owner.drawer.drawerCitation),
+                  fabricScope: '${widget.card.conversationId}/${t['id']}',
+                  fabricStore: chatFabricState(widget.card),
+                  links: CanvasTurnLinks(
+                    owner.chatActions,
+                    cite: owner.drawer.drawerCitation,
+                    aside: !inReader,
+                    reader: inReader,
+                    viewport: inReader ? null : Listenable.merge([owner.viewport.cameraRevision, owner.input.pinching]),
+                    enabled: inReader ? null : () => canvasFabricEnabled(owner),
+                    scale: inReader ? null : () => canvasFabricScale(owner, widget.card),
+                  ),
                 ),
                 busy: false,
               ),

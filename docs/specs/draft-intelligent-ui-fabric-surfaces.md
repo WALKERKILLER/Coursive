@@ -1,13 +1,13 @@
 # Intelligent UI Fabric: Flutter renderer, component catalog and sidebar/canvas surfaces
 
 Artifact-Version: 1
-Status: Implemented
+Status: Draft
 
 ## Intent
 
 The same Markdown document can appear in three distinct study surfaces inside Coursive: the narrow streaming assistant sidebar or drawer, a freely zoomed study canvas card covered by stylus ink and passage annotations, and the wide fullscreen focus reader. A single naive renderer breaks stylus writing, resets interactive state during streaming rebuilds, or drops canvas frame rates.
 
-This spec defines the client-side rendering architecture, native component catalog, safe pure-Dart math evaluator, surface policies differentiating sidebar and canvas behavior, single-block promotion to the canvas, and non-destructive state persistence. The Markdown-native wire protocol, agent rules and portable export fallback live in [0053-intelligent-ui-fabric-protocol.md](0053-intelligent-ui-fabric-protocol.md). Architectural rationale lives in [decision 0125](../decisions/0125-markdown-native-intelligent-ui-fabric.md) and the full design reference is [intelligent-ui-fabric.md](../intelligent-ui-fabric.md). Tracking epic: [#173](https://github.com/WALKERKILLER/Coursive/issues/173).
+This spec defines the client-side rendering architecture, native component catalog, safe pure-Dart math evaluator, surface policies differentiating sidebar and canvas behavior, single-block promotion to the canvas, and non-destructive state persistence. The Markdown-native wire protocol, agent rules and portable export fallback live in [draft-intelligent-ui-fabric-protocol.md](draft-intelligent-ui-fabric-protocol.md). Architectural rationale lives in [decision 0125](../decisions/0125-markdown-native-intelligent-ui-fabric.md) and the full design reference is [intelligent-ui-fabric.md](../intelligent-ui-fabric.md). Tracking epic: [#173](https://github.com/WALKERKILLER/Coursive/issues/173).
 
 Non-goals: introducing WebView as a default widget host; modifying `StudyCard.text` during normal widget interaction; bumping `StudyDocument` beyond format version 9; replacing persistent native quizzes (`create_quiz` / `create_canvas_quiz`) or Spec 0032 L3 Web UI plugins.
 
@@ -45,14 +45,14 @@ Non-goals: introducing WebView as a default widget host; modifying `StudyCard.te
 | Streaming | Progressive incremental render (`closed == false`) | Static rendered document | Static sectioned reader |
 | Pointer hit-testing | Interactive for touch/mouse; preserves `SelectionArea` copy | **Stylus-first**: interactive only when `activeTool == StudyTool.select && !pinching && !snapshotting` and pointer is touch/mouse; `pen`, `eraser`, `pan`, `region` and stylus input pass through via `IgnorePointer` | Interactive; preserves passage annotation and aside menu |
 | State storage | Ephemeral `UiFabricSessionStore` | Markdown cards persist `_ui.<blockHash>.<key>` in `StudyCard.responses`. Aside conversations keep their session state. The source text stays intact. | Shared with the backing card, or local to a standalone document |
-| Allowed widgets | All Tier 0, Tier 1 (including `ui:actions`), Tier 2 | All Tier 0, Tier 1 (auto-hides `ui:actions`), Tier 2 | All Tier 0, Tier 1 (wide two-column layout for `ui:plot` / `ui:compare`), Tier 2 |
+| Allowed widgets | All Tier 0, Tier 1 (including `ui:actions`), Tier 2 | All Tier 0, Tier 1 (auto-hides `ui:actions`), Tier 2 | All Tier 0, Tier 1 except `ui:actions`, Tier 2. Wide readers use columns for plot controls and comparison rows. |
 | Zoom LOD | None | When `camera.zoom * card.contentScale < 0.45`, heavy widgets (`ui:plot`, `ui:flow`) render lightweight static summary headers | None |
 
 ### Promotion from sidebar to canvas and state hygiene
 
 - Whole-turn "keep on canvas" ([study_drawer_actions.dart](../../app/lib/features/study_canvas/study_drawer_actions.dart)) strips `[[e:...]]`, `[[next:...]]` and `ui:actions` blocks while retaining other `ui:*` blocks in `StudyCard(type: 'text', format: 'markdown')` and migrating the user's active sidebar widget state into `card.responses`.
 - Each supported, closed teaching block in a completed sidebar turn, excluding `ui:actions`, offers a single-block "pin to canvas" action that creates one compact Markdown card carrying `# <title>`, the block's Markdown source, turn provenance `sources` anchors, idempotent `generation = studyPinGeneration(session, '$turnId#$blockHash')`, and migrated state in `card.responses`. Pinning pushes one undo entry via `d.checkpoint()`, reveals an already-pinned card instead of duplicating it, and emits the existing `answer_pasted` signal.
-- Because widget interaction writes only to `StudyCard.responses`, `_rebaseMarkdownNotes` UTF-16 passage anchors on `card.text` remain intact. Saving a card prunes orphaned `_ui.*` keys whose block hash no longer exists in `card.text`. Daemon validation in [study_context.go](../../daemon/internal/canvas/study_context.go) enforces bounded key count and string lengths on `StudyObject.Responses`.
+- Because widget interaction writes only to `StudyCard.responses`, `_rebaseMarkdownNotes` UTF-16 passage anchors on `card.text` remain intact. Saving a card removes stale `_ui.*` keys from live and serialized responses, including obsolete source, expansion and filter toggles. Source view, compact expansion, sorting and filtering are local controls. Duplicate normalized blocks use their occurrence in document order to distinguish identities. The first keeps the original hash. Daemon validation in [study_context.go](../../daemon/internal/canvas/study_context.go) enforces bounded key count and string lengths on `StudyObject.Responses`.
 
 ## Plan
 
@@ -73,6 +73,8 @@ Non-goals: introducing WebView as a default widget host; modifying `StudyCard.te
   - **UI-05**: `math_eval.dart` rejects malformed, over-length and over-depth expressions and isolates `NaN`/`Infinity`; zoom `< 0.45` activates LOD summary mode; `DeclarativeRenderer` renders `chart`, `math`, `mediaRef` and `sourceRef` without fallback errors.
 
 ## Evidence
+
+- [Surface tests](../../app/test/ui_fabric_surfaces_test.dart) render synthetic lessons in the application theme. Set `COURSIVE_FABRIC_SHOTS` to an existing output directory and `COURSIVE_TEST_FONT` to a local HarmonyOS Sans SC font with `FLUTTER_ROOT` pointing at the SDK to reproduce the [glass panel](../images/fabric-sidebar-light.png), [canvas paper](../images/fabric-canvas-dark.png) and [focus reader](../images/fabric-reader-light.png) captures.
 
 - [Standard Markdown controls](../../app/test/ui_fabric_tier0_test.dart) and [streamed chat components](../../app/test/ui_fabric_components_test.dart) exercise both themes, narrow and wide layouts, citation chips, timestamps and local interaction during rebuilds. [Reader tests](../../app/test/study_markdown_reading_test.dart) check passage selection and small tables.
 - [Canvas tests](../../app/test/ui_fabric_canvas_test.dart) exercise pen input, lasso and step focus, response persistence and orphan removal. [Drawer tests](../../app/test/canvas_assistant_drawer_test.dart) cover pinning, repeated activation and undo. [Daemon tests](../../daemon/internal/canvas/ui_responses_test.go) verify separate quotas and model context filtering.

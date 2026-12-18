@@ -1180,6 +1180,7 @@ func (s *Server) knowledgeScope(ctx context.Context) publisher.KnowledgeScope {
 	var scope publisher.KnowledgeScope
 	if kv, err := s.St.Settings(ctx); err == nil {
 		json.Unmarshal(kv["knowledge.scope"], &scope)
+		json.Unmarshal(kv["obsidian.mermaid"], &scope.ObsidianMermaid)
 	}
 	return scope
 }

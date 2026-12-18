@@ -53,7 +53,7 @@ function keyHint(key) {
 
 // vision: "provider/model" that transcribes images for text-only chat models.
 // approval: "auto" runs operations at once with undo, "ask" makes them cards.
-const DEFAULT_PREFS = Object.freeze({ provider: "", model: "", thinking: "medium", persona: "", autoTitle: true, vision: "", approval: "auto" });
+const DEFAULT_PREFS = Object.freeze({ provider: "", model: "", thinking: "medium", persona: "", plainReplies: false, autoTitle: true, vision: "", approval: "auto" });
 
 function validateStoredPrefs(prefs) {
 	if (!["ask", "auto"].includes(prefs.approval)) throw new Error("assistant.json 中的审批模式无效");

@@ -274,10 +274,12 @@ class _NodeRenderer {
               node['ref'] ??
               node['id'],
         );
-        final action = _bounded(node['action'] ?? node['onPress']?['action']);
+        final press = node['onPress'];
+        final spec = press is Map ? press : const {};
+        final action = _bounded(node['action'] ?? spec['action']);
+        final args = _resolve(node['args'] ?? spec['args']);
         void open() {
           if (action.isEmpty) return;
-          final args = _resolve(node['args'] ?? node['onPress']?['args']);
           onAction?.call(
             action,
             args is Map ? args.cast<String, dynamic>() : const {},

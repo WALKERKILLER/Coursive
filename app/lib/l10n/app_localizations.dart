@@ -16759,6 +16759,12 @@ abstract class AppLocalizations {
   /// **'保存位置'**
   String get obsidianSaveLocation;
 
+  /// No description provided for @obsidianMermaid.
+  ///
+  /// In zh, this message translates to:
+  /// **'将简单流程图导出为 Mermaid'**
+  String get obsidianMermaid;
+
   /// No description provided for @obsidianAutoExport.
   ///
   /// In zh, this message translates to:
@@ -18718,8 +18724,14 @@ abstract class AppLocalizations {
   /// No description provided for @fabricAnswer.
   ///
   /// In zh, this message translates to:
-  /// **'输入答案并按回车'**
+  /// **'输入答案'**
   String get fabricAnswer;
+
+  /// No description provided for @fabricSubmit.
+  ///
+  /// In zh, this message translates to:
+  /// **'提交答案'**
+  String get fabricSubmit;
 
   /// No description provided for @fabricCorrect.
   ///
@@ -18796,7 +18808,7 @@ abstract class AppLocalizations {
   /// No description provided for @fabricMissing.
   ///
   /// In zh, this message translates to:
-  /// **'此处无法查看该内容'**
+  /// **'无法在此处查看该内容'**
   String get fabricMissing;
 }
 

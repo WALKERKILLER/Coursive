@@ -185,6 +185,7 @@ class CoursiveMarkdown extends StatelessWidget {
     this.codeBuilder,
     this.fabric,
     this.fabricPrefix = 0,
+    this.fabricRepeats = const {},
     this.evidenceBuilder,
     this.verifiedLinks = const {},
     this.linkDecorationStyle,
@@ -194,6 +195,7 @@ class CoursiveMarkdown extends StatelessWidget {
   final String data;
   final UiFabricContext? fabric;
   final int fabricPrefix;
+  final Map<int,int> fabricRepeats;
   final TextStyle? style;
 
   /// Lecture that bare `[mm:ss]` timestamps refer to (empty: the one in context).
@@ -232,11 +234,13 @@ class CoursiveMarkdown extends StatelessWidget {
       final text = data.substring(at, end);
       if (text.trim().isNotEmpty) children.add(_render(context, text, offset: at));
     }
-    for (final block in fabricBlocks(data, preceding: fabricPrefix, tier0: true, streaming: isStreaming)) {
+    for (final block in fabricBlocks(data, preceding: fabricPrefix, repeats:fabricRepeats, tier0: true, streaming: isStreaming)) {
       prose(block.start);
       children.add(FabricRegistry(host, block, (field) {
-        final local = block.source.indexOf(field);
-        return _render(context, field, offset: block.start + (local < 0 ? 0 : local), inline: true);
+        return Builder(builder: (fieldContext) => _render(
+          fieldContext, field, inline: !block.tier0, component: true,
+          originalOffset: (at) => block.fieldOffset(field, at),
+        ));
       }, key: host.blockKey?.call(block) ?? ValueKey((block.start, block.kind))));
       at = block.end;
     }
@@ -245,14 +249,15 @@ class CoursiveMarkdown extends StatelessWidget {
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
   }
 
-  Widget _render(BuildContext context, String raw, {int offset = 0, bool inline = false}) {
+  Widget _render(BuildContext context, String raw, {int offset = 0, bool inline = false,
+      bool component = false, int Function(int)? originalOffset}) {
     final data = fabric?.prepareEvidence?.call(raw) ?? raw;
     final cs = Theme.of(context).colorScheme;
     final scope = context.dependOnInheritedWidgetOfExactType<MarkdownTimeScope>();
     final times = <String, ({TimeRef ref, String id, int until, VoidCallback open})>{};
     String? bind(MarkdownTime stamp) {
       if (scope == null) return null;
-      stamp = (offset: stamp.offset + offset, raw: stamp.raw, label: stamp.label, ref: stamp.ref);
+      stamp = (offset: originalOffset?.call(stamp.offset) ?? (stamp.offset + offset), raw: stamp.raw, label: stamp.label, ref: stamp.ref);
       if (stamp.ref.quote != null) return null;
       final binding = scope.bind(stamp);
       final uri = '${lectureTimeUri(binding.id, stamp.ref.seconds, stamp.ref.endMs)}#stamp-${stamp.offset}';
@@ -263,7 +268,7 @@ class CoursiveMarkdown extends StatelessWidget {
       data, lectureId: lectureId, onTime: scope == null ? null : bind);
     final md = GptMarkdown(
       markdown,
-      style: style,
+      style: component ? (style ?? const TextStyle()).merge(DefaultTextStyle.of(context).style) : style,
       useDollarSignsForLatex: true,
       isStreaming: isStreaming && !inline,
       animation: animation,

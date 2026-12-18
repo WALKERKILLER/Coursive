@@ -59,6 +59,7 @@ class _CardsState extends State<FabricCards> {
   @override
   Widget build(BuildContext context) {
     final view = widget.view;
+    final cs = Theme.of(context).colorScheme;
     final items = view.block.items;
     if (items.isEmpty) return Text(view.block.body);
     final index = (int.tryParse(view.read('index') ?? '') ?? 0).clamp(
@@ -108,11 +109,24 @@ class _CardsState extends State<FabricCards> {
                   padding: const EdgeInsets.all(Space.md),
                   decoration: BoxDecoration(
                     color: back
-                        ? Theme.of(context).colorScheme.tertiaryContainer
-                        : Theme.of(context).colorScheme.surface,
+                        ? cs.tertiaryContainer
+                        : cs.brightness == Brightness.dark
+                        ? Color.alphaBlend(
+                            cs.onSurface.withValues(alpha: .055),
+                            cs.surfaceContainerHighest,
+                          )
+                        : cs.surfaceContainerLowest,
+                    border: Border.all(color: cs.outlineVariant),
                     borderRadius: Corners.all(Corners.md),
                   ),
-                  child: view.markdown((back ? parts.join('|') : front).trim()),
+                  child: DefaultTextStyle.merge(
+                    style: TextStyle(
+                      color: back ? cs.onTertiaryContainer : cs.onSurface,
+                    ),
+                    child: view.markdown(
+                      (back ? parts.join('|') : front).trim(),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -122,13 +136,13 @@ class _CardsState extends State<FabricCards> {
             children: [
               IconButton(
                 tooltip: l10n.fabricPrevious,
-                icon: const Icon(Icons.chevron_left),
+                icon: const Icon(Icons.chevron_left_rounded),
                 onPressed: index == 0 ? null : () => move(-1),
               ),
               Text('${index + 1} / ${items.length}'),
               IconButton(
                 tooltip: l10n.fabricNext,
-                icon: const Icon(Icons.chevron_right),
+                icon: const Icon(Icons.chevron_right_rounded),
                 onPressed: index == items.length - 1 ? null : () => move(1),
               ),
             ],

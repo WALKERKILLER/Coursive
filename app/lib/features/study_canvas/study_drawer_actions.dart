@@ -227,7 +227,7 @@ mixin CanvasDrawerActions on DrawerBase {
       try {
         if (!await canvasScope.mount.flush() ||
             !mounted ||
-            !await drawerSignal('answer_pasted', id, session: session, card: card.id)) {
+            !await drawerSignal('answer_pasted', pinId, session: session, card: card.id)) {
           pendingDrawerPastes.add(card.id);
         }
       } catch (_) {

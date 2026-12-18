@@ -160,7 +160,7 @@ class ChatMessageView extends StatelessWidget {
     };
     bool referenced(String kind, Object? id) =>
         id is String && answer.contains('ui:ref') && inline.contains((kind, id));
-    var fabricPrefix = 0;
+    final fabricIndex = FabricIndex();
     for (var i = 0; i < model.blocks.length; i++) {
       final b = model.blocks[i];
       final live = pending && i == model.blocks.length - 1;
@@ -253,8 +253,8 @@ class ChatMessageView extends StatelessWidget {
           }
         default:
           if (b.text.isNotEmpty) {
-            children.add(ChatCitations(model: model, text: b.text, lecture: ctxLecture, live: live, fabricPrefix: fabricPrefix));
-            if (i + 1 < model.blocks.length) fabricPrefix += fabricBlocks(b.text).length;
+            children.add(ChatCitations(model: model, text: b.text, lecture: ctxLecture, live: live, fabricPrefix: fabricIndex.preceding,
+              fabricRepeats: model.blocks.length == 1 ? const {} : fabricIndex.add(b.text)));
           }
       }
     }

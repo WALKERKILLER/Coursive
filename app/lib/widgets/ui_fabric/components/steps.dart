@@ -30,7 +30,11 @@ Widget fabricSteps(FabricBinding view) {
               children: [
                 Text('${i + 1}.  '),
                 Expanded(child: view.markdown(title)),
-                Icon(active ? Icons.expand_less : Icons.expand_more),
+                Icon(
+                  active
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded,
+                ),
               ],
             ),
           ),
@@ -41,7 +45,7 @@ Widget fabricSteps(FabricBinding view) {
             Align(
               alignment: AlignmentDirectional.centerEnd,
               child: TextButton.icon(
-                icon: const Icon(Icons.help_outline, size: 18),
+                icon: const Icon(Icons.help_outline_rounded, size: 18),
                 onPressed: () {
                   if (ask != null) {
                     ask(steps[i]);

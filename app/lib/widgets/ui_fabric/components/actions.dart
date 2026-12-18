@@ -9,6 +9,7 @@ Widget fabricActions(FabricBinding view) {
   for (final (kind, text) in view.block.fields) {
     if (text.isEmpty) continue;
     VoidCallback? action;
+    var label = text;
     switch (kind) {
       case 'ask':
         if (host.onAskFollowup != null) {
@@ -25,18 +26,19 @@ Widget fabricActions(FabricBinding view) {
         }
       case 'open_source':
         final id = text
-            .split(' ')
+            .split(RegExp(r'\s+'))
             .first
             .replaceAll(RegExp(r'^\[\[e:|\]\]$'), '');
         if (RegExp(r'^[\w-]{1,12}$').hasMatch(id) &&
             host.onFollowEvidence != null) {
+          label = text.replaceFirst(RegExp(r'^\[\[e:[^\]]+\]\]'), id);
           action = () => host.onFollowEvidence!(id);
         }
     }
     if (action != null) {
       chips.add(
         ActionChip(
-          label: Text(text, overflow: TextOverflow.ellipsis),
+          label: Text(label, overflow: TextOverflow.ellipsis),
           onPressed: action,
         ),
       );

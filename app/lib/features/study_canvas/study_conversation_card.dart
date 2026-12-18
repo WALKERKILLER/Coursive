@@ -186,6 +186,7 @@ class CanvasConversationCardViewState extends State<CanvasConversationCardView> 
   @override
   Widget build(BuildContext context) {
     final card = widget.thread!;
+    final inReader = owner.reader.readerHostsAside(card);
     final session = CanvasConversationAdapter(
       api: owner.widget.api,
       thread: card.conversationId,
@@ -199,10 +200,11 @@ class CanvasConversationCardViewState extends State<CanvasConversationCardView> 
         branch: widget.branchActions?.call(turn),
         answerAnchor: newest && card.canvasAside ? _latestAnswer : null,
         history: widget.turns,
-        aside: true,
-        viewport: Listenable.merge([owner.viewport.cameraRevision, owner.input.pinching]),
-        enabled: () => canvasFabricEnabled(owner),
-        scale: () => canvasFabricScale(owner, card),
+        aside: !inReader,
+        reader: inReader,
+        viewport: inReader ? null : Listenable.merge([owner.viewport.cameraRevision, owner.input.pinching]),
+        enabled: inReader ? null : () => canvasFabricEnabled(owner),
+        scale: inReader ? null : () => canvasFabricScale(owner, card),
         pinConversation: card.selectionAside ? null : card.conversationId,
         onFollowup: (text) {
           widget.input.text = text;
@@ -224,7 +226,6 @@ class CanvasConversationCardViewState extends State<CanvasConversationCardView> 
       cancel: () async => widget.onStop?.call(),
       remove: (turn, file) async => await widget.detachFile?.call(turn, file) ?? false,
     );
-    final inReader = owner.reader.readerHostsAside(card);
     if (card.collapsed && !inReader) return const SizedBox.shrink();
     final anchor = card.sources.firstOrNull;
     if (card.fitsAsideHeight && !inReader) _measureAside();

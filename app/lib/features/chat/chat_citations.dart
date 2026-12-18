@@ -28,11 +28,13 @@ class ChatCitations extends StatelessWidget {
     required this.lecture,
     required this.live,
     this.fabricPrefix = 0,
+    this.fabricRepeats = const {},
   });
   final ChatMessageModel model;
   final String text, lecture;
   final bool live;
   final int fabricPrefix;
+  final Map<int,int> fabricRepeats;
   Widget? _resolve(BuildContext context, String kind, String id) {
     final result = model.turn?['result'] as Map?;
     if (result?['quiz'] case final Map quiz when kind == 'quiz') {
@@ -87,8 +89,9 @@ class ChatCitations extends StatelessWidget {
       text,
       allowRemoteImages: false,
       fabricPrefix: fabricPrefix,
+      fabricRepeats: fabricRepeats,
       fabric: UiFabricContext(
-        turn == null ? UiFabricSurface.assistant : links?.aside == true ? UiFabricSurface.aside : UiFabricSurface.sidebar,
+        turn == null ? UiFabricSurface.assistant : links?.reader == true ? UiFabricSurface.reader : links?.aside == true ? UiFabricSurface.aside : UiFabricSurface.sidebar,
         scopeId: model.fabricScope ?? model.id,
         store: model.fabricStore ?? chatFabricState(turn ?? model),
         viewport: links?.viewport,

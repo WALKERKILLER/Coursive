@@ -9495,6 +9495,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get obsidianSaveLocation => '保存位置';
 
   @override
+  String get obsidianMermaid => 'Export simple flow charts as Mermaid';
+
+  @override
   String get obsidianAutoExport => '笔记变化后自动导出';
 
   @override
@@ -10606,7 +10609,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fabricCollapse => 'Collapse all';
 
   @override
-  String get fabricAnswer => 'Enter your answer and press return';
+  String get fabricAnswer => 'Your answer';
+
+  @override
+  String get fabricSubmit => 'Submit answer';
 
   @override
   String get fabricCorrect => 'Correct';

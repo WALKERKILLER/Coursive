@@ -215,3 +215,33 @@ test("streaming forwards thinking_delta and keeps Chinese quotations streaming w
  assert.ok(observedPartial.some(p=>p.includes("对比「老板给小王画大饼」和“第二句”")));
  assert.ok(observedPartial.every(p=>!p.includes("[[e:")));
 });
+
+test("block pins verify the originating turn, deduplicate by block and compact memory",async t=>{
+ const {createHash}=await import("node:crypto");
+ const dir=await mkdtemp(join(tmpdir(),"coursive-pin-"));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const store=new MemoryStore(dir);await store.init();
+ const blocks=["One","Two"].map(title=>"~~~ui:steps\ntitle: "+title+"\n1. detail\n~~~");
+ const answer=blocks.join("\n");
+ const call=async(_method,path)=>{
+  if(path.includes("/manifest?"))return {canvas_id:canvas,course_id:"course"};
+  if(path.endsWith("/sessions"))return {sessions:[sid]};
+  if(path.includes("/conversations/"))return {turns:[{...turn,answer}]};
+  if(path.endsWith("/document"))return {objects:[...blocks.map((b,i)=>({id:"c"+i,type:"text",document_id:turn.id,text:"# "+["One","Two"][i]+"\n\n"+b})),{id:"all",type:"text",document_id:turn.id,text:answer}]};
+  assert.fail(path);
+ };
+ const learner=new CanvasSignalLearner({store,call,enabled:()=>true});
+ async function send(card,block){
+  const suffix=block?"#"+createHash("sha256").update(block).digest("hex").slice(0,16):"";
+  const result=learner.submit({kind:"answer_pasted",canvas_id:canvas,session_id:sid,event_id:"evt",source_id:turn.id+suffix,card_id:card,summary:""});
+  await learner.work;
+  return learner.outcomes.get(canvas+"/"+result.id);
+ }
+ assert.equal(await send("c1",blocks[0]),"failed");
+ assert.equal(await send("c0",blocks[0]),"saved");
+ assert.equal(await send("c1",blocks[1]),"saved");
+ assert.equal(await send("c1",blocks[1]),"duplicate");
+ assert.equal(await send("all"),"saved");
+ const memory=(await store.read(canvasMemoryPath(canvas))).content;
+ assert.match(memory,/已展示交互组件/);
+ assert.doesNotMatch(memory,/~~~|1\. detail/);
+});

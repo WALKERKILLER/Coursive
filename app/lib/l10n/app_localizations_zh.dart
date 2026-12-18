@@ -9410,6 +9410,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get obsidianSaveLocation => '保存位置';
 
   @override
+  String get obsidianMermaid => '将简单流程图导出为 Mermaid';
+
+  @override
   String get obsidianAutoExport => '笔记变化后自动导出';
 
   @override
@@ -10492,7 +10495,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fabricCollapse => '全部收起';
 
   @override
-  String get fabricAnswer => '输入答案并按回车';
+  String get fabricAnswer => '输入答案';
+
+  @override
+  String get fabricSubmit => '提交答案';
 
   @override
   String get fabricCorrect => '回答正确';
@@ -10531,5 +10537,5 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fabricFlip => '翻面';
 
   @override
-  String get fabricMissing => '此处无法查看该内容';
+  String get fabricMissing => '无法在此处查看该内容';
 }

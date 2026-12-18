@@ -114,7 +114,8 @@ String _lower(FabricBlock b) {
       for (final m in matches.whereType<RegExpMatch>()) {
         for (final i in [1, 3]) {
           final key = m[i]!;
-          labels[key] = m[i + 1] ?? labels[key] ?? key;
+          labels.putIfAbsent(key, () => key);
+          if ((m[i + 1] ?? '').isNotEmpty) labels[key] = m[i + 1]!;
         }
       }
       final lines = <String>[];
