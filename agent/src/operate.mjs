@@ -8,7 +8,7 @@ import { Type } from "typebox";
 import { isDeepStrictEqual } from "node:util";
 import { validateTask } from "./tasks.mjs";
 import { courseFileTools } from "./course-files.mjs";
-import { saveConfirmedTimeline, scheduleItemPath, studyCanvasPath } from "./daemon.mjs";
+import { saveConfirmedTimeline, scheduleItemPath, lectureCanvasId, studyCanvasPath } from "./daemon.mjs";
 import { creationKind, hasOperationReceipt } from "./bot.mjs";
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -227,7 +227,7 @@ export async function runOp(op, deps, proposal) {
 			return deps.api("PATCH", scheduleItemPath(op.id), { ...op.patch, base });
 		}
 		case "restore_card_position": {
-			const d = await deps.api("GET", studyCanvasPath(op.lecture_id));
+			const d = await deps.api("GET", studyCanvasPath(await lectureCanvasId(op.lecture_id, deps.api)));
 			const card = d.objects?.find(c => c.id === op.card_id);
 			if (!card || card.position_locked || card.x !== op.expected.x || card.y !== op.expected.y)
 				throw bad("卡片位置已变化，请在画布中查看", 409);
@@ -237,8 +237,6 @@ export async function runOp(op, deps, proposal) {
 			const base = typeof op.base === "string" ? JSON.parse(op.base) : op.base;
 			return { timeline: await saveConfirmedTimeline(deps.api, op.lecture_id, op.text, base), lecture_id: op.lecture_id };
 		}
-		case "course_review":
-			return deps.api("POST", `/api/courses/${enc(op.course_id)}/review-handout`, { lecture_id: op.lecture_id, body: op.body });
 		case "course_folder":
 			return deps.api("POST", `/api/courses/${enc(op.course_id)}/material-folder`, { name: op.name });
 		case "canvas_note":
@@ -478,7 +476,7 @@ export function operateTools(deps, conv) {
 			execute: async (_id, p) => {
 				const lecture_id = conv?.context?.lecture_id || conv?.context?.player_lecture_id;
 				if (!lecture_id || conv?.context?.study_canvas !== "yes") throw bad("请先打开要操作的课程画布");
-				const d = await api("GET", studyCanvasPath(lecture_id));
+				const d = await api("GET", studyCanvasPath(await lectureCanvasId(lecture_id, api)));
 				const view = ({ id, header_title, title, type, x, y, w, h, page, page_count, position_locked }) => ({ id, title: header_title || title, type, x, y, w, h, page, page_count, position_locked });
 				if (p.action === "list") return text(JSON.stringify((d.objects ?? []).slice(0, 60).map(view)));
 				if (!/移动|位置|放到|拖到|缩放|调整|大小|放大|缩小|页|滚动|展开|视图|move|resize|page|view/i.test(conv.lastUser ?? "")) throw bad("需要用户请求操作画布或 PDF");

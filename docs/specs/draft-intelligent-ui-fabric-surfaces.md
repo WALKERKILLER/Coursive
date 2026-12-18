@@ -50,7 +50,7 @@ Non-goals: introducing WebView as a default widget host; modifying `StudyCard.te
 
 - Whole-turn "keep on canvas" ([study_drawer_actions.dart](../../app/lib/features/study_canvas/study_drawer_actions.dart)) strips `[[e:...]]`, `[[next:...]]` and `ui:actions` blocks while retaining other `ui:*` blocks in `StudyCard(type: 'text', format: 'markdown')` and migrating the user's active sidebar widget state into `card.responses`.
 - Each sidebar `ui:*` block offers a single-block "pin to canvas" action that creates one compact Markdown card carrying `# <title>`, the block's Markdown source, turn provenance `sources` anchors, idempotent `generation = studyPinGeneration(session, '$turnId#$blockHash')`, and migrated state in `card.responses`. Pinning pushes one undo entry via `d.checkpoint()`, reveals an already-pinned card instead of duplicating it, and emits the existing `answer_pasted` signal.
-- Because widget interaction writes only to `StudyCard.responses`, `_rebaseMarkdownNotes` UTF-16 passage anchors on `card.text` remain intact. Saving a card prunes orphaned `_ui.*` keys whose block hash no longer exists in `card.text`. Daemon validation in [study_canvas.go](../../daemon/internal/library/study_canvas.go) enforces bounded key count and string lengths on `StudyObject.Responses`.
+- Because widget interaction writes only to `StudyCard.responses`, `_rebaseMarkdownNotes` UTF-16 passage anchors on `card.text` remain intact. Saving a card prunes orphaned `_ui.*` keys whose block hash no longer exists in `card.text`. Daemon validation in [study_canvas.go](../../daemon/internal/canvas/study_canvas.go) enforces bounded key count and string lengths on `StudyObject.Responses`.
 
 ## Plan
 

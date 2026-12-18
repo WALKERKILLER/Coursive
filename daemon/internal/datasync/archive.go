@@ -83,10 +83,22 @@ var stored = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp":
 
 // Export writes a backup archive to w.
 func (s *Service) Export(ctx context.Context, w io.Writer, withMedia bool) error {
-	if err := s.runMu.acquire(ctx); err != nil {
+	if err := s.control.acquire(ctx); err != nil {
 		return err
 	}
-	defer s.runMu.Unlock()
+	defer s.control.Unlock()
+	// An admitted sync releases control before transfer. Drain it before
+	// scanning, and keep new rounds out until the ZIP has closed.
+	s.mu.Lock()
+	done := s.roundDone
+	s.mu.Unlock()
+	if done != nil {
+		select {
+		case <-done:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 	library, err := s.Roots.ScanLibrary(withMedia)
 	if err != nil {
 		return err
@@ -360,7 +372,8 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 		}
 		return res, ErrBusy
 	}
-	defer s.runMu.Unlock()
+	defer s.local.Unlock()
+	defer s.control.Unlock()
 	checkRoots, err := s.Roots.retainIdentity()
 	if err != nil {
 		return res, err

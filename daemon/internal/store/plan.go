@@ -62,6 +62,9 @@ func (s *Store) PutScheduleItem(ctx context.Context, it ScheduleItem) error {
 
 func putScheduleItem(ctx context.Context, q querier, it ScheduleItem) error {
 	t := now()
+	if it.UpdatedAt > 0 {
+		t = it.UpdatedAt
+	}
 	if it.CreatedAt == 0 {
 		it.CreatedAt = t
 	}

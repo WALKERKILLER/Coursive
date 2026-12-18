@@ -1,9 +1,9 @@
 import 'api.dart';
 
 class Space {
-  static const personal = 'space:personal';
+  final bool personal;
   Space(Map json)
-    : id = json['spaceId'] as String,
+    : personal = json['personal'] == true, id = json['spaceId'] as String,
       courseId = json['courseId'] as String?,
       title = json['title'] as String,
       state = json['state'] as String,
@@ -24,6 +24,11 @@ class Space {
 }
 
 extension SpaceApi on Api {
+  Future<String> spaceIdFor([String? courseId]) async {
+    final catalog = await spaces();
+    return catalog.singleWhere((s) => courseId == null ? s.personal : s.courseId == courseId).id;
+  }
+
   Future<List<Space>> spaces() async =>
       (await get('/api/spaces') as List).cast<Map>().map(Space.new).toList();
 

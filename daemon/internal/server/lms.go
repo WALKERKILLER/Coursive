@@ -6,10 +6,9 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
-	"github.com/walkerkiller/coursive/daemon/internal/library"
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/lms"
 	"github.com/walkerkiller/coursive/daemon/internal/sources"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -26,7 +25,7 @@ func (s *Server) lmsRoutes(h func(string, func(http.ResponseWriter, *http.Reques
 		if len(s.lmsSources()) == 0 {
 			return nil, lmsErr(lms.ErrNoSource)
 		}
-		go s.lmsSync(s.Ctx)
+		s.spawn(func() { s.lmsSync(s.Ctx) })
 		return ok(), nil
 	})
 	h("GET /api/lms/course", func(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -157,23 +156,23 @@ func (s *Server) lmsDownload(_ http.ResponseWriter, r *http.Request) (any, error
 	if name == "" {
 		return nil, lmsErr(lms.ErrNotFound)
 	}
-	rel := "学习平台/" + library.Sanitize(name, "课程-"+in.Course)
+	rel := s.Lib.Native.Snapshot().Personal().Dir() + "/materials/学习平台/" + canvas.Sanitize(name, "课程-"+in.Course)
 	linked := s.LMS.LinkedCourse(in.Source, in.Course)
 	if c := linked; c != "" {
-		if dir, err := s.Lib.EnsureCourse(ctx, c); err == nil {
-			rel = dir + "/学习平台"
+		if dir, err := s.Lib.Courses.EnsureCourse(ctx, c); err == nil {
+			rel = dir + "/materials/学习平台"
 		}
 	}
 	// Finish the file even if the app stops waiting.
 	dctx, cancel := context.WithTimeout(s.Ctx, 15*time.Minute)
 	defer cancel()
-	p, err := s.LMS.Download(dctx, in.Source, in.Course, in.File, s.Lib.Abs(rel))
+	p, err := s.LMS.Download(dctx, in.Source, in.Course, in.File, s.Lib.Boards.Abs(rel))
 	if err != nil {
 		return nil, lmsErr(err)
 	}
 	source := rel + "/" + filepath.Base(p)
-	if linked != "" && strings.HasPrefix(rel, "courses/") {
-		if err := s.Lib.PublishPlatformMaterial(dctx, linked, source); err != nil {
+	if linked != "" {
+		if err := s.Lib.Courses.PublishPlatformMaterial(dctx, linked, source); err != nil {
 			return nil, materialError(err)
 		}
 	}

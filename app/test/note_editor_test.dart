@@ -128,7 +128,7 @@ void main() {
         ],
       };
       api.responses['/api/courses/new/lectures'] = {
-        'course': {'id': 'new', 'title': 'Current Pack'},
+        'course': {'id': 'new','spaceId':'course:new', 'title': 'Current Pack'},
         'lectures': [
           {
             'id': 'intro',
@@ -141,7 +141,7 @@ void main() {
       api.responses['/api/notes'] = [];
       api.canvases = [
         {
-          'id': 'nb:${shell.fixtureNotebook}',
+          'id': shell.fixtureNotebook,
           'title': 'Reading notes',
           'kind': 'notebook',
           'pack_ids': ['new'],

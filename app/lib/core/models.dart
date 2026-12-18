@@ -96,6 +96,7 @@ class SignInChallenge {
 
 class Course {
   Course(this.j);
+  String get spaceId => _s(j["spaceId"]);
   final Map<String, dynamic> j;
   bool get isLocal => id.startsWith('local-');
   String get id => _s(j['id']);
@@ -139,6 +140,8 @@ class Course {
 
 class Lecture {
   Lecture(this.j);
+  String get canvasId => _s(j["canvasId"]);
+  String get spaceId => _s(j["spaceId"]);
   final Map<String, dynamic> j;
   String get id => _s(j['id']);
   String get courseId => _s(j['course_id']);
@@ -250,8 +253,8 @@ class Hit {
   String get snippet => _s(j['snippet']);
 }
 
-class Stream_ {
-  Stream_(this.j);
+class PlaybackStream {
+  PlaybackStream(this.j);
   final Map<String, dynamic> j;
   String get label => _s(j['label']);
   String get url => _s(j['url']);
@@ -288,8 +291,8 @@ Uri? recordingLink(String address, int ms) {
 class LectureMedia {
   LectureMedia(this.j);
   final Map<String, dynamic> j;
-  List<Stream_> get streams => ((j['streams'] as List?) ?? [])
-      .map((e) => Stream_(e as Map<String, dynamic>))
+  List<PlaybackStream> get streams => ((j['streams'] as List?) ?? [])
+      .map((e) => PlaybackStream(e as Map<String, dynamic>))
       .toList();
   int get duration => _i(j['duration']);
   Map<String, String> get headers => ((j['headers'] as Map?) ?? {}).map(

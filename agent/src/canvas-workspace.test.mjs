@@ -27,7 +27,7 @@ const pageSource = (page, material = false) => ({
   image_path: "cache/page-" + page + ".png",
   anchor: {
     id: material ? "material" : "object-" + card,
-    object_id: material ? "" : card,
+    objectId: material ? "" : card,
     original_path: material ? pdf : "",
     kind: "pdf",
     page,
@@ -105,7 +105,7 @@ test("drawer worksheet follows a card, discovers a different page, and resumes f
     turns.push(turn);
     inspect = model;
     const job = await runner.start({
-      notebook_id: notebook,
+      notebook_id: canvas, canvas_id:canvas,
       question,
       turn_id: id,
       conversation_id: session,
@@ -151,7 +151,7 @@ test("drawer worksheet follows a card, discovers a different page, and resumes f
       return ask("read_canvas_card", { card_id: card, page: 2, include_image: true });
     return cite(input, 2);
   });
-  assert.equal(b.evidence[0].anchor.object_id, card);
+  assert.equal(b.evidence[0].anchor.objectId, card);
   assert.equal(b.source_coordinates[0].page, 2);
   const c = await run("那下一页第 3 题呢？", [], (input) => {
     if (input.messages.at(-1).role === "user") {
@@ -225,19 +225,19 @@ test("a learner edit during a run refreshes card reads without changing the prop
   const scope = new CanvasToolScope(context);
   const workspace = new CanvasWorkspace(
     { base: "/canvas", manifest, chips: [] },
-    { question: "add a card", drawer: { viewport: [0, 0, 500, 500] }, conversation_id: session, turn_id: "turn" },
+    { question: "add a card", drawer: { proposal_grant:true,viewport: [0, 0, 500, 500] }, conversation_id: session, turn_id: "turn" },
     { id: "run" }, context, null,
     async (_method, path, args) => {
       const name = path.split("?")[0].split("/").at(-1);
       if (name === "list_canvas_cards") return { cards: [], ink_bounds: [], layers: [{id: "main"}], base: "current-base" };
-      if (name === "propose_canvas_changes") {
+      if (name === "propose") {
         assert.equal(args.base, "current-base");
         throw new Error("canvas changed before staging");
       }
       assert.equal(name, "read_canvas_card");
       revisions.push(args.revision);
       return { revision, source_token: "proof-" + revision,
-        source: { id: "note", kind: "text", label: "Note", text, anchor: { object_id: "note", fingerprint: "v" + revision } } };
+        source: { id: "note", kind: "text", label: "Note", text, anchor: { objectId: "note", fingerprint: "v" + revision } } };
     },
   );
   const read = async () => JSON.parse((await workspace.execute("read_canvas_card", { card_id: "note" }, scope)).content[0].text);
@@ -249,7 +249,7 @@ test("a learner edit during a run refreshes card reads without changing the prop
   assert.deepEqual(invalidQuotations("“" + original + "”[[e:" + fresh.evidence_id + "]]", scope), [fresh.evidence_id]);
   assert.equal((await read()).passages[0].text, text);
   assert.deepEqual(revisions, [1, 1, 2]);
-  await assert.rejects(workspace.execute("propose_canvas_changes", { title: "Summary", operations: [{ op: "add", id: "summary" }] }, scope), /changed before staging/);
+  await assert.rejects(workspace.execute("propose", { title: "Summary", operations: [{ op: "add", id: "summary" }] }, scope), /changed before staging/);
   assert.equal(workspace.view.canvas_receipt, undefined);
 });
 
@@ -293,8 +293,10 @@ test("vision inference respects known model families and explicit edit requests 
     "这张新建的卡片讲什么？",
   ])
     assert(!workspaceIntent(q).edit, q);
-  assert(workspaceIntent("请在画布上添加一张笔记卡").edit);
-  assert(workspaceIntent("根据这页出一道练习题").quiz);
+  assert(!workspaceIntent("请在画布上添加一张笔记卡").edit);
+  assert(workspaceIntent("第二章",{skill:"handout"}).edit);
+  assert(workspaceIntent("第二章",{proposal_grant:true}).edit);
+  assert(workspaceIntent("根据这页出一道练习题",{quiz_grant:true}).quiz);
   assert(workspaceIntent("看看我的手写真值表对不对").ink);
   assert(!workspaceIntent("不要检查手写，只读题目").ink);
 });

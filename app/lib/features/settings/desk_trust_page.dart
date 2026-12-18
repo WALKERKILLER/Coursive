@@ -149,7 +149,7 @@ class _DeskTrustPageState extends State<DeskTrustPage> {
                   onPressed: busy ? null : () async {
                     try {
                       final out = await widget.api.post('/api/desk-actions/${receipt['receipt_id']}/undo');
-                      if (!mounted) return;
+                      if (!mounted||!context.mounted) return;
                       if (out is Map && out['retained'] is List && (out['retained'] as List).isNotEmpty) {
                         showToast(context, '${l10n.deskRetained} · ${(out['retained'] as List).join(', ')}', kind: ToastKind.warning);
                       }

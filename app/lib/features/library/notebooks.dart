@@ -77,12 +77,10 @@ Future<void> createBlankCanvas(BuildContext context, String courseId) async {
   );
   if (name == null || !context.mounted) return;
   try {
-    final created = await context.read<AppState>().api.post('/api/notebooks', {
-      'title': name,
-      'course_id': courseId,
-    });
-    if (context.mounted)
+    final created=await context.read<AppState>().api.createCanvas(title:name,packIds:[courseId]);
+    if (context.mounted) {
       await openNotebook(context, created['id'] as String, name);
+    }
   } catch (e) {
     if (context.mounted) showToast(context, '$e', kind: ToastKind.error);
   }
@@ -124,7 +122,7 @@ Future<void> openNotebook(
   RouteSettings? routeSettings,
 }) async {
   final api = context.read<AppState>().api;
-  final raw = id.startsWith('nb:') ? id.substring(3) : id;
+  final raw = id;
   final settled = await Navigator.of(context, rootNavigator: true).push<bool>(
     MaterialPageRoute(
       settings: routeSettings,
@@ -140,7 +138,7 @@ Future<void> openNotebook(
   // local recovery draft also keeps it.
   if (discardIfEmpty && settled == true) {
     try {
-      await api.deleteCanvas('nb:$raw', onlyEmpty: true);
+      await api.deleteCanvas(raw, onlyEmpty: true);
     } catch (_) {}
   }
 }

@@ -21,6 +21,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class LocalApi extends Api {
   LocalApi() : super('http://localhost', 'test');
+  @override
+  Future<dynamic> get(String path,[Map<String,String>? query]) async {
+    if(path=='/api/spaces') {
+      return [
+      {'spaceId':'space:personal','personal':true,'title':'Personal','state':'active'},
+      {'spaceId':'course:local-test','courseId':'local-test','title':'Local','state':'active'}
+    ];
+    }
+    return super.get(path,query);
+  }
   final materials = <String>[];
   @override
   Future<dynamic> uploadCanvasFile(

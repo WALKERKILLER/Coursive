@@ -435,7 +435,7 @@ class _DownloadPanel extends StatelessWidget {
       switchOutCurve: Motion.emphasizedAccelerate,
       transitionBuilder: (child, a) => FadeTransition(
         opacity: a,
-        child: SizeTransition(sizeFactor: a, axisAlignment: -1, child: child),
+        child: SizeTransition(sizeFactor: a, alignment: Alignment.topCenter, child: child),
       ),
       layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
       child: KeyedSubtree(key: ValueKey(key), child: panel),
@@ -527,7 +527,7 @@ class _AuroraState extends State<_Aurora> with SingleTickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_still(context) || !TickerMode.of(context)) {
+    if (_still(context) || !TickerMode.valuesOf(context).enabled) {
       _c.stop();
     } else if (!_c.isAnimating) {
       _c.repeat();

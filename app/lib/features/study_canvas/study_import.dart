@@ -1,42 +1,44 @@
-part of 'study_canvas.dart';
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
+import 'study_export.dart';
+import 'study_link_import.dart';
+import 'study_snapshot_capture.dart';
+import '../../core/platform_drop_target.dart';
+import '../../core/api.dart';
+import '../../core/models.dart' hide Source;
+import '../../core/android_bridge.dart';
+import '../../core/open_path.dart' show revealPath, openStudyOriginal;
+import '../../l10n/l10n.dart';
+import '../../widgets/states.dart';
 
-const _recordingExtensions = {
-  'mp4',
-  'mov',
-  'm4v',
-  'webm',
-  'mkv',
-  'm4a',
-  'wav',
-  'ogg',
-  'mp3',
-};
-const _officeExtensions = {'doc', 'docx', 'ppt', 'pptx'};
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
 
-String? _clipboardImageExtension(Uint8List bytes) {
-  bool matches(List<int> signature, [int at = 0]) =>
-      bytes.length >= at + signature.length &&
-      listEquals(bytes.sublist(at, at + signature.length), signature);
-  if (matches([137, 80, 78, 71, 13, 10, 26, 10])) return 'png';
-  if (matches([255, 216, 255])) return 'jpg';
-  if (matches(ascii.encode('GIF87a')) || matches(ascii.encode('GIF89a')))
-    return 'gif';
-  if (matches(ascii.encode('RIFF')) && matches(ascii.encode('WEBP'), 8))
-    return 'webp';
-  return null;
-}
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as file_path;
 
-class _StudyImportFile {
-  _StudyImportFile(this.name, this.length, this.openRead);
-  factory _StudyImportFile.local(XFile file) =>
-      _StudyImportFile(file.name, file.length, file.openRead);
-  final String name;
-  final Future<int> Function() length;
-  final Stream<List<int>> Function() openRead;
-}
+import 'study_document.dart';
 
-extension _StudyImport on StudyCanvasState {
-  Future<void> _import({
+class ImportExportService extends ImportExportBase with StudySelectionExport, CanvasLinkImport, StudySnapshotCapture {
+  ImportExportService(super.canvasScope);
+  @override
+  bool snapshotting = false, snapshotPreparing = false;
+  @override
+  final snapshotFrames = <String, Uint8List>{};
+
+  @override
+  /// Where a dragged shelf item would land, in canvas pixels.
+  final dropHint = ValueNotifier<Rect?>(null);
+  @override
+  final importProgress = <String, ValueNotifier<double?>>{};
+
+  @override
+  Future<void> import({
     String? courseware,
     bool wholeCourse = false,
     bool fromClipboard = false,
@@ -46,19 +48,17 @@ extension _StudyImport on StudyCanvasState {
   }) async {
     final d = document;
     if (d == null || !d.editable(retry?.layer ?? d.activeLayer)) {
-      _toast(l10n.studyPickLayer, kind: ToastKind.warning);
+      toast(l10n.studyPickLayer, kind: ToastKind.warning);
       return;
     }
     var picked = <AndroidMaterial>[];
     try {
-      final files = dropped.map(_StudyImportFile.local).toList();
+      final files = dropped.map(StudyImportFile.local).toList();
       if (fromClipboard) {
-        final paths = Platform.isMacOS
-            ? await widget.readClipboardFiles()
-            : <String>[];
+        final paths = Platform.isMacOS ? await widget.readClipboardFiles() : <String>[];
         for (final path in paths.toSet()) {
           if (await FileSystemEntity.type(path) == FileSystemEntityType.file) {
-            files.add(_StudyImportFile.local(XFile(path)));
+            files.add(StudyImportFile.local(XFile(path)));
           }
         }
         if (files.isEmpty && paths.isEmpty) {
@@ -69,8 +69,9 @@ extension _StudyImport on StudyCanvasState {
             // Some hosts provide only Flutter's text clipboard.
           }
           if (bytes != null && bytes.isNotEmpty) {
-            if (bytes.length > 300 << 20)
+            if (bytes.length > 300 << 20) {
               throw _ImportIssue(l10n.studyImportSizeLimit(300));
+            }
             var ext = _clipboardImageExtension(bytes);
             if (ext == null) {
               // Windows clipboard bitmaps and platform-specific image encodings.
@@ -78,15 +79,11 @@ extension _StudyImport on StudyCanvasState {
               try {
                 final frame = await codec.getNextFrame();
                 try {
-                  final png = await frame.image.toByteData(
-                    format: ui.ImageByteFormat.png,
-                  );
-                  if (png == null)
+                  final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+                  if (png == null) {
                     throw _ImportIssue(l10n.studyShelfUnsupported);
-                  bytes = png.buffer.asUint8List(
-                    png.offsetInBytes,
-                    png.lengthInBytes,
-                  );
+                  }
+                  bytes = png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes);
                 } finally {
                   frame.image.dispose();
                 }
@@ -97,7 +94,7 @@ extension _StudyImport on StudyCanvasState {
             }
             final image = bytes;
             files.add(
-              _StudyImportFile(
+              StudyImportFile(
                 '${l10n.commonImage}-${studyId()}.$ext',
                 () async => image.length,
                 () => Stream.value(image),
@@ -105,55 +102,38 @@ extension _StudyImport on StudyCanvasState {
             );
           } else {
             final data = await Clipboard.getData(Clipboard.kTextPlain);
-            final uri = _webAddress(data?.text);
-            if (mounted && document == d && uri != null)
-              await _importMediaLink(pasted: uri, at: at);
+            final uri = webAddress(data?.text);
+            if (mounted && document == d && uri != null) {
+              await importMediaLink(pasted: uri, at: at);
+            }
             return;
           }
         }
       } else if (courseware == null && dropped.isEmpty) {
         if (Platform.isAndroid) {
-          picked = await AndroidBridge.pickCanvasMaterials(
-            const [],
-            multiple: retry == null,
-          );
-          files.addAll(
-            picked.map(
-              (f) => _StudyImportFile(
-                f.name,
-                () async => f.length ?? -1,
-                f.openRead,
-              ),
-            ),
-          );
+          picked = await AndroidBridge.pickCanvasMaterials(const [], multiple: retry == null);
+          files.addAll(picked.map((f) => StudyImportFile(f.name, () async => f.length ?? -1, f.openRead)));
         } else if (retry == null) {
-          files.addAll((await openFiles()).map(_StudyImportFile.local));
+          files.addAll((await openFiles()).map(StudyImportFile.local));
         } else {
           final file = await openFile();
-          if (file != null) files.add(_StudyImportFile.local(file));
+          if (file != null) files.add(StudyImportFile.local(file));
         }
-        if (retry != null &&
-            files.isNotEmpty &&
-            files.single.name != retry.title) {
-          if (mounted) _toast(l10n.studyRetrySameFile, kind: ToastKind.warning);
+        if (retry != null && files.isNotEmpty && files.single.name != retry.title) {
+          if (mounted) toast(l10n.studyRetrySameFile, kind: ToastKind.warning);
           return;
         }
       }
-      if (!mounted ||
-          document != d ||
-          !d.editable(retry?.layer ?? d.activeLayer)) {
+      if (!mounted || document != d || !d.editable(retry?.layer ?? d.activeLayer)) {
         return;
       }
-      final inputs = <_StudyImportFile?>[
-        if (courseware != null) null,
-        ...files,
-      ];
+      final inputs = <StudyImportFile?>[if (courseware != null) null, ...files];
       if (inputs.isEmpty || (retry != null && inputs.length != 1)) return;
       if (retry == null && d.cards.length + inputs.length > 2000) {
-        _toast(l10n.studyCardLimit, kind: ToastKind.warning);
+        toast(l10n.studyCardLimit, kind: ToastKind.warning);
         return;
       }
-      final center = at ?? _world(_viewport.center(Offset.zero));
+      final center = at ?? canvasScope.viewport.toWorld(canvasScope.viewport.size.center(Offset.zero));
       final pending = <StudyCard>[];
       if (retry == null) d.checkpoint();
       for (int i = 0; i < inputs.length; i++) {
@@ -165,45 +145,38 @@ extension _StudyImport on StudyCanvasState {
               layer: d.activeLayer,
               generation: 'import-pending',
               title: inputs[i]?.name ?? file_path.posix.basename(courseware!),
-              rect: Rect.fromLTWH(
-                center.dx - 160 + i * 650,
-                center.dy - 60,
-                380,
-                112,
-              ),
+              rect: Rect.fromLTWH(center.dx - 160 + i * 650, center.dy - 60, 380, 112),
             );
         if (retry == null) d.cards.add(card);
         pending.add(card);
       }
       if (retry == null) {
-        _selection
+        canvasScope.edits.selection
           ..clear()
           ..add(pending.first.id);
-        _tool = StudyTool.select;
+        canvasScope.tools.activeTool = StudyTool.select;
         d.changed();
       }
       // All placeholders are already interactive. Copy files sequentially to bound disk I/O.
       for (int i = 0; i < inputs.length; i++) {
         if (!mounted || document != d) return;
         if (!d.cards.contains(pending[i])) continue;
-        await _fillImport(d, pending[i], inputs[i], courseware, wholeCourse);
+        await fillImport(d, pending[i], inputs[i], courseware, wholeCourse);
       }
     } catch (e) {
-      if (mounted)
-        _toast(
-          l10n.studyImportError(
-            e is _ImportIssue ? e.message : l10n.studyCheckFile,
-          ),
-        );
+      if (mounted) {
+        toast(l10n.studyImportError(e is _ImportIssue ? e.message : l10n.studyCheckFile));
+      }
     } finally {
       if (picked.isNotEmpty) await AndroidBridge.releaseCanvasMaterials(picked);
     }
   }
 
-  Future<void> _insertPlainLink(StudyDocument d, Uri uri, Offset? at) async {
+  @override
+  Future<void> insertPlainLink(StudyDocument d, Uri uri, Offset? at) async {
     if (!d.editable(d.activeLayer)) return;
     if (d.cards.length >= 2000) {
-      _toast(l10n.studyCardLimit, kind: ToastKind.warning);
+      toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }
     final card = StudyCard(
@@ -214,40 +187,38 @@ extension _StudyImport on StudyCanvasState {
       text: uri.toString(),
       generation: 'web-link',
       rect: Rect.fromCenter(
-        center: at ?? _world(_viewport.center(Offset.zero)),
+        center: at ?? canvasScope.viewport.toWorld(canvasScope.viewport.size.center(Offset.zero)),
         width: 380,
         height: 110,
       ),
     );
     d.checkpoint();
     d.cards.add(card);
-    _tool = StudyTool.select;
-    _selection
+    canvasScope.tools.activeTool = StudyTool.select;
+    canvasScope.edits.selection
       ..clear()
       ..add(card.id);
     d.changed();
-    await flush(commitEditor: false);
+    await canvasScope.mount.flush(commitEditor: false);
   }
 
-  Future<void> _fillImport(
+  @override
+  Future<void> fillImport(
     StudyDocument d,
     StudyCard placeholder,
-    _StudyImportFile? file,
+    StudyImportFile? file,
     String? courseware,
     bool wholeCourse,
   ) async {
-    if (_importProgress.containsKey(placeholder.id)) return;
+    if (importProgress.containsKey(placeholder.id)) return;
     final progress = ValueNotifier<double?>(null);
-    _update(() => _importProgress[placeholder.id] = progress);
+    update(() => importProgress[placeholder.id] = progress);
     bool current() => mounted && document == d && d.cards.contains(placeholder);
     try {
       final dynamic result;
       if (file != null) {
         final length = await file.length();
-        final ext = file_path
-            .extension(file.name)
-            .toLowerCase()
-            .replaceFirst('.', '');
+        final ext = file_path.extension(file.name).toLowerCase().replaceFirst('.', '');
         final limit = _recordingExtensions.contains(ext) ? 8 << 30 : 300 << 20;
         if (length > limit) {
           throw _ImportIssue(l10n.studyImportSizeLimit(limit >> 20));
@@ -274,22 +245,11 @@ extension _StudyImport on StudyCanvasState {
                 body,
                 length,
               )
-            : await widget.api.importStudyAsset(
-                widget.ctl.lectureId,
-                file.name,
-                body,
-                length,
-              );
+            : await widget.api.importStudyAsset(widget.canvasId, file.name, body, length);
       } else {
         result = wholeCourse
-            ? await widget.api.importStudyMaterial(
-                widget.ctl.lectureId,
-                courseware!,
-              )
-            : await widget.api.importStudyCourseware(
-                widget.ctl.lectureId,
-                courseware!,
-              );
+            ? await widget.api.importStudyMaterial(widget.canvasId, courseware!)
+            : await widget.api.importStudyCourseware(widget.canvasId, courseware!);
       }
       if (!current()) return;
       if (!d.editable(placeholder.layer)) throw StateError(l10n.studyPickLayer);
@@ -324,29 +284,27 @@ extension _StudyImport on StudyCanvasState {
       final index = d.cards.indexOf(placeholder);
       d.cards.replaceRange(index, index + 1, cards);
       d.changed();
-      await flush(commitEditor: false);
+      await canvasScope.mount.flush(commitEditor: false);
     } catch (e) {
-      if (current())
-        _toast(
-          l10n.studyImportError(
-            e is _ImportIssue ? e.message : l10n.studyCheckFile,
-          ),
-        );
+      if (current()) {
+        toast(l10n.studyImportError(e is _ImportIssue ? e.message : l10n.studyCheckFile));
+      }
     } finally {
-      _importProgress.remove(placeholder.id);
-      if (mounted) _update(() {});
+      importProgress.remove(placeholder.id);
+      if (mounted) update(() {});
       WidgetsBinding.instance.addPostFrameCallback((_) => progress.dispose());
     }
   }
 
-  Widget _importBody(StudyCard card) {
-    final progress = _importProgress[card.id];
+  @override
+  Widget importBody(StudyCard card) {
+    final progress = importProgress[card.id];
     if (progress == null) {
       return Center(
         child: TextButton.icon(
           icon: const Icon(Icons.refresh),
           label: Text(l10n.studyRetryImport),
-          onPressed: () => _import(retry: card),
+          onPressed: () => import(retry: card),
         ),
       );
     }
@@ -364,31 +322,24 @@ extension _StudyImport on StudyCanvasState {
     );
   }
 
-  Future<void> _openOffice(StudyCard card) async {
+  @override
+  Future<void> openOffice(StudyCard card) async {
     final base = widget.pdfLibraryRoot;
     if (base == null ||
         card.source.isEmpty ||
         (card.generation != 'file-original' &&
             !_officeExtensions.contains(
-              file_path.posix
-                  .extension(card.source)
-                  .toLowerCase()
-                  .replaceFirst('.', ''),
+              file_path.posix.extension(card.source).toLowerCase().replaceFirst('.', ''),
             ))) {
       return;
     }
-    final scope = widget.standalone
-        ? 'notebooks/${widget.notebookId}'
-        : widget.ctl.lecture?.dir;
+    final scope = widget.standalone ? 'notebooks/${widget.notebookId}' : widget.ctl.lecture?.dir;
     if (scope == null || scope.isEmpty) return;
     final folder = file_path.join(base, scope, 'study-assets');
     final path = file_path.normalize(file_path.join(base, card.source));
     try {
       final local = await File(path).resolveSymbolicLinks();
-      if (file_path.isWithin(
-            await Directory(folder).resolveSymbolicLinks(),
-            local,
-          ) &&
+      if (file_path.isWithin(await Directory(folder).resolveSymbolicLinks(), local) &&
           (card.generation == 'file-original' && !Platform.isAndroid
               ? await revealPath(local)
               : await openStudyOriginal(local))) {
@@ -397,20 +348,115 @@ extension _StudyImport on StudyCanvasState {
     } on FileSystemException {
       /* An externally moved original may be unavailable. */
     }
-    if (mounted) _toast(l10n.studyOriginalUnavailable, kind: ToastKind.warning);
+    if (mounted) toast(l10n.studyOriginalUnavailable, kind: ToastKind.warning);
+  }
+
+  @override
+  Future<void> importDroppedFiles(List<DropItemFile> files, Offset at) async {
+    final access = <Uint8List>[];
+    try {
+      if (Platform.isMacOS) {
+        for (final file in files) {
+          if (file.extraAppleBookmark case final bookmark?) {
+            if (await DesktopDrop.instance.startAccessingSecurityScopedResource(bookmark: bookmark)) {
+              access.add(bookmark);
+            }
+          }
+        }
+      }
+      if (context.mounted && ModalRoute.isCurrentOf(context) == true) {
+        await import(dropped: files, at: at);
+      }
+    } catch (e) {
+      if (mounted) toast(l10n.studyImportError('$e'), kind: ToastKind.error);
+    } finally {
+      for (final bookmark in access) {
+        try {
+          await DesktopDrop.instance.stopAccessingSecurityScopedResource(bookmark: bookmark);
+        } on PlatformException {
+          // Release the remaining grants even if a source has disappeared.
+        }
+      }
+    }
+  }
+
+  @override
+  Future<void> seedLessonMaterials(StudyDocument d) async {
+    if (canvasScope.repository.seedingMaterials) return;
+    canvasScope.repository.seedingMaterials = true;
+    try {
+      final player = widget.ctl;
+      final note = player.notes.where((n) => n.lectureId == player.lectureId).firstOrNull;
+      final cards = <StudyCard>[];
+      final video = d.cards.where((c) => c.type == 'lecture').firstOrNull;
+      if (video == null) return;
+      final right = Offset(video.rect.right + 36, video.rect.top);
+      if (note != null) {
+        try {
+          final card = await canvasScope.bars.noteCard(note.id);
+          if (card != null) {
+            card.rect = right & card.rect.size;
+            cards.add(card);
+          }
+        } catch (_) {
+          // A note may still be syncing when its catalog entry arrives.
+        }
+      }
+      if (!mounted || document != d || d.edit != 0) return;
+      try {
+        final files = jsonList(await widget.api.get('/api/lectures/${player.lectureId}/courseware'))
+            .whereType<Map>()
+            .map((m) => CoursewareFile(m.cast<String, dynamic>()));
+        final pdf = files.where((f) => f.ext == 'pdf').firstOrNull;
+        if (pdf != null && mounted && document == d && d.edit == 0) {
+          final result = await widget.api.importStudyCourseware(player.lectureId, pdf.path);
+          var position = cards.isEmpty ? right : video.rect.bottomLeft + const Offset(0, 36);
+          for (final data in result['objects'] as List) {
+            final card = StudyCard.fromJson(data as Map)..layer = d.activeLayer;
+            card.rect = position & card.rect.size;
+            cards.add(card);
+            position += Offset(card.rect.width + 36, 0);
+          }
+        }
+      } catch (_) {
+        // The material shelf keeps files that cannot yet be opened on the canvas.
+      }
+      if (!mounted || document != d || d.edit != 0 || cards.isEmpty) return;
+      d.checkpoint();
+      d.cards.addAll(cards);
+      canvasScope.viewport.fit(animate: false);
+      d.changed();
+      canvasScope.repository.initialMaterialsEdit = d.edit;
+    } catch (_) {
+      // A missing local file must not block opening the lesson.
+    } finally {
+      canvasScope.repository.seedingMaterials = false;
+    }
   }
 }
 
-Uri? _webAddress(String? raw) {
-  if (raw == null || raw.length > 8192) return null;
-  final uri = Uri.tryParse(raw.trim());
-  return uri != null &&
-          const {'https', 'http'}.contains(uri.scheme) &&
-          uri.host.isNotEmpty &&
-          uri.userInfo.isEmpty
-      ? uri
-      : null;
+const _recordingExtensions = {'mp4', 'mov', 'm4v', 'webm', 'mkv', 'm4a', 'wav', 'ogg', 'mp3'};
+
+const _officeExtensions = {'doc', 'docx', 'ppt', 'pptx'};
+
+String? _clipboardImageExtension(Uint8List bytes) {
+  bool matches(List<int> signature, [int at = 0]) =>
+      bytes.length >= at + signature.length &&
+      listEquals(bytes.sublist(at, at + signature.length), signature);
+  if (matches([137, 80, 78, 71, 13, 10, 26, 10])) return 'png';
+  if (matches([255, 216, 255])) return 'jpg';
+  if (matches(ascii.encode('GIF87a')) || matches(ascii.encode('GIF89a'))) {
+    return 'gif';
+  }
+  if (matches(ascii.encode('RIFF')) && matches(ascii.encode('WEBP'), 8)) {
+    return 'webp';
+  }
+  return null;
 }
+
+
+
+
 
 class _ImportIssue implements Exception {
   const _ImportIssue(this.message);

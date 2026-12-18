@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/walkerkiller/coursive/daemon/internal/library"
+	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 type inkBox struct {
@@ -23,11 +23,11 @@ func (b inkBox) union(v inkBox) inkBox {
 
 type deskVisibility struct {
 	layers map[string]bool
-	cards  map[string]library.StudyObject
+	cards  map[string]board.StudyObject
 }
 
-func visibleDesk(d library.StudyDocument) deskVisibility {
-	v := deskVisibility{map[string]bool{}, map[string]library.StudyObject{}}
+func visibleDesk(d board.StudyDocument) deskVisibility {
+	v := deskVisibility{map[string]bool{}, map[string]board.StudyObject{}}
 	for _, l := range d.Layers {
 		v.layers[l.ID] = l.Visible
 	}
@@ -38,7 +38,7 @@ func visibleDesk(d library.StudyDocument) deskVisibility {
 	}
 	return v
 }
-func (v deskVisibility) stroke(s library.StudyStroke) bool {
+func (v deskVisibility) stroke(s board.StudyStroke) bool {
 	if !v.layers[s.Layer] || len(s.Points) == 0 {
 		return false
 	}
@@ -51,7 +51,7 @@ func (v deskVisibility) stroke(s library.StudyStroke) bool {
 
 // Merge nearby strokes on each visible layer. At the cap, fold further strokes
 // into the nearest box of that layer, preserving a conservative avoidance area.
-func deskInkBounds(d library.StudyDocument) []inkBox {
+func deskInkBounds(d board.StudyDocument) []inkBox {
 	v := visibleDesk(d)
 	out := []inkBox{}
 	for _, s := range d.Strokes {
@@ -89,7 +89,7 @@ func deskInkBounds(d library.StudyDocument) []inkBox {
 	return out
 }
 
-func deskAnnotations(d library.StudyDocument) []map[string]any {
+func deskAnnotations(d board.StudyDocument) []map[string]any {
 	v := visibleDesk(d)
 	hiddenCards := map[string]bool{}
 	for _, card := range d.Objects {
@@ -141,7 +141,7 @@ func deskAnnotations(d library.StudyDocument) []map[string]any {
 	return out
 }
 
-func deskCanvasMap(d library.StudyDocument, g deskGrant, offset int, query string) map[string]any {
+func (s *Server) deskCanvasMap(d board.StudyDocument, g deskGrant, offset int, query string) map[string]any {
 	v := visibleDesk(d)
 	cards := []map[string]any{}
 	page := map[string]bool{}
@@ -174,7 +174,7 @@ func deskCanvasMap(d library.StudyDocument, g deskGrant, offset int, query strin
 		page[c.ID] = true
 		cards = append(cards, map[string]any{"id": c.ID, "type": c.Type, "layer": c.Layer, "title": title, "summary": string(excerpt), "x": c.X, "y": c.Y, "w": c.W, "h": c.H, "rotation": c.Rotation, "anchored_ink": attached[c.ID], "locked": c.PositionLocked, "page": c.Page, "page_count": c.PageCount})
 	}
-	edges := []library.StudyConnection{}
+	edges := []board.StudyConnection{}
 	for _, edge := range d.Connections {
 		_, fromVisible := v.cards[edge.From]
 		_, toVisible := v.cards[edge.To]
@@ -182,5 +182,5 @@ func deskCanvasMap(d library.StudyDocument, g deskGrant, offset int, query strin
 			edges = append(edges, edge)
 		}
 	}
-	return map[string]any{"canvas_id": canvasForDesk(g.Kind, g.ID), "ink_bounds": deskInkBounds(d), "base": d.BaseHash, "revision": d.Revision, "layers": slices.DeleteFunc(slices.Clone(d.Layers), func(l library.StudyLayer) bool { return !l.Visible }), "cards": cards, "connections": edges, "total": n, "selection_image": g.Image != ""}
+	return map[string]any{"canvas_id": s.canvasForDesk(g.Kind, g.ID), "ink_bounds": deskInkBounds(d), "base": d.BaseHash, "revision": d.Revision, "layers": slices.DeleteFunc(slices.Clone(d.Layers), func(l board.StudyLayer) bool { return !l.Visible }), "cards": cards, "connections": edges, "total": n, "selection_image": g.Image != ""}
 }

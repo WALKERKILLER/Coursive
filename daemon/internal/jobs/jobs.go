@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/asr"
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/courses"
 	"github.com/walkerkiller/coursive/daemon/internal/dl"
 	"github.com/walkerkiller/coursive/daemon/internal/events"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
@@ -111,19 +113,19 @@ func jobID(lectureID, kind string) string { return lectureID + "-" + kind }
 // paused, failed or canceled job is queued again with its progress, and its
 // download resumes from the checkpoint.
 func (m *Manager) Enqueue(ctx context.Context, lectureID string, kinds []string) ([]store.Job, error) {
-	return m.enqueue(ctx, lectureID, kinds, true, false)
+	return m.enqueue(ctx, lectureID, kinds, false)
 }
 
 func (m *Manager) EnqueueAutoParse(ctx context.Context, lectureID string) ([]store.Job, error) {
-	return m.enqueue(ctx, lectureID, []string{"parse"}, false, false)
+	return m.enqueue(ctx, lectureID, []string{"parse"}, false)
 }
 
 // EnqueueReviewedDownload keeps a learner's explicit pause in effect.
 func (m *Manager) EnqueueReviewedDownload(ctx context.Context, lectureID string, kinds []string) ([]store.Job, error) {
-	return m.enqueue(ctx, lectureID, kinds, false, true)
+	return m.enqueue(ctx, lectureID, kinds, true)
 }
 
-func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string, verifyLegacyParse, keepPaused bool) ([]store.Job, error) {
+func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string, keepPaused bool) ([]store.Job, error) {
 	lec, err := m.St.Lecture(ctx, lectureID)
 	if err != nil {
 		return nil, fmt.Errorf("未知节次 %s", lectureID)
@@ -153,15 +155,9 @@ func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string,
 			continue
 		}
 		delete(m.retry, id)
-		verifyLegacy := k == "parse" && verifyLegacyParse
 		if lookupErr == nil && j.State != "done" {
-			switch {
-			case j.State == "running":
-				if verifyLegacy && !j.VerifyLegacyParse {
-					return nil, errors.New("课件正在自动解析，请完成后再重新解析")
-				}
-			case j.State != "queued" || verifyLegacy && !j.VerifyLegacyParse:
-				j.State, j.Error, j.VerifyLegacyParse = "queued", "", verifyLegacy
+			if j.State != "running" && j.State != "queued" {
+				j.State, j.Error = "queued", ""
 				if err := m.St.PutJob(ctx, j); err != nil {
 					return nil, err
 				}
@@ -171,7 +167,7 @@ func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string,
 			continue
 		}
 		j = store.Job{ID: id, CourseID: lec.CourseID, LectureID: lectureID, Kind: k, State: "queued",
-			Title: strings.TrimSpace(c.Title + " · " + lec.Title), VerifyLegacyParse: verifyLegacy}
+			Title: strings.TrimSpace(c.Title + " · " + lec.Title)}
 		if err := m.St.PutJob(ctx, j); err != nil {
 			return nil, err
 		}
@@ -621,7 +617,7 @@ func (m *Manager) runVideo(ctx context.Context, j store.Job, p progressFn) error
 	if err != nil {
 		return err
 	}
-	metadata := library.LectureVideoMetadata{Stream: s.Label, DurationS: media.Duration, Thumb: s.Thumb}
+	metadata := courses.LectureVideoMetadata{Stream: s.Label, DurationS: media.Duration, Thumb: s.Thumb}
 	return m.Lib.DownloadVideo(ctx, j.LectureID, metadata, func(dest string, publish func(string) error) error {
 		req.Dest, req.Publish = dest, publish
 		return m.Eng.Fetch(ctx, req, func(pr dl.Progress) {
@@ -658,14 +654,14 @@ func (m *Manager) runSlides(ctx context.Context, j store.Job, p progressFn) erro
 	if err != nil {
 		return err
 	}
-	inputs := make([]library.SlideDownload, len(snaps))
+	inputs := make([]courses.SlideDownload, len(snaps))
 	for i, snap := range snaps {
-		inputs[i] = library.SlideDownload{
+		inputs[i] = courses.SlideDownload{
 			Name: fmt.Sprintf("%04d_t%s%s", i+1, clockName(snap.TSec), extOf(snap.URL)),
 			TSec: snap.TSec, IsKey: snap.Key, RemoteURL: snap.URL,
 		}
 	}
-	return m.Lib.DownloadSlides(ctx, j.LectureID, inputs, func(targets []library.SlideDownloadTarget) error {
+	return m.Lib.DownloadSlides(ctx, j.LectureID, inputs, func(targets []courses.SlideDownloadTarget) error {
 		var mu sync.Mutex
 		var done int
 		var size int64
@@ -736,7 +732,7 @@ func (m *Manager) runCourseware(ctx context.Context, j store.Job, p progressFn) 
 		if err != nil {
 			return err
 		}
-		name := library.Sanitize(cw.Name, fmt.Sprintf("课件%d%s", i+1, filepath.Ext(strings.SplitN(a.URL, "?", 2)[0])))
+		name := canvas.Sanitize(cw.Name, fmt.Sprintf("课件%d%s", i+1, filepath.Ext(strings.SplitN(a.URL, "?", 2)[0])))
 		err = m.Lib.DownloadCourseware(ctx, j.LectureID, name, cw.Name, func(dest string, publish func(string) error) error {
 			return m.Eng.Fetch(ctx, dl.Request{URL: a.URL, Header: a.Header(), Dest: dest, Publish: publish}, func(pr dl.Progress) {
 				p(func(j *store.Job) {
@@ -760,7 +756,7 @@ func (m *Manager) runParse(ctx context.Context, j store.Job, p progressFn) error
 	if m.ParseCourseware == nil {
 		return errors.New("课件解析不可用")
 	}
-	todo, err := m.Lib.CoursewareNeedingParse(ctx, j.LectureID, j.VerifyLegacyParse)
+	todo, err := m.Lib.CoursewareNeedingParse(ctx, j.LectureID)
 	if err != nil {
 		return err
 	}
@@ -769,7 +765,7 @@ func (m *Manager) runParse(ctx context.Context, j store.Job, p progressFn) error
 	}
 	var failed []string
 	for i, a := range todo {
-		name := library.CoursewareInfo(a).Name
+		name := canvas.CoursewareInfo(a).Name
 		changed, err := m.Lib.GenerateCourseware(ctx, a, mineru.MaxBytes, func(file, out string) (int, string, error) {
 			return m.ParseCourseware(ctx, file, out, func(stage string, frac float64) {
 				p(func(j *store.Job) {
@@ -806,7 +802,7 @@ func (m *Manager) localVideo(ctx context.Context, lectureID string) string {
 	}
 	// A synced or re-indexed lecture can hold the standard file without an asset row.
 	if lec, err := m.St.Lecture(ctx, lectureID); err == nil && lec.Dir != "" {
-		standard := m.Lib.Abs(lec.Dir + "/" + library.DownloadedVideoFilename)
+		standard := m.Lib.Abs(lec.Dir + "/" + courses.DownloadedVideoFilename)
 		if fi, err := os.Stat(standard); err == nil && fi.Mode().IsRegular() {
 			return standard
 		}
@@ -843,7 +839,7 @@ func (m *Manager) removeVideoAfterTranscript(ctx context.Context, lectureID stri
 			slog.Info("video removed after transcript", "lecture", lectureID, "bytes", freed)
 			return nil
 		}
-		if !errors.Is(err, ErrJobStillActive) && !errors.Is(err, errRemovalInProgress) && !errors.Is(err, library.ErrStudyConflict) {
+		if !errors.Is(err, ErrJobStillActive) && !errors.Is(err, errRemovalInProgress) && !errors.Is(err, canvas.ErrStudyConflict) {
 			break
 		}
 		select {

@@ -87,6 +87,25 @@ class _LectureApi extends Api {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('a switch waits for the last native decoder before ACK',() async {
+    SharedPreferences.setMockInitialValues({});
+    final api=_LectureApi();
+    var disposed=0;
+    final decoder=_Decoder((){disposed++;})..closing=Completer<void>();
+    final player=LecturePlayer(api:api,lectureId:'course',prefs:await UiPrefs.load(),
+      attachVideo:(_)=>null,createDecoder:()=>decoder);
+    await player.load();
+    var ack=false;
+    final switching=api.quiesce().then((_){ack=true;});
+    await Future<void>.delayed(Duration.zero);
+    expect(ack,isFalse);
+    expect(decoder.pauses.last,isTrue);
+    decoder.closing!.complete();
+    await switching;
+    expect(disposed,1);
+    await player.close();
+    expect(disposed,1);
+  });
   test('a playable stream starts at the cited millisecond',() async {
     SharedPreferences.setMockInitialValues({});
     final decoder=_Decoder((){});

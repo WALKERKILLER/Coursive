@@ -15,7 +15,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/walkerkiller/coursive/daemon/internal/library"
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+
 	"github.com/walkerkiller/coursive/daemon/internal/mineru"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
 )
@@ -34,7 +35,7 @@ type parsedPage struct {
 }
 
 func (s *Server) startDocumentParse(w http.ResponseWriter, r *http.Request) (any, error) {
-	var origin library.PDFOrigin
+	var origin canvas.PDFOrigin
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&origin); err != nil {
 		return nil, badRequest("请选择有效的页码范围")
 	}
@@ -43,7 +44,7 @@ func (s *Server) startDocumentParse(w http.ResponseWriter, r *http.Request) (any
 		mode = parser.Status().Mode
 	}
 	if err := origin.CheckParseRange(mode); err != nil {
-		if errors.Is(err, library.ErrStudyLimit) {
+		if errors.Is(err, canvas.ErrStudyLimit) {
 			return nil, badRequest("超过单次解析页数上限，请缩小范围")
 		}
 		return nil, badRequest("请选择有效的页码范围")
@@ -89,7 +90,7 @@ func (s *Server) approveDocumentParse(w http.ResponseWriter, r *http.Request) (a
 	studyMediaTasks.Lock()
 	defer studyMediaTasks.Unlock()
 	j := studyMediaTasks.jobs[r.PathValue("media")]
-	if j == nil || j.owner != s || j.lecture != r.PathValue("id") || j.notebook != library.InNotebook(r.Context(), j.lecture) || j.state != "running" || j.review == nil || j.review.Challenge != q.Challenge {
+	if j == nil || j.owner != s || j.lecture != r.PathValue("id") || j.notebook != canvas.IsStandalone(r.Context(), j.lecture) || j.state != "running" || j.review == nil || j.review.Challenge != q.Challenge {
 		return nil, apiError{409, "此授权已过期"}
 	}
 	close(j.permit)
@@ -119,7 +120,7 @@ func (j *studyMediaTask) approve(ctx context.Context, mode, destination string, 
 	}
 }
 
-func (s *Server) parseDocument(ctx context.Context, j *studyMediaTask, a library.PDFOrigin) ([]parsedPage, error) {
+func (s *Server) parseDocument(ctx context.Context, j *studyMediaTask, a canvas.PDFOrigin) ([]parsedPage, error) {
 	parser := s.deskParser()
 	cloud := pluginfabric.Availability{State: pluginfabric.StateDisabled}
 	var status mineru.Status
@@ -131,11 +132,14 @@ func (s *Server) parseDocument(ctx context.Context, j *studyMediaTask, a library
 			cloud.Reason = "超出今日解析页数"
 		}
 	}
+	if err := a.CheckParseRange(status.Mode); err != nil {
+		return nil, err
+	}
 	var pages []parsedPage
 	total := 0
 	approved := false
 	failed := map[string]bool{}
-	err := s.Lib.WithPDFPages(ctx, j.lecture, a, status.Mode, func(page int, data []byte) error {
+	err := s.Lib.Boards.WithPDFPages(ctx, j.lecture, a, status.Mode, func(page int, data []byte) error {
 		progress := func(stage string, _ float64) {
 			studyMediaTasks.Lock()
 			j.message = fmt.Sprintf("%d / %d · %s", page-a.First+1, a.Last-a.First+1, stage)
@@ -191,9 +195,9 @@ func (s *Server) parseDocument(ctx context.Context, j *studyMediaTask, a library
 	return pages, err
 }
 
-func parseCloudPage(ctx context.Context, j *studyMediaTask, parser library.MaterialParser, status mineru.Status, page int, data []byte, progress mineru.Progress) (string, error) {
+func parseCloudPage(ctx context.Context, j *studyMediaTask, parser canvas.MaterialParser, status mineru.Status, page int, data []byte, progress mineru.Progress) (string, error) {
 	if status.MaxBytes > 0 && int64(len(data)) > status.MaxBytes {
-		return "", library.ErrStudyLimit
+		return "", canvas.ErrStudyLimit
 	}
 	if status.Mode == "precise" && status.DailyPages > 0 && parser.Status().TodayPages >= status.DailyPages {
 		return "", errors.New("超出今日解析页数")

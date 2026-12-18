@@ -665,8 +665,9 @@ class _CourseGridState extends State<_CourseGrid> {
               _dragging = null;
             });
             if (next != null &&
-                !listEquals(next, widget.courses.map((c) => c.id).toList()))
+                !listEquals(next, widget.courses.map((c) => c.id).toList())) {
               widget.onReorder(next);
+            }
           },
           builder: (context, _, _) => SizedBox(
             key: _box,

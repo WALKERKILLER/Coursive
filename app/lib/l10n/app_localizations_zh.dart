@@ -10,6 +10,107 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get archivedSelection => '原卡片或笔迹已删除。下方是引用时保存的选区。';
+
+  @override
+  String get cleanExport => '导出画布';
+
+  @override
+  String get exportSelection => '只导出选中内容';
+
+  @override
+  String get exportIncludeMedia => '包含录音和视频';
+
+  @override
+  String get exportSaved => '导出完成';
+
+  @override
+  String get exportMdAssets => 'Markdown 和资源文件夹';
+
+  @override
+  String get exportAsPdf => 'PDF · 矢量笔迹';
+
+  @override
+  String get exportPngDpi => 'PNG · 高清图片';
+
+  @override
+  String get exportPending => '请先解决画布保存冲突，再导出画布包。';
+
+  @override
+  String get exportRecoveryHint => '抢救未保存的草稿';
+
+  @override
+  String get builtinSkills => '学习技能';
+
+  @override
+  String get skillSocratic => '引导式提问';
+
+  @override
+  String get skillHandout => '讲义草稿';
+
+  @override
+  String get skillPropose => '提议画布修改';
+
+  @override
+  String get skillQuiz => '创建练习';
+
+  @override
+  String get skillChat => '仅对话';
+
+  @override
+  String get skillGentle => '温和';
+
+  @override
+  String get skillStrict => '严格';
+
+  @override
+  String get skillTries => '提示次数';
+
+  @override
+  String get upgradeImport => '导入旧版资料库';
+
+  @override
+  String get upgradeClean => '清理旧版升级备份';
+
+  @override
+  String get upgradeInspect => '正在检查旧版资料库';
+
+  @override
+  String get upgradeFiles => '正在迁移文件';
+
+  @override
+  String get upgradeBoards => '正在迁移画布与历史记录';
+
+  @override
+  String get upgradeVerify => '正在核对文件和引用';
+
+  @override
+  String get upgradeQuiesce => '正在保存修改并关闭媒体';
+
+  @override
+  String get upgradeOpening => '正在切换资料库';
+
+  @override
+  String get upgradeFailed => '未完成升级，原资料库已保留';
+
+  @override
+  String get upgradeConfirm => '将打开导入的资料库。当前资料库会保留在原目录旁，旧版文件不会被修改。';
+
+  @override
+  String get upgradeDeletePrompt => '将永久删除升级时保留的旧版资料库。此操作无法撤销。';
+
+  @override
+  String upgradeItemCount(Object count) {
+    return '共 $count 个文件';
+  }
+
+  @override
+  String get upgradeRetry => '重试升级';
+
+  @override
+  String get upgradeSaveFailed => '修改尚未保存，已取消切换。';
+
+  @override
   String get shelfUnfiled => '未归类资料';
 
   @override

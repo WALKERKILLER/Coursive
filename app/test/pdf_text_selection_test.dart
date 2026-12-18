@@ -38,7 +38,7 @@ class _Api extends pdf.PDFApi {
           'anchor': {
             'id': 'object-pdf',
             'kind': 'pdf',
-            'object_id': 'pdf',
+            'objectId': 'pdf',
             'document_id': 'study-assets/book/source.pdf',
             'fingerprint': sha256.convert(utf8.encode('Page 2')).toString(),
             'page': 2,

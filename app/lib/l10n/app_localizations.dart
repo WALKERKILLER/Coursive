@@ -98,6 +98,204 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @archivedSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'原卡片或笔迹已删除。下方是引用时保存的选区。'**
+  String get archivedSelection;
+
+  /// No description provided for @cleanExport.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出画布'**
+  String get cleanExport;
+
+  /// No description provided for @exportSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'只导出选中内容'**
+  String get exportSelection;
+
+  /// No description provided for @exportIncludeMedia.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含录音和视频'**
+  String get exportIncludeMedia;
+
+  /// No description provided for @exportSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出完成'**
+  String get exportSaved;
+
+  /// No description provided for @exportMdAssets.
+  ///
+  /// In zh, this message translates to:
+  /// **'Markdown 和资源文件夹'**
+  String get exportMdAssets;
+
+  /// No description provided for @exportAsPdf.
+  ///
+  /// In zh, this message translates to:
+  /// **'PDF · 矢量笔迹'**
+  String get exportAsPdf;
+
+  /// No description provided for @exportPngDpi.
+  ///
+  /// In zh, this message translates to:
+  /// **'PNG · 高清图片'**
+  String get exportPngDpi;
+
+  /// No description provided for @exportPending.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先解决画布保存冲突，再导出画布包。'**
+  String get exportPending;
+
+  /// No description provided for @exportRecoveryHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'抢救未保存的草稿'**
+  String get exportRecoveryHint;
+
+  /// No description provided for @builtinSkills.
+  ///
+  /// In zh, this message translates to:
+  /// **'学习技能'**
+  String get builtinSkills;
+
+  /// No description provided for @skillSocratic.
+  ///
+  /// In zh, this message translates to:
+  /// **'引导式提问'**
+  String get skillSocratic;
+
+  /// No description provided for @skillHandout.
+  ///
+  /// In zh, this message translates to:
+  /// **'讲义草稿'**
+  String get skillHandout;
+
+  /// No description provided for @skillPropose.
+  ///
+  /// In zh, this message translates to:
+  /// **'提议画布修改'**
+  String get skillPropose;
+
+  /// No description provided for @skillQuiz.
+  ///
+  /// In zh, this message translates to:
+  /// **'创建练习'**
+  String get skillQuiz;
+
+  /// No description provided for @skillChat.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅对话'**
+  String get skillChat;
+
+  /// No description provided for @skillGentle.
+  ///
+  /// In zh, this message translates to:
+  /// **'温和'**
+  String get skillGentle;
+
+  /// No description provided for @skillStrict.
+  ///
+  /// In zh, this message translates to:
+  /// **'严格'**
+  String get skillStrict;
+
+  /// No description provided for @skillTries.
+  ///
+  /// In zh, this message translates to:
+  /// **'提示次数'**
+  String get skillTries;
+
+  /// No description provided for @upgradeImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入旧版资料库'**
+  String get upgradeImport;
+
+  /// No description provided for @upgradeClean.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理旧版升级备份'**
+  String get upgradeClean;
+
+  /// No description provided for @upgradeInspect.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在检查旧版资料库'**
+  String get upgradeInspect;
+
+  /// No description provided for @upgradeFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在迁移文件'**
+  String get upgradeFiles;
+
+  /// No description provided for @upgradeBoards.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在迁移画布与历史记录'**
+  String get upgradeBoards;
+
+  /// No description provided for @upgradeVerify.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在核对文件和引用'**
+  String get upgradeVerify;
+
+  /// No description provided for @upgradeQuiesce.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在保存修改并关闭媒体'**
+  String get upgradeQuiesce;
+
+  /// No description provided for @upgradeOpening.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在切换资料库'**
+  String get upgradeOpening;
+
+  /// No description provided for @upgradeFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'未完成升级，原资料库已保留'**
+  String get upgradeFailed;
+
+  /// No description provided for @upgradeConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'将打开导入的资料库。当前资料库会保留在原目录旁，旧版文件不会被修改。'**
+  String get upgradeConfirm;
+
+  /// No description provided for @upgradeDeletePrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'将永久删除升级时保留的旧版资料库。此操作无法撤销。'**
+  String get upgradeDeletePrompt;
+
+  /// No description provided for @upgradeItemCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {count} 个文件'**
+  String upgradeItemCount(Object count);
+
+  /// No description provided for @upgradeRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试升级'**
+  String get upgradeRetry;
+
+  /// No description provided for @upgradeSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改尚未保存，已取消切换。'**
+  String get upgradeSaveFailed;
+
   /// No description provided for @shelfUnfiled.
   ///
   /// In zh, this message translates to:

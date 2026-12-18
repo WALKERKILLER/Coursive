@@ -76,8 +76,9 @@ class _CoursePageState extends State<CoursePage> {
       if (e['type'] == 'library_changed' ||
           e['type'] == 'lecture_changed' &&
               d is Map &&
-              d['course_id'] == widget.courseId)
+              d['course_id'] == widget.courseId) {
         _load(quiet: true);
+      }
     });
   }
 

@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 const (
@@ -41,6 +41,10 @@ var (
 type FolderAccess func(bookmark string) (path string, release func(), err error)
 
 type Service struct {
+	Mapping *MigrationMap
+	seed    Transport
+
+	Launch              func(func())
 	attachmentMu        sync.Mutex
 	nextAttachmentSweep time.Time
 	AcquireFolder       FolderAccess
@@ -70,7 +74,9 @@ type Service struct {
 	lastResume     time.Time
 	saveGeneration uint64
 	lastPoll       time.Time
-	runMu          operationGate // serialize transfers and connection changes
+	control        operationGate // admits a single round or a connection change
+	local          operationGate // metadata updates and short local publication only
+	roundDone      chan struct{}
 
 	indexRemaining   time.Duration // shared by all indexing under the current sync gate
 	confirmedWaiters int
@@ -120,19 +126,12 @@ func (g *operationGate) acquire(ctx context.Context) error {
 	}
 }
 
-// WithLibraryWrite keeps a local multi-file change out of an active sync or restore.
+// WithLibraryWrite serializes related local updates independently of transport.
 func (s *Service) WithLibraryWrite(write func() error) error {
-	if !s.runMu.TryLock() {
-		return ErrBusy
-	}
-	defer s.runMu.Unlock()
-	return write()
+	return s.WaitForLibraryWrite(context.Background(), write)
 }
 
-// A confirmed write may interrupt a retryable sync index, never the file
-// installation or another confirmed operation. Queue before checking the
-// index so a waiter arriving during installation also gets priority.
-func (s *Service) acquireConfirmed(ctx context.Context) error {
+func (s *Service) WaitForLibraryWrite(ctx context.Context, write func() error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -143,26 +142,58 @@ func (s *Service) acquireConfirmed(ctx context.Context) error {
 	if cancel != nil {
 		cancel()
 	}
-	err := s.runMu.acquire(ctx)
+	err := s.local.acquire(ctx)
 	s.mu.Lock()
 	s.confirmedWaiters--
 	s.mu.Unlock()
-	return err
+	if err != nil {
+		return err
+	}
+	defer s.local.Unlock()
+	return write()
 }
 
-// WaitForLibraryWrite lets a confirmed material operation follow a short sync
-// round. Long-running syncs still return a retryable conflict.
-func (s *Service) WaitForLibraryWrite(ctx context.Context, write func() error) error {
-	wait, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	if err := s.acquireConfirmed(wait); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return ErrBusy
+// A restore must fence both connection changes and the current round.
+func (s *Service) acquireConfirmed(ctx context.Context) error {
+	if err := s.control.acquire(ctx); err != nil {
+		return err
 	}
-	defer s.runMu.Unlock()
-	return write()
+	s.mu.Lock()
+	done, cancel := s.roundDone, s.cancelSyncIndex
+	s.confirmedWaiters++
+	s.mu.Unlock()
+	defer func() { s.mu.Lock(); s.confirmedWaiters--; s.mu.Unlock() }()
+	if cancel != nil {
+		cancel()
+	}
+	if done != nil {
+		select {
+		case <-ctx.Done():
+			s.control.Unlock()
+			return ctx.Err()
+		case <-done:
+		}
+	}
+	if err := s.local.acquire(ctx); err != nil {
+		s.control.Unlock()
+		return err
+	}
+	return nil
+}
+
+func (s *Service) controlAvailable() bool {
+	if !s.control.TryLock() {
+		return false
+	}
+	s.mu.Lock()
+	active := s.roundDone != nil
+	s.mu.Unlock()
+	if active || !s.local.TryLock() {
+		s.control.Unlock()
+		return false
+	}
+	s.local.Unlock()
+	return true
 }
 
 type config struct {
@@ -236,6 +267,7 @@ type Result struct {
 }
 
 type Status struct {
+	FolderVersion            int    `json:"folderVersion"`
 	ScopeConfirmationPending bool   `json:"scope_confirmation_pending,omitempty"`
 	Kind                     string `json:"kind"`
 	LocalFolder              string `json:"local_folder,omitempty"`
@@ -345,6 +377,27 @@ func (s *Service) indexPausedLocked() bool {
 	return s.cfg.IndexTimeouts >= maxIndexTimeouts && s.pendingRefreshLocked().Library
 }
 
+func (scope RefreshScope) union(other RefreshScope) RefreshScope {
+	return RefreshScope{
+		Library:   scope.Library || other.Library,
+		Assistant: scope.Assistant || other.Assistant,
+		Canvases:  scope.Canvases || other.Canvases,
+	}
+}
+
+// Keep the receipt even when an apply callback unwinds after installing files.
+func (s *Service) recordArrivals(arrived RefreshScope, checkRoots func() error) {
+	if s.Changed == nil || arrived == (RefreshScope{}) || checkRoots() != nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	prior := s.pendingRefreshLocked()
+	if scope := prior.union(arrived); scope != prior {
+		s.savePendingRefreshLocked(scope, false)
+	}
+}
+
 // refreshFiles runs synchronously under the caller's operation gate. This
 // keeps installation, pending work and manifest publication in one round.
 func (s *Service) refreshFiles(ctx context.Context, arrived RefreshScope, budget time.Duration) RefreshScope {
@@ -356,11 +409,7 @@ func (s *Service) refreshFiles(ctx context.Context, arrived RefreshScope, budget
 	pending := s.pendingRefreshLocked()
 	syncing := s.running
 	s.mu.Unlock()
-	scope := RefreshScope{
-		Library:   pending.Library || arrived.Library,
-		Assistant: pending.Assistant || arrived.Assistant,
-		Canvases:  pending.Canvases || arrived.Canvases,
-	}
+	scope := pending.union(arrived)
 	if scope == (RefreshScope{}) {
 		return scope
 	}
@@ -368,7 +417,8 @@ func (s *Service) refreshFiles(ctx context.Context, arrived RefreshScope, budget
 	if err != nil {
 		return scope
 	}
-	if scope.Library && pending != scope {
+	// Persist the union once after installation, before any reader can fail.
+	if pending != scope {
 		pending = scope
 		s.savePendingRefresh(pending, false)
 	}
@@ -429,6 +479,10 @@ func (s *Service) refreshReaders(ctx context.Context, scope RefreshScope, syncin
 func (s *Service) savePendingRefresh(scope RefreshScope, timedOut bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.savePendingRefreshLocked(scope, timedOut)
+}
+
+func (s *Service) savePendingRefreshLocked(scope RefreshScope, timedOut bool) {
 	prior := s.pendingRefreshLocked()
 	if scope.Library {
 		s.cfg.PendingLibraryRoot = filepath.Clean(s.Roots.Library)
@@ -470,7 +524,7 @@ func (s *Service) Status() Status {
 	if kind == "" {
 		kind = "webdav"
 	}
-	return Status{Kind: kind, LocalFolder: c.LocalFolder, Configured: c.configured(), URL: c.URL, User: c.User, HasPassword: c.Pass != "", Folder: c.Folder,
+	return Status{FolderVersion: folderVersion, Kind: kind, LocalFolder: c.LocalFolder, Configured: c.configured(), URL: c.URL, User: c.User, HasPassword: c.Pass != "", Folder: c.Folder,
 		ScopeConfirmationPending: c.configured() && !c.FullLibrary, Auto: c.Auto && c.FullLibrary, Media: c.Media, Video: c.Video, Device: s.deviceName(), Files: len(c.Base), Running: s.running,
 		Progress: s.progress, Last: c.Last}
 }
@@ -555,10 +609,10 @@ func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
 	if err := ctx.Err(); err != nil {
 		return Status{}, err
 	}
-	if !s.runMu.TryLock() {
+	if !s.controlAvailable() {
 		return Status{}, ErrBusy
 	}
-	defer s.runMu.Unlock()
+	defer s.control.Unlock()
 	if in.Kind != "" && in.Kind != "webdav" && in.Kind != "folder" {
 		return Status{}, errors.New("不支持的同步方式")
 	}
@@ -588,10 +642,10 @@ func (s *Service) SetAuto(auto bool) (Status, error) {
 
 // Disconnect forgets the account between rounds. Files on both sides stay.
 func (s *Service) Disconnect() error {
-	if !s.runMu.TryLock() {
+	if !s.controlAvailable() {
 		return ErrBusy
 	}
-	defer s.runMu.Unlock()
+	defer s.control.Unlock()
 	s.mu.Lock()
 	s.loadLocked()
 	next := config{DeviceID: s.cfg.DeviceID, Folder: "Coursive", refreshState: s.cfg.refreshState}

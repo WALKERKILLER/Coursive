@@ -50,8 +50,7 @@ class ShelfPlayer extends fixture.FixturePlayer {
   final chapters = [
     Chapter({'idx': 0, 'start_ms': 0, 'end_ms': 12000, 'title': '存储层次'}),
   ];
-  @override
-  final notes = <Note>[];
+
   int? sought;
   @override
   int segmentAt(int ms) => segments.lastIndexWhere((s) => s.startMs <= ms);
@@ -133,7 +132,7 @@ void main() {
     var created = 0;
     for (final notebook in [false, true]) {
       final api = AnswerApi(StudyDocument().json());
-      api.responses['${api.notebookCanvasPath('fixture')}/document'] = api.doc;
+      api.responses['${api.canvasPath('fixture')}/document'] = api.doc;
       await fixture.open(
         t,
         api,
@@ -240,7 +239,7 @@ void main() {
       final api = AnswerApi(
         doc.json(),
         sources: [
-          {'kind': 'text', 'object_id': 'text', 'quote': '课程原文'},
+          {'kind': 'text', 'objectId': 'text', 'quote': '课程原文'},
         ],
       );
       final key = await fixture.open(t, api);

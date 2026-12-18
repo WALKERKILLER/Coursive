@@ -96,7 +96,7 @@ class _PreviewState extends State<AttachmentPreview> {
     for (int i = first; i <= count && mounted; i++) {
       final value = await read(i);
       final hit = value.toLowerCase().indexOf(query.toLowerCase());
-      if (hit >= 0)
+      if (hit >= 0) {
         items.add({
           'page': i,
           'title': value.substring(
@@ -104,6 +104,7 @@ class _PreviewState extends State<AttachmentPreview> {
             (hit + 56).clamp(0, value.length),
           ),
         });
+      }
       if (items.length >= 20) return {'items': items, 'next': i + 1};
     }
     return {'items': items};
@@ -111,17 +112,19 @@ class _PreviewState extends State<AttachmentPreview> {
 
   Widget reader() {
     if (loading) return const Center(child: CircularProgressIndicator());
-    if (missing)
+    if (missing) {
       return Center(
         child: TextButton(
           onPressed: () => load(page),
           child: Text('${l10n.attMissing} ${l10n.commonRetry}'),
         ),
       );
-    if (image == null)
+    }
+    if (image == null) {
       return text == null
           ? Center(child: Text(l10n.attUnsupported))
           : CoursewarePreview(text!);
+    }
     final body = studyImageViewport(
       key: ValueKey(page),
       child: Center(child: Image.memory(image!, fit: BoxFit.contain)),
@@ -177,7 +180,7 @@ class _PreviewState extends State<AttachmentPreview> {
           ),
         );
       } else if (library) {
-        var space = widget.space ?? domain.Space.personal;
+        var space = widget.space ?? await api.spaceIdFor();
         if (widget.canvas != null) {
           final spaces = await api.spaces();
           space =
@@ -222,8 +225,9 @@ class _PreviewState extends State<AttachmentPreview> {
             ),
           );
           if (target == null) return;
-          if (target.isEmpty)
+          if (target.isEmpty) {
             target = (await api.createCanvas(title: file['name']))['id'];
+          }
         }
         final result = await api.post('/api/attachments/place', {
           'ref': file,
@@ -324,8 +328,9 @@ class AttachmentChips extends StatelessWidget {
     try {
       await api.delete('/api/attachments/$id$query');
     } catch (error) {
-      if (error is ApiError && (error.status == 409 || error.status == 404))
+      if (error is ApiError && (error.status == 409 || error.status == 404)) {
         return;
+      }
       toast.show(ToastMessage(l10n.attReleaseError, kind: ToastKind.error));
     }
   }

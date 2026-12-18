@@ -47,6 +47,23 @@ void main() {
     addTearDown(agent.dispose);
   });
 
+  test('opening a native conversation preserves its opaque identity', () async {
+    const id = 'device:A/turn?#';
+    final row = ChatSession({
+      'id': id,
+      'spaceId': 'space/one',
+      'canvasId': 'board:one',
+    });
+    expect(row.spaceId, 'space/one');
+    expect(row.canvasId, 'board:one');
+    final opened = agent.openSession(row.id);
+    const encoded = 'device%3AA%2Fturn%3F%23';
+    expect(api.reads.keys, ['/agent/sessions/$encoded']);
+    api.finish(encoded);
+    await opened;
+    expect(agent.sessionId, id);
+  });
+
   for (final fails in [false, true]) {
     test(
       'late history cannot replace the selected messages or scope (error: $fails)',

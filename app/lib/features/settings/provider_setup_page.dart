@@ -1,3 +1,6 @@
+import 'provider_steps.dart';
+import 'provider_model_picker.dart';
+
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,7 +12,6 @@ import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../assistant/assistant_controller.dart';
-import 'model_meta.dart';
 import 'provider_presets.dart';
 import '../../l10n/l10n.dart';
 
@@ -55,7 +57,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
   final _key = TextEditingController();
   final _base = TextEditingController();
   final _id = TextEditingController();
-  final _q = TextEditingController();
+
   final _manual = TextEditingController();
   String _api = 'openai-completions';
   String? _catalogId;
@@ -100,8 +102,9 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
           _key.clear();
           setState(() => _isNew = false);
         }
-        if (mounted)
+        if (mounted) {
           showToast(context, l10n.gptLoginDone, kind: ToastKind.success);
+        }
         return;
       }
       final url = Uri.parse(started['url'] as String);
@@ -120,8 +123,9 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
             _key.clear();
             setState(() => _isNew = false);
           }
-          if (mounted)
+          if (mounted) {
             showToast(context, l10n.gptLoginDone, kind: ToastKind.success);
+          }
           return;
         }
         if (status['status'] == 'idle') {
@@ -129,7 +133,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
           return;
         }
         if (status['status'] == 'error') {
-          if (mounted)
+          if (mounted) {
             showToast(
               context,
               status['phase'] == 'callback_busy'
@@ -137,13 +141,15 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                   : l10n.gptLoginFailed,
               kind: ToastKind.error,
             );
+          }
           return;
         }
       }
-      if (mounted)
+      if (mounted) {
         showToast(context, l10n.gptLoginFailed, kind: ToastKind.error);
+      }
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         showToast(
           context,
           error.toString().contains('登录端口 1455')
@@ -151,6 +157,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
               : l10n.gptLoginFailed,
           kind: ToastKind.error,
         );
+      }
     } finally {
       if (mounted) setState(() => _loggingIn = false);
     }
@@ -209,8 +216,9 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
           : catalog;
       _keyUrl = presetFor('${x['id']}')?.keyUrl ?? '';
       _needsKey = presetFor('${x['id']}')?.needsKey ?? true;
-      if (_catalogId != null)
+      if (_catalogId != null) {
         _networkLogo = 'https://models.dev/logos/$_catalogId.svg';
+      }
       for (final m in jsonList(x['models']).whereType<Map>()) {
         _chosen['${m['id']}'] = m.cast<String, dynamic>();
       }
@@ -238,7 +246,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
 
   @override
   void dispose() {
-    for (final c in [_key, _base, _id, _q, _manual]) {
+    for (final c in [_key, _base, _id, _manual]) {
       c.dispose();
     }
     super.dispose();
@@ -282,8 +290,9 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
         });
       }
     } catch (e) {
-      if (current())
+      if (current()) {
         setState(() => _modelsError = e is ApiError ? e.message : '$e');
+      }
     } finally {
       if (current()) setState(() => _loadingModels = false);
     }
@@ -392,12 +401,13 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       }
       if (mounted && test) await _runTest(model, saved);
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         showToast(
           context,
           e is ApiError ? e.message : '$e',
           kind: ToastKind.error,
         );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -497,11 +507,11 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       _testOk == true,
     ];
     final current = steps.indexOf(false);
-    _StepState state(int i) => steps[i]
-        ? _StepState.done
+    ProviderStepState state(int i) => steps[i]
+        ? ProviderStepState.done
         : i == current
-        ? _StepState.current
-        : _StepState.pending;
+        ? ProviderStepState.current
+        : ProviderStepState.pending;
     return Scaffold(
       extendBody: true,
       appBar: AppBar(
@@ -567,7 +577,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                   spacing: Space.sm,
                   runSpacing: Space.sm,
                   children: [
-                    _StatusChip(
+                    ProviderStatusChip(
                       icon: _configured
                           ? Icons.link_rounded
                           : Icons.link_off_rounded,
@@ -581,13 +591,13 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                       color: _configured ? cs.primary : cs.onSurfaceVariant,
                     ),
                     if (inUse)
-                      _StatusChip(
+                      ProviderStatusChip(
                         icon: Icons.bolt_rounded,
                         text: '${l10n.commonInUse} · ${_a.selected?['model']}',
                         color: cs.tertiary,
                       ),
                     if (!_builtin)
-                      _StatusChip(
+                      ProviderStatusChip(
                         icon: Icons.code_rounded,
                         text: _apiLabels[_api] ?? _api,
                         color: cs.onSurfaceVariant,
@@ -595,7 +605,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                   ],
                 ),
                 const SizedBox(height: Space.xl),
-                _Step(
+                ProviderStep(
                   n: 1,
                   title: l10n.commonConnect,
                   hint: _needsKey
@@ -604,18 +614,38 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                   state: state(0),
                   child: _connect(context),
                 ),
-                _Step(
+                ProviderStep(
                   n: 2,
                   title: l10n.commonModel,
                   hint: _builtin
                       ? l10n.providerBuiltInHint
                       : l10n.modelsStepModelsHint,
                   state: state(1),
-                  child: _builtin
-                      ? _builtinModels(context)
-                      : _customModels(context),
+                  child: ProviderModelPicker(
+                    builtin: _builtin,
+                    providerId: _id.text.trim(),
+                    builtinModels: _builtin ? _piModels() : const [],
+                    offered: _offered,
+                    source: _offeredFrom,
+                    chosen: _chosen,
+                    manual: _manual,
+                    canFetch:
+                        !_needsKey || _key.text.trim().isNotEmpty || !_isNew,
+                    busy: _loadingModels,
+                    error: _modelsError,
+                    onFetch: _fetchModels,
+                    onCatalog: _catalogId == null ? null : _fromCatalog,
+                    onAdd: _addManual,
+                    onSelect: (id, model) => setState(() {
+                      if (model == null) {
+                        _chosen.remove(id);
+                      } else {
+                        _chosen[id] = model;
+                      }
+                    }),
+                  ),
                 ),
-                _Step(
+                ProviderStep(
                   n: 3,
                   title: l10n.providerStepTest,
                   hint: l10n.providerTestsOnSave,
@@ -695,7 +725,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
           Text(l10n.accessQuota, style: note),
           if (_account && savedKey) ...[
             const SizedBox(height: Space.md),
-            _Callout(
+            ProviderCallout(
               text: l10n.accessSwitchBilling,
               action: TextButton(
                 onPressed: busy ? null : () => _switchAccess('api_key'),
@@ -973,441 +1003,6 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _builtinModels(BuildContext context) {
-    final tt = Theme.of(context).textTheme;
-    final cs = Theme.of(context).colorScheme;
-    final a = context.watch<AssistantController>();
-    final list = _filter(_piModels());
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _searchField(context),
-        const SizedBox(height: Space.sm),
-        for (final m in list.take(80))
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: Space.sm),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(Corners.md),
-            ),
-            selected:
-                a.selected?['provider'] == _id.text.trim() &&
-                a.selected?['model'] == m['id'],
-            selectedTileColor: cs.secondaryContainer,
-            enabled: m['available'] == true,
-            title: Text('${m['name']}'),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: ModelBadges(m: m, dense: true),
-            ),
-            trailing: Text(
-              '${m['id']}' == '${m['name']}' ? '' : '${m['id']}',
-              style: tt.labelSmall?.copyWith(color: cs.outline),
-            ),
-            onTap: () =>
-                a.setPrefs({'provider': _id.text.trim(), 'model': m['id']}),
-          ),
-        if (list.length > 80)
-          Text(l10n.providerMoreModels(list.length - 80), style: tt.bodySmall),
-      ],
-    );
-  }
-
-  List<Map<String, dynamic>> _filter(List<Map<String, dynamic>> l) {
-    final q = _q.text.trim().toLowerCase();
-    if (q.isEmpty) return l;
-    return l
-        .where((m) => '${m['id']} ${m['name']}'.toLowerCase().contains(q))
-        .toList();
-  }
-
-  Widget _searchField(BuildContext context) => TextField(
-    controller: _q,
-    onChanged: (_) => setState(() {}),
-    decoration: InputDecoration(
-      isDense: true,
-      hintText: l10n.modelsSearch,
-      prefixIcon: const Icon(Icons.search_rounded, size: 20),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(Corners.full),
-        borderSide: BorderSide.none,
-      ),
-    ),
-  );
-
-  Future<void> _editModelVision(Map<String, dynamic> model) async {
-    final value = await showDialog<String>(
-      context: context,
-      builder: (dialog) => SimpleDialog(
-        title: Text(l10n.workspaceModelVision),
-        children: [
-          for (final entry in {
-            'auto': l10n.workspaceAutomatic,
-            'on': l10n.workspaceEnabled,
-            'off': l10n.workspaceDisabled,
-          }.entries)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(dialog, entry.key),
-              child: Text(entry.value),
-            ),
-        ],
-      ),
-    );
-    if (!mounted || value == null) return;
-    setState(() {
-      final next = {...model};
-      if (value == 'auto') {
-        next.remove('vision');
-      } else {
-        next['vision'] = value == 'on';
-      }
-      _chosen[model['id'] as String] = next;
-    });
-  }
-
-  Widget _customModels(BuildContext context) {
-    final tt = Theme.of(context).textTheme;
-    final cs = Theme.of(context).colorScheme;
-    final offered = _offered == null ? null : _filter(_offered!);
-    final canFetch = !_needsKey || _key.text.trim().isNotEmpty || !_isNew;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (_chosen.isNotEmpty) ...[
-          Text(l10n.providerChosen, style: tt.labelLarge),
-          const SizedBox(height: Space.xs),
-          Wrap(
-            spacing: Space.xs,
-            runSpacing: Space.xs,
-            children: [
-              for (final m in _chosen.values)
-                InputChip(
-                  label: Text('${m['id']}'),
-                  avatar: m['reasoning'] == true
-                      ? const Icon(Icons.psychology_outlined, size: 16)
-                      : null,
-                  onPressed: () => _editModelVision(m),
-                  onDeleted: () => setState(() => _chosen.remove(m['id'])),
-                ),
-            ],
-          ),
-          const SizedBox(height: Space.md),
-        ],
-        Wrap(
-          spacing: Space.sm,
-          runSpacing: Space.sm,
-          children: [
-            FilledButton.tonalIcon(
-              onPressed: _loadingModels || !canFetch ? null : _fetchModels,
-              icon: _loadingModels
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.cloud_download_outlined, size: 18),
-              label: Text(
-                canFetch
-                    ? l10n.providerFetchModels
-                    : l10n.providerFetchNeedsKey,
-              ),
-            ),
-            if (_catalogId != null)
-              OutlinedButton.icon(
-                onPressed: _loadingModels ? null : _fromCatalog,
-                icon: const Icon(Icons.menu_book_outlined, size: 18),
-                label: Text(l10n.providerFromCatalog),
-              ),
-          ],
-        ),
-        if (_modelsError != null) ...[
-          const SizedBox(height: Space.sm),
-          Text(_modelsError!, style: tt.bodySmall?.copyWith(color: cs.error)),
-          if (_catalogId != null)
-            Text(l10n.providerNoModelList, style: tt.bodySmall),
-        ],
-        if (offered != null) ...[
-          const SizedBox(height: Space.md),
-          Row(
-            children: [
-              Expanded(child: _searchField(context)),
-              const SizedBox(width: Space.sm),
-              Text(
-                l10n.providerOfferedCount(offered.length, _offeredFrom),
-                style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-              ),
-            ],
-          ),
-          const SizedBox(height: Space.xs),
-          // A Material surface, not a decoration, so the rows' ink stays visible.
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 440),
-            child: Material(
-              color: cs.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(Corners.lg),
-              clipBehavior: Clip.antiAlias,
-              child: offered.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.all(Space.lg),
-                      child: Text(l10n.providerNoMatch, style: tt.bodyMedium),
-                    )
-                  : ListView.builder(
-                      shrinkWrap: true,
-                      padding: const EdgeInsets.symmetric(vertical: Space.xs),
-                      itemCount: offered.length,
-                      itemBuilder: (context, i) {
-                        final m = offered[i];
-                        final on = _chosen.containsKey(m['id']);
-                        return CheckboxListTile(
-                          dense: true,
-                          value: on,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: Text('${m['id']}', style: tt.bodyMedium),
-                          subtitle: m['known'] == false
-                              ? Text(
-                                  l10n.providerNotInCatalog,
-                                  style: tt.labelSmall?.copyWith(
-                                    color: cs.outline,
-                                  ),
-                                )
-                              : ModelBadges(m: m, dense: true),
-                          onChanged: (v) => setState(
-                            () => v == true
-                                ? _chosen['${m['id']}'] = m
-                                : _chosen.remove(m['id']),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-          ),
-        ],
-        const SizedBox(height: Space.md),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _manual,
-                onSubmitted: (_) => _addManual(),
-                decoration: InputDecoration(
-                  isDense: true,
-                  labelText: l10n.providerManualModel,
-                  hintText: l10n.providerManualModelHint,
-                ),
-              ),
-            ),
-            const SizedBox(width: Space.sm),
-            IconButton.filledTonal(
-              onPressed: _addManual,
-              icon: const Icon(Icons.add_rounded),
-            ),
-          ],
-        ),
-        const SizedBox(height: Space.xs),
-        Text(
-          l10n.providerCatalogNote,
-          style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-        ),
-      ],
-    );
-  }
-}
-
-enum _StepState { done, current, pending }
-
-/// One step of the setup timeline: a node on a thread at the leading edge,
-/// the step's form on a tonal surface beside it.
-class _Step extends StatelessWidget {
-  const _Step({
-    required this.n,
-    required this.title,
-    required this.hint,
-    required this.state,
-    required this.child,
-    this.last = false,
-  });
-  final int n;
-  final String title, hint;
-  final _StepState state;
-  final Widget child;
-  final bool last;
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final done = state == _StepState.done;
-    final current = state == _StepState.current;
-    final duration = Motion.durationOf(context, Motion.medium2);
-    // The thread is a layer under the nodes, so the step never measures its
-    // form's intrinsic height (model lists are lazy viewports).
-    return Stack(
-      children: [
-        if (!last)
-          PositionedDirectional(
-            start: 15,
-            top: Space.lg + 32 + Space.xs,
-            bottom: Space.xs,
-            child: AnimatedContainer(
-              duration: duration,
-              width: 2,
-              decoration: BoxDecoration(
-                color: done
-                    ? cs.primary.withValues(alpha: .5)
-                    : cs.outlineVariant,
-                borderRadius: BorderRadius.circular(1),
-              ),
-            ),
-          ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: Space.lg),
-              child: AnimatedContainer(
-                duration: duration,
-                curve: Motion.emphasized,
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: done
-                      ? cs.primary
-                      : current
-                      ? cs.primaryContainer
-                      : cs.surfaceContainerHighest,
-                  shape: BoxShape.circle,
-                  border: current
-                      ? Border.all(color: cs.primary, width: 2)
-                      : null,
-                ),
-                alignment: Alignment.center,
-                child: done
-                    ? Icon(Icons.check_rounded, size: 18, color: cs.onPrimary)
-                    : Text(
-                        '$n',
-                        style: tt.labelLarge?.copyWith(
-                          color: current
-                              ? cs.onPrimaryContainer
-                              : cs.onSurfaceVariant,
-                        ),
-                      ),
-              ),
-            ),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(bottom: last ? 0 : Space.md),
-                // A Material, not a decoration, so model rows keep their ink
-                // and selection colour.
-                child: Material(
-                  color: current ? cs.surfaceContainer : cs.surfaceContainerLow,
-                  shape: RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.circular(Corners.xl),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(Space.lg),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(title, style: tt.titleMedium),
-                        const SizedBox(height: Space.xxs),
-                        Text(
-                          hint,
-                          style: tt.bodySmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: Space.md),
-                        child,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({
-    required this.icon,
-    required this.text,
-    required this.color,
-  });
-  final IconData icon;
-  final String text;
-  final Color color;
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        Space.sm,
-        Space.xs,
-        Space.md,
-        Space.xs,
-      ),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(Corners.full),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: Space.xs),
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: cs.onSurface),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Callout extends StatelessWidget {
-  const _Callout({required this.text, required this.action});
-  final String text;
-  final Widget action;
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        Space.md,
-        Space.sm,
-        Space.xs,
-        Space.sm,
-      ),
-      decoration: ShapeDecoration(
-        color: cs.secondaryContainer.withValues(alpha: .6),
-        shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(Corners.md),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              text,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: cs.onSecondaryContainer),
-            ),
-          ),
-          action,
-        ],
       ),
     );
   }

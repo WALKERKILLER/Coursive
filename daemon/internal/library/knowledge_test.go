@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/walkerkiller/coursive/daemon/internal/export"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -33,7 +34,7 @@ func TestKnowledgeDocs(t *testing.T) {
 	_, err = lib.SaveNote(ctx, store.Note{Title: "随手记", Body: "不属于课程"})
 	must(err)
 
-	docs, err := lib.KnowledgeDocs(ctx, KnowledgeScope{})
+	docs, err := lib.KnowledgeDocs(ctx, export.KnowledgeScope{})
 	must(err)
 	var keys []string
 	seen := map[string]bool{"": true}
@@ -89,7 +90,7 @@ func TestKnowledgeDocsScope(t *testing.T) {
 	_, err = lib.SaveNote(ctx, store.Note{Title: "随手记", Body: "不属于课程"})
 	must(err)
 
-	keys := func(scope KnowledgeScope) string {
+	keys := func(scope export.KnowledgeScope) string {
 		t.Helper()
 		docs, err := lib.KnowledgeDocs(ctx, scope)
 		must(err)
@@ -100,11 +101,11 @@ func TestKnowledgeDocsScope(t *testing.T) {
 		return strings.Join(out, ",")
 	}
 	// Only C2, so its lecture with the note stays; the loose note always goes.
-	if got := keys(KnowledgeScope{Courses: []string{"C2"}}); got != "course,lecture,note,transcript,note" {
+	if got := keys(export.KnowledgeScope{Courses: []string{"C2"}}); got != "course,lecture,note,transcript,note" {
 		t.Fatal(got)
 	}
 	// Without transcripts, C1's lecture has nothing left to export.
-	if got := keys(KnowledgeScope{SkipTranscripts: true}); got != "course,lecture,note,note" {
+	if got := keys(export.KnowledgeScope{SkipTranscripts: true}); got != "course,lecture,note,note" {
 		t.Fatal(got)
 	}
 }

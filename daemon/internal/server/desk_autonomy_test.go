@@ -14,9 +14,10 @@ import (
 	"strings"
 	"testing"
 
+	canvasdoc "github.com/walkerkiller/coursive/daemon/internal/canvas"
+
 	"github.com/walkerkiller/coursive/daemon/internal/agent"
 	"github.com/walkerkiller/coursive/daemon/internal/jobs"
-	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/pdftest"
 )
 
@@ -112,10 +113,10 @@ func runHeadlessStudyTask(t *testing.T, edited bool) {
 	if len(doc.Objects) != 2 || doc.Objects[0].Text != "updated" || doc.Objects[1].Type != "practice" || len(doc.Objects[1].Blocks) != 1 || doc.Objects[1].DocumentID != quiz {
 		t.Fatal(doc.Objects)
 	}
-	if focusCanvas(f.server.activeDesk()) != other.ID {
+	if f.server.focusCanvas(f.server.activeDesk()) != other.ID {
 		t.Fatal("background task changed focus")
 	}
-	ctx := library.WithNotebook(t.Context(), strings.TrimPrefix(canvas, "nb:"))
+	ctx := canvasdoc.StandaloneContext(t.Context(), strings.TrimPrefix(canvas, "nb:"))
 	if !edited {
 		f.restartBridge()
 		key = f.grant()["key"].(string)
@@ -144,7 +145,7 @@ func runHeadlessStudyTask(t *testing.T, edited bool) {
 		}
 		return
 	}
-	doc.Strokes = append(doc.Strokes, library.StudyStroke{ID: "ink", Layer: "main", Anchor: "handout", Tool: "pen", Width: 3, Color: 0xff222222, Points: [][3]float64{{3, 4, 1}, {12, 19, 1}}})
+	doc.Strokes = append(doc.Strokes, canvasdoc.StudyStroke{ID: "ink", Layer: "main", Anchor: "handout", Tool: "pen", Width: 3, Color: 0xff222222, Points: [][3]float64{{3, 4, 1}, {12, 19, 1}}})
 	doc, e = f.server.Lib.SaveStudyCanvas(ctx, strings.TrimPrefix(canvas, "nb:"), doc)
 	if e != nil {
 		t.Fatal(e)
@@ -166,7 +167,7 @@ func runHeadlessStudyTask(t *testing.T, edited bool) {
 		t.Fatal(e)
 	}
 	cur := "learner edit"
-	if _, e = f.server.Lib.PatchCardMemory(ctx, canvas, "handout", library.CardMemoryPatch{Summary: &cur}); e != nil {
+	if _, e = f.server.Lib.PatchCardMemory(ctx, canvas, "handout", canvasdoc.CardMemoryPatch{Summary: &cur}); e != nil {
 		t.Fatal(e)
 	}
 	results := call("read_quiz_results", map[string]any{"canvas_id": canvas, "quiz_id": quiz})
@@ -389,7 +390,7 @@ func TestDeskStagedEditsAndOrderedEdgeUndo(t *testing.T) {
 	f.policy("full")
 	key := f.grant()["key"].(string)
 	canvas := f.tool(key, "create_canvas", map[string]any{"title": "Draft", "open_in_app": false}, 200).(map[string]any)["receipt"].(map[string]any)["canvas_id"].(string)
-	read := func() library.StudyDocument {
+	read := func() canvasdoc.StudyDocument {
 		d, e := f.server.documentFor(t.Context(), canvas)
 		if e != nil {
 			t.Fatal(e)
@@ -502,7 +503,7 @@ func TestRememberedCanvasCannotInspectAnotherCourse(t *testing.T) {
 	for _, tool := range []string{"get_canvas", "read_learning_memory", "list_annotations", "read_canvas_region", "list_quizzes"} {
 		f.tool(key, tool, map[string]any{"canvas_id": other.ID}, 403)
 	}
-	if focusCanvas(f.server.activeDesk()) != other.ID {
+	if f.server.focusCanvas(f.server.activeDesk()) != other.ID {
 		t.Fatal("changed visible canvas")
 	}
 }

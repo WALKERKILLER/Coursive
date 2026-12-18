@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/export"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -20,18 +21,18 @@ func TestExportObsidianDoesNotBlockOnFIFO(t *testing.T) {
 		t.Fatal(err)
 	}
 	vault := t.TempDir()
-	out := filepath.Join(vault, ObsidianFolder)
+	out := filepath.Join(vault, export.ObsidianFolder)
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := syscall.Mkfifo(filepath.Join(out, "课程库.md"), 0o644); err != nil {
 		t.Skip("no FIFOs here:", err)
 	}
-	if err := syscall.Mkfifo(filepath.Join(out, obsidianManifest), 0o644); err != nil {
+	if err := syscall.Mkfifo(filepath.Join(out, ".coursive-export.json"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
-	go func() { _, err := lib.ExportObsidian(ctx, vault, "", KnowledgeScope{}); done <- err }()
+	go func() { _, err := lib.ExportObsidian(ctx, vault, "", export.KnowledgeScope{}); done <- err }()
 	select {
 	case err := <-done:
 		if err == nil {

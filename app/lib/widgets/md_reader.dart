@@ -95,7 +95,9 @@ class MdReaderController extends ChangeNotifier {
     final epoch = state._inputEpoch + 1;
     await state._jump(section);
     if (!state.mounted || state._inputEpoch != epoch ||
-        state._keys[section]?.currentContext == null) return null;
+        state._keys[section]?.currentContext == null) {
+      return null;
+    }
     return state.doc.starts[section];
   }
 

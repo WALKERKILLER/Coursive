@@ -19,17 +19,27 @@ test('host-only routes carry the host key, which child processes do not inherit'
  const prior=process.env.COURSIVE_URL;process.env.COURSIVE_URL=`http://127.0.0.1:${server.address().port}`;
  process.env.COURSIVE_HOST_KEY='host-fixture';
  try{
-  const {api,commitSessionKind,commitTaskIndex,hostApi}=await import('./daemon.mjs?host-key-test');
+  const {api,commitSessionKind,commitTaskIndex,conversationStore,hostApi}=await import('./daemon.mjs?host-key-test');
   assert.equal(process.env.COURSIVE_HOST_KEY,undefined);
   await api('GET','/api/courses');
   await hostApi('POST','/api/plugins/index/tutor/stage',{version:'0.1.0'});
   await commitSessionKind('s',{kind:'chat'});
   await commitTaskIndex(null,'{}');
+  const id='device:A/turn?#';
+  const path='/api/agent/conversations/device%3AA%2Fturn%3F%23';
+  await conversationStore.list();
+  await conversationStore.read(id);
+  await conversationStore.write(id,{log:'test'});
+  await conversationStore.remove(id,'a+b');
   assert.deepEqual(seen,[
    ['GET','/api/courses',null],
    ['POST','/api/plugins/index/tutor/stage','host-fixture'],
    ['PUT','/api/agent/session-metadata/s','host-fixture'],
    ['PUT','/api/agent/task-index','host-fixture'],
+   ['GET','/api/agent/conversations','host-fixture'],
+   ['GET',path,'host-fixture'],
+   ['PUT',path,'host-fixture'],
+   ['DELETE',path+'?revision=a%2Bb','host-fixture'],
   ]);
  }finally{delete process.env.COURSIVE_HOST_KEY;if(prior===undefined)delete process.env.COURSIVE_URL;else process.env.COURSIVE_URL=prior;server.closeAllConnections();await new Promise(r=>server.close(r));}
 });

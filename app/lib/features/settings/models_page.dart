@@ -64,8 +64,9 @@ class _ModelsPageState extends State<ModelsPage> {
                       final s = await a.importPi();
                       if (context.mounted) showToast(context, s);
                     } catch (e) {
-                      if (context.mounted)
+                      if (context.mounted) {
                         showToast(context, '$e', kind: ToastKind.error);
+                      }
                     }
                   },
                   child: Text(l10n.modelsImportPi),
@@ -75,15 +76,17 @@ class _ModelsPageState extends State<ModelsPage> {
                 onPressed: () async {
                   try {
                     await a.catalogProviders(refresh: true);
-                    if (context.mounted)
+                    if (context.mounted) {
                       showToast(
                         context,
                         l10n.modelsCatalogUpdated,
                         kind: ToastKind.success,
                       );
+                    }
                   } catch (e) {
-                    if (context.mounted)
+                    if (context.mounted) {
                       showToast(context, '$e', kind: ToastKind.error);
+                    }
                   }
                 },
                 child: Text(l10n.modelsUpdateCatalog),
@@ -640,13 +643,8 @@ class _PreferencesState extends State<_Preferences> {
     text: '${(widget.a.models?['prefs'] as Map?)?['persona'] ?? ''}',
   );
 
-  late final _reviewGuidance = TextEditingController(
-    text: '${(widget.a.models?['prefs'] as Map?)?['reviewGuidance'] ?? ''}',
-  );
-
   @override
   void dispose() {
-    _reviewGuidance.dispose();
     _persona.dispose();
     super.dispose();
   }
@@ -656,6 +654,16 @@ class _PreferencesState extends State<_Preferences> {
     final a = widget.a;
     final cs = Theme.of(context).colorScheme;
     final prefs = (a.models?['prefs'] as Map?) ?? const {};
+    final tutor = Map<String, dynamic>.from(prefs['socratic'] as Map? ?? {});
+    Future<void> updateTutor(String key, Object value) async {
+      try {
+        await a.setPrefs({'socratic': {...tutor, key: value}});
+      } catch (_) {
+        if (context.mounted) {
+          showToast(context, l10n.modelPrefsSaveFailed, kind: ToastKind.error);
+        }
+      }
+    }
     return Material(
       color: cs.surfaceContainerLow,
       shape: RoundedSuperellipseBorder(
@@ -685,52 +693,45 @@ class _PreferencesState extends State<_Preferences> {
                   icon: const Icon(Icons.check_rounded),
                   onPressed: () async {
                     await a.setPrefs({'persona': _persona.text.trim()});
-                    if (context.mounted)
+                    if (context.mounted) {
                       showToast(
                         context,
                         l10n.modelsPersonaSaved,
                         kind: ToastKind.success,
                       );
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: Space.md),
-            TextField(
-              controller: _reviewGuidance,
-              minLines: 1,
-              maxLines: 4,
-              maxLength: 3000,
-              decoration: InputDecoration(
-                labelText: l10n.modelsReviewGuidance,
-                hintText: l10n.modelsReviewGuidanceHint,
-                prefixIcon: const Icon(Icons.rate_review_outlined),
-                suffixIcon: IconButton(
-                  tooltip: l10n.commonSave,
-                  icon: const Icon(Icons.check_rounded),
-                  onPressed: () async {
-                    try {
-                      await a.setPrefs({
-                        'reviewGuidance': _reviewGuidance.text.trim(),
-                      });
-                      if (context.mounted)
-                        showToast(
-                          context,
-                          l10n.commonSaved,
-                          kind: ToastKind.success,
-                        );
-                    } catch (_) {
-                      if (context.mounted)
-                        showToast(
-                          context,
-                          l10n.modelPrefsSaveFailed,
-                          kind: ToastKind.error,
-                        );
                     }
                   },
                 ),
               ),
             ),
+            SwitchListTile(
+              title: Text(l10n.skillSocratic),
+              secondary: const Icon(Icons.psychology_outlined),
+              value: tutor['active'] == true,
+              onChanged: (on) => updateTutor('active', on),
+            ),
+            if (tutor['active'] == true) ...[
+              SegmentedButton<String>(
+                segments: [
+                  ButtonSegment(value: '温和', label: Text(l10n.skillGentle)),
+                  ButtonSegment(value: '严格', label: Text(l10n.skillStrict)),
+                ],
+                selected: {tutor['style'] == '严格' ? '严格' : '温和'},
+                onSelectionChanged: (style) => updateTutor('style', style.single),
+              ),
+              if (tutor['style'] != '严格')
+                ListTile(
+                  title: Text(l10n.skillTries),
+                  trailing: DropdownButton<int>(
+                    value: tutor['reveal_after'] as int? ?? 2,
+                    items: [
+                      for (var count = 1; count <= 6; count++)
+                        DropdownMenuItem(value: count, child: Text('$count')),
+                    ],
+                    onChanged: (count) => updateTutor('reveal_after', count ?? 2),
+                  ),
+                ),
+            ],
             SwitchListTile(
               contentPadding: const EdgeInsets.only(left: Space.xs),
               secondary: const Icon(Icons.title_rounded),
@@ -1096,11 +1097,12 @@ class _ModelPickerState extends State<_ModelPicker> {
                                   });
                                   if (context.mounted) Navigator.pop(context);
                                 } catch (_) {
-                                  if (mounted)
+                                  if (mounted) {
                                     setState(() {
                                       _saving = false;
                                       _error = l10n.modelsSwitchFailed;
                                     });
+                                  }
                                 }
                               },
                             ),

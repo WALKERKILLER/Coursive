@@ -3,10 +3,11 @@ package datasync
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 	"io"
 	"net/http"
 	"net/url"
@@ -137,7 +138,13 @@ func (f *WebDAV) put(ctx context.Context, p string, r io.Reader) error {
 	used := false
 	_, e := f.dav.Put(ctx, p, func() (io.ReadCloser, int64, error) {
 		if used {
-			return nil, 0, errors.New("同步写入无法重试，请稍后重试")
+			seeker, ok := r.(io.Seeker)
+			if !ok {
+				return nil, 0, errors.New("同步写入无法重试，请稍后重试")
+			}
+			if _, e := seeker.Seek(0, io.SeekStart); e != nil {
+				return nil, 0, e
+			}
 		}
 		used = true
 		return io.NopCloser(r), size, nil
@@ -314,15 +321,77 @@ func (f *LocalFolder) create(ctx context.Context, p string, b []byte) error {
 	if !validFolderPath(p) {
 		return errors.New("无效的同步路径")
 	}
+	if err := f.root.MkdirAll(filepath.FromSlash(path.Dir(p)), 0700); err != nil {
+		return err
+	}
 	return filecommit.Create(f.root, filepath.FromSlash(p), bytes.NewReader(b), 0600)
 }
 func (f *WebDAV) create(ctx context.Context, p string, b []byte) error {
+	if parent(p) != "" {
+		if e := f.dav.MkdirAll(ctx, parent(p)); e != nil {
+			return e
+		}
+	}
+	if p == "library.json" || strings.HasPrefix(p, "devices/") {
+		return f.createBootstrap(ctx, p, b)
+	}
+	return f.putIfAbsent(ctx, p, b)
+}
+
+func (f *WebDAV) putIfAbsent(ctx context.Context, p string, b []byte) error {
 	_, err := f.dav.Put(ctx, p, func() (io.ReadCloser, int64, error) { return io.NopCloser(bytes.NewReader(b)), int64(len(b)), nil }, "*")
 	if errors.Is(err, ErrChanged) {
 		return os.ErrExist
 	}
 	return err
 }
+
+// Some DAV servers ignore If-None-Match on PUT. Publish a complete
+// proposal or marker with a non-overwriting MOVE so a late writer cannot
+// replace the elected record. Temporary names are never device manifests.
+func (f *WebDAV) createBootstrap(ctx context.Context, p string, b []byte) error {
+	tmp := p + "." + rand.Text() + ".tmp"
+	if err := f.put(ctx, tmp, bytes.NewReader(b)); err != nil {
+		return err
+	}
+	moved := false
+	defer func() {
+		if !moved {
+			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer cancel()
+			_ = f.dav.Delete(cleanup, tmp)
+		}
+	}()
+	resp, err := f.dav.do(ctx, "MOVE", tmp, nil, 0, map[string]string{
+		"Destination": f.dav.url(p), "Overwrite": "F",
+	})
+	if err != nil {
+		return err
+	}
+	switch resp.StatusCode {
+	case http.StatusCreated, http.StatusNoContent, http.StatusOK:
+		resp.Body.Close()
+		moved = true
+		return nil
+	case http.StatusPreconditionFailed:
+		resp.Body.Close()
+		return os.ErrExist
+	case http.StatusMethodNotAllowed, http.StatusNotImplemented:
+		resp.Body.Close()
+		// Fall back only after proving the server honors If-None-Match
+		// on our disposable file. Never probe on the live election.
+		if err := f.putIfAbsent(ctx, tmp, b); !os.IsExist(err) {
+			if err != nil {
+				return err
+			}
+			return errLineage
+		}
+		return f.putIfAbsent(ctx, p, b)
+	default:
+		return failed("MOVE", p, resp)
+	}
+}
+
 func (f *AndroidSAF) create(ctx context.Context, p string, b []byte) error {
 	return f.write(ctx, p, bytes.NewReader(b), true)
 }

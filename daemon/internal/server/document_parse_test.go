@@ -8,12 +8,15 @@ import (
 	"fmt"
 	"image/png"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 
 	"github.com/walkerkiller/coursive/daemon/internal/agent"
 	"github.com/walkerkiller/coursive/daemon/internal/events"
@@ -117,7 +120,7 @@ func TestParseNotebookPagesAndReviewFallback(t *testing.T) {
 		}}}
 	}
 	handler := s.Handler()
-	base := "/api/canvases/nb%3A" + book.ID
+	base := "/api/canvases/" + url.PathEscape(book.ID)
 	call := func(method, path string, body any, code int) map[string]any {
 		t.Helper()
 		buf, _ := json.Marshal(body)
@@ -137,7 +140,7 @@ func TestParseNotebookPagesAndReviewFallback(t *testing.T) {
 		return out
 	}
 	card := d.Objects[0]
-	origin := library.PDFOrigin{ObjectID: card.ID, Source: card.Source, First: 1, Last: 2}
+	origin := canvas.PDFOrigin{ObjectID: card.ID, Source: card.Source, First: 1, Last: 2}
 	start := call("POST", base+"/document-parse", origin, 200)
 	id := start["id"].(string)
 	route := base + "/document-parse/" + id
@@ -160,7 +163,7 @@ func TestParseNotebookPagesAndReviewFallback(t *testing.T) {
 			if len(pages) != 2 || pages[0].(map[string]any)["markdown"] != "first page" || pages[1].(map[string]any)["markdown"] != "verified preparation" || count.Load() != 2 || reviews != 2 || cloud.bytes.Load() == 0 {
 				t.Fatal(status)
 			}
-			f, e := lib.StudySource(library.WithNotebook(ctx, book.ID), book.ID, card.Source)
+			f, e := lib.StudySource(canvas.StandaloneContext(ctx, book.ID), book.ID, card.Source)
 			if e != nil {
 				t.Fatal(e)
 			}
@@ -189,9 +192,9 @@ func TestDocumentRangeBeforeUpload(t *testing.T) {
 			first, last int
 			want        error
 		}{
-			{501, 500 + limit, nil}, {501, 501 + limit, library.ErrStudyLimit}, {0, 1, library.ErrStudyInvalid}, {4, 3, library.ErrStudyInvalid}, {5001, 5001, library.ErrStudyInvalid},
+			{501, 500 + limit, nil}, {501, 501 + limit, canvas.ErrStudyLimit}, {0, 1, canvas.ErrStudyInvalid}, {4, 3, canvas.ErrStudyInvalid}, {5001, 5001, canvas.ErrStudyInvalid},
 		} {
-			a := library.PDFOrigin{ObjectID: "pdf", Source: "book/source.pdf", First: tc.first, Last: tc.last}
+			a := canvas.PDFOrigin{ObjectID: "pdf", Source: "book/source.pdf", First: tc.first, Last: tc.last}
 			if err := a.CheckParseRange(mode); !errors.Is(err, tc.want) {
 				t.Fatalf("%s %v: %v", mode, a, err)
 			}

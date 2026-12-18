@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -21,7 +22,7 @@ func TestCanvasBundleRoundTripsALectureCanvasAsANotebook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assets := lec.Dir + "/study-assets/b1/"
+	assets := boardDir(t, l, lectureBoard(t, l, lec.ID)) + "/study-assets/b1/"
 	if err = os.MkdirAll(filepath.Join(l.Root, assets), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -37,28 +38,32 @@ func TestCanvasBundleRoundTripsALectureCanvasAsANotebook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	card := func(id, typ string) StudyObject {
-		return StudyObject{ID: id, Type: typ, Layer: "main", Title: id, X: 1, Y: 1, W: 200, H: 100}
+	card := func(id, typ string) canvas.StudyObject {
+		return canvas.StudyObject{ID: id, Type: typ, Layer: "main", Title: id, X: 1, Y: 1, W: 200, H: 100}
 	}
 	image, video, note, linked, chat := card("figure", "image"), card("clip", "video"), card("summary", "note"), card("linked", "text"), card("chat", "conversation")
 	image.Path, video.Path, note.Text = assets+"figure.png", assets+"clip.mp4", "要点"
 	linked.Generation, linked.DocumentID = "linked-note", "n1"
 	chat.ConversationID = "c1"
 	d.Objects = append(d.Objects, image, video, note, linked, chat)
-	d.Strokes = []StudyStroke{{ID: "ink", Layer: "main", Anchor: "figure", Tool: "pen", Color: 0xff333333, Width: 2, Points: [][3]float64{{3, 4, .5}}}}
+	d.Strokes = []canvas.StudyStroke{{ID: "ink", Layer: "main", Anchor: "figure", Tool: "pen", Color: 0xff333333, Width: 2, Points: [][3]float64{{3, 4, .5}}}}
 	if _, err = l.SaveStudyCanvas(ctx, "one", d); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = l.StudyConversation(ctx, "one", "c1", &StudyConversation{ID: "c1", Version: 2, ContextScope: "course", Turns: []StudyTurn{}}); err != nil {
+	if _, err = l.StudyConversation(ctx, "one", "c1", &canvas.StudyConversation{ID: "c1", Version: 2, ContextScope: "course", Turns: []canvas.StudyTurn{}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = l.PatchCanvas(ctx, "lec:one", CanvasPatch{Title: ptr("期中复习")}); err != nil {
+	if _, err = l.PatchCanvas(ctx, lectureBoard(t, l, "one"), canvas.CanvasPatch{Title: ptr("期中复习")}); err != nil {
 		t.Fatal(err)
 	}
 
+	var stale bytes.Buffer
+	if _, err := l.ExportCanvasBundleAt(ctx, lectureBoard(t, l, "one"), false, &stale, 99999, ""); !errors.Is(err, canvas.ErrStudyConflict) || stale.Len() != 0 {
+		t.Fatalf("stale export emitted %d bytes, err %v", stale.Len(), err)
+	}
 	for _, media := range []bool{false, true} {
 		var buf bytes.Buffer
-		title, err := l.ExportCanvasBundle(ctx, "lec:one", media, &buf)
+		title, err := l.ExportCanvasBundle(ctx, lectureBoard(t, l, "one"), media, &buf)
 		if err != nil || title != "期中复习" {
 			t.Fatal(title, err)
 		}
@@ -76,20 +81,20 @@ func TestCanvasBundleRoundTripsALectureCanvasAsANotebook(t *testing.T) {
 		if err != nil || got.Kind != "notebook" || got.Title != "期中复习" {
 			t.Fatal(got, err)
 		}
-		raw := strings.TrimPrefix(got.ID, "nb:")
+		raw := got.ID
 		doc, err := other.NotebookCanvas(ctx, raw, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		byID := map[string]StudyObject{}
+		byID := map[string]canvas.StudyObject{}
 		for _, o := range doc.Objects {
 			byID[o.ID] = o
 		}
-		if b, err := os.ReadFile(other.Abs(byID["figure"].Path)); err != nil || string(b) != "picture" || !strings.HasPrefix(byID["figure"].Path, "notebooks/"+raw+"/study-assets/") {
+		if b, err := os.ReadFile(other.Abs(other.Native.Snapshot().Personal().Dir() + "/" + byID["figure"].Path)); err != nil || string(b) != "picture" || !strings.HasPrefix(byID["figure"].Path, "materials/") {
 			t.Fatal(byID["figure"], err)
 		}
 		if media {
-			if b, err := os.ReadFile(other.Abs(byID["clip"].Path)); err != nil || string(b) != "recording" || byID["clip"].Type != "video" {
+			if b, err := os.ReadFile(other.Abs(other.Native.Snapshot().Personal().Dir() + "/" + byID["clip"].Path)); err != nil || string(b) != "recording" || byID["clip"].Type != "video" {
 				t.Fatal(byID["clip"], err)
 			}
 		} else if c := byID["clip"]; c.Type != "text" || c.Generation != "offline-video" || c.Path != "" {
@@ -107,7 +112,7 @@ func TestCanvasBundleRoundTripsALectureCanvasAsANotebook(t *testing.T) {
 		if len(doc.Strokes) != 1 || doc.Strokes[0].Anchor != "figure" {
 			t.Fatal(doc.Strokes)
 		}
-		conv, err := other.StudyConversation(WithNotebook(ctx, raw), raw, "c1", nil)
+		conv, err := other.StudyConversation(canvas.StandaloneContext(ctx, raw), raw, "c1", nil)
 		if err != nil || conv.ID != "c1" || conv.ContextScope != "selected" {
 			t.Fatal(conv, err)
 		}
@@ -133,11 +138,11 @@ func TestCanvasBundleRejectsTamperedPackagesWithoutTrace(t *testing.T) {
 	tampered := append([]byte{}, raw...)
 	tampered[at+1] = 'O'
 	for _, pkg := range [][]byte{tampered, []byte("not a zip")} {
-		if _, err = l.ImportCanvasBundle(ctx, bytes.NewReader(pkg), int64(len(pkg))); !errors.Is(err, ErrStudyInvalid) {
+		if _, err = l.ImportCanvasBundle(ctx, bytes.NewReader(pkg), int64(len(pkg))); !errors.Is(err, canvas.ErrStudyInvalid) {
 			t.Fatal(err)
 		}
 	}
-	entries, err := os.ReadDir(filepath.Join(l.Root, "notebooks"))
+	entries, err := os.ReadDir(l.Abs(l.Native.Snapshot().Personal().Dir() + "/canvases"))
 	if err != nil || len(entries) != 1 {
 		t.Fatal("staging or partial notebook left behind", entries, err)
 	}
@@ -149,20 +154,20 @@ func TestCanvasBundleOmitsPrivateChatFiles(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := t.Context()
 	const secret = "private-only-file-content"
-	ref, err := l.Attach(ctx, t.TempDir(), "lec:one", "sensitive.pdf", strings.NewReader(secret))
+	ref, err := l.Attach(ctx, t.TempDir(), lectureBoard(t, l, "one"), "sensitive.pdf", strings.NewReader(secret))
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := StudyConversation{Version: 2, ID: "chat", Turns: []StudyTurn{{ID: "q", State: "done", RefFiles: []AttachmentRef{ref}}}}
+	c := canvas.StudyConversation{Version: 2, ID: "chat", Turns: []canvas.StudyTurn{{ID: "q", State: "done", RefFiles: []canvas.AttachmentRef{ref}}}}
 	if _, err = l.StudyConversation(ctx, "one", "chat", &c); err != nil {
 		t.Fatal(err)
 	}
-	if err = l.DeleteCanvasAttachment(ctx, "lec:one", ref.Hash); !errors.Is(err, ErrStudyConflict) {
+	if err = l.DeleteCanvasAttachment(ctx, lectureBoard(t, l, "one"), ref.Hash); !errors.Is(err, canvas.ErrStudyConflict) {
 		t.Fatal("active reference", err)
 	}
 	for _, withMedia := range []bool{false, true} {
 		var buf bytes.Buffer
-		if _, err = l.ExportCanvasBundle(ctx, "lec:one", withMedia, &buf); err != nil {
+		if _, err = l.ExportCanvasBundle(ctx, lectureBoard(t, l, "one"), withMedia, &buf); err != nil {
 			t.Fatal(err)
 		}
 		z, err := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
@@ -187,18 +192,18 @@ func TestCanvasBundleOmitsPrivateChatFiles(t *testing.T) {
 		}
 	}
 	c.Inactive = c.Turns
-	c.Turns = []StudyTurn{}
+	c.Turns = []canvas.StudyTurn{}
 	if _, err = l.StudyConversation(ctx, "one", "chat", &c); err != nil {
 		t.Fatal(err)
 	}
-	if err = l.DeleteCanvasAttachment(ctx, "lec:one", ref.Hash); !errors.Is(err, ErrStudyConflict) {
+	if err = l.DeleteCanvasAttachment(ctx, lectureBoard(t, l, "one"), ref.Hash); !errors.Is(err, canvas.ErrStudyConflict) {
 		t.Fatal("inactive reference", err)
 	}
 	c.Inactive = nil
 	if _, err = l.StudyConversation(ctx, "one", "chat", &c); err != nil {
 		t.Fatal(err)
 	}
-	if err = l.DeleteCanvasAttachment(ctx, "lec:one", ref.Hash); err != nil {
+	if err = l.DeleteCanvasAttachment(ctx, lectureBoard(t, l, "one"), ref.Hash); err != nil {
 		t.Fatal(err)
 	}
 }

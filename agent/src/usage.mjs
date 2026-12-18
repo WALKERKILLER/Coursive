@@ -3,7 +3,7 @@
 // docs/specs/0000-usage-ledger-and-cost-stats.md
 import { createSerialQueue } from "./serial-queue.mjs";
 import { replaceFile } from "./atomic-file.mjs";
-import { appendFile, open, readdir, readFile, stat } from "node:fs/promises";
+import { appendFile, open, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 export const PURPOSES = ["chat", "timeline", "vision", "title", "test", "task", "quiz", "memory", "transcript-review", "canvas", "lesson"];
@@ -161,11 +161,11 @@ export class UsageLedger {
 	}
 
 	/**
-	 * One-time import of assistant messages from existing Pi session files.
+	 * One-time import of assistant messages from native conversation logs.
 	 * A marker line makes it idempotent; entries already in the ledger (same
 	 * session and timestamp) are skipped.
 	 */
-	async backfill(sessionsDir) {
+	async backfill(sessions) {
 		let text = "";
 		try {
 			text = await readFile(this.path, "utf8");
@@ -185,9 +185,9 @@ export class UsageLedger {
 				}),
 		);
 		const found = [];
-		for (const file of await listJsonl(sessionsDir)) {
+		for await (const log of sessions.logs()) {
 			let sessionId = "";
-			for (const line of (await readFile(file, "utf8")).split("\n")) {
+			for (const line of log.split("\n")) {
 				if (!line) continue;
 				let rec;
 				try {
@@ -310,20 +310,4 @@ function parseCursor(before) {
 
 function rangeError() {
 	return Object.assign(new Error("日期范围无效，应为 YYYY-MM-DD"), { status: 400 });
-}
-
-async function listJsonl(dir) {
-	const out = [];
-	let ents = [];
-	try {
-		ents = await readdir(dir, { withFileTypes: true });
-	} catch {
-		return out;
-	}
-	for (const e of ents) {
-		const p = join(dir, e.name);
-		if (e.isDirectory()) out.push(...(await listJsonl(p)));
-		else if (e.name.endsWith(".jsonl")) out.push(p);
-	}
-	return out;
 }

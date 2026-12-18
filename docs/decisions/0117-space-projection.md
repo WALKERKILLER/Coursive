@@ -1,7 +1,7 @@
 # Project space ownership over stable asset IDs
 
 ## Status
-Proposed
+Superseded by [0126](0126-native-spaces.md)
 Class: architecture
 
 ## Context and Problem Statement

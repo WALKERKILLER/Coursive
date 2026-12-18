@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/courses"
 	"github.com/walkerkiller/coursive/daemon/internal/events"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -41,7 +42,7 @@ func newCleanupFixture(t *testing.T, deleteVideo, registerAsset bool) cleanupFix
 	if err != nil {
 		t.Fatal(err)
 	}
-	video := dir + "/" + library.DownloadedVideoFilename
+	video := dir + "/" + courses.DownloadedVideoFilename
 	if err := os.WriteFile(lib.Abs(video), []byte("recording"), 0o600); err != nil {
 		t.Fatal(err)
 	}

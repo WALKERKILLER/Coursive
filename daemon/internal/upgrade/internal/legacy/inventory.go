@@ -1,0 +1,265 @@
+// Package legacy is private to the upgrade boundary. No runtime reader
+// needs to know how a projected owner or a typed canvas used to be encoded.
+package legacy
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
+)
+
+type File struct {
+	Name string `json:"path"`
+	Hash string `json:"sha256"`
+	Size int64  `json:"size"`
+}
+type Board struct {
+	pages          map[string]string
+	captures       map[string]string
+	cards, strokes map[string]bool
+	Objects        map[string]string
+	Canvas         spaces.Canvas
+	Dir            string
+	Lecture        string
+}
+type Tree struct {
+	device   *os.Root
+	external map[string]bool
+	Root     *os.Root
+	Format   spaces.Format
+	Files    []File
+	Owners   map[string]*spaces.Space
+	Boards   map[string]*Board
+	Spaces   map[string]*spaces.Space
+	Personal *spaces.Space
+	Links    spaces.LinkCodec
+	Paths    map[string]spaces.Material
+	Metadata map[string]string
+}
+type identity struct {
+	ID       string          `json:"id"`
+	Title    string          `json:"title"`
+	Course   string          `json:"course_id"`
+	Packs    []string        `json:"pack_ids"`
+	Pinned   bool            `json:"pinned"`
+	Provider string          `json:"source"`
+	Updated  json.RawMessage `json:"updated_at"`
+	Created  int64           `json:"created_at"`
+}
+
+func (m identity) clock() int64 {
+	var ms int64
+	if json.Unmarshal(m.Updated, &ms) == nil {
+		return ms
+	}
+	var stamp time.Time
+	if json.Unmarshal(m.Updated, &stamp) == nil && !stamp.IsZero() {
+		return stamp.UnixMilli()
+	}
+	return 0
+}
+func Scan(ctx context.Context, root *os.Root) ([]File, error) {
+	var files []File
+	err := fs.WalkDir(root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if d.IsDir() {
+			switch d.Name() {
+			case ".cache", ".study-cache", ".DS_Store":
+				return fs.SkipDir
+			case ".mirror-journal", ".vault-journal":
+				entries, e := fs.ReadDir(root.FS(), name)
+				if e != nil {
+					return e
+				}
+				for _, item := range entries {
+					if item.Name() != ".publish.lock" {
+						return fmt.Errorf("unsettled journal %q", item.Name())
+					}
+				}
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() {
+			return fmt.Errorf("unsupported link or device: %s", name)
+		}
+		if d.Name() == ".DS_Store" || strings.HasSuffix(name, ".db-shm") {
+			return nil
+		}
+		hash, size, e := vault.Digest(ctx, root, name)
+		if e != nil {
+			return e
+		}
+		files = append(files, File{name, hash, size})
+		return nil
+	})
+	return files, err
+}
+
+func Discover(ctx context.Context, root *os.Root, libraryID string) (*Tree, error) {
+	if libraryID == "" {
+		return nil, errors.New("missing library lineage")
+	}
+	files, err := Scan(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+	f := spaces.Format{Version: spaces.Version, LibraryID: libraryID}
+	home := f.NewSpace("personal", "个人空间")
+	t := &Tree{Root: root, Format: f, Files: files, Owners: map[string]*spaces.Space{}, Boards: map[string]*Board{}, Spaces: map[string]*spaces.Space{"space:personal": &home}, Personal: &home, Links: spaces.LinkCodec{Aliases: map[string]string{}}, Paths: map[string]spaces.Material{}, Metadata: map[string]string{}}
+	var ownership struct{ States, Owners map[string]string }
+	const owner = "spaces/ownership.json"
+	if err := spaces.Read(root, owner, &ownership); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	t.Metadata[owner] = spaces.AliasesFile
+	t.Links.Aliases["space/space:personal"] = spaces.URI("space", home.ID)
+	for _, file := range files {
+		if file.Name == spaces.Marker {
+			return nil, errors.New("source already has a format marker")
+		}
+		if !strings.HasPrefix(file.Name, "courses/") || path.Base(file.Name) != "course.json" || strings.Count(file.Name, "/") != 2 {
+			continue
+		}
+		var c identity
+		if err := spaces.Read(root, file.Name, &c); err != nil {
+			return nil, err
+		}
+		key := "course:" + c.ID
+		if c.ID == "" || t.Spaces[key] != nil {
+			return nil, fmt.Errorf("invalid course identity %q", c.ID)
+		}
+		s := f.NewSpace(key, c.Title)
+		s.Capabilities = []string{"course", "schedule"}
+		state := ownership.States[key]
+		if state != "" {
+			s.State = state
+		}
+		if err := spaces.Read(root, file.Name, &s.Course); err != nil {
+			return nil, err
+		}
+		dest := &s
+		if state == "dissolved" {
+			dest = &home
+		}
+		dest.Sources = append(dest.Sources, spaces.Source{CourseID: c.ID, Provider: c.Provider, Metadata: s.Course})
+		t.Spaces[key] = dest
+		t.Owners[path.Dir(file.Name)] = dest
+		t.Metadata[file.Name] = dest.Dir() + "/space.json"
+		for _, k := range []string{"course/" + c.ID, "space/" + key} {
+			t.Links.Aliases[k] = spaces.URI("space", dest.ID)
+		}
+	}
+	ids := map[string]bool{}
+	for _, file := range files {
+		dir := path.Dir(file.Name)
+		base := path.Base(file.Name)
+		notebook := base == "notebook.json" && strings.HasPrefix(dir, "notebooks/") && strings.Count(dir, "/") == 1
+		lecture := base == "lecture.json" && (t.Owners[path.Dir(dir)] != nil || strings.HasPrefix(dir, "lectures/"))
+		if !lecture && !notebook {
+			continue
+		}
+		var m identity
+		if err := spaces.Read(root, file.Name, &m); err != nil {
+			return nil, err
+		}
+		if m.ID == "" {
+			return nil, fmt.Errorf("missing identity at %s", file.Name)
+		}
+		id := "lec:" + m.ID
+		if notebook {
+			id = "nb:" + m.ID
+		}
+		if ids[id] {
+			return nil, fmt.Errorf("duplicate canvas %q", id)
+		}
+		ids[id] = true
+		if m.Course == "" && len(m.Packs) > 0 {
+			m.Course = m.Packs[0]
+		}
+		key := "course:" + m.Course
+		if notebook && ownership.Owners[id] != "" {
+			key = ownership.Owners[id]
+		}
+		s := t.Spaces[key]
+		if s == nil {
+			s = &home
+		}
+		b := &Board{Canvas: f.NewCanvas(*s, id, m.Title), Dir: dir}
+		b.Canvas.Created, b.Canvas.Updated, b.Canvas.Pinned = m.Created, m.clock(), m.Pinned
+		if notebook {
+			t.Links.Aliases["notebook/"+m.ID] = spaces.URI("canvas", id)
+			for _, pack := range m.Packs {
+				if target := t.Spaces["course:"+pack]; target != nil && target != s && !slices.Contains(b.Canvas.LinkedSpaces, target.ID) {
+					b.Canvas.LinkedSpaces = append(b.Canvas.LinkedSpaces, target.ID)
+				}
+			}
+		} else {
+			b.Lecture = m.ID
+			var raw json.RawMessage
+			if err := spaces.Read(root, file.Name, &raw); err != nil {
+				return nil, err
+			}
+			s.Sources = append(s.Sources, spaces.Source{CourseID: m.Course, LectureID: m.ID, CanvasID: id, Provider: m.Provider, Metadata: raw})
+			t.Links.Aliases["canvas/"+m.ID] = spaces.URI("canvas", id)
+			meta := dir + "/canvas-meta.json"
+			var extra identity
+			if e := spaces.Read(root, meta, &extra); e == nil {
+				if extra.ID != "" && extra.ID != id {
+					return nil, fmt.Errorf("conflicting identity in %s", meta)
+				}
+				if extra.Title != "" {
+					b.Canvas.Title = extra.Title
+					b.Canvas.Key = spaces.DirectoryKey(f.LibraryID, "canvas", id, extra.Title)
+				}
+				b.Canvas.Pinned = extra.Pinned
+				b.Canvas.Updated = max(b.Canvas.Updated, extra.clock())
+				t.Metadata[meta] = b.Canvas.Dir(*s) + "/canvas.json"
+			} else if !errors.Is(e, fs.ErrNotExist) {
+				return nil, e
+			}
+		}
+		t.Metadata[file.Name] = b.Canvas.Dir(*s) + "/canvas.json"
+		t.Boards[dir] = b
+		t.Owners[dir] = s
+	}
+	if len(t.Owners) == 0 && len(files) == 0 {
+		return nil, errors.New("empty legacy tree")
+	}
+	return t, nil
+}
+
+func (t *Tree) Owner(name string) (*spaces.Space, *Board) {
+	for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
+		if s := t.Owners[dir]; s != nil {
+			return s, t.Boards[dir]
+		}
+	}
+	return t.Personal, nil
+}
+
+func (t *Tree) DistinctSpaces() []*spaces.Space {
+	out := []*spaces.Space{t.Personal}
+	for _, s := range t.Spaces {
+		if s != t.Personal {
+			out = append(out, s)
+		}
+	}
+	slices.SortFunc(out, func(a, b *spaces.Space) int { return strings.Compare(a.ID, b.ID) })
+	return out
+}

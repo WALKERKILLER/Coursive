@@ -147,15 +147,11 @@ func (z zone) instant(v time.Time) time.Time {
 	return time.Date(v.Year(), v.Month(), v.Day(), v.Hour(), v.Minute(), v.Second(), 0, loc)
 }
 func Parse(data string, local *time.Location) ([]store.ScheduleItem, error) {
-	return ParseInSpace(data, local, "")
+	return ParseInSpace(data, local, "personal", "")
 }
 
 // Empty course means Personal. The caller validates the canonical course ID.
-func ParseInSpace(data string, local *time.Location, course string) (items []store.ScheduleItem, err error) {
-	spaceID := "space:personal"
-	if course != "" {
-		spaceID = "course:" + course
-	}
+func ParseInSpace(data string, local *time.Location, spaceID, course string) (items []store.ScheduleItem, err error) {
 	eventNumber := 0
 	defer func() {
 		if err != nil && eventNumber > 0 {

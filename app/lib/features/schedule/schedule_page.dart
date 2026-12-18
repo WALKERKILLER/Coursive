@@ -64,13 +64,14 @@ class _SchedulePageState extends State<SchedulePage> {
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final c = _keys[isoDate(_selected)]?.currentContext;
-      if (c != null)
+      if (c != null) {
         Scrollable.ensureVisible(
           c,
           duration: Motion.long2,
           curve: Motion.emphasized,
           alignment: 0.05,
         );
+      }
     });
   }
 

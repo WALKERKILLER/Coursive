@@ -1,0 +1,204 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../core/format.dart';
+import '../../core/models.dart';
+import '../../theme/tokens.dart';
+import '../library/markdown_material.dart';
+import 'lecture_player.dart';
+import '../../core/reference_navigation.dart';
+import '../library/markdown_focus_reader.dart';
+import '../practice/quiz.dart';
+import '../../core/study_reference.dart';
+import '../../l10n/l10n.dart';
+
+class PlayerNotesTab extends StatefulWidget {
+  const PlayerNotesTab({super.key, required this.ctl, this.onAsk});
+  final LecturePlayer ctl;
+  final ValueChanged<String>? onAsk;
+  @override
+  State<PlayerNotesTab> createState() => _NotesTabState();
+}
+
+class _NotesTabState extends State<PlayerNotesTab>
+    with AutomaticKeepAliveClientMixin {
+  Note? _editing;
+  bool _new = false;
+  bool _write = false;
+  StreamSubscription? _sub;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final ctl = widget.ctl;
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    void seek(TimeRef t) {
+      if (t.lectureId.isEmpty || t.lectureId == ctl.lectureId) {
+        ctl.openCitedTime(t.startMs ?? t.seconds * 1000);
+      } else {
+        openRef(context, t);
+      }
+    }
+
+    if (_editing != null && !_write) {
+      final note = _editing!;
+      return NoteInlineReader(
+        key: ValueKey(note.id),
+        note: note,
+        onSeek: seek,
+        onBack: () => setState(() => _editing = null),
+        onEdit: () => setState(() => _write = true),
+      );
+    }
+    if (_editing != null || _new) {
+      return Padding(
+        padding: const EdgeInsets.all(Space.md),
+        child: MarkdownNoteForm(
+          key: ValueKey(_editing?.id ?? 'new'),
+          note: _editing,
+          courseId: ctl.lecture?.courseId ?? '',
+          lectureId: ctl.lectureId,
+          timestamp: () => ctl.positionMs,
+          onRef: (ref) =>
+              openRef(context, ref, lectureId: ctl.lectureId, onSeek: seek),
+          onSaved: (n) {
+            ctl.reloadNotes();
+            if (_editing != null) _editing = n;
+          },
+          onClose: () => setState(() {
+            if (_editing == null) _new = false;
+            _write = false;
+          }),
+        ),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.all(Space.md),
+      children: [
+        Row(
+          children: [
+            Text(l10n.commonBookmarks, style: tt.titleSmall),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: () => ctl.addBookmark(),
+              icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+              label: Text(l10n.panelCurrentPosition),
+            ),
+          ],
+        ),
+        if (ctl.bookmarks.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: Space.sm),
+            child: Text(
+              l10n.bookmarksHint,
+              style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            ),
+          ),
+        for (final b in ctl.bookmarks)
+          ListTile(
+            contentPadding: const EdgeInsets.only(left: Space.sm),
+            leading: ActionChip(
+              label: Text(fmtClock(b.tMs)),
+              onPressed: () => ctl.seekTo(b.tMs),
+            ),
+            title: Text(
+              b.label.isEmpty ? _snippetAt(ctl, b.tMs) : b.label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: tt.bodyMedium,
+            ),
+            trailing: IconButton(
+              onPressed: () => ctl.deleteBookmark(b),
+              icon: const Icon(Icons.close_rounded, size: 18),
+            ),
+            onTap: () => ctl.seekTo(b.tMs),
+          ),
+        const SizedBox(height: Space.lg),
+        Row(
+          children: [
+            Text(l10n.commonNotes, style: tt.titleSmall),
+            const Spacer(),
+            FilledButton.tonalIcon(
+              onPressed: () => setState(() => _new = true),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: Text(l10n.commonNew),
+            ),
+          ],
+        ),
+        const SizedBox(height: Space.sm),
+        if (ctl.notes.isEmpty)
+          Text(
+            l10n.notesHint,
+            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+          ),
+        for (final n in ctl.notes)
+          Card(
+            color: cs.surfaceContainerHigh,
+            child: ListTile(
+              leading: Icon(
+                n.source == 'agent'
+                    ? Icons.auto_awesome_outlined
+                    : Icons.description_outlined,
+              ),
+              title: Text(n.title),
+              subtitle: Text(
+                fmtRelative(
+                  DateTime.fromMillisecondsSinceEpoch(n.updatedAt * 1000),
+                ),
+              ),
+              onTap: () async {
+                final full = await ctl.api.get('/api/notes/${n.id}');
+                if (mounted) {
+                  setState(() {
+                    _editing = Note((full as Map).cast<String, dynamic>());
+                    _write = false;
+                  });
+                }
+              },
+            ),
+          ),
+        const SizedBox(height: Space.lg),
+        Row(
+          children: [
+            Text(l10n.commonPractice, style: tt.titleSmall),
+            const Spacer(),
+            if (widget.onAsk != null)
+              FilledButton.tonalIcon(
+                onPressed: () => showQuizSheet(
+                  context,
+                  lectureId: ctl.lectureId,
+                  onAsk: widget.onAsk!,
+                ),
+                icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                label: Text(l10n.panelQuiz),
+              ),
+          ],
+        ),
+        const SizedBox(height: Space.sm),
+        QuizList(
+          lectureId: ctl.lectureId,
+          empty: Text(
+            l10n.panelQuizHint,
+            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _snippetAt(LecturePlayer ctl, int ms) {
+    final i = ctl.segmentAt(ms);
+    return i >= 0 ? ctl.segments[i].text : l10n.commonBookmarks;
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+}

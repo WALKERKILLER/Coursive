@@ -1188,7 +1188,7 @@ class _TaskRunListenerState extends State<TaskRunListener> {
   void initState() {
     super.initState();
     _sub = context.read<AppState>().events.listen((e) {
-      if (e['type'] != 'agent_task') return;
+      if (!mounted || e['type'] != 'agent_task') return;
       final d = (e['data'] as Map?) ?? const {};
       if (d['phase'] != 'finished' || d['status'] == 'skipped') return;
       final (label, _, bad) = runStatus('${d['status']}');

@@ -182,11 +182,15 @@ ThemeData buildTheme(ColorScheme cs, UiPrefs p) {
       style: SegmentedButton.styleFrom(visualDensity: VisualDensity.standard),
     ),
     sliderTheme: SliderThemeData(
+      // This SDK still defaults to the 2023 design without the explicit opt-in.
+      // ignore: deprecated_member_use
       year2023: false,
       trackHeight: 12,
       inactiveTrackColor: cs.secondaryContainer,
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
+      // This SDK still defaults to the 2023 design without the explicit opt-in.
+      // ignore: deprecated_member_use
       year2023: false,
       linearTrackColor: cs.secondaryContainer,
       circularTrackColor: cs.secondaryContainer,

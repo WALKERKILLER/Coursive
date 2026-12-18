@@ -116,11 +116,11 @@ void main() {
               'anchor': {
                 ...chosen['anchor'] as Map,
                 'id': 'md-0-0-8',
-                'workspace_id': '',
+                'canvasId': '',
               },
             },
           ];
-    final sources = studyAnswerSources(saved, canvas().cards, 'fixture');
+    final sources = studyAnswerSources(saved, canvas().cards, 'lec:fixture');
     expect(sources.map((a) => (a.id, a.objectId, a.end)), [
       ('md-0-0-8', 'text', 8),
       ('object-far', 'far', 8),
@@ -152,7 +152,7 @@ void main() {
       },
       {...slide, 'status': 'stale'},
     ]);
-    final sources = studyAnswerSources(saved, canvas().cards, 'fixture');
+    final sources = studyAnswerSources(saved, canvas().cards, 'lec:fixture');
     expect(sources.map((a) => (a.objectId, a.kind, a.page)), [
       ('text', 'slide', 3),
       ('far', 'image', 0),
@@ -421,8 +421,8 @@ void main() {
               'label': '课堂',
               'anchor': {
                 'id': 'lecture-video',
-                'workspace_id': 'fixture',
-                'object_id': 'lecture',
+                'canvasId': 'lec:fixture',
+                'objectId': 'lecture',
                 'kind': 'video',
                 'time_start_ms': 512000,
                 'time_end_ms': 515000,

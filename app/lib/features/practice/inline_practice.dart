@@ -125,12 +125,13 @@ class _InlinePracticeState extends State<InlinePractice> {
       final best = (r as Map)['best'];
       if (mounted && best is Map) setState(() => _best = QuizScore(best));
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         showToast(
           context,
           l10n.practiceScoreNotSaved(e),
           kind: ToastKind.error,
         );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -159,8 +160,9 @@ class _InlinePracticeState extends State<InlinePractice> {
   }
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
-    if (e is! KeyDownEvent || _quiz == null || _done)
+    if (e is! KeyDownEvent || _quiz == null || _done) {
       return KeyEventResult.ignored;
+    }
     final k = e.logicalKey;
     final digit = const [
       LogicalKeyboardKey.digit1,

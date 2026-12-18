@@ -1,45 +1,37 @@
 package library
 
 import (
-	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/courses"
 )
 
-func publishedVideoCopy(t *testing.T, l *Library, lectureID string) (copyPath, receiptPath string) {
+func onlyRecording(t *testing.T, l *Library) string {
 	t.Helper()
-	ctx := t.Context()
-	lec, err := l.Store.Lecture(ctx, lectureID)
-	if err != nil {
-		t.Fatal(err)
+	found := []string{}
+	e := filepath.WalkDir(l.Root, func(file string, entry os.DirEntry, err error) error {
+		if err == nil && strings.HasSuffix(file, ".mp4") {
+			found = append(found, l.Rel(file))
+		}
+		return err
+	})
+	if e != nil || len(found) != 1 || !strings.Contains(found[0], "/materials/") {
+		t.Fatal("expected one space recording", found, e)
 	}
-	course, err := l.Store.Course(ctx, lec.CourseID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	inner := strings.TrimPrefix(lec.Dir, course.Dir+"/") + "/" + DownloadedVideoFilename
-	key := studyHash(inner)
-	receiptPath = course.Dir + "/canvas-material-receipts/" + key + ".json"
-	raw, err := os.ReadFile(l.Abs(receiptPath))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var receipt materialReceipt
-	if err := json.Unmarshal(raw, &receipt); err != nil {
-		t.Fatal(err)
-	}
-	return course.Dir + "/materials/" + receipt.Destination, receiptPath
+	return found[0]
 }
 
-func TestRemovingVideoAlsoRemovesItsPublishedMaterialCopy(t *testing.T) {
+func TestRemoveOnlyCanonicalRecording(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := t.Context()
 	fetch, _, _ := serveRangedDownload(t, ctx, "original classroom recording")
-	if err := l.DownloadVideo(ctx, "one", LectureVideoMetadata{Stream: "s", DurationS: 1}, fetch); err != nil {
+	if err := l.DownloadVideo(ctx, "one", courses.LectureVideoMetadata{Stream: "s", DurationS: 1}, fetch); err != nil {
 		t.Fatal(err)
 	}
-	copyPath, receiptPath := publishedVideoCopy(t, l, "one")
+	copyPath := onlyRecording(t, l)
 	if _, err := os.Stat(l.Abs(copyPath)); err != nil {
 		t.Fatal(err)
 	}
@@ -50,22 +42,22 @@ func TestRemovingVideoAlsoRemovesItsPublishedMaterialCopy(t *testing.T) {
 	if _, err := os.Stat(l.Abs(copyPath)); !os.IsNotExist(err) {
 		t.Fatalf("published video copy kept: %v", err)
 	}
-	if _, err := os.Stat(l.Abs(receiptPath)); !os.IsNotExist(err) {
-		t.Fatalf("publication receipt kept: %v", err)
+	if len(l.Native.Snapshot().Materials) != 0 {
+		t.Fatal("stale material")
 	}
-	if freed < 2*int64(len("original classroom recording")) {
-		t.Fatalf("freed %d, want both copies", freed)
+	if freed != int64(len("original classroom recording")) {
+		t.Fatalf("freed %d, want exactly one original", freed)
 	}
 }
 
-func TestRemovingVideoLeavesAReplacedMaterialCopyAlone(t *testing.T) {
+func TestRemovingVideoPreservesAnIndependentReplacement(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := t.Context()
 	fetch, _, _ := serveRangedDownload(t, ctx, "original classroom recording")
-	if err := l.DownloadVideo(ctx, "one", LectureVideoMetadata{Stream: "s", DurationS: 1}, fetch); err != nil {
+	if err := l.DownloadVideo(ctx, "one", courses.LectureVideoMetadata{Stream: "s", DurationS: 1}, fetch); err != nil {
 		t.Fatal(err)
 	}
-	copyPath, _ := publishedVideoCopy(t, l, "one")
+	copyPath := onlyRecording(t, l)
 	if err := os.WriteFile(l.Abs(copyPath), []byte("the learner replaced this file"), 0o600); err != nil {
 		t.Fatal(err)
 	}

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/dl"
-	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/localasr"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
@@ -44,11 +44,11 @@ func (s *Server) readDeskSchedule(w http.ResponseWriter, r *http.Request, g appG
 	}
 	for _, date := range []string{q.From, q.To} {
 		if date != "" && !validDate(date) {
-			return nil, library.ErrStudyInvalid
+			return nil, canvas.ErrStudyInvalid
 		}
 	}
 	if q.From != "" && q.To != "" && q.From > q.To {
-		return nil, library.ErrStudyInvalid
+		return nil, canvas.ErrStudyInvalid
 	}
 	query := store.ScheduleQuery{From: q.From, To: q.To}
 	rows, e := s.St.Schedule(r.Context(), query)
@@ -57,7 +57,7 @@ func (s *Server) readDeskSchedule(w http.ResponseWriter, r *http.Request, g appG
 	}
 	rows = mergeSchedule(rows, s.lmsItems(r.Context(), query))
 	if g.Canvas != "" {
-		c, e := s.Lib.CanvasSummaryOf(r.Context(), g.Canvas)
+		c, e := s.Lib.Boards.CanvasSummaryOf(r.Context(), g.Canvas)
 		if e != nil {
 			return nil, e
 		}
@@ -82,7 +82,7 @@ func (s *Server) stageStudyTask(w http.ResponseWriter, r *http.Request, g appGra
 	case "propose_schedule":
 		it := q.schedule()
 		if len(q.Detail) > 8000 {
-			return nil, library.ErrStudyLimit
+			return nil, canvas.ErrStudyLimit
 		}
 		if e := checkItem(&it); e != nil {
 			return nil, e
@@ -91,7 +91,7 @@ func (s *Server) stageStudyTask(w http.ResponseWriter, r *http.Request, g appGra
 		if q.Lecture != "" {
 			lec, e := s.St.Lecture(ctx, q.Lecture)
 			if e != nil || q.Course != "" && q.Course != lec.CourseID {
-				return nil, library.ErrStudyInvalid
+				return nil, canvas.ErrStudyInvalid
 			}
 			q.Course = lec.CourseID
 		}
@@ -102,7 +102,7 @@ func (s *Server) stageStudyTask(w http.ResponseWriter, r *http.Request, g appGra
 		}
 	case "request_lecture_download":
 		if len(q.Lectures) == 0 || len(q.Lectures) > 32 {
-			return nil, library.ErrStudyLimit
+			return nil, canvas.ErrStudyLimit
 		}
 		if len(q.Kinds) == 0 {
 			q.Kinds = []string{"video"}
@@ -131,17 +131,17 @@ func (s *Server) stageStudyTask(w http.ResponseWriter, r *http.Request, g appGra
 		switch q.Action {
 		case "mineru":
 			if len(q.Range) != 0 || !strings.EqualFold(path.Ext(q.Path), ".pdf") {
-				return nil, library.ErrStudyInvalid
+				return nil, canvas.ErrStudyInvalid
 			}
 		case "asr_clip", "asr_full":
 			if !slices.Contains([]string{".wav", ".mp3", ".ogg", ".mp4", ".mkv", ".m4a", ".webm", ".mov", ".m4v"}, strings.ToLower(path.Ext(q.Path))) {
-				return nil, library.ErrStudyInvalid
+				return nil, canvas.ErrStudyInvalid
 			}
 			if q.Action == "asr_clip" && (len(q.Range) != 2 || q.Range[0] < 0 || q.Range[1] <= q.Range[0] || q.Range[1]-q.Range[0] > 180000 || q.Range[1] > 7*24*3600000) || q.Action == "asr_full" && len(q.Range) != 0 {
-				return nil, library.ErrStudyInvalid
+				return nil, canvas.ErrStudyInvalid
 			}
 		default:
-			return nil, library.ErrStudyInvalid
+			return nil, canvas.ErrStudyInvalid
 		}
 		var e error
 		descriptor, e = s.describePreparation(ctx, q)
@@ -187,7 +187,7 @@ func (s *Server) applyStudyTask(ctx context.Context, a *appAction) error {
 	case "propose_schedule":
 		it := q.schedule()
 		course, ext := s.scheduleCreationInputs(ctx, it)
-		r, e := s.Lib.SaveDeskScheduleOperation(ctx, digest([]byte(a.ID)), it, course, ext)
+		r, e := s.Lib.Courses.SaveDeskScheduleOperation(ctx, digest([]byte(a.ID)), it, course, ext)
 		if e != nil {
 			return studyError(e)
 		}
@@ -294,7 +294,7 @@ func (s *Server) decideCloud(w http.ResponseWriter, r *http.Request, a *appActio
 		}
 		p.Cloud[a.Prepare.Course] = cloudGrantFingerprint(a.Prepare)
 		if len(p.Cloud) > 128 {
-			return nil, library.ErrStudyLimit
+			return nil, canvas.ErrStudyLimit
 		}
 		if e := s.bridge.saveTrust(p); e != nil {
 			return nil, e
@@ -319,7 +319,7 @@ func (s *Server) startDeskPreparation(a *appAction, q studyTaskInput) {
 	ctx, cancel := context.WithTimeout(s.Ctx, time.Hour)
 	a.cancel = cancel
 	s.publishAction(a)
-	go func() {
+	s.spawn(func() {
 		defer cancel()
 		receipt, e := s.runPreparation(ctx, a, q)
 		s.bridge.mu.Lock()
@@ -340,11 +340,11 @@ func (s *Server) startDeskPreparation(a *appAction, q studyTaskInput) {
 		a.Phase = ""
 		a.Challenge = ""
 		s.publishAction(a)
-	}()
+	})
 }
 
 func (s *Server) undoDeskSchedule(ctx context.Context, id string) (any, error) {
-	item, err := s.Lib.UndoDeskScheduleOperation(ctx, digest([]byte(id)))
+	item, err := s.Lib.Courses.UndoDeskScheduleOperation(ctx, digest([]byte(id)))
 	if err != nil {
 		return nil, studyError(err)
 	}

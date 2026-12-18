@@ -14,7 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 const pool = "agent/attachments/"
@@ -123,7 +125,12 @@ func (r Roots) collectAttachments(now time.Time) error {
 
 func (r Roots) attachmentReferences(canvas string) (map[string]bool, error) {
 	used := map[string]bool{}
-	for _, rel := range []string{"agent/sessions", "agent/bot", pool + "drafts"} {
+	if canvas == "" {
+		if err := r.retainConversations(used); err != nil {
+			return nil, err
+		}
+	}
+	for _, rel := range []string{"agent/bot", pool + "drafts"} {
 		if canvas != "" && rel != pool+"drafts" {
 			continue
 		}
@@ -168,63 +175,7 @@ func (r Roots) attachmentReferences(canvas string) (map[string]bool, error) {
 				}
 				return nil
 			}
-			// Detach markers are local to one SDK log and one run. A copy on
-			// another branch or in another session independently retains the blob.
-			runs := map[string]map[string]bool{}
-			scan := bufio.NewScanner(f)
-			scan.Buffer(nil, 32<<20)
-			for scan.Scan() {
-				line := bytes.TrimSpace(scan.Bytes())
-				if len(line) == 0 {
-					continue
-				}
-				if strings.HasSuffix(p, ".jsonl") && !json.Valid(line) {
-					return fs.ErrInvalid
-				}
-				refs := used
-				if strings.HasSuffix(p, ".jsonl") {
-					var entry struct {
-						Type       string
-						CustomType string
-						Data       json.RawMessage
-					}
-					if json.Unmarshal(line, &entry) != nil {
-						return fs.ErrInvalid
-					}
-					if entry.Type == "custom" && (entry.CustomType == "coursive.run" || entry.CustomType == "coursive.detach") {
-						var data struct {
-							RunID string
-							Hash  string
-						}
-						if json.Unmarshal(entry.Data, &data) != nil {
-							return fs.ErrInvalid
-						}
-						if entry.CustomType == "coursive.detach" {
-							if !digestName.MatchString(data.Hash) || data.RunID == "" {
-								return fs.ErrInvalid
-							}
-							delete(runs[data.RunID], data.Hash)
-							continue
-						}
-						if data.RunID != "" {
-							if runs[data.RunID] != nil {
-								return fs.ErrInvalid
-							}
-							refs = map[string]bool{}
-							runs[data.RunID] = refs
-						}
-					}
-				}
-				for _, id := range digestToken.FindAllString(string(line), -1) {
-					refs[id] = true
-				}
-			}
-			for _, refs := range runs {
-				for id := range refs {
-					used[id] = true
-				}
-			}
-			return scan.Err()
+			return retainLogFiles(f, strings.HasSuffix(p, ".jsonl"), used)
 		})
 		if err != nil {
 			return nil, err
@@ -232,6 +183,96 @@ func (r Roots) attachmentReferences(canvas string) (map[string]bool, error) {
 	}
 
 	return used, nil
+}
+
+// Check every branch, including conversations in archived and trashed
+// Spaces. A missing transcript stops collection before deleting any blobs.
+func (r Roots) retainConversations(used map[string]bool) error {
+	root, err := os.OpenRoot(r.Library)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	g, err := spaces.Open(root)
+	if err != nil {
+		return err
+	}
+	for _, c := range g.Conversations {
+		if c.Kind != "assistant" {
+			continue
+		}
+		name := c.Dir(g.Format, g.Spaces[c.SpaceID]) + "/turns.jsonl"
+		f, e := vault.OpenFile(root, name)
+		if e != nil {
+			return e
+		}
+		e = retainLogFiles(f, true, used)
+		f.Close()
+		if e != nil {
+			return e
+		}
+	}
+	return nil
+}
+
+func retainLogFiles(f *os.File, lines bool, used map[string]bool) error {
+	// Detach markers are local to one SDK log and one run. A copy on
+	// another branch or in another session independently retains the blob.
+	runs := map[string]map[string]bool{}
+	scan := bufio.NewScanner(f)
+	scan.Buffer(nil, spaces.AssistantLimit)
+	for scan.Scan() {
+		line := bytes.TrimSpace(scan.Bytes())
+		if len(line) == 0 {
+			continue
+		}
+		if lines && !json.Valid(line) {
+			return fs.ErrInvalid
+		}
+		refs := used
+		if lines {
+			var entry struct {
+				Type       string
+				CustomType string
+				Data       json.RawMessage
+			}
+			if json.Unmarshal(line, &entry) != nil {
+				return fs.ErrInvalid
+			}
+			if entry.Type == "custom" && (entry.CustomType == "coursive.run" || entry.CustomType == "coursive.detach") {
+				var data struct {
+					RunID string
+					Hash  string
+				}
+				if json.Unmarshal(entry.Data, &data) != nil {
+					return fs.ErrInvalid
+				}
+				if entry.CustomType == "coursive.detach" {
+					if !digestName.MatchString(data.Hash) || data.RunID == "" {
+						return fs.ErrInvalid
+					}
+					delete(runs[data.RunID], data.Hash)
+					continue
+				}
+				if data.RunID != "" {
+					if runs[data.RunID] != nil {
+						return fs.ErrInvalid
+					}
+					refs = map[string]bool{}
+					runs[data.RunID] = refs
+				}
+			}
+		}
+		for _, id := range digestToken.FindAllString(string(line), -1) {
+			refs[id] = true
+		}
+	}
+	for _, refs := range runs {
+		for id := range refs {
+			used[id] = true
+		}
+	}
+	return scan.Err()
 }
 
 // Explicit deletion checks local references again under the same lock as

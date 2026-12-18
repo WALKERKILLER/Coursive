@@ -74,7 +74,7 @@ void main() {
     t,
   ) async {
     final api = _Api()..refuseUndo = true;
-    api.responses['${api.notebookCanvasPath('fixture')}/document'] = api.doc;
+    api.responses['${api.canvasPath('fixture')}/document'] = api.doc;
     final key = await fixture.open(t, api, notebook: true);
     final doc = key.currentState!.document!;
     doc.addStroke(
@@ -92,7 +92,7 @@ void main() {
     api.syncEvents.add({
       'type': 'desk_folder_receipt',
       'data': {
-        'canvas_id': 'nb:fixture',
+        'canvas_id': 'fixture',
         'request_id': 'folder',
         'created_at': DateTime.now().microsecondsSinceEpoch,
       },
@@ -128,8 +128,9 @@ void main() {
       contains('handout'),
     );
     expect(toastText, findsNothing);
-    if (Platform.environment.containsKey('COURSIVE_UNDO_CAPTURE'))
+    if (Platform.environment.containsKey('COURSIVE_UNDO_CAPTURE')) {
       await captureDeskWidget(t, boundary, 'COURSIVE_UNDO_CAPTURE');
+    }
     final event = {
       'type': 'desk_folder_receipt',
       'data': {

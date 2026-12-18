@@ -62,6 +62,7 @@ class MainActivity : FlutterActivity() {
 
     // A "saveAs" waiting for the system's create-document screen.
     private var configuredTree: String? = null
+    private val legacy by lazy { LegacyTreeBridge(this) }
     private var folderPicking: MethodChannel.Result? = null
     private var saving: Pair<File, MethodChannel.Result>? = null
 
@@ -176,6 +177,8 @@ class MainActivity : FlutterActivity() {
                     result.success(false)
                 }
             }
+            "pickLegacyLibrary" -> legacy.pickLegacyLibrary(result)
+            "releaseLegacyLibrary" -> legacy.release(call.argument<String>("path"), result)
             "pickSyncFolder" -> {
                 configuredTree = call.argument<String>("configuredTree")
                 folderPicking?.success(null);folderPicking=result
@@ -204,6 +207,10 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == LegacyTreeBridge.REQUEST) {
+            legacy.finish(if (resultCode == RESULT_OK) data?.data else null)
+            return
+        }
         if (requestCode == CanvasMaterialPicker.REQUEST) {
             materials.finish(resultCode == RESULT_OK, data)
             return

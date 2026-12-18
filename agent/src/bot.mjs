@@ -212,9 +212,9 @@ export class Bot {
 		});
 	}
 
-	forget(id, logName) {
+	forget(id) {
 		return this.serial(async () => {
-			await this.commitKind(id, null, logName);
+			await this.commitKind(id, null);
 			await this.refresh();
 			if (Object.hasOwn(this.state.marks, id) || this.state.session_id === id) {
 				const marks = { ...this.state.marks };

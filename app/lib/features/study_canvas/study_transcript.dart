@@ -1,4 +1,9 @@
-part of 'study_document.dart';
+import 'dart:collection';
+import 'dart:convert' show utf8;
+
+
+import '../plugins/selection_context.dart';
+
 
 class StudyCue {
   const StudyCue(this.start, this.end, this.text);

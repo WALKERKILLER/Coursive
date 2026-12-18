@@ -169,7 +169,7 @@ func (s *Server) linkStream(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer f.Close()
-		http.ServeContent(w, r, "video.mp4", time.Time{}, f)
+		serveContent(w, r, "video.mp4", time.Time{}, f)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Minute)

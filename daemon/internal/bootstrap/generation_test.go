@@ -1,0 +1,171 @@
+package bootstrap
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/events"
+	"github.com/walkerkiller/coursive/daemon/internal/testfixture/v4"
+)
+
+func TestRuntimeGenerationDrain(t *testing.T) {
+	var slot RuntimeSlot
+	g := newGeneration(t.Context(), 1)
+	started, worker, request, closed := make(chan struct{}), make(chan struct{}), make(chan struct{}), make(chan struct{})
+	var leases atomic.Int32
+	g.handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-r.Context().Done()
+		<-request
+	})
+	g.Go(func() { <-g.ctx.Done(); <-worker })
+	g.closeWith(func() { close(closed) })
+	_, release, err := g.folder(func(b string) (string, func(), error) {
+		leases.Add(1)
+		return b, func() { leases.Add(-1) }, nil
+	})("local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slot.install(g)
+	go slot.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/jobs", nil))
+	<-started
+	go slot.Drain()
+	<-g.ctx.Done()
+	if next, _ := slot.Acquire(); next != nil {
+		t.Fatal("late request")
+	}
+	g.Go(func() { t.Error("late worker") })
+	for _, finish := range []func(){func() { close(worker) }, func() { close(request) }, release} {
+		select {
+		case <-closed:
+			t.Fatal("premature close")
+		case <-time.After(15 * time.Millisecond):
+		}
+		finish()
+	}
+	select {
+	case <-closed:
+	case <-time.After(time.Second):
+		t.Fatal("failed to drain")
+	}
+	release()
+	if leases.Load() != 0 {
+		t.Fatal("folder lease")
+	}
+}
+
+func testHost(t *testing.T, root string) *DaemonHost {
+	ctx, cancel := context.WithCancel(t.Context())
+	h := &DaemonHost{ctx: ctx, root: root, opts: Options{DataDir: t.TempDir()}, token: "local-token", bus: events.New(), base: "http://127.0.0.1:0"}
+	t.Cleanup(func() { cancel(); h.wait.Wait(); h.slot.Drain() })
+	if err := h.start(); err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+func waitStatus(t *testing.T, h *DaemonHost, state string, epoch uint64) Status {
+	t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		s := h.status()
+		if s.State == state && s.Epoch == epoch {
+			return s
+		}
+		if s.State == "failed" || time.Now().After(deadline) {
+			t.Fatalf("unexpected state %+v", s)
+		}
+		time.Sleep(time.Millisecond * 10)
+	}
+}
+
+func TestStartupAndManualSwitch(t *testing.T) {
+	root := v4.Build(t)
+	h := testHost(t, root)
+	server := httptest.NewServer(h.handler())
+	defer server.Close()
+	call := func(method, path string, body any, want int) Status {
+		t.Helper()
+		b, _ := json.Marshal(body)
+		req, _ := http.NewRequestWithContext(t.Context(), method, server.URL+"/api/"+path, bytes.NewReader(b))
+		req.Header.Set("Authorization", "Bearer local-token")
+		res, e := http.DefaultClient.Do(req)
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer res.Body.Close()
+		var s Status
+		json.NewDecoder(res.Body).Decode(&s)
+		if res.StatusCode != want {
+			t.Fatalf("%s: %d, %+v", path, res.StatusCode, s)
+		}
+		return s
+	}
+	call("GET", "health", nil, 200)
+	first := waitStatus(t, h, "active", 1)
+	if first.LibraryID == "" || !first.Verified || !first.Backup {
+		t.Fatal(first)
+	}
+	input := map[string]any{"libraryId": first.LibraryID, "epoch": first.Epoch}
+	call("POST", "upgrade/cleanup", input, 409)
+	input["confirm"] = true
+	call("POST", "upgrade/cleanup", input, 200)
+	if _, e := os.Stat(root + ".v4.bak"); !os.IsNotExist(e) {
+		t.Fatal("retained backup")
+	}
+	src := v4.Build(t)
+	importBody := map[string]string{"source": src}
+	call("POST", "upgrade/preflight", importBody, 200)
+	cancelled := call("POST", "upgrade/start", importBody, 202)
+	waitStatus(t, h, "quiescing", 1)
+	call("POST", "upgrade/"+cancelled.Operation+"/quiesced", map[string]bool{"ready": false}, 200)
+	if veto := waitStatus(t, h, "active", 1); veto.Error == "" {
+		t.Fatal("lost client veto")
+	}
+	op := call("POST", "upgrade/start", importBody, 202)
+	if op.Operation == "" {
+		t.Fatal("no operation")
+	}
+	call("POST", "upgrade/start", importBody, 409)
+	waitStatus(t, h, "quiescing", 1)
+	call("GET", "health", nil, 200)
+	call("GET", "jobs", nil, 200)
+	call("POST", "upgrade/wrong/quiesced", nil, 409)
+	call("POST", "upgrade/"+op.Operation+"/quiesced", nil, 200)
+	s := waitStatus(t, h, "active", 2)
+	if !s.Verified || s.Error != "" {
+		t.Fatal(s)
+	}
+	if _, e := os.Stat(root + ".previous-1/library.db"); e != nil {
+		t.Fatal(e)
+	}
+	call("GET", "jobs", nil, 200)
+	// Final validation must notice edits made after preflight and reopen the old generation.
+	op = call("POST", "upgrade/start", importBody, 202)
+	waitStatus(t, h, "quiescing", 2)
+	if e := os.WriteFile(filepath.Join(src, "late.md"), []byte("new"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	call("POST", "upgrade/"+op.Operation+"/quiesced", nil, 200)
+	if s = waitStatus(t, h, "active", 3); s.Error == "" || s.Stage != "rolled_back" {
+		t.Fatal(s)
+	}
+	call("GET", "jobs", nil, 200)
+}
+
+func TestQuiesceTimeout(t *testing.T) {
+	h := &DaemonHost{ctx: t.Context(), bus: events.New(), ackTimeout: time.Millisecond}
+	h.quiesce()
+	if h.status().State != "switching" {
+		t.Fatal("stuck waiting for a missing client")
+	}
+}

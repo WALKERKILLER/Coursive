@@ -28,7 +28,7 @@ void main() {
         ),
       );
       api.responses['/api/lectures/$id'] = {
-        'lecture': {'id': id, 'title': 'Switch fixture'},
+        'lecture': {'id': id, 'canvasId':'switch-board','spaceId':'switch-space', 'title': 'Switch fixture'},
       };
       api.responses['/api/lectures/$id/media'] = {
         'streams': [

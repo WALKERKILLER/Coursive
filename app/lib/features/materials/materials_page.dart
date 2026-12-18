@@ -33,7 +33,7 @@ class MaterialsPage extends StatefulWidget {
 }
 
 class _MaterialsPageState extends State<MaterialsPage> {
-  static const personal = domain.Space.personal;
+  String personal = "";
   String query = '';
   Api? session;
   bool get connected => session != null;
@@ -104,9 +104,11 @@ class _MaterialsPageState extends State<MaterialsPage> {
         return;
       }
       final active = catalog.where((s) => s.state == 'active');
-      final owner = active.where((s) => s.id == personal).firstOrNull;
+      final owner = active.singleWhere((s)=>s.personal);
+      if(!mounted || request!=version) return;
+      personal=owner.id;
       final folder = await api.listCanvasFolder(personal);
-      final ids = {...?owner?.canvases.where((id) => id.startsWith('nb:'))};
+      final ids = owner.canvases.toSet();
       final rows = ids.isEmpty
           ? const <Map>[]
           : (await api.listCanvases() as List).cast<Map>();
@@ -150,7 +152,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
       final id = await openLocalCourseDialog(context, app.api);
       if (id == null) return null;
       await app.loadCourses();
-      return 'course:$id';
+      return app.api.spaceIdFor(id);
     }
     return showModalBottomSheet<String>(
       context: context,
@@ -180,7 +182,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
                 leading: const Icon(Icons.school_outlined),
                 title: Text(course.title),
                 subtitle: course.term.isEmpty ? null : Text(course.term),
-                onTap: () => Navigator.pop(sheet, 'course:${course.id}'),
+                onTap: () => Navigator.pop(sheet, course.spaceId),
               ),
           ],
         ),
@@ -270,12 +272,13 @@ class _MaterialsPageState extends State<MaterialsPage> {
         currentOwner: () => mounted && connected,
       );
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         showToast(
           context,
           l10n.studyOriginalUnavailable,
           kind: ToastKind.warning,
         );
+      }
     }
   }
 

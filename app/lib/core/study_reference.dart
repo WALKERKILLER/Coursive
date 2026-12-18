@@ -53,7 +53,7 @@ sealed class CoursiveRef {
     if ((host == 'canvas' || host == 'notebook') &&
         seg.length == 2 &&
         seg.every(
-          (id) => id.isNotEmpty && id.length <= 512 && !id.contains('/'),
+          (id) => id.isNotEmpty && id.length <= 1024 && !id.contains(RegExp(r'[\x00-\x1f]')),
         )) {
       return CanvasRef(
         seg[0],
@@ -72,9 +72,17 @@ sealed class CoursiveRef {
         if (query['end'] != null) 'end': query['end']!,
       });
     }
+    if ((host=='space'||host=='material'||host=='canvas') && seg.length==1 && seg.first.isNotEmpty) {
+      return LibraryRef(uri);
+    }
     if (host == 'file' && seg.isNotEmpty) return FileRef(seg.join('/'));
     return null;
   }
+}
+
+class LibraryRef extends CoursiveRef {
+  const LibraryRef(this.uri);
+  final Uri uri;
 }
 
 class TimeRef extends CoursiveRef {
@@ -132,18 +140,18 @@ class NoteRef extends CoursiveRef {
 
 class CanvasRef extends CoursiveRef {
   const CanvasRef(
-    this.lectureId,
+    this.canvasId,
     this.cardId, {
     this.notebook = false,
     this.ink = false,
   });
-  final String lectureId, cardId;
+  final String canvasId, cardId;
   final bool notebook, ink;
   String get targetId => ink ? 'ink/$cardId' : cardId;
   Uri get external => Uri(
     scheme: 'coursive-app',
     host: notebook ? 'notebook' : 'canvas',
-    pathSegments: [lectureId, cardId],
+    pathSegments: [canvasId, cardId],
     queryParameters: ink ? {'ink': '1'} : null,
   );
 }

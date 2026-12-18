@@ -8,6 +8,8 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
 
 import '../l10n/l10n.dart';
+import 'library_session.dart';
+import 'atomic_output.dart';
 
 class ApiError implements Exception {
   ApiError(this.status, this.message, {this.captcha = false});
@@ -49,11 +51,22 @@ typedef ApiCall = Future<dynamic> Function(
 
 /// HTTP client for daemon (and the agent host behind /agent).
 class Api {
-  Api(this.baseUrl, this.token, {this.providerSettingsKey});
+  Api(this.baseUrl, this.token, {this.providerSettingsKey,this.session=const LibrarySession('',0)});
+ final LibrarySession session;
+ final leases=LibraryLeaseRegistry();
+ void close()=>_client.close();
+ Future<void> quiesce()=>leases.quiesce(()async{
+ while(_readingWrites.isNotEmpty){await Future.wait(_readingWrites.values.toList());}
+ });
+ Future<Map> upgradeStatus() async=>await get('/api/upgrade/status') as Map;
+ Future<Map> preflightLibrary(String source) async=>await post('/api/upgrade/preflight',{'source':source},const Duration(hours:2)) as Map;
+ Future<Map> importLibrary(String source) async=>await post('/api/upgrade/start',{'source':source}) as Map;
+ Future<void> acknowledgeSwitch(String id, {bool ready=true}) async{await post('/api/upgrade/${Uri.encodeComponent(id)}/quiesced',{'ready':ready});}
+ Future<void> cleanupLibraryBackup()async{await post('/api/upgrade/cleanup',{'confirm':true,'libraryId':session.libraryId,'epoch':session.epoch},const Duration(hours:2));}
   final String? providerSettingsKey;
   final String baseUrl;
   final String token;
-  final _client = http.Client();
+  late final _client=LibraryClient(session,leases);
 
   Map<String, String> get _headers => {
     'Authorization': 'Bearer $token',
@@ -146,8 +159,9 @@ class Api {
     await for (final chunk in response.stream.timeout(
       const Duration(seconds: 30),
     )) {
-      if (bytes.length + chunk.length > limit)
+      if (bytes.length + chunk.length > limit) {
         throw FormatException(l10n.studyVisualFileTooLarge);
+      }
       bytes.add(chunk);
     }
     return bytes.takeBytes();
@@ -174,6 +188,20 @@ class Api {
       Isolate.run(() => JsonUtf8Encoder().convert(document));
 
   Future<dynamic> _send(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String>? query,
+    Duration? timeout,
+    bool providerSettings = false,
+    Future<void>? abort,
+  }) {
+ Future<dynamic> send()=>_request(method,path,body:body,query:query,timeout:timeout,providerSettings:providerSettings,abort:abort);
+ if(method=='GET'||path.startsWith('/api/upgrade/'))return send();
+ return leases.write(send);
+ }
+
+  Future<dynamic> _request(
     String method,
     String path, {
     Object? body,
@@ -261,9 +289,11 @@ class Api {
       _send('PATCH', path, body: body);
   Future<dynamic> delete(String path) => _send('DELETE', path);
 
-  // Canvases use canonical ids: nb:<notebook> or lec:<lecture>.
-  String lectureCanvasPath(String id) => canvasPath('lec:$id');
-  String notebookCanvasPath(String id) => canvasPath('nb:$id');
+  Future<Map> resolveLibraryLink(Uri uri) async =>
+    await get('/api/links/resolve', {'uri':uri.toString()}) as Map;
+  String materialUrl(String id)=>uri('/api/materials/${Uri.encodeComponent(id)}/file', {'token':token}).toString();
+  Future<Map> canvasSummary(String id) async => await get(canvasPath(id)) as Map;
+  Future<dynamic> canvasDrafts(String id) => get('${canvasPath(id)}/drafts');
   String canvasPath(String id) => '/api/canvases/${Uri.encodeComponent(id)}';
   Future<Map> listCanvasFolder(
     String id, [
@@ -408,6 +438,8 @@ class Api {
   });
 
   Future<void> flushSync() async {
+    // A disposed canvas can outlive its generation's final save and ACK.
+    if (leases.frozen) return;
     try {
       await post('/api/sync/flush');
     } on Exception {
@@ -438,7 +470,7 @@ class Api {
     Map selection,
   ) async {
     final request =
-        http.MultipartRequest('POST', uri('${_boardApi(lecture)}/attachments'))
+        http.MultipartRequest('POST', uri('${canvasPath(lecture)}/attachments'))
           ..headers['Authorization'] = 'Bearer $token'
           ..fields['selection'] = jsonEncode(selection)
           ..files.add(
@@ -453,39 +485,35 @@ class Api {
         .timeout(const Duration(seconds: 60));
     final text = await response.stream.bytesToString();
     final result = jsonDecode(text);
-    if (response.statusCode >= 400)
+    if (response.statusCode >= 400) {
       throw ApiError(response.statusCode, '${result['error']}');
+    }
     return result;
   }
 
   String studyAttachmentUrl(String lecture, String id) => uri(
-    '${_boardApi(lecture)}/attachments/${Uri.encodeComponent(id)}/image',
+    '${canvasPath(lecture)}/attachments/${Uri.encodeComponent(id)}/image',
     {'token': token},
   ).toString();
   Future<dynamic> searchStudySources(String lecture, String query) =>
-      post('${lectureCanvasPath(lecture)}/sources/search', {'query': query});
+      post('${canvasPath(lecture)}/sources/search', {'query': query});
   Future<dynamic> readStudySource(
     String lecture,
     Map source, {
     int offset = 0,
     int limit = 12000,
-  }) => post('${lectureCanvasPath(lecture)}/sources/read', {
+  }) => post('${canvasPath(lecture)}/sources/read', {
     'source': source,
     'offset': offset,
     'limit': limit,
   });
   Future<dynamic> resolveStudySource(String lecture, Map source) =>
-      post('${lectureCanvasPath(lecture)}/sources/resolve', {'source': source});
-  // Only the app's notebook route constructs this typed namespace.
-  String _boardApi(String key) => key.startsWith('notebook:')
-      ? notebookCanvasPath(key.substring(9))
-      : lectureCanvasPath(key);
+      post('${canvasPath(lecture)}/sources/resolve', {'source': source});
   // A rapid close and reopen can overlap a PUT and GET for the same source.
-  // Other documents and ordinary canvas saves have independent queues.
   final _readingWrites = <String, Future<void>>{};
 
   Future<Map?> studyReadingPosition(String board, String material) async {
-    final path = '${_boardApi(board)}/reading/$material';
+    final path = '${canvasPath(board)}/reading/$material';
     await _readingWrites[path];
     final response = await get(path);
     return response is Map ? response['bookmark'] as Map? : null;
@@ -496,11 +524,11 @@ class Api {
     String material,
     Map mark,
   ) async {
-    final path = '${_boardApi(board)}/reading/$material';
+    final path = '${canvasPath(board)}/reading/$material';
     final pending = _readingWrites[path] ?? Future<void>.value();
-    final write = pending.then<void>((_) async {
+    final write = leases.write(()=>pending.then<void>((_) async {
       await put(path, mark);
-    });
+    }));
     final settled = write.catchError((Object _) {});
     _readingWrites[path] = settled;
     try {
@@ -511,31 +539,31 @@ class Api {
   }
 
   Future<dynamic> studyConversation(String lecture, String id) =>
-      get('${_boardApi(lecture)}/conversations/${Uri.encodeComponent(id)}');
+      get('${canvasPath(lecture)}/conversations/${Uri.encodeComponent(id)}');
   Future<dynamic> saveStudyConversation(String lecture, String id, Map data) =>
       put(
-        '${_boardApi(lecture)}/conversations/${Uri.encodeComponent(id)}',
+        '${canvasPath(lecture)}/conversations/${Uri.encodeComponent(id)}',
         data,
       );
   Future<dynamic> importStudyMaterial(String lecture, String path) =>
-      post('${lectureCanvasPath(lecture)}/material', {'path': path});
+      post('${canvasPath(lecture)}/material', {'path': path});
   String studyMediaUrl(String id, String object) => uri(
-    '${_boardApi(id)}/media-file/${Uri.encodeComponent(object)}',
+    '${canvasPath(id)}/media-file/${Uri.encodeComponent(object)}',
     {'token': token},
   ).toString();
   Future<dynamic> prepareStudyMedia(String id, Map query) =>
-      post('${_boardApi(id)}/media', query);
+      post('${canvasPath(id)}/media', query);
   Future<dynamic> studyMediaTask(String id, String task) =>
-      get('${_boardApi(id)}/media/${Uri.encodeComponent(task)}');
+      get('${canvasPath(id)}/media/${Uri.encodeComponent(task)}');
   Future<dynamic> cancelStudyMedia(String id, String task) =>
-      delete('${_boardApi(id)}/media/${Uri.encodeComponent(task)}');
+      delete('${canvasPath(id)}/media/${Uri.encodeComponent(task)}');
   Future<dynamic> studyPDFPage(String id, String source, int page) => get(
-    '${lectureCanvasPath(id)}/pdf-page?source=${Uri.encodeComponent(source)}&page=$page',
+    '${canvasPath(id)}/pdf-page?source=${Uri.encodeComponent(source)}&page=$page',
   );
   Future<dynamic> studyCanvas(String id) =>
-      get('${lectureCanvasPath(id)}/document');
+      get('${canvasPath(id)}/document');
   Future<dynamic> studyContext(String id, Map<String, dynamic> selection) =>
-      post('${_boardApi(id)}/context', selection);
+      post('${canvasPath(id)}/context', selection);
   Future<dynamic> startCanvasRun(Map<String, dynamic> request) =>
       post('/agent/canvas/runs', request);
   Future<dynamic> canvasRun(String id) =>
@@ -545,15 +573,15 @@ class Api {
 
   /// Whole-document saves retain version-4 image quarter_turns, sources and page-bound ink.
   Future<dynamic> saveStudyCanvas(String id, Map<String, dynamic> document) =>
-      put('${lectureCanvasPath(id)}/document', document);
+      put('${canvasPath(id)}/document', document);
   Future<dynamic> importStudyAsset(
     String id,
     String name,
     Stream<List<int>> data,
     int length,
-  ) => upload('${lectureCanvasPath(id)}/assets', {'name': name}, data, length);
+  ) => upload('${canvasPath(id)}/assets', {'name': name}, data, length);
   Future<dynamic> importStudyCourseware(String id, String path) =>
-      post('${lectureCanvasPath(id)}/assets?path=${Uri.encodeComponent(path)}');
+      post('${canvasPath(id)}/assets?path=${Uri.encodeComponent(path)}');
 
   Future<dynamic> transcriptReview(String id) =>
       get('/agent/transcript-review/${Uri.encodeComponent(id)}');
@@ -599,13 +627,14 @@ class Api {
     } catch (_) {
       out = text;
     }
-    if (res.statusCode >= 400)
+    if (res.statusCode >= 400) {
       throw ApiError(
         res.statusCode,
         out is Map && out['error'] != null
             ? '${out['error']}'
             : 'HTTP ${res.statusCode}',
       );
+    }
     return out;
   }
 
@@ -629,32 +658,32 @@ class Api {
       } catch (_) {}
       throw ApiError(res.statusCode, msg);
     }
-    final tmp = File('${dest.path}.part');
-    final sink = tmp.openWrite();
     var n = 0;
-    try {
-      // Let the file sink pause the HTTP stream while storage catches up.
-      final updates = Stopwatch()..start();
-      await sink.addStream(
-        res.stream.map((chunk) {
-          n += chunk.length;
-          if (updates.elapsedMilliseconds >= 100) {
-            onProgress?.call(n);
-            updates.reset();
-          }
-          return chunk;
-        }),
-      );
-      await sink.close();
-      onProgress?.call(n);
-    } catch (_) {
-      await sink.close().catchError((_) {});
-      await tmp.delete().catchError((_) => tmp);
-      rethrow;
-    }
-    if (await dest.exists())
-      await dest.delete(); // Windows cannot rename over a file
-    await tmp.rename(dest.path);
+    await publishFile(dest, (tmp) async {
+      final sink = tmp.openWrite();
+      try {
+        // Let the file sink pause the HTTP stream while storage catches up.
+        final updates = Stopwatch()..start();
+        await sink.addStream(
+          res.stream.map((chunk) {
+            n += chunk.length;
+            if (updates.elapsedMilliseconds >= 100) {
+              onProgress?.call(n);
+              updates.reset();
+            }
+            return chunk;
+          }),
+        );
+        await sink.close();
+        onProgress?.call(n);
+      } catch (_) {
+        await sink.close().catchError((_) {});
+        rethrow;
+      }
+      if (res.contentLength != null && res.headers['content-encoding'] == null && res.contentLength != n) {
+       throw const FormatException('Incomplete download');
+      }
+    });
     return n;
   }
 
@@ -672,7 +701,9 @@ class Api {
         client = http.Client();
         try {
           final req = http.Request(method, uri(path))..headers.addAll(_headers);
-          req.headers['Accept'] = 'text/event-stream';
+          if (method!='GET'){leases.checkWrite();}
+ if(session.epoch!=0)req.headers['X-Coursive-Library']=session.key;
+ req.headers['Accept'] = 'text/event-stream';
           if (body != null) req.body = jsonEncode(body);
           final res = await client!.send(req);
           if (res.statusCode >= 400) {

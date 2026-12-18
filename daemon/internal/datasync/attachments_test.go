@@ -10,6 +10,7 @@ import (
 
 func TestAttachmentScopeAndGrace(t *testing.T) {
 	r := Roots{Library: t.TempDir(), Data: t.TempDir()}
+	initSpace(t, r.Library)
 	hash := strings.Repeat("a", 64)
 	p := filepath.Join(r.Data, blobs, "aa", hash)
 	must := func(e error) {
@@ -43,23 +44,25 @@ func TestAttachmentScopeAndGrace(t *testing.T) {
 	scan(8)
 	_, e = r.AttachmentDraft("chat", []byte("[]"))
 	must(e)
-	log := filepath.Join(r.Data, "agent/sessions/log.jsonl")
+	relative := putTranscript(t, r.Library, "inactive", `{"type":"session","id":"inactive"}`)
+	log := filepath.Join(r.Library, relative)
 	must(os.MkdirAll(filepath.Dir(log), 0700))
 	must(os.WriteFile(log, []byte(`{"inactive":[{"sha256":"`+hash+`"}]}`), 0600))
 	scan(9)
 	scan(17)
-	must(os.Remove(log))
+	must(os.RemoveAll(filepath.Dir(log)))
 	scan(18)
 	scan(24)
 	_, e = os.Stat(p)
 	must(e)
+	putTranscript(t, r.Library, "inactive", `{"type":"session","id":"inactive"}`)
 	must(os.WriteFile(log, []byte("{"), 0600))
 	if r.collectAttachments(now.Add(26*24*time.Hour)) == nil {
 		t.Fatal("partial log accepted")
 	}
 	_, e = os.Stat(p)
 	must(e)
-	must(os.Remove(log))
+	must(os.RemoveAll(filepath.Dir(log)))
 	scan(27)
 	if _, e = os.Stat(p); !os.IsNotExist(e) {
 		t.Fatal(e)

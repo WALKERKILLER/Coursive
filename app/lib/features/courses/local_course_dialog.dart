@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/api.dart';
+import '../../core/space.dart' show SpaceApi;
 import '../../core/format.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
@@ -108,8 +109,9 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
           );
           _course = '${course['id']}';
         } catch (e) {
-          if (mounted)
+          if (mounted) {
             setState(() => _error = l10n.localCourseCreateFailed('$e'));
+          }
           return;
         }
         if (!mounted) return;
@@ -125,7 +127,7 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
           );
         } else {
           await widget.api.uploadCanvasFile(
-            'course:$_course',
+            await widget.api.spaceIdFor(_course!),
             file.name,
             file.openRead(),
             length,

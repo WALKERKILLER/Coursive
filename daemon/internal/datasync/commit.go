@@ -1,0 +1,241 @@
+package datasync
+
+import (
+	"context"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
+)
+
+type installation struct {
+	name, dest, root, tmp string
+	old                   os.FileInfo
+	oldHash               string
+	incoming              folderEntry
+}
+
+func (i installation) current(ctx context.Context) (bool, error) {
+	now, e := os.Lstat(i.dest)
+	if errors.Is(e, os.ErrNotExist) {
+		return i.old == nil, nil
+	}
+	if e != nil {
+		return false, e
+	}
+	if !now.Mode().IsRegular() || !sameRevision(i.old, now) {
+		return false, nil
+	}
+	// In-place writes can preserve every stat field on a coarse clock.
+	// Hash only an existing destination about to be replaced or removed.
+	rel, err := filepath.Rel(i.root, i.dest)
+	if err != nil {
+		return false, err
+	}
+	root, err := os.OpenRoot(i.root)
+	if err != nil {
+		return false, err
+	}
+	defer root.Close()
+	digest, size, err := vault.Digest(ctx, root, filepath.ToSlash(rel))
+	if err != nil {
+		return false, err
+	}
+	after, err := os.Lstat(i.dest)
+	if err != nil {
+		return false, err
+	}
+	return sameRevision(now, after) && size == now.Size() && digest == i.oldHash, nil
+}
+
+// Files belonging to one entity advance together. The material, canvas and
+// conversation identities are disk keys, never parsed logical IDs.
+func entity(p string) string {
+	parts := strings.Split(p, "/")
+	if len(parts) >= 5 && parts[0] == "library" && parts[1] == "spaces" {
+		switch parts[3] {
+		case "canvases", "conversations":
+			return strings.Join(parts[:5], "/")
+		}
+	}
+	if strings.HasPrefix(p, "data/profile/") {
+		return "data/profile"
+	}
+	return p
+}
+
+func (s *Service) prepareIncoming(ctx context.Context, i *installation, source, original string) error {
+	if i.name == "data/"+assistantPrefsRelative {
+		if err := s.Roots.preserveModelChoice(); err != nil {
+			return err
+		}
+	}
+	v := i.incoming
+	if i.oldHash != "" && (v.Deleted != 0 || len(v.Frontier) > 1) {
+		trash := filepath.Join(s.Roots.Library, TrashDir, "folder-"+hashPrefix(i.oldHash), filepath.FromSlash(i.name))
+		if err := safeWorkingPath(trash, s.Roots.Library); err != nil {
+			return err
+		}
+		if err := copyAside(original, trash); err != nil {
+			return err
+		}
+	}
+	if v.Deleted != 0 {
+		return nil
+	}
+	r, err := os.Open(source)
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	dir := filepath.Dir(i.dest)
+	if err = os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	file, err := os.CreateTemp(dir, ".receive-")
+	if err != nil {
+		return err
+	}
+	i.tmp = file.Name()
+	_, err = io.Copy(file, &ctxReader{ctx, r})
+	if err == nil {
+		err = file.Sync()
+	}
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	stamp := time.UnixMilli(v.MTime)
+	return os.Chtimes(i.tmp, stamp, stamp)
+}
+
+func (s *Service) commitEntities(ctx context.Context, snap *roundSnapshot, keys []string, combined map[string]folderEntry, staged map[string]string, next, base map[string]folderEntry, result *Result, arrived *RefreshScope, ready func() error) error {
+	var order []string
+	groups := map[string][]string{}
+	for _, p := range keys {
+		id := entity(p)
+		if groups[id] == nil {
+			order = append(order, id)
+		}
+		groups[id] = append(groups[id], p)
+	}
+	for _, id := range order {
+		if err := ready(); err != nil {
+			return err
+		}
+		group := groups[id]
+		changes := make([]installation, 0, len(group))
+		for _, p := range group {
+			v := combined[p]
+			if v.Hash == snap.hashes[p] && (v.Deleted == 0 || snap.hashes[p] == "") {
+				continue
+			}
+			root := s.Roots.Library
+			if strings.HasPrefix(p, "data/") {
+				root = s.Roots.Data
+			}
+			abs, err := portableDestination(root, strings.SplitN(p, "/", 2)[1])
+			if err != nil {
+				return err
+			}
+			if err = safeWorkingPath(abs, root); err != nil {
+				return err
+			}
+			i := installation{name: p, dest: abs, root: root, old: snap.files[p].revision, oldHash: snap.hashes[p], incoming: v}
+			if err = s.prepareIncoming(ctx, &i, staged[v.Hash], snap.files[p].Abs); err != nil {
+				if i.tmp != "" {
+					os.Remove(i.tmp)
+				}
+				return err
+			}
+			if i.tmp != "" {
+				defer os.Remove(i.tmp)
+			}
+			changes = append(changes, i)
+		}
+		if len(changes) > 0 {
+			dirty, err := s.installGroup(ctx, changes, ready, arrived, result)
+			if err != nil {
+				return err
+			}
+			if dirty {
+				s.mu.Lock()
+				s.saveGeneration++
+				s.cfg.PendingSave = true
+				s.mu.Unlock()
+				result.Partial = true
+				for _, p := range group {
+					if prev, ok := base[p]; ok {
+						next[p] = prev
+					}
+				}
+				continue
+			}
+		}
+		for _, p := range group {
+			next[p] = combined[p]
+		}
+	}
+	return nil
+}
+
+func (s *Service) installGroup(ctx context.Context, changes []installation, ready func() error, arrived *RefreshScope, result *Result) (bool, error) {
+	if err := s.local.acquire(ctx); err != nil {
+		return false, err
+	}
+	defer s.local.Unlock()
+	dirty := false
+	publish := func() error {
+		if e := ready(); e != nil {
+			return e
+		}
+		for _, i := range changes {
+			if e := safeWorkingPath(i.dest, i.root); e != nil {
+				return e
+			}
+			ok, e := i.current(ctx)
+			if e != nil {
+				return e
+			}
+			if !ok {
+				dirty = true
+				return nil
+			}
+		}
+		if e := ready(); e != nil {
+			return e
+		}
+		for _, i := range changes {
+			if i.incoming.Deleted != 0 {
+				if e := removeWorkingFile(i.dest); e != nil {
+					if os.IsNotExist(e) {
+						continue
+					}
+					return e
+				}
+				result.Deleted++
+			} else {
+				if e := writableOperation(i.dest, func() error { return os.Rename(i.tmp, i.dest) }); e != nil {
+					return e
+				}
+				result.Downloaded++
+				result.Bytes += i.incoming.Size
+			}
+			arrived.recordFile(i.name)
+		}
+		return nil
+	}
+	var e error
+	if s.ApplyFiles != nil {
+		e = s.ApplyFiles(publish)
+	} else {
+		e = publish()
+	}
+	return dirty, e
+}

@@ -33,8 +33,9 @@ class _CourseDocumentsState extends State<CourseDocuments> {
         'notes_changed',
         'library_changed',
         'sync_done',
-      }.contains(e['type']))
+      }.contains(e['type'])) {
         refresh();
+      }
     });
   }
 
@@ -109,11 +110,12 @@ class _CourseDocumentsState extends State<CourseDocuments> {
       FutureBuilder<List<Map>>(
         future: documents,
         builder: (_, snap) {
-          if (snap.hasError)
+          if (snap.hasError) {
             return TextButton(
               onPressed: refresh,
               child: Text(l10n.commonRetry),
             );
+          }
           return Column(
             children: [
               for (final canvas in [true, false]) ...[
@@ -169,7 +171,7 @@ class _CourseDocumentsState extends State<CourseDocuments> {
                 appBar: AppBar(title: Text(l10n.courseMaterialsFolder)),
                 body: CanvasFolderBrowser(
                   api: app.api,
-                  canvas: 'course:${widget.courseId}',
+                  canvas: app.courses.singleWhere((c)=>c.id==widget.courseId).spaceId,
                   libraryRoot: app.daemon.libraryRoot,
                   onAddToCanvas: (files) =>
                       addCourseItems(route, widget.courseId, files: files),
@@ -234,12 +236,13 @@ Future<void> addCourseItems(
       }
       rethrow;
     }
-    if (context.mounted)
+    if (context.mounted) {
       await openCanvasSummary(
         context,
         target,
         initialCardId: (placed['card_ids'] as List).first as String,
       );
+    }
   } catch (e) {
     if (context.mounted) showToast(context, '$e', kind: ToastKind.error);
   }

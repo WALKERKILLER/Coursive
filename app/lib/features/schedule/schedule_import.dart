@@ -54,7 +54,7 @@ class _ScheduleImportMenuState extends State<ScheduleImportMenu> {
                 SimpleDialogOption(
                   onPressed: () => Navigator.pop(c, s.id),
                   child: Text(
-                    s.id == Space.personal ? l10n.spacePersonal : s.title,
+                    s.personal ? l10n.spacePersonal : s.title,
                   ),
                 ),
             ],
@@ -81,15 +81,17 @@ class _ScheduleImportMenuState extends State<ScheduleImportMenu> {
       request['token'] = preview['token'];
       await run();
       if (mounted) await widget.store.load();
-      if (mounted)
+      if (mounted) {
         showToast(context, l10n.commonSaved, kind: ToastKind.success);
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         showToast(
           context,
           errorText(e, fallback: l10n.scheduleImportFailed),
           kind: ToastKind.error,
         );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }

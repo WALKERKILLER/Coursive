@@ -115,11 +115,16 @@ class _SourceMarketSectionState extends State<SourceMarketSection> {
     );
     final Widget body;
     if (_error != null) {
+      var detail = _error is ApiError
+          ? (_error as ApiError).message
+          : '$_error';
+      final prefix = l10n.sourcesMarketFailed('');
+      while (prefix.isNotEmpty && detail.startsWith(prefix)) {
+        detail = detail.substring(prefix.length).trimLeft();
+      }
       body = _Note(
         icon: Icons.cloud_off_rounded,
-        text: l10n.sourcesMarketFailed(
-          _error is ApiError ? (_error as ApiError).message : '$_error',
-        ),
+        text: l10n.sourcesMarketFailed(detail),
         action: retry(route: true),
         error: true,
       );
@@ -255,7 +260,13 @@ class _SourceCardState extends State<_SourceCard> {
     final String status;
     final Color statusColor;
     final List<Widget> actions;
-    if (installed == null) {
+    if (installed == null &&
+        const bool.fromEnvironment('COURSIVE_OFFLINE_PREVIEW') &&
+        p['available'] != true) {
+      status = l10n.galleryOnly;
+      statusColor = cs.onSurfaceVariant;
+      actions = const [];
+    } else if (installed == null) {
       status = p['available'] == true
           ? l10n.sourcesVersion(version)
           : l10n.sourcesMarketUnsupported;

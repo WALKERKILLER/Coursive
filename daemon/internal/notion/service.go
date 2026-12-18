@@ -385,7 +385,7 @@ func (s *Service) sync(ctx context.Context, c *Client, parentID string, full boo
 		if want[key] {
 			continue
 		}
-		if !strings.HasPrefix(key, "course:") && !strings.HasPrefix(key, "lecture:") {
+		if strings.HasPrefix(key, "note:") || strings.HasPrefix(key, "transcript:") {
 			md, err := c.Markdown(ctx, e.ID)
 			switch {
 			case gone(err):

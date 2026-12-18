@@ -10,7 +10,7 @@ import { MemoryStore,canvasMemoryPath,courseMemoryPath } from "./memory.mjs";
 
 const canvas="lec:L", sid="drawer-1";
 const turn={id:"t",question:"请用流程图解释。",answer:"保存这条。后面是例子。",state:"done"};
-const request={drawer:{canvas_id:canvas,session_id:sid,turn_id:"t",viewport:[0,0,400,500],chips:[]},lecture_id:"L",conversation_id:sid,turn_id:"t",question:"问题",selection:{revision:2,objects:["old"]}};
+const request={canvas_id:canvas,drawer:{canvas_id:canvas,session_id:sid,turn_id:"t",viewport:[0,0,400,500],chips:[]},lecture_id:"L",conversation_id:sid,turn_id:"t",question:"问题",selection:{revision:2,objects:["old"]}};
 test("explicit chips take priority when ambient focus reaches the 16-chip limit", () => {
  const chips = Array.from({ length: 16 }, (_, i) => ({ id: "chip-" + i, kind: "card", label: "Card", object_id: "card-" + i }));
  const ambient = { id: "ambient", kind: "card", label: "Current page", object_id: "current" };
@@ -110,7 +110,7 @@ test("canvas signal learning checks real actions, scopes files, bounds writes an
 
 test("sixteen richly annotated focus chips stay within the serialized UTF-8 prompt budget",()=>{
  const text="😀漢".repeat(2000);
- const chips=Array.from({length:16},(_,i)=>({id:"chip-"+i,kind:"passage",label:"段落"+i,quote:text.slice(0,4000),anchor:{object_id:"card-"+i,start:20,end:60,quote:text,stroke_ids:["stroke".repeat(100)]}}));
+ const chips=Array.from({length:16},(_,i)=>({id:"chip-"+i,kind:"passage",label:"段落"+i,quote:text.slice(0,4000),anchor:{objectId:"card-"+i,start:20,end:60,quote:text,stroke_ids:["stroke".repeat(100)]}}));
  const sources=chips.map(c=>({id:c.id,label:c.label,anchor:c.anchor,text}));
  const drawer=new DrawerContext("/canvas",{canvas_id:canvas,cards:[],files:[]},chips,[{text:"历史记忆"}],null);
  const raw=drawer.prompt({sources}), prompt=JSON.parse(raw);
@@ -128,7 +128,7 @@ test("markdown passage chip without raw start/end still forwards quote as select
   ...request,
   drawer:{
    ...request.drawer,
-   chips:[{id:"chip-md",kind:"passage",label:"第 1 讲：绪论",object_id:"note-01",quote,anchor:{id:"md-0-10-46",object_id:"note-01",kind:"text",start:0,end:0,quote}}],
+   chips:[{id:"chip-md",kind:"passage",label:"第 1 讲：绪论",object_id:"note-01",quote,anchor:{id:"md-0-10-46",objectId:"note-01",kind:"text",start:0,end:0,quote}}],
   },
   question:"给我讲讲，有点没懂",
  };
@@ -148,7 +148,7 @@ test("markdown passage chip without raw start/end still forwards quote as select
   drawerMemory:async()=>"",
   call:async(_method,path)=>{
    if(path.includes("/manifest?"))return manifest;
-   if(path.endsWith("/context"))return {revision:2,object_ids:["note-01"],sources:[{id:"note-01",label:"第 1 讲：绪论",kind:"text",text:"整张第 1 讲很长的内容……"+quote,anchor:{id:"object-note-01",object_id:"note-01",kind:"text"}}]};
+   if(path.endsWith("/context"))return {revision:2,object_ids:["note-01"],sources:[{id:"note-01",label:"第 1 讲：绪论",kind:"text",text:"整张第 1 讲很长的内容……"+quote,anchor:{id:"object-note-01",objectId:"note-01",kind:"text"}}]};
    if(path.includes("/conversations/"))return {turns:[{id:"t",question:"给我讲讲，有点没懂",state:"running"}]};
    assert.fail(path);
   }});
@@ -202,7 +202,7 @@ test("streaming forwards thinking_delta and keeps Chinese quotations streaming w
   }});
  runnerRef=runner;
  const started=await runner.start({
-  notebook_id:"c".repeat(32),conversation_id:"drawer-c",turn_id:"t1",selection:{revision:1},
+  canvas_id:canvas,notebook_id:canvas,conversation_id:"drawer-c",turn_id:"t1",selection:{revision:1},
   drawer:{canvas_id:canvas,session_id:"drawer-c",turn_id:"t1",viewport:[0,0,800,600],chips:[]},
   question:"讲讲",
  });

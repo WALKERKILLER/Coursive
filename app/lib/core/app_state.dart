@@ -7,6 +7,9 @@ import 'desktop_window.dart';
 import 'package:flutter/foundation.dart';
 
 import 'api.dart';
+import 'library_session.dart';
+import 'deep_link_gate.dart';
+import 'shell_navigation.dart';
 import 'android_bridge.dart';
 import 'daemon_service.dart';
 import 'models.dart';
@@ -79,30 +82,124 @@ class AppState extends ChangeNotifier
     await _onDaemon();
   }
 
+  LibrarySession session = const LibrarySession('', 0);
+  Map<String, dynamic> upgrade = const {};
+  String? _acknowledging;
+  Timer? _reconnectTimer;
+  Timer? _controlPoll;
+  Future<void> _pollStatus() async {
+    final client = _api;
+    if (client == null || _disposed) return;
+    try {
+      final status = await client.upgradeStatus();
+      if (!_disposed && _api == client) {
+        _receiveStatus(status.cast<String, dynamic>());
+      }
+    } catch (_) {
+      _reconnect();
+    }
+  }
+
+  int _connecting = 0;
+  bool importing = false;
+  void setImporting(bool value) {
+    importing = value;
+    if (!_disposed) notifyListeners();
+  }
+
+  bool get migrating =>
+      upgrade.isNotEmpty &&
+      (session.epoch == 0 || upgrade['state'] == 'failed');
+  bool get frozen =>
+      _api?.leases.frozen == true ||
+      upgrade['state'] == 'quiescing' ||
+      upgrade['state'] == 'switching';
+
   Future<void> _onDaemon() async {
     if (daemon.state != DaemonState.ready) {
       notifyListeners();
       return;
     }
-    final base = daemon.baseUrl;
-    if (_api?.baseUrl == base && _api?.token == daemon.token) return;
+    final ticket = ++_connecting;
+    final base = daemon.baseUrl, token = daemon.token;
+    // A connected embedding may provide its own client through the public getter.
+    final provided = connected && !identical(api, _api) ? api : null;
+    final probe =
+        provided ??
+        Api(base, token, providerSettingsKey: daemon.providerSettingsKey);
+    Map<String, dynamic> snapshot;
+    try {
+      snapshot = (await probe.get('/api/health') as Map)
+          .cast<String, dynamic>();
+    } catch (e) {
+      if (!_disposed && ticket == _connecting) {
+        _reconnectTimer?.cancel();
+        _reconnectTimer = Timer(const Duration(seconds: 1), _onDaemon);
+      }
+      return;
+    } finally {
+      if (provided == null) probe.close();
+    }
+    if (_disposed || ticket != _connecting) return;
+    final next = LibrarySession.from(snapshot);
+    final status =
+        (snapshot['upgrade'] as Map?)?.cast<String, dynamic>() ??
+        const <String, dynamic>{};
+    if (_api?.baseUrl == base &&
+        _api?.token == token &&
+        session.key == next.key) {
+      _receiveStatus(status);
+      return;
+    }
+    final old = _api;
+    _reconnectTimer?.cancel();
+    await _sse?.cancel();
+    if (_disposed || ticket != _connecting) return;
     _courseRequest++;
+    if (old != null) {
+      DeepLinkGate.pause();
+      rootNavigatorKey.currentState?.popUntil((r) => r.isFirst);
+      old.close();
+      PaintingBinding.instance.imageCache
+        ..clear()
+        ..clearLiveImages();
+    }
+    _acknowledging = null;
+    jobs.clear();
+    agent = const {'state': 'starting'};
+    plugins = [];
+    courses = [];
     coursesLoaded = false;
-    _api = Api(
-      base,
-      daemon.token,
-      providerSettingsKey: daemon.providerSettingsKey,
-    );
+    coursesLoading = false;
+    coursesError = null;
+    syncing = false;
+    parsing = 0;
+    unreadNotifications = 0;
+    session = next;
+    health = snapshot;
+    final client =
+        provided ??
+        Api(
+          base,
+          token,
+          providerSettingsKey: daemon.providerSettingsKey,
+          session: next,
+        );
+    _api = client;
+    _connectEvents();
+    _receiveStatus(status);
+    if (migrating) return;
     _restoringFolderBridge = defaultTargetPlatform == TargetPlatform.android;
     try {
       try {
-        health = (await api.get('/api/health') as Map).cast<String, dynamic>();
         if (_restoringFolderBridge) await _restoreFolderBridge();
       } finally {
-        _restoringFolderBridge = false;
+        if (_api == client) _restoringFolderBridge = false;
       }
+      if (_api != client || _disposed) return;
       await loadSources(notify: false);
-      final js = jsonList(await api.get('/api/jobs'));
+      final js = jsonList(await client.get('/api/jobs'));
+      if (_api != client || _disposed) return;
       jobs
         ..clear()
         ..addEntries(
@@ -110,16 +207,59 @@ class AppState extends ChangeNotifier
               .map((e) => Job((e as Map).cast<String, dynamic>()))
               .map((j) => MapEntry(j.id, j)),
         );
-      unreadNotifications =
-          ((await api.get('/api/notifications') as Map)['unread'] as num?)
-              ?.toInt() ??
-          0;
+      final notes = await client.get('/api/notifications') as Map;
+      if (_api != client || _disposed) return;
+      unreadNotifications = (notes['unread'] as num?)?.toInt() ?? 0;
     } catch (e) {
       debugPrint('init failed: $e');
     }
-    _connectEvents();
+    if (_api != client || _disposed) return;
     notifyListeners();
     unawaited(loadCourses());
+  }
+
+  void _receiveStatus(Map<String, dynamic> status) {
+    if (_disposed) return;
+    if (status['state'] == 'active' &&
+        LibrarySession.from(status).key != session.key) {
+      unawaited(_onDaemon());
+      return;
+    }
+    upgrade = status;
+    _controlPoll?.cancel();
+    if (const {
+      'upgrading',
+      'switching',
+      'quiescing',
+      'cleaning',
+    }.contains(status['state'])) {
+      _controlPoll = Timer(const Duration(seconds: 2), _pollStatus);
+    }
+    if (status['state'] == 'quiescing' && status['operationId'] is String) {
+      final id = status['operationId'] as String;
+      if (_acknowledging != id) {
+        _acknowledging = id;
+        DeepLinkGate.pause();
+        unawaited(_quiesce(api, id));
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<void> _quiesce(Api client, String id) async {
+    var ready = true;
+    try {
+      await client.quiesce();
+    } catch (e) {
+      debugPrint('Unable to save changes before switch: $e');
+      ready = false;
+    }
+    if (_disposed || _api != client) return;
+    try {
+      await client.acknowledgeSwitch(id, ready: ready);
+    } catch (_) {
+      _reconnect();
+    }
   }
 
   Future<void> _restoreFolderBridge() async {
@@ -153,7 +293,8 @@ class AppState extends ChangeNotifier
 
   void _reconnect() {
     if (_disposed || _api == null) return;
-    Future.delayed(const Duration(seconds: 1), () {
+    _reconnectTimer?.cancel();
+    _reconnectTimer = Timer(const Duration(seconds: 1), () {
       if (!_disposed && daemon.state == DaemonState.ready) _connectEvents();
     });
   }
@@ -161,9 +302,19 @@ class AppState extends ChangeNotifier
   void _onEvent(Map<String, dynamic> e) {
     final data = e['data'];
     switch (e['type']) {
+      case 'upgrade':
+      case 'quiescing':
+      case 'library_switched':
+        if (data is Map) _receiveStatus(data.cast<String, dynamic>());
+        return;
       case 'hello':
         final m = (data as Map).cast<String, dynamic>();
-        agent = (m['agent'] as Map).cast<String, dynamic>();
+        if (m['upgrade'] is Map) {
+          _receiveStatus((m['upgrade'] as Map).cast<String, dynamic>());
+        }
+        if (m['agent'] is Map) {
+          agent = (m['agent'] as Map).cast<String, dynamic>();
+        }
         notifyListeners();
       case 'sources':
         unawaited(loadSources());
@@ -252,7 +403,10 @@ class AppState extends ChangeNotifier
   Future<void> loadSources({bool notify = true}) async {
     if (!connected) return;
     try {
-      final r = (await api.get('/api/sources') as Map).cast<String, dynamic>();
+      final client = api;
+      final r = (await client.get('/api/sources') as Map)
+          .cast<String, dynamic>();
+      if (_disposed || client != api) return;
       plugins = jsonList(r['plugins'])
           .map((e) => SourcePlugin((e as Map).cast<String, dynamic>()))
           .toList();
@@ -370,6 +524,9 @@ class AppState extends ChangeNotifier
     DesktopWindow.removeListener(this);
     _disposed = true;
     _sse?.cancel();
+    _reconnectTimer?.cancel();
+    _controlPoll?.cancel();
+    _api?.close();
     daemon.removeListener(_onDaemon);
     _events.close();
     super.dispose();

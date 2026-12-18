@@ -6,15 +6,12 @@ package datasync
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
-	"path"
 	"path/filepath"
 	"reflect"
 	"sort"
@@ -22,18 +19,19 @@ import (
 	"time"
 
 	dp "github.com/walkerkiller/coursive/daemon/internal/displayprofile"
-	"github.com/walkerkiller/coursive/daemon/internal/library"
 )
 
 const folderFormat = "coursive-folder"
-const folderVersion = 4
+const folderVersion = 5
 const profilePath = "data/profile/profile.json"
 
 type folderMarker struct {
-	LegacyManifest string `json:"legacy_manifest,omitempty"`
-	Format         string `json:"format"`
-	Version        int    `json:"version"`
-	ID             string `json:"id"`
+	MigrationEpoch    uint64 `json:"migrationEpoch"`
+	MappingDigest     string `json:"mappingDigest"`
+	BootstrapManifest string `json:"bootstrapManifest"`
+	Format            string `json:"format"`
+	Version           int    `json:"version"`
+	ID                string `json:"id"`
 }
 type folderEntry struct {
 	Entry
@@ -41,15 +39,17 @@ type folderEntry struct {
 	Frontier []operation       `json:"frontier,omitempty"`
 }
 type folderManifest struct {
-	Format  string `json:"format"`
-	Version int    `json:"version"`
-	Library string `json:"library"`
-	Device  string `json:"device"`
+	Proposal *folderMarker `json:"proposal,omitempty"`
+	Format   string        `json:"format"`
+	Version  int           `json:"version"`
+	Library  string        `json:"library"`
+	Device   string        `json:"device"`
 
 	Files map[string]folderEntry `json:"files"`
 	State json.RawMessage        `json:"state,omitempty"`
 }
 type folderBase struct {
+	Version int                    `json:"version"`
 	Library string                 `json:"library"`
 	Files   map[string]folderEntry `json:"files"`
 }
@@ -141,7 +141,7 @@ func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, err
 		return Status{}, e
 	}
 	defer f.close()
-	if _, e = exchangeMarker(ctx, f); e != nil {
+	if _, e = readMarker(ctx, f); e != nil {
 		return Status{}, e
 	}
 	empty := sha256.Sum256(nil)
@@ -168,7 +168,7 @@ func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, err
 }
 func decodeMarker(b []byte) (folderMarker, error) {
 	var m folderMarker
-	if json.Unmarshal(b, &m) != nil || m.Format != folderFormat || (m.Version < 2 || m.Version > folderVersion) || len(m.ID) != 32 {
+	if json.Unmarshal(b, &m) != nil || m.Format != folderFormat || (m.Version < 4 || m.Version > folderVersion) || (len(m.ID) != 32 && len(m.ID) != 64) {
 		return m, errors.New("同步资料库格式不兼容，请升级应用或选择新的专用目录")
 	}
 	if _, err := hex.DecodeString(m.ID); err != nil {
@@ -199,11 +199,17 @@ func joinClock(a, b map[string]uint64) map[string]uint64 {
 
 // Only files actually installed or removed can invalidate a local reader.
 func (scope *RefreshScope) recordFile(p string) {
-	lectureMeta, _ := path.Match("library/courses/*/*/"+library.LectureCanvasMetaFile, p)
+	parts := strings.Split(p, "/")
+	isCanvas := len(parts) >= 6 && parts[0] == "library" && parts[1] == "spaces" && parts[3] == "canvases"
 	switch {
 	case strings.HasPrefix(p, "data/"):
 		scope.Assistant = true
-	case strings.HasPrefix(p, "library/notebooks/"), lectureMeta:
+	case len(parts) == 6 && parts[0] == "library" && parts[1] == "spaces" && parts[3] == "conversations":
+		scope.Library = true
+		if parts[5] == "turns.jsonl" {
+			scope.Assistant = true
+		}
+	case isCanvas:
 		scope.Canvases = true
 	default:
 		scope.Library = true
@@ -235,18 +241,35 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 			return result, nil
 		}
 	}
-	f, e := s.folderStorage(c)
-	if e != nil {
-		return result, e
+	snapshot, profileErr := s.snapshot(ctx, c.Video)
+	if snapshot == nil {
+		return result, profileErr
 	}
-	defer f.close()
-	marker, e := exchangeMarker(ctx, f)
+	defer snapshot.close()
+	local, hashes := snapshot.files, snapshot.hashes
+	enabled := func(p string) bool {
+		return (s.seed == nil || strings.HasPrefix(p, "library/")) && includeSyncFile(p, c.Video) && !(profileErr != nil && strings.HasPrefix(p, "data/profile/"))
+	}
+	var f *folderStorage
+	if s.seed != nil {
+		f = &folderStorage{s.seed}
+	} else {
+		var e error
+		f, e = s.folderStorage(c)
+		if e != nil {
+			return result, e
+		}
+	}
+	if s.seed == nil {
+		defer f.close()
+	}
+	marker, e := s.probe(ctx, f)
 	if e != nil {
 		return result, e
 	}
 	basePath := filepath.Join(s.Roots.Data, "library-base-"+marker.ID+".json")
-	firstExchange := false
-	base := folderBase{Library: marker.ID, Files: map[string]folderEntry{}}
+
+	base := folderBase{Version: folderVersion, Library: marker.ID, Files: map[string]folderEntry{}}
 	if b, err := os.ReadFile(basePath); err == nil {
 		var saved *folderBase
 		if json.Unmarshal(b, &saved) != nil || saved == nil || saved.Library != marker.ID || saved.Files == nil {
@@ -255,10 +278,14 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		base = *saved
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return result, fmt.Errorf("无法读取本机同步记录：%w", err)
-	} else {
-		firstExchange = true
 	}
-	manifests := []folderManifest{}
+	manifests, mapping, e := s.bootstrapRecords(ctx, f, marker)
+	if e != nil {
+		return result, e
+	}
+	if e = s.translate(&base, mapping, hashes); e != nil {
+		return result, e
+	}
 	names, e := f.devices(ctx)
 	if e != nil {
 		return result, e
@@ -273,24 +300,25 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 			return result, e
 		}
 		var m folderManifest
-		if json.Unmarshal(b, &m) != nil || m.Format != folderFormat || (m.Version < 2 || m.Version > folderVersion) || m.Library != marker.ID {
+		if json.Unmarshal(b, &m) != nil || m.Format != folderFormat || (m.Version < 4 || m.Version > folderVersion) || m.Library != marker.ID {
 			return result, errors.New("设备清单格式不兼容或传输尚未完成，请稍后重试")
 		}
 		if m.Files == nil || m.Device == "" || m.Device+".json" != name {
 			return result, errors.New("设备清单标识无效")
 		}
-		if m.Version == 2 {
-			if err := s.migrateManifest(ctx, f, &m); err != nil {
-				return result, err
+		if m.Version != folderVersion {
+			if len(mapping.Paths) == 0 {
+				return result, errLineage
 			}
+			continue // A v4 peer must join from the verified bootstrap first.
 		}
-		manifests = append(manifests, m)
+		if len(manifests) > 0 && manifests[0].Device == m.Device {
+			manifests[0] = m
+		} else {
+			manifests = append(manifests, m)
+		}
 	}
 
-	var profileErr error
-	enabled := func(p string) bool {
-		return includeSyncFile(p, c.Video) && !(profileErr != nil && strings.HasPrefix(p, "data/profile/"))
-	}
 	combined := map[string]folderEntry{}
 	for _, m := range manifests {
 		for p, v := range m.Files {
@@ -305,32 +333,10 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 			}
 		}
 	}
-	local, hashes, e := s.localFilesScoped(ctx, true, func(file File) bool { return enabled(file.Path) })
-	if errors.Is(e, errProfileUnavailable) {
-		// Suspend both sides of this profile. Missing bytes cannot establish a deletion.
-		profileErr = e
-		for p := range combined {
-			if !enabled(p) {
-				delete(combined, p)
-			}
-		}
-	} else if e != nil {
-		return result, e
-	}
 	if err := s.Roots.checkLibraryBaseline(base.Files, local); err != nil {
 		return result, err
 	}
 	unavailable := map[string]error{}
-	if marker.LegacyManifest != "" {
-		if err := s.adoptWebDAV(ctx, f, marker.LegacyManifest, enabled, combined, hashes, unavailable); err != nil {
-			return result, err
-		}
-	}
-	if firstExchange {
-		if err := s.importLegacyBaseline(ctx, f, marker.ID, local, base.Files); err != nil {
-			return result, err
-		}
-	}
 	paths := map[string]bool{}
 	for p, old := range base.Files {
 		if enabled(p) {
@@ -527,7 +533,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	// A retained old index can temporarily disagree with a valid incoming
 	// index. Defer its dependent change while independent paths progress.
 	for {
-		err := validateIndexes(projected, source)
+		err := validateIndexes(marker.ID, projected, source)
 		if err == nil {
 			break
 		}
@@ -564,131 +570,16 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	var arrived RefreshScope
 
 	s.setProgress(&Progress{Step: "写入本地文件", Bytes: result.Bytes})
-	destinations := map[string]string{}
-	for _, p := range keys {
-		root := s.Roots.Library
-		if strings.HasPrefix(p, "data/") {
-			root = s.Roots.Data
-		}
-		rel := strings.SplitN(p, "/", 2)[1]
-		abs, err := portableDestination(root, rel)
-		if err != nil {
-			return result, err
-		}
-		if err := safeWorkingPath(abs, root); err != nil {
-			return result, err
-		}
-		destinations[p] = abs
-	}
-	currentHash := func(p string) (string, error) {
-		abs := destinations[p]
-		hash, err := hashFile(abs)
-		if errors.Is(err, os.ErrNotExist) {
-			return "", nil
-		}
-		return hash, err
-	}
-	checkCurrent := func(p string) error {
-		current, err := currentHash(p)
-		if err != nil {
-			return err
-		}
-		if current != hashes[p] {
-			return fmt.Errorf("本机文件在同步期间已修改，已保留内容，请重试：%s", p)
-		}
-		return nil
-	}
-	apply := func() error {
-		if err := checkReady(); err != nil {
-			return err
-		}
-		// Check the entire batch before writing its first file, then recheck
-		// each destination immediately before replacement.
-		for _, p := range keys {
-			v := combined[p]
-			if v.Hash == hashes[p] && (v.Deleted == 0 || hashes[p] == "") {
-				continue
-			}
-			if err := checkCurrent(p); err != nil {
-				return err
-			}
-		}
-		for _, p := range keys {
-			if err := checkReady(); err != nil {
-				return err
-			}
-			v := combined[p]
-			abs := destinations[p]
-			root := s.Roots.Library
-			if strings.HasPrefix(p, "data/") {
-				root = s.Roots.Data
-			}
-			if err := safeWorkingPath(abs, root); err != nil {
-				return err
-			}
-			if (v.Deleted == 0 && v.Hash != hashes[p]) || (v.Deleted != 0 && hashes[p] != "") {
-				if err := checkCurrent(p); err != nil {
-					return err
-				}
-				if p == "data/"+assistantPrefsRelative {
-					if err := s.Roots.preserveModelChoice(); err != nil {
-						return err
-					}
-				}
-				if hashes[p] != "" && (v.Deleted != 0 || len(v.Frontier) > 1) {
-					trash := filepath.Join(s.Roots.Library, TrashDir, "folder-"+hashPrefix(hashes[p]), filepath.FromSlash(p))
-					if err := safeWorkingPath(trash, s.Roots.Library); err != nil {
-						return err
-					}
-					if err := copyAside(abs, trash); err != nil {
-						return err
-					}
-				}
-				// Persist invalidation before the first replacement in each
-				// scope, even if the process exits before apply returns.
-				incoming := arrived
-				incoming.recordFile(p)
-				if incoming != arrived && s.Changed != nil {
-					s.savePendingRefresh(incoming, false)
-				}
-				if v.Deleted != 0 {
-					if e = removeWorkingFile(abs); e != nil && !os.IsNotExist(e) {
-						return e
-					}
-					result.Deleted++
-				} else {
-					src := staged[v.Hash]
-					if e = writeFile(abs, time.UnixMilli(v.MTime), func(w *os.File) error {
-						r, e := os.Open(src)
-						if e != nil {
-							return e
-						}
-						defer r.Close()
-						_, e = io.Copy(w, r)
-						return e
-					}); e != nil {
-						return e
-					}
-					result.Downloaded++
-					result.Bytes += v.Size
-				}
-				arrived = incoming
-			}
-			next[p] = v
-		}
-		return nil
-	}
-	if s.ApplyFiles != nil {
-		e = s.ApplyFiles(apply)
-	} else {
-		e = apply()
-	}
+	func() {
+		defer func() { s.recordArrivals(arrived, checkRoots) }()
+		e = s.commitEntities(ctx, snapshot, keys, combined, staged, next, base.Files, &result, &arrived, checkReady)
+	}()
 	changed := arrived != (RefreshScope{})
 	var failed RefreshScope
 	if checkRoots() == nil {
 		// Even a partial apply must refresh the index; cancellation must not hide
 		// already installed files. The original error still reaches the caller.
-		failed = s.refreshFiles(ctx, arrived, syncIndexTimeout)
+		failed = s.refreshFiles(ctx, RefreshScope{}, syncIndexTimeout)
 	}
 	if e != nil {
 		result.Partial = result.Partial || changed
@@ -760,14 +651,8 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	if int64(len(out)) > folderRecordLimit {
 		return result, errors.New("同步清单过大")
 	}
-	// Keep the previous marker active until all manifests,
-	// paths and payloads have passed validation. Keep its stable library ID.
-	if marker.Version < folderVersion {
-		marker.Version = folderVersion
-		upgraded, _ := json.Marshal(marker)
-		if err := f.put(ctx, "library.json", bytes.NewReader(upgraded)); err != nil {
-			return result, err
-		}
+	if marker.Version < folderVersion && result.Partial {
+		return result, errors.New("首次发布需要完整同步")
 	}
 	own := "devices/" + c.DeviceID + ".json"
 	previous, readErr := f.get(ctx, own)
@@ -777,6 +662,11 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	if !bytes.Equal(out, previous) {
 		if e = f.put(ctx, own, bytes.NewReader(out)); e != nil {
 			return result, e
+		}
+	}
+	if marker.Version < folderVersion {
+		if err := s.publishBootstrap(ctx, f, marker, mapping, manifest); err != nil {
+			return result, err
 		}
 	}
 	// Preserve the last observed video operations across an opt-out.
@@ -805,37 +695,4 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		return result, errors.New(result.Errors[0])
 	}
 	return result, nil
-}
-
-func exchangeMarker(ctx context.Context, f *folderStorage) (folderMarker, error) {
-	b, e := f.get(ctx, "library.json")
-	if os.IsNotExist(e) {
-		id := make([]byte, 16)
-		rand.Read(id)
-		m := folderMarker{Format: folderFormat, Version: folderVersion, ID: hex.EncodeToString(id)}
-		if _, dav := f.Transport.(*WebDAV); dav {
-			legacy, err := f.get(ctx, "manifest.json")
-			if err == nil {
-				if _, err := legacyWebDAVFiles(legacy); err != nil {
-					return m, err
-				}
-				sum := sha256.Sum256(legacy)
-				m.LegacyManifest = hex.EncodeToString(sum[:])
-				if err := f.put(ctx, "objects/"+m.LegacyManifest, bytes.NewReader(legacy)); err != nil {
-					return m, err
-				}
-			} else if !os.IsNotExist(err) {
-				return m, err
-			}
-		}
-		b, _ = json.Marshal(m)
-		e = f.create(ctx, "library.json", b)
-		if e == nil || os.IsExist(e) {
-			b, e = f.get(ctx, "library.json")
-		}
-	}
-	if e != nil {
-		return folderMarker{}, e
-	}
-	return decodeMarker(b)
 }

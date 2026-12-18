@@ -8,14 +8,11 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 const sessionIndexRelative = "agent/sessions-meta.json"
-
-var ErrSessionLogMismatch = errors.New("会话文件已改变，请重新打开会话")
 
 type SessionKind struct {
 	Kind     string `json:"kind"`
@@ -55,19 +52,14 @@ func (s *Service) writeSessionIndex(meta map[string]map[string]any) error {
 }
 
 // EditSessionKind commits one Node-requested change against the current disk
-// index. A nil kind forgets the ID and optionally removes its Pi log.
-func (s *Service) EditSessionKind(ctx context.Context, id string, kind *SessionKind, logName string) error {
+// index. A nil kind forgets the ID without touching transcript bytes.
+func (s *Service) EditSessionKind(ctx context.Context, id string, kind *SessionKind) error {
 	return s.WaitForLibraryWrite(ctx, func() error {
 		meta, _, err := s.readSessionIndex()
 		if err != nil {
 			return err
 		}
 		if kind == nil {
-			if logName != "" {
-				if err := s.removeSessionLog(id, logName); err != nil {
-					return err
-				}
-			}
 			if _, exists := meta[id]; !exists {
 				return nil
 			}
@@ -95,48 +87,12 @@ func (s *Service) EditSessionKind(ctx context.Context, id string, kind *SessionK
 	})
 }
 
-func (s *Service) removeSessionLog(id, name string) error {
-	if !filepath.IsLocal(name) || strings.ContainsAny(name, "/\\:") || !strings.HasSuffix(name, ".jsonl") {
-		return ErrSessionLogMismatch
-	}
-	path := filepath.Join(s.Roots.Data, "agent", "sessions", name)
-	if err := safeWorkingPath(path, s.Roots.Data); err != nil {
-		return err
-	}
-	st, err := os.Lstat(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil // earlier deletion may have failed after removing the log
-	}
-	if err != nil {
-		return err
-	}
-	if !st.Mode().IsRegular() {
-		return ErrSessionLogMismatch
-	}
-	got, err := folderSessionID(path)
-	if err != nil {
-		return err
-	}
-	if got != id {
-		return ErrSessionLogMismatch
-	}
-	return os.Remove(path)
-}
-
-// SessionOwners also indexes legacy global conversations without metadata.
+// SessionOwners contains run classification and pending canvas grants.
+// The Space graph is authoritative for existing conversations.
 func (s *Service) SessionOwners(ctx context.Context) (map[string]map[string]any, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	meta, _, err := s.readSessionIndex()
-	if err != nil {
-		return nil, err
-	}
-	logs, _, err := s.folderSessionHeaders(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, id := range logs {
-		if meta[id] == nil {
-			meta[id] = map[string]any{"kind": "chat"}
-		}
-	}
-	return meta, nil
+	return meta, err
 }

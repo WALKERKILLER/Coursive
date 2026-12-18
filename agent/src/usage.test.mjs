@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFile, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -163,8 +163,6 @@ test("calls sharing a millisecond are not skipped across pages", async () => {
 
 test("backfill imports every assistant message once", async () => {
 	const dir = await mkdtemp(join(tmpdir(), "usage-bf-"));
-	const sessions = join(dir, "sessions", "nested");
-	await mkdir(sessions, { recursive: true });
 	const lines = [
 		{ type: "session", id: "s1", version: 3 },
 		{ type: "message", message: { role: "user", content: "hi", timestamp: 1 } },
@@ -172,11 +170,11 @@ test("backfill imports every assistant message once", async () => {
 		{ type: "message", message: { role: "toolResult", content: [], timestamp: 2 } },
 		{ type: "message", message: msg(at("2026-10-05", 10)) },
 	];
-	await writeFile(join(sessions, "x.jsonl"), lines.map((l) => JSON.stringify(l)).join("\n"));
+	const sessions = { async *logs() { yield lines.map((l) => JSON.stringify(l)).join("\n"); } };
 	const l = new UsageLedger(dir);
 	await l.record(entryFrom(msg(at("2026-10-05", 10)), { session_id: "s1" })); // already live-recorded
-	assert.equal(await l.backfill(join(dir, "sessions")), 1);
-	assert.equal(await l.backfill(join(dir, "sessions")), 0);
+	assert.equal(await l.backfill(sessions), 1);
+	assert.equal(await l.backfill(sessions), 0);
 	const all = await l.entries();
 	assert.equal(all.length, 2);
 	assert.ok(all.every((e) => e.session_id === "s1"));

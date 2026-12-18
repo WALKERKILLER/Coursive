@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"net"
 	"net/http"
@@ -18,7 +19,7 @@ import (
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/asr"
-	"github.com/walkerkiller/coursive/daemon/internal/library"
+	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -32,17 +33,7 @@ const (
 	workspaceContent
 )
 
-func toolCapability(name string) appCapability {
-	switch name {
-	case "undo_action", "list_courses", "list_lectures", "list_canvases", "get_action_status":
-		return catalogMetadata
-	case "create_course", "create_lecture", "attach_lecture_materials", "create_canvas", "open_canvas", "request_lecture_download", "propose_schedule":
-		return requestReview
-	case "canvas_map", "source_slice", "propose", "get_canvas", "list_annotations", "read_canvas_region", "list_material_pages", "read_material_page", "list_quizzes", "read_quiz_results", "create_quiz", "read_learning_memory", "note_learning_progress", "list_schedule", "request_material_prepare", "import_materials", "organize_folder", "search_library", "list_folder", "read_material_passage", "read_transcript":
-		return workspaceContent
-	}
-	return 0
-}
+func toolCapability(name string) appCapability { return deskPolicies[name].capability }
 
 const (
 	canvasIdle               = 30 * time.Minute
@@ -69,7 +60,7 @@ type appBridge struct {
 	actions     map[string]*appAction
 	proofs      evidenceStore
 	download    func(context.Context, string, []string) ([]store.Job, error)
-	parser      library.MaterialParser
+	parser      board.MaterialParser
 	localSpeech asr.Engine
 }
 type appAction struct {
@@ -84,21 +75,21 @@ type appAction struct {
 	Prepare                                *deskPreparation `json:"preparation,omitempty"`
 	cancel                                 context.CancelFunc
 	permit                                 chan struct{}
-	ID                                     string                     `json:"request_id"`
-	Name                                   string                     `json:"action"`
-	State                                  string                     `json:"state"`
-	Caller                                 string                     `json:"caller"`
-	Input                                  json.RawMessage            `json:"input"`
-	Target                                 string                     `json:"canvas_id,omitempty"`
-	Receipt                                map[string]any             `json:"receipt,omitempty"`
-	Failure                                string                     `json:"reason,omitempty"`
-	Session, Nonce, Previous, PreviousView string                     `json:"-"`
-	Deadline                               time.Time                  `json:"-"`
-	Approved                               bool                       `json:"approved"`
-	Undone                                 bool                       `json:"-"`
-	Binding                                map[string]any             `json:"-"`
-	ImportSources                          []library.DeskImportSource `json:"-"`
-	View                                   string                     `json:"-"`
+	ID                                     string                   `json:"request_id"`
+	Name                                   string                   `json:"action"`
+	State                                  string                   `json:"state"`
+	Caller                                 string                   `json:"caller"`
+	Input                                  json.RawMessage          `json:"input"`
+	Target                                 string                   `json:"canvas_id,omitempty"`
+	Receipt                                map[string]any           `json:"receipt,omitempty"`
+	Failure                                string                   `json:"reason,omitempty"`
+	Session, Nonce, Previous, PreviousView string                   `json:"-"`
+	Deadline                               time.Time                `json:"-"`
+	Approved                               bool                     `json:"approved"`
+	Undone                                 bool                     `json:"-"`
+	Binding                                map[string]any           `json:"-"`
+	ImportSources                          []board.DeskImportSource `json:"-"`
+	View                                   string                   `json:"-"`
 }
 
 func deskLoopback(next http.Handler) http.Handler {
@@ -190,14 +181,8 @@ func (s *Server) activeDesk() deskFocus {
 	}
 	return f
 }
-func focusCanvas(f deskFocus) string {
-	if f.kind == "notebook" {
-		return "nb:" + f.id
-	}
-	if f.kind == "lecture" {
-		return "lec:" + f.id
-	}
-	return ""
+func (s *Server) focusCanvas(f deskFocus) string {
+	return s.canvasForDesk(f.kind, f.id)
 }
 func (b *appBridge) expire(now time.Time) {
 	for k, g := range b.grants {
@@ -248,9 +233,9 @@ func (s *Server) workspaceGrant(session string, f deskFocus, trusted bool) (map[
 	binding := v.(map[string]any)
 	key := sha256.Sum256([]byte(binding["key"].(string)))
 	g := s.desk.keys[key]
-	s.bridge.grants[key] = appGrant{IssuedAt: g.IssuedAt, Trusted: trusted, Caps: catalogMetadata | requestReview | workspaceContent, Session: session, Canvas: focusCanvas(f), View: f.epoch, Task: g.Task, Until: g.Expires}
+	s.bridge.grants[key] = appGrant{IssuedAt: g.IssuedAt, Trusted: trusted, Caps: catalogMetadata | requestReview | workspaceContent, Session: session, Canvas: s.focusCanvas(f), View: f.epoch, Task: g.Task, Until: g.Expires}
 	binding["expires_at"] = s.slideWorkspace(key, now).Unix()
-	binding["canvas_id"] = focusCanvas(f)
+	binding["canvas_id"] = s.focusCanvas(f)
 	binding["view"] = f.epoch
 	return binding, nil
 }
@@ -301,7 +286,7 @@ func (s *Server) deskBridgeSessions(_ http.ResponseWriter, r *http.Request) (any
 	}
 	sessions := map[string]summary{}
 	now := time.Now()
-	if f.epoch != "" && r.URL.Query().Get("canvas_id") == focusCanvas(f) {
+	if f.epoch != "" && r.URL.Query().Get("canvas_id") == s.focusCanvas(f) {
 		for _, g := range s.bridge.grants {
 			if g.View == f.epoch && now.Before(g.Until) && g.Until.Unix() > sessions[g.Session].Expires {
 				sessions[g.Session] = summary{g.Session, "MCP · " + g.Session[:8], g.Until.Unix()}
@@ -363,7 +348,7 @@ func (s *Server) bindApp(w http.ResponseWriter, r *http.Request) {
 	}
 	authorized, trusted := b.trust.Mode == "full", false
 	for _, previous := range b.grants {
-		if previous.Session == g.Session && previous.View == f.epoch && previous.Canvas == focusCanvas(f) && previous.Caps&workspaceContent != 0 && time.Now().Before(previous.Until) {
+		if previous.Session == g.Session && previous.View == f.epoch && previous.Canvas == s.focusCanvas(f) && previous.Caps&workspaceContent != 0 && time.Now().Before(previous.Until) {
 			authorized = true
 			trusted = trusted || previous.Trusted
 		}
@@ -425,6 +410,15 @@ func (s *Server) appTool(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, apiError{403, "请先确认打开目标画布"})
 		return
 	}
+	if required == workspaceContent {
+		pin := s.targetPin(g.Canvas)
+		if expect := r.Header.Get("X-Coursive-Target"); expect != "" && expect != pin {
+			writeErr(w, apiError{409, "画布或空间已切换，请重新读取"})
+			return
+		}
+		w.Header().Set("X-Coursive-Target", pin)
+		w.Header().Set("X-Coursive-Canvas", fmt.Sprintf("%x", g.Canvas))
+	}
 	result, err := s.trackedDeskTool(w, r, g)
 	if err != nil {
 		if toolCapability(name) == requestReview || name == "import_materials" || name == "organize_folder" || name == "request_material_prepare" {
@@ -454,7 +448,7 @@ func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) 
 	case "list_material_pages", "read_material_page":
 		return s.inspectMaterial(w, r, g, name)
 	case "canvas_map", "get_canvas", "source_slice", "propose", "list_annotations", "read_canvas_region":
-		kind, id, err := library.SplitCanvasID(g.Canvas)
+		kind, id, err := s.Lib.Boards.ResolveCanvas(g.Canvas)
 		if err != nil {
 			return nil, err
 		}
@@ -490,6 +484,16 @@ func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) 
 		if e := deskBody(w, r, &q); e != nil {
 			return nil, e
 		}
+		if receiptPattern.MatchString(q.ID) {
+			rec, e := s.readReceipt(q.ID)
+			if e != nil || rec.Result == nil || rec.Undone || (s.bridge.trust.Mode != "full" && (rec.Canvas == "" || !s.trustedDeskTarget(r.Context(), rec.Canvas))) {
+				return nil, apiError{404, "操作不存在"}
+			}
+			if pin := r.Header.Get("X-Coursive-Target"); pin != "" && pin != s.targetPin(rec.Canvas) {
+				return nil, board.ErrStudyConflict
+			}
+			return rec.Result, nil
+		}
 		a := s.bridge.actions[q.ID]
 		if a == nil {
 			for _, candidate := range s.bridge.actions {
@@ -520,7 +524,7 @@ func (s *Server) actionStatus(a *appAction) map[string]any {
 		out["reason"] = a.Failure
 	}
 	if a.State == "accepted" && a.Binding != nil {
-		if f := s.activeDesk(); a.Target == focusCanvas(f) && f.epoch == a.Binding["view"] {
+		if f := s.activeDesk(); a.Target == s.focusCanvas(f) && f.epoch == a.Binding["view"] {
 			raw, _ := a.Binding["key"].(string)
 			if g, ok := s.bridge.grants[sha256.Sum256([]byte(raw))]; ok && time.Now().Before(g.Until) {
 				binding := maps.Clone(a.Binding)
@@ -531,16 +535,16 @@ func (s *Server) actionStatus(a *appAction) map[string]any {
 	}
 	return out
 }
-func (s *Server) documentFor(ctx context.Context, canvas string) (library.StudyDocument, error) {
-	k, id, e := library.SplitCanvasID(canvas)
+func (s *Server) documentFor(ctx context.Context, canvas string) (board.StudyDocument, error) {
+	k, id, e := s.Lib.Boards.ResolveCanvas(canvas)
 	if e != nil {
-		return library.StudyDocument{}, e
+		return board.StudyDocument{}, e
 	}
 	ctx, e = deskCtx(ctx, k, id)
 	if e != nil {
-		return library.StudyDocument{}, e
+		return board.StudyDocument{}, e
 	}
-	return s.Lib.StudyCanvas(ctx, id)
+	return s.Lib.Boards.StudyCanvas(ctx, id)
 }
 
 func (s *Server) foregroundActions(_ http.ResponseWriter, _ *http.Request) (any, error) {
@@ -587,7 +591,7 @@ func (s *Server) finishBridgeNavigation() {
 		return
 	}
 	for _, a := range b.actions {
-		if a.State != "pending" || !a.Approved || a.Target != focusCanvas(f) {
+		if a.State != "pending" || !a.Approved || a.Target != s.focusCanvas(f) {
 			continue
 		}
 		doc, err := s.documentFor(context.Background(), a.Target)
@@ -626,7 +630,7 @@ func (s *Server) stageAppAction(w http.ResponseWriter, r *http.Request, g appGra
 	}
 	if name == "create_canvas" {
 		if strings.TrimSpace(q.Title) == "" || len([]rune(q.Title)) > 160 || q.Canvas != "" {
-			return nil, library.ErrStudyInvalid
+			return nil, board.ErrStudyInvalid
 		}
 		if q.Course != "" {
 			if _, e := s.St.Course(r.Context(), q.Course); e != nil {
@@ -634,7 +638,7 @@ func (s *Server) stageAppAction(w http.ResponseWriter, r *http.Request, g appGra
 			}
 		}
 	} else {
-		summary, e := s.Lib.CanvasSummaryOf(r.Context(), q.Canvas)
+		summary, e := s.Lib.Boards.CanvasSummaryOf(r.Context(), q.Canvas)
 		if e != nil {
 			return nil, e
 		}
@@ -667,7 +671,7 @@ func (s *Server) stageAppAction(w http.ResponseWriter, r *http.Request, g appGra
 }
 func (s *Server) registerAppAction(g appGrant, name, nonce string, input any) (*appAction, error) {
 	if len(nonce) > 128 {
-		return nil, library.ErrStudyLimit
+		return nil, board.ErrStudyLimit
 	}
 	data, e := json.Marshal(input)
 	if e != nil {
@@ -685,7 +689,7 @@ func (s *Server) registerAppAction(g appGrant, name, nonce string, input any) (*
 			return a, nil
 		}
 		if nonce != "" {
-			return nil, library.ErrStudyConflict
+			return nil, board.ErrStudyConflict
 		}
 	}
 	if sessionActions >= 256 || len(s.bridge.actions) >= 4096 {
@@ -773,7 +777,7 @@ func (s *Server) decideAppAction(w http.ResponseWriter, r *http.Request) (any, e
 			return s.undoFolder(r.Context(), id)
 		}
 		if a.State != "accepted" {
-			return nil, library.ErrStudyConflict
+			return nil, board.ErrStudyConflict
 		}
 		if a.Name == "propose_schedule" {
 			if a.Receipt["undo_available"] != true {
@@ -787,20 +791,20 @@ func (s *Server) decideAppAction(w http.ResponseWriter, r *http.Request) (any, e
 		}
 		if !a.Undone {
 			if a.Name != "open_canvas" && a.Name != "create_canvas" {
-				return nil, library.ErrStudyConflict
+				return nil, board.ErrStudyConflict
 			}
 			if a.Binding == nil {
 				a.Undone = true
 				return map[string]any{"undone": true, "retained_canvas": a.Target}, nil
 			}
-			if a.Target != "" && focusCanvas(s.activeDesk()) != a.Target {
-				return nil, library.ErrStudyConflict
+			if a.Target != "" && s.focusCanvas(s.activeDesk()) != a.Target {
+				return nil, board.ErrStudyConflict
 			}
 			a.Undone = true
 			return map[string]any{"undone": true, "restore_canvas": a.Previous}, nil
 		}
 	default:
-		return nil, library.ErrStudyInvalid
+		return nil, board.ErrStudyInvalid
 	}
 	return map[string]any{"request_id": a.ID, "state": a.State, "phase": a.Phase, "undo_available": a.Name == "propose_schedule" && a.Receipt["undo_available"] == true && !a.Undone || a.Name == "open_canvas" || a.Name == "create_canvas" || a.Name == "import_materials" || a.Name == "organize_folder", "open": a.Approved && a.State == "pending", "canvas_id": a.Target, "receipt": a.Receipt}, nil
 }
@@ -854,7 +858,7 @@ func (s *Server) applyAppAction(ctx context.Context, a *appAction) error {
 		}
 	}
 	previous := s.activeDesk()
-	a.Previous = focusCanvas(previous)
+	a.Previous = s.focusCanvas(previous)
 	a.PreviousView = previous.epoch
 	if a.Name == "create_canvas" {
 		var packs []string
@@ -862,7 +866,7 @@ func (s *Server) applyAppAction(ctx context.Context, a *appAction) error {
 			packs = []string{q.Course}
 		}
 		if a.Target == "" {
-			summary, e := s.Lib.CreateDeskCanvas(ctx, a.ID, q.Title, packs)
+			summary, e := s.Lib.Boards.CreateDeskCanvas(ctx, a.ID, q.Title, packs)
 			if e != nil {
 				return e
 			}
@@ -883,7 +887,7 @@ func (s *Server) applyAppAction(ctx context.Context, a *appAction) error {
 	a.Approved = true
 	a.Receipt = map[string]any{"canvas_id": a.Target, "base": doc.BaseHash}
 	if a.Name == "create_canvas" {
-		image, e := s.Lib.DeskCreationImage(ctx, "canvas", strings.TrimPrefix(a.Target, "nb:"))
+		image, e := s.Lib.Courses.DeskCreationImage(ctx, "canvas", a.Target)
 		if e != nil {
 			return e
 		}
@@ -891,7 +895,7 @@ func (s *Server) applyAppAction(ctx context.Context, a *appAction) error {
 	}
 	if a.Name == "create_canvas" && q.Open != nil && !*q.Open {
 		a.State = "accepted"
-	} else if a.Target == focusCanvas(previous) {
+	} else if a.Target == s.focusCanvas(previous) {
 		binding, e := s.workspaceGrant(a.Session, previous, a.Trusted)
 		if e != nil {
 			return e

@@ -304,8 +304,8 @@ v1 版本聚焦 8 个最高频、最贴合录播课与画布学习的原生组�
 | 模块 / 文件路径 | 现有职责 | 本需求改动点 |
 |---|---|---|
 | [portable.go](../daemon/internal/portable/portable.go) & `ui_fallback.go`（新建） | 导出为纯 Markdown（Obsidian / Notion / 通用导出） | 识别 `ui:<kind>` 围栏块并确定性转译为纯 Markdown；新增基于共享 `cases.json` 的单元测试 `ui_fallback_test.go`。 |
-| [study_canvas.go](../daemon/internal/library/study_canvas.go) | `StudyObject` 校验与保存 | 复核 `Responses map[string]string` 的键值长度与条目数校验（支持 `_ui.*` 持久态存储，防膨胀）。 |
-| [readme.go](../daemon/internal/library/readme.go) | 面向外部 AI 工具的库格式说明 | 补充 `ui:<kind>` 围栏块在库内 Markdown 的可读性与降级约定。 |
+| [study_canvas.go](../daemon/internal/canvas/study_canvas.go) | `StudyObject` 校验与保存 | 复核 `Responses map[string]string` 的键值长度与条目数校验（支持 `_ui.*` 持久态存储，防膨胀）。 |
+| [readme.go](../daemon/internal/courses/readme.go) | 面向外部 AI 工具的库格式说明 | 补充 `ui:<kind>` 围栏块在库内 Markdown 的可读性与降级约定。 |
 
 ---
 

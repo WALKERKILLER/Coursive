@@ -1,13 +1,87 @@
-part of 'study_canvas.dart';
+import 'canvas_config.dart';
+import 'canvas_ports.dart';
+import 'study_stylus.dart';
+import 'study_shape_interaction.dart';
+import '../../core/stylus_contact.dart';
+import '../../l10n/l10n.dart';
+import '../../widgets/states.dart';
+import '../player/video_card_hold.dart';
+import 'canvas_ink_gesture.dart';
+import 'canvas_pointer_contacts.dart';
+import 'canvas_snap.dart';
 
-extension _CanvasInput on StudyCanvasState {
-  bool _overReader(Offset local) {
-    final point = _world(local);
+import 'dart:async';
+import 'dart:ui';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'study_document.dart';
+import 'study_input_router.dart';
+import 'study_selection_geometry.dart';
+import 'study_shape.dart';
+import 'study_transform.dart';
+
+class InkInputController extends InkInputBase with StudyStylus, StudyShapeInteraction {
+  InkInputController(super.canvasScope);
+  @override
+  late final contacts = CanvasGestureArbiter(editing: () => canvasScope.edits.textCard != null);
+  @override
+  final inkGesture = CanvasInkGesture();
+  @override
+  final eraserLasso = <Offset>[], lasso = <Offset>[];
+  @override
+  final cursor = ValueNotifier(0);
+  @override
+  Offset? eraserCursor;
+  @override
+  double cursorRadius = 18, pressureThreshold = .8;
+  @override
+  bool pressureEraser = true;
+  @override
+  bool get usingTemporaryEraser => erasing && canvasScope.tools.activeTool != StudyTool.eraser;
+  @override
+  Timer? shapeTimer;
+  @override
+  final inputSurface = GlobalKey();
+  @override
+  StreamSubscription? stylusEvents;
+  @override
+  Timer? predictionExpiry;
+  @override
+  bool predictionEnabled = true, penButtons = true;
+  @override
+  List<InkPoint> predicted = [];
+  @override
+  int acceptedPredictions = 0;
+  @override
+  int? lastRealStylusTime;
+  @override
+  Offset lastRealStylusPosition = Offset.zero;
+  @override
+  Offset? shapeHoldOrigin, shapeHandle;
+  @override
+  StudyShape? pendingShape;
+  @override
+  List<InkPoint>? shapePreview;
+  @override
+  ValueNotifier<bool> get pinching => contacts.pinching;
+  @override
+  bool get pdfPinching => pinching.value;
+  @override
+  Rect? marquee;
+  @override
+  bool get erasing => contacts.role == CanvasGesture.inkErasing;
+  @override
+  int? get drawingPointer => contacts.drawingPointer;
+
+  @override
+  bool overReader(Offset local) {
+    final point = canvasScope.viewport.toWorld(local);
     final card = document!.cardAt(point);
-    return card != null &&
-        !card.collapsed &&
-        card.readingSurface &&
-        !_inHeader(card, point);
+    return card != null && !card.collapsed && card.readingSurface && !_inHeader(card, point);
   }
 
   bool _inHeader(StudyCard card, Offset world) {
@@ -19,52 +93,50 @@ extension _CanvasInput on StudyCanvasState {
     );
   }
 
-  Iterable<GlobalKey<_CanvasPdfState>> get _visiblePdfs =>
-      _pdfBodies.values.where((key) {
-        final card = key.currentState?.widget.card;
-        return card != null && _visibility.showsDetail(card);
-      });
+  Iterable<GlobalKey<CanvasPdfBase>> get _visiblePdfs => canvasScope.reader.pdfBodies.values.where((key) {
+    final card = key.currentState?.card;
+    return card != null && canvasScope.viewport.visibility.showsDetail(card);
+  });
 
   bool _hit(GlobalKey key, Offset global) {
     final box = key.currentContext?.findRenderObject() as RenderBox?;
     return box != null && box.hasSize && box.size.contains(box.globalToLocal(global));
   }
 
-  bool _onPdf(Offset global) => _visiblePdfs.any((key) => _hit(key, global));
+  @override
+  bool onPdf(Offset global) => _visiblePdfs.any((key) => _hit(key, global));
 
-  void _clearPaperCursor() {
-    if (_eraserCursor != null) {
-      _eraserCursor = null;
-      _cursor.value++;
+  @override
+  void clearPaperCursor() {
+    if (eraserCursor != null) {
+      eraserCursor = null;
+      cursor.value++;
     }
   }
 
   bool _selectsPdf(String id) =>
-      _tool == StudyTool.region ||
-      (_tool == StudyTool.select &&
-          _selection.contains(id) &&
-          _detail.objectId == null);
+      canvasScope.tools.activeTool == StudyTool.region ||
+      (canvasScope.tools.activeTool == StudyTool.select &&
+          canvasScope.edits.selection.contains(id) &&
+          canvasScope.edits.detail.objectId == null);
 
-  bool _overControls(
-    Offset global, {
-    bool expandedInk = false,
-    bool includePdf = true,
-  }) {
+  @override
+  bool overControls(Offset global, {bool expandedInk = false, bool includePdf = true}) {
     for (final key in [
-      _dockKey,
-      _zoomKey,
-      _draftBarKey,
-      _selectionMenuKey,
-      if (_transformSession == null) _cardActionsKey,
-      _overviewActionsKey,
-      _moduleKey,
-      _toolbarKey,
-      _topBarKey,
-      _shelfKey,
+      canvasScope.bars.dockKey,
+      canvasScope.bars.zoomKey,
+      canvasScope.bars.draftBarKey,
+      canvasScope.edits.selectionMenuKey,
+      if (canvasScope.edits.transformSession == null) canvasScope.edits.cardActionsKey,
+      canvasScope.edits.overviewActionsKey,
+      canvasScope.bars.moduleKey,
+      canvasScope.bars.toolbarKey,
+      canvasScope.bars.topBarKey,
+      canvasScope.bars.shelfKey,
       if (includePdf)
         for (final key in _visiblePdfs)
-          if (!_selectsPdf(key.currentState!.widget.card.id) &&
-              (key.currentState!.widget.root == null || expandedInk))
+          if (!_selectsPdf(key.currentState!.card.id) &&
+              (key.currentState!.root == null || expandedInk))
             key,
     ]) {
       if (_hit(key, global)) return true;
@@ -72,15 +144,16 @@ extension _CanvasInput on StudyCanvasState {
     return false;
   }
 
-  bool _routeContact(PointerDownEvent e) {
+  @override
+  bool routeContact(PointerDownEvent e) {
     final d = document!;
-    final decision = _contacts.begin(e, d.camera, d.zoom);
+    final decision = contacts.begin(e, d.camera, d.zoom);
     if (decision == ContactDecision.blocked) return false;
-    _motion.interrupt();
+    canvasScope.viewport.motion.interrupt();
     if (decision == ContactDecision.pinch) {
       _discardPreview();
-      _contacts.restoreSelection?.call();
-      _contacts.restoreSelection = null;
+      contacts.restoreSelection?.call();
+      contacts.restoreSelection = null;
       return false;
     }
     _rememberSelection();
@@ -88,158 +161,153 @@ extension _CanvasInput on StudyCanvasState {
   }
 
   void _rememberSelection() {
-    final cards = Set.of(_selection), ink = Set.of(_detail.strokeIds);
+    final cards = Set.of(canvasScope.edits.selection), ink = Set.of(canvasScope.edits.detail.strokeIds);
     final (id, start, end, region) = (
-      _detail.objectId,
-      _detail.start,
-      _detail.end,
-      _detail.region,
+      canvasScope.edits.detail.objectId,
+      canvasScope.edits.detail.start,
+      canvasScope.edits.detail.end,
+      canvasScope.edits.detail.region,
     );
     final (bounds, crop, polygon, ready) = (
-      _selectionBounds,
-      _regionSelection,
-      _selectionPolygon,
-      _selectionReady,
+      canvasScope.edits.selectionBounds,
+      canvasScope.edits.regionSelection,
+      canvasScope.edits.selectionPolygon,
+      canvasScope.edits.selectionReady,
     );
-    _contacts.restoreSelection = () {
+    contacts.restoreSelection = () {
       // A frame may have published the first finger's deselection before
       // another finger promotes it to a pinch.
       final changed =
-          _selectionReady != ready ||
-          _selectionBounds != bounds ||
-          _regionSelection != crop ||
-          _detail.objectId != id ||
-          !setEquals(_selection, cards) ||
-          !setEquals(_detail.strokeIds, ink);
-      _selection
+          canvasScope.edits.selectionReady != ready ||
+          canvasScope.edits.selectionBounds != bounds ||
+          canvasScope.edits.regionSelection != crop ||
+          canvasScope.edits.detail.objectId != id ||
+          !setEquals(canvasScope.edits.selection, cards) ||
+          !setEquals(canvasScope.edits.detail.strokeIds, ink);
+      canvasScope.edits.selection
         ..clear()
         ..addAll(cards);
-      _detail
+      canvasScope.edits.detail
         ..objectId = id
         ..start = start
         ..end = end
         ..region = region;
-      _detail.strokeIds
+      canvasScope.edits.detail.strokeIds
         ..clear()
         ..addAll(ink);
-      _selectionBounds = bounds;
-      _regionSelection = crop;
-      _selectionPolygon = polygon;
-      _selectionReady = ready;
-      if (changed) _refreshSelection();
+      canvasScope.edits.selectionBounds = bounds;
+      canvasScope.edits.regionSelection = crop;
+      canvasScope.edits.selectionPolygon = polygon;
+      canvasScope.edits.selectionReady = ready;
+      if (changed) canvasScope.edits.refreshSelection();
     };
   }
 
   void _beginCardDrag(StudyCard card, Offset point) {
     final d = document!;
     final extend = HardwareKeyboard.instance.isShiftPressed;
-    final selected = _selection.contains(card.id) && _detail.objectId == null;
+    final selected =
+        canvasScope.edits.selection.contains(card.id) && canvasScope.edits.detail.objectId == null;
     if (!selected) {
-      if (!extend) _selection.clear();
-      _selection.add(card.id);
+      if (!extend) canvasScope.edits.selection.clear();
+      canvasScope.edits.selection.add(card.id);
     }
-    _detail.clear();
-    _selectionReady = false;
-    _regionSelection = null;
-    _selectionPolygon = [];
-    _selectionBounds = null;
+    canvasScope.edits.detail.clear();
+    canvasScope.edits.selectionReady = false;
+    canvasScope.edits.regionSelection = null;
+    canvasScope.edits.selectionPolygon = [];
+    canvasScope.edits.selectionBounds = null;
     if (d.canTransformCard(card)) {
-      _beginTranslation(point, _boundsOfSelection()!);
+      _beginTranslation(point, canvasScope.edits.boundsOfSelection()!);
     }
-    _refreshSelection();
+    canvasScope.edits.refreshSelection();
   }
 
   void _beginTranslation(Offset point, Rect bounds) {
     final d = document!;
-    final cards = Set.of(_selection);
+    final cards = Set.of(canvasScope.edits.selection);
     final duplicate = HardwareKeyboard.instance.isAltPressed;
     if (duplicate && d.cardsById(cards).any((c) => !c.duplicable)) return;
-    _contacts.claim(CanvasGesture.objectDragging);
-    _transform.drag = CanvasSnap(
+    contacts.claim(CanvasGesture.objectDragging);
+    canvasScope.edits.selectionTransform.drag = CanvasSnap(
       bounds,
       operation: duplicate ? DragOperation.copy : DragOperation.move,
     );
-    _transform.transformSession = StudyTransformSession(
+    canvasScope.edits.selectionTransform.transformSession = StudyTransformSession(
       d,
       cards,
-      Set.of(_detail.strokeIds),
+      Set.of(canvasScope.edits.detail.strokeIds),
       pivot: bounds.center,
     );
-    _transform.transformStart = point;
-    _storage.cancelSave();
+    canvasScope.edits.selectionTransform.transformStart = point;
+    canvasScope.repository.persistence.cancelSave();
   }
 
-  void _preemptTouch() {
-    if (_contacts.touching) _cancelInteraction();
+  @override
+  void preemptTouch() {
+    if (contacts.touching) cancelInteraction();
   }
 
-  void _down(PointerDownEvent e) {
+  @override
+  void down(PointerDownEvent e) {
     final d = document!;
-    if (_editingConnectionId != null) _dismissConnection();
+    if (canvasScope.edits.editingConnectionId != null) canvasScope.edits.dismissConnection();
     // Controls remain usable by the other hand during pen contact.
-    if (_overControls(e.position, includePdf: false) ||
-        _contacts.controlPointers.contains(e.pointer)) {
+    if (overControls(e.position, includePdf: false) || contacts.controlPointers.contains(e.pointer)) {
       return;
     }
-    if (isPen(e)) _preemptTouch();
-    final point = _world(e.localPosition);
+    if (isPen(e)) preemptTouch();
+    final point = canvasScope.viewport.toWorld(e.localPosition);
     final card = d.cardAt(point);
-    if (_textCard?.containsWorld(point) == true) return;
+    if (canvasScope.edits.textCard?.containsWorld(point) == true) return;
     final actions = card == null
         ? null
-        : _cardHeaderActions[card.id]?.currentContext?.findRenderObject()
-              as RenderBox?;
-    if (actions != null &&
-        actions.hasSize &&
-        actions.size.contains(actions.globalToLocal(e.position))) {
+        : canvasScope.scene.cardHeaderActions[card.id]?.currentContext?.findRenderObject() as RenderBox?;
+    if (actions != null && actions.hasSize && actions.size.contains(actions.globalToLocal(e.position))) {
       return;
     }
-    if (!_routeContact(e)) return;
-    if (_tool == StudyTool.select && !isPen(e) && e.buttons == kPrimaryButton &&
-        d.pluginsIn(Rect.fromCircle(center: point, radius: .01))
+    if (!routeContact(e)) return;
+    if (canvasScope.tools.activeTool == StudyTool.select &&
+        !isPen(e) &&
+        e.buttons == kPrimaryButton &&
+        d
+            .pluginsIn(Rect.fromCircle(center: point, radius: .01))
             .any((o) => o.mode != 'fixed' && o.rect.contains(point))) {
       return;
     }
     if (card == null &&
         !isPen(e) &&
-        _drawerKey.currentState?.dismissible == true &&
-        !d.inkIn(Rect.fromCircle(center: point, radius: 3 / d.zoom)).any(
-          (stroke) => stroke.bounds.inflate(3 / d.zoom).contains(point),
-        )) {
-      _contacts.blankTapStart = e.position;
+        canvasScope.drawer.panelKey.currentState?.dismissible == true &&
+        !d
+            .inkIn(Rect.fromCircle(center: point, radius: 3 / d.zoom))
+            .any((stroke) => stroke.bounds.inflate(3 / d.zoom).contains(point))) {
+      contacts.blankTapStart = e.position;
     }
-    _realStylus(e);
+    realStylus(e);
     final pan =
-        _tool == StudyTool.pan ||
+        canvasScope.tools.activeTool == StudyTool.pan ||
         e.buttons == kMiddleMouseButton ||
         (e.kind == PointerDeviceKind.mouse &&
-            HardwareKeyboard.instance.logicalKeysPressed.contains(
-              LogicalKeyboardKey.space,
-            ));
-    if (_tool == StudyTool.select &&
+            HardwareKeyboard.instance.logicalKeysPressed.contains(LogicalKeyboardKey.space));
+    if (canvasScope.tools.activeTool == StudyTool.select &&
         !pan &&
         card == null &&
         !isPen(e) &&
-        _beginConnectionPress(e, d, point)) {
-      _contacts.claim(CanvasGesture.connectionDragging);
-      _clearSelection();
+        canvasScope.edits.beginConnectionPress(e, d, point)) {
+      contacts.claim(CanvasGesture.connectionDragging);
+      canvasScope.edits.clearSelection();
       return;
     }
     _dispatchContact(e, point, card, pan);
   }
 
-  void _dispatchContact(
-    PointerDownEvent e,
-    Offset point,
-    StudyCard? card,
-    bool pan,
-  ) {
+  void _dispatchContact(PointerDownEvent e, Offset point, StudyCard? card, bool pan) {
     final d = document!;
     final header = card != null && _inHeader(card, point);
     final paper =
         card != null &&
-        _inlinePDF &&
-        (card.type == 'pdfdoc' || _pdfPageCard(card)) &&
+        canvasScope.reader.inlinePDF &&
+        (card.type == 'pdfdoc' || canvasScope.scene.pdfPageCard(card)) &&
         !header;
     final reading =
         card != null &&
@@ -247,33 +315,31 @@ extension _CanvasInput on StudyCanvasState {
         (paper ||
             card.readerCard ||
             card.type == 'text' ||
-            (_tool == StudyTool.select && card.readingSurface));
+            (canvasScope.tools.activeTool == StudyTool.select && card.readingSurface));
     final owner = studyContactOwner(
       kind: e.kind,
       header: header,
       paper: paper,
       reading: reading,
-      inkTool: _ink || _tool == StudyTool.eraser,
-      lasso: _tool == StudyTool.region,
+      inkTool: canvasScope.viewport.inking || canvasScope.tools.activeTool == StudyTool.eraser,
+      lasso: canvasScope.tools.activeTool == StudyTool.region,
       selectionHandle:
-          _insideGroup(point) ||
-          (_cropOnly &&
-              _selectionReady &&
-              _selectionBounds != null &&
-              studySelectionHandleAt(_selectionBounds!, point, 16 / d.zoom) !=
-                  null),
+          canvasScope.edits.insideGroup(point) ||
+          (canvasScope.edits.cropOnly &&
+              canvasScope.edits.selectionReady &&
+              canvasScope.edits.selectionBounds != null &&
+              studySelectionHandleAt(canvasScope.edits.selectionBounds!, point, 16 / d.zoom) != null),
       pan: pan,
     );
-    _contacts.worldStart = _contacts.last = point;
+    contacts.worldStart = contacts.last = point;
     switch (owner) {
       case StudyContactOwner.card:
-      case StudyContactOwner.selection
-          when card != null && card == _singleFrameCard:
+      case StudyContactOwner.selection when card != null && card == canvasScope.edits.singleFrameCard:
         if (card != null && d.editable(card.layer)) _beginCardDrag(card, point);
       case StudyContactOwner.paper:
       case StudyContactOwner.reading:
-        _contacts.claim(CanvasGesture.contentReading);
-        _contacts.worldStart = _contacts.last = null;
+        contacts.claim(CanvasGesture.contentReading);
+        contacts.worldStart = contacts.last = null;
       case StudyContactOwner.selection:
         _beginRegion(point);
       case StudyContactOwner.ink:
@@ -285,144 +351,141 @@ extension _CanvasInput on StudyCanvasState {
 
   void _beginRegion(Offset point) {
     final d = document!;
-    final selected = _selectionReady && _selectionBounds != null;
-    final handle = selected && _cropOnly
-        ? studySelectionHandleAt(_selectionBounds!, point, 16 / d.zoom)
+    final selected = canvasScope.edits.selectionReady && canvasScope.edits.selectionBounds != null;
+    final handle = selected && canvasScope.edits.cropOnly
+        ? studySelectionHandleAt(canvasScope.edits.selectionBounds!, point, 16 / d.zoom)
         : null;
     if (handle != null) {
-      _transform.selectionHandle = handle;
-      _transform.selectionResizeStart = _selectionBounds;
-      _transform.selectionResizePolygon = List.of(_selectionPolygon);
-      _contacts.claim(CanvasGesture.objectTransform);
-    } else if (_insideGroup(point)) {
-      _beginTranslation(point, _selectionBounds!);
+      canvasScope.edits.selectionTransform.selectionHandle = handle;
+      canvasScope.edits.selectionTransform.selectionResizeStart = canvasScope.edits.selectionBounds;
+      canvasScope.edits.selectionTransform.selectionResizePolygon = List.of(
+        canvasScope.edits.selectionPolygon,
+      );
+      contacts.claim(CanvasGesture.objectTransform);
+    } else if (canvasScope.edits.insideGroup(point)) {
+      _beginTranslation(point, canvasScope.edits.selectionBounds!);
     } else {
-      _selectionReady = false;
-      _selectionBounds = null;
-      _detail.clear();
-      _selection.clear();
-      _regionSelection = null;
-      _contacts.claim(CanvasGesture.marqueeSelecting);
-      _lasso
+      canvasScope.edits.selectionReady = false;
+      canvasScope.edits.selectionBounds = null;
+      canvasScope.edits.detail.clear();
+      canvasScope.edits.selection.clear();
+      canvasScope.edits.regionSelection = null;
+      contacts.claim(CanvasGesture.marqueeSelecting);
+      lasso
         ..clear()
         ..add(point);
-      _marquee = Rect.fromPoints(point, point);
+      marquee = Rect.fromPoints(point, point);
     }
-    _scene.value++;
-    _update(() {});
+    canvasScope.scene.invalidateScene();
+    update(() {});
   }
 
   void _beginInk(PointerDownEvent e, Offset point, StudyCard? card) {
     final d = document!, stylus = isPen(e);
-    final switchToPen = _tool == StudyTool.select && stylus;
-    if (switchToPen) _tool = _brushTool;
-    if (_tool == StudyTool.eraser || temporaryEraser(e, buttons: _penButtons)) {
-      _contacts.claimInk(e, CanvasGesture.inkErasing);
-      _startErase(e.localPosition, point);
+    final switchToPen = canvasScope.tools.activeTool == StudyTool.select && stylus;
+    if (switchToPen) canvasScope.tools.activeTool = canvasScope.viewport.brushTool;
+    if (canvasScope.tools.activeTool == StudyTool.eraser || temporaryEraser(e, buttons: penButtons)) {
+      contacts.claimInk(e, CanvasGesture.inkErasing);
+      canvasScope.edits.startErase(e.localPosition, point);
       return;
     }
     if (!d.editable(d.activeLayer)) {
-      _toast(l10n.studyLayerUnavailable, kind: ToastKind.warning);
+      toast(l10n.studyLayerUnavailable, kind: ToastKind.warning);
       return;
     }
     final used = d.inkPointCount;
     if (d.strokes.length >= 29000 || used >= 490000) {
-      _toast(l10n.studyInkLimit, kind: ToastKind.warning);
+      toast(l10n.studyInkLimit, kind: ToastKind.warning);
       return;
     }
-    _contacts.claimInk(e, CanvasGesture.inkDrawing);
-    _resetShape();
-    _inkGesture.begin(
+    contacts.claimInk(e, CanvasGesture.inkDrawing);
+    resetShape();
+    inkGesture.begin(
       d,
-      InkPoint(point, penPressure(e, pencil: _brush.family == 'pencil')),
+      InkPoint(point, penPressure(e, pencil: canvasScope.tools.brush.family == 'pencil')),
       surface: card?.id ?? '',
-      preset: _brush,
-      size: _penWidth,
-      argb: _color,
-      highlighter: _tool == StudyTool.highlighter,
+      preset: canvasScope.tools.brush,
+      size: canvasScope.tools.penWidth,
+      argb: canvasScope.tools.penColor,
+      highlighter: canvasScope.tools.activeTool == StudyTool.highlighter,
     );
-    _watchPressure(e);
-    _watchShape(e);
-    _live.value++;
-    if (switchToPen || _wholeCardSelected || _selectionReady) {
-      _transform.controls.value++;
+    watchPressure(e);
+    watchShape(e);
+    canvasScope.scene.repaintInk();
+    if (switchToPen || canvasScope.edits.wholeCardSelected || canvasScope.edits.selectionReady) {
+      canvasScope.edits.selectionTransform.controls.value++;
     }
   }
 
-  void _beginNavigation(
-    PointerDownEvent e,
-    Offset point,
-    StudyCard? card,
-    bool pan,
-  ) {
+  void _beginNavigation(PointerDownEvent e, Offset point, StudyCard? card, bool pan) {
     final d = document!;
     if (e.kind == PointerDeviceKind.mouse && card != null && !pan) {
-      _selection
+      canvasScope.edits.selection
         ..clear()
         ..add(card.id);
-      _detail.clear();
-      _regionSelection = null;
-      _update(() {});
+      canvasScope.edits.detail.clear();
+      canvasScope.edits.regionSelection = null;
+      update(() {});
       return;
     }
     if (card == null && !pan) {
       final hadSelection =
-          _selection.isNotEmpty ||
-          _selectionReady ||
-          _selectionBounds != null ||
-          _detail.objectId != null ||
-          _detail.region != null ||
-          _detail.strokeIds.isNotEmpty;
-      _selection.clear();
-      _detail.clear();
-      _selectionReady = false;
-      _selectionBounds = null;
+          canvasScope.edits.selection.isNotEmpty ||
+          canvasScope.edits.selectionReady ||
+          canvasScope.edits.selectionBounds != null ||
+          canvasScope.edits.detail.objectId != null ||
+          canvasScope.edits.detail.region != null ||
+          canvasScope.edits.detail.strokeIds.isNotEmpty;
+      canvasScope.edits.selection.clear();
+      canvasScope.edits.detail.clear();
+      canvasScope.edits.selectionReady = false;
+      canvasScope.edits.selectionBounds = null;
       if (hadSelection) {
-        _scene.value++;
-        _update(() {});
+        canvasScope.scene.invalidateScene();
+        update(() {});
       }
     }
-    _contacts.beginPan(d.camera);
+    contacts.beginPan(d.camera);
     if (!pan &&
         card != null &&
         e.kind == PointerDeviceKind.touch &&
         d.canTransformCard(card) &&
         d.editable(card.layer)) {
-      _contacts.watchHold(e.localPosition, canvasCardHoldDelay, () {
+      contacts.watchHold(e.localPosition, canvasCardHoldDelay, () {
         if (!mounted || d.cardById(card.id) != card) return;
-        _motion.interrupt();
+        canvasScope.viewport.motion.interrupt();
         _beginCardDrag(card, point);
         unawaited(HapticFeedback.selectionClick());
       });
     }
-    _motion.beginPan(e, defaultTargetPlatform);
+    canvasScope.viewport.motion.beginPan(e, defaultTargetPlatform);
   }
 
-  void _move(PointerMoveEvent e) {
-    if (!_contacts.move(e)) return;
-    if (_drawingPointer == e.pointer) _realStylus(e);
+  @override
+  void move(PointerMoveEvent e) {
+    if (!contacts.move(e)) return;
+    if (drawingPointer == e.pointer) realStylus(e);
     final d = document!;
-    final link = _links.press;
+    final link = canvasScope.edits.links.press;
     if (link != null && link.pointer == e.pointer) {
-      if (_links.tip.value != null ||
-          (e.position - link.down).distance >= link.slop) {
-        _links.move(e.localPosition);
+      if (canvasScope.edits.links.tip.value != null || (e.position - link.down).distance >= link.slop) {
+        canvasScope.edits.links.move(e.localPosition);
       }
       return;
     }
-    if (_contacts.role == CanvasGesture.cameraPinch) {
-      final (world, screen, zoom) = _contacts.pinch;
-      _motion.anchor(d, world, screen, zoom);
+    if (contacts.role == CanvasGesture.cameraPinch) {
+      final (world, screen, zoom) = contacts.pinch;
+      canvasScope.viewport.motion.anchor(d, world, screen, zoom);
       return;
     }
-    if (_contacts.role == CanvasGesture.contentReading) return;
-    final p = _world(e.localPosition);
-    if (_contacts.role == CanvasGesture.cameraPan) {
-      _motion.sample(e);
-      _motion.position(d, _contacts.pan);
+    if (contacts.role == CanvasGesture.contentReading) return;
+    final p = canvasScope.viewport.toWorld(e.localPosition);
+    if (contacts.role == CanvasGesture.cameraPan) {
+      canvasScope.viewport.motion.sample(e);
+      canvasScope.viewport.motion.position(d, contacts.pan);
       return;
     }
-    switch (_contacts.role) {
+    switch (contacts.role) {
       case CanvasGesture.inkDrawing:
         _moveInk(e, p);
       case CanvasGesture.inkErasing:
@@ -440,258 +503,233 @@ extension _CanvasInput on StudyCanvasState {
 
   void _moveInk(PointerMoveEvent e, Offset p) {
     final d = document!;
-    if (_shape != null) {
-      _adjustShape(p);
+    if (pendingShape != null) {
+      adjustShape(p);
       return;
     }
-    _watchPressure(e);
-    _watchShape(e);
-    _inkGesture.append(
-      d,
-      p,
-      penPressure(e, pencil: _inkGesture.brush.family == 'pencil'),
-    );
-    _live.value++;
+    watchPressure(e);
+    watchShape(e);
+    inkGesture.append(d, p, penPressure(e, pencil: inkGesture.brush.family == 'pencil'));
+    canvasScope.scene.repaintInk();
   }
 
   void _moveEraser(PointerMoveEvent e, Offset p) {
     final d = document!;
-    _updateEraserCursor(e.localPosition);
-    if (_eraserMode == 'lasso') {
-      if (_eraserLasso.length < 1024 &&
-          (_eraserLasso.last - p).distance > 3 / d.zoom) {
-        _eraserLasso.add(p);
+    canvasScope.edits.updateEraserCursor(e.localPosition);
+    if (canvasScope.tools.eraserMode == 'lasso') {
+      if (eraserLasso.length < 1024 && (eraserLasso.last - p).distance > 3 / d.zoom) {
+        eraserLasso.add(p);
       }
-      _cursor.value++;
+      cursor.value++;
     } else {
-      _eraseAt(_contacts.last!, p);
+      canvasScope.edits.eraseAt(contacts.last!, p);
     }
-    _contacts.last = p;
+    contacts.last = p;
   }
 
   void _resizeCrop(Offset p) {
     final d = document!;
-    if (_transform.selectionHandle != null) {
+    if (canvasScope.edits.selectionTransform.selectionHandle != null) {
       final to = studyResizeSelection(
-        _transform.selectionResizeStart!,
-        _transform.selectionHandle!,
-        p - _contacts.worldStart!,
+        canvasScope.edits.selectionTransform.selectionResizeStart!,
+        canvasScope.edits.selectionTransform.selectionHandle!,
+        p - contacts.worldStart!,
         24 / d.zoom,
       );
-      final original = _transform.selectionResizeStart!;
-      final polygon = _transform.selectionResizePolygon.isEmpty
+      final original = canvasScope.edits.selectionTransform.selectionResizeStart!;
+      final polygon = canvasScope.edits.selectionTransform.selectionResizePolygon.isEmpty
           ? [to.topLeft, to.topRight, to.bottomRight, to.bottomLeft]
-          : _transform.selectionResizePolygon
+          : canvasScope.edits.selectionTransform.selectionResizePolygon
                 .map(
                   (point) => Offset(
-                    to.left +
-                        (point.dx - original.left) * to.width / original.width,
-                    to.top +
-                        (point.dy - original.top) * to.height / original.height,
+                    to.left + (point.dx - original.left) * to.width / original.width,
+                    to.top + (point.dy - original.top) * to.height / original.height,
                   ),
                 )
                 .toList();
       // Only the crop geometry is needed while the edge follows the pointer.
       // Resolve card and ink membership once on release.
-      _selectionBounds = to;
-      _selectionPolygon = polygon;
-      _cursor.value++;
+      canvasScope.edits.selectionBounds = to;
+      canvasScope.edits.selectionPolygon = polygon;
+      cursor.value++;
     }
   }
 
   void _moveMarquee(Offset p) {
     final d = document!;
-    if (_marquee != null) {
-      _marquee = _lassoRectangle
-          ? Rect.fromPoints(_contacts.worldStart!, p)
-          : _marquee!.expandToInclude(Rect.fromPoints(p, p));
-      if (!_lassoRectangle && (_lasso.last - p).distance > 2 / d.zoom) {
-        if (_lasso.length >= 2048) {
-          final reduced = [
-            for (var i = 0; i < _lasso.length; i += 2) _lasso[i],
-          ];
-          _lasso
+    if (marquee != null) {
+      marquee = canvasScope.edits.lassoRectangle
+          ? Rect.fromPoints(contacts.worldStart!, p)
+          : marquee!.expandToInclude(Rect.fromPoints(p, p));
+      if (!canvasScope.edits.lassoRectangle && (lasso.last - p).distance > 2 / d.zoom) {
+        if (lasso.length >= 2048) {
+          final reduced = [for (var i = 0; i < lasso.length; i += 2) lasso[i]];
+          lasso
             ..clear()
             ..addAll(reduced);
         }
-        _lasso.add(p);
+        lasso.add(p);
       }
-      _cursor.value++;
+      cursor.value++;
     }
   }
 
   void _moveHeldCard(Offset p) {
-    final d = document!, drag = _transform.drag!, session = _transformSession!;
-    final raw = p - _transform.transformStart;
+    final d = document!,
+        drag = canvasScope.edits.selectionTransform.drag!,
+        session = canvasScope.edits.transformSession!;
+    final raw = p - canvasScope.edits.selectionTransform.transformStart;
     Iterable<Rect> targets(Rect area) => d
         .cardsIn(area)
-        .where(
-          (c) =>
-              c.onCanvas &&
-              d.visible(c.layer) &&
-              !session.cardIds.contains(c.id),
-        )
+        .where((c) => c.onCanvas && d.visible(c.layer) && !session.cardIds.contains(c.id))
         .map((c) => c.visualBounds);
     session.preview(
-      translation: drag.update(
-        raw,
-        d.zoom,
-        targets,
-        shift: HardwareKeyboard.instance.isShiftPressed,
-      ),
+      translation: drag.update(raw, d.zoom, targets, shift: HardwareKeyboard.instance.isShiftPressed),
     );
-    _cursor.value++;
+    cursor.value++;
   }
 
-  Widget _videoInput(Widget child) => VideoCardHoldScope(
-    writing: _writing,
-    onControlDown: (e) => _contacts.controlPointers.add(e.pointer),
-    onSurfaceEnd: (e) => _contacts.controlPointers.remove(e.pointer),
+  @override
+  Widget videoInput(Widget child) => VideoCardHoldScope(
+    writing: canvasScope.viewport.writing,
+    onControlDown: (e) => contacts.controlPointers.add(e.pointer),
+    onSurfaceEnd: (e) => contacts.controlPointers.remove(e.pointer),
     child: child,
   );
 
   void _clearInkInput() {
-    _clearPrediction();
-    _lastRealStylusTime = null;
-    _resetShape();
-    _inkGesture.clear();
-    _live.value++;
+    clearPrediction();
+    lastRealStylusTime = null;
+    resetShape();
+    inkGesture.clear();
+    canvasScope.scene.repaintInk();
   }
 
   void _discardPreview() {
-    _links.clear();
-    _finishTransform(cancel: true);
-    _transform.clearResize();
-    _marquee = null;
-    _lasso.clear();
-    _eraserLasso.clear();
-    _eraserCursor = null;
-    _cursor.value++;
+    canvasScope.edits.links.clear();
+    canvasScope.edits.finishTransform(cancel: true);
+    canvasScope.edits.selectionTransform.clearResize();
+    marquee = null;
+    lasso.clear();
+    eraserLasso.clear();
+    eraserCursor = null;
+    cursor.value++;
   }
 
-  void _cancelInteraction() {
-    _motion.interrupt();
+  @override
+  void cancelInteraction() {
+    canvasScope.viewport.motion.interrupt();
     final d = document;
-    final origin = _contacts.initialView;
-    if (d != null &&
-        origin != null &&
-        (d.camera != origin.$1 || d.zoom != origin.$2)) {
+    final origin = contacts.initialView;
+    if (d != null && origin != null && (d.camera != origin.$1 || d.zoom != origin.$2)) {
       d.zoom = origin.$2;
-      _motion.position(d, origin.$1);
+      canvasScope.viewport.motion.position(d, origin.$1);
     }
-    final redraw = _erasing || _drawingPointer != null || _transformSession != null;
-    if (_erasing) d?.finishErase(cancel: true);
+    final redraw = erasing || drawingPointer != null || canvasScope.edits.transformSession != null;
+    if (erasing) canvasScope.edits.finishErase(cancel: true);
     // A nested PDF receives a new pen before this ancestor sees the down.
     // Cancel only the old contact, never the pen that is taking over.
-    if (_contacts.role == CanvasGesture.contentReading) {
-      for (final pointer in _contacts.pointerIds) {
-        for (final key in _pdfBodies.values) {
-          key.currentState?._reader.currentState?.cancelInk(pointer);
+    if (contacts.role == CanvasGesture.contentReading) {
+      for (final pointer in contacts.pointerIds) {
+        for (final key in canvasScope.reader.pdfBodies.values) {
+          key.currentState?.reader.currentState?.cancelInk(pointer);
         }
       }
     }
-    if (_drawingPointer != null || _erasing) _clearInkInput();
+    if (drawingPointer != null || erasing) _clearInkInput();
     _discardPreview();
-    _contacts.reset(rollback: true);
+    contacts.reset(rollback: true);
     if (redraw) {
-      _scene.value++;
-      _update(() {});
+      canvasScope.scene.invalidateScene();
+      update(() {});
     }
   }
 
   void _commitInk(PointerEvent e, StudyDocument d) {
-    if (_shape == null && _inkGesture.points.isNotEmpty) {
-      _inkGesture.append(
+    if (pendingShape == null && inkGesture.points.isNotEmpty) {
+      inkGesture.append(
         d,
-        _world(e.localPosition),
-        _inkGesture.points.last.pressure,
+        canvasScope.viewport.toWorld(e.localPosition),
+        inkGesture.points.last.pressure,
         lift: true,
       );
     }
-    final firstNew = d.strokes.length;
-    final controlsChanged =
-        !d.canUndo ||
-        d.canRedo ||
-        _wholeCardSelected ||
-        _selectionReady ||
-        (_selection.firstOrNull ?? '') != _inkGesture.anchor;
-    d.addStroke(_inkGesture.stroke(d));
-    _commitShape(firstNew);
-    if (controlsChanged) _transform.controls.value++;
-    final added = d.strokes.getRange(firstNew, d.strokes.length);
-    _detail.clear();
-    _detail.strokeIds.addAll(added.map((s) => s.id));
-    var region = added
-        .map((s) => s.bounds)
-        .reduce((a, b) => a.expandToInclude(b))
-        .inflate(16);
-    _selectionPolygon = [];
-    _regionSelection = region;
-    _selection.clear();
-    final anchored = d.cardById(_inkGesture.anchor);
-    if (anchored != null) {
-      _selection.add(anchored.id);
-      _detail.objectId = anchored.id;
-      region = region.intersect(_sourceBounds(anchored));
-      _detail.region = _normalizeRegion(region, _sourceBounds(anchored));
-    } else {
-      _detail.region = region;
-    }
+    canvasScope.edits.commitStroke(inkGesture.stroke(d), shapePreview);
+  }
+
+  // Erase is a press-and-hold at touchdown. Once the pen has travelled,
+  // endpoint holds belong to shape recognition, even with heavy pressure.
+  @override
+  void watchPressure(PointerEvent e) {
+    final pointer = e.pointer, keep = inkGesture.points.length - 1;
+    inkGesture.press.observe(e, pressureEraser ? pressureThreshold : null, () {
+      final local = contacts.positionOf(pointer);
+      if (!mounted || drawingPointer != pointer || local == null) return;
+      resetShape();
+      final prefix = keep <= 1 ? null : inkGesture.stroke(document!, inkGesture.points.take(keep).toList());
+      inkGesture.clear();
+      contacts.claim(CanvasGesture.inkErasing);
+      canvasScope.edits.startErase(local, canvasScope.viewport.toWorld(local), prefix: prefix);
+      canvasScope.scene.invalidateScene();
+      canvasScope.scene.repaintInk();
+      unawaited(HapticFeedback.selectionClick());
+    });
   }
 
   void _finishRegion(PointerEvent e) {
-    if (_tool == StudyTool.region && _marquee != null) {
-      _finishSelection(_world(e.localPosition));
+    if (canvasScope.tools.activeTool == StudyTool.region && marquee != null) {
+      canvasScope.edits.finishSelection(canvasScope.viewport.toWorld(e.localPosition));
     }
-    if (_transform.selectionHandle != null) {
-      _setRegionSelection(_selectionBounds!, _selectionPolygon, keepCrop: true);
-      _transform.clearResize();
+    if (canvasScope.edits.selectionTransform.selectionHandle != null) {
+      canvasScope.edits.setRegionSelection(
+        canvasScope.edits.selectionBounds!,
+        canvasScope.edits.selectionPolygon,
+        keepCrop: true,
+      );
+      canvasScope.edits.selectionTransform.clearResize();
     }
-    _marquee = null;
-    _lasso.clear();
+    marquee = null;
+    lasso.clear();
   }
 
-  void _up(PointerEvent e) {
-    if (!_contacts.owns(e.pointer)) return;
+  @override
+  void up(PointerEvent e) {
+    if (!contacts.owns(e.pointer)) return;
     if (e is PointerCancelEvent) {
-      _cancelInteraction();
+      cancelInteraction();
       return;
     }
-    final d = document!, role = _contacts.role;
-    final tap = _contacts.blankTapStart;
+    final d = document!, role = contacts.role;
+    final tap = contacts.blankTapStart;
     if (tap != null && (e.position - tap).distance <= kTouchSlop) {
-      _drawerKey.currentState?.dismiss();
+      canvasScope.drawer.panelKey.currentState?.dismiss();
     }
-    if (_links.press != null) _endCardLink(e);
-    if (_transformSession != null) _finishTransform();
+    if (canvasScope.edits.links.press != null) canvasScope.edits.endCardLink(e);
+    if (canvasScope.edits.transformSession != null) canvasScope.edits.finishTransform();
     final cameraOnly =
         role == CanvasGesture.cameraPan ||
         role == CanvasGesture.cameraPinch ||
         role == CanvasGesture.guardedTouch;
     if (role == CanvasGesture.cameraPan) {
-      _motion.endPan(
-        d,
-        e,
-        reduceMotion: MediaQuery.disableAnimationsOf(context),
-      );
+      canvasScope.viewport.motion.endPan(d, e, reduceMotion: MediaQuery.disableAnimationsOf(context));
     }
-    final writing = _drawingPointer == e.pointer;
+    final writing = drawingPointer == e.pointer;
     if (writing) _commitInk(e, d);
-    if (_erasing) {
-      if (_eraserMode == 'lasso') d.eraseLasso(_eraserLasso);
-      d.finishErase(cancel: false);
-      _eraserLasso.clear();
-      _eraserCursor = null;
+    if (erasing) {
+      if (canvasScope.tools.eraserMode == 'lasso') d.eraseLasso(eraserLasso);
+      canvasScope.edits.finishErase(cancel: false);
+      eraserLasso.clear();
+      eraserCursor = null;
     }
-    if (_drawingPointer != null || _erasing) _clearInkInput();
-    if (_contacts.lift(e, d.camera)) return;
+    if (drawingPointer != null || erasing) _clearInkInput();
+    if (contacts.lift(e, d.camera)) return;
     _finishRegion(e);
-    _contacts.reset();
-    _cursor.value++;
+    contacts.reset();
+    cursor.value++;
     if (role == CanvasGesture.objectDragging) return;
     if (!cameraOnly && !writing && role != CanvasGesture.contentReading) {
-      _scene.value++;
-      _update(() {});
+      canvasScope.scene.invalidateScene();
+      update(() {});
     }
   }
 }

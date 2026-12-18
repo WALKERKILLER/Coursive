@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io"
 	"os"
 	"path"
@@ -12,10 +13,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 type change struct {
+	Origin        string            `json:"origin,omitempty"`
 	UpdatedAt     int64             `json:"updated_at,omitempty"`
 	SchemaVersion int               `json:"schemaVersion,omitempty"`
 	Version       int               `json:"version,omitempty"`
@@ -89,7 +91,7 @@ func readVerifiedPart(root *os.Root, key, hash string) ([]byte, error) {
 // change record before a blob; readers continue at the last complete revision.
 func publish(root *os.Root, name string, data []byte) error {
 	dir := path.Dir(name)
-	if err := root.MkdirAll(dir, 0700); err != nil {
+	if err := vault.At(root).MkdirAll(dir, 0700); err != nil {
 		return err
 	}
 	if prior, err := readFile(root, name, DocumentLimit*2); err == nil {
@@ -142,7 +144,7 @@ func history(root *os.Root) ([]revision, bool, error) {
 			return nil, false, e
 		}
 		var c change
-		if digest(b) != id || json.Unmarshal(b, &c) != nil || (c.SchemaVersion < 1 && c.Version != 1) || len(c.Parts) > 50000 || len(c.Parents) > 4096 {
+		if digest(b) != id || json.Unmarshal(b, &c) != nil || (c.Origin != "" && !validHash(c.Origin)) || (c.SchemaVersion < 1 && c.Version != 1) || len(c.Parts) > 50000 || len(c.Parents) > 4096 {
 			delayed = true
 			continue
 		}
@@ -280,7 +282,7 @@ func ReadAt(root *os.Root, target string) (View, error) {
 			winner := index[ids[0]]
 			for _, id := range ids[1:] {
 				other := index[id]
-				if other.UpdatedAt > winner.UpdatedAt || other.UpdatedAt == winner.UpdatedAt && other.id > winner.id {
+				if other.winsOver(winner) {
 					winner = other
 				}
 			}
@@ -330,6 +332,15 @@ func Save(root *os.Root, base View, raw []byte) (View, error) {
 }
 
 func save(root *os.Root, base View, raw []byte, decisionID string, patches ...DeskPatch) (View, error) {
+	return saveAt(root, base, raw, time.Now().UnixMilli(), decisionID, patches...)
+}
+
+// SaveRevision preserves the origin timestamp when replaying a linear revision.
+func SaveRevision(root *os.Root, base View, raw []byte, updatedAt int64) (View, error) {
+	return saveAt(root, base, raw, updatedAt, "")
+}
+
+func saveAt(root *os.Root, base View, raw []byte, updatedAt int64, decisionID string, patches ...DeskPatch) (View, error) {
 	current, err := ReadAt(root, "")
 	if err != nil {
 		return View{}, err
@@ -397,7 +408,7 @@ func save(root *os.Root, base View, raw []byte, decisionID string, patches ...De
 			return View{}, err
 		}
 	}
-	manifest, err := json.Marshal(change{UpdatedAt: time.Now().UnixMilli(), SchemaVersion: SchemaVersion, Parents: current.Heads, Parts: delta})
+	manifest, err := json.Marshal(change{UpdatedAt: updatedAt, SchemaVersion: SchemaVersion, Parents: current.Heads, Parts: delta})
 	if err != nil {
 		return View{}, err
 	}

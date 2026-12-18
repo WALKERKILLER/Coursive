@@ -17,8 +17,9 @@ class StudyAngleSnap {
       locked = null;
       return angle;
     }
-    if (locked != null && (angle - locked!).abs() <= 7 * math.pi / 180)
+    if (locked != null && (angle - locked!).abs() <= 7 * math.pi / 180) {
       return locked!;
+    }
     final nearest = (angle / (math.pi / 4)).round() * math.pi / 4;
     locked = (angle - nearest).abs() <= 4 * math.pi / 180 ? nearest : null;
     return locked ?? angle;

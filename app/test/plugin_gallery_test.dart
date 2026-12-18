@@ -175,7 +175,7 @@ void main() {
           'web-video-captions',
           'coursive-flashcards',
           'coursive-dictionary',
-          'socratic',
+          'guided-review',
         ]),
       );
       await t.pumpWidget(

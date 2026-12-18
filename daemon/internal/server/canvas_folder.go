@@ -8,7 +8,7 @@ import (
 	"path"
 	"strconv"
 
-	"github.com/walkerkiller/coursive/daemon/internal/library"
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
 
 // Keep operating-system paths private. Clients only need a status and a
@@ -29,17 +29,12 @@ func materialError(err error) error {
 func (s *Server) canvasFolder(w http.ResponseWriter, r *http.Request) (any, error) {
 	id := r.PathValue("id")
 	if r.Method == http.MethodGet {
-		if r.URL.Query().Get("path") == "" {
-			if err := s.Lib.RefreshCourseMaterials(r.Context(), id); err != nil {
-				return nil, materialError(err)
-			}
-		}
-		var out library.CanvasFolderListing
+		var out canvas.CanvasFolderListing
 		var err error
 		if term := r.URL.Query().Get("q"); term != "" {
-			out, err = s.Lib.SearchCanvasFolder(r.Context(), id, r.URL.Query().Get("path"), term)
+			out, err = s.Lib.Boards.SearchCanvasFolder(r.Context(), id, r.URL.Query().Get("path"), term)
 		} else {
-			out, err = s.Lib.CanvasFolder(r.Context(), id, r.URL.Query().Get("path"))
+			out, err = s.Lib.Boards.CanvasFolder(r.Context(), id, r.URL.Query().Get("path"))
 		}
 		return out, materialError(err)
 	}
@@ -50,12 +45,12 @@ func (s *Server) canvasFolder(w http.ResponseWriter, r *http.Request) (any, erro
 	if err := decodeStrict(r.Body, 16<<10, &req); err != nil {
 		return nil, badRequest("无效的文件夹操作")
 	}
-	var out library.CanvasFolderItem
+	var out canvas.CanvasFolderItem
 	var err error
 	if r.Method == http.MethodPatch {
-		out, err = s.Lib.MoveFolderMaterial(r.Context(), id, req.Path, req.To)
+		out, err = s.Lib.Boards.MoveFolderMaterial(r.Context(), id, req.Path, req.To)
 	} else {
-		out, err = s.Lib.CreateMaterialDirectory(r.Context(), id, req.Path)
+		out, err = s.Lib.Boards.CreateMaterialDirectory(r.Context(), id, req.Path)
 	}
 	if err == nil {
 		s.Bus.Publish("canvas_folder_changed", map[string]string{"canvas_id": id})
@@ -66,13 +61,13 @@ func (s *Server) canvasFolder(w http.ResponseWriter, r *http.Request) (any, erro
 func (s *Server) canvasFolderFile(w http.ResponseWriter, r *http.Request) (any, error) {
 	id, rel := r.PathValue("id"), r.URL.Query().Get("path")
 	if r.Method == http.MethodPost {
-		out, err := s.Lib.UploadFolderMaterial(r.Context(), id, rel, r.Body)
+		out, err := s.Lib.Boards.UploadFolderMaterial(r.Context(), id, rel, r.Body)
 		if err == nil {
 			s.Bus.Publish("canvas_folder_changed", map[string]string{"canvas_id": id})
 		}
 		return out, materialError(err)
 	}
-	file, err := s.Lib.OpenFolderMaterial(r.Context(), id, rel)
+	file, err := s.Lib.Boards.OpenFolderMaterial(r.Context(), id, rel)
 	if err != nil {
 		return nil, materialError(err)
 	}
@@ -90,7 +85,7 @@ func (s *Server) serveMaterialFile(w http.ResponseWriter, r *http.Request, file 
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	http.ServeContent(w, r, name, info.ModTime(), file)
+	serveContent(w, r, name, info.ModTime(), file)
 }
 
 func (s *Server) placeFolderMaterial(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -100,7 +95,7 @@ func (s *Server) placeFolderMaterial(_ http.ResponseWriter, r *http.Request) (an
 	if err := decodeStrict(r.Body, 8192, &req); err != nil {
 		return nil, badRequest("无效的素材路径")
 	}
-	out, err := s.Lib.PlaceFolderMaterial(r.Context(), r.PathValue("id"), req.Path)
+	out, err := s.Lib.Boards.PlaceFolderMaterial(r.Context(), r.PathValue("id"), req.Path)
 	return out, materialError(err)
 }
 
@@ -118,7 +113,7 @@ func (s *Server) parseFolderPDF(_ http.ResponseWriter, r *http.Request) (any, er
 		s.Bus.Publish("material_parse", map[string]bool{"running": true})
 		defer s.Bus.Publish("material_parse", map[string]bool{"running": false})
 	}
-	info, err := s.Lib.PrepareFolderPDF(r.Context(), r.PathValue("id"), req.Path, s.MinerU)
+	info, err := s.Lib.Boards.PrepareFolderPDF(r.Context(), r.PathValue("id"), req.Path, s.MinerU)
 	return info, materialError(err)
 }
 
@@ -138,32 +133,32 @@ func (s *Server) materialPassage(_ http.ResponseWriter, r *http.Request) (any, e
 			return nil, badRequest("资料范围无效")
 		}
 	}
-	var parser library.MaterialParser
+	var parser canvas.MaterialParser
 	if s.MinerU != nil {
 		parser = s.MinerU
 	}
-	var out library.MaterialPassage
+	var out canvas.MaterialPassage
 	if q.Has("fingerprint") {
-		out, err = s.Lib.VerifyMaterialPassage(r.Context(), r.PathValue("id"), q.Get("path"), offset, limit, parser, q.Get("fingerprint"))
+		out, err = s.Lib.Boards.VerifyMaterialPassage(r.Context(), r.PathValue("id"), q.Get("path"), offset, limit, parser, q.Get("fingerprint"))
 	} else {
-		out, err = s.Lib.MaterialPassage(r.Context(), r.PathValue("id"), q.Get("path"), offset, limit, parser)
+		out, err = s.Lib.Boards.MaterialPassage(r.Context(), r.PathValue("id"), q.Get("path"), offset, limit, parser)
 	}
-	if errors.Is(err, library.ErrMaterialEvidenceStale) {
+	if errors.Is(err, canvas.ErrMaterialEvidenceStale) {
 		return nil, apiError{http.StatusPreconditionFailed, err.Error()}
 	}
-	if errors.Is(err, library.ErrCoursewareUnparsed) {
+	if errors.Is(err, canvas.ErrCoursewareUnparsed) {
 		return nil, apiError{409, "请先在素材目录解析 PDF"}
 	}
 	return out, materialError(err)
 }
 
 func (s *Server) courseCanvasItems(_ http.ResponseWriter, r *http.Request) (any, error) {
-	var req library.CourseCanvasItems
+	var req canvas.CourseCanvasItems
 	if err := decodeStrict(r.Body, 128<<10, &req); err != nil {
 		return nil, badRequest("无效的课程资料")
 	}
 	id := r.PathValue("id")
-	cards, err := s.Lib.PlaceCourseItems(r.Context(), id, req)
+	cards, err := s.Lib.Boards.PlaceCourseItems(r.Context(), id, req)
 	if err != nil {
 		return nil, materialError(err)
 	}

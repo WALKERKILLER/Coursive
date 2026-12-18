@@ -44,7 +44,7 @@ class _WavyProgressState extends State<WavyProgress>
     super.didChangeDependencies();
     // Reduced motion keeps the wave still; indeterminate still travels, slowly
     // being the only sign of work.
-    if (!TickerMode.of(context) ||
+    if (!TickerMode.valuesOf(context).enabled ||
         (MediaQuery.disableAnimationsOf(context) && widget.value != null)) {
       _c.stop();
     } else if (!_c.isAnimating) {
@@ -152,8 +152,9 @@ class _WavyPainter extends CustomPainter {
         if (stop > x) canvas.drawLine(Offset(x, mid), Offset(stop, mid), line);
         x = math.max(x, to + _gap + stroke);
       }
-      if (x < w - half)
+      if (x < w - half) {
         canvas.drawLine(Offset(x, mid), Offset(w - half, mid), line);
+      }
       line.color = color;
       for (final (from, to) in segments) {
         canvas.drawPath(wave(from, to, amplitude), line);
@@ -180,8 +181,9 @@ class _WavyPainter extends CustomPainter {
       );
     }
     // The stop marks where the bar ends.
-    if (v < 1)
+    if (v < 1) {
       canvas.drawCircle(Offset(w - half, mid), half, Paint()..color = color);
+    }
     if (v > 0) canvas.drawPath(wave(half, end, amp), line..color = color);
   }
 
