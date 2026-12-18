@@ -294,6 +294,8 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
         owner.chatActions,
         anchor: turnKey(id),
         prefill: (s) => input.text = s,
+        pinBlock: turn['state'] != 'done' ? null : (block, state) =>
+            owner.drawer.keepDrawerBlock(turn, session, block, state),
         minimumHeight: identical(raw, tail) && id == anchorTurnId ? height : 0,
         thinkingOpen: open,
         binding: binding > 0,

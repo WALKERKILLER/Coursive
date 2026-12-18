@@ -36,12 +36,18 @@ Widget fabricSteps(FabricBinding view) {
         ),
         if (active) ...[
           if (parts.isNotEmpty) view.markdown(parts.join('|').trim()),
-          if (ask != null)
+          if (ask != null || view.host.onAskStep != null)
             Align(
               alignment: AlignmentDirectional.centerEnd,
               child: TextButton.icon(
                 icon: const Icon(Icons.help_outline, size: 18),
-                onPressed: () => ask(steps[i]),
+                onPressed: () {
+                  if (ask != null) {
+                    ask(steps[i]);
+                  } else {
+                    view.host.onAskStep!(view.block, steps[i]);
+                  }
+                },
                 label: Text(l10n.fabricAskStep),
               ),
             ),

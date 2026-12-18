@@ -72,3 +72,25 @@ export function validateFabricNote(text, evidenceIds = []) {
     if (!evidenceIds.includes(id)) throw Error("引用须使用本轮证据编号");
   }
 }
+
+// Reconstruct candidates from the bound, completed turn, never from an
+// event-supplied fragment or a substring of user-edited Markdown.
+export function matchesCanvasPaste(turn, text) {
+  const clean = value => value.replace(/\[\[(?:e|next):[^\]\n]*\]\]/g, "");
+  const candidates = [];
+  let count = 0;
+  const whole = mapFences(turn.answer, (kind, body, source, info) => {
+    if (!kind) return source;
+    count++;
+    if (kind === "actions") return "";
+    if (count <= 4 && /^(steps|plot|formula|compare|cards|flow|check|ref)$/.test(kind) &&
+        Buffer.byteLength(body) <= 4096 && body.split("\n").length <= 64) {
+      const title = info.match(/\btitle\s*=\s*"([^"]*)"/)?.[1] ??
+        body.match(/^[ \t]*title[ \t]*[:：][ \t]*(.*)$/im)?.[1] ?? "";
+      const heading = [...(clean(title).trim() || turn.question || "").replace(/[\r\n]+/g, " ")].slice(0,60).join("");
+      candidates.push(clean("# "+heading+"\n\n"+source.replace(/\r$/, "")));
+    }
+    return source;
+  });
+  return text === clean(whole) || candidates.includes(text);
+}

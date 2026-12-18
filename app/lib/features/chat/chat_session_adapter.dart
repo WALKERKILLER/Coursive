@@ -221,7 +221,7 @@ class CanvasTurnLinks {
     this.owner, {
     this.anchor,
     this.prefill, this.pinBlock, this.aside = false,
-    this.interactive = true, this.lodScale = 1,
+    this.enabled, this.scale, this.viewport,
     this.answerAnchor,
     this.minimumHeight = 0,
     this.branch,
@@ -247,8 +247,10 @@ class CanvasTurnLinks {
   final ChatCanvasActions owner;
   final ValueChanged<String>? prefill;
   final FabricPin? pinBlock;
-  final bool aside, interactive;
-  final double lodScale;
+  final bool aside;
+  final Listenable? viewport;
+  final bool Function()? enabled;
+  final double Function()? scale;
   final Key? anchor, answerAnchor;
   final double minimumHeight;
   final ChatBranch? branch;

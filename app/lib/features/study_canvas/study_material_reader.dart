@@ -1,4 +1,5 @@
 import 'canvas_config.dart';
+import 'study_ui_fabric_bridge.dart';
 import 'canvas_ports.dart';
 import 'canvas_tool_widgets.dart';
 import 'study_markdown_reader.dart';
@@ -217,6 +218,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
       final aside = related.where(readerHostsAside).firstOrNull;
       Widget readingPage(Map? mark, ValueChanged<Map<String, dynamic>>? save) => MarkdownFocusReader(
         controller: focusedMarkdown,
+        fabric: cardFabric(canvasScope, card, reader: true),
         annotationsMenu: related.isEmpty
             ? null
             : SubmenuButton(

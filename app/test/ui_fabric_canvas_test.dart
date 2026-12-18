@@ -1,0 +1,115 @@
+import 'dart:ui' show PointerDeviceKind;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:coursive/features/study_canvas/canvas_config.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_ui_fabric_bridge.dart';
+import 'package:coursive/features/study_canvas/study_citations.dart';
+import 'package:coursive/widgets/coursive_markdown.dart';
+import 'package:coursive/widgets/ui_fabric/fabric_context.dart';
+import 'package:coursive/widgets/ui_fabric/fabric_parser.dart';
+import 'package:coursive/widgets/ui_fabric/fabric_state.dart';
+
+import 'support/study_canvas.dart' as fixture;
+
+const source = '🌳 before\n```ui:steps\n1. Focus | Formula\n```\nAfter';
+StudyCard card() => StudyCard(
+  id: 'study',
+  type: 'text',
+  format: 'markdown',
+  layer: 'main',
+  rect: const Rect.fromLTWH(170, 120, 460, 440),
+  text: source,
+);
+
+void main() {
+  test(
+    'v9 response storage filters saved and projected state independently',
+    () {
+      final c = card();
+      final hash = fabricBlocks(c.text).single.hash;
+      var writes = 0;
+      final store = CanvasCardFabricStateStore(c, () => writes++);
+      store.write(c.id, hash, 'steps', '1');
+      store.write(c.id, hash, 'bad.key', 'x');
+      store.write(c.id, hash, 'input', '界' * 171);
+      expect(writes, 1);
+      final saved = StudyCard.fromJson(c.json());
+      expect(saved.text, source);
+      expect(saved.contentText, source);
+      expect(saved.text.indexOf('After'), source.indexOf('After'));
+      expect(
+        CanvasCardFabricStateStore(saved, () {}).snapshot(c.id, hash)['steps'],
+        '1',
+      );
+      saved.text = 'edited';
+      expect(saved.json()['responses'], isEmpty);
+      expect(StudyDocument.currentFormatVersion, 9);
+    },
+  );
+  test('whole-answer promotion strips only chat metadata and migrates state', () {
+    const answer =
+        '```ui:steps\n1. Focus | Test [[e:e1]]\n```\n```ui:actions\n- ask: More\n```[[next:ask]]';
+    final c = card()..text = studyCanvasAnswer(answer);
+    final b = fabricBlocks(answer).first;
+    final store = UiFabricSessionStore()..write('turn', b.hash, 'steps', '1');
+    migrateFabricState(c, store, 'turn');
+    expect(c.responses.values.single, '1');
+    expect(c.text, contains('ui:steps'));
+    expect(c.text, isNot(contains('ui:actions')));
+    expect(c.text, isNot(contains('[[')));
+  });
+  testWidgets(
+    'only the selection tool outside a pinch or snapshot is interactive',
+    (t) async {
+      final c = card();
+      final store = CanvasCardFabricStateStore(c, () {});
+      for (final tool in StudyTool.values) {
+        for (final flags in [(true, false), (false, true), (false, false)]) {
+          final host = UiFabricContext(
+            UiFabricSurface.canvas,
+            scopeId: c.id,
+            store: store,
+            interactive: canvasFabricInteractive(
+              tool,
+              pinching: flags.$1,
+              snapshotting: flags.$2,
+            ),
+          );
+          await t.pumpWidget(
+            MaterialApp(
+              home: Scaffold(body: CoursiveMarkdown(c.text, fabric: host)),
+            ),
+          );
+          await t.tapAt(t.getCenter(find.text('Focus', findRichText: true)));
+          await t.pumpAndSettle();
+          expect(
+            c.responses.isNotEmpty,
+            tool == StudyTool.select && !flags.$1 && !flags.$2,
+          );
+          c.responses.clear();
+        }
+      }
+    },
+  );
+  testWidgets(
+    'stylus marks the paper through the component without revealing a step',
+    (t) async {
+      final doc = StudyDocument()
+        ..zoom = 1
+        ..camera = Offset.zero
+        ..cards.add(card());
+      final key = await fixture.open(t, fixture.FixtureApi(doc.json()));
+      final start = t.getCenter(find.text('Focus', findRichText: true));
+      final pen = await t.startGesture(start, kind: PointerDeviceKind.stylus);
+      await pen.moveBy(const Offset(50, 12));
+      await pen.up();
+      await t.pumpAndSettle();
+      final saved = key.currentState!.document!;
+      expect(saved.strokes, isNotEmpty);
+      expect(saved.cards.first.responses, isEmpty);
+      await fixture.close(t);
+    },
+  );
+}

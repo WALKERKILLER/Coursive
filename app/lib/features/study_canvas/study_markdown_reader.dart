@@ -1,4 +1,6 @@
 import 'canvas_config.dart';
+import 'study_ui_fabric_bridge.dart';
+import '../../widgets/ui_fabric/fabric_parser.dart';
 import 'canvas_ports.dart';
 import '../../core/reference_navigation.dart';
 import '../../core/study_reference.dart';
@@ -122,6 +124,9 @@ mixin StudyMarkdownEditing on MaterialReaderBase {
           rendered ??
           CoursiveMarkdown(
             body,
+            fabric: cardFabric(canvasScope, card, blockIndex: block, offset: header),
+            fabricPrefix: block <= 0 ? 0 : card.blocks.take(block).fold<int>(
+              0, (n, item) => n + fabricBlocks(item.text).length),
             allowRemoteImages: !card.assistantMarkdown,
             lectureId: links.resolve(card).lectureId ?? '',
             onRef: openMarkdownReference,

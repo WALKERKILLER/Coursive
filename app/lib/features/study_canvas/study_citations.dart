@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'study_document.dart';
+import '../../widgets/ui_fabric/fabric_parser.dart';
 import 'markdown_passage_locator.dart';
 
 // Grounded answers: numbered citations, the view a citation leads to and the
@@ -21,6 +22,10 @@ String studyEvidenceMarkdown(String answer, List evidence) {
     return n == null ? '' : '[$n](coursive-evidence:${m[1]})';
   });
 }
+
+/// Keep interactive teaching material on the canvas, without composer actions.
+String studyCanvasAnswer(String answer) => replaceFabricBlocks(answer,
+    (block) => block.kind == 'actions' ? '' : block.source).replaceAll(fabricMarkers, '');
 
 /// The answer as a reader keeps it: no markers.
 String studyPlainAnswer(String answer) =>

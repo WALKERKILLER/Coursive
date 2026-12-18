@@ -17,8 +17,12 @@ class UiFabricContext {
     this.surface, {
     required this.scopeId,
     required this.store,
-    this.interactive = true,
-    this.lodScale = 1,
+    this._interactive = true,
+    this._lodScale = 1,
+    this.viewport,
+    this.scale,
+    this.canInteract,
+    this.onAskStep,
     this.allowed = fabricKinds,
     this.onPinBlock,
     this.onAskFollowup,
@@ -31,8 +35,14 @@ class UiFabricContext {
   final UiFabricSurface surface;
   final String scopeId;
   final UiFabricStateStore store;
-  final bool interactive;
-  final double lodScale;
+  final bool _interactive;
+  final double _lodScale;
+  final Listenable? viewport;
+  final bool Function()? canInteract;
+  final double Function()? scale;
+  final void Function(FabricBlock, String)? onAskStep;
+  bool get interactive => _interactive && (canInteract?.call() ?? true);
+  double get lodScale => scale?.call() ?? _lodScale;
   final Set<String> allowed;
   final FabricPin? onPinBlock;
   final ValueChanged<String>? onAskFollowup, onFollowEvidence;

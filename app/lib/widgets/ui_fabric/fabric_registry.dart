@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../theme/tokens.dart';
 import '../../l10n/l10n.dart';
 import 'fabric_context.dart';
+import 'fabric_gate.dart';
 import 'fabric_parser.dart';
 import 'tier0_widgets.dart';
 import 'components/steps.dart';
@@ -19,8 +20,28 @@ class FabricRegistry extends StatelessWidget {
   Widget build(BuildContext context) {
     if (block.kind == 'actions' && !host.chat) return const SizedBox.shrink();
     host.store.bind(host.scopeId, block);
-    return IgnorePointer(
-      ignoring: !host.interactive,
+    final changes = host.viewport;
+    if (changes == null) return _build(context);
+    // Pan and zoom tick on every frame. Rebuild the expensive subtree only
+    // when crossing a visibility or interaction boundary.
+    var policy = (host.interactive, host.overview);
+    var child = _build(context);
+    return ListenableBuilder(
+      listenable: changes,
+      builder: (context, _) {
+        final next = (host.interactive, host.overview);
+        if (policy != next) {
+          policy = next;
+          child = _build(context);
+        }
+        return child;
+      },
+    );
+  }
+
+  Widget _build(BuildContext context) {
+    return FabricGate(
+      host: host,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: Space.xs),
         child: StatefulBuilder(

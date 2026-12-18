@@ -1,4 +1,5 @@
 import 'canvas_ports.dart';
+import 'study_ui_fabric_bridge.dart';
 import '../chat/chat_turn_actions.dart';
 import '../../core/chat_core.dart';
 import '../../l10n/l10n.dart';
@@ -199,6 +200,9 @@ class CanvasConversationCardViewState extends State<CanvasConversationCardView> 
         answerAnchor: newest && card.canvasAside ? _latestAnswer : null,
         history: widget.turns,
         aside: true,
+        viewport: Listenable.merge([owner.viewport.cameraRevision, owner.input.pinching]),
+        enabled: () => canvasFabricEnabled(owner),
+        scale: () => canvasFabricScale(owner, card),
         pinConversation: card.selectionAside ? null : card.conversationId,
         onFollowup: (text) {
           widget.input.text = text;

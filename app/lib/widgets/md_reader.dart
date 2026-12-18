@@ -7,6 +7,8 @@ import '../theme/tokens.dart';
 import '../core/study_reference.dart';
 import 'coursive_markdown.dart';
 import 'ui_fabric/fabric_parser.dart';
+import 'ui_fabric/fabric_context.dart';
+import 'ui_fabric/fabric_state.dart';
 import 'reading_selection_menu.dart';
 import '../l10n/l10n.dart';
 
@@ -57,6 +59,7 @@ class MdDoc {
     }).toList();
   }
 
+  late final fabric = UiFabricContext(UiFabricSurface.reader, scopeId: 'reader', store: UiFabricSessionStore());
   final sections = <String>[];
   final starts = <int>[];
   final headings = <MdHeading>[];
@@ -153,11 +156,13 @@ class MarkdownReader extends StatefulWidget {
     this.padding = const EdgeInsets.fromLTRB(Space.xl, Space.lg, Space.xl, Space.huge),
     this.initialQuery,
     this.decorateSection,
+    this.fabric,
     this.bookmark,
     this.onBookmark,
   });
 
   final MdDoc doc;
+  final UiFabricContext? fabric;
   final MdReaderController controller;
   final Widget? header;
   final String lectureId, baseDir;
@@ -446,6 +451,8 @@ class _MarkdownReaderState extends State<MarkdownReader> {
                 ),
                 child: decorate(i, CoursiveMarkdown(
                   doc.sections[i],
+                  fabric: widget.fabric ?? doc.fabric,
+                  fabricPrefix: doc.fabricPrefix[i],
                   allowRemoteImages: widget.allowRemoteImages,
                   style: tt.bodyLarge?.copyWith(height: 1.75),
                   lectureId: widget.lectureId,

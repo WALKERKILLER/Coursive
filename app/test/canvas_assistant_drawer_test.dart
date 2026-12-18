@@ -423,6 +423,31 @@ void main() {
     await fixture.close(t);
   });
 
+  testWidgets('single teaching block pin inherits state, deduplicates and undoes once', (t) async {
+    final api = DrawerApi(board().json())
+      ..answer = '```ui:steps\ntitle: Lesson\n1. Start | detail [[e:e1]]\n```\n```ui:actions\n- ask: more\n```';
+    final key = await fixture.open(t, api);
+    await show(t);
+    await query(t, 'Explain');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Start', findRichText:true).last);
+    await t.pumpAndSettle();
+    final doc = key.currentState!.document!;
+    for (var i=0;i<2;i++) {
+      await t.tap(find.byTooltip(l10n.fabricPin));
+      await t.pumpAndSettle();
+    }
+    final pinned = doc.cards.where((c) => c.pinnedAnswer).single;
+    expect(pinned.text, startsWith('# Lesson\n\n```ui:steps'));
+    expect(pinned.text, isNot(contains('actions')));
+    expect(pinned.text, isNot(contains('[[e:')));
+    expect(pinned.responses.values,contains('1'));
+    expect(api.signals.single['kind'],'answer_pasted');
+    await doc.undo();
+    await t.pumpAndSettle();
+    expect(doc.cards.where((c)=>c.pinnedAnswer),isEmpty);
+    await fixture.close(t);
+  });
   testWidgets('a long sectioned explanation can be pasted as one note', (
     t,
   ) async {

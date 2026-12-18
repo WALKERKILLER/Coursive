@@ -6,6 +6,7 @@ import '../../core/platform_drop_target.dart';
 import '../../core/study_reference.dart';
 import '../../theme/prefs.dart';
 import '../../widgets/md_reader.dart';
+import '../../widgets/ui_fabric/fabric_parser.dart';
 import '../../widgets/states.dart';
 import '../../widgets/timestamp_links.dart';
 import '../chat/chat_canvas_actions.dart';
@@ -434,6 +435,7 @@ abstract class DrawerBase extends CanvasComponent {
   Future<void> videoModules();
   Future<bool> drawerSignal(String kind, String source, {String? session, String? card, String summary = '', String? scope, bool quiet = false});
   Future<void> drawerCitation(Map evidence);
+  Future<void> keepDrawerBlock(Map turn, String session, FabricBlock block, Map<String, String> localState);
   Future<void> keepDrawerTurn(Map turn, String session);
   CanvasThreadSessionBase openThreadSession(StudyCard card, Map? initial);
 }

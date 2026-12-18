@@ -19,6 +19,7 @@ import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../../widgets/md_reader.dart';
+import '../../widgets/ui_fabric/fabric_context.dart';
 import '../../widgets/states.dart';
 import '../courseware/courseware_reader.dart';
 import '../plugins/plugin_views.dart';
@@ -35,6 +36,7 @@ class MarkdownFocusReader extends StatefulWidget {
     this.onRef,
     this.onOpenFull,
     this.decorateSection,
+    this.fabric,
     this.bookmark,
     this.onBookmark,
     this.annotationsMenu,
@@ -42,6 +44,7 @@ class MarkdownFocusReader extends StatefulWidget {
     this.libraryNote = false,
   });
   final Note document;
+  final UiFabricContext? fabric;
   final VoidCallback? onBack, onEdit, onDelete;
   final ValueChanged<CoursiveRef>? onRef;
   final VoidCallback? onOpenFull;
@@ -278,6 +281,7 @@ class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
                         allowRemoteImages: n.source != 'agent',
                         controller: _reader,
                         decorateSection: widget.decorateSection,
+                        fabric: widget.fabric,
                         bookmark: widget.bookmark,
                         onBookmark: widget.onBookmark,
                         lectureId: n.lectureId,

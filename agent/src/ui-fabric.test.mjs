@@ -26,3 +26,14 @@ test("workspace text bounds and proposal-scoped citations also apply to componen
   assert.throws(()=>validateFabricNote(md,["e2"]));
   assert.throws(()=>validateFabricNote("a".repeat(12001)));
 });
+
+import {matchesCanvasPaste} from "./ui-fabric.mjs";
+test("receipt checks the entire promoted block and excludes composer actions",()=>{
+  const block="```ui:steps\ntitle: Test\n1. abc [[e:e1]]\n```";
+  const turn={answer:block+"\n```ui:actions\n- ask: more\n```"};
+  const pin="# Test\n\n"+block.replace("[[e:e1]]","");
+  assert.ok(matchesCanvasPaste(turn,pin));
+  assert.ok(matchesCanvasPaste(turn,pin.slice(8)+"\n"));
+  assert.ok(!matchesCanvasPaste(turn,pin+" forged"));
+  assert.ok(!matchesCanvasPaste(turn,"abc"));
+});

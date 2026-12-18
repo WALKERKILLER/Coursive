@@ -1,4 +1,5 @@
 import 'canvas_ports.dart';
+import 'study_ui_fabric_bridge.dart';
 import 'study_agent_ui.dart';
 import 'study_assistant.dart';
 import 'study_conversation_ui.dart';
@@ -144,6 +145,9 @@ class DrawerController extends DrawerBase with StudyAgentUI, StudyAssistant, Stu
             );
           }
         }
+        if (a == null && beside == null && card.markdownReader) {
+          a = selectedFabricAnchor(canvasScope, card);
+        }
         if (a == null && (card.type == 'video' || card.type == 'lecture')) {
           final ms = card.type == 'lecture'
               ? query['video_ms']
@@ -212,7 +216,7 @@ class DrawerController extends DrawerBase with StudyAgentUI, StudyAssistant, Stu
   /// Keep an editable answer linked to the original turn and sources.
   void pinAnswer(Map turn, String conversation, {String? text, String? title}) {
     final d = document;
-    final answer = (text ?? studyPlainAnswer('${turn['answer'] ?? ''}')).trim();
+    final answer = (text ?? studyCanvasAnswer('${turn['answer'] ?? ''}')).trim();
     if (d == null || answer.isEmpty || !d.editable(d.activeLayer)) return;
     final pinned = pinnedCard(turn, conversation, const []);
     if (pinned != null) {

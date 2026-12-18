@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -140,7 +141,12 @@ func StudyText(o StudyObject) string {
 	if len(o.Responses) > 0 {
 		keys := []string{}
 		for k := range o.Responses {
-			keys = append(keys, k)
+			if !strings.HasPrefix(k, "_ui.") {
+				keys = append(keys, k)
+			}
+		}
+		if len(keys) == 0 {
+			return text
 		}
 		sort.Strings(keys)
 		text += "\n用户作答"
@@ -169,12 +175,25 @@ func ValidRegion(r []float64, normalized bool) bool {
 	return !normalized || (r[0] >= 0 && r[1] >= 0 && r[0]+r[2] <= 1.000001 && r[1]+r[3] <= 1.000001)
 }
 
+// Widget values are opaque local state. They never contribute to exercise
+// text, and cannot use any of the existing numeric answer quota.
+var fabricResponseKey = regexp.MustCompile(`^_ui\.[0-9a-f]{16}\.[a-z][a-z0-9_]{0,31}$`)
+
 func validateStudyContent(o StudyObject) error {
 	bad := func() error { return fmt.Errorf("%w：知识结构或来源无效", ErrStudyInvalid) }
-	if len(o.Responses) > 32 {
-		return bad()
-	}
+	exercises, widgets := 0, 0
 	for k, v := range o.Responses {
+		if strings.HasPrefix(k, "_ui.") {
+			widgets++
+			if widgets > 64 || len(k) > 53 || !fabricResponseKey.MatchString(k) || len(v) > 512 {
+				return bad()
+			}
+			continue
+		}
+		exercises++
+		if exercises > 32 {
+			return bad()
+		}
 		i, e := strconv.Atoi(k)
 		if e != nil || i < 0 || i >= len(o.Blocks) || o.Blocks[i].Type != "exercise" || len(v) > 16000 {
 			return bad()

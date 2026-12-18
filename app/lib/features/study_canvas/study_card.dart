@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'study_content.dart';
+import '../../widgets/ui_fabric/fabric_state.dart';
 import '../plugins/srs.dart';
 import 'study_transcript.dart';
 import 'study_geometry.dart';
@@ -256,8 +257,8 @@ class StudyCard {
       const {'note', 'explanation', 'knowledge', 'practice'}.contains(type);
   String get contentText {
     final value = generated ? blocks.map((b) => b.plainText).join('\n') : text;
-    final keys = responses.keys.toList()..sort();
-    return responses.isEmpty
+    final keys = responses.keys.where((k) => !k.startsWith('_ui.')).toList()..sort();
+    return keys.isEmpty
         ? value
         : '$value\n用户作答\n${keys.map((k) => '$k: ${responses[k]}').join('\n')}';
   }
@@ -401,7 +402,7 @@ class StudyCard {
       if (originAnchor != null) 'origin_anchor': originAnchor!.json(),
       if (srs != null) 'srs': srs!.json(),
       if (transcript != null) 'transcript': transcript!.json(),
-      'responses': responses,
+      'responses': linkedNote && text.isEmpty ? responses : savedFabricResponses(responses, [text, for (final b in blocks) b.text]),
       'blocks': blocks.map((b) => b.json()).toList(),
       'sources': sources.map((a) => a.json()).toList(),
     };

@@ -1,5 +1,26 @@
 import 'fabric_parser.dart';
 
+final fabricStateKey = RegExp(r'^_ui\.[0-9a-f]{16}\.[a-z][a-z0-9_]{0,31}$');
+
+Map<String, String> savedFabricResponses(
+  Map<String, String> values,
+  Iterable<String> sources,
+) {
+  if (!values.keys.any((k) => k.startsWith('_ui.'))) return values;
+  final hashes = {
+    for (final text in sources)
+      for (final block in fabricBlocks(text, tier0: true))
+        if (!block.fallback) block.hash,
+  };
+  return {
+    for (final e in values.entries)
+      if (!e.key.startsWith('_ui.') ||
+          fabricStateKey.hasMatch(e.key) &&
+              hashes.contains(e.key.split('.')[1]))
+        e.key: e.value,
+  };
+}
+
 abstract class UiFabricStateStore {
   Map<String, String> snapshot(String scope, String hash);
   void write(String scope, String hash, String key, String value);
