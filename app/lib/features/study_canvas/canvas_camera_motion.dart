@@ -57,15 +57,14 @@ class CameraController {
 
   void zoomBy(StudyDocument d, Offset screen, double factor) {
     interrupt();
-    anchor(d, (screen - d.camera) / d.zoom, screen, d.zoom * factor);
+    anchor(d, ViewportTransform.of(d).world(screen), screen, d.zoom * factor);
   }
 
   // Wheel and PanZoom streams carry native momentum. Only a raw, one-finger
   // Android drag can seed a fling. A pinch, cancellation or pause clears it.
   void beginPan(PointerDownEvent e, TargetPlatform platform) {
     interrupt();
-    if (e.kind != PointerDeviceKind.touch ||
-        platform != TargetPlatform.android) {
+    if (e.kind != PointerDeviceKind.touch || platform != TargetPlatform.android) {
       return;
     }
     _velocity = VelocityTracker.withKind(e.kind);
@@ -90,15 +89,12 @@ class CameraController {
       return;
     }
     final estimate = tracker.getVelocityEstimate();
-    if (estimate == null ||
-        estimate.duration.inMilliseconds < 30 ||
-        estimate.offset.distance < 24) {
+    if (estimate == null || estimate.duration.inMilliseconds < 30 || estimate.offset.distance < 24) {
       return;
     }
     final velocity = estimate.pixelsPerSecond;
     if (!velocity.isFinite || velocity.distance < 420) return;
-    final initial =
-        velocity / velocity.distance * math.min(velocity.distance, 5000);
+    final initial = velocity / velocity.distance * math.min(velocity.distance, 5000);
     final origin = d.camera;
     Duration? start;
     _glide = (time) {
@@ -126,8 +122,7 @@ class CameraController {
     required bool Function() isCurrent,
   }) {
     interrupt();
-    if (reduceMotion ||
-        ((d.camera - camera).distance < 1 && (d.zoom - zoom).abs() < .001)) {
+    if (reduceMotion || ((d.camera - camera).distance < 1 && (d.zoom - zoom).abs() < .001)) {
       d
         ..zoom = zoom
         ..camera = camera;
@@ -161,5 +156,22 @@ class CameraController {
     }
     zoomPercent.dispose();
     revision.dispose();
+  }
+}
+
+/// Immutable snapshot of camera translation and uniform scale for one frame.
+class ViewportTransform {
+  const ViewportTransform(this.camera, this.zoom) : assert(zoom > 0);
+  factory ViewportTransform.of(DocumentModel model) => ViewportTransform(model.camera, model.zoom);
+  final Offset camera;
+  final double zoom;
+  Offset world(Offset screen) => (screen - camera) / zoom;
+  Offset screen(Offset point) => camera + point * zoom;
+  Rect visible(Size size) => world(Offset.zero) & (size / zoom);
+  Matrix4 matrix(Offset origin) {
+    final at = screen(origin);
+    return Matrix4.identity()
+      ..translateByDouble(at.dx, at.dy, 0, 1)
+      ..scaleByDouble(zoom, zoom, 1, 1);
   }
 }

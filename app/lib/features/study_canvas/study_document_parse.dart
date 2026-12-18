@@ -1,62 +1,62 @@
-part of 'study_canvas.dart';
+import '../../core/api.dart';
+import '../../l10n/l10n.dart';
+import '../../widgets/states.dart';
 
-extension _DocumentParse on StudyCanvasState {
-  Widget _pageLinks(StudyCard card) {
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import 'study_document.dart';
+import 'study_material_reader.dart';
+import 'study_source_navigation.dart';
+
+extension CanvasDocumentParse on MaterialReaderController {
+  Widget pageLinks(StudyCard card) {
     final origin = card.originAnchor!;
-    final pages = card.sources
-        .where((a) => a.kind == 'pdf' && a.objectId == origin.cardId)
-        .toList();
+    final pages = card.sources.where((a) => a.kind == 'pdf' && a.objectId == origin.cardId).toList();
     if (pages.isEmpty) return const SizedBox.shrink();
     if (pages.length == 1) {
       return TextButton(
-        onPressed: () => _returnToPDF(card, pages.first),
+        onPressed: () => returnToPDF(card, pages.first),
         child: Text(l10n.studySourcePage(pages.first.page)),
       );
     }
     return PopupMenuButton<StudyAnchor>(
       tooltip: l10n.studyBackToPassage,
-      onSelected: (a) => _returnToPDF(card, a),
+      onSelected: (a) => returnToPDF(card, a),
       itemBuilder: (_) => [
-        for (final a in pages)
-          PopupMenuItem(value: a, child: Text(l10n.studySourcePage(a.page))),
+        for (final a in pages) PopupMenuItem(value: a, child: Text(l10n.studySourcePage(a.page))),
       ],
       child: Text(l10n.studySourcePage('${origin.first}–${origin.last}')),
     );
   }
 
-  Future<void> _returnToPDF(StudyCard card, StudyAnchor a) async {
+  Future<void> returnToPDF(StudyCard card, StudyAnchor a) async {
     if (document?.cardById(a.objectId)?.source != card.originAnchor!.source) {
-      _toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
+      toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
       return;
     }
-    await _focusSource(a);
+    await canvasScope.evidence.focusSource(a);
   }
 
-  Future<void> _convertPDF(StudyDocument d, StudyCard card) async {
+  Future<void> convertPDF(StudyDocument d, StudyCard card) async {
     if (!d.editable(card.layer)) {
-      _toast(l10n.studyLocked, kind: ToastKind.warning);
+      toast(l10n.studyLocked, kind: ToastKind.warning);
       return;
     }
-    if (!await flush() ||
-        !mounted ||
-        document != d ||
-        !d.cards.contains(card)) {
+    if (!await canvasScope.mount.flush() || !context.mounted || document != d || !d.cards.contains(card)) {
       return;
     }
     final result = await showDialog<Map>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _ParsePages(
-        api: widget.api,
-        canvas: widget.apiWorkspace,
-        path: widget.canvasPath,
-        card: card,
-      ),
+      builder: (_) =>
+          _ParsePages(api: widget.api, canvas: widget.apiWorkspace, path: widget.canvasPath, card: card),
     );
-    if (!mounted ||
-        result == null ||
-        document != d ||
-        !d.cards.contains(card)) {
+    if (!mounted || result == null || document != d || !d.cards.contains(card)) {
       return;
     }
     final origin = PdfOrigin.read(result['origin_anchor']);
@@ -68,11 +68,11 @@ extension _DocumentParse on StudyCanvasState {
         pages is! List ||
         pages.length != origin.last - origin.first + 1 ||
         !d.editable(card.layer)) {
-      _toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
+      toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
       return;
     }
     if (d.cards.length + d.pluginObjects.length >= 2000) {
-      _toast(l10n.studyCardLimit, kind: ToastKind.warning);
+      toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }
     final anchors = <StudyAnchor>[], sections = <String>[];
@@ -82,24 +82,18 @@ extension _DocumentParse on StudyCanvasState {
           row['page'] != page ||
           row['markdown'] is! String ||
           (row['markdown'] as String).trim().isEmpty) {
-        _toast(l10n.studyParseFailed, kind: ToastKind.error);
+        toast(l10n.studyParseFailed, kind: ToastKind.error);
         return;
       }
       anchors.add(
-        StudyAnchor(
-          id: studyId(),
-          kind: 'pdf',
-          objectId: card.id,
-          documentId: card.source,
-          page: page,
-        ),
+        StudyAnchor(id: studyId(), kind: 'pdf', objectId: card.id, documentId: card.source, page: page),
       );
       if (pages.length > 1) sections.add('## ${l10n.studySourcePage(page)}');
       sections.add(row['markdown'] as String);
     }
     final text = sections.join('\n\n');
     if (utf8.encode(text).length > 800000) {
-      _toast(l10n.studyParseFailed, kind: ToastKind.error);
+      toast(l10n.studyParseFailed, kind: ToastKind.error);
       return;
     }
     final created = StudyCard(
@@ -107,7 +101,7 @@ extension _DocumentParse on StudyCanvasState {
       type: 'text',
       format: 'markdown',
       layer: card.layer,
-      rect: _placeNear(card.visualBounds, const Size(500, 460)),
+      rect: canvasScope.drawer.placeNear(card.visualBounds, const Size(500, 460)),
       title: '${card.title.characters.take(100)} · Markdown',
       text: text,
       originAnchor: origin,
@@ -115,21 +109,14 @@ extension _DocumentParse on StudyCanvasState {
     );
     d.checkpoint();
     d.cards.add(created);
-    d.connections.add(
-      StudyConnection(studyId(), card.id, created.id, 'Markdown'),
-    );
+    d.connections.add(StudyConnection(studyId(), card.id, created.id, 'Markdown'));
     d.changed();
-    _centerCard(created);
+    canvasScope.viewport.centerCard(created);
   }
 }
 
 class _ParsePages extends StatefulWidget {
-  const _ParsePages({
-    required this.api,
-    required this.canvas,
-    required this.path,
-    required this.card,
-  });
+  const _ParsePages({required this.api, required this.canvas, required this.path, required this.card});
   final Api api;
   final String canvas, path;
   final StudyCard card;
@@ -138,9 +125,7 @@ class _ParsePages extends StatefulWidget {
 }
 
 class _ParsePagesState extends State<_ParsePages> {
-  late final range = TextEditingController(
-    text: '${math.max(1, widget.card.page)}',
-  );
+  late final range = TextEditingController(text: '${math.max(1, widget.card.page)}');
   String? error;
   String message = '';
   bool busy = false;
@@ -155,10 +140,7 @@ class _ParsePagesState extends State<_ParsePages> {
   }
 
   Future<void> start() async {
-    final values = range.text
-        .split(RegExp(r'[-–]'))
-        .map((n) => int.tryParse(n.trim()) ?? 0)
-        .toList();
+    final values = range.text.split(RegExp(r'[-–]')).map((n) => int.tryParse(n.trim()) ?? 0).toList();
     if (values.length > 2 ||
         values.first < 1 ||
         values.last < values.first ||
@@ -170,15 +152,8 @@ class _ParsePagesState extends State<_ParsePages> {
       busy = true;
       error = null;
     });
-    final api = widget.api,
-        canvas = widget.canvas,
-        path = '${widget.path}/document-parse';
-    final origin = PdfOrigin(
-      widget.card.id,
-      widget.card.source,
-      values.first,
-      values.last,
-    );
+    final api = widget.api, canvas = widget.canvas, path = '${widget.path}/document-parse';
+    final origin = PdfOrigin(widget.card.id, widget.card.source, values.first, values.last);
     String? running;
     try {
       final task = await api.post(path, origin.json());
@@ -189,15 +164,10 @@ class _ParsePagesState extends State<_ParsePages> {
         if (status['state'] != 'running') {
           running = null;
           if (status['state'] != 'done') {
-            throw FormatException(
-              status['message'] as String? ?? l10n.studyParseFailed,
-            );
+            throw FormatException(status['message'] as String? ?? l10n.studyParseFailed);
           }
           final result = status['result'] as Map;
-          if (!mapEquals(
-            origin.json(),
-            PdfOrigin.read(result['origin_anchor'])?.json(),
-          )) {
+          if (!mapEquals(origin.json(), PdfOrigin.read(result['origin_anchor'])?.json())) {
             throw const FormatException();
           }
           Navigator.pop(context, result);
@@ -222,9 +192,7 @@ class _ParsePagesState extends State<_ParsePages> {
         setState(() {
           busy = false;
           review = null;
-          error = e is FormatException && e.message.isNotEmpty
-              ? e.message
-              : l10n.studyParseFailed;
+          error = e is FormatException && e.message.isNotEmpty ? e.message : l10n.studyParseFailed;
         });
       }
     } finally {
@@ -264,11 +232,7 @@ class _ParsePagesState extends State<_ParsePages> {
               if (busy) ...[const SizedBox(height: 12), Text(message)],
               if (busy && request == null) const LinearProgressIndicator(),
               if (request != null) ...[
-                Text(
-                  request['bytes'] == 0
-                      ? l10n.studyParseCloud
-                      : l10n.studyParseUpload,
-                ),
+                Text(request['bytes'] == 0 ? l10n.studyParseCloud : l10n.studyParseUpload),
                 Text(
                   "MinerU · ${request['mode']} · ${l10n.studySourcePage(request['page'])} · ${request['bytes']} B",
                 ),
@@ -286,8 +250,7 @@ class _ParsePagesState extends State<_ParsePages> {
           },
           child: Text(l10n.commonCancel),
         ),
-        if (!busy)
-          FilledButton(onPressed: start, child: Text(l10n.studyParseStart)),
+        if (!busy) FilledButton(onPressed: start, child: Text(l10n.studyParseStart)),
         if (request != null)
           FilledButton(
             onPressed: () {

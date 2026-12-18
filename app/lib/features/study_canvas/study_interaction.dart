@@ -1,172 +1,154 @@
-part of 'study_canvas.dart';
+import '../../l10n/l10n.dart';
+import '../../widgets/states.dart';
 
-extension _StudyInteraction on StudyCanvasState {
-  void _updateEraserCursor(Offset local) {
-    _eraserCursor = local;
-    _cursorRadius = _eraserSize;
-    _cursor.value++;
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+
+import 'study_audio.dart';
+import 'study_canvas.dart';
+import 'study_canvas_editing.dart';
+import 'study_document.dart';
+import 'study_selection_tools.dart';
+import 'study_transforms.dart';
+
+extension StudyInteraction on EditingController {
+  void updateEraserCursor(Offset local) {
+    canvasScope.input.eraserCursor = local;
+    canvasScope.input.cursorRadius = canvasScope.tools.eraserSize;
+    canvasScope.input.cursor.value++;
   }
 
-  void _eraseAt(Offset a, Offset b) {
+  void eraseAt(Offset a, Offset b) {
     final d = document!;
-    final hit = _eraserMode == 'stroke'
-        ? d.eraseWhole(a, b, _eraserSize / d.zoom)
-        : d.erase(a, b, _eraserSize / d.zoom);
-    if (hit) _scene.value++;
+    final hit = canvasScope.tools.eraserMode == 'stroke'
+        ? d.eraseWhole(a, b, canvasScope.tools.eraserSize / d.zoom)
+        : d.erase(a, b, canvasScope.tools.eraserSize / d.zoom);
+    if (hit) canvasScope.scene.invalidateScene();
   }
 
-  void _startErase(Offset local, Offset p, {StudyStroke? prefix}) {
+  void startErase(Offset local, Offset p, {StudyStroke? prefix}) {
     document!.beginErase(prefix: prefix);
-    if (_selectionReady || _selection.isNotEmpty) {
-      _update(() {
-        _selectionReady = false;
-        _selection.clear();
+    if (selectionReady || selection.isNotEmpty) {
+      update(() {
+        selectionReady = false;
+        selection.clear();
       });
     }
-    _regionSelection = null;
-    _detail.clear();
-    _contacts.last = p;
-    _eraserLasso.clear();
-    if (_eraserMode == 'lasso') {
-      _eraserLasso.add(p);
+    regionSelection = null;
+    detail.clear();
+    canvasScope.input.contacts.last = p;
+    canvasScope.input.eraserLasso.clear();
+    if (canvasScope.tools.eraserMode == 'lasso') {
+      canvasScope.input.eraserLasso.add(p);
     } else {
-      _eraseAt(p, p);
+      eraseAt(p, p);
     }
-    _updateEraserCursor(local);
+    updateEraserCursor(local);
   }
 
-  // Erase is a press-and-hold at touchdown. Once the pen has travelled,
-  // endpoint holds belong to shape recognition, even with heavy pressure.
-  void _watchPressure(PointerEvent e) {
-    final pointer = e.pointer, keep = _inkGesture.points.length - 1;
-    _inkGesture.press.observe(e, _pressureEraser ? _pressureThreshold : null, () {
-      final local = _contacts.positionOf(pointer);
-      if (!mounted || _drawingPointer != pointer || local == null) return;
-      _resetShape();
-      final prefix = keep <= 1 ? null :
-          _inkGesture.stroke(document!, _inkGesture.points.take(keep).toList());
-      _inkGesture.clear();
-      _contacts.claim(CanvasGesture.inkErasing);
-      _startErase(local, _world(local), prefix: prefix);
-      _scene.value++;
-      _live.value++;
-      unawaited(HapticFeedback.selectionClick());
-    });
-  }
-
-  void _finishSelection(Offset end) {
-    final d = document!, rectangle = Rect.fromPoints(_lasso.first, end);
-    final polygon = _lassoRectangle
-        ? _rectCorners(rectangle)
-        : [..._lasso, if (_lasso.last != end) end];
+  void finishSelection(Offset end) {
+    final d = document!, rectangle = Rect.fromPoints(canvasScope.input.lasso.first, end);
+    final polygon = lassoRectangle
+        ? rectCorners(rectangle)
+        : [...canvasScope.input.lasso, if (canvasScope.input.lasso.last != end) end];
     if (polygon.length < 3) return;
-    final r = _pointsBounds(polygon);
+    final r = pointsBounds(polygon);
     if (r.width * d.zoom < 5 || r.height * d.zoom < 5) return;
-    _groupTransform = false;
-    _setRegionSelection(r, polygon);
-    if (_captureLasso) unawaited(_captureRegionCard());
+    groupTransform = false;
+    setRegionSelection(r, polygon);
+    if (captureLasso) unawaited(captureRegionCard());
   }
 
-  void _setRegionSelection(Rect r, List<Offset> polygon, {bool keepCrop = false}) {
+  void setRegionSelection(Rect r, List<Offset> polygon, {bool keepCrop = false}) {
     final d = document!;
-    _detail.clear();
-    if (_selectionKinds.contains(StudySelectionKind.ink)) {
-      _detail.strokeIds.addAll(d.strokesInPolygon(polygon));
+    detail.clear();
+    if (selectionKinds.contains(StudySelectionKind.ink)) {
+      detail.strokeIds.addAll(d.strokesInPolygon(polygon));
     }
-    _selection.clear();
+    selection.clear();
     for (final card in d.cardsInLasso(polygon, r)) {
-      if (_selectionKinds.contains(studyCardSelectionKind(card))) {
-        _selection.add(card.id);
+      if (selectionKinds.contains(studyCardSelectionKind(card))) {
+        selection.add(card.id);
       }
     }
-    _setSelectionCrop(r, polygon);
-    if (keepCrop || _captureLasso) {
-      _cropOnly = true;
+    setSelectionCrop(r, polygon);
+    if (keepCrop || captureLasso) {
+      cropOnly = true;
       return;
     }
-    if (_selection.length == 1 && _detail.strokeIds.isEmpty) {
-      _detail.clear();
-      final card = d.cardById(_selection.single)!;
-      _selectionPolygon = card.corners;
-      _selectionBounds = _regionSelection = card.visualBounds;
-      _detail.region = _regionSelection;
-      _cropOnly = false;
+    if (selection.length == 1 && detail.strokeIds.isEmpty) {
+      detail.clear();
+      final card = d.cardById(selection.single)!;
+      selectionPolygon = card.corners;
+      selectionBounds = regionSelection = card.visualBounds;
+      detail.region = regionSelection;
+      cropOnly = false;
       return;
     }
-    _cropOnly = _selection.isEmpty && _detail.strokeIds.isEmpty;
-    if (_cropOnly) _clearSelection();
+    cropOnly = selection.isEmpty && detail.strokeIds.isEmpty;
+    if (cropOnly) clearSelection();
   }
 
   // Keep the attachment and its handles on the same area, even if the lasso
   // intersects only part of a stroke or document.
-  void _setSelectionCrop(Rect region, List<Offset> polygon) {
-    _selectionPolygon = List<Offset>.of(polygon);
-    _regionSelection = region;
-    _selectionBounds = region;
-    _detail.region = region;
+  void setSelectionCrop(Rect region, List<Offset> polygon) {
+    selectionPolygon = List<Offset>.of(polygon);
+    regionSelection = region;
+    selectionBounds = region;
+    detail.region = region;
     // A resized region is a different picture.
-    _selectionReady = true;
-    _cursor.value++;
+    selectionReady = true;
+    canvasScope.input.cursor.value++;
   }
 
-  Rect? _boundsOfSelection() {
+  Rect? boundsOfSelection() {
     final d = document!;
     final bounds = [
-      for (final id in _detail.strokeIds) ?d.strokeById(id)?.bounds,
-      for (final id in _selection) ?d.cardById(id)?.visualBounds,
+      for (final id in detail.strokeIds) ?d.strokeById(id)?.bounds,
+      for (final id in selection) ?d.cardById(id)?.visualBounds,
     ];
-    return bounds.isEmpty
-        ? null
-        : bounds.reduce((a, b) => a.expandToInclude(b));
+    return bounds.isEmpty ? null : bounds.reduce((a, b) => a.expandToInclude(b));
   }
 
-  void _styleInk(Rect bounds, {int? color, double? width}) {
+  void styleInk(Rect bounds, {int? color, double? width}) {
     final d = document!;
-    final ink = d
-        .selectedInk(const {}, _detail.strokeIds)
-        .where((s) => d.editable(s.layer))
-        .toList();
+    final ink = d.selectedInk(const {}, detail.strokeIds).where((s) => d.editable(s.layer)).toList();
     if (ink.isEmpty) return;
     d.checkpointTransform(const [], ink);
-    d.transformInk(
-      _detail.strokeIds,
-      bounds,
-      bounds,
-      color: color,
-      width: width,
-    );
-    _cursor.value++;
-    _update(() {});
+    d.transformInk(detail.strokeIds, bounds, bounds, color: color, width: width);
+    canvasScope.input.cursor.value++;
+    update(() {});
   }
 
-  void _duplicateSelection({Offset? offset}) {
+  void duplicateSelection({Offset? offset}) {
     final d = document!;
-    final bounds = _selectionBounds ?? _boundsOfSelection();
+    final bounds = selectionBounds ?? boundsOfSelection();
     if (bounds == null) return;
-    final cards = d.cardsById(_selection).where((c) => c.duplicable).toList();
+    final cards = d.cardsById(selection).where((c) => c.duplicable).toList();
     final cardIds = {for (final c in cards) c.id: studyId()};
-    final ink = d.selectedInk(cardIds.keys.toSet(), _detail.strokeIds);
+    final ink = d.selectedInk(cardIds.keys.toSet(), detail.strokeIds);
     if (cards.isEmpty && ink.isEmpty) return;
     if (d.cards.length + cards.length > 2000 ||
         d.strokes.length + ink.length > 29000 ||
         d.inkPointCount + ink.fold<int>(0, (n, s) => n + s.points.length) > 490000) {
-      _toast(l10n.studyCardLimit, kind: ToastKind.warning);
+      toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }
     if (!d.editable(d.activeLayer)) {
-      _toast(l10n.studyLayerUnavailable, kind: ToastKind.warning);
+      toast(l10n.studyLayerUnavailable, kind: ToastKind.warning);
       return;
     }
     d.checkpointAppend();
-    final direct = _tool != StudyTool.region;
+    final direct = canvasScope.tools.activeTool != StudyTool.region;
     final delta =
         offset ??
-        (_visibleWorld.contains(bounds.center)
+        (canvasScope.viewport.visibleWorld.contains(bounds.center)
             ? Offset(28 / d.zoom, 28 / d.zoom)
-            : _visibleWorld.center - bounds.center);
+            : canvasScope.viewport.visibleWorld.center - bounds.center);
     final gestureIds = {for (final s in ink) s.gesture: studyId()};
-    _detail.clear();
-    _selection.clear();
+    detail.clear();
+    selection.clear();
     for (final card in cards) {
       final copy = card.copy(id: cardIds[card.id])
         ..pdfColumn = cardIds[card.pdfColumn] ?? ''
@@ -174,7 +156,7 @@ extension _StudyInteraction on StudyCanvasState {
         ..positionLocked = false
         ..rect = card.rect.shift(delta);
       d.cards.add(copy);
-      _selection.add(copy.id);
+      selection.add(copy.id);
     }
     for (final s in ink) {
       final copy = s.withPoints(
@@ -185,40 +167,34 @@ extension _StudyInteraction on StudyCanvasState {
         anchor: cardIds[s.anchor],
       );
       d.strokes.add(copy);
-      if (!direct || !_selection.contains(copy.anchor)) {
-        _detail.strokeIds.add(copy.id);
+      if (!direct || !selection.contains(copy.anchor)) {
+        detail.strokeIds.add(copy.id);
       }
     }
-    _tool = direct ? StudyTool.select : StudyTool.region;
-    _selectionBounds = _boundsOfSelection();
-    _selectionPolygon = [];
-    _regionSelection = direct ? null : _selectionBounds;
-    _detail.region = _regionSelection;
-    _selectionReady = !direct && (_selection.length != 1 || _detail.strokeIds.isNotEmpty);
-    _cropOnly = false;
-    _groupTransform = false;
+    canvasScope.tools.activeTool = direct ? StudyTool.select : StudyTool.region;
+    selectionBounds = boundsOfSelection();
+    selectionPolygon = [];
+    regionSelection = direct ? null : selectionBounds;
+    detail.region = regionSelection;
+    selectionReady = !direct && (selection.length != 1 || detail.strokeIds.isNotEmpty);
+    cropOnly = false;
+    groupTransform = false;
     d.changed();
   }
 
-  void _deleteSelection() => _removeCards(_selection, includeSelectedInk: true);
+  void deleteSelection() => removeCards(selection, includeSelectedInk: true);
 
-  void _removeCards(Set<String> ids, {bool includeSelectedInk = false}) {
-    if (ids.contains(_recordingCard)) unawaited(_finishRecording());
+  void removeCards(Set<String> ids, {bool includeSelectedInk = false}) {
+    if (ids.contains(canvasScope.media.recordingCard)) unawaited(canvasScope.media.finishRecording());
     final d = document!;
-    final cards = d.cards
-        .where(
-          (c) =>
-              ids.contains(c.id) && d.canRemoveCard(c),
-        )
-        .map((c) => c.id)
-        .toSet();
+    final cards = d.cards.where((c) => ids.contains(c.id) && d.canRemoveCard(c)).map((c) => c.id).toSet();
     final selected = Set<String>.of(cards);
     cards.addAll(d.cards.where((c) => selected.contains(c.pdfColumn)).map((c) => c.id));
     final ink = d.strokes
         .where(
           (s) =>
               d.editable(s.layer) &&
-              ((includeSelectedInk && _detail.strokeIds.contains(s.id)) || cards.contains(s.anchor)),
+              ((includeSelectedInk && detail.strokeIds.contains(s.id)) || cards.contains(s.anchor)),
         )
         .map((s) => s.id)
         .toSet();
@@ -227,30 +203,29 @@ extension _StudyInteraction on StudyCanvasState {
     if (cards.contains('lecture')) unawaited(widget.ctl.pause());
     d.cards.removeWhere((c) => cards.contains(c.id));
     d.strokes.removeWhere((s) => ink.contains(s.id));
-    d.connections.removeWhere(
-      (c) => cards.contains(c.from) || cards.contains(c.to),
-    );
-    _selection.clear();
-    _detail.clear();
-    _selectionReady = false;
-    _selectionBounds = null;
-    _regionSelection = null;
+    d.connections.removeWhere((c) => cards.contains(c.from) || cards.contains(c.to));
+    selection.clear();
+    detail.clear();
+    selectionReady = false;
+    selectionBounds = null;
+    regionSelection = null;
     d.changed();
   }
 
-  void _clearSelection() => _update(() {
-    _selectionReady = false;
-    _selectionBounds = null;
-    _regionSelection = null;
-    _selection.clear();
-    _detail.clear();
-    _cursor.value++;
+  void clearSelection() => update(() {
+    selectionReady = false;
+    selectionBounds = null;
+    regionSelection = null;
+    selection.clear();
+    detail.clear();
+    canvasScope.input.cursor.value++;
   });
 
-  bool get _hasSelectedImage => document!.cards.any((card) =>
-      _selection.contains(card.id) &&
-      (card.type == 'image' ||
-          (const {'pdf', 'pdfdoc'}.contains(card.type) && card.text.trim().isEmpty)));
+  bool get hasSelectedImage => document!.cards.any(
+    (card) =>
+        selection.contains(card.id) &&
+        (card.type == 'image' || (const {'pdf', 'pdfdoc'}.contains(card.type) && card.text.trim().isEmpty)),
+  );
 
   /// What the selection binds, one entry per source, as the composer names it.
 }

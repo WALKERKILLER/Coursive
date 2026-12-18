@@ -36,7 +36,7 @@ Future<void> main(List<String> arguments) async {
   final app = AppState(daemon);
   profile.bind(app);
   unawaited(app.init());
-  ActivityTracker.instance = ActivityTracker(app);
+  ActivityTracker.bind(app);
   if (Platform.isAndroid) BackgroundWork(app);
   final screen = ScreenContext();
   final players = PlayerHub();

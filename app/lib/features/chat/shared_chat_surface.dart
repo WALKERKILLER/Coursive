@@ -1,55 +1,24 @@
+import '../study_canvas/study_shelf_ui.dart';
 import 'package:flutter/material.dart';
 
-import 'attachment_composer.dart';
-import 'attachment_preview.dart';
+import '../assistant/attachment_composer.dart';
+import '../assistant/attachment_preview.dart';
 import 'chat_session_adapter.dart';
 
-/// Layout and accessibility are common. Renderers supply native tool,
-/// evidence and approval widgets without serializing them into Markdown.
-class ChatRow<T> {
-  const ChatRow(this.session, this.index);
-  final ChatSessionAdapter<T> session;
-  final int index;
-  T get value => session.rows[index];
-  bool get newest => index == session.rows.length - 1;
-  bool get running => session.running(value);
-  Iterable<T> get predecessors sync* {
-    for (var i = index - 1; i >= 0; i--) {
-      yield session.rows[i];
-    }
-  }
-
-  Widget attachments({PlaceCards? place, bool Function(String)? contains}) {
-    final files = session.files(value);
-    if (files.isEmpty) return const SizedBox.shrink();
-    return AttachmentChips(
-      session.api,
-      files,
-      space: session.space,
-      canvas: session.canvas,
-      place: place,
-      contains: contains,
-      remove: session.busy ? null : (file) => session.detach(value, file),
-    );
-  }
-}
+import 'chat_message_view.dart';
 
 class SharedChatSurface<T> extends StatelessWidget {
   const SharedChatSurface({
     super.key,
     required this.session,
     required this.controller,
-    required this.message,
     this.empty,
     this.padding = EdgeInsets.zero,
     this.shrinkWrap = false,
     this.anchored = false,
-    this.actions,
   });
   final ChatSessionAdapter<T> session;
   final ScrollController controller;
-  final Widget Function(BuildContext, ChatRow<T>) message;
-  final Widget Function(T)? actions;
   final Widget? empty;
   final EdgeInsets padding;
   final bool shrinkWrap;
@@ -60,17 +29,28 @@ class SharedChatSurface<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final count = session.rows.length;
     Widget buildRow(BuildContext context, int i) {
-      final row = ChatRow<T>(session, i);
-      final content = message(context, row);
+      final row = session.project(i);
+      final value = session.rows[i];
+      final files = session.files(value);
+      final bars = row.links?.owner.bars;
       return Semantics(
         container: true,
-        liveRegion: row.newest && row.running,
-        child: actions == null
-            ? content
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [content, actions!(row.value)],
-              ),
+        liveRegion: i == count - 1 && (row.streaming || session.running(value)),
+        child: ChatMessageView(
+          model: row,
+          busy: session.busy,
+          attachments: files.isEmpty
+              ? null
+              : AttachmentChips(
+                  session.api,
+                  files,
+                  space: session.space,
+                  canvas: session.canvas,
+                  place: bars?.placeChatCards,
+                  contains: bars?.hasChatCard,
+                  remove: session.busy ? null : (file) => session.detach(value, file),
+                ),
+        ),
       );
     }
 

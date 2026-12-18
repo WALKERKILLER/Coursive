@@ -1,14 +1,36 @@
-part of 'study_canvas.dart';
+import '../../core/chat_core.dart';
+import '../../l10n/l10n.dart';
+import '../assistant/assistant_controller.dart';
+import 'canvas_workspace.dart';
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'study_attachment.dart';
+import 'study_canvas_cards.dart';
+import 'study_citations.dart';
+import 'study_conversation_ui.dart';
+import 'study_document.dart';
+import 'study_interaction.dart';
+import 'study_markdown_reader.dart';
+import 'study_query.dart';
+import 'study_snapshot_capture.dart';
+import 'study_visual.dart';
+import 'text_fingerprint.dart';
 
 /// One run per card, retained by the open canvas even when the corresponding
 /// reader or aside is offscreen. Only ending the canvas session cancels a run.
-class _CanvasThreadSession extends ChangeNotifier {
-  _CanvasThreadSession(this.owner, this.threadCard, this.initialData);
-  final StudyCanvasState owner;
+class CanvasThreadSession extends ChangeNotifier {
+  CanvasThreadSession(this.owner, this.threadCard, this.initialData);
+  final CanvasWorkspace owner;
   StudyCard threadCard;
   final Map? initialData;
   bool _closed = false;
-  bool get mounted => !_closed && owner.mounted && !owner._disposed;
+  bool get mounted => !_closed && owner.mounted && !owner.repository.disposed;
   BuildContext get context => owner.context;
   void change(VoidCallback mutation) {
     if (!mounted) return;
@@ -27,21 +49,16 @@ class _CanvasThreadSession extends ChangeNotifier {
   bool busy = false, loading = false;
   bool _stopRequested = false;
   Timer? saveTimer, pollTimer;
-  int _asideAnswerVersion = 0;
+  int asideAnswerVersion = 0;
   Future<void> saving = Future.value();
-  Map<String, dynamic> get query =>
-      jsonDecode(jsonEncode(data!['query'])) as Map<String, dynamic>;
+  Map<String, dynamic> get query => jsonDecode(jsonEncode(data!['query'])) as Map<String, dynamic>;
   final core = ChatCoreController();
   List get turns => data!['turns'] as List;
-  StudyAnchor? get _asideAnchor =>
-      threadCard.passageAside ? threadCard.sources.firstOrNull : null;
+  StudyAnchor? get _asideAnchor => threadCard.passageAside ? threadCard.sources.firstOrNull : null;
   bool get usesCourseSources => data?['context_scope'] == 'course';
 
   void setCourseScope(bool enabled) {
-    if (owner.widget.standalone ||
-        data == null ||
-        busy ||
-        usesCourseSources == enabled) {
+    if (owner.widget.standalone || data == null || busy || usesCourseSources == enabled) {
       return;
     }
     change(() => data!['context_scope'] = enabled ? 'course' : 'selected');
@@ -60,16 +77,12 @@ class _CanvasThreadSession extends ChangeNotifier {
       core.store.index(turns);
       data!['draft_attachments'] ??= <dynamic>[];
       data!['context_scope'] ??=
-          _asideAnchor != null &&
-              !owner.widget.standalone &&
-              (data!['revision'] ?? 0) == 0
+          _asideAnchor != null && !owner.widget.standalone && (data!['revision'] ?? 0) == 0
           ? 'course'
           : 'selected';
       final draft = '${data!['draft'] ?? ''}', passage = _asideAnchor;
       // Earlier builds placed their suggested question in the editable draft.
-      final generatedDraft =
-          passage != null &&
-          draft == '「${passage.quote}」\n${l10n.studyPassageQuestion}';
+      final generatedDraft = passage != null && draft == '「${passage.quote}」\n${l10n.studyPassageQuestion}';
       input.text = generatedDraft ? '' : draft;
       for (final t in turns) {
         studyUpgradeCitations(t as Map);
@@ -79,7 +92,7 @@ class _CanvasThreadSession extends ChangeNotifier {
         }
       }
       change(() {});
-      _summarize();
+      summarize();
       if (generatedDraft) {
         await save();
         if (!mounted) return;
@@ -95,7 +108,7 @@ class _CanvasThreadSession extends ChangeNotifier {
           await attachSnapshot(initial['snapshot'] as StudySnapshot);
         }
         // Apply the initial question or open the requested source chooser.
-        owner._initialConversations.remove(threadCard.id);
+        owner.drawer.initialConversations.remove(threadCard.id);
         if (!mounted) return;
         if (initial['send'] is String) {
           data!['allow_images'] = initial['allow_images'] == true;
@@ -113,8 +126,8 @@ class _CanvasThreadSession extends ChangeNotifier {
   }
 
   /// Tells this conversation's node how far it went.
-  void _summarize() {
-    if (data == null || owner._disposed) return;
+  void summarize() {
+    if (data == null || owner.repository.disposed) return;
     final summary = <String, Object>{
       'turns': turns.length,
       'last': turns.isEmpty ? '' : '${(turns.last as Map)['question'] ?? ''}',
@@ -129,19 +142,19 @@ class _CanvasThreadSession extends ChangeNotifier {
       }
       summary['first'] = question.trim().replaceAll(RegExp(r'\s+'), ' ');
     }
-    if (mapEquals(owner._threadSummary[threadCard.id], summary)) return;
-    owner._threadSummary[threadCard.id] = summary;
-    owner._threadTick.value++;
+    if (mapEquals(owner.drawer.threadSummary[threadCard.id], summary)) return;
+    owner.drawer.threadSummary[threadCard.id] = summary;
+    owner.drawer.threadTick.value++;
     if (threadCard.collapsed && threadCard.canvasAside) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !threadCard.collapsed) return;
-        owner._update(() {
-          owner._fitFoldedAside(threadCard);
-          if (owner._selection.contains(threadCard.id)) {
-            owner._selectionBounds = owner._boundsOfSelection();
+        owner.update(() {
+          owner.scene.fitFoldedAside(threadCard);
+          if (owner.edits.selection.contains(threadCard.id)) {
+            owner.edits.selectionBounds = owner.edits.boundsOfSelection();
           }
         });
-        owner._scene.value++;
+        owner.scene.invalidateScene();
       });
     }
   }
@@ -155,7 +168,7 @@ class _CanvasThreadSession extends ChangeNotifier {
   Future<bool> save() async {
     saveTimer?.cancel();
     if (data == null) return false;
-    _summarize();
+    summarize();
     bool ok = true;
     data!.remove('activeLeafId');
     data!.addAll(core.store.snapshot(turns));
@@ -195,10 +208,7 @@ class _CanvasThreadSession extends ChangeNotifier {
     }
     change(() {});
     try {
-      final attachment = await snapshot.upload(
-        owner.widget.api,
-        owner.widget.apiWorkspace,
-      );
+      final attachment = await snapshot.upload(owner.widget.api, owner.widget.apiWorkspace);
       if (!mounted) return;
       pendingSnapshots.remove(snapshot);
       if (!attachments.any((a) => a['id'] == attachment['id'])) {
@@ -212,10 +222,7 @@ class _CanvasThreadSession extends ChangeNotifier {
     }
   }
 
-  Future<void> bind(
-    Map<String, dynamic> added,
-    List<Map<String, dynamic>> images,
-  ) async {
+  Future<void> bind(Map<String, dynamic> added, List<Map<String, dynamic>> images) async {
     if (data == null || busy || loading) return;
     final previous = query;
     final q = query;
@@ -227,12 +234,7 @@ class _CanvasThreadSession extends ChangeNotifier {
     if (replaced.contains((q['selection'] as Map?)?['object_id'])) {
       q['selection'] = {};
     }
-    for (final key in [
-      'selections',
-      'object_pages',
-      'object_video_ms',
-      'video_ranges',
-    ]) {
+    for (final key in ['selections', 'object_pages', 'object_video_ms', 'video_ranges']) {
       (q[key] as Map?)?.removeWhere((id, _) => replaced.contains(id));
     }
     if ((added['selection'] as Map?)?.isNotEmpty == true) {
@@ -244,18 +246,9 @@ class _CanvasThreadSession extends ChangeNotifier {
       q.remove('from_ms');
       q.remove('to_ms');
     }
-    q['selections'] = {
-      ...?q['selections'] as Map?,
-      ...?added['selections'] as Map?,
-    };
-    q['object_pages'] = {
-      ...?q['object_pages'] as Map?,
-      ...?added['object_pages'] as Map?,
-    };
-    q['object_video_ms'] = {
-      ...?q['object_video_ms'] as Map?,
-      ...?added['object_video_ms'] as Map?,
-    };
+    q['selections'] = {...?q['selections'] as Map?, ...?added['selections'] as Map?};
+    q['object_pages'] = {...?q['object_pages'] as Map?, ...?added['object_pages'] as Map?};
+    q['object_video_ms'] = {...?q['object_video_ms'] as Map?, ...?added['object_video_ms'] as Map?};
     visuals.removeWhere((id, _) => studyVisualBindingChanged(id, previous, q));
     visualFingerprints.removeWhere((id, _) => !visuals.containsKey(id));
     data!['query'] = q;
@@ -272,10 +265,10 @@ class _CanvasThreadSession extends ChangeNotifier {
     bool repaired = false;
     change(() => loading = true);
     try {
-      if (!await owner.flush()) {
+      if (!await owner.mount.flush()) {
         if (mounted) {
           change(() {
-            error = owner._remotePending
+            error = owner.repository.remotePending
                 ? l10n.studyConversationConflict
                 : l10n.studyConversationUnsaved;
             preview = null;
@@ -297,31 +290,21 @@ class _CanvasThreadSession extends ChangeNotifier {
         if (repaired) referenceNotice = l10n.studyReferencesRemoved;
         // Removing unrelated video timing fields must not discard a fresh PDF
         // crop. Revoke only attachments whose actual source binding changed.
-        visuals.removeWhere(
-          (id, _) => studyVisualBindingChanged(id, previous, q),
-        );
+        visuals.removeWhere((id, _) => studyVisualBindingChanged(id, previous, q));
         visualFingerprints.removeWhere((id, _) => !visuals.containsKey(id));
         if (!await save() || !mounted) return true;
       }
-      final out = await owner.widget.api.studyContext(
-        owner.widget.apiWorkspace,
-        q,
-      );
+      final out = await owner.widget.api.studyContext(owner.widget.apiWorkspace, q);
       if (mounted) {
         change(() {
           preview = out as Map;
-          final ids = (preview!['sources'] as List)
-              .map((s) => '${s['id']}')
-              .toSet();
+          final ids = (preview!['sources'] as List).map((s) => '${s['id']}').toSet();
           visuals.removeWhere((id, _) => !ids.contains(id));
           visualFingerprints.removeWhere((id, _) => !visuals.containsKey(id));
           for (final source in preview!['sources'] as List) {
             final id = '${source['id']}';
             if (visuals.containsKey(id)) {
-              visualFingerprints.putIfAbsent(
-                id,
-                () => _fingerprint(source as Map),
-              );
+              visualFingerprints.putIfAbsent(id, () => _fingerprint(source as Map));
             }
           }
           error = null;
@@ -340,15 +323,9 @@ class _CanvasThreadSession extends ChangeNotifier {
     return repaired;
   }
 
-  void _bindAsidePassage(
-    StudyDocument d,
-    Map<String, dynamic> query,
-    StudyAnchor passage,
-  ) {
+  void _bindAsidePassage(StudyDocument d, Map<String, dynamic> query, StudyAnchor passage) {
     final id = passage.objectId;
-    final source = d.cards
-        .where((c) => c.id == id && d.visible(c.layer))
-        .firstOrNull;
+    final source = d.cards.where((c) => c.id == id && d.visible(c.layer)).firstOrNull;
     if (source == null) return;
     final objects = query['objects'] as List? ?? const [];
     if (!objects.contains(id)) query['objects'] = [id, ...objects];
@@ -360,34 +337,25 @@ class _CanvasThreadSession extends ChangeNotifier {
         passage.end > passage.start &&
         passage.end <= text.length &&
         text.substring(passage.start, passage.end) == passage.quote &&
-        (hash == null ||
-            passage.fingerprint == hash ||
-            passage.fingerprint == 'source-$hash');
+        (hash == null || passage.fingerprint == hash || passage.fingerprint == 'source-$hash');
     final active = query['selection'] as Map?;
     final selections = query['selections'] as Map?;
     selections?.remove(id);
     if (active == null || active.isEmpty || active['object_id'] == id) {
-      query['selection'] = exact
-          ? owner._passageQuery(passage)['selection']
-          : <String, dynamic>{};
+      query['selection'] = exact ? owner.reader.passageQuery(passage)['selection'] : <String, dynamic>{};
     } else if (exact) {
       final supplemental = selections ?? <String, dynamic>{};
-      supplemental[id] = owner._passageQuery(passage)['selection'];
+      supplemental[id] = owner.reader.passageQuery(passage)['selection'];
       query['selections'] = supplemental;
     }
   }
 
   int _turnsOf(Map source) {
     final objectId = (source['anchor'] as Map?)?['objectId'];
-    return owner.document?.cards
-            .where((c) => c.id == objectId)
-            .firstOrNull
-            ?.quarterTurns ??
-        0;
+    return owner.document?.cards.where((c) => c.id == objectId).firstOrNull?.quarterTurns ?? 0;
   }
 
-  String _fingerprint(Map source) =>
-      studyVisualFingerprint(source, quarterTurns: _turnsOf(source));
+  String _fingerprint(Map source) => studyVisualFingerprint(source, quarterTurns: _turnsOf(source));
 
   bool _rotatedOnly(String id, Map source) => List.generate(
     4,
@@ -399,14 +367,14 @@ class _CanvasThreadSession extends ChangeNotifier {
   /// that selection; otherwise crops are rebuilt or reported at send.
   Future<void> captureBound() async {
     final bound = query['selection'];
-    if (owner._regionSelection == null ||
+    if (owner.edits.regionSelection == null ||
         bound is! Map ||
         bound.isEmpty ||
-        jsonEncode(bound) != jsonEncode(owner._detail.json())) {
+        jsonEncode(bound) != jsonEncode(owner.edits.detail.json())) {
       return;
     }
     try {
-      final snapshot = await owner._prepareSelectionSnapshot();
+      final snapshot = await owner.transfer.prepareSelectionSnapshot();
       if (mounted) await attachSnapshot(snapshot);
     } catch (e) {
       if (mounted) change(() => error = '$e');
@@ -418,8 +386,7 @@ class _CanvasThreadSession extends ChangeNotifier {
     final id = source['anchor']['objectId'];
     if (source['id'] == 'lecture-video') q['include_video'] = false;
     q['objects'] = (q['objects'] as List? ?? []).where((v) => v != id).toList();
-    if (source['id'] == 'selected-ink' ||
-        (q['selection'] as Map?)?['object_id'] == id) {
+    if (source['id'] == 'selected-ink' || (q['selection'] as Map?)?['object_id'] == id) {
       q['selection'] = {};
     }
     (q['selections'] as Map?)?.remove(id);
@@ -436,12 +403,11 @@ class _CanvasThreadSession extends ChangeNotifier {
     question = (question ?? retry?['question'] as String? ?? input.text).trim();
     if (question.isEmpty || busy || loading || data == null) return;
     if (core.pendingFiles > 0) {
-      owner._toast(l10n.attUpload);
+      owner.toast(l10n.attUpload);
       return;
     }
     if (pendingSnapshots.isNotEmpty) return;
-    final sentAttachments =
-        jsonDecode(jsonEncode(retry?['attachments'] ?? attachments)) as List;
+    final sentAttachments = jsonDecode(jsonEncode(retry?['attachments'] ?? attachments)) as List;
     final sentScope = retry?['context_scope'] ?? data!['context_scope'];
     _stopRequested = false;
     runId = null;
@@ -474,28 +440,19 @@ class _CanvasThreadSession extends ChangeNotifier {
         (preview!['sources'] as List).any((s) => s['kind'] == 'ink') &&
         turns
             .takeWhile((t) => retry == null || t['id'] != retry['id'])
-            .any(
-              (t) =>
-                  t['state'] == 'done' &&
-                  (t['attachments'] as List? ?? const []).isNotEmpty,
-            );
-    if (!reuseInkSnapshot &&
-        sentAttachments.isEmpty &&
-        data!['allow_images'] == true) {
+            .any((t) => t['state'] == 'done' && (t['attachments'] as List? ?? const []).isNotEmpty);
+    if (!reuseInkSnapshot && sentAttachments.isEmpty && data!['allow_images'] == true) {
       try {
         if (visuals.length > 2) {
           throw FormatException(l10n.studySelectionImageLimit);
         }
         for (final source in preview!['sources'] as List) {
           final id = '${source['id']}';
-          if (visuals.containsKey(id) &&
-              visualFingerprints[id] != _fingerprint(source as Map)) {
+          if (visuals.containsKey(id) && visualFingerprints[id] != _fingerprint(source as Map)) {
             // Only the card turned: the approved region is unchanged, so the
             // crop is rebuilt below with the new rotation.
             final region = (source['anchor'] as Map?)?['region'] as List?;
-            if (_rotatedOnly(id, source) &&
-                region != null &&
-                region.isNotEmpty) {
+            if (_rotatedOnly(id, source) && region != null && region.isNotEmpty) {
               visuals.remove(id);
               visualFingerprints.remove(id);
             } else {
@@ -515,17 +472,12 @@ class _CanvasThreadSession extends ChangeNotifier {
               throw FormatException(l10n.studySelectionImageLimit);
             }
             final objectId = source['anchor']['objectId'];
-            final card = owner.document!.cards
-                .where((c) => c.id == objectId)
-                .firstOrNull;
+            final card = owner.document!.cards.where((c) => c.id == objectId).firstOrNull;
             final restored = await restoreStudyVisual(
               source as Map,
               owner.widget.api.studyImageBytes,
               quarterTurns: card?.quarterTurns ?? 0,
-              cardSize:
-                  card != null && const {'image', 'pdf'}.contains(card.type)
-                  ? card.rect.size
-                  : null,
+              cardSize: card != null && const {'image', 'pdf'}.contains(card.type) ? card.rect.size : null,
             );
             if (!mounted || _stopRequested) {
               if (mounted) change(() => busy = false);
@@ -566,16 +518,12 @@ class _CanvasThreadSession extends ChangeNotifier {
     turn.remove('error');
     turn['state'] = 'preparing';
     turn['attachments'] = sentAttachments;
-    final files = List.of(
-      retry == null ? core.files : (retry['files'] as List? ?? []),
-    );
+    final files = List.of(retry == null ? core.files : (retry['files'] as List? ?? []));
     if (files.isNotEmpty) turn['files'] = files;
     turn['context_scope'] = sentScope;
     turns.add(turn);
     if (retry == null) {
-      attachments.removeWhere(
-        (a) => sentAttachments.any((v) => v['id'] == a['id']),
-      );
+      attachments.removeWhere((a) => sentAttachments.any((v) => v['id'] == a['id']));
     }
     // Recovery can take time; keep a newer draft, including when retrying history.
     if (retry == null && input.text.trim() == question) input.clear();
@@ -619,39 +567,24 @@ class _CanvasThreadSession extends ChangeNotifier {
           passage.quote.isNotEmpty &&
           (selection['objects'] as List?)?.contains(passage.objectId) == true &&
           (selection['selection'] as Map?)?['object_id'] != passage.objectId &&
-          !(selection['selections'] as Map? ?? const {}).containsKey(
-            passage.objectId,
-          );
+          !(selection['selections'] as Map? ?? const {}).containsKey(passage.objectId);
       final out = await owner.widget.api.startCanvasRun({
         ...owner.widget.agentWorkspace,
         'conversation_id': threadCard.conversationId,
         'turn_id': turn['id'],
         'question': question,
-        if (needsExcerpt)
-          'selected_excerpt': {
-            'object_id': passage.objectId,
-            'text': passage.quote,
-          },
+        if (needsExcerpt) 'selected_excerpt': {'object_id': passage.objectId, 'text': passage.quote},
         if (assistant?.explicitModelChoice case final choice?)
-          'model_choice': {
-            'provider': choice['provider'],
-            'model': choice['model'],
-          },
+          'model_choice': {'provider': choice['provider'], 'model': choice['model']},
         'selection': selection,
         'attachments': sentAttachments,
         'context_scope': sentScope,
         if (reuseInkSnapshot) 'history_images': 'same_selection',
         if (data!['allow_images'] != true) 'history_images': 'off',
-        'allow_images':
-            !reuseInkSnapshot &&
-            sentAttachments.isEmpty &&
-            data!['allow_images'] == true,
-        if (data!['allow_images'] == true &&
-            (sentAttachments.isNotEmpty || reuseInkSnapshot))
+        'allow_images': !reuseInkSnapshot && sentAttachments.isEmpty && data!['allow_images'] == true,
+        if (data!['allow_images'] == true && (sentAttachments.isNotEmpty || reuseInkSnapshot))
           'allow_source_images': true,
-        'visuals': sentAttachments.isEmpty && data!['allow_images'] == true
-            ? visuals.values.toList()
-            : [],
+        'visuals': sentAttachments.isEmpty && data!['allow_images'] == true ? visuals.values.toList() : [],
       });
       runId = '${out['id']}';
       // The message ID is stable; the asynchronous job has its own runId.
@@ -712,7 +645,7 @@ class _CanvasThreadSession extends ChangeNotifier {
         change(() {
           busy = false;
           if (threadCard.canvasAside && identical(turn, turns.lastOrNull)) {
-            _asideAnswerVersion++;
+            asideAnswerVersion++;
           }
         });
         await save();
@@ -746,9 +679,7 @@ class _CanvasThreadSession extends ChangeNotifier {
       }
     }
     if (busy && runId != null) {
-      unawaited(
-        owner.widget.api.cancelCanvasRun(runId!).catchError((_) => null),
-      );
+      unawaited(owner.widget.api.cancelCanvasRun(runId!).catchError((_) => null));
     }
     if (data != null) unawaited(save());
     input.dispose();

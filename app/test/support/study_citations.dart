@@ -1,3 +1,4 @@
+import 'package:coursive/features/study_canvas/study_evidence.dart' show CanvasCitationMark;
 import 'package:coursive/features/study_canvas/study_canvas.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:flutter/material.dart';
@@ -88,4 +89,4 @@ Future<GlobalKey<StudyCanvasState>> openWith(
 }
 
 Finder marks() =>
-    find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CitationMark');
+    find.byType(CanvasCitationMark);

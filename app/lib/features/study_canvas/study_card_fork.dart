@@ -1,20 +1,30 @@
-part of 'study_canvas.dart';
+import '../../core/api.dart';
+import '../../core/reference_navigation.dart';
+import '../../core/study_reference.dart';
+import '../../l10n/l10n.dart';
+import '../../theme/tokens.dart';
+import '../../widgets/states.dart';
 
-// A card copied from another canvas keeps a link to where it came from.
+import 'dart:async';
 
-extension _StudyCardFork on StudyCanvasState {
-  String get _canvasId => widget.canvasId;
+import 'package:flutter/material.dart';
 
-  Future<void> _forkCard() async {
+import 'study_canvas_editing.dart';
+import 'study_document.dart';
+
+extension StudyCardFork on EditingController {
+  String get canvasId => widget.canvasId;
+
+  Future<void> forkCard() async {
     final hit = await showDialog<Map>(
       context: context,
-      builder: (_) => _CardPicker(api: widget.api, canvas: _canvasId),
+      builder: (_) => _CardPicker(api: widget.api, canvas: canvasId),
     );
     final d = document;
     if (hit == null || !mounted || d == null) return;
     try {
       final result = await widget.api.forkCard(
-        _canvasId,
+        canvasId,
         hit['canvas_id'] as String,
         hit['card_id'] as String,
       );
@@ -25,12 +35,11 @@ extension _StudyCardFork on StudyCanvasState {
       final rows = (result['objects'] as List).cast<Map>();
       final ink = (result['strokes'] as List? ?? []).cast<Map>();
       if (rows.isEmpty) return;
-      if (d.cards.length + rows.length > 2000 ||
-          d.strokes.length + ink.length > 29000) {
+      if (d.cards.length + rows.length > 2000 || d.strokes.length + ink.length > 29000) {
         throw StateError(l10n.studyCardLimit);
       }
       final card = StudyCard.fromJson({...rows.first, 'layer': d.activeLayer});
-      final delta = _visibleWorld.center - card.rect.center;
+      final delta = canvasScope.viewport.visibleWorld.center - card.rect.center;
       d.checkpoint();
       card.rect = card.rect.shift(delta);
       d.cards.add(card);
@@ -43,9 +52,7 @@ extension _StudyCardFork on StudyCanvasState {
             gesture: s.gesture,
             anchor: s.anchor,
             page: s.page,
-            points: [
-              for (final p in s.points) InkPoint(p.p + delta, p.pressure),
-            ],
+            points: [for (final p in s.points) InkPoint(p.p + delta, p.pressure)],
             color: s.color,
             width: s.width,
             tool: s.tool,
@@ -53,21 +60,18 @@ extension _StudyCardFork on StudyCanvasState {
           ),
         );
       }
-      _selection
+      selection
         ..clear()
         ..add(card.id);
       d.changed();
     } catch (e) {
       if (mounted) {
-        _toast(l10n.studyForkCardFailed('$e'), kind: ToastKind.error);
+        toast(l10n.studyForkCardFailed('$e'), kind: ToastKind.error);
       }
     }
   }
 
-  void _openOrigin(StudyOrigin origin) => openRef(
-    context,
-    CanvasRef(origin.canvasId, origin.cardId),
-  );
+  void openOrigin(StudyOrigin origin) => openRef(context, CanvasRef(origin.canvasId, origin.cardId));
 }
 
 /// Finds a card on another canvas; pops with its search hit.
@@ -98,13 +102,10 @@ class _CardPickerState extends State<_CardPicker> {
     if (!loading) return;
     debounce = Timer(const Duration(milliseconds: 180), () async {
       try {
-        final rows =
-            (await widget.api.unifiedSearch(q, canvasId: widget.canvas) as List)
-                .cast<Map>()
-                .where(
-                  (h) => h['kind'] == 'card' && h['canvas_id'] != widget.canvas,
-                )
-                .toList();
+        final rows = (await widget.api.unifiedSearch(q, canvasId: widget.canvas) as List)
+            .cast<Map>()
+            .where((h) => h['kind'] == 'card' && h['canvas_id'] != widget.canvas)
+            .toList();
         if (mounted && token == version) {
           setState(() {
             hits = rows;
@@ -178,11 +179,6 @@ class _CardPickerState extends State<_CardPicker> {
         ],
       ),
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(l10n.commonCancel),
-      ),
-    ],
+    actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonCancel))],
   );
 }

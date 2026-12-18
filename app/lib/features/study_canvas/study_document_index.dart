@@ -1,34 +1,35 @@
-part of 'study_document.dart';
+import 'dart:ui';
 
-class _IndexedStrokes extends SpatialList<StudyStroke> {
-  _IndexedStrokes(Iterable<StudyStroke> values)
-    : super(
-        (s) => s.id,
-        (s) => s.points.isEmpty ? null : s.bounds,
-        cellSize: 128,
-      ) {
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+
+import 'spatial_list.dart';
+import 'study_card.dart';
+import 'study_content.dart';
+import 'study_ink.dart';
+
+class IndexedStrokes extends SpatialList<StudyStroke> {
+  IndexedStrokes(Iterable<StudyStroke> values)
+    : super((s) => s.id, (s) => s.points.isEmpty ? null : s.bounds, cellSize: 128) {
     addAll(values);
   }
-  final _anchors = <String, Set<String>>{};
+  final anchors = <String, Set<String>>{};
   // The main index already covers strokes whose ID is their gesture ID.
   // Keep only additional members, including chunks and eraser fragments.
   final _fragments = <String, Set<String>>{};
   final pictures = StrokePictures();
   int pointCount = 0;
-  Iterable<StudyStroke> anchored(String id) =>
-      ordered(_anchors[id] ?? const []);
+  Iterable<StudyStroke> anchored(String id) => ordered(anchors[id] ?? const []);
   Iterable<StudyStroke> gestures(Set<String> ids) => ordered([
-    for (final id in ids) ...[
-      if (byId(id)?.gesture == id) id,
-      ...?_fragments[id],
-    ],
+    for (final id in ids) ...[if (byId(id)?.gesture == id) id, ...?_fragments[id]],
   ]);
 
   @override
   void attached(StudyStroke value) {
     value.attachCache(pictures);
     pointCount += value.points.length;
-    (_anchors[value.anchor] ??= {}).add(value.id);
+    (anchors[value.anchor] ??= {}).add(value.id);
     if (value.gesture != value.id) {
       (_fragments[value.gesture] ??= {}).add(value.id);
     }
@@ -38,8 +39,8 @@ class _IndexedStrokes extends SpatialList<StudyStroke> {
   void detached(StudyStroke value) {
     value.detachCache(pictures);
     pointCount -= value.points.length;
-    _anchors[value.anchor]?.remove(value.id);
-    if (_anchors[value.anchor]?.isEmpty == true) _anchors.remove(value.anchor);
+    anchors[value.anchor]?.remove(value.id);
+    if (anchors[value.anchor]?.isEmpty == true) anchors.remove(value.anchor);
     if (value.gesture == value.id) return;
     final parts = _fragments[value.gesture];
     parts?.remove(value.id);
@@ -47,8 +48,8 @@ class _IndexedStrokes extends SpatialList<StudyStroke> {
   }
 }
 
-class _CardIndex extends SpatialList<StudyCard> {
-  _CardIndex() : super((c) => c.id, (c) => c.visualBounds);
+class CardIndex extends SpatialList<StudyCard> {
+  CardIndex() : super((c) => c.id, (c) => c.visualBounds);
   final derived = <String>{};
   void _track(StudyCard value) {
     if (value.derivedAsideCard) {
@@ -83,8 +84,8 @@ class _CardIndex extends SpatialList<StudyCard> {
   }
 }
 
-class _ConnectionIndex extends SpatialList<StudyConnection> {
-  _ConnectionIndex(Rect? Function(String) resolve)
+class ConnectionIndex extends SpatialList<StudyConnection> {
+  ConnectionIndex(Rect? Function(String) resolve)
     : super((e) => e.id, (e) {
         final a = resolve(e.from), b = resolve(e.to);
         return a == null || b == null ? null : a.expandToInclude(b);

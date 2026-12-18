@@ -169,6 +169,62 @@ void main() {
       expect(RegExp(r'\d m\s+[\d.]+ [\d.]+ l\s+S').hasMatch(pdf), true);
     },
   );
+  test('vector ink and Unicode extraction preserve Chinese, code, labels and page boundaries', () async {
+    final doc = sample();
+    final card = doc.cards.last;
+    card.title = '中文标题 Study 42';
+    card.conversationId = '';
+    card.text = '中文正文段落可直接搜索。\n```\nprint(123)\n```';
+    card.rect = const ui.Rect.fromLTWH(0, 0, 450, 160);
+    doc.cards.add(
+      StudyCard(
+        id: 'long',
+        layer: 'main',
+        type: 'note',
+        title: '跨页卡片',
+        text: '第一行\n\n\n\n第二页测试',
+        rect: const ui.Rect.fromLTWH(0, 900, 400, 350),
+      ),
+    );
+    doc.connections.first
+      ..showLabel = true
+      ..label = '连线说明';
+    final file = target('unicode.pdf');
+    await CanvasSceneRenderer(await capture(doc)).pdf(file, compress: false);
+    final raw = latin1.decode(await file.readAsBytes());
+    expect(raw.contains('/ToUnicode'), isTrue);
+    expect(raw.contains('3 Tr'), isTrue);
+    expect(RegExp(r'\d m\s+[\d.]+ [\d.]+ l\s+S').hasMatch(raw), isTrue);
+    final extraction = Platform.isMacOS
+        ? await Process.run('/usr/bin/osascript', [
+            '-l',
+            'JavaScript',
+            '-e',
+            r'''
+function run(args) {
+ ObjC.import('PDFKit');
+ let doc=$.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(args[0]));
+ return ObjC.unwrap(doc.string);
+}''',
+            file.path,
+          ])
+        : await Process.run('pdftotext', ['-enc', 'UTF-8', file.path, '-']);
+    expect(extraction.exitCode, 0, reason: extraction.stderr.toString());
+    final text = extraction.stdout.toString();
+    for (final sent in [
+      '中文标题 Study 42',
+      '中文正文段落可直接搜索。',
+      'print(123)',
+      '连线说明',
+      '跨页卡片',
+      '第一行',
+      '第二页测试',
+    ]) {
+      expect(text, contains(sent));
+      expect(sent.allMatches(text), hasLength(1));
+    }
+    expect(text, isNot(contains('attachment')));
+  });
   test('rescue freezes RAM and failed disk publication retains the previous output', () async {
     final d = sample();
     final rescue = UnsavedDraft.capture(d);

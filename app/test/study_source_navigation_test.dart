@@ -1,3 +1,4 @@
+import 'package:coursive/features/study_canvas/study_evidence.dart' show CanvasCitationMark;
 import 'dart:async';
 import 'dart:convert';
 
@@ -101,7 +102,7 @@ class NavigationApi extends fixture.FixtureApi {
 /// Numbered citation [n] in an answer; course citations saved as links by
 /// the first course-scope builds load as schema 2 evidence.
 Finder mark(int n) => find.descendant(
-  of: find.byWidgetPredicate((w) => '${w.runtimeType}' == '_CitationMark'),
+  of: find.byType(CanvasCitationMark),
   matching: find.text('$n'),
 );
 

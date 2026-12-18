@@ -1,25 +1,69 @@
-part of 'study_canvas.dart';
+import '../../l10n/l10n.dart';
+import '../../widgets/states.dart';
+import 'canvas_thread_session.dart';
+import 'canvas_workspace.dart';
 
-extension _CanvasConversations on StudyCanvasState {
-  List<StudyCard> get _threads =>
-      document?.cards.where((c) => c.type == 'conversation').toList() ?? [];
+import 'dart:async';
+
+import 'package:flutter/material.dart' hide DrawerController;
+
+import 'study_agent_ui.dart';
+import 'study_attachment.dart';
+import 'study_canvas_cards.dart';
+import 'study_card_fork.dart';
+import 'study_citations.dart';
+import 'study_conversation_ui.dart';
+import 'study_document.dart';
+import 'study_drawer.dart';
+import 'study_snapshot_capture.dart';
+
+class DrawerController extends CanvasComponent {
+  DrawerController(super.canvasScope);
+  final pendingDrawerPastes = <String>{};
+  String? _drawerCanvasId;
+  var _currentDrawerKey = GlobalKey<CanvasDrawerState>();
+  GlobalKey<CanvasDrawerState> get panelKey {
+    if (_drawerCanvasId != canvasScope.edits.canvasId) {
+      _drawerCanvasId = canvasScope.edits.canvasId;
+      _currentDrawerKey = GlobalKey<CanvasDrawerState>();
+    }
+    return _currentDrawerKey;
+  }
+
+  final conversationKeys = <String, GlobalKey>{};
+  final threadSessions = <String, CanvasThreadSession>{};
+  void endConversations() {
+    for (final session in threadSessions.values) {
+      session.dispose();
+    }
+    threadSessions.clear();
+    conversationKeys.clear();
+  }
+
+  final initialConversations = <String, Map>{};
+  String? activeConversation;
+
+  /// Conversations mounted this session; a hidden one keeps its run going.
+
+  /// Last known turn count and question per conversation, for thread nodes.
+  final threadSummary = <String, Map>{};
+  final threadTick = ValueNotifier(0);
+  final messageScroll = <String?, ScrollController>{};
+
+  List<StudyCard> get threads => document?.cards.where((c) => c.type == 'conversation').toList() ?? [];
 
   /// Retain conversation identities and histories without moving saved objects.
-  void _adoptThreads(StudyDocument d) {
-    if (!d.cards.any((c) => c.id == _activeConversation)) {
-      _activeConversation = d.cards
-          .where(
-            (c) =>
-                c.type == 'conversation' &&
-                (!c.canvasAside || c.sources.isEmpty),
-          )
+  void adoptThreads(StudyDocument d) {
+    if (!d.cards.any((c) => c.id == activeConversation)) {
+      activeConversation = d.cards
+          .where((c) => c.type == 'conversation' && (!c.canvasAside || c.sources.isEmpty))
           .lastOrNull
           ?.id;
     }
   }
 
   /// Attach this selection to the drawer without changing the paper or its camera.
-  Future<void> _startConversation({
+  Future<void> startConversation({
     String? send,
     bool bind = true,
     bool allowImages = false,
@@ -31,24 +75,20 @@ extension _CanvasConversations on StudyCanvasState {
     StudyAnchor? passageAnchor,
     String? passageQuote,
   }) async {
-    final drawer = _drawerKey.currentState;
+    final drawer = panelKey.currentState;
     if (drawer == null || document == null) return;
     drawer.open();
     drawer.beginFocus();
     try {
-      final query =
-          sourceQuery ?? (bind ? _selectedQuery() : <String, dynamic>{});
+      final query = sourceQuery ?? (bind ? selectedQuery() : <String, dynamic>{});
       if (snapshot == null && captureRegion && allowImages) {
-        snapshot = await _prepareSelectionSnapshot();
+        snapshot = await canvasScope.transfer.prepareSelectionSnapshot();
       }
       if (!mounted || !drawer.mounted) return;
       final sources = snapshot?.selection['sources'] as List? ?? const [];
       final focus = <Map<String, dynamic>>[];
       if (snapshot != null) {
-        var ink = sources
-            .whereType<Map>()
-            .where((a) => a['kind'] == 'ink')
-            .firstOrNull;
+        var ink = sources.whereType<Map>().where((a) => a['kind'] == 'ink').firstOrNull;
         final bounds = snapshot.selection['bounds'];
         if (ink != null && bounds is List && bounds.length == 4) {
           final region = Rect.fromLTWH(
@@ -57,28 +97,16 @@ extension _CanvasConversations on StudyCanvasState {
             (bounds[2] as num).toDouble(),
             (bounds[3] as num).toDouble(),
           );
-          final full = document!.linkedInkBounds(
-            (ink['stroke_ids'] as List? ?? []).cast<String>(),
-          );
+          final full = document!.linkedInkBounds((ink['stroke_ids'] as List? ?? []).cast<String>());
           if (full != null && full.overlaps(region)) {
-            ink = StudyAnchor.fromJson(
-              ink,
-              inkRegion: _normalizeRegion(full.intersect(region), full),
-            ).json();
+            ink = StudyAnchor.fromJson(ink, inkRegion: normalizeRegion(full.intersect(region), full)).json();
           }
         }
         focus.add({
           'id': studyId(),
           'kind': 'region',
           'label': l10n.drawerRegion,
-          'anchor':
-              ink ??
-              {
-                'id': studyId(),
-                'kind': 'ink',
-                'region': bounds,
-                'objectId': '',
-              },
+          'anchor': ink ?? {'id': studyId(), 'kind': 'ink', 'region': bounds, 'objectId': ''},
         });
       }
       final effective = snapshot?.query ?? query;
@@ -89,24 +117,12 @@ extension _CanvasConversations on StudyCanvasState {
       for (final card in document!.cards.where((c) => ids.contains(c.id))) {
         final selection =
             (query['selections'] as Map?)?[card.id] ??
-            ((query['selection'] as Map?)?['object_id'] == card.id
-                ? query['selection']
-                : null);
-        StudyAnchor? a = passageAnchor?.objectId == card.id
-            ? passageAnchor
-            : null;
-        if (a == null &&
-            selection is Map &&
-            selection['start'] is int &&
-            selection['end'] is int) {
-          final start = selection['start'] as int,
-              end = selection['end'] as int;
+            ((query['selection'] as Map?)?['object_id'] == card.id ? query['selection'] : null);
+        StudyAnchor? a = passageAnchor?.objectId == card.id ? passageAnchor : null;
+        if (a == null && selection is Map && selection['start'] is int && selection['end'] is int) {
+          final start = selection['start'] as int, end = selection['end'] as int;
           if (start >= 0 && end > start && end <= card.contentText.length) {
-            final quote = card.contentText
-                .substring(start, end)
-                .characters
-                .take(1800)
-                .toString();
+            final quote = card.contentText.substring(start, end).characters.take(1800).toString();
             a = StudyAnchor(
               id: 'object-${card.id}',
               objectId: card.id,
@@ -131,28 +147,18 @@ extension _CanvasConversations on StudyCanvasState {
             );
           }
         }
-        final selected = sources
-            .whereType<Map>()
-            .where((a) => a['objectId'] == card.id)
-            .firstOrNull;
+        final selected = sources.whereType<Map>().where((a) => a['objectId'] == card.id).firstOrNull;
         final page = a?.page ?? (card.type == 'pdfdoc' ? card.page : 0);
-        final label = _cardHeader(card);
+        final label = canvasScope.scene.cardHeader(card);
         focus.add({
           'id': studyId(),
           'kind': a == null ? 'card' : 'passage',
-          'label': (page > 0 ? '$label · P$page' : label).characters
-              .take(100)
-              .toString(),
+          'label': (page > 0 ? '$label · P$page' : label).characters.take(100).toString(),
           'object_id': card.id,
           if (a != null)
             'anchor': a.json()
           else if (page > 0)
-            'anchor': StudyAnchor(
-              id: studyId(),
-              objectId: card.id,
-              kind: 'pdf',
-              page: page,
-            ).json()
+            'anchor': StudyAnchor(id: studyId(), objectId: card.id, kind: 'pdf', page: page).json()
           else
             'anchor': ?selected,
           if (a != null && a.quote.isNotEmpty)
@@ -161,7 +167,7 @@ extension _CanvasConversations on StudyCanvasState {
       }
       drawer.attach(focus, snapshot);
     } catch (error) {
-      if (mounted) _toast('$error', kind: ToastKind.error);
+      if (mounted) toast('$error', kind: ToastKind.error);
       return;
     } finally {
       if (drawer.mounted) drawer.finishFocus();
@@ -172,8 +178,8 @@ extension _CanvasConversations on StudyCanvasState {
   }
 
   /// A place for a new node at the right of what is in view, clear of cards.
-  Rect _freeSpot(Size size) {
-    final view = _visibleWorld;
+  Rect freeSpot(Size size) {
+    final view = canvasScope.viewport.visibleWorld;
     var rect = Rect.fromLTWH(
       view.right - size.width - 48 / document!.zoom,
       view.top + 96 / document!.zoom,
@@ -182,10 +188,7 @@ extension _CanvasConversations on StudyCanvasState {
     );
     for (
       var i = 0;
-      i < 60 &&
-          document!.cards.any(
-            (c) => c.onCanvas && c.visualBounds.inflate(16).overlaps(rect),
-          );
+      i < 60 && document!.cards.any((c) => c.onCanvas && c.visualBounds.inflate(16).overlaps(rect));
       i++
     ) {
       rect = rect.shift(Offset(0, size.height + 24));
@@ -194,30 +197,23 @@ extension _CanvasConversations on StudyCanvasState {
   }
 
   /// Keep an editable answer linked to the original turn and sources.
-  void _pinAnswer(
-    Map turn,
-    String conversation, {
-    String? text,
-    String? title,
-  }) {
+  void pinAnswer(Map turn, String conversation, {String? text, String? title}) {
     final d = document;
     final answer = (text ?? studyPlainAnswer('${turn['answer'] ?? ''}')).trim();
     if (d == null || answer.isEmpty || !d.editable(d.activeLayer)) return;
-    final pinned = _pinnedCard(turn, conversation, const []);
+    final pinned = pinnedCard(turn, conversation, const []);
     if (pinned != null) {
-      _revealCard(pinned);
+      revealCard(pinned);
       return;
     }
     if (d.cards.length >= 2000) {
-      _toast('画布卡片已达上限');
+      toast('画布卡片已达上限');
       return;
     }
     final question = '${turn['question'] ?? 'AI 解答'}';
     final anchors = studyAnswerSources(turn, d.cards, widget.canvasId);
-    final source = d.cards
-        .where((c) => anchors.any((a) => a.objectId == c.id))
-        .firstOrNull;
-    final rect = _placeNear(source?.visualBounds, const Size(400, 300));
+    final source = d.cards.where((c) => anchors.any((a) => a.objectId == c.id)).firstOrNull;
+    final rect = placeNear(source?.visualBounds, const Size(400, 300));
     d.checkpoint();
     d.cards.add(
       StudyCard(
@@ -233,54 +229,38 @@ extension _CanvasConversations on StudyCanvasState {
     );
     d.changed();
     // Pinning is an explicit placement action; carry the view to the card.
-    if (_focusedMaterial != null) _closeMaterialReader();
+    if (canvasScope.reader.focusedMaterial != null) canvasScope.reader.closeMaterialReader();
     _reveal(rect);
     FocusManager.instance.primaryFocus?.unfocus();
-    _toast('已留在画布，可移动、编辑或撤销');
+    toast('已留在画布，可移动、编辑或撤销');
   }
 
-  Future<void> _askAboutExercise(
-    StudyCard card,
-    int index, {
-    required bool review,
-  }) {
+  Future<void> askAboutExercise(StudyCard card, int index, {required bool review}) {
     final question = card.blocks[index].text;
     final answer = card.responses['$index']?.trim() ?? '';
     final d = document!;
     final excerpts = card.sources
         .where((a) {
           if (a.quote.isEmpty || a.end <= a.start) return false;
-          final view = _evidenceView({
-            'kind': 'exact_text',
-            'anchor': a.json(),
-          });
+          final view = canvasScope.evidence.evidenceView({'kind': 'exact_text', 'anchor': a.json()});
           return view.problem == null && view.page == 0;
         })
         .take(3)
         .map((a) => a.quote.characters.take(300).toString());
-    final quoted = excerpts.isEmpty
-        ? ''
-        : '\n\n讲义来源摘录\n${excerpts.join('\n\n')}';
-    return _startConversation(
+    final quoted = excerpts.isEmpty ? '' : '\n\n讲义来源摘录\n${excerpts.join('\n\n')}';
+    return startConversation(
       sourceQuery: {
         'revision': d.revision,
         'objects': [card.id],
         'selection': <String, dynamic>{},
       },
-      send: review
-          ? '${l10n.studyHandoutReviewPrompt}\n\n题目\n$question\n\n我的作答\n$answer$quoted'
-          : null,
+      send: review ? '${l10n.studyHandoutReviewPrompt}\n\n题目\n$question\n\n我的作答\n$answer$quoted' : null,
     );
   }
 
   // Use painted bounds, even on hidden layers that can be revealed later.
   // Each downward step clears at least one more obstacle.
-  Rect _placeNear(
-    Rect? source,
-    Size size, {
-    StudyCard? except,
-    Rect? preferred,
-  }) {
+  Rect placeNear(Rect? source, Size size, {StudyCard? except, Rect? preferred}) {
     final d = document!;
     const gap = 24.0;
     final obstacles = <Rect>[
@@ -292,9 +272,7 @@ extension _CanvasConversations on StudyCanvasState {
     ];
     bool free(Rect r) => !obstacles.any(r.overlaps);
     if (preferred != null && free(preferred)) return preferred;
-    final start = source == null
-        ? _freeSpot(size)
-        : Offset(source.right + gap, source.top) & size;
+    final start = source == null ? freeSpot(size) : Offset(source.right + gap, source.top) & size;
     final candidates = [
       start,
       if (source != null) ...[
@@ -308,9 +286,7 @@ extension _CanvasConversations on StudyCanvasState {
     var y = start.top;
     for (final barrier in obstacles..sort((a, b) => a.top.compareTo(b.top))) {
       if (barrier.top >= y + size.height) break;
-      if (barrier.bottom > y &&
-          barrier.right > start.left &&
-          barrier.left < start.right) {
+      if (barrier.bottom > y && barrier.right > start.left && barrier.left < start.right) {
         y = barrier.bottom + gap;
       }
     }
@@ -320,71 +296,62 @@ extension _CanvasConversations on StudyCanvasState {
   /// Brings [rect] into view at the current zoom when it is not already.
   void _reveal(Rect rect) {
     final d = document!;
-    final view = _visibleWorld.deflate(64 / d.zoom);
+    final view = canvasScope.viewport.visibleWorld.deflate(64 / d.zoom);
     if (view.contains(rect.topLeft) && view.contains(rect.bottomRight)) return;
-    _flyTo(_viewport.center(Offset.zero) - rect.center * d.zoom, d.zoom);
+    canvasScope.viewport.flyTo(canvasScope.viewport.size.center(Offset.zero) - rect.center * d.zoom, d.zoom);
   }
 
   /// The card a turn was pinned as, found by its generation; edits keep the
   /// link. Cards pinned before generations match by text only when that
   /// answer occurs once in [turns].
-  StudyCard? _pinnedCard(Map turn, String conversation, List turns) {
+  StudyCard? pinnedCard(Map turn, String conversation, List turns) {
     final d = document;
     if (d == null) return null;
     final generation = studyPinGeneration(conversation, '${turn['id']}');
-    final linked = d.cards
-        .where((c) => c.pinnedAnswer && c.generation == generation)
-        .lastOrNull;
+    final linked = d.cards.where((c) => c.pinnedAnswer && c.generation == generation).lastOrNull;
     if (linked != null || turns.isEmpty) return linked;
     final answer = '${turn['answer'] ?? ''}'.trim();
-    final same = turns.where(
-      (t) => '${(t as Map)['answer'] ?? ''}'.trim() == answer,
-    );
+    final same = turns.where((t) => '${(t as Map)['answer'] ?? ''}'.trim() == answer);
     if (answer.isEmpty || same.length != 1) return null;
     final plain = studyPlainAnswer(answer).trim();
     return d.cards
-        .where(
-          (c) =>
-              c.type == 'text' &&
-              c.generation.isEmpty &&
-              (c.text == answer || c.text == plain),
-        )
+        .where((c) => c.type == 'text' && c.generation.isEmpty && (c.text == answer || c.text == plain))
         .lastOrNull;
   }
 
   /// Selects a pinned card and carries the view to it.
-  void _revealCard(StudyCard card) {
-    if (_focusedMaterial != null && _focusedMaterial?.id != card.id) {
-      _closeMaterialReader();
+  void revealCard(StudyCard card) {
+    if (canvasScope.reader.focusedMaterial != null && canvasScope.reader.focusedMaterial?.id != card.id) {
+      canvasScope.reader.closeMaterialReader();
     }
     final d = document!;
     if (card.canvasAside && card.collapsed && d.editable(card.layer)) {
       d.checkpoint();
-      _setCardCollapsed(card, false);
+      canvasScope.scene.setCardCollapsed(card, false);
       d.changed();
     }
-    _update(() {
-      _selection
+    update(() {
+      canvasScope.edits.selection
         ..clear()
         ..add(card.id);
     });
-    _scene.value++;
+    canvasScope.scene.invalidateScene();
     if (card.derivedAsideCard) {
-      _centerInReadingArea(card.visualBounds, fromStart: true);
+      canvasScope.evidence.centerInReadingArea(card.visualBounds, fromStart: true);
     } else {
       _reveal(card.rect);
     }
   }
 
-  void _activateThread(String? id) {
+  void activateThread(String? id) {
     if (id == null) return;
     final card = document?.cards.where((c) => c.id == id).firstOrNull;
     if (card == null) return;
-    _activeConversation = id;
+    activeConversation = id;
     if (card.canvasAside) {
-      _showPassageCard(card);
+      canvasScope.reader.showPassageCard(card);
     } else {
-      _openMaterialReader(card);
+      canvasScope.reader.openMaterialReader(card);
     }
   }
 }

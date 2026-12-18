@@ -9,6 +9,7 @@ import 'package:pdf/pdf.dart';
 import 'export_snapshot.dart';
 import 'ink_geometry.dart';
 import 'png_stream.dart';
+import 'pdf_text_layer.dart';
 
 class CanvasSceneRenderer {
   CanvasSceneRenderer(this.snapshot);
@@ -109,6 +110,32 @@ class CanvasSceneRenderer {
           }
         }
       }
+      final layer = PdfTextLayer(doc, g, page, scale, margin);
+      for (final c in snapshot.cards.where((c) => c.bounds.overlaps(page))) {
+        if (c.image != null) {
+          await layer.addPage(c);
+          continue;
+        }
+        for (final line in PaperText.card(c)) {
+          layer.add(
+            line,
+            center: (c.contentBounds ?? c.bounds).center,
+            angle: c.rotation,
+          );
+        }
+      }
+      for (final edge in snapshot.connections) {
+        final a = byId[edge.from], b = byId[edge.to];
+        if (a == null || b == null || edge.label.isEmpty || !edge.showLabel) {
+          continue;
+        }
+        final label = PaperText.label(
+          edge.label,
+          (a.bounds.center + b.bounds.center) / 2,
+        );
+        if (page.overlaps(label.rect)) layer.add(label);
+      }
+      layer.finish();
       double px(Offset p) => margin + (p.dx - page.left) * scale;
       double py(Offset p) => margin + (page.bottom - p.dy) * scale;
       g.setLineJoin(PdfLineJoin.round);
@@ -169,12 +196,7 @@ class CanvasSceneRenderer {
         ..color = Color(edge.color == 0 ? 0xff526b80 : edge.color);
       canvas.drawLine(a, b, paint);
       if (edge.label.isNotEmpty && edge.showLabel) {
-        _text(
-          canvas,
-          edge.label,
-          Rect.fromCenter(center: (a + b) / 2, width: 160, height: 36),
-          13,
-        );
+        PaperText.label(edge.label, (a + b) / 2).paint(canvas);
       }
     }
     final decoded = <ui.Image>[];
@@ -210,24 +232,9 @@ class CanvasSceneRenderer {
             codec.dispose();
           }
         } else {
-          _text(
-            canvas,
-            c.title,
-            Rect.fromLTWH(rect.left + 14, rect.top + 11, rect.width - 28, 25),
-            17,
-            bold: true,
-          );
-          _text(
-            canvas,
-            c.markdown,
-            Rect.fromLTWH(
-              rect.left + 14,
-              rect.top + 45,
-              rect.width - 28,
-              rect.height - 56,
-            ),
-            14,
-          );
+          for (final line in PaperText.card(c)) {
+            line.paint(canvas);
+          }
         }
         canvas.restore();
         canvas.drawRRect(
@@ -263,37 +270,6 @@ class CanvasSceneRenderer {
       for (final image in decoded) {
         image.dispose();
       }
-    }
-  }
-
-  void _text(
-    Canvas canvas,
-    String text,
-    Rect rect,
-    double size, {
-    bool bold = false,
-  }) {
-    if (rect.isEmpty || text.isEmpty) return;
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          color: const Color(0xff172333),
-          fontSize: size,
-          fontWeight: bold ? FontWeight.w600 : FontWeight.normal,
-          height: 1.35,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    );
-    try {
-      painter.layout(maxWidth: rect.width);
-      canvas.save();
-      canvas.clipRect(rect);
-      painter.paint(canvas, rect.topLeft);
-      canvas.restore();
-    } finally {
-      painter.dispose();
     }
   }
 }

@@ -7,7 +7,7 @@ import '../../core/plugins.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/loading.dart';
 import '../../widgets/plugin_glyph.dart';
-import 'assistant_controller.dart';
+import '../assistant/assistant_controller.dart';
 import '../../l10n/l10n.dart';
 
 final _toolLabels = {
@@ -34,10 +34,7 @@ final _toolLabels = {
   'search_courseware': (l10n.toolSearchCourseware, Icons.plagiarism_outlined),
   'list_course_files': (l10n.toolListCourseware, Icons.folder_open_outlined),
   'read_course_file': (l10n.toolReadCourseware, Icons.article_outlined),
-  'organize_course_files': (
-    l10n.toolOrganizeCourses,
-    Icons.drive_file_move_outlined,
-  ),
+  'organize_course_files': (l10n.toolOrganizeCourses, Icons.drive_file_move_outlined),
   'view_slides': (l10n.toolListSlides, Icons.slideshow_outlined),
   'view_images': (l10n.toolViewImage, Icons.image_outlined),
   'create_quiz': (l10n.toolCreateQuiz, Icons.quiz_outlined),
@@ -54,10 +51,7 @@ final _toolLabels = {
   'manage_course': (l10n.toolOrganizeCourses, Icons.school_outlined),
   'sync_courses': (l10n.toolSyncCourses, Icons.sync_rounded),
   'create_task': (l10n.toolCreateTask, Icons.schedule_rounded),
-  'propose_task': (
-    l10n.toolCreateTask,
-    Icons.schedule_rounded,
-  ), // before spec 0016
+  'propose_task': (l10n.toolCreateTask, Icons.schedule_rounded), // before spec 0016
   'toggle_plugin': (l10n.toolTogglePlugin, Icons.extension_outlined),
   'memory_list': (l10n.toolListMemory, Icons.psychology_alt_outlined),
   'memory_read': (l10n.toolRecall, Icons.psychology_alt_outlined),
@@ -68,11 +62,7 @@ final _toolLabels = {
 };
 
 class AssistantThinkingBlock extends StatefulWidget {
-  const AssistantThinkingBlock({
-    super.key,
-    required this.block,
-    required this.live,
-  });
+  const AssistantThinkingBlock({super.key, required this.block, required this.live});
   final ChatBlock block;
   final bool live;
   @override
@@ -100,36 +90,23 @@ class _ThinkingBlockState extends State<AssistantThinkingBlock> {
             borderRadius: BorderRadius.circular(Corners.lg),
             onTap: () => setState(() => _open = !open),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: Space.md,
-                vertical: Space.sm,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   widget.live
                       ? const ExpressiveLoader(size: 16)
-                      : Icon(
-                          Icons.psychology_outlined,
-                          size: 16,
-                          color: cs.onSurfaceVariant,
-                        ),
+                      : Icon(Icons.psychology_outlined, size: 16, color: cs.onSurfaceVariant),
                   const SizedBox(width: Space.sm),
                   Text(
-                    widget.live
-                        ? l10n.chatThinkingNow
-                        : l10n.chatThinkingProcess,
+                    widget.live ? l10n.chatThinkingNow : l10n.chatThinkingProcess,
                     style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
                   ),
                   const SizedBox(width: 4),
                   AnimatedRotation(
                     turns: open ? 0.5 : 0,
                     duration: Motion.durationOf(context, Motion.medium1),
-                    child: Icon(
-                      Icons.expand_more_rounded,
-                      size: 18,
-                      color: cs.onSurfaceVariant,
-                    ),
+                    child: Icon(Icons.expand_more_rounded, size: 18, color: cs.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -141,22 +118,14 @@ class _ThinkingBlockState extends State<AssistantThinkingBlock> {
             alignment: Alignment.topCenter,
             child: open
                 ? Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      Space.md,
-                      0,
-                      Space.md,
-                      Space.md,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.md),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 240),
                       child: SingleChildScrollView(
                         reverse: widget.live,
                         child: Text(
                           widget.block.text.trim(),
-                          style: tt.bodySmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                            height: 1.6,
-                          ),
+                          style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.6),
                         ),
                       ),
                     ),
@@ -169,14 +138,14 @@ class _ThinkingBlockState extends State<AssistantThinkingBlock> {
   }
 }
 
-class AssistantToolCard extends StatefulWidget {
-  const AssistantToolCard({super.key, required this.block});
+class ChatToolCard extends StatefulWidget {
+  const ChatToolCard({super.key, required this.block});
   final ChatBlock block;
   @override
-  State<AssistantToolCard> createState() => _ToolCardState();
+  State<ChatToolCard> createState() => _ToolCardState();
 }
 
-class _ToolCardState extends State<AssistantToolCard> {
+class _ToolCardState extends State<ChatToolCard> {
   bool _open = false;
   @override
   Widget build(BuildContext context) {
@@ -188,14 +157,9 @@ class _ToolCardState extends State<AssistantToolCard> {
     final (label, icon) =
         _toolLabels[b.name] ??
         (plugin != null
-            ? (
-                '${plugin['title']} · ${plugins.toolLabel(b.name) ?? b.name}',
-                pluginIcon(plugin['icon']),
-              )
+            ? ('${plugin['title']} · ${plugins.toolLabel(b.name) ?? b.name}', pluginIcon(plugin['icon']))
             : (b.name, Icons.build_outlined));
-    final args = b.args == null
-        ? ''
-        : const JsonEncoder.withIndent('  ').convert(b.args);
+    final args = b.args == null ? '' : const JsonEncoder.withIndent('  ').convert(b.args);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -204,49 +168,34 @@ class _ToolCardState extends State<AssistantToolCard> {
           onTap: () => setState(() => _open = !_open),
           child: AnimatedContainer(
             duration: Motion.durationOf(context, Motion.medium1),
-            padding: const EdgeInsets.symmetric(
-              horizontal: Space.md,
-              vertical: 6,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 6),
             decoration: BoxDecoration(
               color: b.error
                   ? cs.errorContainer
-                  : cs.secondaryContainer.withValues(
-                      alpha: b.running ? 1 : 0.55,
-                    ),
+                  : cs.secondaryContainer.withValues(alpha: b.running ? 1 : 0.55),
               borderRadius: BorderRadius.circular(Corners.full),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 b.running
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                     : Icon(
                         b.error ? Icons.error_outline_rounded : icon,
                         size: 15,
-                        color: b.error
-                            ? cs.onErrorContainer
-                            : cs.onSecondaryContainer,
+                        color: b.error ? cs.onErrorContainer : cs.onSecondaryContainer,
                       ),
                 const SizedBox(width: 6),
                 Text(
                   label,
                   style: tt.labelMedium?.copyWith(
-                    color: b.error
-                        ? cs.onErrorContainer
-                        : cs.onSecondaryContainer,
+                    color: b.error ? cs.onErrorContainer : cs.onSecondaryContainer,
                   ),
                 ),
                 if (b.ms > 0)
                   Text(
                     ' · ${b.ms < 1000 ? '${b.ms}ms' : '${(b.ms / 1000).toStringAsFixed(1)}s'}',
-                    style: tt.labelSmall?.copyWith(
-                      color: cs.onSecondaryContainer.withValues(alpha: 0.7),
-                    ),
+                    style: tt.labelSmall?.copyWith(color: cs.onSecondaryContainer.withValues(alpha: 0.7)),
                   ),
               ],
             ),
@@ -269,28 +218,15 @@ class _ToolCardState extends State<AssistantToolCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (args.isNotEmpty && args != '{}') ...[
-                        Text(
-                          l10n.toolArgs,
-                          style: tt.labelSmall?.copyWith(color: cs.primary),
-                        ),
-                        Text(
-                          args,
-                          style: tt.bodySmall?.copyWith(
-                            fontFamily: 'monospace',
-                          ),
-                        ),
+                        Text(l10n.toolArgs, style: tt.labelSmall?.copyWith(color: cs.primary)),
+                        Text(args, style: tt.bodySmall?.copyWith(fontFamily: 'monospace')),
                         const SizedBox(height: Space.sm),
                       ],
                       if (b.result.isNotEmpty) ...[
-                        Text(
-                          l10n.toolResult,
-                          style: tt.labelSmall?.copyWith(color: cs.primary),
-                        ),
+                        Text(l10n.toolResult, style: tt.labelSmall?.copyWith(color: cs.primary)),
                         Text(
                           b.result,
-                          style: tt.bodySmall?.copyWith(
-                            fontFamily: 'monospace',
-                          ),
+                          style: tt.bodySmall?.copyWith(fontFamily: 'monospace'),
                           maxLines: 30,
                           overflow: TextOverflow.fade,
                         ),
@@ -306,3 +242,48 @@ class _ToolCardState extends State<AssistantToolCard> {
 }
 
 /// Chapters the assistant generated, each one a jump into the recording.
+
+class ChatActivityCard extends StatelessWidget {
+  const ChatActivityCard({
+    super.key,
+    required this.rows,
+    required this.pending,
+    required this.open,
+    required this.onToggle,
+  });
+  final List<Map> rows;
+  final bool pending, open;
+  final VoidCallback? onToggle;
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ActionChip(
+          avatar: const Icon(Icons.manage_search, size: 16),
+          onPressed: onToggle,
+          label: Text(
+            pending
+                ? '${rows.last['summary']}…'
+                : l10n.workspaceSteps(rows.where((r) => r['status'] == 'done').length),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (open)
+          for (final row in rows)
+            Row(
+              children: [
+                Icon(switch (row['status']) {
+                  'done' => Icons.check,
+                  'failed' => Icons.error_outline,
+                  _ => Icons.more_horiz,
+                }, size: 14),
+                const SizedBox(width: Space.xs),
+                Expanded(child: Text('${row['summary']}', style: Theme.of(context).textTheme.bodySmall)),
+              ],
+            ),
+      ],
+    );
+  }
+}

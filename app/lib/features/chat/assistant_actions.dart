@@ -1,3 +1,5 @@
+import 'chat_turn_actions.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8,17 +10,13 @@ import '../../core/api.dart';
 import '../../core/chat_core.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
-import 'assistant_controller.dart';
+import '../assistant/assistant_controller.dart';
 import '../../l10n/l10n.dart';
 
 class AssistantTurnActions extends StatefulWidget {
-  const AssistantTurnActions({
-    super.key,
-    required this.message,
-    required this.user,
-  });
+  const AssistantTurnActions({super.key, required this.reply, required this.user});
   final ChatMessage? user;
-  final ChatMessage message;
+  final ChatMessage reply;
   @override
   State<AssistantTurnActions> createState() => _TurnActionsState();
 }
@@ -56,14 +54,9 @@ class _TurnActionsState extends State<AssistantTurnActions> {
                 ),
               ),
               actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(c),
-                  child: Text(l10n.commonCancel),
-                ),
+                TextButton(onPressed: () => Navigator.pop(c), child: Text(l10n.commonCancel)),
                 FilledButton(
-                  onPressed: selected.isEmpty
-                      ? null
-                      : () => Navigator.pop(c, true),
+                  onPressed: selected.isEmpty ? null : () => Navigator.pop(c, true),
                   child: Text(l10n.chatBatch),
                 ),
               ],
@@ -86,11 +79,7 @@ class _TurnActionsState extends State<AssistantTurnActions> {
       }
     } catch (e) {
       if (mounted) {
-        showToast(
-          context,
-          errorText(e, fallback: l10n.chatBatchFailed),
-          kind: ToastKind.error,
-        );
+        showToast(context, errorText(e, fallback: l10n.chatBatchFailed), kind: ToastKind.error);
       }
     } finally {
       if (mounted) setState(() => working = false);
@@ -99,39 +88,31 @@ class _TurnActionsState extends State<AssistantTurnActions> {
 
   @override
   Widget build(BuildContext context) {
-    final blocks = widget.message.blocks;
+    final blocks = widget.reply.blocks;
     final pending = blocks
-        .where(
-          (b) =>
-              b.proposal?['state'] == 'pending' &&
-              b.proposal?['undoable'] == true,
-        )
+        .where((b) => b.proposal?['state'] == 'pending' && b.proposal?['undoable'] == true)
         .toList();
     final applied = blocks
         .where(
           (b) =>
-              b.proposal?['state'] == 'applied' &&
-                  b.proposal?['undoable'] == true ||
+              b.proposal?['state'] == 'applied' && b.proposal?['undoable'] == true ||
               b.proposal == null &&
                   (b.appOp?['proposal_id'] ?? '').toString().isNotEmpty &&
                   b.appOp?['undone'] != true,
         )
         .toList();
     final a = context.watch<AssistantController>();
-    final msg = widget.message;
+    final msg = widget.reply;
     final user = widget.user;
     final branch = user == null ? null : a.branchOf(user);
     final busy = working || a.busy || a.loadingSession;
-    final text = msg.blocks
-        .where((b) => b.kind == 'text')
-        .map((b) => b.text)
-        .join('\n\n');
+    final text = msg.blocks.where((b) => b.kind == 'text').map((b) => b.text).join('\n\n');
     final u = msg.usage;
     final meta = [
       if (msg.model != null) msg.model!.split('/').last,
       if (u != null) '${u['input'] ?? 0}→${u['output'] ?? 0} tokens',
     ].join(' · ');
-    return SharedChatView(
+    return ChatTurnActions(
       key: const ValueKey('assistant-turn-actions'),
       busy: busy,
       versions: List<String>.from(branch?['versions'] ?? const []),
@@ -142,11 +123,7 @@ class _TurnActionsState extends State<AssistantTurnActions> {
               try {
                 await Clipboard.setData(ClipboardData(text: text));
                 if (context.mounted) {
-                  showToast(
-                    context,
-                    l10n.commonCopied,
-                    kind: ToastKind.success,
-                  );
+                  showToast(context, l10n.commonCopied, kind: ToastKind.success);
                 }
               } catch (error) {
                 if (context.mounted) {
@@ -160,9 +137,7 @@ class _TurnActionsState extends State<AssistantTurnActions> {
         try {
           await a.switchBranch(leaf);
         } catch (_) {
-          toast.show(
-            ToastMessage(l10n.chatBranchFailed, kind: ToastKind.error),
-          );
+          toast.show(ToastMessage(l10n.chatBranchFailed, kind: ToastKind.error));
         }
       },
       retry: user == null ? null : () => a.submitTurn(user.text, replace: user),
@@ -176,15 +151,9 @@ class _TurnActionsState extends State<AssistantTurnActions> {
             },
       batch: [
         if (pending.length > 1)
-          TextButton(
-            onPressed: busy ? null : () => _run(pending, false),
-            child: Text(l10n.chatBatch),
-          ),
+          TextButton(onPressed: busy ? null : () => _run(pending, false), child: Text(l10n.chatBatch)),
         if (applied.length > 1)
-          TextButton(
-            onPressed: busy ? null : () => _run(applied, true),
-            child: Text(l10n.chatUndoBatch),
-          ),
+          TextButton(onPressed: busy ? null : () => _run(applied, true), child: Text(l10n.chatUndoBatch)),
       ],
       trailing: [
         if (meta.isNotEmpty)

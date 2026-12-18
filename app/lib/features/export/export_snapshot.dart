@@ -16,10 +16,13 @@ class ExportCard {
     this.markdown,
     this.sources, {
     this.image,
+    this.pageText = '',
+    this.boxes = const [],
     this.rotation = 0,
     this.contentBounds,
   });
-  final String id, title, markdown;
+  final String id, title, markdown, pageText;
+  final List<Map> boxes;
   final Rect bounds;
   final Rect? contentBounds;
   final double rotation;
@@ -131,6 +134,8 @@ class ExportSnapshot {
           lines.where((s) => s.trim().isNotEmpty).join('\n\n'),
           List.unmodifiable(sources),
           image: image,
+          pageText: c.type == 'pdf' ? c.text : '',
+          boxes: List.unmodifiable(c.textBoxes),
           rotation: c.rotation + c.quarterTurns * math.pi / 2,
           contentBounds: c.contentRect,
         ),

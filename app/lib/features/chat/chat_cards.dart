@@ -37,12 +37,7 @@ class AssistantOutlineCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Space.lg,
-              Space.xs,
-              Space.lg,
-              Space.sm,
-            ),
+            padding: const EdgeInsets.fromLTRB(Space.lg, Space.xs, Space.lg, Space.sm),
             child: Text(
               l10n.chatOutlineChapters(chapters.length),
               style: tt.labelLarge?.copyWith(color: cs.primary),
@@ -56,10 +51,7 @@ class AssistantOutlineCard extends StatelessWidget {
                 'seconds': ((c['start_ms'] as num?) ?? 0) ~/ 1000,
               }),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Space.lg,
-                  vertical: 6,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: 6),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -74,9 +66,7 @@ class AssistantOutlineCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Expanded(
-                      child: Text('${c['title'] ?? ''}', style: tt.bodyMedium),
-                    ),
+                    Expanded(child: Text('${c['title'] ?? ''}', style: tt.bodyMedium)),
                   ],
                 ),
               ),
@@ -89,12 +79,7 @@ class AssistantOutlineCard extends StatelessWidget {
 
 /// Thumbnails of the slides the assistant looked at.
 class AssistantSlideStrip extends StatelessWidget {
-  const AssistantSlideStrip({
-    super.key,
-    required this.lectureId,
-    required this.slides,
-    required this.mode,
-  });
+  const AssistantSlideStrip({super.key, required this.lectureId, required this.slides, required this.mode});
   final String lectureId;
   final List<int> slides;
   final String mode;
@@ -119,30 +104,18 @@ class AssistantSlideStrip extends StatelessWidget {
                 message: l10n.chatSlideRef(slides[i]),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(Corners.md),
-                  onTap: () => openRef(
-                    context,
-                    SlideRef(lectureId, slides[i]),
-                    lectureId: lectureId,
-                  ),
+                  onTap: () => openRef(context, SlideRef(lectureId, slides[i]), lectureId: lectureId),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(Corners.md),
                     child: AspectRatio(
                       aspectRatio: 16 / 9,
                       child: Image.network(
-                        slideImageUrl(
-                          api.baseUrl,
-                          api.token,
-                          lectureId,
-                          slides[i],
-                        ),
+                        slideImageUrl(api.baseUrl, api.token, lectureId, slides[i]),
                         fit: BoxFit.cover,
                         cacheHeight: 144,
                         errorBuilder: (_, _, _) => ColoredBox(
                           color: cs.surfaceContainerHighest,
-                          child: const Icon(
-                            Icons.broken_image_outlined,
-                            size: 18,
-                          ),
+                          child: const Icon(Icons.broken_image_outlined, size: 18),
                         ),
                       ),
                     ),
@@ -156,12 +129,8 @@ class AssistantSlideStrip extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: Space.xs),
             child: Text(
-              mode == 'described'
-                  ? l10n.chatVisionTranscribed
-                  : l10n.chatVisionUnavailable,
-              style: tt.labelSmall?.copyWith(
-                color: mode == 'unavailable' ? cs.error : cs.onSurfaceVariant,
-              ),
+              mode == 'described' ? l10n.chatVisionTranscribed : l10n.chatVisionUnavailable,
+              style: tt.labelSmall?.copyWith(color: mode == 'unavailable' ? cs.error : cs.onSurfaceVariant),
             ),
           ),
       ],
@@ -171,11 +140,7 @@ class AssistantSlideStrip extends StatelessWidget {
 
 /// A note the assistant saved, opening the reader.
 class AssistantNoteCard extends StatelessWidget {
-  const AssistantNoteCard({
-    super.key,
-    required this.note,
-    required this.onAction,
-  });
+  const AssistantNoteCard({super.key, required this.note, required this.onAction});
   final Map<String, dynamic> note;
   final ValueChanged<Map<String, dynamic>> onAction;
   @override
@@ -189,12 +154,7 @@ class AssistantNoteCard extends StatelessWidget {
       child: InkWell(
         onTap: () => onAction({'kind': 'open_note', 'note_id': note['id']}),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            Space.lg,
-            Space.md,
-            Space.md,
-            Space.md,
-          ),
+          padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.md, Space.md),
           child: Row(
             children: [
               Icon(Icons.menu_book_rounded, color: cs.onSecondaryContainer),
@@ -207,15 +167,11 @@ class AssistantNoteCard extends StatelessWidget {
                       '${note['title'] ?? l10n.commonNotes}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: tt.titleSmall?.copyWith(
-                        color: cs.onSecondaryContainer,
-                      ),
+                      style: tt.titleSmall?.copyWith(color: cs.onSecondaryContainer),
                     ),
                     Text(
                       l10n.chatSavedToLibrary,
-                      style: tt.bodySmall?.copyWith(
-                        color: cs.onSecondaryContainer.withValues(alpha: 0.8),
-                      ),
+                      style: tt.bodySmall?.copyWith(color: cs.onSecondaryContainer.withValues(alpha: 0.8)),
                     ),
                   ],
                 ),
@@ -230,11 +186,7 @@ class AssistantNoteCard extends StatelessWidget {
 }
 
 class AssistantActions extends StatelessWidget {
-  const AssistantActions({
-    super.key,
-    required this.actions,
-    required this.onAction,
-  });
+  const AssistantActions({super.key, required this.actions, required this.onAction});
   final List<Map<String, dynamic>> actions;
   final ValueChanged<Map<String, dynamic>> onAction;
   @override
@@ -299,11 +251,7 @@ class AssistantCodeBlock extends StatelessWidget {
                   iconSize: 16,
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: code));
-                    showToast(
-                      context,
-                      l10n.chatCodeCopied,
-                      kind: ToastKind.success,
-                    );
+                    showToast(context, l10n.chatCodeCopied, kind: ToastKind.success);
                   },
                   icon: const Icon(Icons.copy_rounded),
                 ),
@@ -315,19 +263,8 @@ class AssistantCodeBlock extends StatelessWidget {
             builder: (c) => SingleChildScrollView(
               controller: c,
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(
-                Space.md,
-                0,
-                Space.md,
-                Space.md,
-              ),
-              child: Text(
-                code,
-                style: tt.bodySmall?.copyWith(
-                  fontFamily: 'monospace',
-                  height: 1.5,
-                ),
-              ),
+              padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.md),
+              child: Text(code, style: tt.bodySmall?.copyWith(fontFamily: 'monospace', height: 1.5)),
             ),
           ),
         ],

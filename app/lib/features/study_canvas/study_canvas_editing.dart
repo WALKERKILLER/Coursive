@@ -1,35 +1,122 @@
-part of 'study_canvas.dart';
+import 'study_agent_ui.dart' show sourceBounds, normalizeRegion;
+import '../../l10n/l10n.dart';
+import '../../widgets/states.dart';
+import 'canvas_pointer_contacts.dart';
+import 'canvas_selection_transform.dart';
+import 'canvas_snap.dart';
+import 'canvas_workspace.dart';
 
-extension _CanvasEditing on StudyCanvasState {
-  StudyPaperLease _acquirePaper(StudyCard root) {
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as file_path;
+
+import 'study_canvas.dart';
+import 'study_canvas_cards.dart';
+import 'study_canvas_papers.dart';
+import 'study_connection_tools.dart';
+import 'study_conversation_ui.dart';
+import 'study_document.dart';
+import 'study_interaction.dart';
+import 'study_markdown_reader.dart';
+import 'study_pdf_column.dart';
+import 'study_transform.dart';
+
+class EditingController extends CanvasComponent {
+  EditingController(super.canvasScope);
+  final selectionTransform = CanvasSelectionTransform();
+  StudyTransformSession? get transformSession => selectionTransform.transformSession;
+  @override
+  DocumentModel? get document => _document;
+  DocumentModel? _document;
+  void attach(DocumentModel model) {
+    _document = model;
+  }
+
+  StudyCard? textCard;
+  final textInput = TextEditingController();
+  final textFocus = FocusNode();
+  String textBase = '';
+  int _textOpenRequest = 0;
+  bool newText = false, textSaving = false;
+  String? editingPassage, passageEditCheckpoint;
+  final selectionMenuKey = GlobalKey();
+  final cardActionsKey = GlobalKey();
+  final overviewActionsKey = GlobalKey();
+  Rect? selectionBounds;
+  bool draggingSnapshot = false;
+  bool selectionReady = false;
+  bool get selectionDragging =>
+      selectionTransform.selectionHandle != null ||
+      (selectionReady && canvasScope.input.contacts.role == CanvasGesture.objectDragging);
+  bool selectionToolbarDocked = false, selectionMeasurePending = false;
+  List<Rect> selectionObstacles = [];
+  bool groupTransform = false, cropOnly = false;
+  bool get groupSelected =>
+      selectionReady &&
+      !cropOnly &&
+      selectionBounds != null &&
+      (selection.length > 1 || detail.strokeIds.isNotEmpty);
+  bool insideGroup(Offset point) =>
+      groupSelected &&
+      selectionBounds!.contains(point) &&
+      (groupTransform ||
+          selectionPolygon.isEmpty ||
+          (Path()..addPolygon(selectionPolygon, true)).contains(point));
+  bool lassoRectangle = false, captureLasso = false;
+  final selectionKinds = StudySelectionKind.values.toSet();
+  bool selectionBusy = false;
+  List<StudyAnchor>? linkStart;
+  Rect? linkStartBounds;
+  final links = ConnectionGesture();
+  String? editingConnectionId;
+  CanvasEdgePanel? edgePanel;
+  List<Offset> selectionPolygon = [];
+  final selection = <String>{};
+  final detail = StudySelection();
+  Rect? regionSelection, sourceHighlight;
+  bool get editingCanvas =>
+      textCard != null ||
+      transformSession != null ||
+      canvasScope.repository.importing ||
+      selectionBusy ||
+      (document != null && document!.edit != canvasScope.repository.persistence.savedEdit) ||
+      canvasScope.repository.persistence.saving != null ||
+      canvasScope.input.drawingPointer != null ||
+      canvasScope.input.erasing ||
+      selectionTransform.rotatePivot != null ||
+      canvasScope.input.pdfPinching;
+  bool get wholeCardSelected => selection.isNotEmpty && detail.objectId == null;
+
+  StudyPaperLease acquirePaper(StudyCard root) {
     final base = file_path.normalize(widget.pdfLibraryRoot!);
     final source = file_path.normalize(file_path.join(base, root.source));
-    final scope = widget.standalone
-        ? 'notebooks/${widget.notebookId}'
-        : widget.ctl.lecture!.dir;
-    final folder = file_path.normalize(
-      file_path.join(base, scope, 'courseware'),
-    );
+    final scope = widget.standalone ? 'notebooks/${widget.notebookId}' : widget.ctl.lecture!.dir;
+    final folder = file_path.normalize(file_path.join(base, scope, 'courseware'));
     if (!file_path.isWithin(base, source) || !file_path.isWithin(base, folder)) {
       throw StateError(l10n.pdfDockChanged);
     }
     final title = file_path.basenameWithoutExtension(root.title);
     final output = file_path.join(folder, '$title${l10n.pdfDockSuffix}.pdf');
-    return _papers.acquire(source, output, () async {
+    return canvasScope.reader.papers.acquire(source, output, () async {
       await Directory(folder).create(recursive: true);
       return widget.openCanvasPDF(source, output);
     });
   }
 
-  Future<void> _setPDFView(StudyCard c, String view) async {
-    if (_importing ||
-        !await flush() ||
+  Future<void> setPDFView(StudyCard c, String view) async {
+    if (canvasScope.repository.importing ||
+        !await canvasScope.mount.flush() ||
         !mounted ||
         !document!.cards.contains(c)) {
       return;
     }
     if (view == 'column') {
-      await _expandPDFColumn(c);
+      await expandPDFColumn(c);
       return;
     }
     try {
@@ -41,40 +128,29 @@ extension _CanvasEditing on StudyCanvasState {
       c.pdfPaged = view == 'paged';
       if (c.collapsed) {
         c.collapsed = false;
-        c.rect = Rect.fromLTWH(
-          c.rect.left,
-          c.rect.top,
-          c.rect.width,
-          math.max(240, c.expandedH),
-        );
+        c.rect = Rect.fromLTWH(c.rect.left, c.rect.top, c.rect.width, math.max(240, c.expandedH));
       }
       document!.changed();
-      await flush();
+      await canvasScope.mount.flush();
     } catch (e) {
-      if (mounted) _toast('$e', kind: ToastKind.error);
+      if (mounted) toast('$e', kind: ToastKind.error);
     }
   }
 
-  Future<dynamic> _loadPDFPage(StudyCard card, int page) => widget.standalone
-      ? widget.api.get(
-          '${widget.canvasPath}/pdf-page',
-          {'source': card.source, 'page': '$page'},
-        )
+  Future<dynamic> loadPDFPage(StudyCard card, int page) => widget.standalone
+      ? widget.api.get('${widget.canvasPath}/pdf-page', {'source': card.source, 'page': '$page'})
       : widget.api.studyPDFPage(widget.canvasId, card.source, page);
 
   Future<Map> _expandedPage(StudyCard root, int page) async {
     try {
-      return await _loadPDFPage(root, page) as Map;
+      return await loadPDFPage(root, page) as Map;
     } catch (_) {
-      if (!_inlinePDF) rethrow;
+      if (!canvasScope.reader.inlinePDF) rethrow;
     }
-    final lease = _acquirePaper(root);
+    final lease = acquirePaper(root);
     try {
       final pdf = await lease.document;
-      final rel = file_path.join(
-        file_path.dirname(root.source),
-        'canvas-page-$page.png',
-      );
+      final rel = file_path.join(file_path.dirname(root.source), 'canvas-page-$page.png');
       final target = File(file_path.join(widget.pdfLibraryRoot!, rel));
       await target.parent.create(recursive: true);
       if (!await target.exists()) {
@@ -98,47 +174,47 @@ extension _CanvasEditing on StudyCanvasState {
     }
   }
 
-  Future<void> _expandPDFColumn(StudyCard root) async {
-    if (_importing) return;
+  Future<void> expandPDFColumn(StudyCard root) async {
+    if (canvasScope.repository.importing) return;
     final d = document!;
-    _update(() => _importing = true);
+    update(() => canvasScope.repository.importing = true);
     try {
       d.beginPDFColumn(root);
-      if (!await flush()) return;
+      if (!await canvasScope.mount.flush()) return;
       for (var page = 1; page <= root.pageCount; page++) {
         if (!mounted || !d.cards.contains(root) || root.pdfColumn != root.id) {
           return;
         }
         if (d.pdfPages(root.id).any((c) => c.page == page)) continue;
-        _update(() => _status = '正在展开课件 $page / ${root.pageCount} 页');
+        update(() => canvasScope.repository.status = '正在展开课件 $page / ${root.pageCount} 页');
         final data = await _expandedPage(root, page);
         if (!mounted || !d.cards.contains(root) || root.pdfColumn != root.id) {
           return;
         }
         d.appendPDFPage(root, page, data);
-        if (!await flush()) return;
+        if (!await canvasScope.mount.flush()) return;
       }
     } catch (e) {
-      if (mounted) _toast('展开未完成：$e。已展开的页面和笔迹已保留，可点击“继续展开整列”重试');
+      if (mounted) toast('展开未完成：$e。已展开的页面和笔迹已保留，可点击“继续展开整列”重试');
     } finally {
       if (mounted) {
-        _update(() {
-          _importing = false;
+        update(() {
+          canvasScope.repository.importing = false;
         });
       }
     }
   }
 
-  Future<void> _collapsePDFColumn(String id) async {
+  Future<void> collapsePDFColumn(String id) async {
     try {
       document!.collapsePDFColumn(id);
-      await flush();
+      await canvasScope.mount.flush();
     } catch (e) {
-      if (mounted) _toast('$e', kind: ToastKind.error);
+      if (mounted) toast('$e', kind: ToastKind.error);
     }
   }
 
-  StudyCard? _liveTextCard(StudyDocument doc, StudyCard card) => doc.cards
+  StudyCard? liveTextCard(StudyDocument doc, StudyCard card) => doc.cards
       .where(
         (c) =>
             c.id == card.id &&
@@ -149,27 +225,22 @@ extension _CanvasEditing on StudyCanvasState {
       .firstOrNull;
 
   Future<Map> _readEditableNote(StudyCard card) async {
-    final current = await widget.api.get(
-      '/api/notes/${Uri.encodeComponent(card.documentId)}',
-    ) as Map;
-    final scope = card.lessonNote
-        ? widget._player?.lectureId
-        : widget._player?.course?.id;
-    if (scope == null ||
-        current[card.lessonNote ? 'lecture_id' : 'course_id'] != scope) {
+    final current = await widget.api.get('/api/notes/${Uri.encodeComponent(card.documentId)}') as Map;
+    final scope = card.lessonNote ? widget.player?.lectureId : widget.player?.course?.id;
+    if (scope == null || current[card.lessonNote ? 'lecture_id' : 'course_id'] != scope) {
       throw StateError(l10n.studyEvidenceMissing);
     }
     return current;
   }
 
-  Future<void> _text([StudyCard? card, TextRange? passage]) async {
-    if (_textSaving) return;
+  Future<void> text([StudyCard? card, TextRange? passage]) async {
+    if (textSaving) return;
     final request = ++_textOpenRequest;
-    if (card != null && _textCard?.id == card.id) {
-      _textFocus.requestFocus();
+    if (card != null && textCard?.id == card.id) {
+      textFocus.requestFocus();
       return;
     }
-    if (_textCard != null && !await _saveText()) return;
+    if (textCard != null && !await saveText()) return;
     if (!mounted || request != _textOpenRequest) return;
     final d = document!;
     if (card != null) {
@@ -178,29 +249,29 @@ extension _CanvasEditing on StudyCanvasState {
         try {
           final note = await _readEditableNote(card);
           if (!mounted || document != d || request != _textOpenRequest) return;
-          card = _liveTextCard(d, card);
+          card = liveTextCard(d, card);
           if (card == null) return;
           final body = note['body'] as String? ?? '';
           if (body != shown) passage = null;
           if (card.text != body) {
-            _rebaseMarkdownNotes(card, body);
+            canvasScope.reader.rebaseMarkdownNotes(card, body);
             card.text = body;
             d.changed();
           }
         } catch (e) {
-          if (mounted && request == _textOpenRequest) _toast('$e', kind: ToastKind.error);
+          if (mounted && request == _textOpenRequest) toast('$e', kind: ToastKind.error);
           return;
         }
       } else {
-        card = _liveTextCard(d, card);
+        card = liveTextCard(d, card);
         if (card == null) return;
       }
     }
     if (!d.editable(card?.layer ?? d.activeLayer)) {
-      _toast(l10n.studyLocked, kind: ToastKind.warning);
+      toast(l10n.studyLocked, kind: ToastKind.warning);
       return;
     }
-    final center = _world(_viewport.center(Offset.zero));
+    final center = canvasScope.viewport.toWorld(canvasScope.viewport.size.center(Offset.zero));
     final target =
         card ??
         StudyCard(
@@ -211,116 +282,107 @@ extension _CanvasEditing on StudyCanvasState {
           title: l10n.studyTextCard,
           text: '',
         );
-    if (target != _textCard) {
-      _textBase = target.text;
-      _textInput.value = TextEditingValue(
+    if (target != textCard) {
+      textBase = target.text;
+      textInput.value = TextEditingValue(
         text: target.text,
-        selection: TextSelection.collapsed(
-          offset: target.markdownReader ? 0 : target.text.length,
-        ),
+        selection: TextSelection.collapsed(offset: target.markdownReader ? 0 : target.text.length),
       );
     }
-    if (passage != null &&
-        passage.isValid &&
-        passage.end <= _textInput.text.length) {
-      _textInput.selection = TextSelection(
-        baseOffset: passage.start,
-        extentOffset: passage.end,
-      );
+    if (passage != null && passage.isValid && passage.end <= textInput.text.length) {
+      textInput.selection = TextSelection(baseOffset: passage.start, extentOffset: passage.end);
     }
-    _clearSelection();
-    _update(() {
-      _textCard = target;
-      _newText = card == null;
-      _tool = StudyTool.select;
-      if (target.collapsed) _setCardCollapsed(target, false);
+    clearSelection();
+    update(() {
+      textCard = target;
+      newText = card == null;
+      canvasScope.tools.activeTool = StudyTool.select;
+      if (target.collapsed) canvasScope.scene.setCardCollapsed(target, false);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _textCard == target) _textFocus.requestFocus();
+      if (mounted && textCard == target) textFocus.requestFocus();
     });
   }
 
   void _endText() {
-    _textFocus.unfocus();
-    _update(() {
-      _textCard = null;
-      _newText = false;
+    textFocus.unfocus();
+    update(() {
+      textCard = null;
+      newText = false;
     });
   }
 
-  Future<bool> _saveText() async {
-    final editing = _textCard;
+  Future<bool> saveText() async {
+    final editing = textCard;
     if (editing == null) return true;
-    if (_textSaving) return false;
+    if (textSaving) return false;
     final d = document!;
-    var text = _textInput.text;
-    if (text == _textBase) {
+    var text = textInput.text;
+    if (text == textBase) {
       _endText();
       return true;
     }
-    var card = _newText ? editing : _liveTextCard(d, editing);
+    var card = newText ? editing : liveTextCard(d, editing);
     if (card == null) {
-      _toast(l10n.studyEvidenceMissing, kind: ToastKind.warning);
+      toast(l10n.studyEvidenceMissing, kind: ToastKind.warning);
       return false;
     }
-    if (!card.linkedNote && !card.lessonNote && card.text != _textBase) {
-      _toast('这张卡片的正文已更新，当前输入已保留');
+    if (!card.linkedNote && !card.lessonNote && card.text != textBase) {
+      toast('这张卡片的正文已更新，当前输入已保留');
       return false;
     }
     if (!d.editable(card.layer)) {
-      _toast(l10n.studyLocked, kind: ToastKind.warning);
+      toast(l10n.studyLocked, kind: ToastKind.warning);
       return false;
     }
     if (utf8.encode(text).length > 800000) {
-      _toast(l10n.studyTextSizeLimit, kind: ToastKind.warning);
+      toast(l10n.studyTextSizeLimit, kind: ToastKind.warning);
       return false;
     }
     if (card.lessonNote || card.linkedNote) {
-      _update(() => _textSaving = true);
+      update(() => textSaving = true);
       try {
         final current = await _readEditableNote(card);
-        if (!mounted || document != d || _liveTextCard(d, card) == null) {
+        if (!mounted || document != d || liveTextCard(d, card) == null) {
           return false;
         }
-        if ((current['body'] ?? '') != _textBase) {
-          _toast('讲义原文已更新，当前输入已保留。可复制草稿后重新编辑。');
+        if ((current['body'] ?? '') != textBase) {
+          toast('讲义原文已更新，当前输入已保留。可复制草稿后重新编辑。');
           return false;
         }
         final saved = await widget.api.put('/api/notes', {
           ...current.cast<String, dynamic>(),
           'body': text,
-          'base_body': _textBase,
+          'base_body': textBase,
           'base_title': ?(current['title'] as String?),
         }) as Map;
         text = saved['body'] as String? ?? '';
       } catch (e) {
-        if (mounted) _toast('$e', kind: ToastKind.error);
+        if (mounted) toast('$e', kind: ToastKind.error);
         return false;
       } finally {
-        if (mounted) _update(() => _textSaving = false);
+        if (mounted) update(() => textSaving = false);
       }
       if (!mounted || document != d) return false;
-      card = _liveTextCard(d, card);
+      card = liveTextCard(d, card);
       if (card == null) return false;
     } else {
       d.checkpoint();
     }
-    _rebaseMarkdownNotes(card, text);
+    canvasScope.reader.rebaseMarkdownNotes(card, text);
     card.text = text;
-    if (_newText) d.cards.add(card);
+    if (newText) d.cards.add(card);
     _endText();
     d.changed();
     return true;
   }
 
-  Widget _textEditor(StudyCard card) => CallbackShortcuts(
+  Widget textEditor(StudyCard card) => CallbackShortcuts(
     bindings: {
-      const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () =>
-          unawaited(_saveText()),
-      const SingleActivator(LogicalKeyboardKey.keyS, control: true): () =>
-          unawaited(_saveText()),
+      const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () => unawaited(saveText()),
+      const SingleActivator(LogicalKeyboardKey.keyS, control: true): () => unawaited(saveText()),
       const SingleActivator(LogicalKeyboardKey.escape): () {
-        if (!_textSaving && _textInput.value.composing.isCollapsed) _endText();
+        if (!textSaving && textInput.value.composing.isCollapsed) _endText();
       },
     },
     child: Column(
@@ -328,10 +390,10 @@ extension _CanvasEditing on StudyCanvasState {
         Expanded(
           child: TextField(
             key: const ValueKey('study-inline-text'),
-            controller: _textInput,
-            focusNode: _textFocus,
+            controller: textInput,
+            focusNode: textFocus,
             autofocus: true,
-            readOnly: _textSaving,
+            readOnly: textSaving,
             maxLines: null,
             minLines: null,
             expands: true,
@@ -349,19 +411,25 @@ extension _CanvasEditing on StudyCanvasState {
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             if (card.markdownReader)
-              ValueListenableBuilder<bool>(valueListenable: _hasLecturePosition,
-                builder: (_, available, _) => !available ? const SizedBox.shrink() : IconButton(
-                  tooltip: l10n.handoutInsertTime, icon: const Icon(Icons.more_time_rounded, size: 18),
-                  onPressed: _textSaving ? null : () => _insertLectureTime(card))),
+              ValueListenableBuilder<bool>(
+                valueListenable: canvasScope.media.hasLecturePosition,
+                builder: (_, available, _) => !available
+                    ? const SizedBox.shrink()
+                    : IconButton(
+                        tooltip: l10n.handoutInsertTime,
+                        icon: const Icon(Icons.more_time_rounded, size: 18),
+                        onPressed: textSaving ? null : () => canvasScope.media.insertLectureTime(card),
+                      ),
+              ),
             IconButton(
               tooltip: l10n.commonCancel,
               icon: const Icon(Icons.close, size: 18),
-              onPressed: _textSaving ? null : _endText,
+              onPressed: textSaving ? null : _endText,
             ),
             IconButton(
               tooltip: l10n.commonSave,
               icon: const Icon(Icons.check, size: 18),
-              onPressed: _textSaving ? null : _saveText,
+              onPressed: textSaving ? null : saveText,
             ),
           ],
         ),
@@ -369,20 +437,20 @@ extension _CanvasEditing on StudyCanvasState {
     ),
   );
 
-  Future<void> _ask() => _openConversation();
+  Future<void> ask() => canvasScope.drawer.openConversation();
 
-  void _openPlayerPanel() => showDialog<void>(
+  void openPlayerPanel() => showDialog<void>(
     context: context,
     builder: (_) => Dialog(
       child: SizedBox(
         width: 480,
-        height: math.min(600, _viewport.height - 48),
+        height: math.min(600, canvasScope.viewport.size.height - 48),
         child: widget.panel,
       ),
     ),
   );
 
-  void _layers() {
+  void layers() {
     showModalBottomSheet(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -400,10 +468,7 @@ extension _CanvasEditing on StudyCanvasState {
                       final d = document!;
                       if (d.layers.length >= 32) return;
                       d.checkpoint();
-                      final l = StudyLayer(
-                        studyId(),
-                        l10n.studyLayerName(d.layers.length + 1),
-                      );
+                      final l = StudyLayer(studyId(), l10n.studyLayerName(d.layers.length + 1));
                       d.layers.add(l);
                       d.activeLayer = l.id;
                       d.changed();
@@ -419,16 +484,12 @@ extension _CanvasEditing on StudyCanvasState {
                           selected: document!.activeLayer == l.id,
                           title: Text(l.name),
                           onTap: () {
-                            _update(() => document!.activeLayer = l.id);
+                            update(() => document!.activeLayer = l.id);
                             update(() {});
                           },
                           leading: IconButton(
                             tooltip: l10n.studyToggleVisible,
-                            icon: Icon(
-                              l.visible
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                            ),
+                            icon: Icon(l.visible ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                             onPressed: () {
                               document!.checkpoint();
                               l.visible = !l.visible;
@@ -438,11 +499,7 @@ extension _CanvasEditing on StudyCanvasState {
                           ),
                           trailing: IconButton(
                             tooltip: l10n.studyToggleLocked,
-                            icon: Icon(
-                              l.locked
-                                  ? Icons.lock_outline
-                                  : Icons.lock_open_outlined,
-                            ),
+                            icon: Icon(l.locked ? Icons.lock_outline : Icons.lock_open_outlined),
                             onPressed: () {
                               document!.checkpoint();
                               l.locked = !l.locked;
@@ -462,16 +519,81 @@ extension _CanvasEditing on StudyCanvasState {
     );
   }
 
-  void _moveDock(String id, StudyDockPlacement next) {
-    _update(() {
+  void moveDock(String id, StudyDockPlacement next) {
+    update(() {
       switch (id) {
         case 'ai':
-          _aiPlacement = next;
+          canvasScope.tools.aiPlacement = next;
         default:
-          _penPlacement = next;
-          _dockSmall = false;
+          canvasScope.tools.penPlacement = next;
+          canvasScope.bars.dockSmall = false;
       }
     });
-    unawaited(_saveLayout());
+    unawaited(canvasScope.drawer.saveLayout());
+  }
+
+  Future<void> undo() async {
+    await document?.undo();
+  }
+
+  void redo() => document?.redo();
+  void finishErase({required bool cancel}) => document?.finishErase(cancel: cancel);
+
+  /// One pointer sequence, including a stroke split across storage chunks,
+  /// enters history exactly once. Shape recognition remains a separate edit.
+  void commitStroke(StudyStroke stroke, List<InkPoint>? shape) {
+    final d = document;
+    if (d == null || stroke.points.isEmpty) return;
+    final firstNew = d.strokes.length;
+    final controlsChanged =
+        !d.canUndo ||
+        d.canRedo ||
+        wholeCardSelected ||
+        selectionReady ||
+        (selection.firstOrNull ?? '') != stroke.anchor;
+    d.addStroke(stroke);
+    if (shape != null) _commitShape(firstNew, shape);
+    if (controlsChanged) selectionTransform.controls.value++;
+    final added = d.strokes.getRange(firstNew, d.strokes.length);
+    detail.clear();
+    detail.strokeIds.addAll(added.map((s) => s.id));
+    var region = added.map((s) => s.bounds).reduce((a, b) => a.expandToInclude(b)).inflate(16);
+    selectionPolygon = [];
+    regionSelection = region;
+    selection.clear();
+    final anchored = d.cardById(stroke.anchor);
+    if (anchored != null) {
+      selection.add(anchored.id);
+      detail.objectId = anchored.id;
+      region = region.intersect(sourceBounds(anchored));
+      detail.region = normalizeRegion(region, sourceBounds(anchored));
+    } else {
+      detail.region = region;
+    }
+  }
+
+  void _commitShape(int firstNew, List<InkPoint> shape) {
+    final d = document!, original = document!.strokes.last;
+    // The first checkpoint restores the actual freehand input; a second undo
+    // removes that physical stroke. No shape-only fields enter the sync format.
+    d.checkpointInkTail(firstNew);
+    d.strokes.removeRange(firstNew, d.strokes.length);
+    d.strokes.addAll(
+      StudyDocument.chunks(
+        StudyStroke(
+          id: original.gesture,
+          gesture: original.gesture,
+          layer: original.layer,
+          points: shape,
+          color: original.color,
+          width: original.width,
+          brush: original.brush,
+          tool: original.tool,
+          anchor: original.anchor,
+          page: original.page,
+        ),
+      ),
+    );
+    d.changed();
   }
 }

@@ -1,11 +1,29 @@
-part of 'study_canvas.dart';
+import '../../core/api.dart';
+import '../../core/format.dart';
+import '../../core/models.dart' hide Source;
+import '../../l10n/l10n.dart';
+import '../../theme/tokens.dart';
+import '../../widgets/states.dart';
+import '../library/canvas_folder_browser.dart';
+import '../practice/quiz_models.dart';
 
-extension _StudyShelf on StudyCanvasState {
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'material_shelf.dart';
+
+import 'package:flutter/material.dart';
+
+import 'study_document.dart';
+import 'study_edge_dock.dart';
+import 'study_toolbar_ui.dart';
+
+extension StudyShelf on CanvasChrome {
   /// The shelf sits beside the canvas on wide windows and above the bottom
   /// edge on phones, where dragging needs a long press.
-  bool get _shelfSide => _viewport.width >= 720;
+  bool get _shelfSide => canvasScope.viewport.size.width >= 720;
 
-  Future<void> _openMaterialFolder() async {
+  Future<void> openMaterialFolder() async {
     final d = document;
     if (d == null) return;
     final canvas = widget.canvasId;
@@ -25,129 +43,104 @@ extension _StudyShelf on StudyCanvasState {
         ),
       ),
     );
-    if (relative == null ||
-        !mounted ||
-        document != d ||
-        !d.editable(d.activeLayer)) {
+    if (relative == null || !mounted || document != d || !d.editable(d.activeLayer)) {
       return;
     }
     try {
       final result = await widget.api.placeCanvasFile(canvas, relative);
       if (!mounted || document != d || !d.editable(d.activeLayer)) return;
-      final cards = [
-        for (final row in result['objects'] as List)
-          StudyCard.fromJson(row as Map),
-      ];
+      final cards = [for (final row in result['objects'] as List) StudyCard.fromJson(row as Map)];
       if (cards.isEmpty || d.cards.length + cards.length > 2000) {
         throw FormatException(l10n.studyCardLimit);
       }
       d.checkpoint();
-      var at = _world(_viewport.center(Offset.zero));
+      var at = canvasScope.viewport.toWorld(canvasScope.viewport.size.center(Offset.zero));
       for (final card in cards) {
         card.layer = d.activeLayer;
-        card.rect = Rect.fromCenter(
-          center: at,
-          width: card.rect.width,
-          height: card.rect.height,
-        );
+        card.rect = Rect.fromCenter(center: at, width: card.rect.width, height: card.rect.height);
         d.cards.add(card);
         at += Offset(0, card.rect.height + 32);
       }
       d.changed();
-      _revealCard(cards.first);
+      canvasScope.drawer.revealCard(cards.first);
     } catch (e) {
       if (mounted) {
-        _toast(
-          l10n.studyImportError(errorText(e, fallback: l10n.studyCheckFile)),
-          kind: ToastKind.error,
-        );
+        toast(l10n.studyImportError(errorText(e, fallback: l10n.studyCheckFile)), kind: ToastKind.error);
       }
     }
   }
 
-  void _toggleShelf() => _update(() {
-    _shelfTab = _shelfTab == null ? _shelfShown ?? ShelfTab.transcript : null;
-    _shelfShown = _shelfTab ?? _shelfShown;
+  void toggleShelf() => update(() {
+    shelfTab = shelfTab == null ? shelfShown ?? ShelfTab.transcript : null;
+    shelfShown = shelfTab ?? shelfShown;
   });
 
-  Widget _shelf() {
-    final tab = _shelfTab;
+  Widget shelf() {
+    final tab = shelfTab;
     // Built once first opened, so it can slide away with its content.
-    final shown = tab ?? _shelfShown;
+    final shown = tab ?? shelfShown;
     if (shown == null) return const SizedBox.shrink();
     final side = _shelfSide;
-    final top = math.max(
-      Space.xxxl + Space.xl + studyDockMargin,
-      _topBarsBottom + 8,
-    );
+    final top = math.max(Space.xxxl + Space.xl + studyDockMargin, topBarsBottom + 8);
     return AnimatedPositioned(
       duration: Motion.durationOf(context, Motion.medium2),
       curve: Motion.emphasized,
       left: side ? (tab == null ? -360 : Space.md) : Space.sm,
       right: side ? null : Space.sm,
       top: side ? top : null,
-      bottom: side
-          ? Space.xxxl + Space.lg
-          : (tab == null ? -_viewport.height : Space.sm),
-      height: side ? null : math.min(480, _viewport.height * .62),
+      bottom: side ? Space.xxxl + Space.lg : (tab == null ? -canvasScope.viewport.size.height : Space.sm),
+      height: side ? null : math.min(480, canvasScope.viewport.size.height * .62),
       width: side ? 340 : null,
       child: IgnorePointer(
         ignoring: tab == null,
         child: MaterialShelf(
-          key: _shelfKey,
+          key: shelfKey,
           api: widget.api,
           ctl: widget.ctl,
           side: side,
           tab: shown,
-          select: (value) => _update(() {
-            _shelfTab = value;
-            if (value != null) _shelfShown = value;
+          select: (value) => update(() {
+            shelfTab = value;
+            if (value != null) shelfShown = value;
           }),
           place: _placeAsset,
-          openPanel: _openPlayerPanel,
-          threads: _threads,
-          active: _activeConversation,
-          summary: _threadSummary,
-          activate: _activateThread,
+          openPanel: canvasScope.edits.openPlayerPanel,
+          threads: canvasScope.drawer.threads,
+          active: canvasScope.drawer.activeConversation,
+          summary: canvasScope.drawer.threadSummary,
+          activate: canvasScope.drawer.activateThread,
         ),
       ),
     );
   }
 
   /// Takes shelf items anywhere on the canvas and outlines where they land.
-  Widget _assetDropTarget() => Positioned.fill(
+  Widget assetDropTarget() => Positioned.fill(
     child: DragTarget<StudyAsset>(
       onMove: (e) {
-        final box =
-            _inputSurface.currentContext?.findRenderObject() as RenderBox?;
+        final box = canvasScope.input.inputSurface.currentContext?.findRenderObject() as RenderBox?;
         if (box == null) return;
         final p = box.globalToLocal(e.offset);
         final s = e.data.size * document!.zoom;
-        _dropHint.value = Rect.fromCenter(
-          center: p,
-          width: s.width,
-          height: s.height,
-        );
+        canvasScope.transfer.dropHint.value = Rect.fromCenter(center: p, width: s.width, height: s.height);
       },
-      onLeave: (_) => _dropHint.value = null,
+      onLeave: (_) => canvasScope.transfer.dropHint.value = null,
       onAcceptWithDetails: (e) {
-        _dropHint.value = null;
-        final box =
-            _inputSurface.currentContext?.findRenderObject() as RenderBox?;
+        canvasScope.transfer.dropHint.value = null;
+        final box = canvasScope.input.inputSurface.currentContext?.findRenderObject() as RenderBox?;
         if (box == null) return;
-        unawaited(_placeAsset(e.data, _world(box.globalToLocal(e.offset))));
+        unawaited(_placeAsset(e.data, canvasScope.viewport.toWorld(box.globalToLocal(e.offset))));
       },
       builder: (context, _, _) => const SizedBox.expand(),
     ),
   );
 
-  Widget _dropOutline() => Positioned.fill(
+  Widget dropOutline() => Positioned.fill(
     child: IgnorePointer(
       child: ValueListenableBuilder<Rect?>(
-        valueListenable: _dropHint,
-        builder: (context, rect, _) => CustomPaint(
-          painter: _DropOutline(rect, Theme.of(context).colorScheme.primary),
-        ),
+        valueListenable: canvasScope.transfer.dropHint,
+        builder: (context, rect, _) =>
+            CustomPaint(painter: _DropOutline(rect, Theme.of(context).colorScheme.primary)),
       ),
     ),
   );
@@ -157,80 +150,65 @@ extension _StudyShelf on StudyCanvasState {
     final d = document;
     if (d == null) return;
     if (!d.editable(d.activeLayer)) {
-      _toast(l10n.studyPickLayer, kind: ToastKind.warning);
+      toast(l10n.studyPickLayer, kind: ToastKind.warning);
       return;
     }
-    at ??= _world(_viewport.center(Offset.zero));
+    at ??= canvasScope.viewport.toWorld(canvasScope.viewport.size.center(Offset.zero));
     switch (a.kind) {
       case 'file':
-        await _import(courseware: a.data as String, wholeCourse: true, at: at);
+        await canvasScope.transfer.import(courseware: a.data as String, wholeCourse: true, at: at);
         return;
       case 'new-thread':
-        await _startConversation(bind: false);
+        await canvasScope.drawer.startConversation(bind: false);
         return;
       case 'thread':
         final card = d.cards.where((c) => c.id == a.data).firstOrNull;
         if (card == null) return;
         d.checkpoint();
-        card.rect = Rect.fromCenter(
-          center: at,
-          width: card.rect.width,
-          height: card.rect.height,
-        );
+        card.rect = Rect.fromCenter(center: at, width: card.rect.width, height: card.rect.height);
         d.changed();
-        _activateThread(card.id);
+        canvasScope.drawer.activateThread(card.id);
         return;
     }
     StudyCard? card;
     try {
       card = switch (a.kind) {
-        'segments' => _transcriptCard(a.data as List<Segment>, at),
+        'segments' => transcriptCard(a.data as List<Segment>, at),
         'quiz' => await _practiceCard(a.data as String, at),
-        'note' => await _noteCard(a.data as String, at: at),
+        'note' => await noteCard(a.data as String, at: at),
         _ => null,
       };
     } catch (e) {
-      _toast(
-        l10n.studyShelfLoadFailed(errorText(e, fallback: l10n.studyCheckFile)),
-        kind: ToastKind.error,
-      );
+      toast(l10n.studyShelfLoadFailed(errorText(e, fallback: l10n.studyCheckFile)), kind: ToastKind.error);
       return;
     }
     if (card == null || !mounted) return;
     if (d.cards.length >= 2000) {
-      _toast(l10n.studyCardLimit, kind: ToastKind.warning);
+      toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }
     d.checkpoint();
     d.cards.add(card);
     d.changed();
-    _update(
-      () => _selection
+    update(
+      () => canvasScope.edits.selection
         ..clear()
         ..add(card!.id),
     );
   }
 
-  StudyCard _transcriptCard(List<Segment> all, Offset at, {StudyCard? source}) {
+  StudyCard transcriptCard(List<Segment> all, Offset at, {StudyCard? source}) {
     // Eight lines a paragraph, within the 32 blocks a card holds.
     final segments = all.take(256).toList();
     final blocks = <StudyBlock>[
       for (var i = 0; i < segments.length; i += 8)
         StudyBlock(
           type: 'paragraph',
-          text: [
-            for (final s in segments.skip(i).take(8))
-              '${fmtClock(s.startMs)}  ${s.text}',
-          ].join('\n'),
+          text: [for (final s in segments.skip(i).take(8)) '${fmtClock(s.startMs)}  ${s.text}'].join('\n'),
         ),
     ];
     if (all.length > segments.length) {
-      blocks.add(
-        StudyBlock(
-          type: 'paragraph',
-          text: l10n.studyTranscriptExcerpt(segments.length),
-        ),
-      );
+      blocks.add(StudyBlock(type: 'paragraph', text: l10n.studyTranscriptExcerpt(segments.length)));
     }
     final first = segments.first, last = segments.last;
     final quote = first.text;
@@ -239,14 +217,10 @@ extension _StudyShelf on StudyCanvasState {
       type: 'note',
       layer: document!.activeLayer,
       rect: Rect.fromCenter(center: at, width: 420, height: 320),
-      title: l10n.studyTranscriptTitle(
-        '${fmtClock(first.startMs)}–${fmtClock(last.endMs)}',
-      ),
+      title: l10n.studyTranscriptTitle('${fmtClock(first.startMs)}–${fmtClock(last.endMs)}'),
       blocks: blocks,
       transcript: StudyTranscript.recording(
-        source?.sourceLectureId.isNotEmpty == true
-            ? source!.sourceLectureId
-            : widget._player?.lectureId,
+        source?.sourceLectureId.isNotEmpty == true ? source!.sourceLectureId : widget.player?.lectureId,
         [for (final s in segments) StudyCue(s.startMs, s.endMs, s.text)],
       ),
       sources: [
@@ -265,8 +239,7 @@ extension _StudyShelf on StudyCanvasState {
 
   Future<StudyCard?> _practiceCard(String id, Offset at) async {
     final quiz = Quiz(
-      ((await widget.api.get('/api/quizzes/${Uri.encodeComponent(id)}')) as Map)
-          .cast<String, dynamic>(),
+      ((await widget.api.get('/api/quizzes/${Uri.encodeComponent(id)}')) as Map).cast<String, dynamic>(),
     );
     if (!mounted || quiz.questions.isEmpty) return null;
     const letters = 'ABCDEFGH';
@@ -282,8 +255,7 @@ extension _StudyShelf on StudyCanvasState {
             type: 'exercise',
             text: [
               '${i + 1}. ${q.stem}',
-              for (final (j, o) in q.options.take(8).indexed)
-                '${letters[j]}. ${o.text}',
+              for (final (j, o) in q.options.take(8).indexed) '${letters[j]}. ${o.text}',
             ].join('\n'),
             hint: q.hint,
             answer: q.answer >= 0 && q.answer < q.options.length
@@ -297,18 +269,15 @@ extension _StudyShelf on StudyCanvasState {
     );
   }
 
-  Future<StudyCard?> _noteCard(String id, {Offset? at}) async {
+  Future<StudyCard?> noteCard(String id, {Offset? at}) async {
     final d = document!;
     final note = Note(
-      ((await widget.api.get('/api/notes/${Uri.encodeComponent(id)}')) as Map)
-          .cast<String, dynamic>(),
+      ((await widget.api.get('/api/notes/${Uri.encodeComponent(id)}')) as Map).cast<String, dynamic>(),
     );
     if (!mounted || document != d) return null;
     final center = at ?? Offset.zero;
     if (!widget.standalone && note.courseId == widget.ctl.course?.id) {
-      final lesson =
-          note.lectureId == widget.ctl.lectureId &&
-          RegExp(r'^lesson-[a-f0-9]{32}$').hasMatch(id);
+      final lesson = note.lectureId == widget.ctl.lectureId && RegExp(r'^lesson-[a-f0-9]{32}$').hasMatch(id);
       return StudyCard(
         id: studyId(),
         type: 'text',
@@ -360,9 +329,7 @@ List<StudyBlock> studyBlocksFromMarkdown(String text) {
       while (++i < lines.length && !lines[i].trimLeft().startsWith('```')) {
         code.add(lines[i]);
       }
-      out.add(
-        StudyBlock(type: 'code', text: code.join('\n'), language: language),
-      );
+      out.add(StudyBlock(type: 'code', text: code.join('\n'), language: language));
       continue;
     }
     final heading = RegExp(r'^#{1,6}\s+(.*)').firstMatch(line);
@@ -420,17 +387,16 @@ class _DropOutline extends CustomPainter {
   bool shouldRepaint(_DropOutline o) => o.rect != rect || o.color != color;
 }
 
-extension _PlaceChatCards on StudyCanvasState {
-  bool _hasChatCard(String id) =>
-      document?.cards.any((c) => c.id == id) ?? false;
-  void _placeChatCards(List rows) {
+extension CanvasPlaceChatCards on CanvasChrome {
+  bool hasChatCard(String id) => document?.cards.any((c) => c.id == id) ?? false;
+  void placeChatCards(List rows) {
     final d = document;
     if (!mounted || d == null || !d.editable(d.activeLayer) || rows.isEmpty) {
       throw StateError(l10n.attMissing);
     }
     final existing = d.cards.where((c) => c.id == rows.first['id']).firstOrNull;
     if (existing != null) {
-      _revealCard(existing);
+      canvasScope.drawer.revealCard(existing);
       return;
     }
     final cards = [for (final r in rows) StudyCard.fromJson(r as Map)];
@@ -438,18 +404,14 @@ extension _PlaceChatCards on StudyCanvasState {
       throw FormatException(l10n.studyCardLimit);
     }
     d.checkpoint();
-    var at = _world(_viewport.center(Offset.zero));
+    var at = canvasScope.viewport.toWorld(canvasScope.viewport.size.center(Offset.zero));
     for (final card in cards) {
       card.layer = d.activeLayer;
-      card.rect = Rect.fromCenter(
-        center: at,
-        width: card.rect.width,
-        height: card.rect.height,
-      );
+      card.rect = Rect.fromCenter(center: at, width: card.rect.width, height: card.rect.height);
       d.cards.add(card);
       at += Offset(0, card.rect.height + 32);
     }
     d.changed();
-    _revealCard(cards.first);
+    canvasScope.drawer.revealCard(cards.first);
   }
 }

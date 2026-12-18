@@ -1,168 +1,167 @@
-part of 'study_canvas.dart';
+import '../chat/chat_turn_actions.dart';
+import '../../core/api.dart';
+import '../../core/chat_core.dart';
+import '../../l10n/l10n.dart';
+import '../../widgets/states.dart';
+import 'canvas_thread_session.dart';
+import 'canvas_workspace.dart';
 
-extension _StudyModules on StudyCanvasState {
-  Map<String, dynamic> _selectedQuery() {
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart' hide DrawerController;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'study_canvas_conversations.dart';
+import 'study_card.dart';
+import 'study_conversation_card.dart';
+import 'study_document.dart';
+import 'study_edge_dock.dart';
+import 'study_interaction.dart';
+import 'study_toolbar_ui.dart';
+
+extension StudyModules on DrawerController {
+  Map<String, dynamic> selectedQuery() {
     final selected = {
-      ..._selection,
-      if (_detail.objectId != null) _detail.objectId!,
+      ...canvasScope.edits.selection,
+      if (canvasScope.edits.detail.objectId != null) canvasScope.edits.detail.objectId!,
     };
     final ids = [
       for (final card in document!.cards)
-        if (selected.contains(card.id) && document!.visible(card.layer))
-          card.id,
+        if (selected.contains(card.id) && document!.visible(card.layer)) card.id,
     ];
     return {
       'revision': document!.revision,
       'objects': ids,
-      'selection': _detail.objectId != null || _detail.strokeIds.isNotEmpty
-          ? _detail.json()
+      'selection': canvasScope.edits.detail.objectId != null || canvasScope.edits.detail.strokeIds.isNotEmpty
+          ? canvasScope.edits.detail.json()
           : <String, dynamic>{},
       'selections': {
-        if (_detail.objectId?.isNotEmpty == true && _detail.strokeIds.isEmpty)
-          _detail.objectId!: _detail.json(),
+        if (canvasScope.edits.detail.objectId?.isNotEmpty == true &&
+            canvasScope.edits.detail.strokeIds.isEmpty)
+          canvasScope.edits.detail.objectId!: canvasScope.edits.detail.json(),
       },
       'object_pages': {
         for (final card in document!.cards)
-          if (selected.contains(card.id) &&
-              document!.visible(card.layer) &&
-              card.type == 'pdfdoc')
+          if (selected.contains(card.id) && document!.visible(card.layer) && card.type == 'pdfdoc')
             card.id: card.page,
       },
       'include_video': ids.contains('lecture'),
       'video_ms': widget.playheadMs,
       'object_video_ms': {
         for (final id in ids)
-          if (_localVideoTimes.containsKey(id)) id: _localVideoTimes[id],
+          if (canvasScope.media.localVideoTimes.containsKey(id)) id: canvasScope.media.localVideoTimes[id],
       },
     };
   }
 
   /// Opens the current conversation card or starts one beside the selection.
-  Future<void> _openConversation({
-    bool newConversation = false,
-    bool bind = true,
-  }) async {
-    await _startConversation(
+  Future<void> openConversation({bool newConversation = false, bool bind = true}) async {
+    await startConversation(
       bind: bind,
       allowImages:
           bind &&
-          _regionSelection != null &&
-          (_hasSelectedImage || _detail.strokeIds.isNotEmpty),
+          canvasScope.edits.regionSelection != null &&
+          (canvasScope.edits.hasSelectedImage || canvasScope.edits.detail.strokeIds.isNotEmpty),
     );
   }
 
   /// Bind the card to the current conversation or a new one.
-  Future<void> _chooseConversation(
-    StudyCard source, {
-    bool newConversation = false,
-  }) async {
-    _selection
+  Future<void> chooseConversation(StudyCard source, {bool newConversation = false}) async {
+    canvasScope.edits.selection
       ..clear()
       ..add(source.id);
-    _detail.clear();
-    _regionSelection = null;
-    _selectionPolygon = [];
-    await _openConversation(newConversation: newConversation);
+    canvasScope.edits.detail.clear();
+    canvasScope.edits.regionSelection = null;
+    canvasScope.edits.selectionPolygon = [];
+    await openConversation(newConversation: newConversation);
   }
 
-  Future<void> _courseMaterials() async {
+  Future<void> courseMaterials() async {
     final course = widget.ctl.lecture?.courseId;
     if (course == null) {
-      _toast('课程信息尚未加载，请稍后重试');
+      toast('课程信息尚未加载，请稍后重试');
       return;
     }
     final chosen = await showDialog<String>(
       context: context,
-      builder: (_) => _CourseMaterials(
-        api: widget.api,
-        course: course,
-        current: widget.ctl.lectureId,
-      ),
+      builder: (_) => _CourseMaterials(api: widget.api, course: course, current: widget.ctl.lectureId),
     );
     if (chosen != null && mounted) {
-      await _import(courseware: chosen, wholeCourse: true);
+      await canvasScope.transfer.import(courseware: chosen, wholeCourse: true);
     }
   }
 
-  Future<void> _loadLayout() async {
+  Future<void> loadLayout() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     final raw = prefs.getString('study.notein-layout.v2');
     if (raw == null) return;
     try {
       final data = jsonDecode(raw) as Map;
-      _update(() {
-        _paperStyle =
-            const {'blank', 'ruled', 'dots', 'grid'}.contains(data['paper'])
+      update(() {
+        canvasScope.tools.paperStyle = const {'blank', 'ruled', 'dots', 'grid'}.contains(data['paper'])
             ? '${data['paper']}'
             : 'ruled';
-        _paperColor = _paperColors.containsKey(data['paper_color'])
+        canvasScope.tools.paperColor = paperColors.containsKey(data['paper_color'])
             ? data['paper_color'] as int
             : 0xffffffff;
-        _dockSmall = data['pens_small'] == true;
-        _penPlacement = StudyDockPlacement.parse(data['pens'], _penPlacement);
-        _aiPlacement = StudyDockPlacement.parse(data['ai'], _aiPlacement);
+        canvasScope.bars.dockSmall = data['pens_small'] == true;
+        canvasScope.tools.penPlacement = StudyDockPlacement.parse(
+          data['pens'],
+          canvasScope.tools.penPlacement,
+        );
+        canvasScope.tools.aiPlacement = StudyDockPlacement.parse(data['ai'], canvasScope.tools.aiPlacement);
       });
     } catch (_) {
       /* Layout preferences are independent of the course document. */
     }
   }
 
-  Future<void> _saveLayout() async {
+  Future<void> saveLayout() async {
     final p = await SharedPreferences.getInstance();
     await p.setString(
       'study.notein-layout.v2',
       jsonEncode({
-        'paper': _paperStyle,
-        'paper_color': _paperColor,
-        'pens': _penPlacement.json(),
-        'ai': _aiPlacement.json(),
-        'pens_small': _dockSmall,
+        'paper': canvasScope.tools.paperStyle,
+        'paper_color': canvasScope.tools.paperColor,
+        'pens': canvasScope.tools.penPlacement.json(),
+        'ai': canvasScope.tools.aiPlacement.json(),
+        'pens_small': canvasScope.bars.dockSmall,
       }),
     );
   }
 
-  Future<void> _videoModules() async {
+  Future<void> videoModules() async {
     final action = await showDialog<String>(
       context: context,
       builder: (c) => SimpleDialog(
         title: const Text('视频模块'),
         children: [
           if (widget.onClassic != null)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(c, 'classic'),
-              child: Text(l10n.studyClassic),
-            ),
+            SimpleDialogOption(onPressed: () => Navigator.pop(c, 'classic'), child: Text(l10n.studyClassic)),
           if (!widget.standalone)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(c, 'lecture'),
               child: Text(
-                document!.cards.any((c) => c.type == 'lecture')
-                    ? '定位当前课程视频'
-                    : l10n.studyAddLectureCard,
+                document!.cards.any((c) => c.type == 'lecture') ? '定位当前课程视频' : l10n.studyAddLectureCard,
               ),
             ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(c, 'import'),
-            child: const Text('导入本地视频'),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(c, 'course'),
-            child: const Text('从课程资料选择视频'),
-          ),
+          SimpleDialogOption(onPressed: () => Navigator.pop(c, 'import'), child: const Text('导入本地视频')),
+          SimpleDialogOption(onPressed: () => Navigator.pop(c, 'course'), child: const Text('从课程资料选择视频')),
         ],
       ),
     );
     if (!mounted) return;
     if (action == 'classic') widget.onClassic?.call();
-    if (action == 'import') await _import();
-    if (action == 'course') await _courseMaterials();
+    if (action == 'import') await canvasScope.transfer.import();
+    if (action == 'course') await courseMaterials();
     if (action == 'lecture') {
       final d = document!;
       var card = d.cards.where((c) => c.type == 'lecture').firstOrNull;
       if (card == null) {
         if (!d.editable(d.activeLayer)) {
-          _toast(l10n.studyLayerUnavailable, kind: ToastKind.warning);
+          toast(l10n.studyLayerUnavailable, kind: ToastKind.warning);
           return;
         }
         card = StudyCard(
@@ -171,7 +170,7 @@ extension _StudyModules on StudyCanvasState {
           layer: d.activeLayer,
           title: l10n.studyBoundLecture,
           rect: Rect.fromCenter(
-            center: _world(_viewport.center(Offset.zero)),
+            center: canvasScope.viewport.toWorld(canvasScope.viewport.size.center(Offset.zero)),
             width: 880,
             height: 550,
           ),
@@ -180,19 +179,14 @@ extension _StudyModules on StudyCanvasState {
         d.cards.add(card);
         d.changed();
       }
-      document!.camera =
-          _viewport.center(Offset.zero) - card.rect.center * document!.zoom;
-      _cameraChanged();
+      document!.camera = canvasScope.viewport.size.center(Offset.zero) - card.rect.center * document!.zoom;
+      canvasScope.viewport.cameraChanged();
     }
   }
 }
 
 class _CourseMaterials extends StatefulWidget {
-  const _CourseMaterials({
-    required this.api,
-    required this.course,
-    required this.current,
-  });
+  const _CourseMaterials({required this.api, required this.course, required this.current});
   final Api api;
   final String course, current;
   @override
@@ -241,10 +235,7 @@ class _CourseMaterialsState extends State<_CourseMaterials> {
           children: [
             TextField(
               onChanged: (v) => setState(() => filter = v),
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: '搜索文件名 · 按课次分组',
-              ),
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: '搜索文件名 · 按课次分组'),
             ),
             Expanded(
               child: error != null
@@ -266,12 +257,7 @@ class _CourseMaterialsState extends State<_CourseMaterials> {
                         for (final group in groups.entries) ...[
                           Padding(
                             padding: const EdgeInsets.only(top: 18, bottom: 4),
-                            child: Text(
-                              group.key,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
+                            child: Text(group.key, style: const TextStyle(fontWeight: FontWeight.bold)),
                           ),
                           for (final item in group.value)
                             ListTile(
@@ -296,14 +282,10 @@ class _CourseMaterialsState extends State<_CourseMaterials> {
                                     'webm',
                                   }.contains(item['file_type'])
                                   ? TextButton(
-                                      onPressed: () =>
-                                          Navigator.pop(context, item['path']),
+                                      onPressed: () => Navigator.pop(context, item['path']),
                                       child: const Text('放入画布'),
                                     )
-                                  : const Text(
-                                      '暂不支持此格式',
-                                      style: TextStyle(fontSize: 11),
-                                    ),
+                                  : const Text('暂不支持此格式', style: TextStyle(fontSize: 11)),
                             ),
                         ],
                       ],
@@ -312,41 +294,28 @@ class _CourseMaterialsState extends State<_CourseMaterials> {
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('关闭'),
-        ),
-      ],
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('关闭'))],
     );
   }
 }
 
-class _ConversationBody extends StatelessWidget {
-  const _ConversationBody({
-    super.key,
-    required this.owner,
-    required this.card,
-    this.initial,
-  });
-  final StudyCanvasState owner;
+class CanvasConversationBody extends StatelessWidget {
+  const CanvasConversationBody({super.key, required this.owner, required this.card, this.initial});
+  final CanvasWorkspace owner;
   final StudyCard card;
   final Map? initial;
   @override
   Widget build(BuildContext context) {
-    final session = owner._threadSessions.putIfAbsent(
+    final session = owner.drawer.threadSessions.putIfAbsent(
       card.id,
-      () => _CanvasThreadSession(owner, card, initial)..load(),
+      () => CanvasThreadSession(owner, card, initial)..load(),
     );
     session.threadCard = card;
-    return ListenableBuilder(
-      listenable: session,
-      builder: (context, _) => session.view(context),
-    );
+    return ListenableBuilder(listenable: session, builder: (context, _) => session.view(context));
   }
 }
 
-extension _ThreadPresentation on _CanvasThreadSession {
+extension CanvasThreadPresentation on CanvasThreadSession {
   Widget view(BuildContext context) {
     final ready = data != null;
     final sources = preview?['sources'] as List? ?? const [];
@@ -356,7 +325,7 @@ extension _ThreadPresentation on _CanvasThreadSession {
           ((s['anchor'] as Map?)?['region'] as List? ?? []).isEmpty,
     );
     final scope = ready ? '${data!['context_scope']}' : 'selected';
-    return _ConversationCardView(
+    return CanvasConversationCardView(
       owner: owner,
       thread: threadCard,
       core: core,
@@ -379,9 +348,7 @@ extension _ThreadPresentation on _CanvasThreadSession {
       attachments: ready ? attachments : const [],
       pendingSnapshots: pendingSnapshots,
       contextScope: scope,
-      onContextScope: ready && !busy && !owner.widget.standalone
-          ? setCourseScope
-          : null,
+      onContextScope: ready && !busy && !owner.widget.standalone ? setCourseScope : null,
       onSnapshotRetry: attachSnapshot,
       onRemoveAttachment: (a) {
         change(() => attachments.remove(a));
@@ -391,7 +358,7 @@ extension _ThreadPresentation on _CanvasThreadSession {
         if (!a.uploading) change(() => pendingSnapshots.remove(a));
       },
       turns: ready ? turns : const [],
-      asideAnswerVersion: _asideAnswerVersion,
+      asideAnswerVersion: asideAnswerVersion,
       sources: sources,
       busy: busy,
       loading: loading || (!ready && error == null),
@@ -402,7 +369,7 @@ extension _ThreadPresentation on _CanvasThreadSession {
       onRetry: (turn) => start(retry: turn),
       branchActions: (turn) {
         final versions = core.store.versions(turns, turn);
-        return SharedChatView(
+        return ChatBranch(
           versions: versions,
           index: versions.indexOf(turn['id']),
           busy: busy,
@@ -418,7 +385,7 @@ extension _ThreadPresentation on _CanvasThreadSession {
               if (!await save()) {
                 core.store.restore(before);
                 data!.addAll(before);
-                _summarize();
+                summarize();
               }
             } finally {
               if (mounted) change(() => busy = false);
@@ -445,15 +412,8 @@ extension _ThreadPresentation on _CanvasThreadSession {
                   data!['allow_images'] == true ||
                   sources.any(
                     (s) =>
-                        const {
-                          'pdf',
-                          'pdfdoc',
-                          'image',
-                          'ink',
-                          'video',
-                        }.contains(s['kind']) ||
-                        ((s['anchor'] as Map?)?['region'] as List? ?? [])
-                            .isNotEmpty,
+                        const {'pdf', 'pdfdoc', 'image', 'ink', 'video'}.contains(s['kind']) ||
+                        ((s['anchor'] as Map?)?['region'] as List? ?? []).isNotEmpty,
                   ))
           ? data!['allow_images'] == true
           : null,
@@ -468,24 +428,20 @@ extension _ThreadPresentation on _CanvasThreadSession {
       },
       onDrop: (id) {
         if (!ready || !owner.document!.cards.any((c) => c.id == id)) return;
-        owner._selection
+        owner.edits.selection
           ..clear()
           ..add(id);
-        owner._detail.clear();
-        owner._regionSelection = null;
-        bind(owner._selectedQuery(), []);
+        owner.edits.detail.clear();
+        owner.edits.regionSelection = null;
+        bind(owner.drawer.selectedQuery(), []);
       },
     );
   }
 
   Future<void> editVideo(Map source) async {
     final a = source['anchor'] as Map;
-    final from = TextEditingController(
-      text: ((a['time_start_ms'] as num? ?? 0) / 1000).toStringAsFixed(1),
-    );
-    final to = TextEditingController(
-      text: ((a['time_end_ms'] as num? ?? 60000) / 1000).toStringAsFixed(1),
-    );
+    final from = TextEditingController(text: ((a['time_start_ms'] as num? ?? 0) / 1000).toStringAsFixed(1));
+    final to = TextEditingController(text: ((a['time_end_ms'] as num? ?? 60000) / 1000).toStringAsFixed(1));
     String? invalid;
     final range = await showDialog<List<int>>(
       context: context,
@@ -510,21 +466,11 @@ extension _ThreadPresentation on _CanvasThreadSession {
             ),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c),
-              child: const Text('取消'),
-            ),
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('取消')),
             FilledButton(
               onPressed: () {
-                final x = double.tryParse(from.text),
-                    y = double.tryParse(to.text);
-                if (x == null ||
-                    y == null ||
-                    !x.isFinite ||
-                    !y.isFinite ||
-                    x < 0 ||
-                    y <= x ||
-                    y - x > 180) {
+                final x = double.tryParse(from.text), y = double.tryParse(to.text);
+                if (x == null || y == null || !x.isFinite || !y.isFinite || x < 0 || y <= x || y - x > 180) {
                   update(() => invalid = '请输入有效的 0–180 秒区间');
                   return;
                 }
@@ -546,10 +492,7 @@ extension _ThreadPresentation on _CanvasThreadSession {
       q['from_ms'] = range[0];
       q['to_ms'] = range[1];
     } else {
-      q['video_ranges'] = {
-        ...?q['video_ranges'] as Map?,
-        '${a['objectId']}': range,
-      };
+      q['video_ranges'] = {...?q['video_ranges'] as Map?, '${a['objectId']}': range};
     }
     data!['query'] = q;
     await save();
@@ -580,12 +523,7 @@ extension _ThreadPresentation on _CanvasThreadSession {
             ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: const Text('关闭'),
-          ),
-        ],
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('关闭'))],
       ),
     );
   }
@@ -603,33 +541,22 @@ extension _ThreadPresentation on _CanvasThreadSession {
             child: ListView(
               children: [
                 for (final card in owner.document!.cards.where(
-                  (v) =>
-                      v.onCanvas &&
-                      v.id != threadCard.id &&
-                      owner.document!.visible(v.layer),
+                  (v) => v.onCanvas && v.id != threadCard.id && owner.document!.visible(v.layer),
                 ))
                   CheckboxListTile(
                     title: Text(card.title),
                     subtitle: Text(card.type),
                     value: current.contains(card.id),
                     onChanged: (v) => update(() {
-                      v == true
-                          ? current.add(card.id)
-                          : current.remove(card.id);
+                      v == true ? current.add(card.id) : current.remove(card.id);
                     }),
                   ),
               ],
             ),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(c, current),
-              child: const Text('使用这些资料'),
-            ),
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('取消')),
+            FilledButton(onPressed: () => Navigator.pop(c, current), child: const Text('使用这些资料')),
           ],
         ),
       ),
@@ -642,8 +569,7 @@ extension _ThreadPresentation on _CanvasThreadSession {
       'video_ms': owner.widget.playheadMs,
       'object_video_ms': {
         for (final id in selected)
-          if (owner._localVideoTimes.containsKey(id))
-            id: owner._localVideoTimes[id],
+          if (owner.media.localVideoTimes.containsKey(id)) id: owner.media.localVideoTimes[id],
       },
     };
     visuals.clear();

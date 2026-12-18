@@ -1,34 +1,32 @@
+import '../../core/ink_erase.dart';
+import '../../l10n/l10n.dart';
+
+import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
-import 'dart:ui';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
-import '../../l10n/l10n.dart';
-import '../../core/ink_erase.dart';
-import 'study_content.dart';
-import '../plugins/selection_context.dart';
-import '../plugins/srs.dart';
 import 'spatial_list.dart';
-import 'study_plugin_objects.dart';
 import 'study_card.dart';
+import 'study_content.dart';
+import 'study_document_index.dart';
 import 'study_geometry.dart';
+import 'study_history.dart';
 import 'study_ink.dart';
-
+import 'study_plugin_objects.dart';
 export 'study_geometry.dart' show studyId;
 export 'study_transcript.dart';
 export 'study_card.dart';
 export 'study_ink.dart';
-
 export 'study_content.dart';
 export 'study_brush.dart';
 export 'study_plugin_objects.dart';
+export 'study_learning.dart';
 
-part 'study_document_index.dart';
-part 'study_history.dart';
-part 'study_learning.dart';
+typedef StudyDocument = DocumentModel;
 
-class StudyDocument extends ChangeNotifier {
+class DocumentModel extends ChangeNotifier {
   static const currentFormatVersion = 9;
   static const _positionLockFormat = 8;
   int revision = 0, edit = 0, formatVersion = 3;
@@ -51,26 +49,19 @@ class StudyDocument extends ChangeNotifier {
   double zoom = .75;
   String activeLayer = 'main';
   List<StudyLayer> layers = [StudyLayer('main', l10n.studyDefaultLayer)];
-  final _cards = _CardIndex();
+  final _cards = CardIndex();
   List<StudyCard> get cards => _cards;
-  set cards(List<StudyCard> values) =>
-      _cards.replaceRange(0, _cards.length, values);
+  set cards(List<StudyCard> values) => _cards.replaceRange(0, _cards.length, values);
   Iterable<StudyCard> get derivedCards => _cards.ordered(_cards.derived);
   StudyCard? cardById(String id) => _cards.byId(id);
-  Iterable<StudyCard> cardsIn(
-    Rect area, {
-    Iterable<String> include = const [],
-  }) => _cards.within(area, include: include);
+  Iterable<StudyCard> cardsIn(Rect area, {Iterable<String> include = const []}) =>
+      _cards.within(area, include: include);
   Iterable<StudyCard> cardsInLasso(List<Offset> polygon, Rect bounds) {
     // The narrow test includes tangencies. A strict bounds overlap would
     // discard a card when the lasso touches exactly one of its corners.
     final loop = Path()..addPolygon(polygon, true);
-    return cardsIn(bounds.inflate(StudyCard.lassoTolerance)).where(
-      (card) =>
-          card.onCanvas &&
-          visible(card.layer) &&
-          card.touchesLasso(polygon, loop, bounds),
-    );
+    return cardsIn(bounds.inflate(StudyCard.lassoTolerance))
+        .where((card) => card.onCanvas && visible(card.layer) && card.touchesLasso(polygon, loop, bounds));
   }
 
   Iterable<StudyCard> cardsById(Iterable<String> ids) => _cards.ordered(ids);
@@ -86,22 +77,18 @@ class StudyDocument extends ChangeNotifier {
   StudyStroke? strokeById(String id) => _ink.byId(id);
   int strokeSlot(String id) => _ink.indexOfId(id);
   List<StudyStroke> selectedInk(Set<String> cards, Set<String> ink) {
-    final ids = {...ink, for (final id in cards) ...?_ink._anchors[id]};
+    final ids = {...ink, for (final id in cards) ...?_ink.anchors[id]};
     return _ink.ordered(ids).toList();
   }
 
-  _IndexedStrokes _ink = _IndexedStrokes(const []);
+  IndexedStrokes _ink = IndexedStrokes(const []);
   List<StudyStroke> get strokes => _ink;
   set strokes(List<StudyStroke> value) {
     _ink.pictures.dispose();
-    _ink = _IndexedStrokes(value);
+    _ink = IndexedStrokes(value);
   }
 
-  Rect? linkedInkBounds(
-    Iterable<String> ids, {
-    Rect? region,
-    Rect Function(StudyStroke)? project,
-  }) {
+  Rect? linkedInkBounds(Iterable<String> ids, {Rect? region, Rect Function(StudyStroke)? project}) {
     Rect? bounds;
     for (final id in ids) {
       final stroke = _ink.byId(id);
@@ -119,49 +106,42 @@ class StudyDocument extends ChangeNotifier {
   }
 
   int get inkPointCount => _ink.pointCount;
-  Iterable<StudyStroke> inkIn(
-    Rect area, {
-    Iterable<String> include = const [],
-  }) => _ink.within(area, include: include);
+  Iterable<StudyStroke> inkIn(Rect area, {Iterable<String> include = const []}) =>
+      _ink.within(area, include: include);
   Iterable<StudyStroke> inkOnCard(String id) => _ink.anchored(id);
-  late final _edges = _ConnectionIndex(
-    (id) => cardById(id)?.visualBounds ?? _plugins.byId(id)?.rect,
-  );
+  late final _edges = ConnectionIndex((id) => cardById(id)?.visualBounds ?? _plugins.byId(id)?.rect);
   List<StudyConnection> get connections => _edges;
-  set connections(List<StudyConnection> values) =>
-      _edges.replaceRange(0, _edges.length, values);
+  set connections(List<StudyConnection> values) => _edges.replaceRange(0, _edges.length, values);
   int connectionSlot(String id) => _edges.indexOfId(id);
   StudyConnection? connectionById(String id) => _edges.byId(id);
   Iterable<StudyConnection> connectionsFor(Iterable<String> ids) =>
       _edges.ordered({for (final id in ids) ...?_edges.adjacent[id]});
-  Iterable<StudyConnection> connectionsIn(Rect area) =>
-      _edges.within(area.inflate(math.max(120 / zoom, 60)));
+  Iterable<StudyConnection> connectionsIn(Rect area) => _edges.within(area.inflate(math.max(120 / zoom, 60)));
 
   /// Persistent plugin output (`pluginfabric.CanvasObject`), saved as
   /// `plugin_objects` in format 5. The canvas draws them and never hit-tests
   /// them, so they cannot take a stroke or a selection.
   final _plugins = SpatialList<StudyPluginObject>((o) => o.id, (o) => o.rect);
   List<StudyPluginObject> get pluginObjects => _plugins;
-  set pluginObjects(List<StudyPluginObject> values) =>
-      _plugins.replaceRange(0, _plugins.length, values);
+  set pluginObjects(List<StudyPluginObject> values) => _plugins.replaceRange(0, _plugins.length, values);
   StudyPluginObject? pluginById(String id) => _plugins.byId(id);
   Iterable<StudyPluginObject> pluginsIn(Rect area) => _plugins.within(area);
-  List<_UndoStep> _undo = [];
-  final _redo = <_DocumentUndo>[];
+  List<UndoStep> _undo = [];
+  final _redo = <DocumentUndo>[];
 
-  void inheritUndo(StudyDocument previous, {required bool keepSnapshots}) {
+  void inheritUndo(DocumentModel previous, {required bool keepSnapshots}) {
     _undo = previous._undo;
     if (!keepSnapshots) discardSnapshotUndo();
   }
 
   void discardSnapshotUndo() {
-    _undo.removeWhere((step) => step is _DocumentUndo);
+    _undo.removeWhere((step) => step is DocumentUndo);
     _redo.clear();
   }
 
   void addReceiptUndo(String key, int time, Future<void> Function() apply) {
-    if (_undo.whereType<_ReceiptUndo>().any((s) => s.key == key)) return;
-    final step = _ReceiptUndo(key, apply, time);
+    if (_undo.whereType<ReceiptUndo>().any((s) => s.key == key)) return;
+    final step = ReceiptUndo(key, apply, time);
     final next = _undo.indexWhere((s) => s.time > time);
     _undo.insert(next < 0 ? _undo.length : next, step);
     if (_undo.length > 40) _undo.removeAt(0);
@@ -169,7 +149,7 @@ class StudyDocument extends ChangeNotifier {
   }
 
   void removeReceiptUndo(String key) {
-    _undo.removeWhere((s) => s is _ReceiptUndo && s.key == key);
+    _undo.removeWhere((s) => s is ReceiptUndo && s.key == key);
     _redo.clear();
   }
 
@@ -180,76 +160,53 @@ class StudyDocument extends ChangeNotifier {
     if (!visible(s.layer)) return false;
     if (s.anchor.isEmpty) return true;
     final card = cardById(s.anchor);
-    return card == null ||
-        (!card.collapsed && (s.page == 0 || card.page == s.page));
+    return card == null || (!card.collapsed && (s.page == 0 || card.page == s.page));
   }
 
-  bool editable(String id) =>
-      layers.any((a) => a.id == id && a.visible && !a.locked);
+  bool editable(String id) => layers.any((a) => a.id == id && a.visible && !a.locked);
   bool canTransformCard(StudyCard card) =>
       !card.positionLocked &&
       editable(card.layer) &&
       (!layers.any((l) => l.locked) ||
-          !inkOnCard(card.id)
-              .any((s) => layers.any((l) => l.id == s.layer && l.locked)));
+          !inkOnCard(card.id).any((s) => layers.any((l) => l.id == s.layer && l.locked)));
   bool canRemoveCard(StudyCard card) {
     bool removable(StudyCard c) =>
-        canTransformCard(c) &&
-        inkOnCard(c.id).every((stroke) => editable(stroke.layer));
+        canTransformCard(c) && inkOnCard(c.id).every((stroke) => editable(stroke.layer));
     return removable(card) &&
-        (card.pdfColumn != card.id ||
-            cards.where((c) => c.pdfColumn == card.id).every(removable));
+        (card.pdfColumn != card.id || cards.where((c) => c.pdfColumn == card.id).every(removable));
   }
 
-  factory StudyDocument.fromJson(Map m) {
+  factory DocumentModel.fromJson(Map m) {
     final version = m['version'];
     if (version is! int || version < 1 || version > currentFormatVersion) {
       throw FormatException(l10n.studyUnknownVersion);
     }
-    final d = StudyDocument();
+    final d = DocumentModel();
     d.formatVersion = math.max(3, version);
     d.revision = (m['revision'] as num).toInt();
     d.baseHash = m['base_hash'] as String? ?? '';
-    d._legacyAppliedRuns = Set.unmodifiable(
-      (m['applied_runs'] as List? ?? []).cast<String>(),
-    );
+    d._legacyAppliedRuns = Set.unmodifiable((m['applied_runs'] as List? ?? []).cast<String>());
     if (m['camera'] case final Map c) {
       d.camera = Offset(studyNumber(c['x']), studyNumber(c['y']));
       d.zoom = studyNumber(c['z'], 1).clamp(.05, 8);
     }
     d.layers = [
       for (final a in m['layers'] as List)
-        StudyLayer(
-          '${a['id']}',
-          '${a['name']}',
-          visible: a['visible'] == true,
-          locked: a['locked'] == true,
-        ),
+        StudyLayer('${a['id']}', '${a['name']}', visible: a['visible'] == true, locked: a['locked'] == true),
     ];
     d.activeLayer = d.layers.first.id;
-    d.cards = [
-      for (final a in m['objects'] as List) StudyCard.fromJson(a as Map),
-    ];
-    d.connections = [
-      for (final a in m['connections'] as List? ?? [])
-        StudyConnection.fromJson(a as Map),
-    ];
+    d.cards = [for (final a in m['objects'] as List) StudyCard.fromJson(a as Map)];
+    d.connections = [for (final a in m['connections'] as List? ?? []) StudyConnection.fromJson(a as Map)];
     // Older files may contain long strokes; normalize their render/erase work into bounded chunks.
-    d.strokes = [
-      for (final a in m['strokes'] as List)
-        ...chunks(StudyStroke.fromJson(a as Map)),
-    ];
-    d.pluginObjects = [
-      for (final a in m['plugin_objects'] as List? ?? [])
-        StudyPluginObject.fromJson(a),
-    ];
+    d.strokes = [for (final a in m['strokes'] as List) ...chunks(StudyStroke.fromJson(a as Map))];
+    d.pluginObjects = [for (final a in m['plugin_objects'] as List? ?? []) StudyPluginObject.fromJson(a)];
     // A candidate wrote position locks before assigning them a format.
     if (d.cards.any((card) => card.positionLocked)) {
       d.formatVersion = math.max(d.formatVersion, _positionLockFormat);
     }
     return d;
   }
-  StudyDocument() {
+  DocumentModel() {
     _cards.boundsChanged = _edges.moved;
     _plugins.boundsChanged = _edges.moved;
   }
@@ -265,10 +222,9 @@ class StudyDocument extends ChangeNotifier {
   /// Detach mutable records at one revision. Pack samples for transfer, then
   /// defer row projection and JSON allocation to the background encoder.
   Map<String, dynamic> saveSnapshot({bool includeView = false}) =>
-      _payload(includeView, _StudySnapshot(this));
+      _payload(includeView, HistorySnapshot(this));
 
-  Map<String, dynamic> json({bool includeView = true}) =>
-      _payload(includeView, null);
+  Map<String, dynamic> json({bool includeView = true}) => _payload(includeView, null);
 
   // Never downgrade a file that already uses a newer schema. A single pass
   // chooses the highest geometry requirement across all card types.
@@ -289,11 +245,8 @@ class StudyDocument extends ChangeNotifier {
     return version;
   }
 
-  Map<String, dynamic> _payload(bool includeView, _StudySnapshot? snapshot) {
-    List<Map<String, dynamic>> rows<T>(
-      List<T> items,
-      Map<String, dynamic> Function(T) encode,
-    ) {
+  Map<String, dynamic> _payload(bool includeView, HistorySnapshot? snapshot) {
+    List<Map<String, dynamic>> rows<T>(List<T> items, Map<String, dynamic> Function(T) encode) {
       final values = items.map(encode);
       return snapshot == null ? values.toList() : UnmodifiableListView(values);
     }
@@ -302,30 +255,19 @@ class StudyDocument extends ChangeNotifier {
       'version': _wireVersion,
       'revision': revision,
       if (baseHash.isNotEmpty) 'base_hash': baseHash,
-      if (_legacyAppliedRuns.isNotEmpty)
-        'applied_runs': _legacyAppliedRuns.toList(),
-      if (includeView)
-        'camera': {'x': _savedCamera.dx, 'y': _savedCamera.dy, 'z': zoom},
+      if (_legacyAppliedRuns.isNotEmpty) 'applied_runs': _legacyAppliedRuns.toList(),
+      if (includeView) 'camera': {'x': _savedCamera.dx, 'y': _savedCamera.dy, 'z': zoom},
       'layers': rows(snapshot?.layers ?? layers, (a) => a.json()),
       'objects': rows(snapshot?.cards ?? cards, (a) => a.json()),
       'strokes': rows(
         snapshot == null
-            ? _committedInk
-            : [
-                for (final s in snapshot.strokes)
-                  s.withPoints(PackedInkPoints(s.points)),
-              ],
+            ? committedInk
+            : [for (final s in snapshot.strokes) s.withPoints(PackedInkPoints(s.points))],
         (a) => a.json(),
       ),
-      'connections': rows(
-        snapshot?.connections ?? connections,
-        (a) => a.json(),
-      ),
+      'connections': rows(snapshot?.connections ?? connections, (a) => a.json()),
       if (pluginObjects.isNotEmpty)
-        'plugin_objects': rows(
-          snapshot?.pluginObjects ?? pluginObjects,
-          (a) => a.json(),
-        ),
+        'plugin_objects': rows(snapshot?.pluginObjects ?? pluginObjects, (a) => a.json()),
     };
   }
 
@@ -334,28 +276,22 @@ class StudyDocument extends ChangeNotifier {
     if (s.tool == 'highlighter' || s.points.length <= 65) return [s];
     return [
       for (var i = 0; i < s.points.length - 1; i += 64)
-        s.withPoints(
-          s.points.sublist(i, math.min(i + 65, s.points.length)),
-          id: '${s.id}-$i',
-        ),
+        s.withPoints(s.points.sublist(i, math.min(i + 65, s.points.length)), id: '${s.id}-$i'),
     ];
   }
 
-  void checkpoint() => _record(_StudySnapshot(this));
+  void checkpoint() => _record(HistorySnapshot(this));
 
   void checkpointTransform(List<StudyCard> cards, List<StudyStroke> ink) =>
-      _record(_TransformUndo(cards, ink));
+      _record(TransformUndo(cards, ink));
 
-  void checkpointConnection(String id) =>
-      _record(_ConnectionUndo.capture(this, id));
+  void checkpointConnection(String id) => _record(ConnectionUndo.capture(this, id));
 
-  void checkpointAppend() =>
-      _record(_AppendUndo(strokes.length, const [], cardStart: cards.length));
+  void checkpointAppend() => _record(AppendUndo(strokes.length, const [], cardStart: cards.length));
 
-  void checkpointInkTail(int start) =>
-      _record(_AppendUndo(start, strokes.sublist(start)));
+  void checkpointInkTail(int start) => _record(AppendUndo(start, strokes.sublist(start)));
 
-  void _record(_DocumentUndo step) {
+  void _record(DocumentUndo step) {
     _undo.add(step);
     if (_undo.length > 40) _undo.removeAt(0);
     _redo.clear();
@@ -369,11 +305,11 @@ class StudyDocument extends ChangeNotifier {
   Future<void> undo() async {
     if (_erase != null || !canUndo) return;
     final last = _undo.last;
-    if (last is _ReceiptUndo) {
+    if (last is ReceiptUndo) {
       await last.apply();
       return;
     }
-    final step = _undo.removeLast() as _DocumentUndo;
+    final step = _undo.removeLast() as DocumentUndo;
     _redo.add(step.inverse(this));
     step.restore(this);
   }
@@ -387,7 +323,7 @@ class StudyDocument extends ChangeNotifier {
 
   void addStroke(StudyStroke s) {
     if (s.points.isEmpty) return;
-    _record(_AppendUndo(strokes.length, const []));
+    _record(AppendUndo(strokes.length, const []));
     strokes.addAll(chunks(s));
     changed();
   }
@@ -400,19 +336,12 @@ class StudyDocument extends ChangeNotifier {
       raw,
       {for (final o in pluginObjects) o.id: o},
       pluginRevision,
-      taken: (id) =>
-          cardById(id) != null ||
-          strokeById(id) != null ||
-          connectionById(id) != null,
+      taken: (id) => cardById(id) != null || strokeById(id) != null || connectionById(id) != null,
       card: (id) => cardById(id) != null,
       links: connections,
       edit: edit,
     );
-    if (cards.length +
-            pluginObjects.length +
-            batch.created.length -
-            batch.deleted.length >
-        2000) {
+    if (cards.length + pluginObjects.length + batch.created.length - batch.deleted.length > 2000) {
       throw const FormatException('画布对象数量超过限制');
     }
     return batch;
@@ -434,10 +363,7 @@ class StudyDocument extends ChangeNotifier {
     ];
     final removed = batch.removedEdges.map((e) => e.id).toSet();
     connections.removeWhere(
-      (c) =>
-          deleted.contains(c.from) ||
-          deleted.contains(c.to) ||
-          removed.contains(c.id),
+      (c) => deleted.contains(c.from) || deleted.contains(c.to) || removed.contains(c.id),
     );
     connections.addAll(batch.edges);
     pluginRevision++;
@@ -445,9 +371,7 @@ class StudyDocument extends ChangeNotifier {
   }
 
   void movePluginObject(StudyPluginObject object, Offset delta) {
-    if (!object.movable ||
-        delta == Offset.zero ||
-        pluginById(object.id) != object) {
+    if (!object.movable || delta == Offset.zero || pluginById(object.id) != object) {
       return;
     }
     final value = object.json();
@@ -491,19 +415,13 @@ class StudyDocument extends ChangeNotifier {
   void transformCards(Set<String> ids, Rect from, Rect to) {
     final movable = cardsById(ids).where(canTransformCard).toList();
     final sx = to.width / from.width, sy = to.height / from.height;
-    Offset move(Offset p) => Offset(
-      to.left + (p.dx - from.left) * sx,
-      to.top + (p.dy - from.top) * sy,
-    );
+    Offset move(Offset p) => Offset(to.left + (p.dx - from.left) * sx, to.top + (p.dy - from.top) * sy);
     for (final c in movable) {
       c.rect = Rect.fromPoints(move(c.rect.topLeft), move(c.rect.bottomRight));
     }
     final ink = selectedInk({for (final c in movable) c.id}, const {});
     for (final s in ink) {
-      strokes[strokeSlot(s.id)] = s.withPoints(
-        s.mappedPoints(move),
-        width: s.width * math.sqrt(sx * sy),
-      );
+      strokes[strokeSlot(s.id)] = s.withPoints(s.mappedPoints(move), width: s.width * math.sqrt(sx * sy));
     }
     changed();
   }
@@ -537,10 +455,7 @@ class StudyDocument extends ChangeNotifier {
     final cs = math.cos(angle), sn = math.sin(angle);
     Offset turn(Offset p) {
       final v = p - pivot;
-      return pivot +
-          (quarter
-              ? Offset(-v.dy, v.dx)
-              : Offset(cs * v.dx - sn * v.dy, sn * v.dx + cs * v.dy));
+      return pivot + (quarter ? Offset(-v.dy, v.dx) : Offset(cs * v.dx - sn * v.dy, sn * v.dx + cs * v.dy));
     }
 
     final selected = cardsById(cardIds).toList();
@@ -557,15 +472,9 @@ class StudyDocument extends ChangeNotifier {
       if (quarter) {
         c.quarterTurns = (c.quarterTurns + 1) % 4;
       } else {
-        c.rotation = math.atan2(
-          math.sin(c.rotation + angle),
-          math.cos(c.rotation + angle),
-        );
+        c.rotation = math.atan2(math.sin(c.rotation + angle), math.cos(c.rotation + angle));
       }
-      formatVersion = math.max(
-        formatVersion,
-        quarter && c.type == 'image' ? 4 : 6,
-      );
+      formatVersion = math.max(formatVersion, quarter && c.type == 'image' ? 4 : 6);
     }
     for (final s in ink) {
       strokes[strokeSlot(s.id)] = s.withPoints(s.mappedPoints(turn));
@@ -573,9 +482,9 @@ class StudyDocument extends ChangeNotifier {
     changed();
   }
 
-  _EraseUndo? _erase;
+  EraseUndo? _erase;
   // An in-flight save or recovery checkpoint must never see provisional cuts.
-  List<StudyStroke> get _committedInk {
+  List<StudyStroke> get committedInk {
     final journal = _erase;
     if (journal == null) return strokes;
     final original = strokes.toList();
@@ -585,14 +494,14 @@ class StudyDocument extends ChangeNotifier {
 
   void beginErase({StudyStroke? prefix}) {
     if (_erase != null) throw StateError('Erase already in progress');
-    _erase = _EraseUndo([]);
+    _erase = EraseUndo([]);
     if (prefix != null) {
       _replaceInk(strokes.length, 0, chunks(prefix));
     }
   }
 
   void _replaceInk(int at, int count, List<StudyStroke> pieces) {
-    _erase?._changes.add((at, strokes.sublist(at, at + count), pieces));
+    _erase?.changes.add((at, strokes.sublist(at, at + count), pieces));
     if (count == pieces.length) {
       for (var i = 0; i < count; i++) {
         _ink[at + i] = pieces[i];
@@ -605,7 +514,7 @@ class StudyDocument extends ChangeNotifier {
   void finishErase({required bool cancel}) {
     final step = _erase;
     _erase = null;
-    if (step == null || step._changes.isEmpty) return;
+    if (step == null || step.changes.isEmpty) return;
     if (cancel) {
       step.apply(strokes);
     } else {
@@ -634,13 +543,7 @@ class StudyDocument extends ChangeNotifier {
       if (fragments.length == 1 && identical(fragments.first, s.points)) {
         continue;
       }
-      replacements.add((
-        i,
-        [
-          for (final fragment in fragments)
-            s.withPoints(fragment, id: studyId()),
-        ],
-      ));
+      replacements.add((i, [for (final fragment in fragments) s.withPoints(fragment, id: studyId())]));
     }
     if (replacements.isEmpty) return false;
     _applyCuts(replacements);
@@ -665,9 +568,7 @@ class StudyDocument extends ChangeNotifier {
         start--;
       }
       final count = end - start;
-      final pieces = count == 1
-          ? cuts[start].$2
-          : [for (var i = start; i < end; i++) ...cuts[i].$2];
+      final pieces = count == 1 ? cuts[start].$2 : [for (var i = start; i < end; i++) ...cuts[i].$2];
       _replaceInk(cuts[start].$1, count, pieces);
       end = start;
     }
@@ -677,19 +578,11 @@ class StudyDocument extends ChangeNotifier {
     final hit = Rect.fromPoints(a, b).inflate(radius), gestures = <String>{};
     for (final s in inkIn(hit)) {
       if (!editable(s.layer) || !strokeVisible(s)) continue;
-      if (s.points.length == 1 &&
-          distanceToInkSegment(s.points.first.p, a, b) <=
-              radius + s.width / 2) {
+      if (s.points.length == 1 && distanceToInkSegment(s.points.first.p, a, b) <= radius + s.width / 2) {
         gestures.add(s.gesture);
       }
       for (var i = 1; i < s.points.length; i++) {
-        if (segmentsNear(
-          s.points[i - 1].p,
-          s.points[i].p,
-          a,
-          b,
-          radius + s.width / 2,
-        )) {
+        if (segmentsNear(s.points[i - 1].p, s.points[i].p, a, b, radius + s.width / 2)) {
           gestures.add(s.gesture);
           break;
         }
@@ -711,8 +604,7 @@ class StudyDocument extends ChangeNotifier {
       var yes = false;
       for (var i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
         final a = polygon[i], b = polygon[j];
-        if ((a.dy > p.dy) != (b.dy > p.dy) &&
-            p.dx < (b.dx - a.dx) * (p.dy - a.dy) / (b.dy - a.dy) + a.dx) {
+        if ((a.dy > p.dy) != (b.dy > p.dy) && p.dx < (b.dx - a.dx) * (p.dy - a.dy) / (b.dy - a.dy) + a.dx) {
           yes = !yes;
         }
       }
@@ -721,9 +613,7 @@ class StudyDocument extends ChangeNotifier {
 
     final hit = <String>{};
     for (final s in inkIn(bounds)) {
-      if (editable(s.layer) &&
-          strokeVisible(s) &&
-          s.points.any((p) => inside(p.p))) {
+      if (editable(s.layer) && strokeVisible(s) && s.points.any((p) => inside(p.p))) {
         hit.add(s.gesture);
       }
     }
@@ -750,11 +640,7 @@ class StudyDocument extends ChangeNotifier {
         hit.add(s.gesture);
         continue;
       }
-      final intersection = Path.combine(
-        PathOperation.intersect,
-        loop,
-        studyStrokeOutline(s),
-      );
+      final intersection = Path.combine(PathOperation.intersect, loop, studyStrokeOutline(s));
       if (!intersection.getBounds().isEmpty) hit.add(s.gesture);
     }
     if (hit.isEmpty) return {};
@@ -762,29 +648,17 @@ class StudyDocument extends ChangeNotifier {
   }
 
   /// Caller owns the gesture checkpoint; source IDs survive edits and undo.
-  void transformInk(
-    Set<String> ids,
-    Rect from,
-    Rect to, {
-    int? color,
-    double? width,
-  }) {
+  void transformInk(Set<String> ids, Rect from, Rect to, {int? color, double? width}) {
     final sx = to.width / math.max(.001, from.width);
     final sy = to.height / math.max(.001, from.height);
-    final selection = _ink
-        .ordered(ids)
-        .where((s) => editable(s.layer))
-        .toList();
+    final selection = _ink.ordered(ids).where((s) => editable(s.layer)).toList();
     if (selection.isEmpty) return;
     for (final s in selection) {
       strokes[strokeSlot(s.id)] = s.withPoints(
         from == to
             ? s.points
             : s.mappedPoints(
-                (p) => Offset(
-                  to.left + (p.dx - from.left) * sx,
-                  to.top + (p.dy - from.top) * sy,
-                ),
+                (p) => Offset(to.left + (p.dx - from.left) * sx, to.top + (p.dy - from.top) * sy),
               ),
         color: color,
         width: (width ?? s.width * math.sqrt(sx * sy)).clamp(.2, 80),
@@ -795,9 +669,7 @@ class StudyDocument extends ChangeNotifier {
 
   String contextText(Set<String> ids) {
     final out = StringBuffer('画布材料（文字内容，不含手写识别）：\n');
-    for (final c in cards.where(
-      (a) => visible(a.layer) && (ids.isEmpty || ids.contains(a.id)),
-    )) {
+    for (final c in cards.where((a) => visible(a.layer) && (ids.isEmpty || ids.contains(a.id)))) {
       out.writeln('${c.title}\n${c.text}');
       if (out.length > 12000) break;
     }

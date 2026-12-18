@@ -1,5 +1,5 @@
-import 'chat_session_adapter.dart';
-import 'shared_chat_surface.dart';
+import '../chat/chat_session_adapter.dart';
+import '../chat/shared_chat_surface.dart';
 import 'assistant_navigation.dart';
 import 'assistant_welcome.dart';
 import 'attachment_composer.dart';
@@ -28,7 +28,6 @@ import 'assistant_presentation.dart';
 import 'runtime_setup.dart';
 import '../../l10n/l10n.dart';
 import 'assistant_controls.dart';
-import 'assistant_turn.dart';
 export 'assistant_controls.dart' show ApprovalModeChip;
 
 /// Resident assistant: docked beside the shell on wide windows, full screen on
@@ -47,11 +46,8 @@ class _AssistantPanelState extends State<AssistantPanel> {
   final _input = TextEditingController();
   final _focus = FocusNode();
   bool _history = false;
-  AssistantNavigation get _navigation => AssistantNavigation(
-    widget.placement,
-    _history,
-    (next) => setState(() => _history = next),
-  );
+  AssistantNavigation get _navigation =>
+      AssistantNavigation(widget.placement, _history, (next) => setState(() => _history = next));
   String? _thread;
   bool _restoring = false;
   Timer? _draftTimer;
@@ -151,23 +147,17 @@ class _AssistantPanelState extends State<AssistantPanel> {
       final choice = await showModalBottomSheet<MapEntry<String, String>>(
         context: context,
         builder: (c) {
-          Widget ref(String id, String title) => ListTile(
-            title: Text(title),
-            onTap: () => Navigator.pop(c, MapEntry(id, title)),
-          );
+          Widget ref(String id, String title) =>
+              ListTile(title: Text(title), onTap: () => Navigator.pop(c, MapEntry(id, title)));
           return SafeArea(
             child: ListView(
               children: [
                 for (final space in spaces.where((s) => s.state == 'active'))
                   ExpansionTile(
-                    title: Text(
-                      space.personal ? l10n.spacePersonal : space.title,
-                    ),
+                    title: Text(space.personal ? l10n.spacePersonal : space.title),
                     children: [
                       for (final m in space.timelines) ref(m['id'], m['title']),
-                      for (final row in canvases.where(
-                        (m) => space.canvases.contains(m['id']),
-                      ))
+                      for (final row in canvases.where((m) => space.canvases.contains(m['id'])))
                         ref(row['id'], row['title']),
                       for (final root in space.roots)
                         FutureBuilder<Map>(
@@ -178,50 +168,34 @@ class _AssistantPanelState extends State<AssistantPanel> {
                             }
                             return Column(
                               children: [
-                                for (final f
-                                    in (result.data?['items'] as List? ?? [])
-                                        .whereType<Map>())
+                                for (final f in (result.data?['items'] as List? ?? []).whereType<Map>())
                                   if (f['directory'] != true)
                                     ListTile(
                                       title: Text(f['path']),
                                       onTap: () async {
                                         try {
-                                          final file = await api.post(
-                                            '/api/attachments/reference',
-                                            {'target': root, 'path': f['path']},
-                                          ) as Map;
+                                          final file = await api.post('/api/attachments/reference', {
+                                            'target': root,
+                                            'path': f['path'],
+                                          }) as Map;
                                           if (!mounted || key != a.thread) {
                                             return;
                                           }
                                           if (a.core.files.length >= 12) {
                                             if (c.mounted) {
-                                              showToast(
-                                                c,
-                                                l10n.attLimit,
-                                                kind: ToastKind.warning,
-                                              );
+                                              showToast(c, l10n.attLimit, kind: ToastKind.warning);
                                             }
                                             return;
                                           }
-                                          setState(
-                                            () => a.core.files.add(file),
-                                          );
+                                          setState(() => a.core.files.add(file));
                                           await a.core.persistFiles(api, key);
                                           if (c.mounted) Navigator.pop(c);
-                                          if (mounted &&
-                                              _input.text.endsWith('@')) {
-                                            _input.text = _input.text.substring(
-                                              0,
-                                              _input.text.length - 1,
-                                            );
+                                          if (mounted && _input.text.endsWith('@')) {
+                                            _input.text = _input.text.substring(0, _input.text.length - 1);
                                           }
                                         } catch (e) {
                                           if (c.mounted) {
-                                            showToast(
-                                              c,
-                                              l10n.chatReferenceFailed,
-                                              kind: ToastKind.error,
-                                            );
+                                            showToast(c, l10n.chatReferenceFailed, kind: ToastKind.error);
                                           }
                                         }
                                       },
@@ -245,11 +219,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
       }
     } catch (e) {
       if (mounted) {
-        showToast(
-          context,
-          errorText(e, fallback: l10n.chatReferenceFailed),
-          kind: ToastKind.error,
-        );
+        showToast(context, errorText(e, fallback: l10n.chatReferenceFailed), kind: ToastKind.error);
       }
     }
   }
@@ -277,9 +247,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     final players = context.read<PlayerHub>();
     // Without its own lecture an action belongs to the open player, else the lecture on screen.
     final own = '${act['lecture_id'] ?? ''}';
-    final lectureId = own.isNotEmpty
-        ? own
-        : context.read<ScreenContext>().value['lecture_id'] ?? '';
+    final lectureId = own.isNotEmpty ? own : context.read<ScreenContext>().value['lecture_id'] ?? '';
     final courseId = '${act['course_id'] ?? ''}';
     final secs = (act['seconds'] as num?)?.toInt();
     final root = Navigator.of(context, rootNavigator: true);
@@ -300,16 +268,11 @@ class _AssistantPanelState extends State<AssistantPanel> {
           leaveFullscreenPanel();
           root.push(
             MaterialPageRoute(
-              builder: (_) =>
-                  PlayerPage(lectureId: lectureId, startMs: (secs ?? 0) * 1000),
+              builder: (_) => PlayerPage(lectureId: lectureId, startMs: (secs ?? 0) * 1000),
             ),
           );
         } else {
-          showToast(
-            context,
-            l10n.playerNoLectureAtTime,
-            kind: ToastKind.warning,
-          );
+          showToast(context, l10n.playerNoLectureAtTime, kind: ToastKind.warning);
         }
       case 'open_lecture':
         if (lectureId.isEmpty) {
@@ -318,10 +281,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
         leaveFullscreenPanel();
         root.push(
           MaterialPageRoute(
-            builder: (_) => PlayerPage(
-              lectureId: lectureId,
-              startMs: secs == null ? null : secs * 1000,
-            ),
+            builder: (_) => PlayerPage(lectureId: lectureId, startMs: secs == null ? null : secs * 1000),
           ),
         );
       case 'open_canvas':
@@ -332,8 +292,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
         leaveFullscreenPanel();
         root.push(
           MaterialPageRoute(
-            builder: (_) =>
-                PlayerPage(lectureId: lectureId, canvasCardId: cardId),
+            builder: (_) => PlayerPage(lectureId: lectureId, canvasCardId: cardId),
           ),
         );
       case 'open_course':
@@ -353,11 +312,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
         ShellNav.push(Tabs.library, MarkdownMaterialPage.note(id));
       case 'download':
         if (lectureId.isEmpty) {
-          return showToast(
-            context,
-            l10n.botNoDownload,
-            kind: ToastKind.warning,
-          );
+          return showToast(context, l10n.botNoDownload, kind: ToastKind.warning);
         }
         showDownloadSheet(
           context,
@@ -377,10 +332,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
   Widget build(BuildContext context) {
     final a = context.watch<AssistantController>();
     _bindDraft(a);
-    final session = AssistantSessionAdapter(
-      a,
-      space: a.ready ? _space(a) : null,
-    );
+    final session = AssistantSessionAdapter(a, onAction: runAction, space: a.ready ? _space(a) : null);
     final cs = Theme.of(context).colorScheme;
     return Column(
       children: [
@@ -389,10 +341,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
           Wrap(
             children: [
               for (final ref in a.references.entries)
-                InputChip(
-                  label: Text(ref.value),
-                  onDeleted: () => a.reference(ref.key, null),
-                ),
+                InputChip(label: Text(ref.value), onDeleted: () => a.reference(ref.key, null)),
             ],
           ),
         Expanded(
@@ -407,10 +356,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
                 bottom: 0,
                 left: _history ? 0 : -400,
                 width: 320,
-                child: IgnorePointer(
-                  ignoring: !_history,
-                  child: _navigation.historyPanel(context, a),
-                ),
+                child: IgnorePointer(ignoring: !_history, child: _navigation.historyPanel(context, a)),
               ),
               if (!_atBottom)
                 Positioned(
@@ -426,21 +372,12 @@ class _AssistantPanelState extends State<AssistantPanel> {
             ],
           ),
         ),
-        if (a.ready)
-          SharedChatComposer(
-            session: session,
-            input: _input,
-            child: _composer(context, a),
-          ),
+        if (a.ready) SharedChatComposer(session: session, input: _input, child: _composer(context, a)),
       ],
     );
   }
 
-  Widget _body(
-    BuildContext context,
-    AssistantController a,
-    AssistantSessionAdapter session,
-  ) {
+  Widget _body(BuildContext context, AssistantController a, AssistantSessionAdapter session) {
     if (!a.ready) {
       if (a.agentState != 'disabled' && a.agentState != 'crashed') {
         return CenteredLoader(label: l10n.assistantStarting);
@@ -449,16 +386,12 @@ class _AssistantPanelState extends State<AssistantPanel> {
       return ListView(
         padding: const EdgeInsets.all(Space.lg),
         children: [
-          Text(
-            l10n.assistantNotStarted,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          Text(l10n.assistantNotStarted, style: Theme.of(context).textTheme.titleMedium),
           if (a.agentError.isNotEmpty) ...[
             const SizedBox(height: Space.xs),
             Text(
               a.agentError,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: cs.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
           ],
           const SizedBox(height: Space.lg),
@@ -492,42 +425,14 @@ class _AssistantPanelState extends State<AssistantPanel> {
 
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(
-        textScaler: TextScaler.linear(
-          MediaQuery.textScalerOf(context).scale(1) * prefs.chatTextScale,
-        ),
+        textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(1) * prefs.chatTextScale),
       ),
       child: SelectionArea(
         contextMenuBuilder: readingSelectionMenu,
         child: SharedChatSurface<ChatMessage>(
           session: session,
           controller: _scroll,
-          padding: const EdgeInsets.fromLTRB(
-            Space.lg,
-            Space.md,
-            Space.lg,
-            Space.lg,
-          ),
-          message: (context, row) {
-            final m = row.value;
-            if (m.role == 'user') {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  AssistantUserBubble(text: m.text),
-                  if (m.files.isNotEmpty) row.attachments(),
-                ],
-              );
-            }
-            final user = row.predecessors
-                .where((m) => m.role == 'user')
-                .firstOrNull;
-            return AssistantTurn(
-              msg: m,
-              last: row.newest,
-              onAction: runAction,
-              user: user,
-            );
-          },
+          padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.lg),
         ),
       ),
     );
@@ -535,12 +440,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
 
   String? _space(AssistantController a) {
     final id = a.course?.id ?? a.pendingCourse?.id;
-    return context
-        .read<AppState>()
-        .courses
-        .where((c) => c.id == id)
-        .firstOrNull
-        ?.spaceId;
+    return context.read<AppState>().courses.where((c) => c.id == id).firstOrNull?.spaceId;
   }
 
   Widget _composer(BuildContext context, AssistantController a) {
@@ -552,23 +452,13 @@ class _AssistantPanelState extends State<AssistantPanel> {
         ? l10n.chatContextPlaying
         : l10n.chatContextScreen(screen['course'] ?? screen['screen'] ?? '');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        Space.md,
-        Space.xs,
-        Space.md,
-        Space.md,
-      ),
+      padding: const EdgeInsets.fromLTRB(Space.md, Space.xs, Space.md, Space.md),
       child: Container(
         decoration: BoxDecoration(
           color: cs.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(Corners.xl),
         ),
-        padding: const EdgeInsets.fromLTRB(
-          Space.xs,
-          Space.sm,
-          Space.sm,
-          Space.sm,
-        ),
+        padding: const EdgeInsets.fromLTRB(Space.xs, Space.sm, Space.sm, Space.sm),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -578,9 +468,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
                 // Centre the 14px icon over the attachment button below.
                 SizedBox(width: (composerLine(context) - 14) / 2),
                 Icon(
-                  player != null
-                      ? Icons.play_circle_outline_rounded
-                      : Icons.my_location_rounded,
+                  player != null ? Icons.play_circle_outline_rounded : Icons.my_location_rounded,
                   size: 14,
                   color: cs.onSurfaceVariant,
                 ),
@@ -594,10 +482,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
                   ),
                 ),
                 const SizedBox(width: Space.sm),
-                ApprovalModeChip(
-                  mode: a.approval,
-                  onChanged: (m) => assistantSetApproval(context, a, m),
-                ),
+                ApprovalModeChip(mode: a.approval, onChanged: (m) => assistantSetApproval(context, a, m)),
               ],
             ),
             const AttachmentTray(),
@@ -618,20 +503,13 @@ class _AssistantPanelState extends State<AssistantPanel> {
                   child: CallbackShortcuts(
                     bindings: {
                       const SingleActivator(LogicalKeyboardKey.enter): _send,
-                      const SingleActivator(
-                        LogicalKeyboardKey.tab,
-                        shift: true,
-                      ): () => assistantSetApproval(
-                        context,
-                        a,
-                        a.approval == 'ask' ? 'auto' : 'ask',
-                      ),
+                      const SingleActivator(LogicalKeyboardKey.tab, shift: true): () =>
+                          assistantSetApproval(context, a, a.approval == 'ask' ? 'auto' : 'ask'),
                     },
                     child: TextField(
                       controller: _input,
                       onChanged: (v) {
-                        if (v.endsWith('@') &&
-                            _input.value.composing.isCollapsed) {
+                        if (v.endsWith('@') && _input.value.composing.isCollapsed) {
                           _reference(a);
                         }
                       },
@@ -648,11 +526,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
                         isDense: true,
                         visualDensity: VisualDensity.standard,
                         hintMaxLines: 1,
-                        contentPadding: composerInputPadding(
-                          context,
-                          tt.bodyLarge,
-                          horizontal: Space.xs,
-                        ),
+                        contentPadding: composerInputPadding(context, tt.bodyLarge, horizontal: Space.xs),
                       ),
                     ),
                   ),
@@ -662,8 +536,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
                   listenable: _input,
                   builder: (context, _) => AnimatedSwitcher(
                     duration: Motion.durationOf(context, Motion.short4),
-                    transitionBuilder: (c, an) =>
-                        ScaleTransition(scale: an, child: c),
+                    transitionBuilder: (c, an) => ScaleTransition(scale: an, child: c),
                     child: a.busy
                         ? IconButton.filledTonal(
                             key: const ValueKey('stop'),
@@ -676,9 +549,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
                             key: const ValueKey('send'),
                             style: composerControl(),
                             tooltip: l10n.chatSend,
-                            onPressed: _input.text.trim().isEmpty
-                                ? null
-                                : _send,
+                            onPressed: _input.text.trim().isEmpty ? null : _send,
                             icon: const Icon(Icons.arrow_upward_rounded),
                           ),
                   ),

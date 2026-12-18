@@ -151,7 +151,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   final int? initialPositionMs;
   final bool opensInCanvas;
 
-  late final _watch = lectureId.isEmpty ? null : ActivityTracker.instance?.clock(
+  late final _watch = lectureId.isEmpty ? null : ActivityTracker.forApi(api)?.clock(
     'watch',
     lectureId: lectureId,
   );
