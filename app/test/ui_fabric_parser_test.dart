@@ -117,4 +117,25 @@ void main() {
     expect(store.snapshot('a', next.hash)['step'], '1');
     expect(store.snapshot('b', next.hash), isEmpty);
   });
+  test('repeated blocks keep separate state, the first keeps its hash', () {
+    const steps = '```ui:steps\n1. same\n```\n';
+    final blocks = fabricBlocks(
+      '$steps$steps- [ ] read\n- [ ] read',
+      tier0: true,
+    ).toList();
+    expect(blocks.map((b) => b.hash).toSet(), hasLength(4));
+    expect(blocks.first.hash, fabricBlocks(steps).single.hash);
+    final store = UiFabricSessionStore();
+    for (final b in blocks.take(2)) {
+      store.bind('a', b);
+    }
+    store.write('a', blocks[1].hash, 'steps', '1');
+    expect(store.snapshot('a', blocks.first.hash), isEmpty);
+    // A second copy still streaming cannot take the first copy's state.
+    store.write('a', blocks.first.hash, 'steps', '1');
+    final live = fabricBlocks('$steps```ui:steps\n1. same\n').toList();
+    store.bind('a', live.last);
+    store.bind('a', blocks[1]);
+    expect(store.snapshot('a', blocks.first.hash), {'steps': '1'});
+  });
 }

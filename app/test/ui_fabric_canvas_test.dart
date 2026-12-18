@@ -71,7 +71,7 @@ void main() {
   ) async {
     final c = card()
       ..text =
-          '$source\n\n| a | b |\n|---|---|\n${List.generate(7, (i) => '| row$i | $i |').join('\n')}';
+          '$source\n\n| a | b |\n|---|---|\n${List.generate(8, (i) => '| row$i | $i |').join('\n')}';
     var changes = 0;
     final host = UiFabricContext(
       UiFabricSurface.canvas,
@@ -91,10 +91,12 @@ void main() {
         ),
       ),
     );
-    await t.tap(find.byTooltip('查看原文'));
+    await t.tap(find.byIcon(Icons.more_horiz_rounded));
+    await t.pumpAndSettle();
+    await t.tap(find.text('查看源码'));
     await t.pumpAndSettle();
     expect(find.byType(SelectableText), findsOneWidget);
-    await t.enterText(find.byType(TextFormField), 'row3');
+    await t.enterText(find.byType(TextField), 'row3');
     await t.pumpAndSettle();
     expect(find.text('row3', findRichText: true), findsWidgets);
     expect(find.text('row0', findRichText: true), findsNothing);

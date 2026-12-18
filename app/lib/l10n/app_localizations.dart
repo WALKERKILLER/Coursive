@@ -18706,7 +18706,7 @@ abstract class AppLocalizations {
   /// No description provided for @fabricSource.
   ///
   /// In zh, this message translates to:
-  /// **'查看原文'**
+  /// **'查看源码'**
   String get fabricSource;
 
   /// No description provided for @fabricExpand.
@@ -18724,14 +18724,8 @@ abstract class AppLocalizations {
   /// No description provided for @fabricAnswer.
   ///
   /// In zh, this message translates to:
-  /// **'输入答案'**
+  /// **'输入你的答案'**
   String get fabricAnswer;
-
-  /// No description provided for @fabricSubmit.
-  ///
-  /// In zh, this message translates to:
-  /// **'提交答案'**
-  String get fabricSubmit;
 
   /// No description provided for @fabricCorrect.
   ///
@@ -18810,6 +18804,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'无法在此处查看该内容'**
   String get fabricMissing;
+
+  /// No description provided for @fabricOpenSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看来源'**
+  String get fabricOpenSource;
+
+  /// No description provided for @fabricSubmit.
+  ///
+  /// In zh, this message translates to:
+  /// **'提交答案'**
+  String get fabricSubmit;
 }
 
 class _AppLocalizationsDelegate

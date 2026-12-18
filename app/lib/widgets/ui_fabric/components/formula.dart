@@ -3,22 +3,24 @@ import 'package:val_latex_flutter/val_latex_flutter.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../theme/tokens.dart';
-import '../../charts.dart';
 import '../fabric_context.dart';
 import '../math_eval.dart';
+import '../../charts.dart';
+import '../fabric_chrome.dart';
 import 'plot.dart';
 
 class FabricMath extends StatelessWidget {
-  const FabricMath(this.tex, {super.key});
+  const FabricMath(this.tex, {super.key, this.style});
   final String tex;
+  final TextStyle? style;
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
     child: Math.tex(
       tex,
       parseOptions: const ParseOptions(strict: Strict.ignore, streaming: true),
-      textStyle: Theme.of(context).textTheme.titleLarge,
-      onError: (_, _) => Text(tex),
+      textStyle: style ?? Theme.of(context).textTheme.titleLarge,
+      onError: (_, _) => Text(tex, style: style),
     ),
   );
 }
@@ -65,7 +67,7 @@ class FabricFormula extends StatefulWidget {
 class _FormulaState extends State<FabricFormula> {
   final _params = <_Parameter>[];
   final _expressions = <MathExpression>[];
-  final _labels = <String>[];
+  final _sourcesOk = <String>[];
   final _invalid = <String>[];
   final _values = <String, double>{};
   int reset = 0;
@@ -86,8 +88,8 @@ class _FormulaState extends State<FabricFormula> {
     }
   }
 
-  // Parameter order is stable for a block hash. Use a separate namespace
-  // for uppercase identifiers outside the v9 state key grammar.
+  // Parameter order is stable for a block hash. Uppercase identifiers fall
+  // outside the v9 state key grammar, so they persist by position.
   String _stateKey(_Parameter p) =>
       p.id == p.id.toLowerCase() ? 'p_${p.id}' : 'var_${_params.indexOf(p)}';
 
@@ -104,9 +106,9 @@ class _FormulaState extends State<FabricFormula> {
   void _compile() {
     _params.clear();
     _values.clear();
-    _labels.clear();
     _invalid.clear();
     _expressions.clear();
+    _sourcesOk.clear();
     final b = widget.view.block;
     for (final (key, text) in b.fields) {
       if (!key.startsWith('param ')) continue;
@@ -124,7 +126,7 @@ class _FormulaState extends State<FabricFormula> {
     for (final expr in b.values('expr')) {
       try {
         _expressions.add(MathExpression.compile(expr, variables: names));
-        _labels.add(expr);
+        _sourcesOk.add(expr);
       } on FormatException {
         _invalid.add(expr);
       }
@@ -141,16 +143,50 @@ class _FormulaState extends State<FabricFormula> {
     final view = widget.view, b = view.block;
     final plot = b.kind == 'plot';
     final theme = Theme.of(context);
-    final cs = theme.colorScheme, palette = curvePalette(theme.colorScheme);
-    const tabular = [FontFeature.tabularFigures()];
-    final content = Column(
+    final cs = theme.colorScheme;
+    final tex = b.value('tex');
+    Widget pill(String text, {String? lead}) => Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.md,
+        vertical: Space.xs + Space.xxs,
+      ),
+      decoration: ShapeDecoration(
+        color: cs.secondaryContainer,
+        shape: const StadiumBorder(),
+      ),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            if (lead != null)
+              TextSpan(
+                text: '$lead  ',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: cs.onSecondaryContainer.withValues(alpha: .75),
+                ),
+              ),
+            TextSpan(text: text),
+          ],
+        ),
+        style: fabricFigures(
+          theme.textTheme.titleMedium!.copyWith(
+            color: cs.onSecondaryContainer,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+    final palette = fabricPlotPalette(cs);
+    final visual = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (b.value('tex').isNotEmpty)
-          Center(child: FabricMath(b.value('tex')))
-        else if (!plot)
-          for (final expr in b.values('expr')) Center(child: FabricMath(expr)),
-        if (plot && _expressions.isNotEmpty)
+        if (tex.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: Space.sm),
+            child: Center(
+              child: FabricMath(tex, style: theme.textTheme.headlineSmall),
+            ),
+          ),
+        if (plot && _expressions.isNotEmpty) ...[
           FabricPlot(
             key: ValueKey(reset),
             expressions: _expressions,
@@ -158,117 +194,166 @@ class _FormulaState extends State<FabricFormula> {
             domain: b.value('x'),
             marks: b.values('mark').toList(),
           ),
-        if (plot && _labels.isNotEmpty)
+          const SizedBox(height: Space.sm),
+          ChartLegend(
+            series: [
+              for (final (i, e) in _sourcesOk.indexed)
+                ChartSeries('y = $e', palette[i % palette.length]),
+            ],
+          ),
+        ],
+        if (!plot && _expressions.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: Space.sm),
-            child: ChartLegend(
-              series: [
-                for (final (i, name) in _labels.indexed)
-                  ChartSeries(name, palette[i % palette.length]),
+            padding: const EdgeInsets.only(top: Space.sm),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: Space.sm,
+              runSpacing: Space.sm,
+              children: [
+                for (final (i, expr) in _expressions.indexed)
+                  if (tex.isEmpty)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: FabricMath(
+                            _sourcesOk.elementAtOrNull(i) ?? '',
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ),
+                        const SizedBox(width: Space.sm),
+                        pill('= ${formatScalar(expr.evaluate(_values))}'),
+                      ],
+                    )
+                  else if (_expressions.length > 1)
+                    pill(
+                      formatScalar(expr.evaluate(_values)),
+                      lead: _sourcesOk.elementAtOrNull(i),
+                    )
+                  else
+                    pill('= ${formatScalar(expr.evaluate(_values))}'),
               ],
             ),
           ),
-        if (!plot)
-          for (final expr in _expressions)
-            Text(
-              '= ${formatScalar(expr.evaluate(_values))}',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                color: cs.primary,
-                fontFeatures: tabular,
-              ),
+        for (final s in _invalid)
+          Padding(
+            padding: const EdgeInsets.only(top: Space.sm),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.error_outline_rounded, size: 16, color: cs.error),
+                const SizedBox(width: Space.xs),
+                Expanded(
+                  child: Text(
+                    s,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontFamily: 'monospace',
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
             ),
-        for (final s in _invalid) Text(s, style: theme.textTheme.bodySmall),
-        for (final s in b.items) view.markdown(s),
+          ),
+        for (final s in b.items)
+          Padding(
+            padding: const EdgeInsets.only(top: Space.sm),
+            child: view.markdown(s, selectable: false),
+          ),
       ],
     );
-    final visual = plot
-        ? content
-        : Container(
-            decoration: BoxDecoration(
-              color: cs.surfaceContainerLow,
-              borderRadius: Corners.all(Corners.md),
-            ),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.all(Space.lg),
-            constraints: const BoxConstraints(minHeight: 114),
-            child: content,
-          );
+    final changed = _params.any((p) => _values[p.id] != p.initial);
     final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final p in _params) ...[
           Row(
             children: [
+              FabricMath(p.id, style: theme.textTheme.titleMedium),
+              const SizedBox(width: Space.sm),
               Expanded(
                 child: Text(
-                  [p.id, if (p.label.isNotEmpty) p.label].join(' · '),
-                  style: theme.textTheme.labelLarge,
+                  p.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: cs.onSurfaceVariant,
+                  ),
                 ),
               ),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: Space.md,
-                    vertical: Space.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: cs.secondaryContainer,
-                    borderRadius: Corners.all(Corners.xl),
-                  ),
-                  child: Text(
-                    formatScalar(_values[p.id]),
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: cs.onSecondaryContainer,
-                      fontFeatures: tabular,
+              Container(
+                constraints: const BoxConstraints(minWidth: 56),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.sm,
+                  vertical: Space.xxs,
+                ),
+                decoration: ShapeDecoration(
+                  color: cs.onSurface.withValues(alpha: .06),
+                  shape: const StadiumBorder(),
+                ),
+                child: Text(
+                  formatScalar(_values[p.id]),
+                  style: fabricFigures(
+                    theme.textTheme.labelLarge!.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
               ),
             ],
           ),
-          Slider(
-            min: p.low,
-            max: p.high,
-            value: _values[p.id]!,
-            label: formatScalar(_values[p.id]),
-            divisions: ((p.high - p.low) / p.step).ceil().clamp(1, 1000),
-            onChanged: (v) => _change(
-              p,
-              (p.low + ((v - p.low) / p.step).round() * p.step).clamp(
-                p.low,
-                p.high,
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
+            ),
+            child: Slider(
+              padding: const EdgeInsets.symmetric(vertical: Space.md),
+              min: p.low,
+              max: p.high,
+              value: _values[p.id]!,
+              onChanged: (v) => _change(
+                p,
+                (p.low + ((v - p.low) / p.step).round() * p.step).clamp(
+                  p.low,
+                  p.high,
+                ),
               ),
             ),
           ),
         ],
-        if (_params.isNotEmpty || plot)
+        if (_params.isNotEmpty)
           Align(
             alignment: AlignmentDirectional.centerEnd,
             child: TextButton.icon(
-              onPressed: () {
-                for (final p in _params) {
-                  _change(p, p.initial);
-                }
-                setState(() => reset++);
-              },
-              icon: const Icon(Icons.refresh_rounded),
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+              onPressed: changed
+                  ? () {
+                      for (final p in _params) {
+                        _change(p, p.initial);
+                      }
+                      setState(() => reset++);
+                    }
+                  : null,
+              icon: const Icon(Icons.restart_alt_rounded, size: 18),
               label: Text(l10n.fabricReset),
             ),
           ),
-        if (b.value('note').isNotEmpty) view.markdown(b.value('note')),
+        if (b.value('note').isNotEmpty)
+          view.markdown(b.value('note'), selectable: false),
       ],
     );
     return LayoutBuilder(
       builder: (_, size) {
         if (view.host.surface == UiFabricSurface.reader &&
             size.maxWidth >= 600 &&
-            (_params.isNotEmpty || plot || b.value('note').isNotEmpty)) {
+            _params.isNotEmpty) {
           return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(flex: 3, child: visual),
-              const SizedBox(width: Space.md),
+              const SizedBox(width: Space.xl),
               Expanded(flex: 2, child: controls),
             ],
           );

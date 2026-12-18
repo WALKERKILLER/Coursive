@@ -21,6 +21,45 @@ void main() {
     expect(data.top, lessThan(100));
     expect(data.markers.single, const Offset(.5, 2));
   });
+  test('extreme series keep a finite range and spaced marks parse', () {
+    for (final values in [
+      [1.7e308],
+      [-1.7e308, 1.7e308],
+    ]) {
+      final data = PlotSamples.series(values);
+      expect((data.top - data.bottom).isFinite, isTrue);
+    }
+    final marked = PlotSamples(
+      [MathExpression.compile('x', variables: {'x'})],
+      {},
+      '-1..1',
+      ['( 0.5, 2 )', '(0.25)'],
+    );
+    expect(marked.markers, [const Offset(.5, 2), const Offset(.25, .25)]);
+  });
+  testWidgets('an upper-case parameter keeps its name', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CoursiveMarkdown(
+            '```ui:formula\nexpr: A * 2\nparam A: 1 (0..2, 0.5) amp\n```',
+            fabric: UiFabricContext(
+              UiFabricSurface.reader,
+              scopeId: 'f',
+              store: UiFabricSessionStore(),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('= 2'), findsOneWidget);
+    expect(find.byType(Slider), findsOneWidget);
+  });
+  test('ticks are round and labels are short', () {
+    expect(plotTicks(-4, 4).values, [-4, -2, 0, 2, 4]);
+    expect(plotTicks(0, 1, 4).values, [0, .25, .5, .75, 1]);
+    expect(plotTicks(0, 1, 4).digits, 2);
+  });
   for (final wide in [true, false]) {
     testWidgets('live formula, plot and restored sliders, wide=$wide', (
       t,

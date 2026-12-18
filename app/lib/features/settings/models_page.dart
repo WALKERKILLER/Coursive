@@ -734,7 +734,7 @@ class _PreferencesState extends State<_Preferences> {
             ],
             SwitchListTile(
               contentPadding: const EdgeInsets.only(left: Space.xs),
-              secondary: const Icon(Icons.notes),
+              secondary: const Icon(Icons.notes_rounded),
               value: prefs['plainReplies'] == true,
               onChanged: (v) async {
                 try {

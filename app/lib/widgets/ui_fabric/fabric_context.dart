@@ -10,7 +10,14 @@ typedef FabricPin = void Function(
   Map<String, String> localState,
 );
 typedef FabricResolver = Widget? Function(String kind, String id);
-typedef FabricText = Widget Function(String text);
+
+/// Renders one field. A selectable field joins the host's selection, so it
+/// must appear in source order; generated or reordered text must not.
+typedef FabricText = Widget Function(
+  String text, {
+  TextStyle? style,
+  bool selectable,
+});
 
 class UiFabricContext {
   UiFabricContext(

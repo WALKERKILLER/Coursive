@@ -5688,11 +5688,10 @@
   "fabricCompare": "对比",
   "fabricActions": "下一步",
   "fabricPin": "钉到画布",
-  "fabricSource": "查看原文",
+  "fabricSource": "查看源码",
   "fabricExpand": "全部展开",
   "fabricCollapse": "全部收起",
-  "fabricAnswer": "输入答案",
-  "fabricSubmit": "提交答案",
+  "fabricAnswer": "输入你的答案",
   "fabricCorrect": "回答正确",
   "fabricIncorrect": "再想一想",
   "fabricAskStep": "此步不懂",
@@ -5705,5 +5704,7 @@
   "fabricPrevious": "上一张",
   "fabricNext": "下一张",
   "fabricFlip": "翻面",
-  "fabricMissing": "无法在此处查看该内容"
+  "fabricMissing": "无法在此处查看该内容",
+  "fabricOpenSource": "查看来源",
+  "fabricSubmit": "提交答案"
 }

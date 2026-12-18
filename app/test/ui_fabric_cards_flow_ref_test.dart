@@ -169,6 +169,12 @@ void main() {
                     'label': 'source',
                     'onPress': {'action': 'read'},
                   },
+                  {
+                    'type': 'sourceRef',
+                    'label': 'odd',
+                    'action': 'open',
+                    'onPress': 'bad',
+                  },
                 ],
               },
             },
@@ -180,8 +186,11 @@ void main() {
       expect(find.byType(FabricSeries), findsOneWidget);
       await t.tap(find.byType(TimestampChip));
       expect(action, 'seek');
-      await t.tap(find.byType(RefChip));
+      await t.tap(find.byType(RefChip).first);
       expect(action, 'read');
+      await t.tap(find.text('odd'));
+      expect(action, 'open');
+      expect(t.takeException(), isNull);
       await t.pumpWidget(build(1));
       expect(find.byType(DeclarativeErrorView), findsOneWidget);
     },

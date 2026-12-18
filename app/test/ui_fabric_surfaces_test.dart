@@ -202,7 +202,9 @@ void main() {
         expect(find.text('= 4'), findsOneWidget);
         expect(find.text('旧版交互示例'), findsOneWidget);
         expect(find.text('[[e:e1]]'), findsNothing);
-        expect(find.text('e1'), sidebar ? findsOneWidget : findsNothing);
+        // A bare source action names what it opens, not the evidence ID.
+        expect(find.text('e1'), findsNothing);
+        expect(find.text('查看来源'), sidebar ? findsOneWidget : findsNothing);
         expect(
           find.byTooltip('钉到画布'),
           sidebar ? findsNWidgets(7) : findsNothing,

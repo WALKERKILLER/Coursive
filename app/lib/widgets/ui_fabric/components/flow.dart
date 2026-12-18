@@ -1,17 +1,26 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../theme/tokens.dart';
+import '../fabric_chrome.dart';
 import '../fabric_context.dart';
 import '../fabric_parser.dart';
 
 typedef _Edge = (String, String, String);
 
+final _markup = RegExp(r'[*_`$\\]');
+
+/// Layered flow diagram. Nodes take the width of their label within limits,
+/// edges are curves and labels sit on pills. Node order follows the layout,
+/// not the source, so node labels stay out of selection.
 class FabricFlow extends StatelessWidget {
   const FabricFlow(this.view, {super.key});
   final FabricBinding view;
   @override
   Widget build(BuildContext context) {
-    final preferRow = view.block.value('dir').toUpperCase() == 'LR';
+    final horizontal = view.block.value('dir').toUpperCase() == 'LR';
     final nodes = <String, String>{};
     final edges = <_Edge>[];
     final plain = <String>[];
@@ -21,18 +30,26 @@ class FabricFlow extends StatelessWidget {
         plain.add(line);
         continue;
       }
+      // `A[]` keeps the identifier or an earlier label.
       for (final i in [1, 3]) {
         final id = m[i]!;
         nodes.putIfAbsent(id, () => id);
-        if ((m[i + 1] ?? '').isNotEmpty) nodes[id] = m[i + 1]!;
+        if ((m[i + 1] ?? '').trim().isNotEmpty) nodes[id] = m[i + 1]!;
       }
       edges.add((m[1]!, m[3]!, m[5] ?? ''));
     }
-    if (nodes.isEmpty) return Text(view.block.body);
+    if (nodes.isEmpty) return view.markdown(view.block.body);
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final text = theme.textTheme.bodyMedium!.copyWith(
+      fontSize: 13,
+      height: 1.35,
+      fontWeight: FontWeight.w500,
+    );
     // Layer the acyclic portion. Break a cycle at its first remaining node
     // without dropping its return edge or recursing through a user graph.
     final remaining = nodes.keys.toSet();
-    final order = <String>[];
+    final layers = <List<String>>[];
     while (remaining.isNotEmpty) {
       final incoming = {
         for (final e in edges)
@@ -40,8 +57,56 @@ class FabricFlow extends StatelessWidget {
       };
       final ready = remaining.difference(incoming);
       if (ready.isEmpty) ready.add(remaining.first);
-      order.addAll(ready);
+      layers.add(ready.toList());
       remaining.removeAll(ready);
+    }
+    final measure = TextPainter(textDirection: TextDirection.ltr, maxLines: 3);
+    final sizes = <String, Size>{};
+    for (final (id, label) in nodes.entries.map((e) => (e.key, e.value))) {
+      measure
+        ..text = TextSpan(text: label.replaceAll(_markup, ''), style: text)
+        ..layout(maxWidth: 160 - Space.md * 2);
+      sizes[id] = Size(
+        math.max(72, measure.width + Space.md * 2 + 2),
+        math.max(40, measure.height + Space.sm * 2 + 2),
+      );
+    }
+    measure.dispose();
+    final labelled = edges.any((e) => e.$3.isNotEmpty);
+    const gap = Space.lg;
+    final step = labelled ? 64.0 : 44.0;
+    final positions = <String, Rect>{};
+    double across(List<String> layer) =>
+        layer.fold<double>(0, (a, id) {
+          final s = sizes[id]!;
+          return a + (horizontal ? s.height : s.width);
+        }) +
+        gap * (layer.length - 1);
+    final span = layers.map(across).fold<double>(0, math.max);
+    var along = 0.0;
+    for (final layer in layers) {
+      final depth = layer
+          .map((id) => horizontal ? sizes[id]!.width : sizes[id]!.height)
+          .fold<double>(0, math.max);
+      var at = (span - across(layer)) / 2;
+      for (final id in layer) {
+        final s = sizes[id]!;
+        positions[id] = horizontal
+            ? Rect.fromLTWH(
+                along + (depth - s.width) / 2,
+                at,
+                s.width,
+                s.height,
+              )
+            : Rect.fromLTWH(
+                at,
+                along + (depth - s.height) / 2,
+                s.width,
+                s.height,
+              );
+        at += (horizontal ? s.height : s.width) + gap;
+      }
+      along += depth + step;
     }
     final focus = view.read('node');
     Set<String> trace(bool forward) {
@@ -58,141 +123,254 @@ class FabricFlow extends StatelessWidget {
     }
 
     final active = {...trace(true), ...trace(false)};
-    final colors = Theme.of(context).colorScheme;
-    final theme = Theme.of(context);
-    final labels = theme.textTheme.labelMedium!;
-    final branched =
-        edges.length != order.length - 1 ||
-        edges.any((e) => order.indexOf(e.$2) != order.indexOf(e.$1) + 1) ||
-        edges.map((e) => e.$1).toSet().length != edges.length;
-    Widget node(String id) {
-      final selected = active.contains(id);
-      final ink = selected ? colors.onPrimaryContainer : colors.onSurface;
-      return Material(
-        color: selected ? colors.primaryContainer : colors.surfaceContainerLow,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: Corners.all(Corners.md),
-          side: BorderSide(
-            color: selected ? colors.primary : colors.outlineVariant,
-          ),
-        ),
-        child: InkWell(
-          onTap: () => view.set('node', focus == id ? '' : id),
-          child: Padding(
-            padding: const EdgeInsets.all(Space.md),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (branched) ...[
-                  Flexible(
-                    child: Text(
-                      id,
-                      style: labels.copyWith(color: ink),
-                      overflow: TextOverflow.ellipsis,
+    // Return edges loop outside the graph on the trailing side.
+    final loops = edges.any((e) {
+      final a = positions[e.$1]!, b = positions[e.$2]!;
+      return horizontal ? b.left < a.right : b.top < a.bottom;
+    });
+    final outer = positions.values.reduce((a, b) => a.expandToInclude(b));
+    final bounds = Rect.fromLTRB(
+      outer.left - Space.xs,
+      outer.top - Space.xs,
+      outer.right + (loops && !horizontal ? Space.xxl : Space.xs),
+      outer.bottom + (loops && horizontal ? Space.xxl : Space.xs),
+    );
+    final shift = -bounds.topLeft;
+    final placed = {
+      for (final e in positions.entries) e.key: e.value.shift(shift),
+    };
+    final graph = CustomPaint(
+      painter: _Edges(
+        edges,
+        placed,
+        horizontal,
+        active,
+        focus != null,
+        cs,
+        theme.textTheme.labelSmall!,
+      ),
+      child: SizedBox(
+        width: bounds.width,
+        height: bounds.height,
+        child: Stack(
+          children: [
+            for (final id in nodes.keys)
+              Positioned.fromRect(
+                rect: placed[id]!,
+                child: Material(
+                  // Edges end at the border, so a translucent node keeps
+                  // the host's tone on paper, glass and page alike.
+                  color: active.contains(id)
+                      ? cs.primaryContainer
+                      : cs.onSurface.withValues(
+                          alpha: theme.brightness == Brightness.dark ? .1 : .05,
+                        ),
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: Corners.all(Corners.md),
+                    side: BorderSide(
+                      color: active.contains(id)
+                          ? cs.primary
+                          : cs.outlineVariant,
                     ),
                   ),
-                  const SizedBox(width: Space.sm),
-                ],
-                Flexible(
-                  flex: 4,
-                  child: DefaultTextStyle.merge(
-                    style: TextStyle(color: ink),
-                    child: view.markdown(nodes[id]!),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    Widget link(_Edge edge, bool row) {
-      final (from, to, caption) = edge;
-      final ink = active.contains(from) && active.contains(to)
-          ? colors.primary
-          : colors.onSurfaceVariant;
-      final label = Text(
-        caption,
-        style: labels.copyWith(color: ink),
-        textAlign: TextAlign.center,
-      );
-      final arrow = Icon(
-        row ? Icons.arrow_forward_rounded : Icons.arrow_downward_rounded,
-        size: 20,
-        color: ink,
-      );
-      if (row) {
-        return SizedBox(
-          width: 88,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [if (caption.isNotEmpty) label, arrow],
-          ),
-        );
-      }
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: Space.xs),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            arrow,
-            if (caption.isNotEmpty) ...[
-              const SizedBox(width: Space.xs),
-              Flexible(child: label),
-            ],
-            if (branched) ...[
-              const SizedBox(width: Space.sm),
-              Flexible(
-                child: Text(
-                  to,
-                  style: labels.copyWith(
-                    color: ink,
-                    fontWeight: FontWeight.bold,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => view.set('node', focus == id ? '' : id),
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.md,
+                        ),
+                        child: view.markdown(
+                          nodes[id]!,
+                          selectable: false,
+                          style: text.copyWith(
+                            color: active.contains(id)
+                                ? cs.onPrimaryContainer
+                                : cs.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ],
           ],
         ),
-      );
-    }
-
-    // Place labels and arrows in their own layout slots. Branches and
-    // cycles name the destination rather than drawing through other nodes.
-    return LayoutBuilder(
-      builder: (_, bounds) {
-        final row =
-            !branched &&
-            preferRow &&
-            bounds.maxWidth >=
-                order.length * MediaQuery.textScalerOf(context).scale(112) +
-                    (order.length - 1) * 88;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (row)
-              Row(
-                children: [
-                  for (final id in order) ...[
-                    Expanded(child: node(id)),
-                    for (final edge in edges.where((e) => e.$1 == id))
-                      link(edge, true),
-                  ],
-                ],
-              )
-            else
-              for (final id in order) ...[
-                node(id),
-                for (final edge in edges.where((e) => e.$1 == id))
-                  link(edge, false),
-                if (branched) const SizedBox(height: Space.xs),
-              ],
-            for (final line in plain) view.markdown(line),
-          ],
-        );
-      },
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, size) => bounds.width <= size.maxWidth
+              ? Center(child: graph)
+              : FabricSideScroll(child: graph),
+        ),
+        for (final line in plain) view.markdown(line),
+      ],
     );
   }
+}
+
+class _Edges extends CustomPainter {
+  _Edges(
+    this.edges,
+    this.nodes,
+    this.horizontal,
+    this.active,
+    this.focused,
+    this.colors,
+    this.labelStyle,
+  );
+  final TextStyle labelStyle;
+  final List<_Edge> edges;
+  final Map<String, Rect> nodes;
+  final bool horizontal, focused;
+  final Set<String> active;
+  final ColorScheme colors;
+  bool _forward(_Edge e) {
+    final a = nodes[e.$1]!, b = nodes[e.$2]!;
+    return horizontal ? b.left >= a.right : b.top >= a.bottom;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Edges sharing a side spread along it, ordered by where they lead, so
+    // neither the curves nor their labels sit on top of each other.
+    final outs = <String, List<int>>{}, ins = <String, List<int>>{};
+    for (final (i, e) in edges.indexed) {
+      if (!_forward(e)) continue;
+      outs.putIfAbsent(e.$1, () => []).add(i);
+      ins.putIfAbsent(e.$2, () => []).add(i);
+    }
+    double cross(Rect r) => horizontal ? r.center.dy : r.center.dx;
+    for (final list in outs.values) {
+      list.sort(
+        (x, y) =>
+            cross(nodes[edges[x].$2]!).compareTo(cross(nodes[edges[y].$2]!)),
+      );
+    }
+    for (final list in ins.values) {
+      list.sort(
+        (x, y) =>
+            cross(nodes[edges[x].$1]!).compareTo(cross(nodes[edges[y].$1]!)),
+      );
+    }
+    Offset port(List<int>? list, int i, Rect r) {
+      final n = list?.length ?? 0;
+      if (n < 2) return Offset.zero;
+      final side = horizontal ? r.height : r.width;
+      final spread = math.min(side * .6, (n - 1) * Space.xl);
+      final at = -spread / 2 + spread * list!.indexOf(i) / (n - 1);
+      return horizontal ? Offset(0, at) : Offset(at, 0);
+    }
+
+    for (final (i, (from, to, label)) in edges.indexed) {
+      final a = nodes[from]!, b = nodes[to]!;
+      final forward = _forward(edges[i]);
+      final Offset start, end, c1, c2;
+      if (forward) {
+        start =
+            (horizontal ? a.centerRight : a.bottomCenter) +
+            port(outs[from], i, a);
+        end = (horizontal ? b.centerLeft : b.topCenter) + port(ins[to], i, b);
+        final pull = (horizontal ? end.dx - start.dx : end.dy - start.dy) / 2;
+        c1 = start + (horizontal ? Offset(pull, 0) : Offset(0, pull));
+        c2 = end - (horizontal ? Offset(pull, 0) : Offset(0, pull));
+      } else {
+        // A return edge leaves and re-enters on the outer side.
+        start = horizontal ? a.bottomCenter : a.centerRight;
+        end = horizontal ? b.bottomCenter : b.centerRight;
+        const out = Space.xl;
+        final far = horizontal
+            ? math.max(start.dy, end.dy) + out
+            : math.max(start.dx, end.dx) + out;
+        c1 = horizontal ? Offset(start.dx, far) : Offset(far, start.dy);
+        c2 = horizontal ? Offset(end.dx, far) : Offset(far, end.dy);
+      }
+      final lit = active.contains(from) && active.contains(to);
+      final color = lit
+          ? colors.primary
+          : focused
+          ? colors.outlineVariant
+          : colors.outline;
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = lit ? 2 : 1.5
+        ..strokeCap = StrokeCap.round
+        ..color = color;
+      // Stop the line at the arrow's base so the tip stays sharp.
+      final theta = (end - c2).direction;
+      final tip = end - Offset.fromDirection(theta, 1);
+      final base = tip - Offset.fromDirection(theta, 7);
+      canvas.drawPath(
+        Path()
+          ..moveTo(start.dx, start.dy)
+          ..cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, base.dx, base.dy),
+        paint,
+      );
+      canvas.drawPath(
+        Path()
+          ..moveTo(tip.dx, tip.dy)
+          ..lineTo(
+            (base + Offset.fromDirection(theta + math.pi / 2, 4)).dx,
+            (base + Offset.fromDirection(theta + math.pi / 2, 4)).dy,
+          )
+          ..lineTo(
+            (base + Offset.fromDirection(theta - math.pi / 2, 4)).dx,
+            (base + Offset.fromDirection(theta - math.pi / 2, 4)).dy,
+          )
+          ..close(),
+        Paint()..color = color,
+      );
+      if (label.isEmpty) continue;
+      final mid =
+          (start * 1 + c1 * 3 + c2 * 3 + end * 1) / 8; // cubic at t = .5
+      final text = TextPainter(
+        text: TextSpan(
+          text: label,
+          style: labelStyle.copyWith(
+            color: lit ? colors.onSecondaryContainer : colors.onSurfaceVariant,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+        maxLines: 2,
+        ellipsis: '…',
+      )..layout(maxWidth: horizontal ? 96 : 128);
+      final pill = RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: mid,
+          width: text.width + Space.sm * 2,
+          height: text.height + Space.xs * 2,
+        ),
+        const Radius.circular(Corners.full),
+      );
+      canvas.drawRRect(
+        pill,
+        Paint()
+          ..color = lit
+              ? colors.secondaryContainer
+              : colors.surfaceContainerHighest,
+      );
+      canvas.drawRRect(
+        pill,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = colors.outlineVariant,
+      );
+      text.paint(canvas, mid - text.size.center(Offset.zero));
+      text.dispose();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Edges old) =>
+      horizontal != old.horizontal ||
+      focused != old.focused ||
+      colors != old.colors ||
+      labelStyle != old.labelStyle ||
+      !listEquals(edges, old.edges) ||
+      !mapEquals(nodes, old.nodes) ||
+      !setEquals(active, old.active);
 }

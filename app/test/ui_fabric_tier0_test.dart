@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_context.dart';
+import 'package:coursive/widgets/timestamp_links.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_state.dart';
 
 void main() {
@@ -49,4 +50,34 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+  testWidgets('callout fields keep source offsets and leave code as code', (
+    t,
+  ) async {
+    final offsets = <int>[];
+    const text =
+        'intro\n> [!example] E\n> first line\n> see [01:02] here\n> ```\n> [02:03] in code\n> ```';
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MarkdownTimeScope(
+            clock: ValueNotifier(null),
+            bind: (stamp) {
+              offsets.add(stamp.offset);
+              return (id: '', until: 0, open: () {});
+            },
+            child: CoursiveMarkdown(
+              text,
+              fabric: UiFabricContext(
+                UiFabricSurface.reader,
+                scopeId: 'doc',
+                store: UiFabricSessionStore(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(offsets, [text.indexOf('[01:02]')]);
+    expect(find.byType(TimestampChip), findsOneWidget);
+  });
 }

@@ -236,12 +236,17 @@ class CoursiveMarkdown extends StatelessWidget {
     }
     for (final block in fabricBlocks(data, preceding: fabricPrefix, repeats:fabricRepeats, tier0: true, streaming: isStreaming)) {
       prose(block.start);
-      children.add(FabricRegistry(host, block, (field) {
-        return Builder(builder: (fieldContext) => _render(
-          fieldContext, field, inline: !block.tier0, component: true,
+      final selection = SelectionContainer.maybeOf(context);
+      // Component chrome sizes its own text from the surrounding prose.
+      children.add(DefaultTextStyle.merge(key: host.blockKey?.call(block) ?? ValueKey((block.start, block.kind)), style: style, child: FabricRegistry(host, block, (field, {style, selectable = true}) {
+        final text = Builder(builder: (fieldContext) => _render(
+          fieldContext, field, inline: !block.tier0, component: true, override: style,
           originalOffset: (at) => block.fieldOffset(field, at),
         ));
-      }, key: host.blockKey?.call(block) ?? ValueKey((block.start, block.kind))));
+        // The component itself leaves the selection. Fields rendered in source
+        // order rejoin it, so passage offsets still align around the block.
+        return selectable && selection != null ? SelectionRegistrarScope(registrar: selection, child: text) : text;
+      })));
       at = block.end;
     }
     if (children.isEmpty) return _render(context, data);
@@ -250,7 +255,7 @@ class CoursiveMarkdown extends StatelessWidget {
   }
 
   Widget _render(BuildContext context, String raw, {int offset = 0, bool inline = false,
-      bool component = false, int Function(int)? originalOffset}) {
+      bool component = false, TextStyle? override, int Function(int)? originalOffset}) {
     final data = fabric?.prepareEvidence?.call(raw) ?? raw;
     final cs = Theme.of(context).colorScheme;
     final scope = context.dependOnInheritedWidgetOfExactType<MarkdownTimeScope>();
@@ -264,11 +269,10 @@ class CoursiveMarkdown extends StatelessWidget {
       times[uri] = (ref: stamp.ref, id: binding.id, until: binding.until, open: binding.open);
       return uri;
     }
-    final markdown = (inline ? prepareMarkdownFragment : prepareMarkdown)(
-      data, lectureId: lectureId, onTime: scope == null ? null : bind);
+    final markdown = prepareMarkdown(data, lectureId: lectureId, onTime: scope == null ? null : bind);
     final md = GptMarkdown(
       markdown,
-      style: component ? (style ?? const TextStyle()).merge(DefaultTextStyle.of(context).style) : style,
+      style: component ? (style ?? const TextStyle()).merge(DefaultTextStyle.of(context).style).merge(override) : style,
       useDollarSignsForLatex: true,
       isStreaming: isStreaming && !inline,
       animation: animation,
@@ -348,7 +352,6 @@ class CoursiveMarkdown extends StatelessWidget {
         );
       },
       imageBuilder: (context, url, w, h) {
-        if (inline) return const Icon(Icons.hide_image_outlined, size: 18);
         if (!allowRemoteImages) {
           final uri = Uri.tryParse(url.trim());
           if (uri == null || uri.hasAuthority || uri.hasScheme || url.contains(r'\')) {

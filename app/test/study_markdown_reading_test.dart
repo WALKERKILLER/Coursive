@@ -312,6 +312,33 @@ void main() {
     await fixture.close(t);
   });
 
+  testWidgets('narrow components and a sorted table keep the passage offsets around them', (t) async {
+    final source = imported()
+      ..rect = const Rect.fromLTWH(240, 200, 400, 900)
+      ..text =
+          '# 对比\n\n```ui:compare\ncols: 方法 | 适用\n夹逼 | 有界\n洛必达 | 0/0 型\nverdict: 先放缩\n```\n\n'
+          '| 名 | 值 |\n| --- | --- |\n| 乙 | 2 |\n| 甲 | 1 |\n\n多头注意力并行子空间';
+    final key = await fixture.open(t, _AsideApi((sheet()..cards.add(source)).json()));
+    await t.tap(find.text('值', findRichText: true));
+    await t.pumpAndSettle();
+    expect(
+      t.getTopLeft(find.text('甲', findRichText: true)).dy,
+      lessThan(t.getTopLeft(find.text('乙', findRichText: true)).dy),
+    );
+    final paragraph = t.renderObject<RenderParagraph>(
+      find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == '多头注意力并行子空间').first,
+    );
+    await selectRange(t, paragraph, 0, 5);
+    await t.tap(find.text('加注释'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('保存'));
+    await t.pumpAndSettle();
+    final note = key.currentState!.document!.cards.singleWhere((c) => c.passageNote);
+    expect(note.sources.single.quote, '多头注意力');
+    expect(note.sources.single.start, source.text.indexOf('多头注意力'));
+    await fixture.close(t);
+  });
+
   testWidgets('standalone canvas opens in select tool and keeps the selected passage and its answer together', (t) async {
     final api = _NotebookAsideApi((sheet()..cards.add(imported())).json());
     final state = (await fixture.open(t, api, notebookId: _NotebookAsideApi.id)).currentState!;

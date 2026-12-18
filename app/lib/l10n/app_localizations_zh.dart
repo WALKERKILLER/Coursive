@@ -10486,7 +10486,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fabricPin => '钉到画布';
 
   @override
-  String get fabricSource => '查看原文';
+  String get fabricSource => '查看源码';
 
   @override
   String get fabricExpand => '全部展开';
@@ -10495,10 +10495,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fabricCollapse => '全部收起';
 
   @override
-  String get fabricAnswer => '输入答案';
-
-  @override
-  String get fabricSubmit => '提交答案';
+  String get fabricAnswer => '输入你的答案';
 
   @override
   String get fabricCorrect => '回答正确';
@@ -10538,4 +10535,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fabricMissing => '无法在此处查看该内容';
+
+  @override
+  String get fabricOpenSource => '查看来源';
+
+  @override
+  String get fabricSubmit => '提交答案';
 }

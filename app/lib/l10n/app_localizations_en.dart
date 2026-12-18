@@ -10600,7 +10600,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fabricPin => 'Pin to canvas';
 
   @override
-  String get fabricSource => 'View source';
+  String get fabricSource => 'View Markdown';
 
   @override
   String get fabricExpand => 'Expand all';
@@ -10610,9 +10610,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fabricAnswer => 'Your answer';
-
-  @override
-  String get fabricSubmit => 'Submit answer';
 
   @override
   String get fabricCorrect => 'Correct';
@@ -10651,5 +10648,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fabricFlip => 'Flip card';
 
   @override
-  String get fabricMissing => 'This item is unavailable here';
+  String get fabricMissing => 'Unable to show this item here';
+
+  @override
+  String get fabricOpenSource => 'Open source';
+
+  @override
+  String get fabricSubmit => 'Submit answer';
 }

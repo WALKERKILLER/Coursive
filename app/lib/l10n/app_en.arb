@@ -381,11 +381,10 @@
   "fabricCompare": "Compare",
   "fabricActions": "Next steps",
   "fabricPin": "Pin to canvas",
-  "fabricSource": "View source",
+  "fabricSource": "View Markdown",
   "fabricExpand": "Expand all",
   "fabricCollapse": "Collapse all",
   "fabricAnswer": "Your answer",
-  "fabricSubmit": "Submit answer",
   "fabricCorrect": "Correct",
   "fabricIncorrect": "Try again",
   "fabricAskStep": "Ask about this step",
@@ -399,5 +398,7 @@
   "fabricPrevious": "Previous card",
   "fabricNext": "Next card",
   "fabricFlip": "Flip card",
-  "fabricMissing": "This item is unavailable here"
+  "fabricMissing": "Unable to show this item here",
+  "fabricOpenSource": "Open source",
+  "fabricSubmit": "Submit answer"
 }

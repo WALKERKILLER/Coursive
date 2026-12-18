@@ -2,167 +2,290 @@ import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../theme/tokens.dart';
+import '../fabric_chrome.dart';
 import '../fabric_context.dart';
 import '../fabric_parser.dart';
 
 Widget fabricCheck(BuildContext context, FabricBinding view) {
-  final colors = Theme.of(context).colorScheme;
-  final questions = fabricQuestions(view.block);
-  if (questions.isEmpty) return Text(view.block.body);
-  Widget item(int i) {
-    final q = questions[i];
-    final key = 'pick$i';
-    final pick = view.read(key);
-    final options = q.choices;
-    final selected = int.tryParse(pick ?? '');
-    final correct = options.isEmpty
-        ? pick?.trim().toLowerCase() == q.answer.toLowerCase()
-        : (q.correct == null
-              ? selected != null &&
-                    selected >= 0 &&
-                    q.answer == options.elementAtOrNull(selected)
-              : pick == '${q.correct}');
-    final ink = correct ? colors.onPrimaryContainer : colors.onErrorContainer;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CircleAvatar(
-              radius: Space.md,
-              backgroundColor: colors.secondaryContainer,
+  final questions = fabricQuestions(view.block).take(3).toList();
+  if (questions.isEmpty) return view.markdown(view.block.body);
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < questions.length; i++) ...[
+        if (i > 0) const SizedBox(height: Space.lg),
+        _question(context, view, i, questions[i], questions.length > 1),
+      ],
+    ],
+  );
+}
+
+Widget _question(
+  BuildContext context,
+  FabricBinding view,
+  int i,
+  FabricQuestion q,
+  bool numbered,
+) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final key = 'pick$i';
+  final pick = view.read(key);
+  final options = q.choices;
+  final selected = int.tryParse(pick ?? '');
+  bool right(int j) =>
+      q.correct == null ? q.answer == options[j] : q.correct == j;
+  final graded = pick != null && q.answer.isNotEmpty;
+  final correct = options.isEmpty
+      ? pick?.trim().toLowerCase() == q.answer.toLowerCase()
+      : selected != null &&
+            selected >= 0 &&
+            selected < options.length &&
+            right(selected);
+  final verdict = correct ? cs.primary : cs.error;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (numbered) ...[
+            Container(
+              width: 22,
+              height: 22,
+              margin: const EdgeInsets.only(top: Space.xxs),
+              alignment: Alignment.center,
+              decoration: ShapeDecoration(
+                color: cs.tertiaryContainer,
+                shape: const CircleBorder(),
+              ),
               child: Text(
                 '${i + 1}',
-                style: Theme.of(context).textTheme.labelMedium
-                    ?.copyWith(color: colors.onSecondaryContainer),
+                style: fabricFigures(
+                  theme.textTheme.labelSmall!.copyWith(
+                    color: cs.onTertiaryContainer,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: Space.sm),
-            Expanded(child: view.markdown(q.prompt)),
           ],
-        ),
-        const SizedBox(height: Space.sm),
-        if (options.isEmpty && q.answer.isNotEmpty)
-          _ResponseField(
-            key: ValueKey((view.block.hash, i)),
-            initial: pick,
-            submit: (v) => view.set(key, v),
-          )
-        else
-          for (var j = 0; j < options.length; j++)
-            InkWell(
+          Expanded(
+            child: view.markdown(
+              q.prompt,
+              style: const TextStyle(fontWeight: FontWeight.w600, height: 1.45),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: Space.sm),
+      if (options.isEmpty && q.answer.isNotEmpty)
+        _FreeAnswer(
+          initial: pick ?? '',
+          onSubmit: (v) => view.set(key, v.trim()),
+        )
+      else
+        for (var j = 0; j < options.length; j++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.xs + Space.xxs),
+            child: _Option(
+              letter: String.fromCharCode(65 + j % 26),
+              picked: pick == '$j',
+              state: !graded
+                  ? null
+                  : pick == '$j'
+                  ? right(j)
+                  : (!correct && right(j) ? true : null),
               onTap: () => view.set(key, '$j'),
-              child: Container(
-                constraints: const BoxConstraints(
-                  minHeight: kMinInteractiveDimension,
-                ),
-                padding: const EdgeInsets.symmetric(vertical: Space.xs),
-                child: Row(
-                  children: [
-                    Icon(
-                      pick == '$j'
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_unchecked_rounded,
-                      color: pick == '$j'
-                          ? colors.primary
-                          : colors.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: Space.sm),
-                    Expanded(child: view.markdown(options[j])),
-                  ],
-                ),
-              ),
-            ),
-        if (pick != null && q.answer.isNotEmpty)
-          Container(
-            padding: const EdgeInsets.all(Space.md),
-            decoration: BoxDecoration(
-              color: correct ? colors.primaryContainer : colors.errorContainer,
-              borderRadius: Corners.all(Corners.sm),
-            ),
-            child: DefaultTextStyle.merge(
-              style: TextStyle(color: ink),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        correct
-                            ? Icons.check_circle_outline_rounded
-                            : Icons.info_outline_rounded,
-                        size: 18,
-                        color: correct
-                            ? colors.onPrimaryContainer
-                            : colors.onErrorContainer,
-                      ),
-                      const SizedBox(width: Space.sm),
-                      Expanded(
-                        child: Text(
-                          correct ? l10n.fabricCorrect : l10n.fabricIncorrect,
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(color: ink),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (!correct || q.why.isNotEmpty)
-                    const SizedBox(height: Space.xs),
-                  if (!correct) view.markdown(q.answer),
-                  if (q.why.isNotEmpty) view.markdown(q.why),
-                ],
+              child: view.markdown(
+                options[j],
+                style: const TextStyle(height: 1.45),
               ),
             ),
           ),
-        if (i < 2 && i + 1 < questions.length) const Divider(height: Space.xxl),
-      ],
-    );
-  }
-
-  return Column(
-    children: [for (var i = 0; i < questions.length && i < 3; i++) item(i)],
+      if (graded)
+        Container(
+          margin: const EdgeInsets.only(top: Space.xs),
+          padding: const EdgeInsets.all(Space.md),
+          decoration: ShapeDecoration(
+            color: verdict.withValues(alpha: .09),
+            shape: RoundedSuperellipseBorder(
+              borderRadius: Corners.all(Corners.md),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    correct
+                        ? Icons.check_circle_rounded
+                        : Icons.lightbulb_rounded,
+                    size: 18,
+                    color: verdict,
+                  ),
+                  const SizedBox(width: Space.sm),
+                  Text(
+                    correct ? l10n.fabricCorrect : l10n.fabricIncorrect,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: verdict,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              // A choice question already marks the right option above.
+              if (!correct && options.isEmpty) ...[
+                const SizedBox(height: Space.xs),
+                view.markdown(q.answer, selectable: false),
+              ],
+              if (q.why.isNotEmpty) ...[
+                const SizedBox(height: Space.xs),
+                view.markdown(q.why),
+              ],
+            ],
+          ),
+        ),
+    ],
   );
 }
 
-class _ResponseField extends StatefulWidget {
-  const _ResponseField({
-    super.key,
-    required this.initial,
-    required this.submit,
+class _Option extends StatelessWidget {
+  const _Option({
+    required this.letter,
+    required this.picked,
+    required this.state,
+    required this.onTap,
+    required this.child,
   });
-  final String? initial;
-  final ValueChanged<String> submit;
+  final String letter;
+  final bool picked;
+
+  /// true: the right answer; false: a wrong pick; null: not graded.
+  final bool? state;
+  final VoidCallback onTap;
+  final Widget child;
+
   @override
-  State<_ResponseField> createState() => _ResponseFieldState();
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final accent = switch (state) {
+      true => cs.primary,
+      false => cs.error,
+      null => picked ? cs.secondary : null,
+    };
+    final filled = picked || state == false;
+    return Material(
+      color: picked
+          ? (accent ?? cs.secondary).withValues(alpha: .1)
+          : Colors.transparent,
+      shape: RoundedSuperellipseBorder(
+        borderRadius: Corners.all(Corners.md),
+        side: BorderSide(
+          color: accent ?? cs.outlineVariant,
+          width: accent == null ? 1 : 1.5,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.md,
+              vertical: Space.sm,
+            ),
+            child: Row(
+              children: [
+                AnimatedContainer(
+                  duration: Motion.durationOf(context, Motion.short4),
+                  curve: Motion.emphasized,
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: filled ? accent : Colors.transparent,
+                    border: Border.all(color: accent ?? cs.outline, width: 1.5),
+                  ),
+                  child: state == null
+                      ? Text(
+                          letter,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: filled
+                                ? cs.onSecondary
+                                : cs.onSurfaceVariant,
+                          ),
+                        )
+                      : Icon(
+                          state! ? Icons.check_rounded : Icons.close_rounded,
+                          size: 16,
+                          color: filled
+                              ? (state! ? cs.onPrimary : cs.onError)
+                              : accent,
+                        ),
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(child: child),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _ResponseFieldState extends State<_ResponseField> {
-  late final input = TextEditingController(text: widget.initial);
+class _FreeAnswer extends StatefulWidget {
+  const _FreeAnswer({required this.initial, required this.onSubmit});
+  final String initial;
+  final ValueChanged<String> onSubmit;
+  @override
+  State<_FreeAnswer> createState() => _FreeAnswerState();
+}
+
+class _FreeAnswerState extends State<_FreeAnswer> {
+  late final _text = TextEditingController(text: widget.initial);
   @override
   void dispose() {
-    input.dispose();
+    _text.dispose();
     super.dispose();
   }
 
-  void submit() {
-    final value = input.text.trim();
-    if (value.isNotEmpty) widget.submit(value);
-  }
-
   @override
-  Widget build(BuildContext context) => TextFormField(
-    controller: input,
-    maxLength: 100,
-    decoration: InputDecoration(
-      hintText: l10n.fabricAnswer,
-      counterText: '',
-      suffixIcon: IconButton(
-        tooltip: l10n.fabricSubmit,
-        onPressed: submit,
-        icon: const Icon(Icons.send_rounded),
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return TextField(
+      controller: _text,
+      maxLength: 100,
+      textInputAction: TextInputAction.done,
+      onSubmitted: widget.onSubmit,
+      decoration: InputDecoration(
+        isDense: true,
+        filled: true,
+        fillColor: cs.onSurface.withValues(alpha: .05),
+        hintText: l10n.fabricAnswer,
+        counterText: '',
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: Space.md,
+          vertical: Space.md,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: Corners.all(Corners.md),
+          borderSide: BorderSide.none,
+        ),
+        suffixIcon: IconButton(
+          tooltip: l10n.fabricSubmit,
+          color: cs.primary,
+          icon: const Icon(Icons.arrow_upward_rounded),
+          onPressed: () => widget.onSubmit(_text.text),
+        ),
       ),
-    ),
-    onFieldSubmitted: (_) => submit(),
-  );
+    );
+  }
 }

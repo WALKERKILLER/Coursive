@@ -84,7 +84,11 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: SingleChildScrollView(
-              child: FabricRegistry(host, block, (s) => Text(s)),
+              child: FabricRegistry(
+                host,
+                block,
+                (s, {style, selectable = true}) => Text(s),
+              ),
             ),
           ),
         ),

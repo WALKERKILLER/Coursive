@@ -59,7 +59,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('回答正确'), findsOneWidget);
       expect(find.text('Summary', findRichText: true), findsOneWidget);
-      for (final label in ['More?', 'e1', '02:01']) {
+      for (final label in ['More?', '查看来源', '02:01']) {
         await t.ensureVisible(find.text(label));
         await t.pumpAndSettle();
         await t.tap(find.text(label));
@@ -85,7 +85,8 @@ void main() {
           ),
         ),
       );
-      await t.tap(find.text('B', findRichText: true));
+      // The option, not its letter badge.
+      await t.tap(find.text('B', findRichText: true).last);
       await t.pumpAndSettle();
       expect(find.text('回答正确'), findsOneWidget);
     },
