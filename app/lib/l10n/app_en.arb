@@ -366,5 +366,14 @@
   "pluginsUninstalled": "Uninstalled",
   "asrBalancedHint": "Each segment goes to the least busy channel, then the one used least recently.",
   "asrPreferHint": "Segments go to {name} while it has room; other channels take over when it is busy or cooling down.",
-  "settingsOnThisPage": "On this page"
+  "settingsOnThisPage": "On this page",
+  "fabricTheorem": "Theorem",
+  "fabricProof": "Proof",
+  "fabricPitfall": "Pitfall",
+  "fabricWarning": "Warning",
+  "fabricTip": "Tip",
+  "fabricExample": "Example",
+  "fabricDetails": "Details",
+  "fabricCopyRow": "Copy row",
+  "fabricFilter": "Filter table"
 }

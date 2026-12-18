@@ -131,6 +131,10 @@ String prepareMarkdown(
   return md.endsWith('\n') ? s : s.substring(0, s.length - 1);
 }
 
+/// Prepare one already delimited field, preserving its timestamp coordinates.
+String prepareMarkdownFragment(String text, {String lectureId = '', int offset = 0,
+  String? Function(MarkdownTime)? onTime}) => _prepareText(text, lectureId, offset, onTime);
+
 String _prepareText(
   String s,
   String lectureId,

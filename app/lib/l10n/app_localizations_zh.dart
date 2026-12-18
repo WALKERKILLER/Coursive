@@ -10439,4 +10439,31 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get providerTongjiBlurb => '需在同济校园网或 VPN 内访问';
+
+  @override
+  String get fabricTheorem => '定理';
+
+  @override
+  String get fabricProof => '证明';
+
+  @override
+  String get fabricPitfall => '易错点';
+
+  @override
+  String get fabricWarning => '注意';
+
+  @override
+  String get fabricTip => '提示';
+
+  @override
+  String get fabricExample => '示例';
+
+  @override
+  String get fabricDetails => '详情';
+
+  @override
+  String get fabricCopyRow => '复制此行';
+
+  @override
+  String get fabricFilter => '筛选表格';
 }

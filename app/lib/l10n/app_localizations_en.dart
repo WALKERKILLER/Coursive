@@ -10553,4 +10553,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get providerTongjiBlurb => '需在同济校园网或 VPN 内访问';
+
+  @override
+  String get fabricTheorem => 'Theorem';
+
+  @override
+  String get fabricProof => 'Proof';
+
+  @override
+  String get fabricPitfall => 'Pitfall';
+
+  @override
+  String get fabricWarning => 'Warning';
+
+  @override
+  String get fabricTip => 'Tip';
+
+  @override
+  String get fabricExample => 'Example';
+
+  @override
+  String get fabricDetails => 'Details';
+
+  @override
+  String get fabricCopyRow => 'Copy row';
+
+  @override
+  String get fabricFilter => 'Filter table';
 }

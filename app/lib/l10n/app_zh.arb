@@ -5672,5 +5672,14 @@
   "providerRetest": "重新测试",
   "providerTestIdleSaved": "连接已保存。随时可以重新测试，确认它仍然可用。",
   "providerTongji": "同济大学人工智能服务平台",
-  "providerTongjiBlurb": "需在同济校园网或 VPN 内访问"
+  "providerTongjiBlurb": "需在同济校园网或 VPN 内访问",
+  "fabricTheorem": "定理",
+  "fabricProof": "证明",
+  "fabricPitfall": "易错点",
+  "fabricWarning": "注意",
+  "fabricTip": "提示",
+  "fabricExample": "示例",
+  "fabricDetails": "详情",
+  "fabricCopyRow": "复制此行",
+  "fabricFilter": "筛选表格"
 }

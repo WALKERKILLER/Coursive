@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph, ScrollDirection;
 import '../theme/tokens.dart';
 import '../core/study_reference.dart';
 import 'coursive_markdown.dart';
+import 'ui_fabric/fabric_parser.dart';
 import 'reading_selection_menu.dart';
 import '../l10n/l10n.dart';
 
@@ -44,6 +45,16 @@ class MdDoc {
     }
     if (buf.toString().trim().isNotEmpty) { sections.add(buf.toString()); starts.add(sectionStart); }
     lower = [for (final s in sections) s.toLowerCase()];
+  }
+
+  late final List<int> fabricPrefix = _prefixCounts();
+  List<int> _prefixCounts() {
+    var seen = 0;
+    return sections.map((section) {
+      final prefix = seen;
+      seen += fabricBlocks(section).length;
+      return prefix;
+    }).toList();
   }
 
   final sections = <String>[];

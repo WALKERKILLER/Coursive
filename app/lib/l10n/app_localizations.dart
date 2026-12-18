@@ -18612,6 +18612,60 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'需在同济校园网或 VPN 内访问'**
   String get providerTongjiBlurb;
+
+  /// No description provided for @fabricTheorem.
+  ///
+  /// In zh, this message translates to:
+  /// **'定理'**
+  String get fabricTheorem;
+
+  /// No description provided for @fabricProof.
+  ///
+  /// In zh, this message translates to:
+  /// **'证明'**
+  String get fabricProof;
+
+  /// No description provided for @fabricPitfall.
+  ///
+  /// In zh, this message translates to:
+  /// **'易错点'**
+  String get fabricPitfall;
+
+  /// No description provided for @fabricWarning.
+  ///
+  /// In zh, this message translates to:
+  /// **'注意'**
+  String get fabricWarning;
+
+  /// No description provided for @fabricTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'提示'**
+  String get fabricTip;
+
+  /// No description provided for @fabricExample.
+  ///
+  /// In zh, this message translates to:
+  /// **'示例'**
+  String get fabricExample;
+
+  /// No description provided for @fabricDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'详情'**
+  String get fabricDetails;
+
+  /// No description provided for @fabricCopyRow.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制此行'**
+  String get fabricCopyRow;
+
+  /// No description provided for @fabricFilter.
+  ///
+  /// In zh, this message translates to:
+  /// **'筛选表格'**
+  String get fabricFilter;
 }
 
 class _AppLocalizationsDelegate

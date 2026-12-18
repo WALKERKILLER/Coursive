@@ -14,6 +14,9 @@ import '../core/markdown_time.dart';
 export '../core/markdown_time.dart' show coursiveMarkdownBodyStart, prepareMarkdown;
 import '../theme/tokens.dart';
 import 'states.dart';
+import 'ui_fabric/fabric_context.dart';
+import 'ui_fabric/fabric_parser.dart';
+import 'ui_fabric/fabric_registry.dart';
 import 'timestamp_links.dart';
 import '../l10n/l10n.dart';
 
@@ -180,6 +183,8 @@ class CoursiveMarkdown extends StatelessWidget {
     this.isStreaming = false,
     this.animation = GptMarkdownAnimation.none,
     this.codeBuilder,
+    this.fabric,
+    this.fabricPrefix = 0,
     this.evidenceBuilder,
     this.verifiedLinks = const {},
     this.linkDecorationStyle,
@@ -187,6 +192,8 @@ class CoursiveMarkdown extends StatelessWidget {
   });
 
   final String data;
+  final UiFabricContext? fabric;
+  final int fabricPrefix;
   final TextStyle? style;
 
   /// Lecture that bare `[mm:ss]` timestamps refer to (empty: the one in context).
@@ -217,21 +224,48 @@ class CoursiveMarkdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final host = fabric;
+    if (host == null) return _render(context, data);
+    final children = <Widget>[];
+    var at = 0;
+    void prose(int end) {
+      final text = data.substring(at, end);
+      if (text.trim().isNotEmpty) children.add(_render(context, text, offset: at));
+    }
+    for (final block in fabricBlocks(data, preceding: fabricPrefix, tier0: true, streaming: isStreaming)) {
+      prose(block.start);
+      children.add(FabricRegistry(host, block, (field) {
+        final local = block.source.indexOf(field);
+        return _render(context, field, offset: block.start + (local < 0 ? 0 : local), inline: true);
+      }, key: host.blockKey?.call(block) ?? ValueKey((block.start, block.kind))));
+      at = block.end;
+    }
+    if (children.isEmpty) return _render(context, data);
+    prose(data.length);
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+  }
+
+  Widget _render(BuildContext context, String raw, {int offset = 0, bool inline = false}) {
+    final data = fabric?.prepareEvidence?.call(raw) ?? raw;
     final cs = Theme.of(context).colorScheme;
     final scope = context.dependOnInheritedWidgetOfExactType<MarkdownTimeScope>();
     final times = <String, ({TimeRef ref, String id, int until, VoidCallback open})>{};
-    final markdown = prepareMarkdown(data, lectureId: lectureId, onTime: scope == null ? null : (stamp) {
+    String? bind(MarkdownTime stamp) {
+      if (scope == null) return null;
+      stamp = (offset: stamp.offset + offset, raw: stamp.raw, label: stamp.label, ref: stamp.ref);
       if (stamp.ref.quote != null) return null;
       final binding = scope.bind(stamp);
       final uri = '${lectureTimeUri(binding.id, stamp.ref.seconds, stamp.ref.endMs)}#stamp-${stamp.offset}';
       times[uri] = (ref: stamp.ref, id: binding.id, until: binding.until, open: binding.open);
       return uri;
-    });
+    }
+    final markdown = (inline ? prepareMarkdownFragment : prepareMarkdown)(
+      data, lectureId: lectureId, onTime: scope == null ? null : bind);
     final md = GptMarkdown(
       markdown,
       style: style,
       useDollarSignsForLatex: true,
-      isStreaming: isStreaming,
+      isStreaming: isStreaming && !inline,
       animation: animation,
       codeBuilder: codeBuilder,
       styleSheet: GptMarkdownStyleSheet(
@@ -284,6 +318,10 @@ class CoursiveMarkdown extends StatelessWidget {
           ));
         }
         final ref = CoursiveRef.parse(d.url);
+        if (ref is TimeRef && fabric?.onSeek != null && ref.lectureId.isEmpty) {
+          return WidgetSpan(alignment: PlaceholderAlignment.middle, child: TimestampChip(
+            label: d.label, onTap: () => fabric!.onSeek!(ref.seconds)));
+        }
         if (ref == null || onRef == null) {
           return d.defaultSpan(
             style: linkDecorationStyle == null
@@ -305,6 +343,7 @@ class CoursiveMarkdown extends StatelessWidget {
         );
       },
       imageBuilder: (context, url, w, h) {
+        if (inline) return const Icon(Icons.hide_image_outlined, size: 18);
         if (!allowRemoteImages) {
           final uri = Uri.tryParse(url.trim());
           if (uri == null || uri.hasAuthority || uri.hasScheme || url.contains(r'\')) {
