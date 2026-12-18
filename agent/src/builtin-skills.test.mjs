@@ -1,12 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtemp,rm,mkdir,writeFile} from "node:fs/promises";
+import {copyFile,mkdtemp,rm,mkdir,symlink,writeFile} from "node:fs/promises";
 import {join} from "node:path";
+import {fileURLToPath,pathToFileURL} from "node:url";
 import {tmpdir} from "node:os";
 import {migrateSocratic,skillGroups,skillPrompt} from "./builtin-skills.mjs";
 import {CanvasWorkspace} from "./canvas-workspace.mjs";
 import {CanvasCourseSources} from "./canvas-course-sources.mjs";
 import {CanvasToolScope} from "./canvas-agent.mjs";
+
+test("packaged playbooks reject a redirected skills directory",async t=>{
+ const dir=await mkdtemp(join(tmpdir(),"coursive-playbooks-"));
+ t.after(()=>rm(dir,{force:true,recursive:true}));
+ const src=join(dir,"src");
+ await mkdir(src);
+ for(const file of ["builtin-skills.mjs","stored-json.mjs"]){
+  await copyFile(new URL(file,import.meta.url),join(src,file));
+ }
+ await symlink(fileURLToPath(new URL("../skills",import.meta.url)),join(dir,"skills"),"junction");
+ await assert.rejects(import(pathToFileURL(join(src,"builtin-skills.mjs"))),/内置技能路径无效/);
+});
 
 test("only packaged playbooks, no additional tools, and one-time tutoring preferences",async t=>{
  const dir=await mkdtemp(join(tmpdir(),"coursive-skills-"));

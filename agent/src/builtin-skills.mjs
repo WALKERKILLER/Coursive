@@ -1,15 +1,17 @@
 import {readFileSync,lstatSync} from "node:fs";
 import {fileURLToPath} from "node:url";
-import {join} from "node:path";
+import {dirname,join} from "node:path";
 import {readStoredJSON} from "./stored-json.mjs";
 
 const skills=new Map();
 for(const id of ["handout","socratic"]){
- const file=new URL("../skills/"+id+"/SKILL.md",import.meta.url);
- for(const url of [file,new URL(".",file),new URL("..",file)]){
-  if(lstatSync(fileURLToPath(url)).isSymbolicLink())throw Error("内置技能路径无效");
+ const file=fileURLToPath(new URL("../skills/"+id+"/SKILL.md",import.meta.url));
+ // The WebKit file bridge accepts canonical paths only. Check each parent
+ // without the trailing slash that would also make lstat follow a symlink.
+ for(const path of [file,dirname(file),dirname(dirname(file))]){
+  if(lstatSync(path).isSymbolicLink())throw Error("内置技能路径无效");
  }
- const md=readFileSync(fileURLToPath(file),"utf8");
+ const md=readFileSync(file,"utf8");
  const match=/^---\r?\nname: (\w+)\r?\ndescription: ([^\r\n]+)\r?\n---\r?\n([\s\S]+)$/.exec(md);
  if(match?.[1]!==id || md.length>12000)throw Error("内置技能清单无效");
  skills.set(id,Object.freeze({label:match[2],tools:[],words:id,playbook:match[3].trim()}));
