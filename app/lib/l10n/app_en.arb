@@ -388,5 +388,8 @@
   "fabricCorrect": "Correct",
   "fabricIncorrect": "Try again",
   "fabricAskStep": "Ask about this step",
-  "fabricPlain": "Prefer concise, plain Markdown replies"
+  "fabricPlain": "Prefer concise, plain Markdown replies",
+  "fabricReset": "Reset",
+  "fabricFormula": "Formula",
+  "fabricPlot": "Function plot"
 }

@@ -10619,4 +10619,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fabricPlain => 'Prefer concise, plain Markdown replies';
+
+  @override
+  String get fabricReset => 'Reset';
+
+  @override
+  String get fabricFormula => 'Formula';
+
+  @override
+  String get fabricPlot => 'Function plot';
 }

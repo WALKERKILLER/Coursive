@@ -18744,6 +18744,24 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'偏好简洁纯文本回复'**
   String get fabricPlain;
+
+  /// No description provided for @fabricReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置'**
+  String get fabricReset;
+
+  /// No description provided for @fabricFormula.
+  ///
+  /// In zh, this message translates to:
+  /// **'公式探索'**
+  String get fabricFormula;
+
+  /// No description provided for @fabricPlot.
+  ///
+  /// In zh, this message translates to:
+  /// **'函数图像'**
+  String get fabricPlot;
 }
 
 class _AppLocalizationsDelegate

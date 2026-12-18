@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/features/study_canvas/canvas_config.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/features/study_canvas/study_ui_fabric_bridge.dart';
-import 'package:coursive/features/study_canvas/study_citations.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_context.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_parser.dart';

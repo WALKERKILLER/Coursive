@@ -10505,4 +10505,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fabricPlain => '偏好简洁纯文本回复';
+
+  @override
+  String get fabricReset => '重置';
+
+  @override
+  String get fabricFormula => '公式探索';
+
+  @override
+  String get fabricPlot => '函数图像';
 }
