@@ -111,14 +111,14 @@ func (s *Service) bootstrapRecords(ctx context.Context, f *folderStorage, m fold
 		return nil, mapping, errLineage
 	}
 	for p, route := range mapping.Paths {
-		if !validFolderPath(p) || !digestOK(route.Before) || !digestOK(route.After) {
+		if !validFolderPath(p) || !digestOK(route.Before) || !digestOK(route.After) || route.Size < 0 {
 			return nil, mapping, errLineage
 		}
 		if _, ok := s.Roots.Abs(route.Target); !ok {
 			return nil, mapping, errLineage
 		}
 		if s.Mapping != nil {
-			if local, ok := s.Mapping.Paths[p]; ok && local.Target != route.Target {
+			if local, ok := s.Mapping.Paths[p]; ok && local != route {
 				return nil, mapping, errLineage
 			}
 		}
@@ -222,7 +222,8 @@ func (s *Service) publishBootstrap(ctx context.Context, f *folderStorage, old fo
 	if e != nil {
 		return e
 	}
-	if actual.ID != candidate.ID || actual.MigrationEpoch != candidate.MigrationEpoch {
+	if actual.ID != candidate.ID || actual.MigrationEpoch != candidate.MigrationEpoch ||
+		actual.MappingDigest != candidate.MappingDigest || actual.BootstrapManifest != candidate.BootstrapManifest {
 		return errLineage
 	}
 	_, _, e = s.bootstrapRecords(ctx, f, actual)
@@ -240,22 +241,37 @@ func (s *Service) translate(base *folderBase, remote MigrationMap, hashes map[st
 		return errLineage
 	}
 	translated := map[string]folderEntry{}
+	// Track ownership even for a missing target, without synthesizing a deletion.
+	aliases := map[string]bool{}
 	for old, entry := range base.Files {
 		route, ok := remote.Paths[old]
+		local := false
 		if s.Mapping != nil {
 			if own, known := s.Mapping.Paths[old]; known {
-				route, ok = own, true
+				route, ok, local = own, true, true
 			}
 		}
 		if !ok {
 			if _, valid := s.Roots.Abs(old); valid && !strings.HasPrefix(old, "library/") {
+				if _, taken := aliases[old]; taken {
+					return errLineage
+				}
+				aliases[old] = false
 				translated[old] = entry
 			}
 			continue
 		}
-		if !digestOK(route.After) {
+		if !digestOK(route.After) || route.Size < 0 {
 			return errLineage
 		}
+		// The upgrade ledger can deduplicate materials or fold metadata
+		// into space.json. Only verified, unchanged inputs may share bytes.
+		alias := local && entry.Deleted == 0 && entry.Hash == route.Before &&
+			hashes[route.Target] == route.After && sharedOutput(route)
+		if prior, taken := aliases[route.Target]; taken && !(prior && alias) {
+			return errLineage
+		}
+		aliases[route.Target] = alias
 		if hashes[route.Target] == "" {
 			continue
 		}
@@ -265,6 +281,10 @@ func (s *Service) translate(base *folderBase, remote MigrationMap, hashes map[st
 			entry.Frontier = nil
 		}
 		if prev, exists := translated[route.Target]; exists {
+			if prev.Hash != entry.Hash || prev.Size != entry.Size {
+				return errLineage
+			}
+			entry.MTime = max(prev.MTime, entry.MTime)
 			entry.Clock = joinClock(prev.Clock, entry.Clock)
 		}
 		translated[route.Target] = entry
@@ -272,6 +292,15 @@ func (s *Service) translate(base *folderBase, remote MigrationMap, hashes map[st
 	base.Files = translated
 	base.Version = folderVersion
 	return nil
+}
+
+func sharedOutput(route Route) bool {
+	parts := strings.Split(route.Target, "/")
+	if len(parts) < 4 || parts[0] != "library" || parts[1] != "spaces" {
+		return false
+	}
+	return len(parts) == 4 && parts[3] == "space.json" ||
+		parts[3] == "materials" && route.Before == route.After
 }
 
 // A peer PUT may still be streaming on a DAV server without atomic object

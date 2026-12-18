@@ -3,6 +3,7 @@ package datasync
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -331,12 +332,66 @@ func (f *WebDAV) create(ctx context.Context, p string, b []byte) error {
 			return e
 		}
 	}
+	if p == "library.json" || strings.HasPrefix(p, "devices/") {
+		return f.createBootstrap(ctx, p, b)
+	}
+	return f.putIfAbsent(ctx, p, b)
+}
+
+func (f *WebDAV) putIfAbsent(ctx context.Context, p string, b []byte) error {
 	_, err := f.dav.Put(ctx, p, func() (io.ReadCloser, int64, error) { return io.NopCloser(bytes.NewReader(b)), int64(len(b)), nil }, "*")
 	if errors.Is(err, ErrChanged) {
 		return os.ErrExist
 	}
 	return err
 }
+
+// Some DAV servers ignore If-None-Match on PUT. Publish a complete
+// proposal or marker with a non-overwriting MOVE so a late writer cannot
+// replace the elected record. Temporary names are never device manifests.
+func (f *WebDAV) createBootstrap(ctx context.Context, p string, b []byte) error {
+	tmp := p + "." + rand.Text() + ".tmp"
+	if err := f.put(ctx, tmp, bytes.NewReader(b)); err != nil {
+		return err
+	}
+	moved := false
+	defer func() {
+		if !moved {
+			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer cancel()
+			_ = f.dav.Delete(cleanup, tmp)
+		}
+	}()
+	resp, err := f.dav.do(ctx, "MOVE", tmp, nil, 0, map[string]string{
+		"Destination": f.dav.url(p), "Overwrite": "F",
+	})
+	if err != nil {
+		return err
+	}
+	switch resp.StatusCode {
+	case http.StatusCreated, http.StatusNoContent, http.StatusOK:
+		resp.Body.Close()
+		moved = true
+		return nil
+	case http.StatusPreconditionFailed:
+		resp.Body.Close()
+		return os.ErrExist
+	case http.StatusMethodNotAllowed, http.StatusNotImplemented:
+		resp.Body.Close()
+		// Fall back only after proving the server honors If-None-Match
+		// on our disposable file. Never probe on the live election.
+		if err := f.putIfAbsent(ctx, tmp, b); !os.IsExist(err) {
+			if err != nil {
+				return err
+			}
+			return errLineage
+		}
+		return f.putIfAbsent(ctx, p, b)
+	default:
+		return failed("MOVE", p, resp)
+	}
+}
+
 func (f *AndroidSAF) create(ctx context.Context, p string, b []byte) error {
 	return f.write(ctx, p, bytes.NewReader(b), true)
 }

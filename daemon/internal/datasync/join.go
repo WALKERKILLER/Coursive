@@ -6,19 +6,23 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 // UpgradePeer is only used before opening the first generation. Reads have
 // no authority to change the remote, the original data root or its baseline.
 type UpgradePeer struct {
-	cfg     config
-	service *Service
-	marker  folderMarker
+	cfg             config
+	service         *Service
+	marker          folderMarker
+	publishedCopies map[string]Route
 }
 
 func (s *Service) ProbeUpgrade(ctx context.Context, lineage string) (*UpgradePeer, error) {
@@ -44,12 +48,23 @@ func (s *Service) ProbeUpgrade(ctx context.Context, lineage string) (*UpgradePee
 	if lineage != "" && marker.ID != lineage {
 		return nil, errLineage
 	}
+	peer := &UpgradePeer{cfg: cfg, service: s, marker: marker}
 	if marker.Version == folderVersion {
-		if _, _, e = s.bootstrapRecords(ctx, f, marker); e != nil {
-			return nil, e
+		records, mapping, err := s.bootstrapRecords(ctx, f, marker)
+		if err != nil {
+			return nil, err
+		}
+		// Only byte-preserving copies backed by the published manifest
+		// can represent offline edits to the same v4 file.
+		peer.publishedCopies = make(map[string]Route)
+		for old, route := range mapping.Paths {
+			v := records[0].Files[route.Target]
+			if route.Before == route.After && route.After == v.Hash && route.Size == v.Size && v.Deleted == 0 {
+				peer.publishedCopies[old] = route
+			}
 		}
 	}
-	return &UpgradePeer{cfg, s, marker}, nil
+	return peer, nil
 }
 
 func (p *UpgradePeer) ID() string   { return p.marker.ID }
@@ -78,15 +93,75 @@ func (r *readOnlyExchange) create(ctx context.Context, name string, data []byte)
 	return r.local.create(ctx, name, data)
 }
 
+type joinedCopy struct {
+	Local     Route `json:"local"`
+	Published Route `json:"published"`
+}
+
+type joinedCopies map[string]joinedCopy
+
 type joinedBase struct {
-	Original string     `json:"original"`
-	Base     folderBase `json:"base"`
+	Original string       `json:"original"`
+	Base     folderBase   `json:"base"`
+	Copies   joinedCopies `json:"copies,omitempty"`
+}
+
+// An offline edit is a file delta, not a second bootstrap mapping. Pin the
+// verified route in the private join receipt so restarts use the same map.
+func (copies joinedCopies) agreedMapping(local *MigrationMap, library string) (*MigrationMap, error) {
+	if len(copies) == 0 {
+		return local, nil
+	}
+	if local == nil || local.Library != library {
+		return nil, errLineage
+	}
+	agreed := &MigrationMap{Library: local.Library, Paths: maps.Clone(local.Paths)}
+	for old, pair := range copies {
+		current, ok := local.Paths[old]
+		if !ok || (current != pair.Local && current != pair.Published) ||
+			pair.Local.Target != pair.Published.Target || pair.Local.Before != pair.Local.After ||
+			pair.Published.Before != pair.Published.After || !digestOK(pair.Published.After) || pair.Published.Size < 0 {
+			return nil, errLineage
+		}
+		agreed.Paths[old] = pair.Published
+	}
+	return agreed, nil
+}
+
+func (p *UpgradePeer) verifyCopies(ctx context.Context, shadow string, mapping *MigrationMap, base folderBase) (joinedCopies, error) {
+	copies := joinedCopies{}
+	root, err := os.OpenRoot(shadow)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	for old, local := range mapping.Paths {
+		published, ok := p.publishedCopies[old]
+		if !ok || local == published {
+			continue
+		}
+		prior := base.Files[old]
+		if base.Version >= folderVersion || base.Library != mapping.Library || prior.Deleted != 0 || !digestOK(prior.Hash) ||
+			local.Target != published.Target || !strings.HasPrefix(local.Target, "library/") ||
+			local.Before != local.After || local.After == published.After {
+			return nil, errLineage
+		}
+		hash, size, err := vault.Digest(ctx, root, strings.TrimPrefix(local.Target, "library/"))
+		if err != nil {
+			return nil, err
+		}
+		if hash != local.After || size != local.Size {
+			return nil, errLineage
+		}
+		copies[old] = joinedCopy{Local: local, Published: published}
+	}
+	return copies, nil
 }
 
 const joinedReceipt = "migration/replication.json"
 
 func (p *UpgradePeer) Join(ctx context.Context, shadow string, mapping *MigrationMap) error {
-	if !p.Native() || mapping.Library != p.ID() {
+	if !p.Native() || mapping == nil || mapping.Library != p.ID() {
 		return errLineage
 	}
 	dir, e := os.MkdirTemp(filepath.Dir(shadow), ".join-")
@@ -99,10 +174,22 @@ func (p *UpgradePeer) Join(ctx context.Context, shadow string, mapping *Migratio
 	if e != nil && !os.IsNotExist(e) {
 		return e
 	}
+	var before folderBase
 	if len(current) > 0 {
+		if e = json.Unmarshal(current, &before); e != nil {
+			return e
+		}
 		if e = os.WriteFile(filepath.Join(dir, name), current, 0600); e != nil {
 			return e
 		}
+	}
+	copies, e := p.verifyCopies(ctx, shadow, mapping, before)
+	if e != nil {
+		return e
+	}
+	agreed, e := copies.agreedMapping(mapping, p.ID())
+	if e != nil {
+		return e
 	}
 	remote, e := p.service.folderStorage(p.cfg)
 	if e != nil {
@@ -115,7 +202,7 @@ func (p *UpgradePeer) Join(ctx context.Context, shadow string, mapping *Migratio
 	}
 	overlay := &readOnlyExchange{remote, &LocalFolder{cache}}
 	defer overlay.close()
-	svc := &Service{Roots: Roots{Library: shadow, Data: dir}, cfg: p.cfg, loaded: true, Mapping: mapping, seed: overlay}
+	svc := &Service{Roots: Roots{Library: shadow, Data: dir}, cfg: p.cfg, loaded: true, Mapping: agreed, seed: overlay}
 	res, e := svc.syncFolder(ctx)
 	if e != nil {
 		return e
@@ -127,16 +214,12 @@ func (p *UpgradePeer) Join(ctx context.Context, shadow string, mapping *Migratio
 	if e != nil {
 		return e
 	}
-	record := joinedBase{Original: sum(current)}
+	record := joinedBase{Original: sum(current), Copies: copies}
 	if e = json.Unmarshal(b, &record.Base); e != nil {
 		return e
 	}
 	// Do not discard the agent and profile baseline during a library-only join.
 	if len(current) > 0 {
-		var before folderBase
-		if e = json.Unmarshal(current, &before); e != nil {
-			return e
-		}
 		for k, v := range before.Files {
 			if len(k) > 5 && k[:5] == "data/" {
 				record.Base.Files[k] = v
@@ -172,6 +255,11 @@ func (s *Service) AdoptJoinedBase() (bool, error) {
 	if record.Base.Library != f.LibraryID || record.Base.Version != folderVersion || !portablePath(f.LibraryID) {
 		return false, errLineage
 	}
+	agreed, e := record.Copies.agreedMapping(s.Mapping, f.LibraryID)
+	if e != nil {
+		return false, e
+	}
+	s.Mapping = agreed
 	name := filepath.Join(s.Roots.Data, "library-base-"+f.LibraryID+".json")
 	old, e := os.ReadFile(name)
 	if e != nil && !os.IsNotExist(e) {

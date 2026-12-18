@@ -8,15 +8,18 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 type installation struct {
 	name, dest, root, tmp string
 	old                   os.FileInfo
+	oldHash               string
 	incoming              folderEntry
 }
 
-func (i installation) current() (bool, error) {
+func (i installation) current(ctx context.Context) (bool, error) {
 	now, e := os.Lstat(i.dest)
 	if errors.Is(e, os.ErrNotExist) {
 		return i.old == nil, nil
@@ -24,7 +27,29 @@ func (i installation) current() (bool, error) {
 	if e != nil {
 		return false, e
 	}
-	return sameRevision(i.old, now), nil
+	if !now.Mode().IsRegular() || !sameRevision(i.old, now) {
+		return false, nil
+	}
+	// In-place writes can preserve every stat field on a coarse clock.
+	// Hash only an existing destination about to be replaced or removed.
+	rel, err := filepath.Rel(i.root, i.dest)
+	if err != nil {
+		return false, err
+	}
+	root, err := os.OpenRoot(i.root)
+	if err != nil {
+		return false, err
+	}
+	defer root.Close()
+	digest, size, err := vault.Digest(ctx, root, filepath.ToSlash(rel))
+	if err != nil {
+		return false, err
+	}
+	after, err := os.Lstat(i.dest)
+	if err != nil {
+		return false, err
+	}
+	return sameRevision(now, after) && size == now.Size() && digest == i.oldHash, nil
 }
 
 // Files belonging to one entity advance together. The material, canvas and
@@ -43,15 +68,15 @@ func entity(p string) string {
 	return p
 }
 
-func (s *Service) prepareIncoming(ctx context.Context, i *installation, source, oldHash, original string) error {
+func (s *Service) prepareIncoming(ctx context.Context, i *installation, source, original string) error {
 	if i.name == "data/"+assistantPrefsRelative {
 		if err := s.Roots.preserveModelChoice(); err != nil {
 			return err
 		}
 	}
 	v := i.incoming
-	if oldHash != "" && (v.Deleted != 0 || len(v.Frontier) > 1) {
-		trash := filepath.Join(s.Roots.Library, TrashDir, "folder-"+hashPrefix(oldHash), filepath.FromSlash(i.name))
+	if i.oldHash != "" && (v.Deleted != 0 || len(v.Frontier) > 1) {
+		trash := filepath.Join(s.Roots.Library, TrashDir, "folder-"+hashPrefix(i.oldHash), filepath.FromSlash(i.name))
 		if err := safeWorkingPath(trash, s.Roots.Library); err != nil {
 			return err
 		}
@@ -122,8 +147,8 @@ func (s *Service) commitEntities(ctx context.Context, snap *roundSnapshot, keys 
 			if err = safeWorkingPath(abs, root); err != nil {
 				return err
 			}
-			i := installation{name: p, dest: abs, root: root, old: snap.files[p].revision, incoming: v}
-			if err = s.prepareIncoming(ctx, &i, staged[v.Hash], snap.hashes[p], snap.files[p].Abs); err != nil {
+			i := installation{name: p, dest: abs, root: root, old: snap.files[p].revision, oldHash: snap.hashes[p], incoming: v}
+			if err = s.prepareIncoming(ctx, &i, staged[v.Hash], snap.files[p].Abs); err != nil {
 				if i.tmp != "" {
 					os.Remove(i.tmp)
 				}
@@ -161,13 +186,6 @@ func (s *Service) commitEntities(ctx context.Context, snap *roundSnapshot, keys 
 }
 
 func (s *Service) installGroup(ctx context.Context, changes []installation, ready func() error, arrived *RefreshScope, result *Result) (bool, error) {
-	pending := *arrived
-	for _, i := range changes {
-		pending.recordFile(i.name)
-	}
-	if pending != *arrived && s.Changed != nil {
-		s.savePendingRefresh(pending, false)
-	}
 	if err := s.local.acquire(ctx); err != nil {
 		return false, err
 	}
@@ -181,7 +199,7 @@ func (s *Service) installGroup(ctx context.Context, changes []installation, read
 			if e := safeWorkingPath(i.dest, i.root); e != nil {
 				return e
 			}
-			ok, e := i.current()
+			ok, e := i.current(ctx)
 			if e != nil {
 				return e
 			}
@@ -190,9 +208,15 @@ func (s *Service) installGroup(ctx context.Context, changes []installation, read
 				return nil
 			}
 		}
+		if e := ready(); e != nil {
+			return e
+		}
 		for _, i := range changes {
 			if i.incoming.Deleted != 0 {
-				if e := removeWorkingFile(i.dest); e != nil && !os.IsNotExist(e) {
+				if e := removeWorkingFile(i.dest); e != nil {
+					if os.IsNotExist(e) {
+						continue
+					}
 					return e
 				}
 				result.Deleted++

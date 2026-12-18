@@ -570,13 +570,16 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	var arrived RefreshScope
 
 	s.setProgress(&Progress{Step: "写入本地文件", Bytes: result.Bytes})
-	e = s.commitEntities(ctx, snapshot, keys, combined, staged, next, base.Files, &result, &arrived, checkReady)
+	func() {
+		defer func() { s.recordArrivals(arrived, checkRoots) }()
+		e = s.commitEntities(ctx, snapshot, keys, combined, staged, next, base.Files, &result, &arrived, checkReady)
+	}()
 	changed := arrived != (RefreshScope{})
 	var failed RefreshScope
 	if checkRoots() == nil {
 		// Even a partial apply must refresh the index; cancellation must not hide
 		// already installed files. The original error still reaches the caller.
-		failed = s.refreshFiles(ctx, arrived, syncIndexTimeout)
+		failed = s.refreshFiles(ctx, RefreshScope{}, syncIndexTimeout)
 	}
 	if e != nil {
 		result.Partial = result.Partial || changed

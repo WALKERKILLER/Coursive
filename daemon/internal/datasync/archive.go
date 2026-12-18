@@ -87,6 +87,18 @@ func (s *Service) Export(ctx context.Context, w io.Writer, withMedia bool) error
 		return err
 	}
 	defer s.control.Unlock()
+	// An admitted sync releases control before transfer. Drain it before
+	// scanning, and keep new rounds out until the ZIP has closed.
+	s.mu.Lock()
+	done := s.roundDone
+	s.mu.Unlock()
+	if done != nil {
+		select {
+		case <-done:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 	library, err := s.Roots.ScanLibrary(withMedia)
 	if err != nil {
 		return err

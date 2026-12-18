@@ -377,6 +377,27 @@ func (s *Service) indexPausedLocked() bool {
 	return s.cfg.IndexTimeouts >= maxIndexTimeouts && s.pendingRefreshLocked().Library
 }
 
+func (scope RefreshScope) union(other RefreshScope) RefreshScope {
+	return RefreshScope{
+		Library:   scope.Library || other.Library,
+		Assistant: scope.Assistant || other.Assistant,
+		Canvases:  scope.Canvases || other.Canvases,
+	}
+}
+
+// Keep the receipt even when an apply callback unwinds after installing files.
+func (s *Service) recordArrivals(arrived RefreshScope, checkRoots func() error) {
+	if s.Changed == nil || arrived == (RefreshScope{}) || checkRoots() != nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	prior := s.pendingRefreshLocked()
+	if scope := prior.union(arrived); scope != prior {
+		s.savePendingRefreshLocked(scope, false)
+	}
+}
+
 // refreshFiles runs synchronously under the caller's operation gate. This
 // keeps installation, pending work and manifest publication in one round.
 func (s *Service) refreshFiles(ctx context.Context, arrived RefreshScope, budget time.Duration) RefreshScope {
@@ -388,11 +409,7 @@ func (s *Service) refreshFiles(ctx context.Context, arrived RefreshScope, budget
 	pending := s.pendingRefreshLocked()
 	syncing := s.running
 	s.mu.Unlock()
-	scope := RefreshScope{
-		Library:   pending.Library || arrived.Library,
-		Assistant: pending.Assistant || arrived.Assistant,
-		Canvases:  pending.Canvases || arrived.Canvases,
-	}
+	scope := pending.union(arrived)
 	if scope == (RefreshScope{}) {
 		return scope
 	}
@@ -400,7 +417,8 @@ func (s *Service) refreshFiles(ctx context.Context, arrived RefreshScope, budget
 	if err != nil {
 		return scope
 	}
-	if scope.Library && pending != scope {
+	// Persist the union once after installation, before any reader can fail.
+	if pending != scope {
 		pending = scope
 		s.savePendingRefresh(pending, false)
 	}
@@ -461,6 +479,10 @@ func (s *Service) refreshReaders(ctx context.Context, scope RefreshScope, syncin
 func (s *Service) savePendingRefresh(scope RefreshScope, timedOut bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.savePendingRefreshLocked(scope, timedOut)
+}
+
+func (s *Service) savePendingRefreshLocked(scope RefreshScope, timedOut bool) {
 	prior := s.pendingRefreshLocked()
 	if scope.Library {
 		s.cfg.PendingLibraryRoot = filepath.Clean(s.Roots.Library)
