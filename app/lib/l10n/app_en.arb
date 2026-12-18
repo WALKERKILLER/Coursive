@@ -387,5 +387,6 @@
   "fabricAnswer": "Enter your answer and press return",
   "fabricCorrect": "Correct",
   "fabricIncorrect": "Try again",
-  "fabricAskStep": "Ask about this step"
+  "fabricAskStep": "Ask about this step",
+  "fabricPlain": "Prefer concise, plain Markdown replies"
 }

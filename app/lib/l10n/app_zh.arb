@@ -5693,5 +5693,6 @@
   "fabricAnswer": "输入答案并按回车",
   "fabricCorrect": "回答正确",
   "fabricIncorrect": "再想一想",
-  "fabricAskStep": "此步不懂"
+  "fabricAskStep": "此步不懂",
+  "fabricPlain": "偏好简洁纯文本回复"
 }

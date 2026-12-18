@@ -10502,4 +10502,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fabricAskStep => '此步不懂';
+
+  @override
+  String get fabricPlain => '偏好简洁纯文本回复';
 }

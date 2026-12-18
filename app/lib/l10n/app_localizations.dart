@@ -18738,6 +18738,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'此步不懂'**
   String get fabricAskStep;
+
+  /// No description provided for @fabricPlain.
+  ///
+  /// In zh, this message translates to:
+  /// **'偏好简洁纯文本回复'**
+  String get fabricPlain;
 }
 
 class _AppLocalizationsDelegate

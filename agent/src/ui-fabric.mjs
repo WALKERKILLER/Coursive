@@ -1,0 +1,74 @@
+// Six lines kept in the system prompt. Only append examples for this turn.
+export const UI_FABRIC = [
+  "普通问答只用 Markdown，禁用 ui:*。确有教学价值时每轮最多两个三反引号围栏，首行 ui:类型，正文逐行，可加 title: 标题。",
+  "ui:steps 推导至少三步，1. 名 | 解释；ui:flow 用 A[名] -> B[名]",
+  "ui:compare 用 cols: 项 | 甲 | 乙 后接数据行；ui:cards 正面 | 背面",
+  "ui:formula 用 tex:、expr:；ui:plot 用 expr:、x: -5..5；调参 param a: 1 (0..2, 0.1)",
+  "ui:check 用 q:、多行 a:（正确项前加 *）、why:；调用 create_quiz 或 create_canvas_quiz 后禁写 ui:check",
+  "ui:ref 只引用本轮工具返回的 kind: quiz/timeline/plugin 和 id:，勿重复 generate_timeline 数据。保留证据标记。",
+].join("\n");
+
+const examples = [
+  [/推导|推演|分步证明|derive\b|derivation\b/iu, "steps\n1. 设元 | 令 $t=x^2$\n2. 代入 | 得 $t+1$"],
+  [/对比|比较|辨析|compare\b|contrast\b/iu, "compare\ncols: 项 | 甲 | 乙\n空间 | 大 | 小"],
+  [/画图|绘图|画.{0,5}曲线|函数图[像象]|plot\b|graph the/iu, "plot\nexpr: sin(x)\nx: -5..5"],
+  [/公式|调参|参数.{0,6}变化|formula\b/iu, "formula\nexpr: a^2\nparam a: 1 (0..3, 0.1)"],
+  [/翻卡|闪卡|记忆卡|flash\s*cards?\b/iu, "cards\nπ | 圆周率\ne | 自然常数"],
+  [/自测|快测|考考我|quiz me\b|self[- ]test/iu, "check\nq: $2+2$ 等于几？\na: 3 | *4"],
+];
+
+export function uiFabricHint(question = "") {
+  return examples.filter(([pattern]) => pattern.test(question)).slice(0, 2)
+    .map(([, body]) => "ui:" + body).join("\n\n");
+}
+
+export function uiFabricPrompt(question, prefs, kind) {
+  if (kind === "task") return "";
+  if (prefs?.plainReplies === true) return "\n只用简洁的标准 Markdown，禁用 ui:* 围栏。";
+  const hint = uiFabricHint(question);
+  return "\n" + UI_FABRIC + (hint ? "\n示例（省略围栏）：\n" + hint : "");
+}
+
+// A shorter backtick run inside an example cannot terminate its outer fence.
+// An unfinished teaching fence still participates in quotation checks.
+function mapFences(text, convert) {
+  const lines = text.split("\n");
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const start = i;
+    const open = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(lines[i].replace(/\r$/, ""));
+    if (!open) {
+      out.push(lines[i]);
+      continue;
+    }
+    const [, fence, info] = open;
+    const kind = /^ui:(\S+)/.exec(info.trim())?.[1];
+    for (i++; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (line.startsWith(fence) && !line.split(fence[0]).join("")) break;
+    }
+    out.push(convert(kind, lines.slice(start + 1, i).join("\n"), lines.slice(start, i + 1).join("\n"), info));
+  }
+  return out.join("\n");
+}
+
+export function quotationText(text) {
+  return mapFences(text, (kind, body, _, info) => kind ? info + "\n" + body : "")
+    .replace(/`[^`\n]*`/g, "");
+}
+
+export function compactUiBlocks(text) {
+  return mapFences(text, (kind, body, source, info) => {
+    if (!kind) return source;
+    const title = info.match(/\btitle\s*=\s*"([^"]+)"/)?.[1] ??
+      body.match(/^[ \t]*title[ \t]*[:：][ \t]*(.+)$/im)?.[1] ?? kind;
+    return `[已展示交互组件: ${title.trim().slice(0, 80)} (ui:${kind.slice(0, 32)})]`;
+  });
+}
+
+export function validateFabricNote(text, evidenceIds = []) {
+  if (typeof text !== "string" || text.length > 12000) throw Error("画布卡片正文过长或格式无效");
+  for (const [, id] of quotationText(text).matchAll(/\[\[e:([^\]\n]+)\]\]/g)) {
+    if (!evidenceIds.includes(id)) throw Error("引用须使用本轮证据编号");
+  }
+}

@@ -10616,4 +10616,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fabricAskStep => 'Ask about this step';
+
+  @override
+  String get fabricPlain => 'Prefer concise, plain Markdown replies';
 }

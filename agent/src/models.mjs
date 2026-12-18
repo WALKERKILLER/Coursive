@@ -241,7 +241,8 @@ export class ModelPipeline {
 	}
 
 	async setPrefs(patch) {
-		const allowed = ["provider", "model", "thinking", "persona", "autoTitle", "vision", "approval", "socratic"];
+		const allowed = ["provider", "model", "thinking", "persona", "autoTitle", "vision", "approval", "socratic", "plainReplies"];
+		if ("plainReplies" in patch && typeof patch.plainReplies !== "boolean") throw Object.assign(new Error("plainReplies 必须为布尔值"), {status: 400});
 		if("socratic" in patch)patch={...patch,socratic:preferences(patch.socratic)};
 		if ("approval" in patch && !["ask", "auto"].includes(patch.approval)) throw Object.assign(new Error("approval 只能是 ask 或 auto"), { status: 400 });
 		const changes = Object.fromEntries(allowed.filter((k) => Object.hasOwn(patch, k)).map((k) => [k, patch[k]]));
