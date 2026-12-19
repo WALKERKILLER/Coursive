@@ -146,6 +146,8 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   List<UndoStep> _undo = [];
   final _redo = <DocumentUndo>[];
   ({TransformUndo step, int edit, int plugin, Stopwatch clock})? _nudge;
+  @visibleForTesting
+  Stopwatch Function() nudgeStopwatch = Stopwatch.new;
   void endNudge() => _nudge = null;
 
   void inheritUndo(DocumentModel previous, {required bool keepSnapshots}) {
@@ -176,6 +178,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     _redo.clear();
   }
 
+  @visibleForTesting
   int get debugUndoDepth => kDebugMode ? _undo.length : 0;
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
@@ -321,7 +324,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     final step = TransformUndo(cards, ink);
     _record(step);
     if (nudge) {
-      _nudge = (step: step, edit: edit + 1, plugin: pluginRevision, clock: Stopwatch()..start());
+      _nudge = (step: step, edit: edit + 1, plugin: pluginRevision, clock: nudgeStopwatch()..start());
     }
   }
 

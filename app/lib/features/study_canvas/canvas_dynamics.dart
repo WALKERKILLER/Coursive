@@ -94,6 +94,7 @@ class ViewTrail {
         continuous - previous < const Duration(milliseconds: 300)) {
       return;
     }
+    if (_back.lastOrNull == view) return;
     _push(_back, view);
     _forward.clear();
   }

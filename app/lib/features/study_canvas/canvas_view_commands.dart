@@ -19,14 +19,14 @@ bool canvasShortcut(
     scope.viewport.fit();
   } else if (!shift && key == LogicalKeyboardKey.keyF ||
       shift && key == LogicalKeyboardKey.digit2) {
-    actions.fitSelection();
+    return actions.fitSelection();
   } else if (!shift &&
       (key == LogicalKeyboardKey.digit0 || key == LogicalKeyboardKey.numpad0)) {
     actions.actual();
   } else if (!shift &&
       (key == LogicalKeyboardKey.bracketLeft ||
           key == LogicalKeyboardKey.bracketRight)) {
-    actions.visit(key == LogicalKeyboardKey.bracketRight);
+    return actions.visit(key == LogicalKeyboardKey.bracketRight);
   } else {
     return false;
   }
@@ -37,9 +37,9 @@ class CanvasViewActions {
   CanvasViewActions(this.scope);
   final CanvasScope scope;
   ViewportBase get viewport => scope.viewport;
-  void visit(bool forward) {
+  bool visit(bool forward) {
     final d = scope.document!;
-    viewport.motion.visit(
+    return viewport.motion.visit(
       d,
       forward: forward,
       reduceMotion: MediaQuery.disableAnimationsOf(scope.context),
@@ -47,13 +47,21 @@ class CanvasViewActions {
     );
   }
 
-  void fitSelection() {
+  bool fitSelection() {
     final r = scope.edits.boundsOfSelection() ?? scope.edits.regionSelection;
-    if (r != null) viewport.fitBounds(r);
+    if (r == null ||
+        !r.isFinite ||
+        scope.evidence.openArea(mayDismiss: false).isEmpty) {
+      return false;
+    }
+    viewport.fitBounds(r);
+    return true;
   }
 
   void actual() {
-    final center = scope.evidence.openArea().center;
+    final area = scope.evidence.openArea(mayDismiss: false);
+    if (area.isEmpty) return;
+    final center = area.center;
     viewport.flyTo(center - viewport.toWorld(center), 1);
   }
 }

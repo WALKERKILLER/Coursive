@@ -20,6 +20,13 @@ StudyDocument scene() => sheet()
       ),
   ]);
 
+class _NudgeWatch extends Stopwatch {
+  @override
+  int elapsedMilliseconds = 0;
+  @override
+  void reset() => elapsedMilliseconds = 0;
+}
+
 void main() {
   testWidgets(
     'Space ends a held drag immediately and middle pan does not draw',
@@ -124,6 +131,20 @@ void main() {
       expect(s.commit(), true);
       s.dispose();
     }
+
+    final timed = scene();
+    addTearDown(timed.dispose);
+    final watch = _NudgeWatch();
+    timed.nudgeStopwatch = () => watch;
+    shift(timed, 'c0');
+    watch.elapsedMilliseconds = 800;
+    shift(timed, 'c0');
+    expect(timed.debugUndoDepth, 1);
+    watch.elapsedMilliseconds = 801;
+    shift(timed, 'c0');
+    expect(timed.debugUndoDepth, 2);
+    await timed.undo();
+    expect(timed.cards.first.rect.left, 182);
 
     for (var i = 0; i < 90; i++) {
       shift(d, 'c0');

@@ -7,6 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/study_ink.dart' show sheet;
 
 void main() {
+  test('a duplicate stop leaves the forward path intact', () {
+    const a = (Offset.zero, 1.0), b = (Offset.zero, 2.0), c = (Offset.zero, 3.0);
+    final trail = ViewTrail()..remember(a)..remember(b);
+    expect(trail.visit(c, forward: false), b);
+    trail.remember(a);
+    expect(trail.visit(b, forward: true), c);
+  });
   testWidgets('continuous wheel, rapid notch reversal and 120 Hz cursor lock', (
     t,
   ) async {

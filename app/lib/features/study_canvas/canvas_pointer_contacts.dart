@@ -58,6 +58,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
   Offset? _panOffset;
   Offset get pan => _panOffset! + _pointers.values.single;
   bool _temporaryHand = false;
+  bool _listeningForSpace = false;
   bool _releaseHand(KeyEvent e) {
     if (e is KeyUpEvent &&
         e.logicalKey == LogicalKeyboardKey.space &&
@@ -72,7 +73,10 @@ class CanvasGestureArbiter implements GestureArenaMember {
   void holdHand() {
     if (_temporaryHand || role != CanvasGesture.cameraPan) return;
     _temporaryHand = true;
-    HardwareKeyboard.instance.addHandler(_releaseHand);
+    if (!_listeningForSpace) {
+      HardwareKeyboard.instance.addHandler(_releaseHand);
+      _listeningForSpace = true;
+    }
   }
 
   void beginPan(Offset camera) {
@@ -330,10 +334,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
   }
 
   void reset({bool rollback = false}) {
-    if (_temporaryHand) {
-      _temporaryHand = false;
-      HardwareKeyboard.instance.removeHandler(_releaseHand);
-    }
+    _temporaryHand = false;
     if (rollback || _pointers.isNotEmpty) _stopReader(rollback: rollback);
     if (rollback) {
       restoreSelection?.call();
@@ -359,6 +360,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
   }
 
   void dispose() {
+    if (_listeningForSpace) HardwareKeyboard.instance.removeHandler(_releaseHand);
     initialView = null;
     reset();
     _guard?.cancel();
