@@ -20,6 +20,8 @@ import '../courses/course_page.dart';
 import '../courses/local_course_dialog.dart';
 import '../library/canvas_folder_browser.dart';
 import '../library/canvas_navigation.dart';
+import '../library/folder_previews.dart';
+import '../library/material_entry.dart';
 import 'import_materials.dart';
 import 'unified_search.dart';
 
@@ -263,12 +265,17 @@ class _MaterialsPageState extends State<MaterialsPage> {
   Future<void> _openFile(String path) async {
     final app = context.read<AppState>();
     try {
-      await openFolderOriginal(
-        app.api,
-        personal,
-        path,
-        app.daemon.libraryRoot,
-        directory,
+      await openFolderEntry(
+        context,
+        api: app.api,
+        canvas: personal,
+        relative: path,
+        libraryRoot: app.daemon.libraryRoot,
+        libraryDir: directory,
+        images: [
+          for (final f in files)
+            if (MaterialKind.of(f['path']) == MaterialKind.image) f['path'],
+        ],
         currentOwner: () => mounted && connected,
       );
     } catch (_) {
@@ -417,52 +424,52 @@ class _MaterialsPageState extends State<MaterialsPage> {
                       if (count > 0) ...[
                         ContentWidth(
                           max: 1280,
-                          child: Container(
-                            width: double.infinity,
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(pad, Space.lg, pad, Space.sm),
+                            child: _UnfiledHeader(onOpen: () => _openFolder()),
+                          ),
+                        ),
+                        ContentWidth(
+                          max: 1280,
+                          child: Padding(
                             padding: EdgeInsets.symmetric(horizontal: pad),
-                            child: Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
+                            child: _UnfiledList(
                               children: [
-                                Text(
-                                  l10n.shelfUnfiled,
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w600,
+                                for (final item in files)
+                                  _UnfiledItem(
+                                    path: item['path'],
+                                    kind: MaterialKind.of(
+                                      item['path'],
+                                      directory: item['directory'] == true,
+                                    ),
+                                    meta: materialMeta(
+                                      MaterialKind.of(
+                                        item['path'],
+                                        directory: item['directory'] == true,
+                                      ),
+                                      item,
+                                    ),
+                                    onOpen: () => item['directory'] == true
+                                        ? _openFolder(item['path'])
+                                        : _openFile(item['path']),
+                                    onMove: item['directory'] == true
+                                        ? null
+                                        : () => _move(path: item['path']),
                                   ),
-                                ),
-                                TextButton.icon(
-                                  style: TextButton.styleFrom(
-                                    minimumSize: const Size(48, 48),
+                                for (final item in notebooks)
+                                  _UnfiledItem(
+                                    title:
+                                        item['title'] as String? ??
+                                        l10n.canvasUntitled,
+                                    kind: MaterialKind.canvas,
+                                    meta: l10n.fileKindCanvas,
+                                    onOpen: () => openCanvasSummary(context, item),
+                                    onMove: () => _move(canvas: item['id']),
                                   ),
-                                  onPressed: () => _openFolder(),
-                                  icon: const Icon(Icons.folder_open_outlined),
-                                  label: Text(l10n.shelfOpenFolder),
-                                ),
                               ],
                             ),
                           ),
                         ),
-                        for (final item in files)
-                          _UnfiledItem(
-                            title: item['path'],
-                            icon: item['directory'] == true
-                                ? Icons.folder_outlined
-                                : Icons.description_outlined,
-                            onOpen: () => item['directory'] == true
-                                ? _openFolder(item['path'])
-                                : _openFile(item['path']),
-                            onMove: item['directory'] == true
-                                ? null
-                                : () => _move(path: item['path']),
-                          ),
-                        for (final item in notebooks)
-                          _UnfiledItem(
-                            title:
-                                item['title'] as String? ?? l10n.canvasUntitled,
-                            icon: Icons.gesture,
-                            onOpen: () => openCanvasSummary(context, item),
-                            onMove: () => _move(canvas: item['id']),
-                          ),
                       ],
                     ],
                   ),

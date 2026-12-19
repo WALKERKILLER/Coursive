@@ -10618,4 +10618,103 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get upgradeMissingCourse => '课程';
+
+  @override
+  String get folderAll => '全部文件';
+
+  @override
+  String get folderUp => '上一级';
+
+  @override
+  String get folderFolders => '文件夹';
+
+  @override
+  String get folderFiles => '文件';
+
+  @override
+  String get folderImages => '图片';
+
+  @override
+  String get folderKindFolder => '文件夹';
+
+  @override
+  String get folderKindLecture => '课次';
+
+  @override
+  String get folderKindNotes => '笔记';
+
+  @override
+  String get folderKindRecordings => '录像';
+
+  @override
+  String get folderKindSlides => '课件';
+
+  @override
+  String get folderKindAssignments => '作业与考试';
+
+  @override
+  String get fileKindCanvas => '画布';
+
+  @override
+  String get fileKindPresentation => '演示文稿';
+
+  @override
+  String get fileKindDocument => '文档';
+
+  @override
+  String get fileKindSheet => '表格';
+
+  @override
+  String get fileKindNote => '笔记';
+
+  @override
+  String get fileKindText => '文本';
+
+  @override
+  String get fileKindSubtitles => '字幕';
+
+  @override
+  String get fileKindVideo => '视频';
+
+  @override
+  String get fileKindAudio => '音频';
+
+  @override
+  String get fileKindImage => '图片';
+
+  @override
+  String get fileKindArchive => '压缩包';
+
+  @override
+  String get fileKindCode => '代码';
+
+  @override
+  String get fileKindData => '数据';
+
+  @override
+  String get fileKindOther => '文件';
+
+  @override
+  String get folderOpenSystem => '用其他应用打开';
+
+  @override
+  String get folderPrevious => '上一张';
+
+  @override
+  String get folderNext => '下一张';
+
+  @override
+  String get folderDropHint => '松开即可导入到这里';
+
+  @override
+  String get folderEmptyBody => '把课件、录像或笔记拖到这里，或点「导入文件」。';
+
+  @override
+  String get folderCanvasHint => '点文件预览，点右侧按钮放到画布中央';
+
+  @override
+  String get folderCourseHint => '录像、课件、笔记与作业';
+
+  @override
+  String get shelfUnfiledHint => '还没放进课程的资料和画布';
 }

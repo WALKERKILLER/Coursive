@@ -270,7 +270,7 @@ void main() {
       expect(t.getRect(find.text(l10n.shelfUnfiled)).left, left);
       expect(t.getRect(more).right, 1280 - left);
       final folderAction = find.widgetWithText(
-        TextButton,
+        FilledButton,
         l10n.shelfOpenFolder,
       );
       expect(t.getRect(folderAction).right, 1280 - left);
@@ -339,7 +339,7 @@ void main() {
       add,
       create,
       more,
-      find.widgetWithText(TextButton, l10n.shelfOpenFolder),
+      find.widgetWithText(FilledButton, l10n.shelfOpenFolder),
       find.widgetWithText(TextButton, l10n.shelfMove),
     ]) {
       target(t, f);

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
@@ -65,10 +66,17 @@ class CanvasGestureArbiter implements GestureArenaMember {
   VoidCallback? restoreSelection;
   (ScrollableState, double)? _scroll;
 
-  static bool _large(PointerDownEvent e) =>
-      e.radiusMajor >= 44 && (e.radiusMinor >= 16 || e.size >= .45) ||
-      e.radiusMajor >= 65 ||
-      e.size >= .8 && e.radiusMinor >= 20;
+  /// Only a contact the size of a resting hand is a palm. Android reports
+  /// the tool's diameter as its "radius" (MotionEvent.getToolMajor), so an
+  /// ordinary fingertip there reads 50–80 logical pixels; iOS reports a true
+  /// radius. `size` is normalised per device and says nothing on its own.
+  static bool _large(PointerDownEvent e) {
+    final span = defaultTargetPlatform == TargetPlatform.android ? e.radiusMajor : e.radiusMajor * 2;
+    return span >= palmSpan;
+  }
+
+  /// About 24 mm: wider than a flattened thumb, narrower than a palm edge.
+  static const palmSpan = 150.0;
 
   Offset? _hover;
   void hover(PointerHoverEvent e) {

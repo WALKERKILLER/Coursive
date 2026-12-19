@@ -7,11 +7,13 @@ import '../../core/app_state.dart';
 import '../../core/api.dart';
 import '../../core/space.dart' as domain;
 import '../../l10n/l10n.dart';
+import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../library/canvas_folder_browser.dart';
 import '../library/canvas_navigation.dart';
 import '../library/notebooks.dart';
 import '../library/markdown_material.dart';
+import '../library/material_entry.dart';
 
 class CourseDocuments extends StatefulWidget {
   const CourseDocuments({super.key, required this.courseId});
@@ -139,8 +141,11 @@ class _CourseDocumentsState extends State<CourseDocuments> {
                 ))
                   ListTile(
                     dense: true,
-                    leading: Icon(
-                      n['canvas'] == true ? Icons.gesture : Icons.edit_note,
+                    leading: MaterialBadge(
+                      kind: n['canvas'] == true
+                          ? MaterialKind.canvas
+                          : MaterialKind.note,
+                      size: 36,
                     ),
                     title: Text(n['title'] as String),
                     onTap: () => n['canvas'] == true
@@ -158,28 +163,67 @@ class _CourseDocumentsState extends State<CourseDocuments> {
           );
         },
       ),
-      ListTile(
-        leading: const Icon(Icons.folder_open_outlined),
-        title: Text(l10n.courseMaterialsFolder),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () {
-          final app = context.read<AppState>();
-          Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (route) => Scaffold(
-                appBar: AppBar(title: Text(l10n.courseMaterialsFolder)),
-                body: CanvasFolderBrowser(
-                  api: app.api,
-                  canvas: app.courses.singleWhere((c)=>c.id==widget.courseId).spaceId,
-                  libraryRoot: app.daemon.libraryRoot,
-                  onAddToCanvas: (files) =>
-                      addCourseItems(route, widget.courseId, files: files),
+      Padding(
+        padding: const EdgeInsets.only(top: Space.sm),
+        child: Material(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(Corners.xl),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              final app = context.read<AppState>();
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (route) => Scaffold(
+                    appBar: AppBar(title: Text(l10n.courseMaterialsFolder)),
+                    body: CanvasFolderBrowser(
+                      api: app.api,
+                      canvas: app.courses
+                          .singleWhere((c) => c.id == widget.courseId)
+                          .spaceId,
+                      libraryRoot: app.daemon.libraryRoot,
+                      onAddToCanvas: (files) =>
+                          addCourseItems(route, widget.courseId, files: files),
+                    ),
+                  ),
                 ),
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(Space.lg),
+              child: Row(
+                children: [
+                  const MaterialBadge(kind: MaterialKind.folder, size: 48),
+                  const SizedBox(width: Space.lg),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.courseMaterialsFolder,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text(
+                          l10n.folderCourseHint,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded),
+                ],
               ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     ],
   );

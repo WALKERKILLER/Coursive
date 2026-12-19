@@ -163,15 +163,10 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('handout.pdf'), findsOneWidget);
       for (final name in ['handout.pdf', 'summary.md']) {
-        await t.tap(
-          find.descendant(
-            of: find.byKey(ValueKey('material-entry-$name')),
-            matching: find.byType(Checkbox),
-          ),
-        );
+        await t.tap(find.byKey(ValueKey('material-select-$name')));
         await t.pump();
       }
-      await t.tap(find.byTooltip(l10n.coursePlaceItems));
+      await t.tap(find.widgetWithText(FilledButton, l10n.coursePlaceItems));
       await t.pumpAndSettle();
       await t.tap(find.text(l10n.coursePlaceInNew));
       await t.pumpAndSettle();

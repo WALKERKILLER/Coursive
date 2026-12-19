@@ -28,21 +28,51 @@ mixin StudyShelf on CanvasChromeBase {
     final d = document;
     if (d == null) return;
     final canvas = widget.canvasId;
-    final relative = await showDialog<String>(
+    final relative = await showGeneralDialog<String>(
       context: context,
-      builder: (route) => Align(
-        alignment: Alignment.centerLeft,
-        child: SafeArea(
-          child: Drawer(
-            child: CanvasFolderBrowser(
-              api: widget.api,
-              canvas: canvas,
-              libraryRoot: widget.pdfLibraryRoot,
-              onPlace: (path) => Navigator.pop(route, path),
+      barrierLabel: l10n.commonClose,
+      barrierColor: Colors.black.withValues(alpha: .16),
+      transitionDuration: Motion.durationOf(context, Motion.medium4),
+      // A tap beside the panel closes it; back inside it climbs folders first.
+      pageBuilder: (route, _, _) => Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.pop(route),
             ),
           ),
-        ),
+          SafeArea(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Padding(
+                padding: const EdgeInsets.all(Space.md),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: MaterialFolderPanel(
+                    child: CanvasFolderBrowser(
+                      api: widget.api,
+                      canvas: canvas,
+                      libraryRoot: widget.pdfLibraryRoot,
+                      onPlace: (path) => Navigator.pop(route, path),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
+      transitionBuilder: (_, animation, _, child) {
+        final curve = CurvedAnimation(parent: animation, curve: Motion.emphasizedDecelerate, reverseCurve: Motion.emphasizedAccelerate);
+        return FadeTransition(
+          opacity: curve,
+          child: SlideTransition(
+            position: Tween(begin: const Offset(-.08, 0), end: Offset.zero).animate(curve),
+            child: child,
+          ),
+        );
+      },
     );
     if (relative == null || !mounted || document != d || !d.editable(d.activeLayer)) {
       return;

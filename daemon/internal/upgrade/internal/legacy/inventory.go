@@ -110,7 +110,10 @@ func Scan(ctx context.Context, root *os.Root) ([]File, error) {
 		if !d.Type().IsRegular() {
 			return fmt.Errorf("unsupported link or device: %s", name)
 		}
-		if d.Name() == ".DS_Store" || strings.HasSuffix(name, ".db-shm") {
+		// Lease files only coordinate the old app's workers, and the folder
+		// marker is rewritten by v5 whenever it creates a folder.
+		lease := path.Dir(name) == "." && strings.HasPrefix(name, ".") && strings.HasSuffix(name, ".lock")
+		if d.Name() == ".DS_Store" || d.Name() == ".coursive-directory" || strings.HasSuffix(name, ".db-shm") || lease {
 			return nil
 		}
 		hash, size, e := vault.Digest(ctx, root, name)

@@ -105,7 +105,9 @@ func (t *Tree) Plan() ([]Target, error) {
 			if err != nil {
 				return nil, err
 			}
-		case strings.HasPrefix(name, "agent/") || strings.HasPrefix(name, "data/profile/"):
+		// Creation receipts and the generated guide keep their root paths in
+		// v5; they are not the learner's materials.
+		case strings.HasPrefix(name, "agent/") || strings.HasPrefix(name, "data/profile/") || strings.HasPrefix(name, "creation-receipts/") || name == "README.md":
 			target.Role, target.To = "record", name
 		case name == "schedule.json":
 			target.Role, target.To = "schedule", s.Dir()+"/space.json"

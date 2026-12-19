@@ -12,6 +12,7 @@ import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/course_visuals.dart';
 import '../../widgets/states.dart';
+import '../../widgets/fold_chevron.dart';
 import '../sources/sources_page.dart';
 import '../materials/import_materials.dart';
 import 'course_card.dart';
@@ -521,38 +522,37 @@ class _SectionView extends StatelessWidget {
           : const SizedBox(width: double.infinity),
     );
     if (title == null) return body;
+    // The title and count share one Expanded, so the chevron always sits at
+    // the row's end, under the toolbar's last icon button.
     final header = Row(
       children: [
-        Flexible(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+        Expanded(
+          child: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: 1),
+                decoration: BoxDecoration(
+                  color: cs.secondaryContainer,
+                  borderRadius: BorderRadius.circular(Corners.full),
+                ),
+                child: Text(
+                  '${section.courses.length}',
+                  style: tt.labelMedium?.copyWith(color: cs.onSecondaryContainer),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(width: Space.sm),
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.sm,
-            vertical: 1,
-          ),
-          decoration: BoxDecoration(
-            color: cs.secondaryContainer,
-            borderRadius: BorderRadius.circular(Corners.full),
-          ),
-          child: Text(
-            '${section.courses.length}',
-            style: tt.labelMedium?.copyWith(color: cs.onSecondaryContainer),
-          ),
-        ),
-        const Spacer(),
-        AnimatedRotation(
-          turns: open ? 0 : -0.25,
-          duration: Motion.medium2,
-          curve: Motion.emphasized,
-          child: Icon(Icons.expand_more_rounded, color: cs.onSurfaceVariant),
-        ),
+        FoldChevron(open: open),
       ],
     );
     return Column(
@@ -562,7 +562,7 @@ class _SectionView extends StatelessWidget {
           borderRadius: BorderRadius.circular(Corners.md),
           onTap: onToggle,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+            padding: const EdgeInsetsDirectional.only(start: Space.xs),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: header,

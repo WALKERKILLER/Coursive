@@ -50,6 +50,10 @@ class _LocalViewState extends State<DownloadLocalView> {
   /// Picked lectures; the bar deletes their files of the filtered kind.
   final _pick = SelectionController();
 
+  /// Courses folded or unfolded against their default: with more than two
+  /// courses on disk each starts folded, so the list reads as an overview.
+  final _toggled = <String>{};
+
   @override
   void initState() {
     super.initState();
@@ -307,23 +311,41 @@ class _LocalViewState extends State<DownloadLocalView> {
                   ),
                 ),
               ),
-            for (final c in courses.entries) ...[
+            for (final c in courses.entries)
+              for (final open in [_pick.active || (courses.length > 2) == _toggled.contains(c.key)]) ...[
               SliverToBoxAdapter(
                 child: ContentWidth(
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(pad, Space.lg, pad, Space.sm),
-                    child: DownloadCourseHeading(
-                      courseId: c.key,
-                      fallback: c.value.values.first.first.courseTitle,
-                      bytes: c.value.values
-                          .expand((l) => l)
-                          .fold(0, (s, i) => s + i.bytes),
+                    padding: EdgeInsets.fromLTRB(pad - Space.xs, Space.md, pad - Space.xs, Space.xs),
+                    child: InkWell(
+                      key: ValueKey('downloads-course-${c.key}'),
+                      borderRadius: BorderRadius.circular(Corners.md),
+                      onTap: _pick.active
+                          ? null
+                          : () => setState(
+                              () => _toggled.contains(c.key) ? _toggled.remove(c.key) : _toggled.add(c.key),
+                            ),
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(start: Space.xs),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: DownloadCourseHeading(
+                            courseId: c.key,
+                            fallback: c.value.values.first.first.courseTitle,
+                            lectures: c.value.length,
+                            open: open,
+                            bytes: c.value.values
+                                .expand((l) => l)
+                                .fold(0, (s, i) => s + i.bytes),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
               SliverList.builder(
-                itemCount: c.value.length,
+                itemCount: open ? c.value.length : 0,
                 itemBuilder: (context, i) {
                   final entry = c.value.entries.elementAt(i);
                   final list = entry.value
@@ -387,9 +409,11 @@ class _LocalViewState extends State<DownloadLocalView> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        [first.date, first.lecture]
-                                            .where((s) => s.isNotEmpty)
-                                            .join(' · '),
+                                        // Lecture names often begin with their date.
+                                        [
+                                          if (!first.lecture.startsWith(first.date)) first.date,
+                                          first.lecture,
+                                        ].where((s) => s.isNotEmpty).join(' · '),
                                         style: tt.titleSmall,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
