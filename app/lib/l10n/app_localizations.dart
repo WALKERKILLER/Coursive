@@ -1406,6 +1406,48 @@ abstract class AppLocalizations {
   /// **'此设备没有可用的离线语音。'**
   String get studyVoiceUnavailable;
 
+  /// No description provided for @noteUnsavedChanges.
+  ///
+  /// In zh, this message translates to:
+  /// **'有未保存的更改'**
+  String get noteUnsavedChanges;
+
+  /// No description provided for @studyCanvasDraftBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先结束当前操作，再恢复草稿。'**
+  String get studyCanvasDraftBusy;
+
+  /// No description provided for @studyCanvasDraftExpired.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑会话已结束，无法在这里恢复这份草稿。'**
+  String get studyCanvasDraftExpired;
+
+  /// No description provided for @studyInsertTextNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'插入文字笔记'**
+  String get studyInsertTextNote;
+
+  /// No description provided for @noteCopyConflict.
+  ///
+  /// In zh, this message translates to:
+  /// **'笔记已在另一端更新'**
+  String get noteCopyConflict;
+
+  /// No description provided for @noteCopyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机文字仍保留在编辑器中，可以另存一份，避免覆盖另一端。'**
+  String get noteCopyHint;
+
+  /// No description provided for @noteSaveCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'另存为新笔记'**
+  String get noteSaveCopy;
+
   /// No description provided for @studyCanvasEditCancelled.
   ///
   /// In zh, this message translates to:

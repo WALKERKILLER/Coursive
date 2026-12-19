@@ -164,6 +164,7 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
   bool _preview = false;
   late final _body = TextEditingController(text: widget.note?.body ?? '');
   bool _saving = false;
+  Future<bool>? _pendingSave;
   bool _dirty = false;
   late Note? _saved = widget.note;
   Note? _pendingReader;
@@ -255,14 +256,19 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
   /// The host can replace the editor without popping its route (for example,
   /// switching from the player to the canvas). Guard those exits too.
   Future<bool> confirmLeave() async {
-    if (_saving || _confirmingExit) return false;
-    if (!_dirty) return true;
+    final pending = _pendingSave;
+    if (pending != null) showToast(context, l10n.commonSaving);
+    if (_confirmingExit) return false;
+    if (pending == null && !_dirty) return true;
     _confirmingExit = true;
     try {
+      // Share the write with the Save button. One exit may wait on it, and
+      // typing or a failed save must keep the editor open.
+      if (pending != null) return await pending && mounted && !_dirty;
       final choice = await showDialog<_NoteExit>(
         context: context,
         builder: (dialog) => AlertDialog(
-          title: Text(l10n.outlineDirty),
+          title: Text(l10n.noteUnsavedChanges),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog),
@@ -293,7 +299,10 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
     if (mounted) close();
   }
 
-  Future<bool> _save({bool asCopy = false}) async {
+  Future<bool> _save() =>
+      _pendingSave ??= _writeNote().whenComplete(() => _pendingSave = null);
+
+  Future<bool> _writeNote({bool asCopy = false}) async {
     if (_saving) return false;
     final title = _title.text;
     final body = _body.text;
@@ -331,16 +340,16 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
         final keep = await showDialog<bool>(
           context: context,
           builder: (c) => AlertDialog(
-            title: const Text('笔记已在另一端更新'),
-            content: const Text('本机文字仍保留在编辑器中，可以另存一份，避免覆盖另一端。'),
+            title: Text(l10n.noteCopyConflict),
+            content: Text(l10n.noteCopyHint),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(c, false),
-                child: const Text('继续编辑'),
+                child: Text(l10n.studyKeepEditing),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(c, true),
-                child: const Text('另存为新笔记'),
+                child: Text(l10n.noteSaveCopy),
               ),
             ],
           ),
@@ -358,7 +367,7 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
         _refreshAfterSave = false;
       }
     }
-    if (retryAsCopy && mounted) return _save(asCopy: true);
+    if (retryAsCopy && mounted) return _writeNote(asCopy: true);
     return false;
   }
 
@@ -366,7 +375,7 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_dirty && !_saving,
     onPopInvokedWithResult: (didPop, _) async {
-      if (didPop || !_dirty || !await confirmLeave()) return;
+      if (didPop || (!_dirty && !_saving) || !await confirmLeave()) return;
       if (context.mounted && ModalRoute.isCurrentOf(context) == true) {
         Navigator.of(context).pop();
       }
@@ -475,7 +484,7 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
               ),
             if (widget.onRead case final read?)
               TextButton(
-                onPressed: _saving ? null : () => _closeEditor(read),
+                onPressed: () => _closeEditor(read),
                 child: Text(l10n.commonBack),
               ),
             const Spacer(),

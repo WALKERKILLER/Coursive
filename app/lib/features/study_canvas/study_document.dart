@@ -170,6 +170,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     _redo.clear();
   }
 
+  @visibleForTesting
   int get debugUndoDepth => kDebugMode ? _undo.length : 0;
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;

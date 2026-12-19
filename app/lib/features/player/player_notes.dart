@@ -42,7 +42,7 @@ class _NotesTabState extends State<PlayerNotesTab>
     });
     bool current() => mounted && request == _request && ctl == widget.ctl;
     try {
-      final full = await ctl.api.get('/api/notes/${note.id}');
+      final full = await ctl.api.get('/api/notes/${Uri.encodeComponent(note.id)}');
       if (!current()) return;
       final loaded = Note((full as Map).cast<String, dynamic>());
       setState(() {

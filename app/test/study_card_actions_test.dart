@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart' show sheet;
@@ -53,11 +54,11 @@ void main() {
       await t.tap(
         find.descendant(
           of: find.byKey(const ValueKey('study-card/source')),
-          matching: find.byTooltip('更多'),
+          matching: find.byTooltip(l10n.studyCardMore),
         ),
       );
       await t.pumpAndSettle();
-      await t.tap(find.text('编辑知识卡片'));
+      await t.tap(find.text(l10n.studyCardEditKnowledge));
       await t.pumpAndSettle();
       final dialog = find.byType(AlertDialog);
       final fields = find.descendant(
@@ -92,9 +93,9 @@ void main() {
       final doc = key.currentState!.document!;
       final frame = find.byKey(const ValueKey('study-card/source'));
       Future<void> edit() async {
-        await t.tap(find.descendant(of: frame, matching: find.byTooltip('更多')));
+        await t.tap(find.descendant(of: frame, matching: find.byTooltip(l10n.studyCardMore)));
         await t.pumpAndSettle();
-        await t.tap(find.text('编辑知识卡片'));
+        await t.tap(find.text(l10n.studyCardEditKnowledge));
         await t.pumpAndSettle();
       }
 
@@ -147,9 +148,9 @@ void main() {
       final state = (await fixture.open(t, api)).currentState!;
       final d = state.document!;
       final frame = find.byKey(const ValueKey('study-card/source'));
-      await t.tap(find.descendant(of: frame, matching: find.byTooltip('更多')));
+      await t.tap(find.descendant(of: frame, matching: find.byTooltip(l10n.studyCardMore)));
       await t.pumpAndSettle();
-      await t.tap(find.text('编辑知识卡片'));
+      await t.tap(find.text(l10n.studyCardEditKnowledge));
       await t.pumpAndSettle();
       final dialog = find.byType(AlertDialog);
       final fields = find.descendant(

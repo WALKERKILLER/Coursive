@@ -672,6 +672,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyVoiceUnavailable => '此设备没有可用的离线语音。';
 
   @override
+  String get noteUnsavedChanges => '有未保存的更改';
+
+  @override
+  String get studyCanvasDraftBusy => '请先结束当前操作，再恢复草稿。';
+
+  @override
+  String get studyCanvasDraftExpired => '编辑会话已结束，无法在这里恢复这份草稿。';
+
+  @override
+  String get studyInsertTextNote => '插入文字笔记';
+
+  @override
+  String get noteCopyConflict => '笔记已在另一端更新';
+
+  @override
+  String get noteCopyHint => '本机文字仍保留在编辑器中，可以另存一份，避免覆盖另一端。';
+
+  @override
+  String get noteSaveCopy => '另存为新笔记';
+
+  @override
   String get studyCanvasEditCancelled => '已取消编辑';
 
   @override

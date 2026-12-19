@@ -208,8 +208,8 @@ class _PlayerPageState extends State<PlayerPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _playerRoutes[ctl] = ModalRoute.of(context);
-    // Compact layouts always show the panel. A later resize must not
-    // reinstate a hidden desktop panel over an editor opened here.
+    // Keep the panel visible after expanding back to desktop so an editor
+    // opened in the compact layout stays reachable.
     if (MediaQuery.sizeOf(context).width < 900) _panel = true;
   }
 

@@ -462,7 +462,7 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
         ),
       ),
       divider(false, compact: true),
-      _topAction('插入文字笔记', Icons.text_fields, () => canvasScope.edits.text()),
+      _topAction(l10n.studyInsertTextNote, Icons.text_fields, () => canvasScope.edits.text()),
       _topAction(
         l10n.studyInsertMedia,
         Icons.add,

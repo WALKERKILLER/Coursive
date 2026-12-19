@@ -373,28 +373,37 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
     // A cancelled draft belongs to this editor session, never to document history.
     final request = ++_textOpenRequest;
     final controller = Toast.of(context);
-    controller.show(ToastMessage(
-      l10n.studyCanvasEditCancelled,
-      topClearance: canvasScope.bars.topBarsBottom,
-      action: l10n.studyCanvasRecoverDraft,
-      onAction: () {
-        if (!mounted || document != d || _textOpenRequest != request || textCard != null ||
-            canvasScope.input.contacts.active || ModalRoute.isCurrentOf(context) == false) {
-          return;
-        }
-        final target = fresh ? card : liveTextCard(d, card);
-        if (target == null || !d.editable(target.layer)) {
-          toast(target == null ? l10n.studyEvidenceMissing : l10n.studyLocked, kind: ToastKind.warning);
-          return;
-        }
-        _draftToast = null;
-        // Keep the original base so a later save still detects external changes.
-        textBase = base;
-        textInput.value = draft;
-        _startText(target, fresh: fresh);
-      },
-    ));
-    _draftToast = controller.serial;
+    void offer(String message) {
+      controller.show(ToastMessage(
+        message,
+        topClearance: canvasScope.bars.topBarsBottom,
+        action: l10n.studyCanvasRecoverDraft,
+        onAction: () {
+          if (!mounted) return;
+          if (document != d || _textOpenRequest != request) {
+            toast(l10n.studyCanvasDraftExpired, kind: ToastKind.warning);
+            return;
+          }
+          if (textCard != null || canvasScope.input.contacts.active || ModalRoute.isCurrentOf(context) == false) {
+            offer(l10n.studyCanvasDraftBusy);
+            return;
+          }
+          final target = fresh ? card : liveTextCard(d, card);
+          if (target == null || !d.editable(target.layer)) {
+            toast(target == null ? l10n.studyEvidenceMissing : l10n.studyLocked, kind: ToastKind.warning);
+            return;
+          }
+          _draftToast = null;
+          // Keep the original base so a later save still detects external changes.
+          textBase = base;
+          textInput.value = draft;
+          _startText(target, fresh: fresh);
+        },
+      ));
+      _draftToast = controller.serial;
+    }
+
+    offer(l10n.studyCanvasEditCancelled);
   }
 
   void _endText() {

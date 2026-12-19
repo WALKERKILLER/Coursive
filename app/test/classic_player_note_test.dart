@@ -258,6 +258,17 @@ void main() {
     await t.pumpAndSettle();
     t.view.physicalSize = const Size(760, 900);
     await t.pumpAndSettle();
+    final viewFinder = find.byType(PlayerView);
+    t.state<PlayerViewState>(viewFinder).showResume(65000);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 600));
+    final prompt = t.getRect(find.byKey(const ValueKey<int?>(65000)));
+    final video = t.getRect(viewFinder);
+    expect(prompt.left, greaterThanOrEqualTo(video.left));
+    expect(prompt.right, lessThanOrEqualTo(video.right));
+    expect(t.getRect(find.text(l10n.playerStartOver)).right, lessThanOrEqualTo(video.right));
+    await t.pump(const Duration(seconds: 9));
+    await t.pumpAndSettle();
     view().ctl.panelTab.value = 'notes';
     await t.pumpAndSettle();
     await t.tap(find.text(l10n.commonNew));

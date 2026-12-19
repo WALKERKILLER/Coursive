@@ -289,6 +289,9 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
       if (!_dragging) _drag = Offset.zero;
     });
     if (replacing) {
+      // An action can replace its own toast while _hide is animating to zero.
+      // Stop that animation so the new action remains visible and tappable.
+      _presence.value = 1;
       if (!_still) _bump.forward(from: 0);
     } else {
       _settle.stop();

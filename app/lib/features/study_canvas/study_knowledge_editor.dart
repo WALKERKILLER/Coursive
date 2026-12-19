@@ -3,6 +3,7 @@ import 'dart:convert' show LineSplitter, utf8;
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import '../../theme/tokens.dart';
 import 'study_content.dart';
 
 /// Owns a private working copy supplied by the caller. Fields retain selection
@@ -68,7 +69,7 @@ class _KnowledgeEditorState extends State<KnowledgeEditor> {
                     : null,
               ),
               for (final block in widget.blocks) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: Space.md),
                 _body(block),
                 if (block.type == 'exercise') ...[
                   TextFormField(

@@ -234,6 +234,7 @@ void main() {
     await tester.pump();
     await tester.pageBack();
     await tester.pumpAndSettle();
+    expect(find.text(l10n.noteUnsavedChanges), findsOneWidget);
     await tester.tap(find.text(l10n.studyKeepEditing));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(title).controller!.text, '我的标题');
@@ -257,6 +258,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Open note'), findsOneWidget);
     expect(app.api.writes, isEmpty);
+  });
+
+  testWidgets('back during a save shows progress and exits only once on success', (t) async {
+    await createOnRoute(t);
+    await t.enterText(body, 'Pending note');
+    await t.pump();
+    await t.tap(save);
+    await t.pump();
+    await t.binding.handlePopRoute();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text(l10n.commonSaving), findsOneWidget);
+    expect(find.byType(MarkdownNoteForm), findsOneWidget);
+    await t.binding.handlePopRoute();
+    app.api.replies.single.complete({'id': 'n1', 'title': 'Note', 'body': 'Pending note'});
+    await t.pumpAndSettle();
+    expect(find.text('Open note'), findsOneWidget);
+    expect(app.api.writes, hasLength(1));
+  });
+
+  test('English note exits have a note-specific heading and translated choices', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+    expect([en.noteUnsavedChanges, en.studyKeepEditing, en.deskDiscard, en.commonSave],
+        ['Unsaved changes', 'Keep editing', 'Discard', 'Save']);
   });
 
   testWidgets('note back waits for a successful save of the latest draft', (
@@ -428,7 +452,7 @@ void main() {
     // The save indicator is still animating behind the conflict dialog.
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
-    await t.tap(find.text('继续编辑'));
+    await t.tap(find.text(l10n.studyKeepEditing));
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(TextButton, l10n.commonBack));
     await t.pumpAndSettle();
@@ -476,7 +500,7 @@ void main() {
       app.api.replies.single.completeError(ApiError(409, 'conflict'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text('另存为新笔记'));
+      await tester.tap(find.text(l10n.noteSaveCopy));
       await tester.pump();
       expect(app.api.writes.length, 2);
       expect(app.api.writes.last.containsKey('id'), isFalse);

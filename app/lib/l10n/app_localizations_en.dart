@@ -724,6 +724,30 @@ class AppLocalizationsEn extends AppLocalizations {
       'No offline voice is available on this device.';
 
   @override
+  String get noteUnsavedChanges => 'Unsaved changes';
+
+  @override
+  String get studyCanvasDraftBusy =>
+      'Finish the current interaction, then restore the draft.';
+
+  @override
+  String get studyCanvasDraftExpired =>
+      'This editing session has ended. The draft cannot be restored here.';
+
+  @override
+  String get studyInsertTextNote => 'Insert text note';
+
+  @override
+  String get noteCopyConflict => 'This note changed on another device';
+
+  @override
+  String get noteCopyHint =>
+      'Your text is still in the editor. Save a copy to keep both versions.';
+
+  @override
+  String get noteSaveCopy => 'Save as a new note';
+
+  @override
   String get studyCanvasEditCancelled => 'Edit cancelled';
 
   @override
@@ -1337,7 +1361,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pickerChooseFolder => '选择文件夹';
 
   @override
-  String get commonSave => '保存';
+  String get commonSave => 'Save';
 
   @override
   String get pickerSaveToFolder => '保存到哪个文件夹';
@@ -2997,7 +3021,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get memoryFileHint => '---\ntitle: 标题\ndescription: 一句话说明\n---\n内容';
 
   @override
-  String get commonSaving => '保存中…';
+  String get commonSaving => 'Saving…';
 
   @override
   String get botMoodIdle => '在这儿';
@@ -7298,7 +7322,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyUnsavedBody => '请检查本机服务后重试，或先导出恢复文件。当前内容仍保留在本窗口。';
 
   @override
-  String get studyKeepEditing => '继续编辑';
+  String get studyKeepEditing => 'Keep editing';
 
   @override
   String studyImportError(String error) {
@@ -10184,7 +10208,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskAcceptAll => '全部接受';
 
   @override
-  String get deskDiscard => '放弃草稿';
+  String get deskDiscard => 'Discard';
 
   @override
   String deskStartFailed(String reason) {
