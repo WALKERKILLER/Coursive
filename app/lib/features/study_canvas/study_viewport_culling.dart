@@ -133,7 +133,12 @@ class StudyViewportCulling {
   void endPinch() {
     if (_detail == null) return;
     _cancelDetail();
-    revision.value++;
+    // Keep the cheap overview for four frames after release, then rebuild
+    // rich readers when the camera has settled.
+    _detail = Timer(const Duration(milliseconds: 64), () {
+      _detail = null;
+      revision.value++;
+    });
   }
 
   void cameraMoved(Rect view, double zoom, {bool pinching = false}) {

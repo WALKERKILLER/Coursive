@@ -57,6 +57,8 @@ void main() {
     layout(.29);
     v.cameraMoved(view, .38, pinching: true);
     v.endPinch();
+    expect(v.revision.value, 1);
+    await t.pump(const Duration(milliseconds: 64));
     expect(v.revision.value, 2);
     layout(.38);
     expect(v.overview, isFalse);
