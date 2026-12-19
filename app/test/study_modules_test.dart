@@ -156,6 +156,7 @@ void main() {
     }
     expect(menus.first, [
       'plugins',
+      'find',
       'sessions',
       'desk',
       'record',

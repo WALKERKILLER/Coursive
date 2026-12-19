@@ -1,3 +1,4 @@
+import 'canvas_commands.dart' show openCanvasCommands;
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import 'canvas_tool_widgets.dart';
@@ -45,6 +46,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
   @override
   final cardHeaderActions = <String, GlobalKey>{};
   final _revision = ValueNotifier(0), _liveInk = ValueNotifier(0);
+  final _drawerLayout = ValueNotifier(0);
   @override
   ValueListenable<int> get revision => _revision;
   @override
@@ -55,6 +57,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
   void repaintInk() => _liveInk.value++;
   @override
   void dispose() {
+    _drawerLayout.dispose();
     _liveInk.dispose();
     _revision.dispose();
   }
@@ -188,7 +191,12 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
                 )
               else
                 overlay,
-            if (!widget.fullscreen) CanvasDrawer(key: canvasScope.drawer.panelKey, owner: canvasScope),
+            if (!widget.fullscreen)
+              CanvasDrawer(
+                key: canvasScope.drawer.panelKey,
+                owner: canvasScope,
+                onWidthChanged: () => _drawerLayout.value++,
+              ),
           ],
         );
       },
@@ -802,9 +810,13 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     );
   }
 
-  Widget _zoomControls() => Positioned(
-    right: studyZoomInset,
-    bottom: studyZoomInset,
+  Widget _zoomControls() => ListenableBuilder(
+    listenable: _drawerLayout,
+    builder: (_, child) {
+      final panel = canvasScope.drawer.panelKey.currentState;
+      final width = panel?.expanded == true ? panel!.drawerWidth(canvasScope.viewport.size.width) : 0.0;
+      return Positioned(right: studyZoomInset + width, bottom: studyZoomInset, child: child!);
+    },
     child: GlassSurface(
       key: canvasScope.bars.zoomKey,
       radius: Corners.full,
@@ -819,15 +831,23 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
             onPressed: () => canvasScope.viewport.zoomBy(1 / 1.2),
             icon: const Icon(Icons.remove_rounded, size: 18),
           ),
-          ValueListenableBuilder<int>(
-            valueListenable: canvasScope.viewport.motion.zoomPercent,
-            builder: (_, value, child) => SizedBox(
-              width: 44,
-              child: Text(
-                '$value%',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelMedium
-                    ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+          Tooltip(
+            message: l10n.studyCanvasCommands,
+            child: InkWell(
+              onTap: () => openCanvasCommands(canvasScope),
+              child: SizedBox(
+                width: 44,
+                height: 36,
+                child: Center(
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: canvasScope.viewport.motion.zoomPercent,
+                    builder: (_, value, child) => Text(
+                      '$value%',
+                      style: Theme.of(context).textTheme.labelMedium
+                          ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
