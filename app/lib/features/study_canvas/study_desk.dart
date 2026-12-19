@@ -574,6 +574,9 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
                       if ((draft['operations'] as List).any(
                         (op) =>
                             op['format'] != null ||
+                            op['op'] == 'link_anchor' ||
+                            op['op'] == 'upsert_term_card' ||
+                            op['op'] == 'add_quiz_card' ||
                             op['op'] == 'add_material_card' ||
                             op['op'] == 'add_lecture_card',
                       ))

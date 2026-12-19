@@ -23,11 +23,12 @@ import (
 
 func TestFullHeadlessStudyTask(t *testing.T) {
 	for _, edited := range []bool{false, true} {
-		t.Run(map[bool]string{false: "untouched", true: "learner edits"}[edited], func(t *testing.T) { runHeadlessStudyTask(t, edited) })
+		label := map[bool]string{false: "untouched", true: "learner edits"}[edited]
+		t.Run(label, func(t *testing.T) { runHeadlessStudyTask(t, newAppFixture(t), edited, false) })
+		t.Run("anchor draft/"+label, func(t *testing.T) { runHeadlessStudyTask(t, newAnchorFixture(t), edited, true) })
 	}
 }
-func runHeadlessStudyTask(t *testing.T, edited bool) {
-	f := newAppFixture(t)
+func runHeadlessStudyTask(t *testing.T, f *appFixture, edited, anchors bool) {
 	f.policy("full")
 	key := f.grant()["key"].(string)
 	call := func(name string, q map[string]any) map[string]any { return f.tool(key, name, q, 200).(map[string]any) }
@@ -85,9 +86,14 @@ func runHeadlessStudyTask(t *testing.T, edited bool) {
 	question["source_token"] = read["source_token"]
 	quiz := create("create_quiz", in)["quiz_id"].(string)
 	ops := []map[string]any{{"op": "add", "id": "handout", "layer": "main", "x": 0, "y": 0, "title": "Notes", "text": "Motion", "sources": []any{read["source_token"]}}, {"op": "add_quiz_card", "id": "practice", "layer": "main", "x": 320, "y": 0, "quiz_id": quiz}, {"op": "connect", "id": "edge", "from": "handout", "to": "practice"}}
+	if anchors {
+		ops = append(ops, map[string]any{"op": "link_anchor", "id": "drill-motion", "relation": "drill", "preview": "Check the conservation law",
+			"source": map[string]any{"kind": "text", "card": "handout", "start": 0, "end": 6, "quote": "Motion"},
+			"target": map[string]any{"kind": "quiz_item", "card": "practice", "item_index": 0}})
+	}
 	proposal := map[string]any{"canvas_id": canvas, "base": m["base"], "title": "Desk", "operations": ops, "request_id": "layout", "task_id": "study-session"}
 	added := call("propose", proposal)
-	if added["state"] != "accepted" || len(added["object_ids"].([]any)) != 3 {
+	if added["state"] != "accepted" || len(added["object_ids"].([]any)) != len(ops) {
 		t.Fatal(added)
 	}
 	retry := call("propose", proposal)
@@ -112,6 +118,9 @@ func runHeadlessStudyTask(t *testing.T, edited bool) {
 	}
 	if len(doc.Objects) != 2 || doc.Objects[0].Text != "updated" || doc.Objects[1].Type != "practice" || len(doc.Objects[1].Blocks) != 1 || doc.Objects[1].DocumentID != quiz {
 		t.Fatal(doc.Objects)
+	}
+	if links := doc.Objects[0].Links(); anchors && (len(links) != 1 || links[0].Target.Item == nil || *links[0].Target.Item != 0) {
+		t.Fatalf("missing quiz anchor after edit: %v", links)
 	}
 	if f.server.focusCanvas(f.server.activeDesk()) != other.ID {
 		t.Fatal("background task changed focus")

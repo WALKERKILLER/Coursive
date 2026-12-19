@@ -10,6 +10,45 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get anchorDim => '淡化已掌握词条的下划线';
+
+  @override
+  String get anchorMemoryUnavailable => '无法读取学习进度，已保留全部下划线';
+
+  @override
+  String get anchorJump => '定位';
+
+  @override
+  String get anchorReadTerm => '查看词条';
+
+  @override
+  String get anchorPin => '钉到画布侧面';
+
+  @override
+  String get anchorBacklinks => '引用此词条';
+
+  @override
+  String get recallPrompt => '先写下你的回答';
+
+  @override
+  String get revealPoints => '查看参考要点';
+
+  @override
+  String get recallAssess => '对照要点自评';
+
+  @override
+  String get recallKnown => '已掌握';
+
+  @override
+  String get recallAgain => '还需复习';
+
+  @override
+  String get bridgeTranscriptOnly => '在本机转写，不保留新视频';
+
+  @override
+  String get bridgeBindCourse => '将课程关联到此画布';
+
+  @override
   String get archivedSelection => '原卡片或笔迹已删除。下方是引用时保存的选区。';
 
   @override

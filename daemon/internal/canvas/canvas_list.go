@@ -448,3 +448,26 @@ type canvasRef struct {
 	pinned                                   bool
 	metaUpdated                              int64
 }
+
+// CompareCanvasCourses makes an approval and its undo conditional on the
+// membership that was shown. Preserve concurrent edits to other metadata.
+func (l *Service) CompareCanvasCourses(ctx context.Context, id string, before, after []string) error {
+	if err := l.validateCanvasCourses(ctx, after); err != nil {
+		return err
+	}
+	l.Entities.Lock()
+	defer l.Entities.Unlock()
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	ref, err := l.CanvasRefLocked(ctx, root, id)
+	if err != nil {
+		return err
+	}
+	if ref.kind == "lecture" || !slices.Equal(ref.packs, before) {
+		return ErrStudyConflict
+	}
+	return l.writeCanvasMeta(ctx, root, ref, CanvasPatch{PackIDs: &after}, "", "")
+}

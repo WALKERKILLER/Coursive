@@ -97,7 +97,7 @@ func (s *Server) resolveDeskTarget(w http.ResponseWriter, r *http.Request, g app
 		g.Canvas, g.Task, g.Headless = target, digest([]byte(g.Session + "|" + target))[:32], true
 		g.Caps |= workspaceContent
 	}
-	if deskPolicies[r.PathValue("tool")].stripTarget {
+	if s.deskPolicyFor(r.PathValue("tool")).stripTarget {
 		delete(body, "canvas_id")
 	}
 	b, e := json.Marshal(body)

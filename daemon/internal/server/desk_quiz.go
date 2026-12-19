@@ -117,6 +117,9 @@ func (s *Server) quizTool(w http.ResponseWriter, r *http.Request, g appGrant, na
 
 	write := deskQuizWrite{Quiz: store.Quiz{CanvasID: g.Canvas, Title: in.Title, Source: "agent", Difficulty: in.Difficulty, CourseID: course, LectureID: in.Lecture}}
 	for _, row := range in.Questions {
+		if s.draftDeskTools == nil && (row.Kind != "" || len(row.ReferencePoints) > 0) {
+			return nil, board.ErrStudyInvalid
+		}
 		proof, e := s.bridge.proofs.lookup(g.Session, g.Task, g.Canvas, row.Token)
 		if e != nil {
 			return nil, e
@@ -255,6 +258,10 @@ func deskPracticeCard(q store.Quiz) board.StudyObject {
 		var options []string
 		for i, o := range v.Options {
 			options = append(options, fmt.Sprintf("%c. %s", 'A'+i, o.Text))
+		}
+		if len(v.ReferencePoints) > 0 {
+			c.Blocks = append(c.Blocks, board.StudyBlock{Type: "exercise", Text: v.Stem, Hint: v.Hint, Answer: strings.Join(v.ReferencePoints, "\n")})
+			continue
 		}
 		c.Blocks = append(c.Blocks, board.StudyBlock{Type: "exercise", Text: v.Stem + "\n" + strings.Join(options, "\n"), Hint: v.Hint, Answer: v.Options[v.Answer].Text})
 	}

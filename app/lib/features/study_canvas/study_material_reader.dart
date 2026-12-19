@@ -144,6 +144,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
       key: ValueKey('${c.id}:${canvasScope.scene.cardTextEpoch}'),
       child: CanvasKnowledgeBody(
         card: c,
+        navigation: canvasScope.evidence.evidenceFocus,
         markdown: (index, body) => markdownPassage(c, body, block: index),
         onSource: canvasScope.evidence.focusSource,
         editable: d.editable(c.layer),
@@ -865,7 +866,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
           : body,
       builder: (_, pinching, child) => SingleChildScrollView(
         key: PageStorageKey('study-reader/${card.id}'),
-        controller: canvas && card.markdownReader
+        controller: canvas && (card.markdownReader || card.anchorLinks.isNotEmpty)
             ? markdownScroll.putIfAbsent(card.id, MarkdownScroll.new)
             : null,
         primary: false,
