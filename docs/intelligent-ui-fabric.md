@@ -2,7 +2,7 @@
 
 > **设计参考**
 > 适用仓库：[WALKERKILLER/Coursive](https://github.com/WALKERKILLER/Coursive)
-> 协议契约：[draft-intelligent-ui-fabric-protocol.md](specs/draft-intelligent-ui-fabric-protocol.md) · [draft-intelligent-ui-fabric-surfaces.md](specs/draft-intelligent-ui-fabric-surfaces.md)
+> 协议契约：[0053-intelligent-ui-fabric-protocol.md](specs/0053-intelligent-ui-fabric-protocol.md) · [0054-intelligent-ui-fabric-surfaces.md](specs/0054-intelligent-ui-fabric-surfaces.md)
 > 架构决策：[decision 0125](decisions/0125-markdown-native-intelligent-ui-fabric.md)
 > 跟踪 Epic：[Epic #173](https://github.com/WALKERKILLER/Coursive/issues/173)（子任务 [#174](https://github.com/WALKERKILLER/Coursive/issues/174)–[#181](https://github.com/WALKERKILLER/Coursive/issues/181)）
 > 目标读者：产品负责人、Flutter/Go/Node.js 开发者、Agent 工程师、代码审查者。
@@ -15,7 +15,7 @@
 
 学生可以在回复到达时展开推导、调整函数参数、检查答案，再把要保留的内容钉到画布。助手、抽屉和画布对话卡经[共享聊天入口](../app/lib/features/chat/chat_citations.dart)渲染同一份 Markdown。画布和精读器使用相同的原生组件，但分别处理笔墨、缩放和划词定位。
 
-组件只接收宿主已有的能力。选择一步追问时，抽屉显示所引用的原文，学生决定何时发送。保存组件状态不会改变原文。需要分享时，应用根据[协议](specs/draft-intelligent-ui-fabric-protocol.md)将交互内容转换为普通 Markdown。
+组件只接收宿主已有的能力。选择一步追问时，抽屉显示所引用的原文，学生决定何时发送。保存组件状态不会改变原文。需要分享时，应用根据[协议](specs/0053-intelligent-ui-fabric-protocol.md)将交互内容转换为普通 Markdown。
 
 ---
 

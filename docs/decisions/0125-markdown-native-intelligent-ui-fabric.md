@@ -35,7 +35,7 @@ The [renderer](../../app/lib/widgets/coursive_markdown.dart) recognizes ordinary
 
 Hosts supply surface policies and keep interaction state outside the streaming Markdown tree. Canvas cards use `StudyCard.responses`, leaving UTF-16 passage anchors in `card.text` intact. The canvas gives ink priority over controls. Both [portable export](../../daemon/internal/portable/ui_fallback.go) and [client copy](../../app/lib/widgets/ui_fabric/fabric_fallback.dart) lower the same source to plain Markdown.
 
-This decision complements [decision 0005](0005-plugins-as-pi-extensions-with-declarative-views.md), [decision 0029](0029-host-issued-evidence-markers.md), [decision 0033](0033-plugin-fabric-and-ui-extension-protocol.md) and [decision 0106](0106-reversible-local-assistant-actions.md) without superseding them. Normative contracts live in [draft-intelligent-ui-fabric-protocol.md](../specs/draft-intelligent-ui-fabric-protocol.md) and [draft-intelligent-ui-fabric-surfaces.md](../specs/draft-intelligent-ui-fabric-surfaces.md).
+This decision complements [decision 0005](0005-plugins-as-pi-extensions-with-declarative-views.md), [decision 0029](0029-host-issued-evidence-markers.md), [decision 0033](0033-plugin-fabric-and-ui-extension-protocol.md) and [decision 0106](0106-reversible-local-assistant-actions.md) without superseding them. Normative contracts live in [0053-intelligent-ui-fabric-protocol.md](../specs/0053-intelligent-ui-fabric-protocol.md) and [0054-intelligent-ui-fabric-surfaces.md](../specs/0054-intelligent-ui-fabric-surfaces.md).
 
 ### Consequences
 
@@ -69,7 +69,7 @@ This decision complements [decision 0005](0005-plugins-as-pi-extensions-with-dec
 ## Links
 
 - Design reference (PRD): [intelligent-ui-fabric.md](../intelligent-ui-fabric.md)
-- Contracts: [draft-intelligent-ui-fabric-protocol.md](../specs/draft-intelligent-ui-fabric-protocol.md), [draft-intelligent-ui-fabric-surfaces.md](../specs/draft-intelligent-ui-fabric-surfaces.md)
+- Contracts: [0053-intelligent-ui-fabric-protocol.md](../specs/0053-intelligent-ui-fabric-protocol.md), [0054-intelligent-ui-fabric-surfaces.md](../specs/0054-intelligent-ui-fabric-surfaces.md)
 - Related repository decisions: [0005](0005-plugins-as-pi-extensions-with-declarative-views.md), [0029](0029-host-issued-evidence-markers.md), [0033](0033-plugin-fabric-and-ui-extension-protocol.md), [0106](0106-reversible-local-assistant-actions.md)
 - Tracking epic: https://github.com/WALKERKILLER/Coursive/issues/173
 - Google A2UI specification and repository: https://github.com/a2ui-project/a2ui and https://a2ui.org/

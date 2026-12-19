@@ -1,13 +1,13 @@
 # Intelligent UI Fabric: Flutter renderer, component catalog and sidebar/canvas surfaces
 
 Artifact-Version: 1
-Status: Draft
+Status: Implemented
 
 ## Intent
 
 The same Markdown document can appear in three distinct study surfaces inside Coursive: the narrow streaming assistant sidebar or drawer, a freely zoomed study canvas card covered by stylus ink and passage annotations, and the wide fullscreen focus reader. A single naive renderer breaks stylus writing, resets interactive state during streaming rebuilds, or drops canvas frame rates.
 
-This spec defines the client-side rendering architecture, native component catalog, safe pure-Dart math evaluator, surface policies differentiating sidebar and canvas behavior, single-block promotion to the canvas, and non-destructive state persistence. The Markdown-native wire protocol, agent rules and portable export fallback live in [draft-intelligent-ui-fabric-protocol.md](draft-intelligent-ui-fabric-protocol.md). Architectural rationale lives in [decision 0125](../decisions/0125-markdown-native-intelligent-ui-fabric.md) and the full design reference is [intelligent-ui-fabric.md](../intelligent-ui-fabric.md). Tracking epic: [#173](https://github.com/WALKERKILLER/Coursive/issues/173).
+This spec defines the client-side rendering architecture, native component catalog, safe pure-Dart math evaluator, surface policies differentiating sidebar and canvas behavior, single-block promotion to the canvas, and non-destructive state persistence. The Markdown-native wire protocol, agent rules and portable export fallback live in [0053-intelligent-ui-fabric-protocol.md](0053-intelligent-ui-fabric-protocol.md). Architectural rationale lives in [decision 0125](../decisions/0125-markdown-native-intelligent-ui-fabric.md) and the full design reference is [intelligent-ui-fabric.md](../intelligent-ui-fabric.md). Tracking epic: [#173](https://github.com/WALKERKILLER/Coursive/issues/173).
 
 Non-goals: introducing WebView as a default widget host; modifying `StudyCard.text` during normal widget interaction; bumping `StudyDocument` beyond format version 9; replacing persistent native quizzes (`create_quiz` / `create_canvas_quiz`) or Spec 0032 L3 Web UI plugins.
 
