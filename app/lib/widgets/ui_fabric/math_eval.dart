@@ -11,6 +11,8 @@ class MathExpression {
     Set<String> variables = const {},
   }) {
     if (source.length > 256) throw const FormatException('length');
+    source = _normalizeExpression(source);
+    if (source.length > 256) throw const FormatException('length');
     final parser = _Parser(source, variables);
     final root = parser.sum();
     if (parser.token.isNotEmpty) throw const FormatException('trailing token');
@@ -21,6 +23,37 @@ class MathExpression {
     final y = _root.value(variables);
     return y.isFinite ? y : null;
   }
+}
+
+String _normalizeExpression(String source) {
+  var text = source.trim();
+  if (text.startsWith(r'$$') && text.endsWith(r'$$') && text.length >= 4) {
+    text = text.substring(2, text.length - 2).trim();
+  } else if (text.startsWith(r'$') && text.endsWith(r'$') && text.length >= 2) {
+    text = text.substring(1, text.length - 1).trim();
+  }
+  text = text
+      .replaceAll('×', '*')
+      .replaceAll('÷', '/')
+      .replaceAll('π', 'pi')
+      .replaceAll('²', '^2')
+      .replaceAll('³', '^3')
+      .replaceAll('⁴', '^4')
+      .replaceAll('⁵', '^5')
+      .replaceAll('⁶', '^6')
+      .replaceAll('⁷', '^7')
+      .replaceAll('⁸', '^8')
+      .replaceAll('⁹', '^9')
+      .replaceAll('⁰', '^0')
+      .replaceAll('⁻', '-')
+      .replaceAll('⁺', '+')
+      .replaceAll('**', '^');
+  text = text.replaceFirst(RegExp(r'^\s*[a-zA-Z_]\w*\s*=\s*'), '');
+  text = text.replaceAllMapped(
+    RegExp(r'√\s*(\([^()]*\)|[a-zA-Z_]\w*|(?:\d+(?:\.\d*)?|\.\d+))'),
+    (match) => 'sqrt(${match[1]})',
+  );
+  return text;
 }
 
 class _Node {
@@ -54,6 +87,7 @@ final _one = <String, double Function(double)>{
       : 1 - 2 / (math.exp(2 * x) + 1),
   'ln': math.log,
   'log': (x) => math.log(x) / math.ln10,
+  'log10': (x) => math.log(x) / math.ln10,
   'exp': math.exp,
   'sqrt': math.sqrt,
   'abs': (x) => x.abs(),
@@ -119,8 +153,14 @@ class _Parser {
     while (token == '*' || token == '/') {
       node = _binary(advance(), node, unary());
     }
+    while (_startsImplicitProduct(token)) {
+      node = _binary('*', node, unary());
+    }
     return node;
   }
+
+  bool _startsImplicitProduct(String value) =>
+      value == '(' || RegExp(r'^[a-zA-Z_]\w*$').hasMatch(value);
 
   // Exponentiation binds tighter than negation and associates right.
   _Node unary() {
@@ -166,6 +206,10 @@ class _Parser {
     if (name == 'min' || name == 'max') {
       require(')');
       return _binary(name, a, b);
+    }
+    if (name == 'pow') {
+      require(')');
+      return _binary('^', a, b);
     }
     if (name != 'clamp') throw const FormatException('function');
     require(',');

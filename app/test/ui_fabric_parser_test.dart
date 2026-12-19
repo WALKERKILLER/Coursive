@@ -40,6 +40,19 @@ void main() {
       isTrue,
     );
   });
+  test('formula fields accept an indented multiline tex scalar', () {
+    final block = fabricBlocks(
+      r'''```ui:formula
+tex: |
+  \frac{1}{2}mv^2
+  + \pi
+expr: 2x+1
+```''',
+    ).single;
+    expect(block.value('tex'), r'''\frac{1}{2}mv^2
++ \pi''');
+    expect(block.value('expr'), '2x+1');
+  });
   test('section order cannot reset budget or change raw offsets', () {
     final text = List.generate(
       6,

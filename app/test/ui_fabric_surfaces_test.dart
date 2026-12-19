@@ -108,6 +108,7 @@ void main() {
   for (final mode in Brightness.values) {
     for (final surface in [
       UiFabricSurface.sidebar,
+      UiFabricSurface.assistant,
       UiFabricSurface.canvas,
       UiFabricSurface.reader,
     ]) {
@@ -115,10 +116,11 @@ void main() {
         t,
       ) async {
         final sidebar = surface == UiFabricSurface.sidebar;
+        final chat = surface == UiFabricSurface.sidebar || surface == UiFabricSurface.assistant;
         final reader = surface == UiFabricSurface.reader;
         final width = reader
             ? 800.0
-            : sidebar
+            : chat
             ? 380.0
             : 400.0;
         t.view.devicePixelRatio = 1;
@@ -154,7 +156,7 @@ void main() {
                   surface,
                   scopeId: '$i',
                   store: store,
-                  onPinBlock: sidebar ? (b, v) {} : null,
+                  onPinBlock: chat ? (b, v) {} : null,
                   onAskFollowup: (_) {},
                   onSeek: (_) {},
                   onFollowEvidence: (_) {},
@@ -176,10 +178,10 @@ void main() {
                       child: Material(
                         color: reader
                             ? colors.surface
-                            : sidebar
+                            : chat
                             ? colors.primaryContainer
                             : paper,
-                        child: sidebar
+                        child: chat
                             ? GlassSurface(
                                 depth: GlassDepth.panel,
                                 padding: const EdgeInsets.all(12),
@@ -204,10 +206,10 @@ void main() {
         expect(find.text('[[e:e1]]'), findsNothing);
         // A bare source action names what it opens, not the evidence ID.
         expect(find.text('e1'), findsNothing);
-        expect(find.text('查看来源'), sidebar ? findsOneWidget : findsNothing);
+        expect(find.text('查看来源'), chat ? findsOneWidget : findsNothing);
         expect(
           find.byTooltip('钉到画布'),
-          sidebar ? findsNWidgets(7) : findsNothing,
+          chat ? findsNWidgets(7) : findsNothing,
         );
         expect(find.byTooltip('提交答案'), findsOneWidget);
         expect(find.text('0/100'), findsNothing);

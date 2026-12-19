@@ -13,6 +13,12 @@ test("six base lines, two example limit, plain preference and no task prompt", (
   assert.equal(uiFabricHint("推导公式并画图").split("\n\n").length,2);
 });
 
+test("formula hint stays on the cross-stack formula contract", () => {
+  const hint = uiFabricHint("请调参比较这个公式");
+  assert.match(hint, /ui:formula\nexpr: a\^2\nparam a:/);
+  assert.match(uiFabricPrompt("请调参"), /ui:formula 用 tex:、expr:/);
+});
+
 test("code fences retain bytes in replay but only teaching prose is evidence", () => {
   const code = "````dart\n```ui:steps\nhidden\n```\n````";
   const md = code+"\n~~~ui:steps\ntitle： 证明\nquote";
