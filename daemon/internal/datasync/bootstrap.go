@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 )
@@ -39,13 +40,29 @@ func digestOK(h string) bool {
 	_, e := hex.DecodeString(h)
 	return e == nil
 }
+
+// A peer upgrading the library rewrites the marker in place, and a DAV
+// server that truncates on PUT briefly serves an empty or partial record.
+// Only a record that stays unreadable is reported as incompatible.
 func readMarker(ctx context.Context, f *folderStorage) (folderMarker, error) {
-	b, e := f.get(ctx, "library.json")
-	if os.IsNotExist(e) {
-		return folderMarker{}, nil
-	}
-	if e != nil {
-		return folderMarker{}, e
+	var b []byte
+	for wait := 25 * time.Millisecond; ; wait *= 2 {
+		var e error
+		b, e = f.get(ctx, "library.json")
+		if os.IsNotExist(e) {
+			return folderMarker{}, nil
+		}
+		if e != nil {
+			return folderMarker{}, e
+		}
+		if json.Valid(b) || wait > 400*time.Millisecond {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return folderMarker{}, ctx.Err()
+		case <-time.After(wait):
+		}
 	}
 	m, e := decodeMarker(b)
 	if e == nil && m.Version == folderVersion && (m.MigrationEpoch != 1 || !digestOK(m.MappingDigest) || !digestOK(m.BootstrapManifest)) {
