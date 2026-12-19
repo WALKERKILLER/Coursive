@@ -124,9 +124,10 @@ func (t *Tree) transform(b *Board, value any) (any, error) {
 			v["offset_unit"] = "utf16"
 		}
 		for key, item := range v {
-			switch key {
-			case "id", "object_id", "stroke_ids", "fingerprint", "quote", "conversation_id", "canvas_id":
+			if opaque(key) {
 				continue
+			}
+			switch key {
 			case "source", "original", "representation", "original_path", "path", "course_path", "file":
 				if m, ok := t.Paths[str(item)]; ok {
 					if b != nil && m.SpaceID != b.Canvas.SpaceID {
@@ -196,6 +197,15 @@ func (t *Tree) transform(b *Board, value any) (any, error) {
 		}
 	}
 	return value, nil
+}
+
+// Identity and quoted evidence keep their exact historical text.
+func opaque(key string) bool {
+	switch key {
+	case "id", "object_id", "stroke_ids", "fingerprint", "quote", "conversation_id", "canvas_id":
+		return true
+	}
+	return false
 }
 
 func str(v any) string { s, _ := v.(string); return s }

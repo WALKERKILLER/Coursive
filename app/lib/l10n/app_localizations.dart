@@ -18816,6 +18816,144 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'提交答案'**
   String get fabricSubmit;
+
+  /// No description provided for @upgradeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在升级资料库'**
+  String get upgradeTitle;
+
+  /// No description provided for @upgradeImportTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在导入资料库'**
+  String get upgradeImportTitle;
+
+  /// No description provided for @upgradeHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'通常只需几分钟，请保持 Coursive 打开。'**
+  String get upgradeHint;
+
+  /// No description provided for @upgradeSafe.
+  ///
+  /// In zh, this message translates to:
+  /// **'旧版资料库会原样保留，作为备份。'**
+  String get upgradeSafe;
+
+  /// No description provided for @upgradeStepInspect.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查资料库'**
+  String get upgradeStepInspect;
+
+  /// No description provided for @upgradeStepBoards.
+  ///
+  /// In zh, this message translates to:
+  /// **'迁移画布与历史记录'**
+  String get upgradeStepBoards;
+
+  /// No description provided for @upgradeStepFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'迁移文件'**
+  String get upgradeStepFiles;
+
+  /// No description provided for @upgradeStepVerify.
+  ///
+  /// In zh, this message translates to:
+  /// **'核对文件和引用'**
+  String get upgradeStepVerify;
+
+  /// No description provided for @upgradeStepOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开新资料库'**
+  String get upgradeStepOpen;
+
+  /// No description provided for @upgradeFailedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'升级未完成'**
+  String get upgradeFailedTitle;
+
+  /// No description provided for @upgradeFailedBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'原资料库已保留，可以放心重试。'**
+  String get upgradeFailedBody;
+
+  /// No description provided for @upgradeDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'详细信息'**
+  String get upgradeDetails;
+
+  /// No description provided for @upgradeCopyError.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制错误信息'**
+  String get upgradeCopyError;
+
+  /// No description provided for @upgradeProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'升级进度'**
+  String get upgradeProgress;
+
+  /// No description provided for @upgradeRepairedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料库已升级，自动修复了 {count} 处问题，详见「设置 → 数据与同步」'**
+  String upgradeRepairedToast(int count);
+
+  /// No description provided for @upgradeRepaired.
+  ///
+  /// In zh, this message translates to:
+  /// **'升级时自动修复了 {count} 处问题'**
+  String upgradeRepaired(int count);
+
+  /// No description provided for @upgradeRepairCourse.
+  ///
+  /// In zh, this message translates to:
+  /// **'合并了重复的课程文件夹 {path}'**
+  String upgradeRepairCourse(String path);
+
+  /// No description provided for @upgradeRepairLinks.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个链接指向已不存在的{target}，现在会打开最接近的位置'**
+  String upgradeRepairLinks(int count, String target);
+
+  /// No description provided for @upgradeMissingSlide.
+  ///
+  /// In zh, this message translates to:
+  /// **'幻灯片'**
+  String get upgradeMissingSlide;
+
+  /// No description provided for @upgradeMissingLecture.
+  ///
+  /// In zh, this message translates to:
+  /// **'课次'**
+  String get upgradeMissingLecture;
+
+  /// No description provided for @upgradeMissingCourseware.
+  ///
+  /// In zh, this message translates to:
+  /// **'课件'**
+  String get upgradeMissingCourseware;
+
+  /// No description provided for @upgradeMissingFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件'**
+  String get upgradeMissingFile;
+
+  /// No description provided for @upgradeMissingCourse.
+  ///
+  /// In zh, this message translates to:
+  /// **'课程'**
+  String get upgradeMissingCourse;
 }
 
 class _AppLocalizationsDelegate

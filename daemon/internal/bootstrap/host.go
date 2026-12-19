@@ -42,6 +42,9 @@ type Status struct {
 	Error     string `json:"error,omitempty"`
 	Backup    bool   `json:"backup"`
 	Verified  bool   `json:"verified"`
+	// Repairs lists what the last upgrade fixed in the old library, while
+	// its backup is retained.
+	Repairs []upgrade.Repair `json:"repairs,omitempty"`
 }
 
 func identity(id string, epoch uint64) string { return fmt.Sprintf("%s:%d", id, epoch) }
@@ -85,9 +88,15 @@ func (h *DaemonHost) activate(epoch uint64, rebuild bool, rollback string) error
 		return err
 	}
 	backup := upgrade.HasBackup(h.root)
+	var repairs []upgrade.Repair
+	if backup {
+		if l, err := upgrade.ReadLedger(h.root); err == nil {
+			repairs = l.Repairs
+		}
+	}
 	h.slot.install(g)
 	h.set("library_switched", func(s *Status) {
-		*s = Status{State: "active", LibraryID: g.id, Epoch: g.epoch, Verified: true, Backup: backup}
+		*s = Status{State: "active", LibraryID: g.id, Epoch: g.epoch, Verified: true, Backup: backup, Repairs: repairs}
 		if rollback != "" {
 			s.Error = rollback
 			s.Stage = "rolled_back"

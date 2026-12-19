@@ -189,6 +189,9 @@ func (t *Tree) Plan() ([]Target, error) {
 	if err := t.bindSources(); err != nil {
 		return nil, err
 	}
+	if err := t.repairLinks(targets); err != nil {
+		return nil, err
+	}
 	return targets, t.indexCaptures(targets)
 }
 

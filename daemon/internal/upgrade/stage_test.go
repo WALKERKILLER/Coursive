@@ -158,27 +158,128 @@ func TestUpgradeCrashMatrix(t *testing.T) {
 		})
 	}
 }
-func TestUnresolvedReferenceAborts(t *testing.T) {
-	for _, by := range []string{"link", "stroke"} {
-		t.Run(by, func(t *testing.T) {
-			src := v4.Build(t)
-			name := filepath.Join(src, "courses/c/l/study-conversations/chat.json")
-			data, err := os.ReadFile(name)
-			if err != nil {
-				t.Fatal(err)
+func TestUnresolvedStrokeAborts(t *testing.T) {
+	src := v4.Build(t)
+	name := filepath.Join(src, "courses/c/l/study-conversations/chat.json")
+	data, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(name, bytes.ReplaceAll(data, []byte(`"stroke"`), []byte(`"removed"`)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Stage(t.Context(), src, src, "shared-library", nil); err == nil || !strings.Contains(err.Error(), "unresolved") {
+		t.Fatalf("expected broken reference: %v", err)
+	}
+}
+
+// A note citing a slide that was never downloaded, or a lecture deleted
+// since, still upgrades: the link opens the nearest surviving target.
+func TestDanglingLegacyLinksAreRedirected(t *testing.T) {
+	src := v4.Build(t)
+	name := filepath.Join(src, "courses/c/l/notes/Review-n.md")
+	data, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data = append(data, "\n![PPT 9](coursive://slide/L/9) [gone](coursive://lecture/absent)\n"...)
+	if err := os.WriteFile(name, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	l, err := Stage(t.Context(), src, src, "shared-library", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(src + ".migrating") })
+	if _, err := Verify(t.Context(), src, src+".migrating"); err != nil {
+		t.Fatal(err)
+	}
+	want := []Repair{{Kind: "links_redirected", Missing: "lecture", Count: 1}, {Kind: "links_redirected", Missing: "slide", Count: 1}}
+	if !reflect.DeepEqual(l.Repairs, want) {
+		t.Fatalf("repairs %+v", l.Repairs)
+	}
+	dst, err := os.OpenRoot(src + ".migrating")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dst.Close()
+	var links spaces.LinkCodec
+	if err := spaces.Read(dst, spaces.AliasesFile, &links); err != nil {
+		t.Fatal(err)
+	}
+	g, err := spaces.Open(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var personal string
+	for _, s := range g.Spaces {
+		if s.Title == "个人空间" {
+			personal = spaces.URI("space", s.ID)
+		}
+	}
+	if lecture := links.Aliases["lecture/L"]; lecture == "" || links.Aliases["slide/L/9"] != lecture {
+		t.Fatalf("slide fallback %q, lecture %q", links.Aliases["slide/L/9"], lecture)
+	}
+	if links.Aliases["lecture/absent"] != personal {
+		t.Fatalf("lecture fallback %q", links.Aliases["lecture/absent"])
+	}
+}
+
+// A course re-added into a second folder keeps its ID; both folders become
+// the one Space instead of refusing the library.
+func TestDuplicateCourseFoldersMerge(t *testing.T) {
+	src := v4.Build(t)
+	for rel, data := range map[string]string{
+		"courses/c-copy/course.json":    `{"schema":"coursive/course@1","id":"C","title":"Course C","source":"sync"}`,
+		"courses/c-copy/notes/extra.md": "# extra\n",
+	} {
+		name := filepath.Join(src, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(name), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l, err := Stage(t.Context(), src, src, "shared-library", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(src + ".migrating") })
+	if _, err := Verify(t.Context(), src, src+".migrating"); err != nil {
+		t.Fatal(err)
+	}
+	if want := []Repair{{Kind: "course_merged", Path: "courses/c-copy"}}; !reflect.DeepEqual(l.Repairs, want) {
+		t.Fatalf("repairs %+v", l.Repairs)
+	}
+	dst, err := os.OpenRoot(src + ".migrating")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dst.Close()
+	g, err := spaces.Open(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var course *spaces.Space
+	for _, s := range g.Spaces {
+		if s.Title == "Course C" {
+			if course != nil {
+				t.Fatal("course split across Spaces")
 			}
-			if by == "link" {
-				data = bytes.ReplaceAll(data, []byte("lecture/L?"), []byte("lecture/absent?"))
-			} else {
-				data = bytes.ReplaceAll(data, []byte(`"stroke"`), []byte(`"removed"`))
-			}
-			if err := os.WriteFile(name, data, 0600); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := Stage(t.Context(), src, src, "shared-library", nil); err == nil || !strings.Contains(err.Error(), "unresolved") {
-				t.Fatalf("expected broken reference: %v", err)
-			}
-		})
+			course = &s
+		}
+	}
+	if course == nil || len(course.Sources) < 2 {
+		t.Fatalf("merged course %+v", course)
+	}
+	found := false
+	fs.WalkDir(dst.FS(), course.Dir(), func(name string, d fs.DirEntry, err error) error {
+		found = found || err == nil && strings.HasSuffix(name, "extra.md")
+		return nil
+	})
+	if !found {
+		t.Fatal("note from the second folder missing from the course Space")
 	}
 }
 

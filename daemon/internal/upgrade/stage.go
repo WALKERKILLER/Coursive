@@ -31,7 +31,11 @@ type Ledger struct {
 	Inputs        []legacy.Target `json:"inputs"`
 	Outputs       []legacy.File   `json:"outputs"`
 	Counts        Counts          `json:"counts"`
+	// Repairs describes the defects in the source that conversion fixed.
+	Repairs []Repair `json:"repairs,omitempty"`
 }
+
+type Repair = legacy.Repair
 
 func progress(p Progress, stage string, n, total int) {
 	if p != nil {
@@ -113,6 +117,7 @@ func (in Inputs) Stage(ctx context.Context, source, active, libraryID string, p 
 	ledger.LibraryID = libraryID
 	ledger.Inputs = plan
 	ledger.MappingDigest = mappingHash(tree, plan)
+	ledger.Repairs = tree.Repairs
 	if ledger.Outputs, err = legacy.Scan(ctx, dst); err != nil {
 		return ledger, err
 	}
