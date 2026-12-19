@@ -155,12 +155,16 @@ func (f *WebDAV) put(ctx context.Context, p string, r io.Reader) error {
 	if e != nil || !object || len(hash) != 64 || size < 0 {
 		return e
 	}
-	stored, err := f.open(ctx, p)
-	if err != nil {
-		return err
-	}
-	defer stored.Close()
-	return copyVerified(ctx, io.Discard, stored, size, hash)
+	// Another upgrader may be streaming the same digest in place. Only
+	// re-read the object, never replay the PUT or accept a partial hash.
+	return verifyPublication(ctx, func() error {
+		stored, err := f.open(ctx, p)
+		if err != nil {
+			return err
+		}
+		defer stored.Close()
+		return copyVerified(ctx, io.Discard, stored, size, hash)
+	})
 }
 func (f *AndroidSAF) put(ctx context.Context, p string, r io.Reader) error {
 	return f.write(ctx, p, r, false)

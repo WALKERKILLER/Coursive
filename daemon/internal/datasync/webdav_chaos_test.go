@@ -137,3 +137,27 @@ func TestThreePlatformWebDAVFaults(t *testing.T) {
 		})
 	}
 }
+
+func TestWebDAVVerifiesConcurrentObjectRewrite(t *testing.T) {
+	peers, _ := platformExchange(t, "WebDAV")
+	s := peers[0].Service
+	body := []byte("shared upgrade input")
+	name := "objects/" + sum(body)
+	var reads atomic.Int32
+	s.HC = &http.Client{Transport: webdavRoundTrip(func(r *http.Request) (*http.Response, error) {
+		// The other upgrader opened the same object for an in-place PUT.
+		// A new GET sees its completed bytes.
+		if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, name) && reads.Add(1) == 1 {
+			return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(bytes.NewReader(body[:3])), Request: r}, nil
+		}
+		return http.DefaultTransport.RoundTrip(r)
+	})}
+	f, err := s.folderStorage(s.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.close()
+	if err := f.put(t.Context(), name, bytes.NewReader(body)); err != nil || reads.Load() != 2 {
+		t.Fatalf("publication must re-read and verify the complete object: reads=%d, err=%v", reads.Load(), err)
+	}
+}
