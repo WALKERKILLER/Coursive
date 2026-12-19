@@ -13,8 +13,37 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
-func TestDeskAnchorProposalAndUndo(t *testing.T) {
+// The candidate exists in tests only. No client argument, grant or runtime
+// configuration can enable it on a production server.
+func newAnchorFixture(t *testing.T) *appFixture {
 	f := newAppFixture(t)
+	f.server.draftDeskTools = map[string]deskPolicy{
+		"read_material_pages_batch":  {workspaceContent, false, true},
+		"bind_canvas_course":         {workspaceContent, true, true},
+		"request_lecture_transcribe": {requestReview, true, false},
+	}
+	return f
+}
+
+func TestFrozenDeskRejectsDraftToolsAndOperations(t *testing.T) {
+	f := newAppFixture(t)
+	_, key := f.createBound(f.grant()["key"].(string))
+	for _, name := range []string{"bind_canvas_course", "request_lecture_transcribe", "read_material_pages_batch"} {
+		f.tool(key, name, map[string]any{}, 404)
+	}
+	add := func(id string) map[string]any {
+		return map[string]any{"op": "add", "id": id, "layer": "main", "title": id, "text": "Definition", "x": 10, "y": 20}
+	}
+	term := add("term")
+	term["op"], term["scope"], term["slug"] = "upsert_term_card", "course", "sample"
+	boundDraft(f, key, []map[string]any{term}, 400)
+	link := map[string]any{"op": "link_anchor", "id": "link", "source": map[string]any{"kind": "card", "card": "a"},
+		"target": map[string]any{"kind": "card", "card": "b"}, "relation": "define", "preview": "See definition"}
+	boundDraft(f, key, []map[string]any{add("a"), add("b"), link}, 400)
+}
+
+func TestDeskAnchorProposalAndUndo(t *testing.T) {
+	f := newAnchorFixture(t)
 	canvas, key := f.createBound(f.grant()["key"].(string))
 	accept := func(ops ...map[string]any) string {
 		task := boundDraft(f, key, ops, 200)["task"].(string)
@@ -49,7 +78,7 @@ func TestDeskAnchorProposalAndUndo(t *testing.T) {
 	}
 }
 func TestDeskBatchAndCourseBinding(t *testing.T) {
-	f := newAppFixture(t)
+	f := newAnchorFixture(t)
 	f.policy("full")
 	key := f.grant()["key"].(string)
 	id := f.tool(key, "create_canvas", map[string]any{"title": "Fixture", "course_id": "math", "open_in_app": false}, 200).(map[string]any)["receipt"].(map[string]any)["canvas_id"].(string)
@@ -92,7 +121,7 @@ func TestDeskBatchAndCourseBinding(t *testing.T) {
 	check("math")
 }
 func TestDeskTranscriptionRechecksPolicyAndExistingTask(t *testing.T) {
-	f := newAppFixture(t)
+	f := newAnchorFixture(t)
 	ctx := t.Context()
 	m := jobs.New(f.server.St, f.server.Lib, nil, nil, nil, f.server.Bus)
 	f.server.Jobs = m
@@ -111,7 +140,7 @@ func TestDeskTranscriptionRechecksPolicyAndExistingTask(t *testing.T) {
 }
 
 func TestDeskTranscriptionRequestStatus(t *testing.T) {
-	f := newAppFixture(t)
+	f := newAnchorFixture(t)
 	f.policy("full")
 	key := f.grant()["key"].(string)
 	f.server.bridge.download = func(ctx context.Context, id string, kinds []string) ([]store.Job, error) {
@@ -135,7 +164,7 @@ func TestDeskTranscriptionRequestStatus(t *testing.T) {
 }
 
 func TestDeskLinkExistingCardsPartialPatch(t *testing.T) {
-	f := newAppFixture(t)
+	f := newAnchorFixture(t)
 	id, key := f.createBound(f.grant()["key"].(string))
 	base := "/api/desk/notebook/" + strings.TrimPrefix(id, "nb:") + "/drafts/"
 	a := map[string]any{"op": "add", "id": "a", "title": "source", "text": "before data", "x": 10, "y": 10, "layer": "main"}
@@ -161,7 +190,7 @@ func TestDeskLinkExistingCardsPartialPatch(t *testing.T) {
 }
 
 func TestDeskTranscriptSearchCoordinates(t *testing.T) {
-	f := newAppFixture(t)
+	f := newAnchorFixture(t)
 	_, scope := f.createBound(f.grant()["key"].(string))
 	if err := f.server.St.ReplaceSegments(t.Context(), "math-1", []store.Segment{{StartMs: 0, EndMs: 812, Text: "locator"}}); err != nil {
 		t.Fatal(err)
@@ -177,7 +206,7 @@ func TestDeskTranscriptSearchCoordinates(t *testing.T) {
 }
 
 func TestDeskBatchRejectsExpiredWorkspace(t *testing.T) {
-	f := newAppFixture(t)
+	f := newAnchorFixture(t)
 	id, key := f.createBound(f.grant()["key"].(string))
 	f.call("POST", "/api/desk/notebook/"+strings.TrimPrefix(id, "nb:")+"/focus/"+strings.Repeat("a", 32)+"/close", f.server.Token, nil, 200)
 	f.tool(key, "read_material_pages_batch", map[string]any{"path": "slides.pdf", "pages": []int{1}}, 401)

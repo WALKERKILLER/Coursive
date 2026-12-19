@@ -26,13 +26,13 @@ export async function packageAntigravity(destination) {
   await writeFile(join(destination, "plugin.json"), JSON.stringify({ ...manifest, logo }, null, 2) + "\n");
   for (const name of [
     "desk-mcp", "desk-tools", "desk-guidance", "desk-app", "desk-connection",
-    "tool-registry/index", "tool-registry/app", "tool-registry/scoped", "tool-registry/locator",
+    "tool-registry/index", "tool-registry/app", "tool-registry/scoped",
   ]) {
     await copy(join(root, "src", name + ".mjs"), "scripts/" + name + ".mjs");
   }
 }
 
-if (import.meta.main) {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!process.argv[2]) throw Error("Choose a fresh output directory");
   await packageAntigravity(resolve(process.argv[2]));
 }

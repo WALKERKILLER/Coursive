@@ -35,6 +35,13 @@ const (
 
 func toolCapability(name string) appCapability { return deskPolicies[name].capability }
 
+func (s *Server) deskPolicyFor(name string) deskPolicy {
+	if approved, ok := deskPolicies[name]; ok {
+		return approved
+	}
+	return s.draftDeskTools[name]
+}
+
 const (
 	canvasIdle               = 30 * time.Minute
 	workspaceLifetime        = 2 * time.Hour
@@ -393,7 +400,7 @@ func (s *Server) appTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.PathValue("tool")
-	required := toolCapability(name)
+	required := s.deskPolicyFor(name).capability
 	if required == 0 {
 		writeErr(w, apiError{404, "未知的本机工具"})
 		return
@@ -421,7 +428,7 @@ func (s *Server) appTool(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := s.trackedDeskTool(w, r, g)
 	if err != nil {
-		if toolCapability(name) == requestReview || name == "import_materials" || name == "organize_folder" || name == "request_material_prepare" {
+		if required == requestReview || name == "import_materials" || name == "organize_folder" || name == "request_material_prepare" {
 			b.audit.record(name, g.Canvas, "failed", "")
 		}
 		writeErr(w, studyError(err))

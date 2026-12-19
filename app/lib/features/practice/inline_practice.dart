@@ -77,8 +77,8 @@ class _InlinePracticeState extends State<InlinePractice> {
     // A second link to this open quiz moves the cursor within the same attempt.
     // Do not discard answers or add unrelated questions to a mistakes-only run.
     final next = _order.indexOf(widget.initialItem);
-    if (next < 0) return;
-    _pos = next;
+    if (next < 0 && _retake) return;
+    _pos = next < 0 ? 0 : next;
     if (_finishedAt != null) _reviewing = true;
   }
 
@@ -97,16 +97,11 @@ class _InlinePracticeState extends State<InlinePractice> {
         )) as Map).cast<String, dynamic>(),
       );
       if (!mounted) return;
-      if (widget.initialItem < 0 || widget.initialItem >= q.questions.length) {
-        throw RangeError.index(widget.initialItem, q.questions);
-      }
       setState(() {
         _quiz = q;
-        _order = [
-          widget.initialItem,
-          for (var i = 0; i < q.questions.length; i++)
-            if (i != widget.initialItem) i,
-        ];
+        _order = List.generate(q.questions.length, (i) => i);
+        final item = widget.initialItem;
+        _pos = item >= 0 && item < _order.length ? item : 0;
         _best = q.best;
       });
     } catch (e) {
@@ -129,6 +124,13 @@ class _InlinePracticeState extends State<InlinePractice> {
     if (next < 0) return;
     if (delta > 0 && !_answers.containsKey(_current)) return;
     if (next >= _order.length) {
+      // A deep link can start at the last question. Visit skipped questions
+      // in their original order before submitting the attempt.
+      final pending = _order.indexWhere((i) => !_answers.containsKey(i));
+      if (_finishedAt == null && pending >= 0) {
+        setState(() => _pos = pending);
+        return;
+      }
       _finishedAt == null ? _finish() : setState(() => _reviewing = false);
       return;
     }
@@ -268,7 +270,8 @@ class _InlinePracticeState extends State<InlinePractice> {
         onExplain: _explain,
         onPrev: _pos > 0 ? () => _go(-1) : null,
         onNext: () => _go(1),
-        last: _pos == _order.length - 1,
+        last: _pos == _order.length - 1 &&
+            (_reviewing || _order.every((i) => i == _current || _answers.containsKey(i))),
         reviewing: _reviewing,
         onSummary: () => setState(() => _reviewing = false),
       );

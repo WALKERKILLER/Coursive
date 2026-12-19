@@ -88,6 +88,7 @@ void main() {
         ))),
       ));
       await t.pumpAndSettle();
+      expect(find.text('2 / 2'),findsOneWidget);
       expect(find.byType(TextField),kind=='short_answer'?findsOneWidget:findsNothing);
       await t.sendKeyEvent(LogicalKeyboardKey.digit1);
       expect(find.text('已掌握'),findsNothing);
@@ -101,8 +102,25 @@ void main() {
       await t.ensureVisible(find.text('下一题'));
       await t.tap(find.text('下一题'));
       await t.pumpAndSettle();
-      expect(find.text('2 / 2'),findsOneWidget);
+      expect(find.text('1 / 2'),findsOneWidget);
+      expect(find.text('矩形脉冲的频谱是？'), findsOneWidget);
       expect(find.text('查看参考要点'),findsNothing);
+    });
+  }
+
+  for (final item in [-1, 2, 900]) {
+    testWidgets('stale quiz link falls back to question one (item $item)', (t) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await UiPrefs.load();
+      await t.pumpWidget(ChangeNotifierProvider.value(
+        value: prefs,
+        child: MaterialApp(home: Scaffold(body: InlinePractice(
+          quizId: 'z1', initialItem: item, fetch: (method, path, [value]) async => _quiz(),
+        ))),
+      ));
+      await t.pumpAndSettle();
+      expect(find.text('1 / 2'), findsOneWidget);
+      expect(find.text('矩形脉冲的频谱是？'), findsOneWidget);
     });
   }
 

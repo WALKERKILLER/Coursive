@@ -13,6 +13,6 @@ test("PublicToolSnapshot and SchemaParity",async()=>{
  }
  const actual=await readFile(new URL("../../daemon/internal/server/desk_policy_gen.go",import.meta.url),"utf8");
  const rows=source=>[...source.matchAll(/"([a-z_]+)":\s*\{(.*?)\}/g)].map(([,name,fields])=>[name,fields]);
- assert.equal(rows(actual).length,37);
+ assert.equal(rows(actual).length,34);
  assert.deepEqual(rows(actual),rows(generate()));
 });

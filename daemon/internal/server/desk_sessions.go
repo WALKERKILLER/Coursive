@@ -21,7 +21,7 @@ import (
 )
 
 type deskGrant struct {
-	External, Direct                     bool
+	External, Direct, drawer             bool
 	EvidenceTask                         string
 	Kind, ID, Task, Image, View, Session string
 	IssuedAt, Expires                    time.Time
@@ -415,6 +415,13 @@ func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx cont
 	}
 	if e := deskBody(w, r, &q); e != nil {
 		return nil, e
+	}
+	if !g.drawer && s.draftDeskTools == nil {
+		for _, op := range q.Operations {
+			if op.Op == "link_anchor" || op.Op == "upsert_term_card" {
+				return nil, canvas.ErrStudyInvalid
+			}
+		}
 	}
 	if g.External {
 		g.EvidenceTask = g.Task

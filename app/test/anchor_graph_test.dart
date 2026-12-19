@@ -8,6 +8,21 @@ import 'package:coursive/features/study_canvas/study_ui_fabric_bridge.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('terms and links each require v9 regardless of earlier locked cards', () {
+    for (final term in [true, false]) {
+      final d = StudyDocument();
+      addTearDown(d.dispose);
+      d.cards.add(StudyCard(id: 'lock', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(0, 0, 100, 100), positionLocked: true));
+      expect(d.json()['version'], 8);
+      d.cards.add(StudyCard(id: 'source', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(0, 160, 100, 100),
+          termScope: term ? 'space' : '', termSlug: term ? 'word' : '',
+          anchorLinks: term ? const [] : const [{'future': 1}]));
+      expect(d.json()['version'], 9);
+    }
+  });
+
   test('Fabric state and UTF-16 anchor links survive the same Markdown save', () {
     const source = '🌱 word\n~~~ui:steps\n1. Unit | Definition\n~~~';
     final link = {
@@ -146,7 +161,15 @@ void main() {
         ],
       }),
     ]);
-    final raw = d.json()..['version'] = 9;
+    final raw = d.json();
+    expect(raw['version'], 9);
+    for (var version = 3; version < 9; version++) {
+      final legacy = StudyDocument.fromJson({...raw, 'version': version});
+      addTearDown(legacy.dispose);
+      expect(legacy.json()['version'], 9);
+      expect(legacy.cards.first.anchorLinks.first, link);
+      expect(legacy.cards[1].termSlug, 'word');
+    }
     final decoded = StudyDocument.fromJson(raw);
     addTearDown(decoded.dispose);
     final graph = AnchorGraph(decoded.cards);

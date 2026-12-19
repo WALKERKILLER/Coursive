@@ -94,7 +94,7 @@ func (s *Server) maintainDeskReceipts(ctx context.Context, now time.Time, incomi
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		rec, err := readReceiptFile(root, file.id)
+		rec, err := s.readReceiptFile(root, file.id)
 		key := file.id
 		if err == nil && rec.Group != "" {
 			key = rec.Group

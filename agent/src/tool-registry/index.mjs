@@ -3,7 +3,7 @@ import {appTools} from "./app.mjs";
 
 const publicTools = [...deskTools,...appTools];
 const catalog = new Set(["undo_action","list_courses","list_lectures","list_canvases","get_action_status"]);
-const review = new Set(["create_course","create_lecture","attach_lecture_materials","create_canvas","open_canvas","request_lecture_download","request_lecture_transcribe","propose_schedule"]);
+const review = new Set(["create_course","create_lecture","attach_lecture_materials","create_canvas","open_canvas","request_lecture_download","propose_schedule"]);
 const takesTarget = new Set(["search_library","read_transcript","read_material_passage","list_folder","import_materials","organize_folder","request_material_prepare"]);
 export const policy = Object.freeze(Object.fromEntries(publicTools.map(({name,inputSchema})=>{
  const capability = name==="locate"?"scoped":catalog.has(name)?"catalogMetadata":review.has(name)?"requestReview":"workspaceContent";

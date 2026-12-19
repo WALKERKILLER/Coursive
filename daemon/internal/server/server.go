@@ -49,8 +49,11 @@ import (
 var Version = "0.1.0"
 
 type Server struct {
-	Launch func(func())
-	Speech pluginfabric.Speech
+	// Production servers use only the generated Spec 0052 policy. A separate
+	// fixture can exercise proposed additions without changing that policy.
+	draftDeskTools map[string]deskPolicy
+	Launch         func(func())
+	Speech         pluginfabric.Speech
 	// Returns currently enabled and granted local OCR bindings.
 	DocumentParsers func(context.Context) []pluginfabric.LocalDocumentParser
 	Token           string

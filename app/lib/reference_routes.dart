@@ -103,9 +103,9 @@ void routeReference(
 Future<void> _openLibraryLink(BuildContext context, Uri uri) async {
   if (uri.host == 'quiz') {
     await showModalBottomSheet<void>(
-      context: context, useSafeArea:true, isScrollControlled:true,
+      context: context, useRootNavigator: true, useSafeArea:true, isScrollControlled:true,
       builder:(sheet)=>FractionallySizedBox(heightFactor:.85,child:InlinePractice(
-        quizId:uri.pathSegments.single, initialItem:int.parse(uri.queryParameters['q']??'0'),
+        quizId:uri.pathSegments.single, initialItem: int.tryParse(uri.queryParameters['q'] ?? '') ?? 0,
         onClose:()=>Navigator.pop(sheet),
       )),
     );

@@ -60,7 +60,7 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
   if(rule.receipt)args={...args,request_id:args.request_id||randomUUID()};
   async function request(key){
    const explicit=rule.targeted && (args.canvas_id||current.binding?.canvas_id);
-   const byCourse=name!=="bind_canvas_course" && (args.course_id||args.lecture_id);
+   const byCourse=args.course_id||args.lecture_id;
    if(rule.receipt && rule.targeted && current.expired && !args.canvas_id)throw Error("授权已过期，请先重新读取画布");
    if(rule.receipt && rule.targeted && !byCourse && current.target_canvas_supported &&
        (!current.pin || (explicit && explicit!==current.canvas))){
@@ -94,7 +94,7 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
    }
    return [{type:"text",text:JSON.stringify(result)}];
   }
-  const workspaceTool=["bind_canvas_course","read_material_pages_batch","search_library","read_transcript","read_material_passage","list_folder","import_materials","organize_folder","request_material_prepare","list_schedule"].includes(name);
+  const workspaceTool=["search_library","read_transcript","read_material_passage","list_folder","import_materials","organize_folder","request_material_prepare","list_schedule"].includes(name);
   if((current.binding || current.trust_policy_supported) && (workspaceTool||old||name==="open_canvas")){
    let focus;
    try{focus=JSON.parse(await readFile(join(directory,"active-desk.json"),"utf8"));}catch(e){if(e.code!=="ENOENT")throw e;}

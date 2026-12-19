@@ -15,6 +15,14 @@ A learner can follow a quoted passage to a definition, source or exercise and re
 - A desk client uses existing grants, source receipts, approval, status and undo rules. It can request transcription without a retained video, bind a course, read a bounded set of pages, propose a term and link, or create a sourced quiz. Disconnected stdio initialization does not start the desktop app.
 - A preview does not change the viewport. Following a link records the source view. Back restores the most recent view. A term can be read in a drawer or pinned next to the source.
 
+## Approval boundary
+
+[Spec 0052](0052-tool-registry.md) remains authoritative. The public registry exposes four scoped tools and 34 app tools. Its snapshot, digest, generated policy and parity tests are unchanged. The portable plugin uses the same public contract.
+
+The proposed revision would add `read_material_pages_batch`, `bind_canvas_course` and `request_lecture_transcribe`, extend `propose` with `link_anchor` and `upsert_term_card` and add short answers and flashcards to `create_quiz`. The [candidate schema](../../agent/scripts/fixtures/anchor-contract.mjs) and [server fixtures](../../daemon/internal/server/desk_anchor_actions_test.go) exercise the revision separately. There is no runtime switch to publish it. A maintainer must approve the change before updating the public snapshot and policy. The app's own drawer can still stage cited term and link edits.
+
+Anchor links and scoped terms require document version 9. The app upgrades older draft payloads on export. The daemon rejects new writes with those fields below v9. Some v9 clients predate anchors, so ordinary saves retain omitted metadata on surviving cards of the same type. A reviewed undo can still remove the link.
+
 ## Plan
 
 Introduce the wire types and URI resolver, then the reviewed tools and plugin, then the navigation UI.
@@ -25,7 +33,7 @@ Run the locator and legacy annotation fixtures, space resolution and v9 exchange
 
 ## Evidence
 
-See the [graph tests](../../app/test/anchor_graph_test.dart) and [resolver tests](../../daemon/internal/spaces/anchor_links_test.go).
+See the [version checks](../../daemon/internal/canvas/anchor_graph_test.go), [graph tests](../../app/test/anchor_graph_test.dart) and [resolver tests](../../daemon/internal/spaces/anchor_links_test.go).
 
 ## Integration notes
 

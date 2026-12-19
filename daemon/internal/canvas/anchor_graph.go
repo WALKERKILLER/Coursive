@@ -103,3 +103,37 @@ func ValidTerm(scope, slug string) bool {
 	}
 	return true
 }
+
+func (o StudyObject) hasAnchorData() bool {
+	return len(o.AnchorLinks) != 0 || o.TermScope != "" || o.TermSlug != ""
+}
+
+// Some v9 clients predate anchors. A normal edit from one of those clients
+// omits the fields completely. Explicit link lists and desk undo are distinct.
+func preserveOmittedAnchors(next *StudyDocument, old StudyDocument) {
+	var prior map[string]StudyObject
+	for _, card := range old.Objects {
+		if card.hasAnchorData() {
+			if prior == nil {
+				prior = make(map[string]StudyObject)
+			}
+			prior[card.ID] = card
+		}
+	}
+	if prior == nil {
+		return
+	}
+	for i := range next.Objects {
+		card := &next.Objects[i]
+		saved, ok := prior[card.ID]
+		if !ok || saved.Type != card.Type {
+			continue
+		}
+		if card.AnchorLinks == nil {
+			card.AnchorLinks = saved.AnchorLinks
+		}
+		if card.TermScope == "" && card.TermSlug == "" {
+			card.TermScope, card.TermSlug = saved.TermScope, saved.TermSlug
+		}
+	}
+}

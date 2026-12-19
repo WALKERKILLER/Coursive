@@ -117,6 +117,9 @@ func (s *Server) quizTool(w http.ResponseWriter, r *http.Request, g appGrant, na
 
 	write := deskQuizWrite{Quiz: store.Quiz{CanvasID: g.Canvas, Title: in.Title, Source: "agent", Difficulty: in.Difficulty, CourseID: course, LectureID: in.Lecture}}
 	for _, row := range in.Questions {
+		if s.draftDeskTools == nil && (row.Kind != "" || len(row.ReferencePoints) > 0) {
+			return nil, board.ErrStudyInvalid
+		}
 		proof, e := s.bridge.proofs.lookup(g.Session, g.Task, g.Canvas, row.Token)
 		if e != nil {
 			return nil, e

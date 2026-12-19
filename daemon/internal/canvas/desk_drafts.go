@@ -190,10 +190,12 @@ func PlanDeskChanges(d *StudyDocument, draft *DeskDraft, capture bool) error {
 			if err := planAnchor(d, op, capture); err != nil {
 				return err
 			}
+			d.Version = max(d.Version, StudyAnchorFormat)
 		case "upsert_term_card":
 			if err := planTerm(d, draft, op, capture); err != nil {
 				return err
 			}
+			d.Version = max(d.Version, StudyAnchorFormat)
 		case "update", "remove", "disconnect":
 			if op.Op == "remove" && linkedTarget(d, op.ID) {
 				return DeskError("请先解除引用此卡片的锚点")

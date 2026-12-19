@@ -191,6 +191,7 @@ const MaxStudyStrokes = 30000
 const StudyPositionLockFormat = 8
 
 const DeskDecisionFormat = 9
+const StudyAnchorFormat = 9
 
 func ValidateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) error {
 	return ValidateStudyMaterials(d, root, dir, standalone, nil)
@@ -262,7 +263,10 @@ func ValidateStudyMaterials(d StudyDocument, root *os.Root, dir string, standalo
 		if a.QuarterTurns < 0 || a.QuarterTurns > 3 || (a.QuarterTurns != 0 && (d.Version < 4 || (d.Version < 6 && a.Type != "image"))) || !finite(a.Rotation) || math.Abs(a.Rotation) > math.Pi || (a.Rotation != 0 && d.Version < 6) {
 			return invalid("旋转角度或画布版本")
 		}
-		if (a.TermScope != "" || a.TermSlug != "") && !ValidTerm(a.TermScope, a.TermSlug) || len(a.AnchorLinks) > 256 {
+		if d.Version < StudyAnchorFormat && a.hasAnchorData() {
+			return invalid("锚点和术语需要画布格式 9")
+		}
+		if ((a.TermScope != "" || a.TermSlug != "") && !ValidTerm(a.TermScope, a.TermSlug)) || len(a.AnchorLinks) > 256 {
 			return invalid("锚点")
 		}
 		for _, link := range a.AnchorLinks {
@@ -503,6 +507,9 @@ func (l *Service) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 	}
 	// Decisions are daemon-owned. Ordinary card edits cannot erase or forge receipts.
 	d.DeskDecisions = old.DeskDecisions
+	if decision == nil {
+		preserveOmittedAnchors(&d, old)
+	}
 	if decision != nil {
 		d.Version = max(d.Version, DeskDecisionFormat)
 		d.DeskDecisions = append([]DeskDecision(nil), old.DeskDecisions...)
