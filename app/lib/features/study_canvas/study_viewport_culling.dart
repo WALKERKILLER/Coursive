@@ -37,6 +37,7 @@ bool studyDenseScene(StudyDocument document) {
 class StudyViewportCulling {
   static const _cardMargin = 288.0;
   final pictures = CanvasInkPictures();
+  StudyDocument? _document;
   final revision = ValueNotifier(0);
   Timer? _settle;
   Rect? _stage;
@@ -72,7 +73,7 @@ class StudyViewportCulling {
 
   StudyCard? cardAt(StudyDocument document, Offset point) {
     final id = _searchHit;
-    if (id != null && capture == null) {
+    if (id != null && capture == null && identical(document, _document)) {
       final card = document.cardById(id);
       if (card != null &&
           card.onCanvas &&
@@ -90,6 +91,7 @@ class StudyViewportCulling {
     _stage = null;
     _stageZoom = 0;
     _zoom = 1;
+    _document = null;
     _searchHit = null;
     pictures.clear();
     _large.clear();
@@ -160,6 +162,10 @@ class StudyViewportCulling {
     StudyDocument document, {
     Set<String> retain = const {},
   }) {
+    if (document != _document) {
+      if (_document != null) reset();
+      _document = document;
+    }
     _previous = Set.of(_large);
     _large.clear();
     _zoom = document.zoom;

@@ -81,7 +81,7 @@ mixin StudyShelf on CanvasChromeBase {
       final result = await widget.api.placeCanvasFile(canvas, relative);
       if (!mounted || document != d || !d.editable(d.activeLayer)) return;
       final cards = [for (final row in result['objects'] as List) StudyCard.fromJson(row as Map)];
-      if (cards.isEmpty || d.cards.length + cards.length > 2000) {
+      if (cards.isEmpty || !d.canAddObjects(cards.length)) {
         throw FormatException(l10n.studyCardLimit);
       }
       d.checkpoint();
@@ -217,8 +217,8 @@ mixin StudyShelf on CanvasChromeBase {
       toast(l10n.studyShelfLoadFailed(errorText(e, fallback: l10n.studyCheckFile)), kind: ToastKind.error);
       return;
     }
-    if (card == null || !mounted) return;
-    if (d.cards.length >= 2000) {
+    if (card == null || !mounted || document != d || !d.editable(card.layer)) return;
+    if (!d.canAddObjects()) {
       toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }
@@ -439,7 +439,7 @@ mixin CanvasPlaceChatCards on CanvasChromeBase {
       return;
     }
     final cards = [for (final r in rows) StudyCard.fromJson(r as Map)];
-    if (d.cards.length + cards.length > 2000) {
+    if (!d.canAddObjects(cards.length)) {
       throw FormatException(l10n.studyCardLimit);
     }
     d.checkpoint();

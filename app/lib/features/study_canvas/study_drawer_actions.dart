@@ -195,7 +195,7 @@ mixin CanvasDrawerActions on DrawerBase {
       }
       var card = pinnedCard({...turn, 'id': pinId}, session, const []);
       if (card == null) {
-        if (d.cards.length >= 2000) {
+        if (!d.canAddObjects()) {
           toast(l10n.studyCardLimit, kind: ToastKind.warning);
           return;
         }

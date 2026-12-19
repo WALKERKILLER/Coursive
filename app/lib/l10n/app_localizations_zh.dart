@@ -7072,7 +7072,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyConnectionLimit => '画布最多可保存 4000 条连线';
 
   @override
-  String get studyCardLimit => '画布卡片超过 2000 张';
+  String get studyCardLimit => '每张画布最多容纳 2000 个卡片和插件对象，请先移除一些再试';
 
   @override
   String get studyAddText => '添加文字笔记';

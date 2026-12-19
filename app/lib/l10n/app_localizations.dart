@@ -12521,7 +12521,7 @@ abstract class AppLocalizations {
   /// No description provided for @studyCardLimit.
   ///
   /// In zh, this message translates to:
-  /// **'画布卡片超过 2000 张'**
+  /// **'每张画布最多容纳 2000 个卡片和插件对象，请先移除一些再试'**
   String get studyCardLimit;
 
   /// No description provided for @studyAddText.

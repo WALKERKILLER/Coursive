@@ -30,6 +30,11 @@ typedef StudyDocument = DocumentModel;
 class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   static const currentFormatVersion = 9;
   static const _positionLockFormat = 8;
+  static const _maxObjects = 2000;
+
+  /// The saved canvas shares one object budget across cards and plugin output.
+  /// Pass the net change so replacements can still succeed on a full canvas.
+  bool canAddObjects([int delta = 1]) => cards.length + pluginObjects.length + delta <= _maxObjects;
   int revision = 0, edit = 0, formatVersion = 3;
 
   /// The plugin-object revision a plugin batch is checked against. It moves on

@@ -34,6 +34,8 @@ void main() {
     expect(viewport.cardAt(d, view.center), d.cards.last);
     viewport.capture = null;
     expect(viewport.layout(view, d).last, d.cards.first);
+    // Hit testing can precede the next layout, including for identical IDs.
+    expect(viewport.cardAt(next, view.center), next.cards.last);
     expect(viewport.layout(view, next), next.cards);
     expect(viewport.cardAt(next, view.center), next.cards.last);
   });
