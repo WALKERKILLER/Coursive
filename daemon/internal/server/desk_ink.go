@@ -173,6 +173,23 @@ func (s *Server) deskCanvasMap(d board.StudyDocument, g deskGrant, offset int, q
 		}
 		page[c.ID] = true
 		cards = append(cards, map[string]any{"id": c.ID, "type": c.Type, "layer": c.Layer, "title": title, "summary": string(excerpt), "x": c.X, "y": c.Y, "w": c.W, "h": c.H, "rotation": c.Rotation, "anchored_ink": attached[c.ID], "locked": c.PositionLocked, "page": c.Page, "page_count": c.PageCount})
+		if c.TermScope != "" {
+			cards[len(cards)-1]["term_scope"] = c.TermScope
+			cards[len(cards)-1]["term_slug"] = c.TermSlug
+		}
+	}
+	links := []board.AnchorLink{}
+	for _, c := range d.Objects {
+		if _, ok := v.cards[c.ID]; !ok {
+			continue
+		}
+		for _, a := range c.Links() {
+			if _, ok := v.cards[a.Target.Card]; ok && a.Target.CanvasID == "" && a.Source.CanvasID == "" && (page[c.ID] || page[a.Target.Card]) && len(links) < 256 {
+				// Discovery returns coordinates, not excerpts or evidence.
+				a.Source.Quote, a.Target.Quote = "", ""
+				links = append(links, a)
+			}
+		}
 	}
 	edges := []board.StudyConnection{}
 	for _, edge := range d.Connections {
@@ -182,5 +199,5 @@ func (s *Server) deskCanvasMap(d board.StudyDocument, g deskGrant, offset int, q
 			edges = append(edges, edge)
 		}
 	}
-	return map[string]any{"canvas_id": s.canvasForDesk(g.Kind, g.ID), "ink_bounds": deskInkBounds(d), "base": d.BaseHash, "revision": d.Revision, "layers": slices.DeleteFunc(slices.Clone(d.Layers), func(l board.StudyLayer) bool { return !l.Visible }), "cards": cards, "connections": edges, "total": n, "selection_image": g.Image != ""}
+	return map[string]any{"canvas_id": s.canvasForDesk(g.Kind, g.ID), "ink_bounds": deskInkBounds(d), "base": d.BaseHash, "revision": d.Revision, "layers": slices.DeleteFunc(slices.Clone(d.Layers), func(l board.StudyLayer) bool { return !l.Visible }), "cards": cards, "connections": edges, "anchor_links": links, "total": n, "selection_image": g.Image != ""}
 }

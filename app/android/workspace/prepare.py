@@ -161,7 +161,7 @@ def agent() -> None:
     src = REPO / "agent"
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz", compresslevel=9) as t:
-        for rel in ["package.json", "package-lock.json", "src", "plugins"]:
+        for rel in ["package.json", "package-lock.json", "src", "plugins", "skills"]:
             p = src / rel
             if p.exists():
                 t.add(p, arcname=rel, filter=lambda m: None if m.name.endswith(".test.mjs") or "/node_modules" in m.name else m)

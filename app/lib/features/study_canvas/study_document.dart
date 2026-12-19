@@ -30,6 +30,7 @@ typedef StudyDocument = DocumentModel;
 class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   static const currentFormatVersion = 9;
   static const _positionLockFormat = 8;
+  static const _anchorFormat = 9;
   int revision = 0, edit = 0, formatVersion = 3;
 
   /// The plugin-object revision a plugin batch is checked against. It moves on
@@ -227,6 +228,10 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     // Older files may contain long strokes; normalize their render/erase work into bounded chunks.
     d.strokes = [for (final a in m['strokes'] as List) ...chunks(StudyStroke.fromJson(a as Map))];
     d.pluginObjects = [for (final a in m['plugin_objects'] as List? ?? []) StudyPluginObject.fromJson(a)];
+    // Preserve the floor even after the last legacy link is removed.
+    if (d.cards.any(_hasAnchorData)) {
+      d.formatVersion = math.max(d.formatVersion, _anchorFormat);
+    }
     // A candidate wrote position locks before assigning them a format.
     if (d.cards.any((card) => card.positionLocked)) {
       d.formatVersion = math.max(d.formatVersion, _positionLockFormat);
@@ -254,13 +259,17 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
 
   Map<String, dynamic> json({bool includeView = true}) => _payload(includeView, null);
 
-  // Never downgrade a file that already uses a newer schema. A single pass
-  // chooses the highest geometry requirement across all card types.
+  static bool _hasAnchorData(StudyCard card) =>
+      card.anchorLinks.isNotEmpty || card.termScope.isNotEmpty || card.termSlug.isNotEmpty;
+
+  // A later card may need anchors even after a geometry lock raised the floor.
   int get _wireVersion {
     var version = math.max(formatVersion, pluginObjects.isEmpty ? 3 : 5);
-    if (version >= _positionLockFormat) return version;
+    if (version >= _anchorFormat) return version;
     for (final card in cards) {
-      if (card.positionLocked) return _positionLockFormat;
+      if (_hasAnchorData(card)) return _anchorFormat;
+      if (card.positionLocked) version = _positionLockFormat;
+      if (version >= _positionLockFormat) continue;
       if (card.contentScale != 1) version = 7;
       // Once rotation is supported, only scaling or a lock can raise the floor.
       if (version >= 6) continue;

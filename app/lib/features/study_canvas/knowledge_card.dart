@@ -6,6 +6,7 @@ import '../practice/quiz_models.dart';
 
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart' hide DrawerController;
 import 'package:val_latex_flutter/val_latex_flutter.dart' hide Segment;
 
@@ -48,7 +49,9 @@ class CanvasKnowledgeBody extends StatelessWidget {
     required this.editable,
     this.onExercise,
     this.markdown,
+    this.navigation,
   });
+  final ValueListenable<Map?>? navigation;
   final StudyCard card;
   final ValueChanged<StudyAnchor> onSource;
   final VoidCallback onBeginAnswer;
@@ -56,6 +59,13 @@ class CanvasKnowledgeBody extends StatelessWidget {
   final bool editable;
   final void Function(int index, bool review)? onExercise;
   final Widget Function(int index, String body)? markdown;
+  Widget _quiz(int? focusItem) => QuizCard(
+    key: ValueKey('native-quiz/${card.documentId}'),
+    quiz: Quiz({'id': card.documentId, 'title': card.title, 'count': card.blocks.length}),
+    live: true,
+    focusItem: focusItem,
+  );
+
   List<Widget> _lessonBlocks(BuildContext context, int start) {
     final widgets = <Widget>[];
     for (var i = start; i < card.blocks.length; i++) {
@@ -171,10 +181,13 @@ class CanvasKnowledgeBody extends StatelessWidget {
           if (card.type == 'practice' && card.generation == 'desk-quiz' && card.documentId.isNotEmpty)
             Semantics(
               label: l10n.deskActualQuiz,
-              child: QuizCard(
-                key: ValueKey('native-quiz/${card.documentId}'),
-                quiz: Quiz({'id': card.documentId, 'title': card.title, 'count': card.blocks.length}),
-                live: true,
+              child: navigation == null ? _quiz(null) : ValueListenableBuilder<Map?>(
+                valueListenable: navigation!,
+                builder: (_, event, _) {
+                  final item = event?['item_index'];
+                  return _quiz(event?['anchor']?['objectId'] == card.id && item is int &&
+                      item >= 0 && item < card.blocks.length ? item : null);
+                },
               ),
             )
           else

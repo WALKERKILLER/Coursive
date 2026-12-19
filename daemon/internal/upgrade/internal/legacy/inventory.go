@@ -33,18 +33,20 @@ type Board struct {
 	Lecture        string
 }
 type Tree struct {
-	device   *os.Root
-	external map[string]bool
-	Root     *os.Root
-	Format   spaces.Format
-	Files    []File
-	Owners   map[string]*spaces.Space
-	Boards   map[string]*Board
-	Spaces   map[string]*spaces.Space
-	Personal *spaces.Space
-	Links    spaces.LinkCodec
-	Paths    map[string]spaces.Material
-	Metadata map[string]string
+	device         *os.Root
+	external       map[string]bool
+	noteStems      []string
+	noteStemsReady bool
+	Root           *os.Root
+	Format         spaces.Format
+	Files          []File
+	Owners         map[string]*spaces.Space
+	Boards         map[string]*Board
+	Spaces         map[string]*spaces.Space
+	Personal       *spaces.Space
+	Links          spaces.LinkCodec
+	Paths          map[string]spaces.Material
+	Metadata       map[string]string
 	// Unreadable holds canvas folders whose identity file is damaged or
 	// repeats another folder's; their files are preserved, not converted.
 	Unreadable map[string]bool
@@ -85,6 +87,10 @@ func (m identity) clock() int64 {
 	return 0
 }
 func Scan(ctx context.Context, root *os.Root) ([]File, error) {
+	return ScanProgress(ctx, root, nil)
+}
+
+func ScanProgress(ctx context.Context, root *os.Root, onFile func(int)) ([]File, error) {
 	var files []File
 	err := fs.WalkDir(root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -125,16 +131,26 @@ func Scan(ctx context.Context, root *os.Root) ([]File, error) {
 			return e
 		}
 		files = append(files, File{name, hash, size})
+		if onFile != nil && (len(files) == 1 || len(files)%16 == 0) {
+			onFile(len(files))
+		}
 		return nil
 	})
+	if err == nil && onFile != nil {
+		onFile(len(files))
+	}
 	return files, err
 }
 
 func Discover(ctx context.Context, root *os.Root, libraryID string) (*Tree, error) {
+	return DiscoverProgress(ctx, root, libraryID, nil)
+}
+
+func DiscoverProgress(ctx context.Context, root *os.Root, libraryID string, onFile func(int)) (*Tree, error) {
 	if libraryID == "" {
 		return nil, errors.New("missing library lineage")
 	}
-	files, err := Scan(ctx, root)
+	files, err := ScanProgress(ctx, root, onFile)
 	if err != nil {
 		return nil, err
 	}

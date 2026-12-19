@@ -1,6 +1,7 @@
 package upgrade
 
 import (
+	"encoding/json"
 	"github.com/walkerkiller/coursive/daemon/internal/testfixture/v4"
 	"os"
 	"path/filepath"
@@ -93,5 +94,91 @@ func TestDeviceTranscriptPreservedFromDataDir(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("expected 2 preserved device transcripts, got %+v", l.Repairs)
+	}
+}
+
+func TestCleanupIgnoresExternalDeviceInputs(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		stripExternal  bool
+		tamperBackup   string
+		wantCleanupErr bool
+	}{
+		{name: "recorded external flag"},
+		{name: "legacy beta5 ledger without external flag", stripExternal: true},
+		{name: "tampered backup extra file still rejected", stripExternal: true, tamperBackup: "extra", wantCleanupErr: true},
+		{name: "deleted backup session file still rejected on beta5 ledger", stripExternal: true, tamperBackup: "delete-backup-session", wantCleanupErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source, data := v4.Build(t), t.TempDir()
+			if tc.tamperBackup != "delete-backup-session" {
+				if err := os.RemoveAll(filepath.Join(source, "agent")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			dir := filepath.Join(data, "agent", "sessions")
+			if err := os.MkdirAll(dir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "s1.jsonl"), []byte(`{"type":"session","id":"from-device","version":3}`+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if tc.tamperBackup != "delete-backup-session" {
+				if err := os.WriteFile(filepath.Join(data, "agent", "sessions-meta.json"), []byte(`{}`), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			in := Inputs{DataDir: data}
+			if _, err := in.Stage(t.Context(), source, source, "shared-library", nil); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := in.Activate(t.Context(), source, nil, nil); err != nil {
+				t.Fatal(err)
+			}
+			if tc.stripExternal {
+				ledgerPath := filepath.Join(source, ledgerName)
+				raw, err := os.ReadFile(ledgerPath)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var l Ledger
+				if err := json.Unmarshal(raw, &l); err != nil {
+					t.Fatal(err)
+				}
+				for i := range l.Inputs {
+					l.Inputs[i].External = false
+				}
+				out, err := json.Marshal(l)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(ledgerPath, out, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			switch tc.tamperBackup {
+			case "extra":
+				if err := os.WriteFile(filepath.Join(source+".v4.bak", "extra.txt"), []byte("tampered"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			case "delete-backup-session":
+				if err := os.Remove(filepath.Join(source+".v4.bak", "agent", "sessions-meta.json")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := Cleanup(t.Context(), source, "shared-library")
+			if tc.wantCleanupErr {
+				if err == nil {
+					t.Fatal("expected cleanup error for tampered backup")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Cleanup failed: %v", err)
+			}
+			if HasBackup(source) {
+				t.Fatal("backup directory still exists after cleanup")
+			}
+		})
 	}
 }

@@ -34,6 +34,12 @@ type DeskPoint struct {
 }
 
 type DeskOperation struct {
+	Source          *Locator `json:"source,omitempty"`
+	Target          *Locator `json:"target,omitempty"`
+	Relation        string   `json:"relation,omitempty"`
+	Preview         string   `json:"preview,omitempty"`
+	Scope           string   `json:"scope,omitempty"`
+	Slug            string   `json:"slug,omitempty"`
 	QuizID          string   `json:"quiz_id,omitempty"`
 	Fields          []string `json:"fields,omitempty"`
 	Format          string   `json:"format,omitempty"`
@@ -152,6 +158,13 @@ func DeskNote(op DeskOperation) StudyObject {
 	} else {
 		c = StudyObject{Type: "text", Title: op.Title, Text: op.Text, Format: op.Format, W: 360, H: 180}
 	}
+	if op.Op == "upsert_term_card" {
+		c.TermScope, c.TermSlug = op.Scope, op.Slug
+	}
+	if op.Materialized == nil && op.Op == "add_quiz_card" {
+		c.Generation = "desk-quiz"
+		c.DocumentID = op.QuizID
+	}
 	c.ID, c.Layer, c.X, c.Y = op.ID, op.Layer, *op.X, *op.Y
 	if op.Width > 0 && op.Height > 0 {
 		c.W, c.H = op.Width, op.Height
@@ -173,7 +186,20 @@ func PlanDeskChanges(d *StudyDocument, draft *DeskDraft, capture bool) error {
 		used[op.ID] = true
 		card := deskCard(d, op.ID)
 		switch op.Op {
+		case "link_anchor":
+			if err := planAnchor(d, op, capture); err != nil {
+				return err
+			}
+			d.Version = max(d.Version, StudyAnchorFormat)
+		case "upsert_term_card":
+			if err := planTerm(d, draft, op, capture); err != nil {
+				return err
+			}
+			d.Version = max(d.Version, StudyAnchorFormat)
 		case "update", "remove", "disconnect":
+			if op.Op == "remove" && linkedTarget(d, op.ID) {
+				return DeskError("请先解除引用此卡片的锚点")
+			}
 			if err := planDeskEdit(d, draft, op, capture); err != nil {
 				return err
 			}
@@ -233,6 +259,8 @@ func UndoDeskChanges(d *StudyDocument, draft DeskDraft, memory ...CanvasMemory) 
 		keep := false
 		card := deskCard(d, op.ID)
 		switch op.Op {
+		case "link_anchor":
+			keep = !undoAnchor(d, op)
 		case "connect":
 			for i, c := range d.Connections {
 				if c.ID == op.ID {
@@ -266,7 +294,11 @@ func UndoDeskChanges(d *StudyDocument, draft DeskDraft, memory ...CanvasMemory) 
 			}
 		case "update", "remove", "disconnect":
 			keep = !undoDeskEdit(d, draft.Edits[op.ID], op)
-		case "add", "add_material_card", "add_lecture_card", "add_quiz_card":
+		case "add", "add_material_card", "add_lecture_card", "add_quiz_card", "upsert_term_card":
+			if op.Op == "upsert_term_card" && draft.Edits[op.ID].Card != nil {
+				keep = !undoDeskEdit(d, draft.Edits[op.ID], termUpdate(op))
+				break
+			}
 			if card == nil {
 				continue
 			}
@@ -279,7 +311,7 @@ func UndoDeskChanges(d *StudyDocument, draft DeskDraft, memory ...CanvasMemory) 
 			if card.PageAspect == 0.75 {
 				expected.PageAspect = card.PageAspect
 			}
-			keep = (len(memory) > 0 && !memory[0].Cards[op.ID].Empty()) || !sameDeskCard(*card, expected) || !deskEditable(d, card.Layer) || deskAnchoredInk(d, op.ID) ||
+			keep = linkedTarget(d, op.ID) || (len(memory) > 0 && !memory[0].Cards[op.ID].Empty()) || !sameDeskCard(*card, expected) || !deskEditable(d, card.Layer) || deskAnchoredInk(d, op.ID) ||
 				slices.ContainsFunc(d.Connections, func(v StudyConnection) bool { return v.From == op.ID || v.To == op.ID }) ||
 				slices.ContainsFunc(d.Objects, func(v StudyObject) bool {
 					return slices.ContainsFunc(v.Sources, func(a StudyAnchor) bool { return a.ObjectID == op.ID })
@@ -533,7 +565,9 @@ func (l *Service) DecideVerifiedDeskDraft(ctx context.Context, id, task, action 
 			return state, ErrStudyConflict
 		}
 		if action == "accepted" {
-			if (draft.Origin == DeskDraftExternal || slices.ContainsFunc(draft.Operations, func(op DeskOperation) bool { return op.Op == "update" || op.Op == "remove" || op.Op == "disconnect" })) && draft.Base != d.BaseHash {
+			if (draft.Origin == DeskDraftExternal || slices.ContainsFunc(draft.Operations, func(op DeskOperation) bool {
+				return op.Op == "link_anchor" || op.Op == "upsert_term_card" || op.Op == "update" || op.Op == "remove" || op.Op == "disconnect"
+			})) && draft.Base != d.BaseHash {
 				return state, DeskError("画布已改变，请重新读取基线")
 			}
 			if richDeskDraft(draft) {
@@ -631,7 +665,14 @@ func (l *Service) DecideVerifiedDeskDraft(ctx context.Context, id, task, action 
 				continue
 			}
 			if op.Op == "update" {
-				patch.Fields[op.ID] = op.Fields
+				patch.Fields[op.ID] = append(patch.Fields[op.ID], op.Fields...)
+			}
+			if op.Op == "upsert_term_card" && draft.Edits[op.ID].Card != nil {
+				patch.Fields[op.ID] = append(patch.Fields[op.ID], termUpdate(op).Fields...)
+			}
+			if op.Op == "link_anchor" && op.Source != nil {
+				id := op.Source.Card
+				patch.Fields[id] = append(patch.Fields[id], "anchor_links")
 			}
 			if action == "undone" {
 				for k, h := range draft.OriginalRecords[op.ID] {

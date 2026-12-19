@@ -189,6 +189,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
               else
                 overlay,
             if (!widget.fullscreen) CanvasDrawer(key: canvasScope.drawer.panelKey, owner: canvasScope),
+            if (!widget.fullscreen) canvasScope.evidence.anchorOverlay(),
           ],
         );
       },

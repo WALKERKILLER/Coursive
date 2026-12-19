@@ -275,3 +275,42 @@ func TestConversationTreeContract(t *testing.T) {
 		t.Fatal("accepted 301", err)
 	}
 }
+
+func TestConversationSwitchDeleteAndRestore(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	root := canvas.StudyTurn{ID: "base", State: "done", Answer: "旧内容"}
+	a := canvas.StudyTurn{ID: "a", ParentID: root.ID, State: "done", Answer: "✎"}
+	b := canvas.StudyTurn{ID: "b", ParentID: root.ID, State: "done", Answer: "另一种解法"}
+	c := canvas.StudyConversation{ID: "tree", Version: 2}
+	for i, step := range []struct {
+		leaf  canvas.StudyTurn
+		other []canvas.StudyTurn
+		order []string
+	}{
+		{a, nil, []string{"base", "a"}},
+		{b, []canvas.StudyTurn{a}, []string{"base", "a", "b"}},
+		{a, []canvas.StudyTurn{b}, []string{"base", "a", "b"}},
+		{a, nil, []string{"base", "a"}},
+		{b, []canvas.StudyTurn{a}, []string{"base", "a", "b"}},
+	} {
+		prior := c
+		c.ActiveLeafID = step.leaf.ID
+		c.Turns = []canvas.StudyTurn{root, step.leaf}
+		c.Inactive = step.other
+		c.TurnOrder = step.order
+		saved, err := l.StudyConversation(ctx, "one", c.ID, &c)
+		if err != nil {
+			t.Fatal(i, err)
+		}
+		if i > 0 {
+			if _, err := l.StudyConversation(ctx, "one", c.ID, &prior); !errors.Is(err, canvas.ErrStudyConflict) {
+				t.Fatal(i, "stale branch", err)
+			}
+		}
+		c, err = l.StudyConversation(ctx, "one", c.ID, nil)
+		if err != nil || c.Revision != saved.Revision || c.ActiveLeafID != step.leaf.ID || len(c.Turns) != 2 || c.Turns[1].Answer != step.leaf.Answer || c.Turns[1].ParentID != "base" || len(c.Inactive) != len(step.other) || !reflect.DeepEqual(c.TurnOrder, step.order) {
+			t.Fatal(i, "lost branch", err, c)
+		}
+	}
+}

@@ -26,4 +26,6 @@ Race two publishers and an offline editor against a v5 remote. Interrupt before 
 
 ## Evidence
 
-Pending implementation.
+[WebDAV fault tests](../../daemon/internal/datasync/webdav_chaos_test.go) exercise failed uploads, object read-back during concurrent writes, cancellation and unknown-length readers. [Bootstrap publication tests](../../daemon/internal/datasync/bootstrap_publication_test.go) cover competing publishers, marker rewrites and restart after interruption.
+
+[Canvas response tests](../../daemon/internal/canvasfiles/responses_test.go) check offline answer edits and deletion, including a concurrent move by a client that omits the answer field.

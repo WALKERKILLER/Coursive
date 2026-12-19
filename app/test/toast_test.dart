@@ -64,6 +64,21 @@ void main() {
     expect(find.text('×2'), findsOneWidget);
   });
 
+  testWidgets('a follow-up toast survives its parent action and cannot run the old action twice', (t) async {
+    final context = await _host(t, const Size(400, 800));
+    var calls = 0;
+    Toast.show(context, '已取消', action: '恢复草稿', onAction: () {
+      calls++;
+      Toast.show(context, '图层已锁定', kind: ToastKind.warning);
+    });
+    await t.pumpAndSettle();
+    await t.tap(toastAction);
+    await t.tap(toastAction);
+    await t.pumpAndSettle();
+    expect(calls, 1);
+    expect(find.text('图层已锁定'), findsOneWidget);
+  });
+
   testWidgets('the action runs once and closes the toast', (t) async {
     final context = await _host(t, const Size(400, 800));
     var undone = 0;

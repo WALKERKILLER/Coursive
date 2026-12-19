@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"maps"
 	"net/http"
 	"path"
@@ -13,25 +14,27 @@ import (
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/dl"
+	"github.com/walkerkiller/coursive/daemon/internal/jobs"
 	"github.com/walkerkiller/coursive/daemon/internal/localasr"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 type studyTaskInput struct {
-	Request  string   `json:"request_id,omitempty"`
-	Canvas   string   `json:"canvas_id,omitempty"`
-	Lectures []string `json:"lecture_ids,omitempty"`
-	Kinds    []string `json:"kinds,omitempty"`
-	Path     string   `json:"path,omitempty"`
-	Action   string   `json:"action,omitempty"`
-	Range    []int64  `json:"range_ms,omitempty"`
-	Kind     string   `json:"kind,omitempty"`
-	Title    string   `json:"title,omitempty"`
-	Detail   string   `json:"detail,omitempty"`
-	Date     string   `json:"due_date,omitempty"`
-	Time     string   `json:"due_time,omitempty"`
-	Course   string   `json:"course_id,omitempty"`
-	Lecture  string   `json:"lecture_id,omitempty"`
+	KeepVideo bool     `json:"keep_video,omitempty"`
+	Request   string   `json:"request_id,omitempty"`
+	Canvas    string   `json:"canvas_id,omitempty"`
+	Lectures  []string `json:"lecture_ids,omitempty"`
+	Kinds     []string `json:"kinds,omitempty"`
+	Path      string   `json:"path,omitempty"`
+	Action    string   `json:"action,omitempty"`
+	Range     []int64  `json:"range_ms,omitempty"`
+	Kind      string   `json:"kind,omitempty"`
+	Title     string   `json:"title,omitempty"`
+	Detail    string   `json:"detail,omitempty"`
+	Date      string   `json:"due_date,omitempty"`
+	Time      string   `json:"due_time,omitempty"`
+	Course    string   `json:"course_id,omitempty"`
+	Lecture   string   `json:"lecture_id,omitempty"`
 }
 
 func (s *Server) readDeskSchedule(w http.ResponseWriter, r *http.Request, g appGrant) (any, error) {
@@ -100,15 +103,21 @@ func (s *Server) stageStudyTask(w http.ResponseWriter, r *http.Request, g appGra
 				return nil, apiError{404, "课程不存在"}
 			}
 		}
-	case "request_lecture_download":
+	case "request_lecture_download", "request_lecture_transcribe":
 		if len(q.Lectures) == 0 || len(q.Lectures) > 32 {
 			return nil, canvas.ErrStudyLimit
+		}
+		if name == "request_lecture_transcribe" {
+			if q.KeepVideo || len(q.Kinds) > 0 {
+				return nil, badRequest("仅转写需要 keep_video=false")
+			}
+			q.Kinds = []string{"transcript"}
 		}
 		if len(q.Kinds) == 0 {
 			q.Kinds = []string{"video"}
 		}
 		for _, k := range q.Kinds {
-			if !slices.Contains([]string{"video", "slides", "courseware"}, k) {
+			if name == "request_lecture_download" && !slices.Contains([]string{"video", "slides", "courseware"}, k) {
 				return nil, apiError{400, "下载支持 video、slides 和 courseware。转写或解析请另行申请"}
 			}
 		}
@@ -165,7 +174,7 @@ func (s *Server) stageStudyTask(w http.ResponseWriter, r *http.Request, g appGra
 		a.Prepare = descriptor
 	}
 	if a.State == "pending" && a.Phase == "" {
-		if s.bridge.trust.Mode == "full" && (name != "request_lecture_download" || s.withinDownloadQuota(ctx, a, q)) {
+		if s.bridge.trust.Mode == "full" && (name != "request_lecture_download" && name != "request_lecture_transcribe" || s.withinDownloadQuota(ctx, a, q)) {
 			if e = s.applyStudyTask(ctx, a); e != nil {
 				return nil, e
 			}
@@ -197,7 +206,10 @@ func (s *Server) applyStudyTask(ctx context.Context, a *appAction) error {
 			a.Receipt["undo_available"] = true
 			s.scheduleChanged(r.ID)
 		}
-	case "request_lecture_download":
+	case "request_lecture_download", "request_lecture_transcribe":
+		if a.Name == "request_lecture_transcribe" && (q.KeepVideo || !slices.Equal(q.Kinds, []string{"transcript"})) {
+			return badRequest("转写请求已改变，请重新申请")
+		}
 		enqueue := s.bridge.download
 		if enqueue == nil {
 			if s.Jobs == nil {
@@ -208,9 +220,11 @@ func (s *Server) applyStudyTask(ctx context.Context, a *appAction) error {
 			}
 		}
 		var ids, failed []string
+		conflict := false
 		for _, id := range q.Lectures {
 			rows, e := enqueue(ctx, id, q.Kinds)
 			if e != nil {
+				conflict = conflict || errors.Is(e, jobs.ErrTranscriptConflict)
 				failed = append(failed, id)
 			}
 			for _, job := range rows {
@@ -218,6 +232,9 @@ func (s *Server) applyStudyTask(ctx context.Context, a *appAction) error {
 			}
 		}
 		if len(ids) == 0 && len(failed) > 0 {
+			if conflict {
+				return apiError{409, jobs.ErrTranscriptConflict.Error()}
+			}
 			return apiError{503, "下载队列不可用"}
 		}
 		a.Receipt = map[string]any{"job_ids": ids}
@@ -371,7 +388,7 @@ func (s *Server) withinDownloadQuota(ctx context.Context, a *appAction, q studyT
 		}
 	}
 	for _, other := range s.bridge.actions {
-		if other == a || other.Session != a.Session || other.Name != "request_lecture_download" {
+		if other == a || other.Session != a.Session || other.Name != "request_lecture_download" && other.Name != "request_lecture_transcribe" {
 			continue
 		}
 		ids, _ := other.Receipt["job_ids"].([]string)

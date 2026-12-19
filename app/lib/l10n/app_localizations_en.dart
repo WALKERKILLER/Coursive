@@ -10,6 +10,47 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get anchorDim => 'Dim underlines for mastered terms';
+
+  @override
+  String get anchorMemoryUnavailable =>
+      'Could not load progress. All underlines are still visible.';
+
+  @override
+  String get anchorJump => 'Jump to source';
+
+  @override
+  String get anchorReadTerm => 'Read term';
+
+  @override
+  String get anchorPin => 'Pin beside source';
+
+  @override
+  String get anchorBacklinks => 'Linked from';
+
+  @override
+  String get recallPrompt => 'Write your answer first';
+
+  @override
+  String get revealPoints => 'Reveal key points';
+
+  @override
+  String get recallAssess => 'Check your recall';
+
+  @override
+  String get recallKnown => 'I knew it';
+
+  @override
+  String get recallAgain => 'Review again';
+
+  @override
+  String get bridgeTranscriptOnly =>
+      'Transcribe locally without keeping a new video';
+
+  @override
+  String get bridgeBindCourse => 'Link course to this canvas';
+
+  @override
   String get archivedSelection =>
       'The original card or ink was removed. This is the selection saved with the citation.';
 
@@ -241,6 +282,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String studyOverlay(Object name) {
     return 'Show $name overlay';
   }
+
+  @override
+  String get studyCanvasLabelTooLong =>
+      'Shorten the text to save it. Some emoji take up extra space.';
 
   @override
   String get studyPlainLink => 'Insert link only';
@@ -718,6 +763,80 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get studyVoiceUnavailable =>
       'No offline voice is available on this device.';
+
+  @override
+  String get noteUnsavedChanges => 'Unsaved changes';
+
+  @override
+  String get studyCanvasDraftBusy =>
+      'Finish the current interaction, then restore the draft.';
+
+  @override
+  String get studyCanvasDraftExpired =>
+      'This editing session has ended. The draft cannot be restored here.';
+
+  @override
+  String get studyInsertTextNote => 'Insert text note';
+
+  @override
+  String get noteCopyConflict => 'This note changed on another device';
+
+  @override
+  String get noteCopyHint =>
+      'Your text is still in the editor. Save a copy to keep both versions.';
+
+  @override
+  String get noteSaveCopy => 'Save as a new note';
+
+  @override
+  String get studyCanvasEditCancelled => 'Edit cancelled';
+
+  @override
+  String get studyCanvasRecoverDraft => 'Restore draft';
+
+  @override
+  String get studyKnowledgeTable =>
+      'Table (headers first, separate columns with tabs)';
+
+  @override
+  String get studyKnowledgeAnswer => 'Answer and explanation';
+
+  @override
+  String get studyKnowledgeHeading => 'Heading';
+
+  @override
+  String get studyKnowledgeList => 'List (one item per line)';
+
+  @override
+  String get studyKnowledgeSteps => 'Steps (one step per line)';
+
+  @override
+  String get studyKnowledgeCode => 'Code';
+
+  @override
+  String get studyKnowledgeMath => 'Formula';
+
+  @override
+  String get studyKnowledgeExercise => 'Question';
+
+  @override
+  String get studyKnowledgeParagraph => 'Paragraph';
+
+  @override
+  String get studyKnowledgeShape =>
+      'Match the number of cells in each row to the header, up to 8 columns.';
+
+  @override
+  String get studyKnowledgeRows =>
+      'Use up to 30 rows below the header or 30 list items or steps.';
+
+  @override
+  String get studyKnowledgeCell =>
+      'Shorten each cell or list item to 8,000 bytes or less.';
+
+  @override
+  String get studyKnowledgeLength =>
+      'Shorten this section, including the hint and answer, to 48,000 bytes or less.';
 
   @override
   String get studyConvertMarkdown => 'Convert to Markdown card';
@@ -1283,7 +1402,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pickerChooseFolder => '选择文件夹';
 
   @override
-  String get commonSave => '保存';
+  String get commonSave => 'Save';
 
   @override
   String get pickerSaveToFolder => '保存到哪个文件夹';
@@ -2181,7 +2300,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get commonTitle => '标题';
+  String get commonTitle => 'Title';
 
   @override
   String get commonEdit => '编辑';
@@ -2943,7 +3062,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get memoryFileHint => '---\ntitle: 标题\ndescription: 一句话说明\n---\n内容';
 
   @override
-  String get commonSaving => '保存中…';
+  String get commonSaving => 'Saving…';
 
   @override
   String get botMoodIdle => '在这儿';
@@ -6036,7 +6155,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get practiceHint => '提示';
+  String get practiceHint => 'Hint';
 
   @override
   String get practiceExplain => '讲解';
@@ -7139,7 +7258,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyTextHint => '写下思考，或粘贴 Markdown…';
 
   @override
-  String get studyLocked => '图层已锁定或隐藏';
+  String get studyLocked => 'This layer is locked or hidden.';
 
   @override
   String get studyTextCard => '文字笔记';
@@ -7244,7 +7363,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyUnsavedBody => '请检查本机服务后重试，或先导出恢复文件。当前内容仍保留在本窗口。';
 
   @override
-  String get studyKeepEditing => '继续编辑';
+  String get studyKeepEditing => 'Keep editing';
 
   @override
   String studyImportError(String error) {
@@ -7648,7 +7767,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyCardSelectText => '选择文档文字';
 
   @override
-  String get studyCardEditKnowledge => '编辑知识卡片';
+  String get studyCardEditKnowledge => 'Edit knowledge card';
 
   @override
   String get studyCardDelete => '删除模块';
@@ -8382,7 +8501,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyLinkDescription => '点击下方来源定位到关联选区';
 
   @override
-  String get studySelectionChanged => '操作期间画布已改变，请重新选择后重试';
+  String get studySelectionChanged =>
+      'The canvas changed. Select the content again and retry.';
 
   @override
   String get studyCaptureOutside => '请把整个选区移入屏幕后再截图';
@@ -10129,7 +10249,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskAcceptAll => '全部接受';
 
   @override
-  String get deskDiscard => '放弃草稿';
+  String get deskDiscard => 'Discard';
 
   @override
   String deskStartFailed(String reason) {
