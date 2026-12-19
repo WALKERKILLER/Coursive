@@ -51,6 +51,44 @@ class StudyViewportCulling {
   final _large = <String>{};
   Set<String> _previous = const {};
   double _zoom = 1;
+  String? _searchHit;
+
+  /// A search may reveal a card hidden behind a later one. Keep this in the
+  /// viewport so no layer, export or document history entry changes.
+  void revealSearchHit(StudyDocument document, StudyCard target) {
+    final above = document
+        .cardsIn(target.visualBounds)
+        .skipWhile((c) => c != target)
+        .skip(1);
+    final next = above.any((c) => c.onCanvas && document.visible(c.layer))
+        ? target.id
+        : null;
+    if (next == _searchHit) return;
+    _searchHit = next;
+    revision.value++;
+  }
+
+  bool clearSearchHit({String? except}) {
+    if (_searchHit == null || _searchHit == except) return false;
+    _searchHit = null;
+    revision.value++;
+    return true;
+  }
+
+  StudyCard? cardAt(StudyDocument document, Offset point) {
+    final id = _searchHit;
+    if (id != null && capture == null && identical(document, _document)) {
+      final card = document.cardById(id);
+      if (card != null &&
+          card.onCanvas &&
+          document.visible(card.layer) &&
+          card.containsWorld(point)) {
+        return card;
+      }
+    }
+    return document.cardAt(point);
+  }
+
   void reset() {
     _settle?.cancel();
     _settle = null;
@@ -64,6 +102,7 @@ class StudyViewportCulling {
     _unbind?.call();
     _unbind = null;
     _document = null;
+    _searchHit = null;
     pictures.clear();
     _large.clear();
     _previous = const {};
@@ -219,6 +258,11 @@ class StudyViewportCulling {
       );
     }
     _inner = safe.deflate(lead);
+    if (_searchHit != null && document.cardById(_searchHit!) == null) _searchHit = null;
+    if (_searchHit != null && capture == null) {
+      final i = cards.indexWhere((c) => c.id == _searchHit);
+      if (i >= 0 && i != cards.length - 1) cards.add(cards.removeAt(i));
+    }
     return cards;
   }
 

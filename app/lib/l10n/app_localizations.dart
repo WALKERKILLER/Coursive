@@ -566,6 +566,36 @@ abstract class AppLocalizations {
   /// **'本地文件、图片或 PDF'**
   String get studyLocalMedia;
 
+  /// No description provided for @studyCanvasCommands.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索画布命令或卡片'**
+  String get studyCanvasCommands;
+
+  /// No description provided for @studyCanvasFocus.
+  ///
+  /// In zh, this message translates to:
+  /// **'聚焦选区'**
+  String get studyCanvasFocus;
+
+  /// No description provided for @studyCanvasActual.
+  ///
+  /// In zh, this message translates to:
+  /// **'实际大小'**
+  String get studyCanvasActual;
+
+  /// No description provided for @studyCanvasPrevious.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一视图'**
+  String get studyCanvasPrevious;
+
+  /// No description provided for @studyCanvasNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一视图'**
+  String get studyCanvasNext;
+
   /// No description provided for @studyOverlay.
   ///
   /// In zh, this message translates to:
@@ -1477,6 +1507,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'卡片范围内没有可用的笔迹，请缩小书写区域后再试。'**
   String get studyInkMissing;
+
+  /// No description provided for @studyCanvasFindCards.
+  ///
+  /// In zh, this message translates to:
+  /// **'查找卡片标题或正文'**
+  String get studyCanvasFindCards;
 
   /// No description provided for @studyAskModel.
   ///

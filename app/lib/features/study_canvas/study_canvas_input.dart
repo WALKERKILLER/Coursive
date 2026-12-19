@@ -87,7 +87,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
   @override
   bool overReader(Offset local) {
     final point = canvasScope.viewport.toWorld(local);
-    final card = document!.cardAt(point);
+    final card = canvasScope.viewport.visibility.cardAt(document!, point);
     return card != null && !card.collapsed && card.readingSurface && !_inHeader(card, point);
   }
 
@@ -274,7 +274,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
     }
     if (isPen(e)) preemptTouch();
     final point = canvasScope.viewport.toWorld(e.localPosition);
-    final card = d.cardAt(point);
+    final card = canvasScope.viewport.visibility.cardAt(d, point);
     if (canvasScope.edits.textCard?.containsWorld(point) == true) return;
     final actions = card == null
         ? null
@@ -283,6 +283,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       return;
     }
     if (!routeContact(e)) return;
+    canvasScope.viewport.visibility.clearSearchHit(except: card?.id);
     if (canvasScope.tools.activeTool == StudyTool.select &&
         !isPen(e) &&
         e.buttons == kPrimaryButton &&

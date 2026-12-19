@@ -250,6 +250,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyLocalMedia => '本地文件、图片或 PDF';
 
   @override
+  String get studyCanvasCommands => '搜索画布命令或卡片';
+
+  @override
+  String get studyCanvasFocus => '聚焦选区';
+
+  @override
+  String get studyCanvasActual => '实际大小';
+
+  @override
+  String get studyCanvasPrevious => '上一视图';
+
+  @override
+  String get studyCanvasNext => '下一视图';
+
+  @override
   String studyOverlay(Object name) {
     return '显示 $name 浮层';
   }
@@ -706,6 +721,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyInkMissing => '卡片范围内没有可用的笔迹，请缩小书写区域后再试。';
+
+  @override
+  String get studyCanvasFindCards => '查找卡片标题或正文';
 
   @override
   String get studyAskModel => '允许将以下内容发送给所选模型？';

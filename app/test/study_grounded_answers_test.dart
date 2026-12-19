@@ -10,6 +10,7 @@ import 'package:coursive/features/study_canvas/study_canvas.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 
 import 'support/study_canvas.dart' as fixture;
+import 'support/study_plugins.dart' show fillWithPlugin;
 import 'support/study_citations.dart';
 
 Map<String, dynamic> turn(
@@ -78,6 +79,29 @@ class SeekPlayer extends fixture.FixturePlayer {
 }
 
 void main() {
+  testWidgets('a saved answer accounts for plugin slots and can be pinned after freeing one', (t) async {
+    final key = await openWith(t, [
+      turn('t1', '已保存的回答', [evidence('e1', 'text')]),
+    ]);
+    final d = key.currentState!.document!;
+    fillWithPlugin(d);
+    final before = (d.edit, d.debugUndoDepth, d.cards.length);
+    final pin = find.descendant(
+      of: find.byKey(const ValueKey('study-pin-answer-t1')),
+      matching: find.text('留在画布'),
+    );
+    await t.tap(pin);
+    await t.pumpAndSettle();
+    expect((d.edit, d.debugUndoDepth, d.cards.length), before);
+    expect(pin, findsOneWidget);
+    d.cards.removeLast();
+    await t.tap(pin);
+    await t.pumpAndSettle();
+    expect(d.cards.last.pinnedAnswer, isTrue);
+    expect(d.cards.length + d.pluginObjects.length, 2000);
+    await fixture.close(t);
+  });
+
   test('markers become numbered links and pinned identities stay bounded', () {
     expect(
       studyEvidenceMarkdown('a [[e:e2]] b [[e:e1]][[e:e7]]', [

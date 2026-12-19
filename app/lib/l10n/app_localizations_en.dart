@@ -279,6 +279,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyLocalMedia => 'Local files, images or PDFs';
 
   @override
+  String get studyCanvasCommands => 'Search canvas commands or cards';
+
+  @override
+  String get studyCanvasFocus => 'Fit selection';
+
+  @override
+  String get studyCanvasActual => 'Actual size';
+
+  @override
+  String get studyCanvasPrevious => 'Previous view';
+
+  @override
+  String get studyCanvasNext => 'Next view';
+
+  @override
   String studyOverlay(Object name) {
     return 'Show $name overlay';
   }
@@ -761,6 +776,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get studyInkMissing =>
       'No usable ink in this card. Try a smaller region.';
+
+  @override
+  String get studyCanvasFindCards => 'Find a card by title or text';
 
   @override
   String get studyAskModel => 'Send this content to the selected model?';

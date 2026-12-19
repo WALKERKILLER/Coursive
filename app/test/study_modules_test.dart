@@ -6,6 +6,7 @@ import 'package:coursive/features/study_canvas/study_canvas.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 
 import 'support/study_canvas.dart' as fixture;
+import 'support/study_plugins.dart' show fillWithPlugin;
 
 class AnswerApi extends fixture.FixtureApi {
   AnswerApi(super.doc, {this.sources = const []});
@@ -59,6 +60,30 @@ class ShelfPlayer extends fixture.FixturePlayer {
 }
 
 void main() {
+  testWidgets('pasting a drawer answer cannot displace the last plugin slot', (t) async {
+    final api = AnswerApi(StudyDocument().json());
+    final key = await fixture.open(t, api);
+    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('drawer-input')), '讲解例题');
+    await t.tap(find.byTooltip('发送问题'));
+    await t.pumpAndSettle();
+    final d = key.currentState!.document!;
+    fillWithPlugin(d);
+    final before = (d.edit, d.debugUndoDepth, d.cards.length);
+    final paste = find.byTooltip('贴到画布');
+    await t.tap(paste);
+    await t.pumpAndSettle();
+    expect((d.edit, d.debugUndoDepth, d.cards.length), before);
+    expect(paste, findsOneWidget);
+    d.cards.removeLast();
+    await t.tap(paste);
+    await t.pumpAndSettle();
+    expect(d.cards.last.pinnedAnswer, isTrue);
+    expect(d.cards.length + d.pluginObjects.length, 2000);
+    await fixture.close(t);
+  });
+
   test('note Markdown becomes headings, lists, code and paragraphs', () {
     final blocks = studyBlocksFromMarkdown(
       '# 缓存\n命中率高。\n\n- 时间局部性\n- 空间局部性\n\n1. 查标签\n2. 比较\n\n```c\nint x;\n```',
@@ -156,6 +181,7 @@ void main() {
     }
     expect(menus.first, [
       'plugins',
+      'find',
       'sessions',
       'desk',
       'record',

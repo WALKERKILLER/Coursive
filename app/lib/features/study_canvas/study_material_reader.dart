@@ -451,7 +451,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
       return;
     }
     final caption = ctl.segments[index];
-    if (d.cards.length >= 2000) {
+    if (!d.canAddObjects()) {
       toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }
@@ -479,7 +479,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
       if (!d.editable(d.activeLayer)) {
         throw FormatException(l10n.studyPickLayer);
       }
-      if (d.cards.length >= 2000) throw FormatException(l10n.studyCardLimit);
+      if (!d.canAddObjects()) throw FormatException(l10n.studyCardLimit);
     }
 
     try {

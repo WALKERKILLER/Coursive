@@ -1,3 +1,4 @@
+import 'canvas_commands.dart' show openCanvasCommands;
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import 'canvas_tool_widgets.dart';
@@ -204,6 +205,7 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
         edits.clearSelection();
         return true;
       }
+      if (canvasScope.viewport.visibility.clearSearchHit()) return true;
       return canvasScope.evidence.goBack();
     }
     if (canvasScope.input.contacts.active) return false;
@@ -213,6 +215,14 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
       LogicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowDown,
     ].contains(k)) {
       return false;
+    }
+    if (!keys.isAltPressed && canvasScope.edits.textCard == null &&
+        (keys.isMetaPressed || keys.isControlPressed)) {
+      final find = !keys.isShiftPressed && k == LogicalKeyboardKey.keyF;
+      if (find || (keys.isShiftPressed && k == LogicalKeyboardKey.keyP)) {
+        unawaited(openCanvasCommands(canvasScope, cardsOnly: find));
+        return true;
+      }
     }
     if (!keys.isAltPressed && canvasScope.edits.keyboardTransform(k, keys)) return true;
     if (e is KeyRepeatEvent) return false;
@@ -525,6 +535,8 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
           unawaited(canvasScope.desk.openDesk());
         case 'save':
           canvasScope.mount.flush();
+        case 'find':
+          unawaited(openCanvasCommands(canvasScope, cardsOnly: true));
         case 'fit':
           canvasScope.viewport.fit();
         case 'record':
@@ -561,6 +573,7 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
         key: const ValueKey('study-menu-plugins'),
         child: Text(l10n.studyPlugins),
       ),
+      PopupMenuItem(value: 'find', child: Text(l10n.studyCanvasFindCards)),
       PopupMenuItem(value: 'sessions', child: Text(l10n.bridgeSessions)),
       PopupMenuItem(value: 'desk', child: Text(canvasScope.desk.deskRun == null ? '整理当前画布' : '查看整理进度')),
       if (!showZoomControls) PopupMenuItem(value: 'fit', child: Text(l10n.studyFit)),

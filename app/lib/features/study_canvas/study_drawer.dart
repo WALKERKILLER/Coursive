@@ -23,7 +23,8 @@ import 'study_attachment.dart';
 import 'study_document.dart';
 
 class CanvasDrawer extends StatefulWidget {
-  const CanvasDrawer({super.key, required this.owner});
+  const CanvasDrawer({super.key, required this.owner, this.onWidthChanged});
+  final VoidCallback? onWidthChanged;
   final CanvasScope owner;
   @override State<CanvasDrawer> createState() => CanvasDrawerState();
 }
@@ -135,6 +136,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       resizing = true;
       _dragWidth = (current - delta).clamp(340.0, maxW);
     });
+    widget.onWidthChanged?.call();
   }
 
   @override void finishResizeDrawer(UiPrefs? prefs) {
@@ -395,7 +397,10 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
   }
 
   @override void open() {
-    if (!expanded) setState(() => expanded = true);
+    if (!expanded) {
+      setState(() => expanded = true);
+      widget.onWidthChanged?.call();
+    }
     unawaited(
       ensureLoaded().catchError((Object error) {
         if (mounted) setState(() => problem = '$error');
@@ -406,7 +411,9 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
   @override void togglePin() => setState(() => pinned = !pinned);
 
   @override void dismiss() {
-    if (expanded) setState(() => expanded = false);
+    if (!expanded) return;
+    setState(() => expanded = false);
+    widget.onWidthChanged?.call();
   }
 
   @override Future<void> ensureLoaded() async {

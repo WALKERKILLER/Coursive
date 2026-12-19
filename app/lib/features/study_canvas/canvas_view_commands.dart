@@ -39,12 +39,14 @@ class CanvasViewActions {
   ViewportBase get viewport => scope.viewport;
   bool visit(bool forward) {
     final d = scope.document!;
-    return viewport.motion.visit(
+    final moved = viewport.motion.visit(
       d,
       forward: forward,
       reduceMotion: MediaQuery.disableAnimationsOf(scope.context),
       isCurrent: () => identical(d, scope.document),
     );
+    if (moved) viewport.visibility.clearSearchHit();
+    return moved;
   }
 
   bool fitSelection() {
