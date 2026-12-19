@@ -153,6 +153,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
   @override
   bool routeContact(PointerDownEvent e) {
     final d = document!;
+    d.endNudge();
     final decision = contacts.begin(e, d.camera, d.zoom);
     if (decision == ContactDecision.blocked) return false;
     canvasScope.viewport.motion.interrupt();
@@ -629,6 +630,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
 
   @override
   void cancelInteraction() {
+    document?.endNudge();
     canvasScope.viewport.motion.interrupt();
     final d = document;
     final origin = contacts.initialView;

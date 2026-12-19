@@ -109,6 +109,17 @@ class TransformUndo extends DocumentUndo {
   final List<StudyCard> cards;
   final List<StudyStroke> ink;
 
+  bool sameTargets(List<StudyCard> nextCards, List<StudyStroke> nextInk) {
+    if (cards.length != nextCards.length || ink.length != nextInk.length) return false;
+    for (int i = 0; i < cards.length; i++) {
+      if (cards[i].id != nextCards[i].id) return false;
+    }
+    for (int i = 0; i < ink.length; i++) {
+      if (ink[i].id != nextInk[i].id) return false;
+    }
+    return true;
+  }
+
   @override
   TransformUndo inverse(StudyHistoryTarget d) => TransformUndo(
     [for (final source in cards) ?d.cardById(source.id)?.copy()],

@@ -211,6 +211,7 @@ class _PlayerPageState extends State<PlayerPage> {
   @override
   void dispose() {
     _sub?.cancel();
+    FocusManager.instance.removeListener(_checkArrowFocus);
     _holdTimer?.cancel();
     _focus.dispose();
     if (_reportRecordingPosition case final listener?) ctl.position.removeListener(listener);
@@ -251,7 +252,30 @@ class _PlayerPageState extends State<PlayerPage> {
             ctx.findAncestorStateOfType<EditableTextState>() != null);
   }
 
+  void _checkArrowFocus() {
+    if (!_focus.hasFocus || _typing() || _canvas.currentState?.readingDocument == true) {
+      _releaseRightArrow();
+    }
+  }
+
+  void _releaseRightArrow() {
+    FocusManager.instance.removeListener(_checkArrowFocus);
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    if (_held) ctl.endBoost();
+    _held = false;
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    // A card nudge consumes key down. Only a press started by this player
+    // may seek on release, even if the selection has changed in between.
+    if (e.logicalKey == LogicalKeyboardKey.arrowRight && e is KeyUpEvent) {
+      if (_holdTimer == null) return KeyEventResult.ignored;
+      final seek = !_held && !_typing() && _canvas.currentState?.readingDocument != true;
+      _releaseRightArrow();
+      if (seek) _view.currentState?.seekBy(context.read<UiPrefs>().seekStepSec);
+      return KeyEventResult.handled;
+    }
     if (_typing()) return KeyEventResult.ignored;
     if (_canvasMode && (_canvas.currentState?.handleKey(e) ?? false)) {
       return KeyEventResult.handled;
@@ -262,19 +286,14 @@ class _PlayerPageState extends State<PlayerPage> {
     final v = _view.currentState;
     if (k == LogicalKeyboardKey.arrowRight) {
       if (e is KeyDownEvent) {
-        _held = false;
+        _releaseRightArrow();
+        FocusManager.instance.addListener(_checkArrowFocus);
         _holdTimer = Timer(const Duration(milliseconds: 350), () {
+          _checkArrowFocus();
+          if (_holdTimer == null) return;
           _held = true;
           ctl.startBoost();
         });
-      } else if (e is KeyUpEvent) {
-        _holdTimer?.cancel();
-        if (_held) {
-          ctl.endBoost();
-        } else {
-          v?.seekBy(prefs.seekStepSec);
-        }
-        _held = false;
       }
       return KeyEventResult.handled;
     }

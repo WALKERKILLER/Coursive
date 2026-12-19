@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
 import 'spatial_list.dart';
@@ -144,18 +145,23 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   Iterable<StudyPluginObject> pluginsIn(Rect area) => _plugins.within(area);
   List<UndoStep> _undo = [];
   final _redo = <DocumentUndo>[];
+  ({TransformUndo step, int edit, int plugin, Stopwatch clock})? _nudge;
+  void endNudge() => _nudge = null;
 
   void inheritUndo(DocumentModel previous, {required bool keepSnapshots}) {
+    endNudge();
     _undo = previous._undo;
     if (!keepSnapshots) discardSnapshotUndo();
   }
 
   void discardSnapshotUndo() {
+    endNudge();
     _undo.removeWhere((step) => step is DocumentUndo);
     _redo.clear();
   }
 
   void addReceiptUndo(String key, int time, Future<void> Function() apply) {
+    endNudge();
     if (_undo.whereType<ReceiptUndo>().any((s) => s.key == key)) return;
     final step = ReceiptUndo(key, apply, time);
     final next = _undo.indexWhere((s) => s.time > time);
@@ -165,10 +171,12 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   }
 
   void removeReceiptUndo(String key) {
+    endNudge();
     _undo.removeWhere((s) => s is ReceiptUndo && s.key == key);
     _redo.clear();
   }
 
+  int get debugUndoDepth => kDebugMode ? _undo.length : 0;
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
   bool visible(String id) => layers.any((a) => a.id == id && a.visible);
@@ -229,6 +237,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
 
   @override
   void dispose() {
+    endNudge();
     _ink.pictures.dispose();
     _cards.release();
     _plugins.boundsChanged = null;
@@ -298,8 +307,23 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
 
   void checkpoint() => _record(HistorySnapshot(this));
 
-  void checkpointTransform(List<StudyCard> cards, List<StudyStroke> ink) =>
-      _record(TransformUndo(cards, ink));
+  void checkpointTransform(List<StudyCard> cards, List<StudyStroke> ink, {bool nudge = false}) {
+    final previous = _nudge;
+    // A nudge moves the same write set repeatedly. Keep its first geometry
+    // while the current document remains exactly one committed edit ahead.
+    if (nudge && previous != null && previous.edit == edit && previous.plugin == pluginRevision &&
+        previous.clock.elapsedMilliseconds <= 800 && _undo.lastOrNull == previous.step &&
+        previous.step.sameTargets(cards, ink)) {
+      previous.clock.reset();
+      _nudge = (step: previous.step, edit: edit + 1, plugin: pluginRevision, clock: previous.clock);
+      return;
+    }
+    final step = TransformUndo(cards, ink);
+    _record(step);
+    if (nudge) {
+      _nudge = (step: step, edit: edit + 1, plugin: pluginRevision, clock: Stopwatch()..start());
+    }
+  }
 
   void checkpointConnection(String id) => _record(ConnectionUndo.capture(this, id));
 
@@ -308,6 +332,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   void checkpointInkTail(int start) => _record(AppendUndo(start, strokes.sublist(start)));
 
   void _record(DocumentUndo step) {
+    endNudge();
     _undo.add(step);
     if (_undo.length > 40) _undo.removeAt(0);
     _redo.clear();
@@ -320,6 +345,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   }
 
   Future<void> undo() async {
+    endNudge();
     if (_erase != null || !canUndo) return;
     final last = _undo.last;
     if (last is ReceiptUndo) {
@@ -332,6 +358,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   }
 
   void redo() {
+    endNudge();
     if (_erase != null || !canRedo) return;
     final step = _redo.removeLast();
     _undo.add(step.inverse(this));

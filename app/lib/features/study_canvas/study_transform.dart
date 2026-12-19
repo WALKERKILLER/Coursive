@@ -98,12 +98,13 @@ class StudyTransformSession extends ChangeNotifier {
     Set<String> cards,
     Set<String> ink, {
     required this.pivot,
+    this.nudge = false,
   }) : singleCard = cards.length == 1 && ink.isEmpty,
        originals = [for (final c in document.cardsById(cards)) c.copy()],
        originalInk = document.selectedInk(cards, ink) {
     allowed = document.canRotateSelection(cards, ink);
   }
-  final bool singleCard;
+  final bool singleCard, nudge;
   final StudyDocument document;
   final List<StudyCard> originals;
   final List<StudyStroke> originalInk;
@@ -302,7 +303,7 @@ class StudyTransformSession extends ChangeNotifier {
         originalInk.any((e) => !identical(document.strokeById(e.id), e))) {
       return false;
     }
-    document.checkpointTransform(originals, originalInk);
+    document.checkpointTransform(originals, originalInk, nudge: nudge);
     for (final old in originals) {
       final card = document.cardById(old.id)!;
       final next = projectedCard(old);
