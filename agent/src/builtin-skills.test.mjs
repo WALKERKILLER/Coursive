@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {copyFile,mkdtemp,rm,mkdir,symlink,writeFile} from "node:fs/promises";
+import {copyFile,mkdtemp,readFile,rm,mkdir,symlink,writeFile} from "node:fs/promises";
 import {join} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {tmpdir} from "node:os";
@@ -66,4 +66,13 @@ test("handout reuses daemon evidence from a catalog read, stages only and refuse
  const {passages}=JSON.parse(read.content[0].text);
  await workspace.propose({operations:[{...op,evidence_ids:[passages[0].evidence_id]}]});
  assert.equal(workspace.view.canvas_receipt.state,"pending");
+});
+
+test("android workspace packager includes built-in skills",async()=>{
+ const script=await readFile(new URL("../../app/android/workspace/prepare.py",import.meta.url),"utf8");
+ const match=/for rel in \[([^\]]+)\]:/.exec(script);
+ assert.ok(match,"missing agent archive entry list in prepare.py");
+ for(const entry of ["package.json","package-lock.json","src","plugins","skills"]){
+  assert.match(match[1],new RegExp(`["']${entry.replace(".","\\.")}["']`),`prepare.py must package ${entry}`);
+ }
 });
