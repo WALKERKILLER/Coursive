@@ -941,9 +941,16 @@ String _repairText(Map repair) => switch (repair['kind']) {
       'lecture' => l10n.upgradeMissingLecture,
       'courseware' => l10n.upgradeMissingCourseware,
       'course' => l10n.upgradeMissingCourse,
+      'note' => l10n.upgradeMissingNote,
+      'canvas' => l10n.upgradeMissingCanvas,
+      'link' => l10n.upgradeMissingLink,
       _ => l10n.upgradeMissingFile,
     },
   ),
+  'canvas_preserved' => l10n.upgradeRepairCanvas('${repair['path']}'),
+  'conversations_detached' => l10n.upgradeRepairDetached(repair['count'] as int? ?? 0),
+  'records_preserved' => l10n.upgradeRepairPreserved(repair['count'] as int? ?? 0),
+  'records_verbatim' => l10n.upgradeRepairVerbatim(repair['count'] as int? ?? 0),
   _ => '${repair['kind']}',
 };
 

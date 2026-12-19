@@ -158,7 +158,10 @@ func TestUpgradeCrashMatrix(t *testing.T) {
 		})
 	}
 }
-func TestUnresolvedStrokeAborts(t *testing.T) {
+
+// A chat citing a stroke erased since keeps its anchor as it was; the
+// upgrade neither refuses the library nor binds the anchor elsewhere.
+func TestErasedStrokeStaysDangling(t *testing.T) {
 	src := v4.Build(t)
 	name := filepath.Join(src, "courses/c/l/study-conversations/chat.json")
 	data, err := os.ReadFile(name)
@@ -168,8 +171,16 @@ func TestUnresolvedStrokeAborts(t *testing.T) {
 	if err := os.WriteFile(name, bytes.ReplaceAll(data, []byte(`"stroke"`), []byte(`"removed"`)), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Stage(t.Context(), src, src, "shared-library", nil); err == nil || !strings.Contains(err.Error(), "unresolved") {
-		t.Fatalf("expected broken reference: %v", err)
+	l, err := Stage(t.Context(), src, src, "shared-library", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(src + ".migrating") })
+	if l.Counts.Dangling == 0 {
+		t.Fatalf("counts %+v", l.Counts)
+	}
+	if _, err := Verify(t.Context(), src, src+".migrating"); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -222,6 +233,138 @@ func TestDanglingLegacyLinksAreRedirected(t *testing.T) {
 	}
 	if links.Aliases["lecture/absent"] != personal {
 		t.Fatalf("lecture fallback %q", links.Aliases["lecture/absent"])
+	}
+}
+
+// Old libraries carry damage the old app shrugged off: reasoning that
+// guessed at link kinds, transcripts cut short or copied by a sync
+// conflict, a lecture folder copied twice, half-written records and links
+// to things deleted since. None of it may refuse the library, and none of
+// it may disappear: each record is converted, redirected or preserved.
+func TestDamagedLibraryUpgrades(t *testing.T) {
+	src := v4.Build(t)
+	sha := strings.Repeat("a", 64)
+	for rel, body := range map[string]string{
+		"agent/sessions-meta.json": `{"assistant":{"course_id":"C"},"guess":{"course_id":"C"},"gone":{"course_id":"C","canvas_id":"lec:deleted"}}`,
+		"agent/sessions/a_guess.jsonl": "{\"type\":\"session\",\"id\":\"guess\"}\n" +
+			"{\"type\":\"message\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"Maybe `coursive://asset/...`? The scheme is coursive://. Seek with coursive://seek?t=5.\"}]}}\n",
+		"agent/sessions/b_gone.jsonl":                 "{\"type\":\"session\",\"id\":\"gone\"}\n{\"text\":\"[Watch](coursive://lecture/L?t=2)\"}\n",
+		"agent/sessions/c_cut.jsonl":                  "{\"type\":\"sess",
+		"agent/sessions/d_guess (conflict).jsonl":     "{\"type\":\"session\",\"id\":\"guess\"}\n",
+		v4.Lecture + "/study-conversations/half.json": `{"id":`,
+		"quizzes/half.json":                           `{`,
+		v4.Lecture + "/slides/index.json":             `{"items":[`,
+		v4.Lecture + "/notes/Links-x2.md": "[here](coursive://seek?t=3) [n](coursive://note/n) [gone](coursive://note/gone) " +
+			"[card](coursive://notebook/ffffffffffffffffffffffffffffffff/card) " +
+			"[desk](coursive://material/ffffffffffffffffffffffffffffffff?file=a.pdf&sha256=" + sha + ") " +
+			"[half](coursive://lecture/L?t=1.5) [bad](coursive://lecture/L?t=soon) [p0](coursive://courseware/L?file=slides.pdf&page=0)\n",
+		v4.Lecture + "/notes/Odd-x3.md":                                "[odd](coursive://lecture/%zz)\n",
+		"courses/c/copy/lecture.json":                                  `{"id":"L","course_id":"C","title":"Lecture"}`,
+		"notebooks/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/notebook.json":     `{"id":`,
+		"notebooks/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/study-canvas.json": `{}`,
+	} {
+		name := filepath.Join(src, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(name), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l, err := Stage(t.Context(), src, src, "shared-library", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(src + ".migrating") })
+	if _, err := Verify(t.Context(), src, src+".migrating"); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Repair{}
+	for _, r := range l.Repairs {
+		got[r.Kind+"/"+r.Missing+r.Path] = r
+	}
+	for key, count := range map[string]int{
+		"canvas_preserved/courses/c/copy":                             0,
+		"canvas_preserved/notebooks/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee": 0,
+		"conversations_detached/":                                     1,
+		"records_preserved/":                                          4,
+		"records_verbatim/":                                           2,
+		"links_redirected/link":                                       1,
+		"links_redirected/lecture":                                    1,
+		"links_redirected/note":                                       1,
+		"links_redirected/canvas":                                     1,
+		"links_redirected/file":                                       1,
+	} {
+		if r, ok := got[key]; !ok || r.Count != count {
+			t.Errorf("repair %s: %+v in %+v", key, r, l.Repairs)
+		}
+	}
+	dst, err := os.OpenRoot(src + ".migrating")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dst.Close()
+	var note []byte
+	err = fs.WalkDir(dst.FS(), ".", func(name string, d fs.DirEntry, err error) error {
+		if err == nil && strings.Contains(name, "Links-x2") {
+			note, err = dst.ReadFile(name)
+		}
+		return err
+	})
+	if err != nil || note == nil {
+		t.Fatal("note lost", err)
+	}
+	for _, want := range []string{"coursive://note/n)", "start_ms=1500", "start_ms=3000"} {
+		if !bytes.Contains(note, []byte(want)) {
+			t.Errorf("note lacks %s: %s", want, note)
+		}
+	}
+	for _, gone := range []string{"coursive://seek", "page=0", "t=soon", "coursive://notebook", "coursive://lecture"} {
+		if bytes.Contains(note, []byte(gone)) {
+			t.Errorf("note keeps %s: %s", gone, note)
+		}
+	}
+}
+
+func TestCanvasDocumentUnknownAndExtraSegmentLinks(t *testing.T) {
+	src := v4.Build(t)
+	materialID := spaces.Key("shared-library", "material", v4.Lecture+"/courseware/slides.pdf")
+	canvasPath := filepath.Join(src, filepath.FromSlash("notebooks/0123456789abcdef0123456789abcdef/study-canvas.json"))
+	raw, err := os.ReadFile(canvasPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	injected := bytes.Replace(
+		raw,
+		[]byte(`"Independent"`),
+		[]byte(`"[guess](coursive://asset/x) [extra](coursive://material/`+materialID+`/child)"`),
+		1,
+	)
+	if bytes.Equal(raw, injected) {
+		t.Fatal("failed to inject links into study-canvas.json")
+	}
+	if err := os.WriteFile(canvasPath, injected, 0600); err != nil {
+		t.Fatal(err)
+	}
+	l, err := Stage(t.Context(), src, src, "shared-library", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(src + ".migrating") })
+	if _, err := Verify(t.Context(), src, src+".migrating"); err != nil {
+		t.Fatal(err)
+	}
+	var linkRepairs, fileRepairs int
+	for _, r := range l.Repairs {
+		if r.Kind == "links_redirected" && r.Missing == "link" {
+			linkRepairs = r.Count
+		}
+		if r.Kind == "links_redirected" && r.Missing == "file" {
+			fileRepairs = r.Count
+		}
+	}
+	if linkRepairs != 1 || fileRepairs != 1 {
+		t.Fatalf("unexpected repairs: %+v", l.Repairs)
 	}
 }
 
@@ -442,8 +585,30 @@ func TestMissingCitationRequiresMatchingCaptureOrPage(t *testing.T) {
 			active := filepath.Join(t.TempDir(), "library")
 			l, err := Stage(t.Context(), src, active, "sample", nil)
 			if mode != "page" && mode != "capture" {
-				if err == nil || !strings.Contains(err.Error(), "unresolved anchor") {
-					t.Fatalf("accepted wrong target: %v", err)
+				// No capture matches the selection: the citation keeps naming
+				// the deleted card and never borrows another picture.
+				if err != nil || l.Counts.Dangling == 0 {
+					t.Fatalf("refused or lost the citation: %+v %v", l.Counts, err)
+				}
+				found := false
+				err = filepath.WalkDir(active+".migrating", func(name string, d fs.DirEntry, err error) error {
+					if err != nil || d.IsDir() || filepath.Base(name) != "tree.json" {
+						return err
+					}
+					data, err := os.ReadFile(name)
+					if err == nil && bytes.Contains(data, []byte(`"deleted"`)) {
+						found = true
+						if bytes.Contains(data, []byte("snapshotMaterialId")) {
+							t.Fatalf("bound a wrong target: %s", data)
+						}
+					}
+					return err
+				})
+				if err != nil || !found {
+					t.Fatal("citation lost", err)
+				}
+				if _, err := Verify(t.Context(), src, active+".migrating"); err != nil {
+					t.Fatal(err)
 				}
 				return
 			}

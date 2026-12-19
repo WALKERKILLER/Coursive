@@ -59,3 +59,39 @@ func TestDeviceTranscriptChangedAfterStage(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDeviceTranscriptPreservedFromDataDir(t *testing.T) {
+	source, data := v4.Build(t), t.TempDir()
+	dir := filepath.Join(data, "agent", "sessions")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{
+		"a_ok.jsonl":       `{"type":"session","id":"from-device","version":3}` + "\n",
+		"b_conflict.jsonl": `{"type":"session","id":"from-device","version":3}` + "\n",
+		"c_cut.jsonl":      `{"type":"sess`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	in := Inputs{DataDir: data}
+	l, err := in.Stage(t.Context(), source, source, "shared-library", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shadow := source + ".migrating"
+	t.Cleanup(func() { os.RemoveAll(shadow) })
+	if _, err := in.Verify(t.Context(), source, shadow); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, r := range l.Repairs {
+		if r.Kind == "records_preserved" && r.Count == 2 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected 2 preserved device transcripts, got %+v", l.Repairs)
+	}
+}

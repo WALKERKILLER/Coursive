@@ -5766,5 +5766,16 @@
   "folderEmptyBody": "把课件、录像或笔记拖到这里，或点「导入文件」。",
   "folderCanvasHint": "点文件预览，点右侧按钮放到画布中央",
   "folderCourseHint": "录像、课件、笔记与作业",
-  "shelfUnfiledHint": "还没放进课程的资料和画布"
+  "shelfUnfiledHint": "还没放进课程的资料和画布",
+  "upgradeMissingLink": "地址",
+  "upgradeMissingNote": "笔记",
+  "upgradeMissingCanvas": "画布",
+  "upgradeRepairCanvas": "重复或损坏的画布文件夹 {path} 已原样保存到恢复区",
+  "@upgradeRepairCanvas": {"placeholders": {"path": {"type": "String"}}},
+  "upgradeRepairDetached": "{count} 段对话所属的画布已删除，现在不再关联画布",
+  "@upgradeRepairDetached": {"placeholders": {"count": {"type": "int"}}},
+  "upgradeRepairPreserved": "{count} 条无法读取的记录已原样保存到恢复区",
+  "@upgradeRepairPreserved": {"placeholders": {"count": {"type": "int"}}},
+  "upgradeRepairVerbatim": "{count} 个文件无法转换，已原样保留",
+  "@upgradeRepairVerbatim": {"placeholders": {"count": {"type": "int"}}}
 }

@@ -45,6 +45,10 @@ type Tree struct {
 	Links    spaces.LinkCodec
 	Paths    map[string]spaces.Material
 	Metadata map[string]string
+	// Unreadable holds canvas folders whose identity file is damaged or
+	// repeats another folder's; their files are preserved, not converted.
+	Unreadable map[string]bool
+	detached   int
 	// Repairs lists the defects in the old library that conversion fixed
 	// instead of refusing it, in the order found.
 	Repairs []Repair
@@ -136,7 +140,7 @@ func Discover(ctx context.Context, root *os.Root, libraryID string) (*Tree, erro
 	}
 	f := spaces.Format{Version: spaces.Version, LibraryID: libraryID}
 	home := f.NewSpace("personal", "个人空间")
-	t := &Tree{Root: root, Format: f, Files: files, Owners: map[string]*spaces.Space{}, Boards: map[string]*Board{}, Spaces: map[string]*spaces.Space{"space:personal": &home}, Personal: &home, Links: spaces.LinkCodec{Aliases: map[string]string{}}, Paths: map[string]spaces.Material{}, Metadata: map[string]string{}}
+	t := &Tree{Root: root, Format: f, Files: files, Owners: map[string]*spaces.Space{}, Boards: map[string]*Board{}, Spaces: map[string]*spaces.Space{"space:personal": &home}, Personal: &home, Links: spaces.LinkCodec{Aliases: map[string]string{}}, Paths: map[string]spaces.Material{}, Metadata: map[string]string{}, Unreadable: map[string]bool{}}
 	var ownership struct{ States, Owners map[string]string }
 	const owner = "spaces/ownership.json"
 	if err := spaces.Read(root, owner, &ownership); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -193,30 +197,63 @@ func Discover(ctx context.Context, root *os.Root, libraryID string) (*Tree, erro
 			t.Links.Aliases[k] = spaces.URI("space", dest.ID)
 		}
 	}
-	ids := map[string]bool{}
-	for _, file := range files {
-		dir := path.Dir(file.Name)
-		base := path.Base(file.Name)
-		notebook := base == "notebook.json" && strings.HasPrefix(dir, "notebooks/") && strings.Count(dir, "/") == 1
+	canvasFile := func(name string) (dir string, notebook bool, ok bool) {
+		dir, base := path.Dir(name), path.Base(name)
+		notebook = base == "notebook.json" && strings.HasPrefix(dir, "notebooks/") && strings.Count(dir, "/") == 1
 		lecture := base == "lecture.json" && (t.Owners[path.Dir(dir)] != nil || strings.HasPrefix(dir, "lectures/"))
-		if !lecture && !notebook {
-			continue
-		}
+		return dir, notebook, lecture || notebook
+	}
+	readIdentity := func(name string, notebook bool) (identity, string, error) {
 		var m identity
-		if err := spaces.Read(root, file.Name, &m); err != nil {
-			return nil, err
+		if err := spaces.Read(root, name, &m); err != nil && !malformed(err) {
+			return m, "", err
 		}
 		if m.ID == "" {
-			return nil, fmt.Errorf("missing identity at %s", file.Name)
+			return m, "", nil
 		}
-		id := "lec:" + m.ID
 		if notebook {
-			id = "nb:" + m.ID
+			return m, "nb:" + m.ID, nil
 		}
-		if ids[id] {
-			return nil, fmt.Errorf("duplicate canvas %q", id)
+		return m, "lec:" + m.ID, nil
+	}
+	// A folder copied by a sync conflict repeats its ID. The copy holding
+	// the most files keeps it, the first by name among equals.
+	weight := map[string]int{}
+	for _, file := range files {
+		for dir := path.Dir(file.Name); dir != "."; dir = path.Dir(dir) {
+			weight[dir]++
 		}
-		ids[id] = true
+	}
+	keeper := map[string]string{}
+	for _, file := range files {
+		dir, notebook, ok := canvasFile(file.Name)
+		if !ok {
+			continue
+		}
+		_, id, err := readIdentity(file.Name, notebook)
+		if err != nil {
+			return nil, err
+		}
+		if held, taken := keeper[id]; id != "" && (!taken || weight[dir] > weight[held]) {
+			keeper[id] = dir
+		}
+	}
+	for _, file := range files {
+		dir, notebook, ok := canvasFile(file.Name)
+		if !ok {
+			continue
+		}
+		m, id, err := readIdentity(file.Name, notebook)
+		if err != nil {
+			return nil, err
+		}
+		// A half-written identity, or the other copy of a repeated one: its
+		// folder is preserved byte for byte instead of refusing the library.
+		if id == "" || keeper[id] != dir {
+			t.Unreadable[dir] = true
+			t.Repairs = append(t.Repairs, Repair{Kind: "canvas_preserved", Path: dir})
+			continue
+		}
 		if m.Course == "" && len(m.Packs) > 0 {
 			m.Course = m.Packs[0]
 		}
@@ -270,6 +307,24 @@ func Discover(ctx context.Context, root *os.Root, libraryID string) (*Tree, erro
 		return nil, errors.New("empty legacy tree")
 	}
 	return t, nil
+}
+
+// malformed reports a record that is not the JSON it should be, as opposed
+// to one that cannot be read at all.
+func malformed(err error) bool {
+	var syntax *json.SyntaxError
+	var kind *json.UnmarshalTypeError
+	return errors.As(err, &syntax) || errors.As(err, &kind)
+}
+
+// unreadable reports a file inside a preserved canvas folder.
+func (t *Tree) unreadable(name string) bool {
+	for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
+		if t.Unreadable[dir] {
+			return true
+		}
+	}
+	return false
 }
 
 func (t *Tree) Owner(name string) (*spaces.Space, *Board) {

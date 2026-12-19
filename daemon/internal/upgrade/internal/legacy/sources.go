@@ -39,9 +39,10 @@ func (t *Tree) bindSources() error {
 			}
 			var files []any
 			for _, v := range list(meta["files"]) {
+				// An entry the old app could not read either lists nothing.
 				item, ok := v.(object)
 				if !ok {
-					return fmt.Errorf("invalid source file at %s", dir)
+					continue
 				}
 				rel := str(item["path"])
 				if rel == "" {

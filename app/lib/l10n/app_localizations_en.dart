@@ -10860,4 +10860,57 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shelfUnfiledHint => 'Materials and canvases not yet in a course';
+
+  @override
+  String get upgradeMissingLink => 'address';
+
+  @override
+  String get upgradeMissingNote => 'note';
+
+  @override
+  String get upgradeMissingCanvas => 'canvas';
+
+  @override
+  String upgradeRepairCanvas(String path) {
+    return 'Kept the duplicate or damaged canvas folder $path unchanged in the recovery area';
+  }
+
+  @override
+  String upgradeRepairDetached(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count conversations belonged',
+      one: '1 conversation belonged',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'are',
+      one: 'is',
+    );
+    return '$_temp0 to a deleted canvas and $_temp1 now kept without one';
+  }
+
+  @override
+  String upgradeRepairPreserved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unreadable records were',
+      one: '1 unreadable record was',
+    );
+    return '$_temp0 kept unchanged in the recovery area';
+  }
+
+  @override
+  String upgradeRepairVerbatim(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files couldn’t be converted and were',
+      one: '1 file couldn’t be converted and was',
+    );
+    return '$_temp0 kept as-is';
+  }
 }
