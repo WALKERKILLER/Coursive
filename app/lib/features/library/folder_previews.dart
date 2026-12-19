@@ -1,15 +1,17 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as path;
 
 import '../../core/api.dart';
 import '../../core/models.dart';
+import '../../core/open_path.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/loading.dart';
 import '../../widgets/states.dart';
-import 'canvas_folder_browser.dart' show openFolderOriginal;
 import 'markdown_focus_reader.dart';
 import 'markdown_material.dart';
 import 'material_entry.dart';
@@ -289,5 +291,46 @@ class _FolderImageViewerState extends State<FolderImageViewer> {
         ),
       ),
     );
+  }
+}
+
+Future<void> openFolderOriginal(
+  Api api,
+  String id,
+  String relative,
+  String? root,
+  String libraryDir, {
+  required bool Function() currentOwner,
+}) async {
+  if (root == null || libraryDir.isEmpty) {
+    throw UserFacingError(l10n.studyEvidenceMissing);
+  }
+  // Recheck the owning folder and canonical local path before handing a file to the OS.
+
+  final current = await api.listCanvasFolder(
+    id,
+    path.posix.dirname(relative) == '.' ? '' : path.posix.dirname(relative),
+  );
+  if (!currentOwner() ||
+      current['library_dir'] != libraryDir ||
+      !(current['items'] as List).any(
+        (it) => it['path'] == relative && it['directory'] == false,
+      )) {
+    throw UserFacingError(l10n.studyEvidenceMissing);
+  }
+  final base = await Directory(root).resolveSymbolicLinks();
+  final local = path.normalize(
+    path.joinAll([
+      base,
+      ...path.posix.split(libraryDir),
+      ...path.posix.split(relative),
+    ]),
+  );
+  if (!path.isWithin(base, local) ||
+      !path.equals(await File(local).resolveSymbolicLinks(), local)) {
+    throw UserFacingError(l10n.studyEvidenceMissing);
+  }
+  if (!currentOwner() || !(await openStudyOriginal(local))) {
+    throw UserFacingError(l10n.studyEvidenceMissing);
   }
 }
