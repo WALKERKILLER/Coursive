@@ -20,6 +20,29 @@ import 'package:coursive/widgets/ui_fabric/components/formula.dart';
 import 'package:coursive/widgets/ui_fabric/components/plot.dart';
 
 void main() {
+  testWidgets('a resolved reference can be pinned; a missing one cannot', (t) async {
+    final pinned = <String>[];
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CoursiveMarkdown(
+            '```ui:ref\nkind: quiz id: q\n```\n```ui:ref\nkind: quiz id: gone\n```',
+            fabric: UiFabricContext(
+              UiFabricSurface.sidebar,
+              scopeId: 'a',
+              store: UiFabricSessionStore(),
+              resolveRef: (kind, id) => id == 'q' ? const Text('Quiz q') : null,
+              onPinBlock: (block, _) => pinned.add(block.kind),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Quiz q'), findsOneWidget);
+    expect(find.text('无法在此处查看该内容'), findsOneWidget);
+    await t.tap(find.byTooltip('钉到画布'));
+    expect(pinned, ['ref']);
+  });
   for (final reduced in [true, false]) {
     testWidgets('flip and arrow navigation, reduced=$reduced', (t) async {
       final host = UiFabricContext(

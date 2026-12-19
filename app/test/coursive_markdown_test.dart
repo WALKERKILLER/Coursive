@@ -242,6 +242,13 @@ void main() {
     expect(prepareMarkdown(r'价格 $ 5 + $ 10'), r'价格 $ 5 + $ 10');
   });
 
+  test('a fence nested in a list item keeps its timestamps literal', () {
+    const md = '10. 步骤\n\n    ```python\n    # [01:20]\n    ```\n\n正文 [01:20]';
+    final out = prepareMarkdown(md);
+    expect(out, contains('    # [01:20]\n'));
+    expect(out, contains('正文 [01:20](coursive://seek?t=80)'));
+  });
+
   testWidgets('every formula renders as parsed math', (t) async {
     await t.pumpWidget(MaterialApp(
       home: Scaffold(body: SingleChildScrollView(child: CoursiveMarkdown(note, onRef: (_) {}))),

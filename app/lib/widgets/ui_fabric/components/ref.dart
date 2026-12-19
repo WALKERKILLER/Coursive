@@ -10,7 +10,24 @@ import '../fabric_context.dart';
 Widget fabricRef(BuildContext context, FabricBinding view) {
   if (view.block.reference case (final kind, final id)) {
     final resolved = view.host.resolveRef?.call(kind, id);
-    if (resolved != null) return resolved;
+    if (resolved != null) {
+      final pin = view.host.onPinBlock;
+      if (pin == null || !view.block.closed) return resolved;
+      // The result keeps its own card; only the pin sits beside it.
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: resolved),
+          IconButton(
+            tooltip: l10n.fabricPin,
+            visualDensity: VisualDensity.compact,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            icon: const Icon(Icons.push_pin_rounded, size: 20),
+            onPressed: () => pin(view.block, view.state),
+          ),
+        ],
+      );
+    }
   }
   final theme = Theme.of(context);
   final muted = theme.colorScheme.onSurfaceVariant;
