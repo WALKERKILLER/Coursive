@@ -175,7 +175,9 @@ class AppState extends ChangeNotifier
     }
     _acknowledging = null;
     jobs.clear();
-    agent = const {'state': 'starting'};
+    agent = snapshot['agent'] is Map
+        ? (snapshot['agent'] as Map).cast<String, dynamic>()
+        : const {'state': 'starting'};
     plugins = [];
     courses = [];
     coursesLoaded = false;
