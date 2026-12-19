@@ -360,6 +360,7 @@ class StudyCanvasState extends State<StudyCanvas>
     for (final c in _canvasScope.reader.markdownScroll.values) {
       c.dispose();
     }
+    _canvasScope.evidence.disposeAnchors();
     _canvasScope.evidence.evidenceFocus.dispose();
     _canvasScope.reader.readerEvidence.dispose();
     _canvasScope.reader.focusedMarkdown.dispose();

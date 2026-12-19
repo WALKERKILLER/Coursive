@@ -1,3 +1,4 @@
+import 'anchor_hotspot.dart';
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import 'canvas_tool_widgets.dart';
@@ -229,8 +230,9 @@ mixin CanvasCards on SceneBase {
     padding: EdgeInsets.all(c.passageNote ? Space.md : 20),
     child: Align(
       alignment: Alignment.topLeft,
-      child: SelectableText(
-        c.text,
+      child: LinkedPlainText(
+        card: c,
+        owner: canvasScope.evidence,
         onSelectionChanged: (selection, cause) {
           if (!selection.isCollapsed) {
             canvasScope.edits.selection

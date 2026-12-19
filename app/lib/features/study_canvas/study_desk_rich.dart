@@ -104,7 +104,15 @@ mixin CanvasRichDeskPreview on DeskBase {
           shrinkWrap: true,
           children: [
             for (final op in (draft['operations'] as List).whereType<Map>())
-              if (const {'add', 'add_lecture_card', 'add_material_card'}.contains(op['op']))
+              if (op['op'] == 'link_anchor' &&
+                  op['source'] is Map && op['source']['card'] is String &&
+                  op['target'] is Map && op['target']['card'] is String)
+                ListTile(
+                  leading: const Icon(Icons.link),
+                  title: Text('${op['preview']}'),
+                  subtitle: Text('${op['source']['card']} → ${op['target']['card']} · ${op['relation']}'),
+                )
+              else if (const {'add', 'upsert_term_card', 'add_quiz_card', 'add_lecture_card', 'add_material_card'}.contains(op['op']))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 16),
                   child: Column(

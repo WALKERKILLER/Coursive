@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'spatial_list.dart';
 import 'study_card.dart';
 import 'study_content.dart';
+import 'study_geometry.dart' show rotatedFrameBounds;
 import 'study_ink.dart';
 
 class IndexedStrokes extends SpatialList<StudyStroke> {
@@ -19,6 +20,7 @@ class IndexedStrokes extends SpatialList<StudyStroke> {
   // Keep only additional members, including chunks and eraser fragments.
   final _fragments = <String, Set<String>>{};
   final pictures = StrokePictures();
+  void Function(StudyStroke)? retired;
   int pointCount = 0;
   Iterable<StudyStroke> anchored(String id) => ordered(anchors[id] ?? const []);
   Iterable<StudyStroke> gestures(Set<String> ids) => ordered([
@@ -38,6 +40,7 @@ class IndexedStrokes extends SpatialList<StudyStroke> {
   @override
   void detached(StudyStroke value) {
     value.detachCache(pictures);
+    retired?.call(value);
     pointCount -= value.points.length;
     anchors[value.anchor]?.remove(value.id);
     if (anchors[value.anchor]?.isEmpty == true) anchors.remove(value.anchor);
@@ -49,7 +52,7 @@ class IndexedStrokes extends SpatialList<StudyStroke> {
 }
 
 class CardIndex extends SpatialList<StudyCard> {
-  CardIndex() : super((c) => c.id, (c) => c.visualBounds);
+  CardIndex() : super((c) => c.id, (c) => rotatedFrameBounds(c.rect, c.rotation));
   final derived = <String>{};
   void _track(StudyCard value) {
     if (value.derivedAsideCard) {

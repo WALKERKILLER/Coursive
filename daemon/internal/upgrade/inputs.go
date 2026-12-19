@@ -12,7 +12,11 @@ import (
 type Inputs struct{ DataDir string }
 
 func (in Inputs) discover(ctx context.Context, root *os.Root, id string) (*legacy.Tree, func(), error) {
-	tree, err := legacy.Discover(ctx, root, id)
+	return in.discoverProgress(ctx, root, id, nil)
+}
+
+func (in Inputs) discoverProgress(ctx context.Context, root *os.Root, id string, onFile func(int)) (*legacy.Tree, func(), error) {
+	tree, err := legacy.DiscoverProgress(ctx, root, id, onFile)
 	if err != nil {
 		return nil, nil, err
 	}

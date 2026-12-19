@@ -30,4 +30,6 @@ Compare two independent conversions, inject corruption and kills at each transit
 
 ## Evidence
 
-Pending implementation.
+[Generation tests](../../daemon/internal/bootstrap/generation_test.go) exercise acknowledgment timeout, cancellation, late acknowledgments and repeated switches. [Client lease tests](../../app/test/library_session_test.dart) cover slow drains and retired clients. [Status and import tests](../../app/test/library_import_lifecycle_test.dart) drive rollback through the event stream and distinguish rejected imports from lost acknowledgments.
+
+[Android staging tests](../../app/android/app/src/test/kotlin/io/github/walkerkiller/coursive/LegacyStagingTest.kt) check ownership and recovery. [Activation fault tests](../../daemon/internal/upgrade/activation_fault_test.go) cover interrupted joins and missing files after verification. [Conversation tests](../../daemon/internal/library/study_conversation_test.go) cover switching, deletion and restoration.

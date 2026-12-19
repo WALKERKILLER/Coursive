@@ -38,8 +38,12 @@ class StudyViewportCulling {
   static const _cardMargin = 288.0;
   final pictures = CanvasInkPictures();
   StudyDocument? _document;
+  VoidCallback? _unbind;
   final revision = ValueNotifier(0);
-  Timer? _settle;
+  Timer? _settle, _detail;
+  Offset _ahead = Offset.zero;
+  Offset? _lastCenter;
+  bool _dense = false;
   Rect? _stage;
   double _stageZoom = 0;
   double get stageZoom => _stageZoom;
@@ -88,9 +92,15 @@ class StudyViewportCulling {
   void reset() {
     _settle?.cancel();
     _settle = null;
+    _cancelDetail();
+    _ahead = Offset.zero;
+    _lastCenter = null;
+    _dense = false;
     _stage = null;
     _stageZoom = 0;
     _zoom = 1;
+    _unbind?.call();
+    _unbind = null;
     _document = null;
     _searchHit = null;
     pictures.clear();
@@ -106,6 +116,7 @@ class StudyViewportCulling {
 
   void dispose() {
     reset();
+    pictures.dispose();
     revision.dispose();
   }
 
@@ -114,10 +125,45 @@ class StudyViewportCulling {
       area.contains(view.topLeft) &&
       area.contains(view.bottomRight);
 
-  void cameraMoved(Rect view, double zoom) {
-    if (!_covers(_inner, view) ||
-        !_covers(_stage, view) ||
-        overview != _overviewAt(zoom)) {
+  void _cancelDetail() {
+    _detail?.cancel();
+    _detail = null;
+  }
+
+  void endPinch() {
+    if (_detail == null) return;
+    _cancelDetail();
+    revision.value++;
+  }
+
+  void cameraMoved(Rect view, double zoom, {bool pinching = false}) {
+    final covered = _covers(_inner, view) && _covers(_stage, view);
+    // A fast reversal at 36% should not open every reader for a single
+    // frame. Only defer replacing an already valid thumbnail stage. The
+    // camera itself, uncovered areas and pointer release are never delayed.
+    if (_dense && pinching && covered && overview && zoom >= .36) {
+      _detail ??= Timer(
+        const Duration(milliseconds: 48),
+        () => revision.value++,
+      );
+    } else {
+      _cancelDetail();
+    }
+
+    // At traversal speed use up to half a viewport of forward overscan,
+    // shared by card and ink queries. Keep ordinary pan margins unchanged.
+    final delta = view.center - (_lastCenter ?? view.center);
+    _lastCenter = view.center;
+    _ahead = Offset.zero;
+    if (!covered &&
+        _dense &&
+        !overview &&
+        _zoom == zoom &&
+        delta.distance * zoom > 64) {
+      final limit = math.min(768 / zoom, view.longestSide / 2);
+      _ahead = delta * math.min(1.5, limit / delta.distance);
+    }
+    if (!covered || overview != _overviewAt(zoom)) {
       revision.value++;
     }
     _settle?.cancel();
@@ -140,7 +186,9 @@ class StudyViewportCulling {
     final compact = dense || overview;
     if (compact &&
         _covers(_stage, view) &&
-        (pinching || (zoom >= _stageZoom * .72 && zoom <= _stageZoom * 1.45))) {
+        (pinching && zoom <= _stageZoom * 2.5 ||
+            zoom >= _stageZoom * .72 && zoom <= _stageZoom * 1.45) &&
+        _covers(_stage, view.shift(_ahead))) {
       return _stage!;
     }
     _stageZoom = zoom;
@@ -149,10 +197,14 @@ class StudyViewportCulling {
     final margin = overview
         ? _cardMargin / zoom
         : view.longestSide * (dense ? .35 : 1);
-    return _stage = view.inflate(margin);
+    return _stage = _extend(view.inflate(margin));
   }
 
-  bool _overviewAt(double zoom) => overview ? zoom < .36 : zoom < .30;
+  Rect _extend(Rect area) =>
+      _ahead == Offset.zero ? area : area.expandToInclude(area.shift(_ahead));
+
+  bool _overviewAt(double zoom) =>
+      overview ? zoom < .36 || (_detail?.isActive ?? false) : zoom < .30;
 
   /// Camera movement inside this rectangle needs no new readers.
   Rect get coverage => _inner;
@@ -165,12 +217,17 @@ class StudyViewportCulling {
     if (document != _document) {
       if (_document != null) reset();
       _document = document;
+      _unbind = document.listenForRetiredInk(pictures.retire);
     }
     _previous = Set.of(_large);
     _large.clear();
     _zoom = document.zoom;
     overview = _overviewAt(_zoom);
-    final area = view.inflate(_cardMargin / _zoom);
+    if (!overview) _cancelDetail();
+    _lastCenter = view.center;
+    _dense = studyDenseScene(document);
+    if (overview || !_dense) _ahead = Offset.zero;
+    final area = _extend(view.inflate(_cardMargin / _zoom));
     // Keep a 96 px head start for readers. Look one such strip beyond the
     // mount area in the same spatial query. Empty space can be crossed
     // without mounting a new row. Overview shares the ink boundary.

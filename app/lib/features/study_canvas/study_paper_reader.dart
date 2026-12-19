@@ -179,123 +179,160 @@ class _StudyPaperReaderState extends State<StudyPaperReader> {
                           elevation: 4,
                           child: Padding(
                             padding: const EdgeInsets.all(12),
-                            child: Column(
-                              children: [
-                                if (contents)
-                                  TextField(
-                                    controller: _pageInput,
-                                    keyboardType: TextInputType.number,
-                                    decoration: InputDecoration(
-                                      labelText: l10n.studyGoToPage,
-                                      hintText: '1 – ${widget.count}',
-                                      suffixIcon: IconButton(
-                                        icon: const Icon(Icons.arrow_forward),
-                                        tooltip: l10n.studyGoToPage,
-                                        onPressed: () => _jump(
-                                          int.tryParse(_pageInput.text) ?? 0,
-                                        ),
-                                      ),
-                                    ),
-                                    onSubmitted: (s) =>
-                                        _jump(int.tryParse(s) ?? 0),
-                                  ),
-                                if (_tool == _PaperTool.search)
-                                  TextField(
-                                    controller: _query,
-                                    maxLength: 200,
-                                    decoration: InputDecoration(
-                                      labelText: l10n.studySearchPaper,
-                                      counterText: '',
-                                      suffixIcon: IconButton(
-                                        tooltip: l10n.studySearchPaper,
-                                        icon: const Icon(Icons.search),
-                                        onPressed: () =>
-                                            _load(_PaperTool.search),
-                                      ),
-                                    ),
-                                    onSubmitted: (_) =>
-                                        _load(_PaperTool.search),
-                                  ),
-                                if (_busy) const LinearProgressIndicator(),
-                                if (_error != null) Text('$_error'),
-                                if (_tool == _PaperTool.text) ...[
-                                  Text(l10n.studyPaperPage(widget.page)),
-                                  Expanded(
-                                    child: SingleChildScrollView(
-                                      child: SelectableText(
-                                        _text,
-                                        key: ValueKey(
-                                          'study-paper-text/${widget.page}',
-                                        ),
-                                        onSelectionChanged: (s, _) => setState(
-                                          () => _range =
-                                              s.isValid && !s.isCollapsed
-                                              ? TextRange(
-                                                  start: s.start,
-                                                  end: s.end,
-                                                )
-                                              : null,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  if (!_busy && _error == null && _text.isEmpty)
-                                    Text(l10n.studyPaperNoText),
-                                  if (widget.useSelection != null)
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.end,
-                                      children: [
-                                        TextButton(
-                                          onPressed: _range == null || _busy
-                                              ? null
-                                              : () => _use(false),
-                                          child: Text(l10n.studyExcerpt),
-                                        ),
-                                        TextButton(
-                                          onPressed: _range == null || _busy
-                                              ? null
-                                              : () => _use(true),
-                                          child: Text(l10n.studyHandoutAside),
-                                        ),
-                                      ],
-                                    ),
-                                ] else
-                                  Expanded(
-                                    child: ListView.builder(
-                                      itemCount: _entries.isEmpty && contents
-                                          ? widget.count
-                                          : _entries.length,
-                                      itemBuilder: (_, i) {
-                                        final page = _entries.isEmpty
-                                            ? i + 1
-                                            : _entries[i].page;
-                                        return ListTile(
-                                          title: Text(
-                                            _entries.isEmpty
-                                                ? l10n.studyPaperPage(page)
-                                                : _entries[i].title,
+                            child: _tool == _PaperTool.text
+                                ? Column(
+                                    children: [
+                                      if (_busy)
+                                        const LinearProgressIndicator(),
+                                      if (_error != null)
+                                        Flexible(
+                                          child: SingleChildScrollView(
+                                            child: Text('$_error'),
                                           ),
-                                          trailing: _entries.isEmpty
-                                              ? null
-                                              : Text('$page'),
-                                          onTap: () => _jump(page),
-                                        );
-                                      },
-                                    ),
+                                        ),
+                                      Text(l10n.studyPaperPage(widget.page)),
+                                      Expanded(
+                                        child: SingleChildScrollView(
+                                          child: SelectableText(
+                                            _text,
+                                            key: ValueKey(
+                                              'study-paper-text/${widget.page}',
+                                            ),
+                                            onSelectionChanged: (s, _) =>
+                                                setState(
+                                                  () => _range =
+                                                      s.isValid &&
+                                                          !s.isCollapsed
+                                                      ? TextRange(
+                                                          start: s.start,
+                                                          end: s.end,
+                                                        )
+                                                      : null,
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                      if (!_busy &&
+                                          _error == null &&
+                                          _text.isEmpty)
+                                        Text(l10n.studyPaperNoText),
+                                      if (widget.useSelection != null)
+                                        Wrap(
+                                          alignment: WrapAlignment.end,
+                                          children: [
+                                            TextButton(
+                                              onPressed: _range == null || _busy
+                                                  ? null
+                                                  : () => _use(false),
+                                              child: Text(l10n.studyExcerpt),
+                                            ),
+                                            TextButton(
+                                              onPressed: _range == null || _busy
+                                                  ? null
+                                                  : () => _use(true),
+                                              child: Text(
+                                                l10n.studyHandoutAside,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                    ],
+                                  )
+                                : CustomScrollView(
+                                    key: ValueKey(_tool),
+                                    primary: false,
+                                    slivers: [
+                                      SliverList.list(
+                                        children: [
+                                          if (contents)
+                                            TextField(
+                                              controller: _pageInput,
+                                              keyboardType:
+                                                  TextInputType.number,
+                                              decoration: InputDecoration(
+                                                labelText: l10n.studyGoToPage,
+                                                hintText: '1 – ${widget.count}',
+                                                suffixIcon: IconButton(
+                                                  icon: const Icon(
+                                                    Icons.arrow_forward,
+                                                  ),
+                                                  tooltip: l10n.studyGoToPage,
+                                                  onPressed: () => _jump(
+                                                    int.tryParse(
+                                                          _pageInput.text,
+                                                        ) ??
+                                                        0,
+                                                  ),
+                                                ),
+                                              ),
+                                              onSubmitted: (s) =>
+                                                  _jump(int.tryParse(s) ?? 0),
+                                            ),
+                                          if (_tool == _PaperTool.search)
+                                            TextField(
+                                              controller: _query,
+                                              maxLength: 200,
+                                              decoration: InputDecoration(
+                                                labelText:
+                                                    l10n.studySearchPaper,
+                                                counterText: '',
+                                                suffixIcon: IconButton(
+                                                  tooltip:
+                                                      l10n.studySearchPaper,
+                                                  icon: const Icon(
+                                                    Icons.search,
+                                                  ),
+                                                  onPressed: () =>
+                                                      _load(_PaperTool.search),
+                                                ),
+                                              ),
+                                              onSubmitted: (_) =>
+                                                  _load(_PaperTool.search),
+                                            ),
+                                          if (_busy)
+                                            const LinearProgressIndicator(),
+                                          if (_error != null) Text('$_error'),
+                                        ],
+                                      ),
+                                      SliverList.builder(
+                                        itemCount: _entries.isEmpty && contents
+                                            ? widget.count
+                                            : _entries.length,
+                                        itemBuilder: (_, i) {
+                                          final page = _entries.isEmpty
+                                              ? i + 1
+                                              : _entries[i].page;
+                                          return ListTile(
+                                            title: Text(
+                                              _entries.isEmpty
+                                                  ? l10n.studyPaperPage(page)
+                                                  : _entries[i].title,
+                                            ),
+                                            trailing: _entries.isEmpty
+                                                ? null
+                                                : Text('$page'),
+                                            onTap: () => _jump(page),
+                                          );
+                                        },
+                                      ),
+                                      SliverList.list(
+                                        children: [
+                                          if (_tool == _PaperTool.search &&
+                                              !_busy &&
+                                              _query.text.isNotEmpty &&
+                                              _entries.isEmpty &&
+                                              _error == null)
+                                            Text(l10n.studyPaperNoMatch),
+                                          if (!_busy && _next > 0)
+                                            TextButton(
+                                              onPressed: () =>
+                                                  _load(_tool, first: _next),
+                                              child: Text(l10n.commonMore),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
                                   ),
-                                if (_tool == _PaperTool.search &&
-                                    !_busy &&
-                                    _query.text.isNotEmpty &&
-                                    _entries.isEmpty &&
-                                    _error == null)
-                                  Text(l10n.studyPaperNoMatch),
-                                if (!_busy && _next > 0)
-                                  TextButton(
-                                    onPressed: () => _load(_tool, first: _next),
-                                    child: Text(l10n.commonMore),
-                                  ),
-                              ],
-                            ),
                           ),
                         ),
                       ),

@@ -20,10 +20,12 @@ mixin StudyInteraction on EditingBase {
   @override
   void eraseAt(Offset a, Offset b) {
     final d = document!;
+    final warned = d.cutLimited;
     final hit = canvasScope.tools.eraserMode == 'stroke'
         ? d.eraseWhole(a, b, canvasScope.tools.eraserSize / d.zoom)
         : d.erase(a, b, canvasScope.tools.eraserSize / d.zoom);
-    if (hit) canvasScope.scene.invalidateScene();
+    if (!warned && d.cutLimited) toast(l10n.studyCanvasEraseLimit, kind: ToastKind.warning);
+    if (hit) canvasScope.viewport.visibility.pictures.scheduleErase();
   }
 
   @override
@@ -139,6 +141,11 @@ mixin StudyInteraction on EditingBase {
         d.strokes.length + ink.length > 29000 ||
         d.inkPointCount + ink.fold<int>(0, (n, s) => n + s.points.length) > 490000) {
       toast(l10n.studyCardLimit, kind: ToastKind.warning);
+      return;
+    }
+    if (d.strokes.length + ink.length > 29000 ||
+        d.inkPointCount + ink.fold<int>(0, (n, s) => n + s.points.length) > 490000) {
+      toast(l10n.studyInkLimit, kind: ToastKind.warning);
       return;
     }
     if (!d.editable(d.activeLayer)) {

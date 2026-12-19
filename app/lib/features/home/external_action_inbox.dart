@@ -729,6 +729,8 @@ class ExternalActionDetails extends StatelessWidget {
       'create_canvas' => l.bridgeCreate,
       'open_canvas' => l.bridgeOpen,
       'request_lecture_download' => l.bridgeDownload,
+      'request_lecture_transcribe' => l.bridgeTranscriptOnly,
+      'bind_canvas_course' => l.bridgeBindCourse,
       'propose_schedule' => l.bridgeSchedule,
       'request_material_prepare' => switch (input['action']) {
         'asr_full' => l.bridgeLocalFull,

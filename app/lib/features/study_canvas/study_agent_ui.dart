@@ -1,8 +1,11 @@
 import 'canvas_ports.dart';
+import 'canvas_link_geometry.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/states.dart' show showToast, ToastKind;
 
 import 'dart:async';
+import 'dart:convert' show utf8;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:ui';
@@ -10,8 +13,17 @@ import 'dart:ui';
 import 'package:flutter/material.dart' hide DrawerController;
 
 import 'study_document.dart';
+import 'study_knowledge_editor.dart';
 import 'study_theme.dart';
 import 'study_transform.dart';
+
+// A grapheme can contain many code points. Keep overlong edits in the
+// field until the user shortens them instead of invalidating a canvas save.
+bool checkCanvasLabel(BuildContext context, String label) {
+  if (label.length <= 960 && utf8.encode(label).length <= 960) return true;
+  showToast(context, l10n.studyCanvasLabelTooLong, kind: ToastKind.warning);
+  return false;
+}
 
 double selectionRasterRatio(Size viewport) =>
     math.min(4.0, math.sqrt(12000000 / math.max(1, viewport.width * viewport.height)));
@@ -42,115 +54,31 @@ Rect sourceBounds(StudyCard card) {
 mixin StudyAgentUI on DrawerBase {
   @override
   Future<void> editKnowledge(StudyCard original) async {
-    final card = original.copy();
-    final title = TextEditingController(text: card.title);
-    final controls = <TextEditingController>[];
-    final saved = await showDialog<bool>(
+    final d = document!;
+    final blocks = [for (final block in original.blocks) block.copy()];
+    final saved = await showDialog<String>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('编辑知识卡片'),
-        content: SizedBox(
-          width: 650,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: title,
-                  maxLength: 240,
-                  decoration: const InputDecoration(labelText: '标题'),
-                ),
-                for (final b in card.blocks)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Builder(
-                      builder: (_) {
-                        final value = b.type == 'table'
-                            ? [b.columns, ...b.rows].map((r) => r.join('\t')).join('\n')
-                            : b.type == 'list' || b.type == 'steps'
-                            ? b.items.join('\n')
-                            : b.text;
-                        final ctl = TextEditingController(text: value);
-                        controls.add(ctl);
-                        return Column(
-                          children: [
-                            TextField(
-                              controller: ctl,
-                              minLines: 2,
-                              maxLines: 9,
-                              maxLength: 12000,
-                              decoration: InputDecoration(
-                                labelText: b.type == 'table'
-                                    ? '表格：首行为列名，列用 Tab 分隔'
-                                    : b.type == 'list' || b.type == 'steps'
-                                    ? '每行一项'
-                                    : b.type,
-                              ),
-                              onChanged: (v) {
-                                if (b.type == 'table') {
-                                  final rows = v.split('\n').map((s) => s.split('\t')).toList();
-                                  b.columns = rows.first;
-                                  b.rows = rows.skip(1).toList();
-                                } else if (b.type == 'list' || b.type == 'steps') {
-                                  b.items = v.split('\n');
-                                } else {
-                                  b.text = v;
-                                }
-                              },
-                            ),
-                            if (b.type == 'exercise') ...[
-                              TextFormField(
-                                initialValue: b.hint,
-                                decoration: const InputDecoration(labelText: '提示'),
-                                onChanged: (v) => b.hint = v,
-                              ),
-                              TextFormField(
-                                initialValue: b.answer,
-                                minLines: 2,
-                                maxLines: 5,
-                                decoration: const InputDecoration(labelText: '答案与解析'),
-                                onChanged: (v) => b.answer = v,
-                              ),
-                            ],
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('保存')),
-        ],
+      builder: (context) => KnowledgeEditor(
+        title: original.title,
+        blocks: blocks,
+        ready: () {
+          if (!mounted || document != d || !d.cards.contains(original)) {
+            showToast(context, l10n.studySelectionChanged, kind: ToastKind.warning);
+            return false;
+          }
+          if (!d.editable(original.layer)) {
+            showToast(context, l10n.studyLocked, kind: ToastKind.warning);
+            return false;
+          }
+          return true;
+        },
       ),
     );
-    Future.delayed(const Duration(milliseconds: 400), () {
-      title.dispose();
-      for (final ctl in controls) {
-        ctl.dispose();
-      }
-    });
-    if (!mounted || saved != true) return;
-    final d = document!;
-    if (!d.editable(original.layer)) {
-      toast('该图层不可编辑');
-      return;
-    }
-    if (card.blocks.any(
-      (b) =>
-          b.type == 'table' &&
-          (b.columns.isEmpty || b.columns.length > 8 || b.rows.any((r) => r.length != b.columns.length)),
-    )) {
-      toast('表格各行的列数须相同');
-      return;
-    }
+    if (!mounted || saved == null || document != d || !d.cards.contains(original)) return;
     d.checkpoint();
     original
-      ..title = title.text
-      ..blocks = card.blocks;
+      ..title = saved
+      ..blocks = blocks;
     d.changed();
   }
 
@@ -250,7 +178,10 @@ class _ConnectionEditor extends PopupMenuEntry<String> {
 
 class _ConnectionEditorState extends State<_ConnectionEditor> {
   late String label = widget.label;
-  void save() => Navigator.of(context).pop(label.trim());
+  void save() {
+    final value = label.trim();
+    if (checkCanvasLabel(context, value)) Navigator.of(context).pop(value);
+  }
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -304,7 +235,12 @@ class _ConnectionSurfaceState extends State<CanvasConnectionSurface> with Single
       }
     }
     target = next;
-    if (next != null) starts.putIfAbsent(next, () => 0);
+    if (next != null) {
+      // Sweep across a dense fan without retaining a tail of stale hover IDs.
+      final amount = starts.remove(next) ?? 0;
+      if (starts.length >= 8) starts.remove(starts.keys.first);
+      starts[next] = amount;
+    }
     if (MediaQuery.disableAnimationsOf(context)) {
       progress.value = 1;
     } else {
@@ -345,11 +281,13 @@ class _ConnectionSurfaceState extends State<CanvasConnectionSurface> with Single
         final radius = 9 / base.document.zoom;
         String? hit;
         final hitBox = Rect.fromCircle(center: point, radius: radius);
+        var nearest = double.infinity;
         for (final edge in base.document.connectionsIn(hitBox)) {
           final route = base.visibleRoutes[edge.id];
-          if (route == null || !route.bounds.inflate(radius).contains(point)) continue;
-          if (_pathHit(route.path, point, radius) != null) {
-            hit = route.link.id;
+          final distance = route?.geometry.hit(point, radius);
+          if (distance != null && distance <= nearest) {
+            nearest = distance;
+            hit = edge.id;
           }
         }
         hover(hit);
@@ -391,7 +329,7 @@ class _HoverStrokePainter extends CustomPainter {
       if (t <= 0 || route == null || id == base.editingId) continue;
       final color = route.link.color == 0 ? base.chrome.accent : Color(route.link.color);
       canvas.drawPath(
-        route.path,
+        route.geometry.path,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
@@ -426,7 +364,7 @@ class CanvasConnectionPainter extends CustomPainter {
   final String? editingId;
   final bool editingLabel;
   final String? draggingId;
-  final visibleRoutes = <String, ({StudyConnection link, Path path, Rect bounds})>{};
+  final visibleRoutes = <String, ConnectionRoute>{};
   final labelRects = <Rect>[];
 
   @override
@@ -476,7 +414,7 @@ class CanvasConnectionPainter extends CustomPainter {
         : d.connectionsIn(viewport).where((e) => excluded?.edgeIds.contains(e.id) != true);
     for (final curve in connectionPaths(d, endpoints, viewport, links: links)) {
       if (curve.link.id == draggingId) continue;
-      visibleRoutes[curve.link.id] = (link: curve.link, path: curve.path, bounds: curve.path.getBounds());
+      visibleRoutes[curve.link.id] = curve;
       final selected = curve.link.id == editingId;
       final color = curve.link.color == 0 ? chrome.accent : Color(curve.link.color);
       final paint = Paint()
@@ -484,19 +422,19 @@ class CanvasConnectionPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round;
       if (selected) {
         canvas.drawPath(
-          curve.path,
+          curve.geometry.path,
           paint
             ..color = color.withValues(alpha: .15)
             ..strokeWidth = 10 / d.zoom,
         );
       }
       canvas.drawPath(
-        curve.path,
+        curve.geometry.path,
         paint
           ..color = color.withValues(alpha: selected ? 1 : .74)
           ..strokeWidth = (selected ? 3.5 : 1.8) / d.zoom,
       );
-      final metric = curve.path.computeMetrics().firstOrNull;
+      final metric = curve.geometry.metric;
       if (metric == null) continue;
       drawConnectionArrows(canvas, metric, curve.link.direction, color, d.zoom);
       if (!(selected && editingLabel) && curve.link.showLabel && curve.link.label.isNotEmpty) {
@@ -558,16 +496,24 @@ class CanvasConnectionEndpoints {
   Rect? bounds(String id) => card(id)?.visualBounds ?? document.pluginById(id)?.rect;
 }
 
-Iterable<({StudyConnection link, Path path, Offset end})> connectionPaths(
+typedef ConnectionRoute = ({StudyConnection link, LinkCurve geometry});
+
+Iterable<ConnectionRoute> connectionPaths(
   StudyDocument d,
   CanvasConnectionEndpoints endpoints,
   Rect viewport, {
   Iterable<StudyConnection>? links,
 }) sync* {
+  // Resolve a shared node only once for this pass, including transient poses.
+  final nodes = <String, (StudyCard?, Rect?)>{};
+  (StudyCard?, Rect?) node(String id) => nodes.putIfAbsent(id, () {
+    final card = endpoints.card(id);
+    return (card, card?.visualBounds ?? d.pluginById(id)?.rect);
+  });
   for (final link in links ?? d.connectionsIn(viewport)) {
-    final a = endpoints.bounds(link.from), b = endpoints.bounds(link.to);
+    final (from, a) = node(link.from);
+    final (to, b) = node(link.to);
     if (a == null || b == null) continue;
-    final from = endpoints.card(link.from), to = endpoints.card(link.to);
     final start = from != null && link.fromEdge != null
         ? StudyCardTransform(from).edgeCenter(link.fromEdge!)
         : _edgeTowards(a, b.center);
@@ -575,71 +521,29 @@ Iterable<({StudyConnection link, Path path, Offset end})> connectionPaths(
         ? StudyCardTransform(to).edgeCenter(link.toEdge!)
         : _edgeTowards(b, a.center);
     final fixed = link.fromEdge != null && link.toEdge != null;
-    final bounds = fixed
-        ? Rect.fromPoints(start, end).inflate(120 / d.zoom)
-        : Rect.fromPoints(a.center, b.center).inflate(60);
-    if (!bounds.overlaps(viewport)) continue;
-    final midX = (start.dx + end.dx) / 2;
-    final path = fixed
-        ? cardLinkPath(start, end, from?.rect.center, to?.rect.center, d.zoom)
-        : (Path()
-            ..moveTo(start.dx, start.dy)
-            ..cubicTo(midX, start.dy, midX, end.dy, end.dx, end.dy));
-    yield (link: link, path: path, end: end);
+    final x = fixed ? from?.rect.center : null, y = fixed ? to?.rect.center : null;
+    final geometry = endpoints.moving != null
+        ? linkCurve(start, end, x, y, d.zoom, fixed: fixed)
+        : d.linkGeometry.resolve(link.id, start, end, x, y, d.zoom, fixed: fixed);
+    if (geometry.bounds.inflate(12 / d.zoom).overlaps(viewport)) {
+      yield (link: link, geometry: geometry);
+    }
   }
 }
 
-({StudyConnection link, bool fromEnd, Offset fixedPoint})? connectionAt(StudyDocument d, Offset point) {
+/// Body presses select only. A reconnection always starts from a visible grip.
+StudyConnection? connectionAt(StudyDocument d, Offset point) {
   final radius = 10 / d.zoom;
   final area = Rect.fromCircle(center: point, radius: radius);
-  ({StudyConnection link, bool fromEnd, Offset fixedPoint})? hit;
+  StudyConnection? hit;
   double nearest = double.infinity;
   for (final curve in connectionPaths(d, CanvasConnectionEndpoints(d), area)) {
-    if (!curve.path.getBounds().inflate(radius).contains(point)) continue;
-    final position = _pathHit(curve.path, point, radius);
-    if (position == null || position.distanceSquared > nearest) continue;
-    nearest = position.distanceSquared;
-    final metric = position.metric;
-    final fromEnd = position.offset < metric.length / 2;
-    hit = (
-      link: curve.link,
-      fromEnd: fromEnd,
-      fixedPoint: metric.getTangentForOffset(fromEnd ? metric.length : 0)!.position,
-    );
+    final distance = curve.geometry.hit(point, radius);
+    if (distance == null || distance > nearest) continue;
+    nearest = distance;
+    hit = curve.link;
   }
   return hit;
-}
-
-({ui.PathMetric metric, double offset, double distanceSquared})? _pathHit(
-  Path path,
-  Offset point,
-  double radius,
-) {
-  final metric = path.computeMetrics().firstOrNull;
-  if (metric == null || metric.length == 0) return null;
-  double? closest;
-  double distanceSquared = radius * radius;
-  double offset = 0;
-  var start = metric.getTangentForOffset(0)!.position;
-  while (offset < metric.length) {
-    // A distant section cannot enter the hit radius before this arc step.
-    final step = math.max(radius / 2, (start - point).distance - radius);
-    final next = math.min(metric.length, offset + step);
-    final end = metric.getTangentForOffset(next)!.position;
-    final segment = end - start;
-    final towards = point - start;
-    final fraction = segment == Offset.zero
-        ? 0.0
-        : ((towards.dx * segment.dx + towards.dy * segment.dy) / segment.distanceSquared).clamp(0.0, 1.0);
-    final distance = (start + segment * fraction - point).distanceSquared;
-    if (distance <= distanceSquared) {
-      distanceSquared = distance;
-      closest = offset + (next - offset) * fraction;
-    }
-    offset = next;
-    start = end;
-  }
-  return closest == null ? null : (metric: metric, offset: closest, distanceSquared: distanceSquared);
 }
 
 void drawConnectionArrows(Canvas canvas, ui.PathMetric metric, String direction, Color color, double zoom) {
@@ -663,16 +567,5 @@ void drawConnectionArrows(Canvas canvas, ui.PathMetric metric, String direction,
   if (direction == 'both') arrow(0, -1);
 }
 
-Path cardLinkPath(Offset start, Offset end, Offset? from, Offset? to, double zoom) {
-  final reach = ((end - start).distance * .4).clamp(18 / zoom, 120 / zoom);
-  Offset control(Offset point, Offset? center) {
-    if (center == null) return point;
-    final outward = point - center;
-    return point + outward * (reach / math.max(.001, outward.distance));
-  }
-
-  final a = control(start, from), b = control(end, to);
-  return Path()
-    ..moveTo(start.dx, start.dy)
-    ..cubicTo(a.dx, a.dy, b.dx, b.dy, end.dx, end.dy);
-}
+Path cardLinkPath(Offset start, Offset end, Offset? from, Offset? to, double zoom) =>
+    linkCurve(start, end, from, to, zoom).path;

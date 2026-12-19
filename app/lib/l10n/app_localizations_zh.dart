@@ -10,6 +10,45 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get anchorDim => '淡化已掌握词条的下划线';
+
+  @override
+  String get anchorMemoryUnavailable => '无法读取学习进度，已保留全部下划线';
+
+  @override
+  String get anchorJump => '定位';
+
+  @override
+  String get anchorReadTerm => '查看词条';
+
+  @override
+  String get anchorPin => '钉到画布侧面';
+
+  @override
+  String get anchorBacklinks => '引用此词条';
+
+  @override
+  String get recallPrompt => '先写下你的回答';
+
+  @override
+  String get revealPoints => '查看参考要点';
+
+  @override
+  String get recallAssess => '对照要点自评';
+
+  @override
+  String get recallKnown => '已掌握';
+
+  @override
+  String get recallAgain => '还需复习';
+
+  @override
+  String get bridgeTranscriptOnly => '在本机转写，不保留新视频';
+
+  @override
+  String get bridgeBindCourse => '将课程关联到此画布';
+
+  @override
   String get archivedSelection => '原卡片或笔迹已删除。下方是引用时保存的选区。';
 
   @override
@@ -229,6 +268,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String studyOverlay(Object name) {
     return '显示 $name 浮层';
   }
+
+  @override
+  String get studyCanvasLabelTooLong => '文字太长，请缩短后再保存。部分表情会占用更多空间。';
 
   @override
   String get studyPlainLink => '仅插入链接';
@@ -648,6 +690,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get spacePersonal => '个人空间';
 
   @override
+  String get studyForkInvalid => '来源卡片或笔迹数据异常，请重新打开来源画布后再试';
+
+  @override
   String get studyPasteLink => '粘贴媒体链接';
 
   @override
@@ -672,6 +717,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyLinkSubmit => '获取字幕';
 
   @override
+  String get studyCanvasEraseLimit => '这次局部擦除会超出笔迹上限，请改用整笔擦除。';
+
+  @override
   String get studyInkMissing => '卡片范围内没有可用的笔迹，请缩小书写区域后再试。';
 
   @override
@@ -685,6 +733,72 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyVoiceUnavailable => '此设备没有可用的离线语音。';
+
+  @override
+  String get noteUnsavedChanges => '有未保存的更改';
+
+  @override
+  String get studyCanvasDraftBusy => '请先结束当前操作，再恢复草稿。';
+
+  @override
+  String get studyCanvasDraftExpired => '编辑会话已结束，无法在这里恢复这份草稿。';
+
+  @override
+  String get studyInsertTextNote => '插入文字笔记';
+
+  @override
+  String get noteCopyConflict => '笔记已在另一端更新';
+
+  @override
+  String get noteCopyHint => '本机文字仍保留在编辑器中，可以另存一份，避免覆盖另一端。';
+
+  @override
+  String get noteSaveCopy => '另存为新笔记';
+
+  @override
+  String get studyCanvasEditCancelled => '已取消编辑';
+
+  @override
+  String get studyCanvasRecoverDraft => '恢复草稿';
+
+  @override
+  String get studyKnowledgeTable => '表格（首行为列名，列间用 Tab 分隔）';
+
+  @override
+  String get studyKnowledgeAnswer => '答案与解析';
+
+  @override
+  String get studyKnowledgeHeading => '小标题';
+
+  @override
+  String get studyKnowledgeList => '列表（每行一项）';
+
+  @override
+  String get studyKnowledgeSteps => '步骤（每行一步）';
+
+  @override
+  String get studyKnowledgeCode => '代码';
+
+  @override
+  String get studyKnowledgeMath => '公式';
+
+  @override
+  String get studyKnowledgeExercise => '题目';
+
+  @override
+  String get studyKnowledgeParagraph => '正文';
+
+  @override
+  String get studyKnowledgeShape => '每行的列数应与表头一致，最多 8 列';
+
+  @override
+  String get studyKnowledgeRows => '表头下最多 30 行，列表或步骤最多 30 项';
+
+  @override
+  String get studyKnowledgeCell => '每个单元格或列表项最多 8000 字节，请缩短内容';
+
+  @override
+  String get studyKnowledgeLength => '本段正文、提示和答案合计最多 48000 字节，请缩短内容';
 
   @override
   String get studyConvertMarkdown => '转为 Markdown 卡片';
@@ -706,6 +820,56 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyParseUpload => '仅上传下列原始页图像，不含手写批注。';
+
+  @override
+  String get studyCanvasLeft => '左对齐';
+
+  @override
+  String get studyCanvasCenterX => '水平居中';
+
+  @override
+  String get studyCanvasRight => '右对齐';
+
+  @override
+  String get studyCanvasTop => '顶对齐';
+
+  @override
+  String get studyCanvasCenterY => '垂直居中';
+
+  @override
+  String get studyCanvasBottom => '底对齐';
+
+  @override
+  String get studyCanvasDistributeX => '水平等间距';
+
+  @override
+  String get studyCanvasDistributeY => '垂直等间距';
+
+  @override
+  String get studyCanvasWidth => '统一宽度';
+
+  @override
+  String get studyCanvasHeight => '统一高度';
+
+  @override
+  String get studyCanvasGrid => '整理为网格';
+
+  @override
+  String get studyCanvasReconnectStart => '拖动重连起点';
+
+  @override
+  String get studyCanvasReconnectEnd => '拖动重连终点';
+
+  @override
+  String get studyPdfExpansionLimit => '展开此 PDF 后，卡片和插件对象合计将超过 2000 个。';
+
+  @override
+  String studyCanvasMovableCount(int count) {
+    return '可移动 $count 项';
+  }
+
+  @override
+  String get studyCanvasArrange => '对齐与排版';
 
   @override
   String get studyPdfAnnotate => '旁白批注';

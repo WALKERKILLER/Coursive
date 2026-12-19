@@ -144,6 +144,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
       key: ValueKey('${c.id}:${canvasScope.scene.cardTextEpoch}'),
       child: CanvasKnowledgeBody(
         card: c,
+        navigation: canvasScope.evidence.evidenceFocus,
         markdown: (index, body) => markdownPassage(c, body, block: index),
         onSource: canvasScope.evidence.focusSource,
         editable: d.editable(c.layer),
@@ -186,7 +187,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
     _frameRequest = null;
     focusedMarkdown.saveVisiblePosition();
     final card = focusedMaterial;
-    if (card?.type == 'lecture' && returnToMaterial != null) {
+    if (!widget.standalone && card?.type == 'lecture' && returnToMaterial != null) {
       unawaited(widget.ctl.pause());
     }
     update(() {
@@ -376,9 +377,9 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
       );
     }
     final d = document!;
-    final recording = card.type == 'lecture' || card.type == 'video';
+    final recording = (card.type == 'lecture' && widget.player != null) || card.type == 'video';
     final player = card.type == 'lecture'
-        ? widget.ctl
+        ? widget.player
         : canvasScope.media.localVideoKeys[card.id]?.currentState?.session;
     final body = switch (card.type) {
       'lecture' || 'video' || 'pdfdoc' || 'pdf' => _materialBody(card),
@@ -765,6 +766,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
         lecture: canvasScope.media.lectureLinks.recordingId(card),
         open: () => playReadingReference(canvasScope.media.lectureLinks.recordingId(card), 0),
       ),
+      'lecture' when widget.player == null => Center(child: Text(l10n.playerNoVideo)),
       'lecture' when widget.ctl.mediaLoading && widget.ctl.source == null => const Center(
         child: CircularProgressIndicator(),
       ),
@@ -864,7 +866,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
           : body,
       builder: (_, pinching, child) => SingleChildScrollView(
         key: PageStorageKey('study-reader/${card.id}'),
-        controller: canvas && card.markdownReader
+        controller: canvas && (card.markdownReader || card.anchorLinks.isNotEmpty)
             ? markdownScroll.putIfAbsent(card.id, MarkdownScroll.new)
             : null,
         primary: false,

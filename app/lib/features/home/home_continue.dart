@@ -9,6 +9,7 @@ import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/shell_navigation.dart';
 import '../../l10n/l10n.dart';
+import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/course_visuals.dart';
 import '../../widgets/horizontal_scroller.dart';
@@ -25,6 +26,7 @@ class HomeContinueTile extends StatefulWidget {
 
 class _ContinueTileState extends State<HomeContinueTile> {
   List<Lecture>? _recent;
+  int _request = 0;
   StreamSubscription? _sub;
 
   @override
@@ -45,16 +47,18 @@ class _ContinueTileState extends State<HomeContinueTile> {
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
+    final request = ++_request;
     try {
       final r = jsonList(await context.read<AppState>().api.get('/api/recent'));
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(
         () => _recent = [
           for (final e in r) Lecture((e as Map).cast<String, dynamic>()),
         ],
       );
     } catch (_) {
-      if (mounted) setState(() => _recent ??= []);
+      if (mounted && request == _request) setState(() => _recent ??= []);
     }
   }
 
@@ -174,10 +178,19 @@ class _ContinueTileState extends State<HomeContinueTile> {
   }
 }
 
-void _play(BuildContext context, Lecture lecture) => Navigator.of(
-  context,
-  rootNavigator: true,
-).push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: lecture.id)));
+void _play(BuildContext context, Lecture lecture) {
+  final startInCanvas = context.read<UiPrefs>().lectureCanvas;
+  final tile = context.findAncestorStateOfType<_ContinueTileState>();
+  Navigator.of(context, rootNavigator: true).push(
+    MaterialPageRoute(
+      builder: (_) => PlayerPage(
+        lectureId: lecture.id,
+        startInCanvas: startInCanvas,
+        onClosed: tile?._load,
+      ),
+    ),
+  );
+}
 
 double _played(Lecture l) {
   final dur = l.durationS * 1000;

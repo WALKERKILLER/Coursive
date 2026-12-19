@@ -98,6 +98,84 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @anchorDim.
+  ///
+  /// In zh, this message translates to:
+  /// **'淡化已掌握词条的下划线'**
+  String get anchorDim;
+
+  /// No description provided for @anchorMemoryUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取学习进度，已保留全部下划线'**
+  String get anchorMemoryUnavailable;
+
+  /// No description provided for @anchorJump.
+  ///
+  /// In zh, this message translates to:
+  /// **'定位'**
+  String get anchorJump;
+
+  /// No description provided for @anchorReadTerm.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看词条'**
+  String get anchorReadTerm;
+
+  /// No description provided for @anchorPin.
+  ///
+  /// In zh, this message translates to:
+  /// **'钉到画布侧面'**
+  String get anchorPin;
+
+  /// No description provided for @anchorBacklinks.
+  ///
+  /// In zh, this message translates to:
+  /// **'引用此词条'**
+  String get anchorBacklinks;
+
+  /// No description provided for @recallPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'先写下你的回答'**
+  String get recallPrompt;
+
+  /// No description provided for @revealPoints.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看参考要点'**
+  String get revealPoints;
+
+  /// No description provided for @recallAssess.
+  ///
+  /// In zh, this message translates to:
+  /// **'对照要点自评'**
+  String get recallAssess;
+
+  /// No description provided for @recallKnown.
+  ///
+  /// In zh, this message translates to:
+  /// **'已掌握'**
+  String get recallKnown;
+
+  /// No description provided for @recallAgain.
+  ///
+  /// In zh, this message translates to:
+  /// **'还需复习'**
+  String get recallAgain;
+
+  /// No description provided for @bridgeTranscriptOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'在本机转写，不保留新视频'**
+  String get bridgeTranscriptOnly;
+
+  /// No description provided for @bridgeBindCourse.
+  ///
+  /// In zh, this message translates to:
+  /// **'将课程关联到此画布'**
+  String get bridgeBindCourse;
+
   /// No description provided for @archivedSelection.
   ///
   /// In zh, this message translates to:
@@ -523,6 +601,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'显示 {name} 浮层'**
   String studyOverlay(Object name);
+
+  /// No description provided for @studyCanvasLabelTooLong.
+  ///
+  /// In zh, this message translates to:
+  /// **'文字太长，请缩短后再保存。部分表情会占用更多空间。'**
+  String get studyCanvasLabelTooLong;
 
   /// No description provided for @studyPlainLink.
   ///
@@ -1358,6 +1442,12 @@ abstract class AppLocalizations {
   /// **'个人空间'**
   String get spacePersonal;
 
+  /// No description provided for @studyForkInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'来源卡片或笔迹数据异常，请重新打开来源画布后再试'**
+  String get studyForkInvalid;
+
   /// No description provided for @studyPasteLink.
   ///
   /// In zh, this message translates to:
@@ -1406,6 +1496,12 @@ abstract class AppLocalizations {
   /// **'获取字幕'**
   String get studyLinkSubmit;
 
+  /// No description provided for @studyCanvasEraseLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'这次局部擦除会超出笔迹上限，请改用整笔擦除。'**
+  String get studyCanvasEraseLimit;
+
   /// No description provided for @studyInkMissing.
   ///
   /// In zh, this message translates to:
@@ -1435,6 +1531,138 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'此设备没有可用的离线语音。'**
   String get studyVoiceUnavailable;
+
+  /// No description provided for @noteUnsavedChanges.
+  ///
+  /// In zh, this message translates to:
+  /// **'有未保存的更改'**
+  String get noteUnsavedChanges;
+
+  /// No description provided for @studyCanvasDraftBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先结束当前操作，再恢复草稿。'**
+  String get studyCanvasDraftBusy;
+
+  /// No description provided for @studyCanvasDraftExpired.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑会话已结束，无法在这里恢复这份草稿。'**
+  String get studyCanvasDraftExpired;
+
+  /// No description provided for @studyInsertTextNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'插入文字笔记'**
+  String get studyInsertTextNote;
+
+  /// No description provided for @noteCopyConflict.
+  ///
+  /// In zh, this message translates to:
+  /// **'笔记已在另一端更新'**
+  String get noteCopyConflict;
+
+  /// No description provided for @noteCopyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机文字仍保留在编辑器中，可以另存一份，避免覆盖另一端。'**
+  String get noteCopyHint;
+
+  /// No description provided for @noteSaveCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'另存为新笔记'**
+  String get noteSaveCopy;
+
+  /// No description provided for @studyCanvasEditCancelled.
+  ///
+  /// In zh, this message translates to:
+  /// **'已取消编辑'**
+  String get studyCanvasEditCancelled;
+
+  /// No description provided for @studyCanvasRecoverDraft.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复草稿'**
+  String get studyCanvasRecoverDraft;
+
+  /// No description provided for @studyKnowledgeTable.
+  ///
+  /// In zh, this message translates to:
+  /// **'表格（首行为列名，列间用 Tab 分隔）'**
+  String get studyKnowledgeTable;
+
+  /// No description provided for @studyKnowledgeAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'答案与解析'**
+  String get studyKnowledgeAnswer;
+
+  /// No description provided for @studyKnowledgeHeading.
+  ///
+  /// In zh, this message translates to:
+  /// **'小标题'**
+  String get studyKnowledgeHeading;
+
+  /// No description provided for @studyKnowledgeList.
+  ///
+  /// In zh, this message translates to:
+  /// **'列表（每行一项）'**
+  String get studyKnowledgeList;
+
+  /// No description provided for @studyKnowledgeSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'步骤（每行一步）'**
+  String get studyKnowledgeSteps;
+
+  /// No description provided for @studyKnowledgeCode.
+  ///
+  /// In zh, this message translates to:
+  /// **'代码'**
+  String get studyKnowledgeCode;
+
+  /// No description provided for @studyKnowledgeMath.
+  ///
+  /// In zh, this message translates to:
+  /// **'公式'**
+  String get studyKnowledgeMath;
+
+  /// No description provided for @studyKnowledgeExercise.
+  ///
+  /// In zh, this message translates to:
+  /// **'题目'**
+  String get studyKnowledgeExercise;
+
+  /// No description provided for @studyKnowledgeParagraph.
+  ///
+  /// In zh, this message translates to:
+  /// **'正文'**
+  String get studyKnowledgeParagraph;
+
+  /// No description provided for @studyKnowledgeShape.
+  ///
+  /// In zh, this message translates to:
+  /// **'每行的列数应与表头一致，最多 8 列'**
+  String get studyKnowledgeShape;
+
+  /// No description provided for @studyKnowledgeRows.
+  ///
+  /// In zh, this message translates to:
+  /// **'表头下最多 30 行，列表或步骤最多 30 项'**
+  String get studyKnowledgeRows;
+
+  /// No description provided for @studyKnowledgeCell.
+  ///
+  /// In zh, this message translates to:
+  /// **'每个单元格或列表项最多 8000 字节，请缩短内容'**
+  String get studyKnowledgeCell;
+
+  /// No description provided for @studyKnowledgeLength.
+  ///
+  /// In zh, this message translates to:
+  /// **'本段正文、提示和答案合计最多 48000 字节，请缩短内容'**
+  String get studyKnowledgeLength;
 
   /// No description provided for @studyConvertMarkdown.
   ///
@@ -1477,6 +1705,102 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'仅上传下列原始页图像，不含手写批注。'**
   String get studyParseUpload;
+
+  /// No description provided for @studyCanvasLeft.
+  ///
+  /// In zh, this message translates to:
+  /// **'左对齐'**
+  String get studyCanvasLeft;
+
+  /// No description provided for @studyCanvasCenterX.
+  ///
+  /// In zh, this message translates to:
+  /// **'水平居中'**
+  String get studyCanvasCenterX;
+
+  /// No description provided for @studyCanvasRight.
+  ///
+  /// In zh, this message translates to:
+  /// **'右对齐'**
+  String get studyCanvasRight;
+
+  /// No description provided for @studyCanvasTop.
+  ///
+  /// In zh, this message translates to:
+  /// **'顶对齐'**
+  String get studyCanvasTop;
+
+  /// No description provided for @studyCanvasCenterY.
+  ///
+  /// In zh, this message translates to:
+  /// **'垂直居中'**
+  String get studyCanvasCenterY;
+
+  /// No description provided for @studyCanvasBottom.
+  ///
+  /// In zh, this message translates to:
+  /// **'底对齐'**
+  String get studyCanvasBottom;
+
+  /// No description provided for @studyCanvasDistributeX.
+  ///
+  /// In zh, this message translates to:
+  /// **'水平等间距'**
+  String get studyCanvasDistributeX;
+
+  /// No description provided for @studyCanvasDistributeY.
+  ///
+  /// In zh, this message translates to:
+  /// **'垂直等间距'**
+  String get studyCanvasDistributeY;
+
+  /// No description provided for @studyCanvasWidth.
+  ///
+  /// In zh, this message translates to:
+  /// **'统一宽度'**
+  String get studyCanvasWidth;
+
+  /// No description provided for @studyCanvasHeight.
+  ///
+  /// In zh, this message translates to:
+  /// **'统一高度'**
+  String get studyCanvasHeight;
+
+  /// No description provided for @studyCanvasGrid.
+  ///
+  /// In zh, this message translates to:
+  /// **'整理为网格'**
+  String get studyCanvasGrid;
+
+  /// No description provided for @studyCanvasReconnectStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动重连起点'**
+  String get studyCanvasReconnectStart;
+
+  /// No description provided for @studyCanvasReconnectEnd.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动重连终点'**
+  String get studyCanvasReconnectEnd;
+
+  /// No description provided for @studyPdfExpansionLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开此 PDF 后，卡片和插件对象合计将超过 2000 个。'**
+  String get studyPdfExpansionLimit;
+
+  /// No description provided for @studyCanvasMovableCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'可移动 {count} 项'**
+  String studyCanvasMovableCount(int count);
+
+  /// No description provided for @studyCanvasArrange.
+  ///
+  /// In zh, this message translates to:
+  /// **'对齐与排版'**
+  String get studyCanvasArrange;
 
   /// No description provided for @studyPdfAnnotate.
   ///

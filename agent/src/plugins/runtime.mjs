@@ -59,6 +59,7 @@ export class RuntimeAPI {
 	wrapPi(pi, rec, record, conversation) {
 		const id = rec.manifest.id;
 		const host = this.host;
+		const registered = new Set();
 		const blocked = new Set(["registerProvider", "unregisterProvider", "registerVirtualModel", "registerMcpServer", "unregisterMcpServer", "setModel", "setThinkingLevel", "setActiveTools"]);
 		return new Proxy(pi, {
 			get(target, prop) {
@@ -67,6 +68,8 @@ export class RuntimeAPI {
 						if (!NAME.test(def?.name ?? "")) throw new Error(`工具名 ${def?.name} 无效`);
 						if (typeof def.execute !== "function" || typeof def.parameters !== "object" || !def.parameters) throw new Error(`工具 ${def.name} 需要 parameters 和 execute`);
 						const name = `${id}__${def.name}`;
+						if (registered.has(name)) throw new Error(`重复注册工具 ${def.name}`);
+						registered.add(name);
 						const label = String(def.label ?? def.name).slice(0, 24);
 						if (record) rec.tools.push({ name, label, description: String(def.description ?? "") });
 						return target.registerTool({
@@ -169,6 +172,7 @@ export class RuntimeAPI {
 			},
 			action(name, handler) {
 				if (!NAME.test(name) || typeof handler !== "function") throw new Error(`动作 ${name} 无效`);
+				if (rec.actions.has(name)) throw new Error(`重复注册动作 ${name}`);
 				rec.actions.set(name, handler);
 			},
 			effect(dispose) {

@@ -117,11 +117,21 @@ func (in Inputs) Stage(ctx context.Context, source, active, libraryID string, p 
 	ledger.Inputs = plan
 	ledger.MappingDigest = mappingHash(tree, plan)
 	ledger.Repairs = tree.Repairs
-	if ledger.Outputs, err = legacy.Scan(ctx, dst); err != nil {
+	total := len(plan)
+	half := total / 2
+	progress(p, "verify", 0, total)
+	if ledger.Outputs, err = legacy.ScanProgress(ctx, dst, func(n int) {
+		if half > 0 {
+			progress(p, "verify", min(n/2, half), total)
+		}
+	}); err != nil {
 		return ledger, err
 	}
-	progress(p, "verify", 0, len(plan))
-	ledger.Counts, err = audit(ctx, tree, dst, ledger)
+	ledger.Counts, err = audit(ctx, tree, dst, ledger, ledger.Outputs, true, func(n int) {
+		if total > 0 {
+			progress(p, "verify", min(half+(n+1)/2, total), total)
+		}
+	})
 	if err != nil {
 		return Ledger{}, err
 	}

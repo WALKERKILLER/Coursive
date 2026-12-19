@@ -198,6 +198,7 @@ mixin StudySourceNavigation on EvidenceBase {
           card.layer = d.activeLayer;
           card.rect = canvasScope.drawer.freeSpot(card.rect.size);
         }
+        if (!d.editable(card.layer)) throw FormatException(l10n.studyLocked);
         if (!d.canAddObjects()) throw FormatException(l10n.studyCardLimit);
         d.checkpoint();
         d.cards.add(card);

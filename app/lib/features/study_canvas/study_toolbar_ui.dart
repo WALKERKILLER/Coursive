@@ -124,8 +124,14 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
       canvasScope.input.cancelInteraction();
       return KeyEventResult.handled;
     }
-    if ((event.logicalKey != LogicalKeyboardKey.keyV && event.logicalKey != LogicalKeyboardKey.keyK) ||
-        !_commandOnly()) {
+    // A lecture canvas can return keyboard focus to its player after a jump.
+    // Handle Back on the active route, including when the reader had focus.
+    final keys = HardwareKeyboard.instance;
+    final back = !canvasScope.input.contacts.active && canvasScope.evidence.bookmarks.isNotEmpty &&
+        ((keys.isAltPressed && event.logicalKey == LogicalKeyboardKey.arrowLeft) ||
+          (keys.isMetaPressed && event.logicalKey == LogicalKeyboardKey.bracketLeft));
+    if (!back && ((event.logicalKey != LogicalKeyboardKey.keyV && event.logicalKey != LogicalKeyboardKey.keyK) ||
+        !_commandOnly())) {
       return KeyEventResult.ignored;
     }
     final contextWithFocus = FocusManager.instance.primaryFocus?.context;
@@ -133,6 +139,9 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
         ? contextWithFocus!.widget as EditableText
         : contextWithFocus?.findAncestorWidgetOfExactType<EditableText>();
     if (field != null && !field.readOnly) return KeyEventResult.ignored;
+    if (back) {
+      return canvasScope.evidence.goBack() ? KeyEventResult.handled : KeyEventResult.ignored;
+    }
     if (event.logicalKey == LogicalKeyboardKey.keyK) {
       canvasScope.scene.plugins();
     } else {
@@ -165,6 +174,7 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
       canvasScope.input.cancelInteraction();
       return true;
     }
+    if (e.logicalKey == LogicalKeyboardKey.escape && canvasScope.evidence.closeAnchor()) return true;
     if (e.logicalKey == LogicalKeyboardKey.escape && canvasScope.edits.editingConnectionId != null) {
       canvasScope.edits.dismissConnection();
       return true;
@@ -189,8 +199,10 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
     }
     // Esc steps back one level: composer, selection, then a followed citation.
     if (k == LogicalKeyboardKey.escape) {
-      if (canvasScope.edits.selectionReady || canvasScope.edits.selection.isNotEmpty) {
-        canvasScope.edits.clearSelection();
+      final edits = canvasScope.edits;
+      if (edits.selectionReady || edits.selection.isNotEmpty ||
+          (edits.detail.region == null && edits.detail.strokeIds.isNotEmpty)) {
+        edits.clearSelection();
         return true;
       }
       if (canvasScope.viewport.visibility.clearSearchHit()) return true;
@@ -343,6 +355,7 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
               : GlassSurface(
                   radius: Corners.full,
                   child: TextButton.icon(
+                    key: const ValueKey('study-previous-view'),
                     onPressed: canvasScope.evidence.goBack,
                     icon: const Icon(Icons.reply_rounded, size: 16),
                     label: Text(l10n.studyPreviousView),
@@ -479,7 +492,7 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
         ),
       ),
       divider(false, compact: true),
-      _topAction('插入文字笔记', Icons.text_fields, () => canvasScope.edits.text()),
+      _topAction(l10n.studyInsertTextNote, Icons.text_fields, () => canvasScope.edits.text()),
       _topAction(
         l10n.studyInsertMedia,
         Icons.add,

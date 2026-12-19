@@ -160,8 +160,9 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
       // All placeholders are already interactive. Copy files sequentially to bound disk I/O.
       for (int i = 0; i < inputs.length; i++) {
         if (!mounted || document != d) return;
-        if (!d.cards.contains(pending[i])) continue;
-        await fillImport(d, pending[i], inputs[i], courseware, wholeCourse);
+        final slot = d.cardById(pending[i].id);
+        if (slot == null || slot.generation != pending[i].generation) continue;
+        await fillImport(d, slot, inputs[i], courseware, wholeCourse);
       }
     } catch (e) {
       if (mounted) {
@@ -213,7 +214,11 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
     if (importProgress.containsKey(placeholder.id)) return;
     final progress = ValueNotifier<double?>(null);
     update(() => importProgress[placeholder.id] = progress);
-    bool current() => mounted && document == d && d.cards.contains(placeholder);
+    StudyCard? current() {
+      if (!mounted || document != d) return null;
+      final slot = d.cardById(placeholder.id);
+      return slot?.generation == placeholder.generation ? slot : null;
+    }
     try {
       final dynamic result;
       if (file != null) {
@@ -225,7 +230,7 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
         }
         var sent = 0;
         final body = file.openRead().map((chunk) {
-          if (!current()) throw StateError(l10n.commonCancel);
+          if (current() == null) throw StateError(l10n.commonCancel);
           sent += chunk.length;
           if (sent > limit) {
             throw _ImportIssue(l10n.studyImportSizeLimit(limit >> 20));
@@ -251,42 +256,24 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
             ? await widget.api.importStudyMaterial(widget.canvasId, courseware!)
             : await widget.api.importStudyCourseware(widget.canvasId, courseware!);
       }
-      if (!current()) return;
-      if (!d.editable(placeholder.layer)) throw StateError(l10n.studyPickLayer);
+      final slot = current();
+      if (slot == null) return;
+      if (!d.editable(slot.layer)) throw StateError(l10n.studyPickLayer);
       final data = result['objects'] as List;
       if (data.isEmpty) throw _ImportIssue(l10n.studyShelfUnsupported);
-      if (!d.canAddObjects(data.length - 1)) {
+      // Geometry-only history needs just the first item's intrinsic size.
+      late final natural = StudyCard.fromJson(data.first as Map).rect.size;
+      if (!d.completeImport(
+        slot,
+        data.length,
+        (card) => _placeImport(card, data),
+        transformRect: (old) => old.rect.topLeft & _importSize(old, natural),
+      )) {
         throw _ImportIssue(l10n.studyCardLimit);
       }
-      final cards = <StudyCard>[];
-      var top = placeholder.rect.top;
-      for (final row in data) {
-        final card = StudyCard.fromJson({
-          ...row as Map,
-          if (cards.isEmpty) 'id': placeholder.id,
-          'layer': placeholder.layer,
-        });
-        final resized = placeholder.rect.size != const Size(380, 112);
-        card.rect = Rect.fromLTWH(
-          placeholder.rect.left,
-          top,
-          resized ? placeholder.rect.width : card.rect.width,
-          resized ? placeholder.rect.height : card.rect.height,
-        );
-        card.headerTitle = placeholder.headerTitle;
-        card.rotation = placeholder.rotation;
-        card.quarterTurns = placeholder.quarterTurns;
-        card.positionLocked = placeholder.positionLocked;
-        card.collapsed = placeholder.collapsed;
-        top += card.rect.height + 36;
-        cards.add(card);
-      }
-      final index = d.cards.indexOf(placeholder);
-      d.cards.replaceRange(index, index + 1, cards);
-      d.changed();
       await canvasScope.mount.flush(commitEditor: false);
     } catch (e) {
-      if (current()) {
+      if (current() != null) {
         toast(l10n.studyImportError(e is _ImportIssue ? e.message : l10n.studyCheckFile));
       }
     } finally {
@@ -433,6 +420,34 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
       canvasScope.repository.seedingMaterials = false;
     }
   }
+}
+
+Size _importSize(StudyCard slot, Size natural) {
+  // Fractional world coordinates can shift an untouched width by one ULP.
+  final resized = (slot.rect.width - 380).abs() > 1e-7 || (slot.rect.height - 112).abs() > 1e-7;
+  return resized ? slot.rect.size : natural;
+}
+
+// Preserve the placement and title at each point in the edit history.
+List<StudyCard> _placeImport(StudyCard slot, List data) {
+  final cards = <StudyCard>[];
+  var top = slot.rect.top;
+  for (final row in data) {
+    final card = StudyCard.fromJson({
+      ...row as Map,
+      if (cards.isEmpty) 'id': slot.id,
+      'layer': slot.layer,
+    });
+    card.rect = Offset(slot.rect.left, top) & _importSize(slot, card.rect.size);
+    card.headerTitle = slot.headerTitle;
+    card.rotation = slot.rotation;
+    card.quarterTurns = slot.quarterTurns;
+    card.positionLocked = slot.positionLocked;
+    card.collapsed = slot.collapsed;
+    top += card.rect.height + 36;
+    cards.add(card);
+  }
+  return cards;
 }
 
 const _recordingExtensions = {'mp4', 'mov', 'm4v', 'webm', 'mkv', 'm4a', 'wav', 'ogg', 'mp3'};

@@ -125,7 +125,7 @@ func (in Inputs) activate(ctx context.Context, source, active string, prior uint
 			return l, fmt.Errorf("missing %q", name)
 		}
 	}
-	l, err = in.Verify(ctx, source, filepath.Join(s.parent.Name(), s.shadow))
+	l, err = in.verify(ctx, source, filepath.Join(s.parent.Name(), s.shadow), p)
 	if err != nil {
 		return l, err
 	}

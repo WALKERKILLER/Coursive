@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gpt_markdown/gpt_markdown.dart' show LinkTextSpan;
 
 import 'package:coursive/features/study_canvas/text_fingerprint.dart';
+import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:coursive/widgets/md_reader.dart';
@@ -237,7 +238,7 @@ void main() {
     await t.tap(find.descendant(of: find.byKey(const ValueKey('study-card/md')),
         matching: find.byTooltip('展开阅读或播放')));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('更多'));
+    await t.tap(find.byTooltip(l10n.studyCardMore));
     await t.pumpAndSettle();
     await t.tap(find.text('本文旁注'));
     await t.pumpAndSettle();
@@ -289,7 +290,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('加注释'));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('保存'));
+    await t.tap(find.byTooltip(l10n.commonSave));
     await t.pumpAndSettle();
     final note = key.currentState!.document!.cards.singleWhere((c) => c.passageNote);
     expect(note.sources.single.quote, '多头注意力');
@@ -302,7 +303,7 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('更多'));
+    await t.tap(find.byTooltip(l10n.studyCardMore));
     await t.pumpAndSettle();
     await t.tap(find.text('本文旁注'));
     await t.pumpAndSettle();
@@ -331,7 +332,7 @@ void main() {
     await selectRange(t, paragraph, 0, 5);
     await t.tap(find.text('加注释'));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('保存'));
+    await t.tap(find.byTooltip(l10n.commonSave));
     await t.pumpAndSettle();
     final note = key.currentState!.document!.cards.singleWhere((c) => c.passageNote);
     expect(note.sources.single.quote, '多头注意力');
@@ -361,23 +362,122 @@ void main() {
     expect(imported('assets/source.txt').markdownReader, isFalse);
   });
 
+  testWidgets('Escape can recover a new text selection without writing or recording an edit', (t) async {
+    final api = _AsideApi(sheet().json());
+    final key = await fixture.open(t, api);
+    final doc = key.currentState!.document!;
+    final initial = doc.cards.length;
+    final editor = find.byKey(const ValueKey('study-inline-text'));
+    final recover = find.text(l10n.studyCanvasRecoverDraft);
+    await t.tap(find.byTooltip(l10n.studyInsertTextNote));
+    await t.pumpAndSettle();
+    await t.enterText(editor, '第一段\n第二段');
+    const selection = TextSelection(baseOffset: 4, extentOffset: 7);
+    t.widget<TextField>(editor).controller!.selection = selection;
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(editor, findsNothing);
+    expect(doc.cards, hasLength(initial));
+    expect(doc.canUndo, isFalse);
+    expect(recover, findsOneWidget);
+    await t.tap(recover);
+    await t.pumpAndSettle();
+    final field = t.widget<TextField>(editor);
+    expect(field.controller!.text, '第一段\n第二段');
+    expect(field.controller!.selection, selection);
+    expect(field.focusNode!.hasFocus, isTrue);
+    expect(doc.canUndo, isFalse);
+    await t.tap(find.byTooltip(l10n.commonSave));
+    await t.pumpAndSettle();
+    expect(doc.cards.last.text, '第一段\n第二段');
+    await doc.undo();
+    expect(doc.cards, hasLength(initial));
+    expect(doc.canUndo, isFalse);
+    await fixture.close(t);
+  });
+
+  testWidgets('a locked layer explains why recovery is blocked without creating a card', (t) async {
+    final key = await fixture.open(t, _AsideApi(sheet().json()));
+    final doc = key.currentState!.document!;
+    await t.tap(find.byTooltip(l10n.studyInsertTextNote));
+    await t.pumpAndSettle();
+    final editor = find.byKey(const ValueKey('study-inline-text'));
+    await t.enterText(editor, '取消后锁定图层');
+    await t.tap(find.byTooltip(l10n.commonCancel));
+    await t.pumpAndSettle();
+    doc.layers.firstWhere((layer) => layer.id == doc.activeLayer).locked = true;
+    await t.tap(find.text(l10n.studyCanvasRecoverDraft));
+    await t.pumpAndSettle();
+    expect(find.text(l10n.studyLocked), findsOneWidget);
+    expect(editor, findsNothing);
+    expect(doc.cards, isEmpty);
+    expect(doc.canUndo, isFalse);
+    await fixture.close(t);
+  });
+
+  testWidgets('a held canvas contact keeps the recovery action available for retry', (t) async {
+    await fixture.open(t, _AsideApi(sheet().json()));
+    await t.tap(find.byTooltip(l10n.studyInsertTextNote));
+    await t.pumpAndSettle();
+    final editor = find.byKey(const ValueKey('study-inline-text'));
+    await t.enterText(editor, 'Retry me');
+    await t.tap(find.byTooltip(l10n.commonCancel));
+    await t.pumpAndSettle();
+    final finger = await t.startGesture(t.getCenter(find.byKey(const ValueKey('study-input'))));
+    await t.tap(find.text(l10n.studyCanvasRecoverDraft));
+    await t.pumpAndSettle();
+    expect(find.text(l10n.studyCanvasDraftBusy), findsOneWidget);
+    expect(editor, findsNothing);
+    await finger.up();
+    await t.pumpAndSettle();
+    await t.tap(find.text(l10n.studyCanvasRecoverDraft));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(editor).controller!.text, 'Retry me');
+    await fixture.close(t);
+  });
+
+  testWidgets('inline recovery expires and an unchanged editor leaves no action', (t) async {
+    await fixture.open(t, _AsideApi(sheet().json()));
+    final insert = find.byTooltip(l10n.studyInsertTextNote);
+    final recover = find.text(l10n.studyCanvasRecoverDraft);
+    await t.tap(insert);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip(l10n.commonCancel));
+    await t.pumpAndSettle();
+    expect(recover, findsNothing);
+    await t.tap(insert);
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('study-inline-text')), '临时输入');
+    await t.tap(find.byTooltip(l10n.commonCancel));
+    await t.pumpAndSettle();
+    expect(recover, findsOneWidget);
+    await t.pump(const Duration(seconds: 16));
+    await t.pumpAndSettle();
+    expect(recover, findsNothing);
+    await fixture.close(t);
+  });
+
   testWidgets('new text edits inline and cancels without an empty card', (t) async {
     final api = _AsideApi(sheet().json());
     final key = await fixture.open(t, api);
     final doc = key.currentState!.document!;
     final initialCount = doc.cards.length;
     final field = find.byKey(const ValueKey('study-inline-text'));
-    final insert = find.byTooltip('插入文字笔记');
+    final insert = find.byTooltip(l10n.studyInsertTextNote);
     await t.tap(insert);
     await t.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(t.widget<TextField>(field).focusNode!.hasFocus, isTrue);
     await t.enterText(field, '取消这份草稿');
-    await t.tap(find.byTooltip('取消'));
+    await t.tap(find.byTooltip(l10n.commonCancel));
     await t.pumpAndSettle();
     expect(doc.cards.length, initialCount);
+    expect(find.text(l10n.studyCanvasRecoverDraft), findsOneWidget);
     await t.tap(insert);
     await t.pumpAndSettle();
+    expect(find.text(l10n.studyCanvasRecoverDraft), findsNothing);
+    expect(t.widget<TextField>(field).controller!.text, isEmpty);
     await t.enterText(field, '课堂笔记\n保存第二行');
     await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
     await t.sendKeyEvent(LogicalKeyboardKey.keyS);
@@ -399,7 +499,7 @@ void main() {
     final editor = find.byKey(const ValueKey('study-inline-text'));
     Future<void> edit() async {
       final frame = find.byKey(const ValueKey('study-card/md'));
-      await t.tap(find.descendant(of: frame, matching: find.byTooltip('更多')));
+      await t.tap(find.descendant(of: frame, matching: find.byTooltip(l10n.studyCardMore)));
       await t.pumpAndSettle();
       await t.tap(find.text('编辑 Markdown'));
       await t.pumpAndSettle();
@@ -407,7 +507,7 @@ void main() {
     await edit();
     final first = '${source.text}第一次编辑';
     await t.enterText(editor, '\n\n$first');
-    await t.tap(find.byTooltip('保存'));
+    await t.tap(find.byTooltip(l10n.commonSave));
     await t.pumpAndSettle();
     expect(api.body, first);
     expect(doc.cards.singleWhere((c) => c.id == source.id).text, first);
@@ -421,17 +521,25 @@ void main() {
     await t.pumpAndSettle();
     expect(editor, findsOneWidget);
     expect(t.widget<TextField>(editor).controller!.text, second);
-    await t.tap(find.byTooltip('保存'));
+    await t.tap(find.byTooltip(l10n.commonSave));
     await t.pumpAndSettle();
     expect(api.body, second);
     await edit();
     await t.enterText(editor, '我的草稿');
+    await t.tap(find.byTooltip(l10n.commonCancel));
+    await t.pumpAndSettle();
+    expect(api.body, second);
+    doc.checkpoint();
+    await doc.undo();
     api.body = '外部修改';
-    await t.tap(find.byTooltip('保存'));
+    await t.tap(find.text(l10n.studyCanvasRecoverDraft));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(editor).controller!.text, '我的草稿');
+    await t.tap(find.byTooltip(l10n.commonSave));
     await t.pumpAndSettle();
     expect(api.body, '外部修改');
     expect(t.widget<TextField>(editor).controller!.text, '我的草稿');
-    await t.tap(find.byTooltip('取消'));
+    await t.tap(find.byTooltip(l10n.commonCancel));
     await t.pumpAndSettle();
     await edit();
     expect(t.widget<TextField>(editor).controller!.text, '外部修改');
@@ -456,7 +564,7 @@ void main() {
     await t.pumpAndSettle();
     expect(t.state(reader), same(readerState));
     await t.enterText(annotationInput(), '这一处的批注');
-    await t.tap(find.byTooltip('保存'));
+    await t.tap(find.byTooltip(l10n.commonSave));
     await t.pumpAndSettle();
     final note = doc.cards.singleWhere((c) => c.passageNote);
     expect(note.sources.single.start, imported().text.lastIndexOf('process'));
@@ -555,7 +663,7 @@ void main() {
     final last = find.descendant(of: table, matching: find.byWidgetPredicate((w) =>
         w is RichText && w.text.toPlainText().trim() == '课堂讲解'));
     expect(t.getRect(last).right, lessThanOrEqualTo(bounds.right));
-    await t.tap(find.byTooltip('更多'));
+    await t.tap(find.byTooltip(l10n.studyCardMore));
     await t.pumpAndSettle();
     await t.tap(find.text('本文旁注'));
     await t.pumpAndSettle();
@@ -578,7 +686,7 @@ void main() {
     final open = find.descendant(of: find.byKey(const ValueKey('study-card/md')), matching: find.byTooltip('展开阅读或播放'));
     await t.tap(open);
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('更多'));
+    await t.tap(find.byTooltip(l10n.studyCardMore));
     await t.pumpAndSettle();
     await t.tap(find.text('本文旁注'));
     await t.pumpAndSettle();
@@ -793,7 +901,7 @@ void main() {
       await t.tap(find.text('加注释'));
       await t.pumpAndSettle();
       await t.enterText(annotationInput().last, '处理');
-      await t.tap(find.byTooltip('保存'));
+      await t.tap(find.byTooltip(l10n.commonSave));
       await t.pumpAndSettle();
       final source = key.currentState!.document!.cards.singleWhere((c) => c.generation == 'markdown-annotation').sources.single;
       expect((source.start,source.quote), (card.text.lastIndexOf('process'), 'process'));
@@ -813,7 +921,7 @@ void main() {
       await t.tap(find.text('加注释'));
       await t.pumpAndSettle();
       await t.enterText(annotationInput(), value);
-      await t.tap(find.byTooltip('保存'));
+      await t.tap(find.byTooltip(l10n.commonSave));
       await t.pumpAndSettle();
     }
 
@@ -838,7 +946,7 @@ void main() {
     final control = t.widget<TextField>(editor).controller!;
     expect(control.selection.textInside(control.text), 'process');
     await t.enterText(editor, '# 新标题\n\n$raw');
-    await t.tap(find.byTooltip('保存').last);
+    await t.tap(find.byTooltip(l10n.commonSave).last);
     await t.pumpAndSettle();
     expect(d.cards.first.text, startsWith('# 新标题'));
     expect(
@@ -853,7 +961,7 @@ void main() {
     await t.pumpAndSettle();
     final field = t.widget<TextField>(annotationInput());
     expect(field.controller!.text, '处理');
-    await t.tap(find.byTooltip('保存'));
+    await t.tap(find.byTooltip(l10n.commonSave));
     await t.pumpAndSettle();
     await selectWord(t, 0, 7);
     await t.tap(find.text('旁问'));
@@ -1018,18 +1126,18 @@ void main() {
       await t.pumpAndSettle();
       expect(card.rect.width, width);
       expect(card.rect.height, lessThan(120));
-      await t.tap(inCard(find.byTooltip('更多')));
+      await t.tap(inCard(find.byTooltip(l10n.studyCardMore)));
       await t.pumpAndSettle();
       await t.tap(find.text('编辑注释'));
       await t.pumpAndSettle();
       await t.enterText(annotationInput(), List.filled(24, '多行注释').join('\n'));
       await t.pumpAndSettle();
       expect(card.rect.height, inInclusiveRange(300, 440));
-      expect(inCard(find.byTooltip('保存')).hitTestable(), findsOneWidget);
+      expect(inCard(find.byTooltip(l10n.commonSave)).hitTestable(), findsOneWidget);
       await t.enterText(annotationInput(), '短注释');
       await t.pumpAndSettle();
-      expect(inCard(find.byTooltip('保存')).hitTestable(), findsOneWidget);
-      await t.tap(inCard(find.byTooltip('保存')));
+      expect(inCard(find.byTooltip(l10n.commonSave)).hitTestable(), findsOneWidget);
+      await t.tap(inCard(find.byTooltip(l10n.commonSave)));
       await t.pumpAndSettle();
       expect(card.rect.height, lessThan(120));
       expect(card.text, '短注释');
@@ -1041,7 +1149,7 @@ void main() {
           doc.changed();
           await t.pumpAndSettle();
         }
-        await t.tap(inCard(find.byTooltip('更多')));
+        await t.tap(inCard(find.byTooltip(l10n.studyCardMore)));
         await t.pumpAndSettle();
         await t.tap(find.text('新对话'));
         await t.pumpAndSettle();
@@ -1349,7 +1457,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('加注释'));
       await t.pumpAndSettle();
-      await t.tap(find.byTooltip('保存'));
+      await t.tap(find.byTooltip(l10n.commonSave));
       await t.pumpAndSettle();
       final anchor = key.currentState!.document!.cards.last.sources.single;
       expect(anchor.start, source.text.lastIndexOf('process'));
@@ -1465,7 +1573,7 @@ void main() {
         key.currentState!.document!.cards.last.sources.single.quote,
         'process',
       );
-      await t.tap(find.byTooltip('保存'));
+      await t.tap(find.byTooltip(l10n.commonSave));
       await t.pumpAndSettle();
       await fixture.close(t);
     },
@@ -1485,7 +1593,7 @@ void main() {
       await t.tap(find.text('加注释'));
       await t.pumpAndSettle();
       await t.enterText(annotationInput(), '跨格式的摘句');
-      await t.tap(find.byTooltip('保存'));
+      await t.tap(find.byTooltip(l10n.commonSave));
       await t.pumpAndSettle();
       final a = key.currentState!.document!.cards.last.sources.single;
       expect(a.quote, 'process** and');

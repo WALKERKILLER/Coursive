@@ -27,6 +27,17 @@ sealed class CoursiveRef {
       );
     }
     final seg = uri.pathSegments;
+    if (const {'card','term','quiz'}.contains(host)) {
+      if (uri.userInfo.isNotEmpty || uri.hasPort || seg.length!=(host=='term'?2:1) ||
+          seg.any((s)=>s.isEmpty||s.length>100||s.contains(RegExp(r'[/\\\x00-\x1f]'))||s=='.'||s=='..')) {
+        return null;
+      }
+      if(host=='quiz'){
+        final item=int.tryParse(query['q']??'0');
+        if(item==null||item<0||item>=10000||(uri.queryParametersAll['q']?.length??0)>1) return null;
+      }
+      return LibraryRef(uri);
+    }
     if (host == 'slide' && seg.length >= 2) {
       final idx = int.tryParse(seg[1]);
       return idx == null

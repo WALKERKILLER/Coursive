@@ -52,6 +52,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
   @override
   String textBase = '';
   int _textOpenRequest = 0;
+  int? _draftToast;
   @override
   bool newText = false, textSaving = false;
   @override
@@ -281,6 +282,11 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
   Future<void> text([StudyCard? card, TextRange? passage]) async {
     if (textSaving) return;
     final request = ++_textOpenRequest;
+    if (_draftToast != null) {
+      final controller = Toast.of(context);
+      if (controller.serial == _draftToast) controller.dismiss();
+      _draftToast = null;
+    }
     if (card != null && textCard?.id == card.id) {
       textFocus.requestFocus();
       return;
@@ -341,16 +347,67 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
     if (passage != null && passage.isValid && passage.end <= textInput.text.length) {
       textInput.selection = TextSelection(baseOffset: passage.start, extentOffset: passage.end);
     }
+    _startText(target, fresh: card == null);
+  }
+
+  void _startText(StudyCard target, {required bool fresh}) {
     clearSelection();
     update(() {
       textCard = target;
-      newText = card == null;
+      newText = fresh;
       canvasScope.tools.activeTool = StudyTool.select;
       if (target.collapsed) canvasScope.scene.setCardCollapsed(target, false);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && textCard == target) textFocus.requestFocus();
     });
+  }
+
+  void _cancelText() {
+    final card = textCard;
+    if (card == null || textSaving) return;
+    final d = document!;
+    final fresh = newText;
+    final base = textBase;
+    final draft = textInput.value.copyWith(composing: TextRange.empty);
+    _endText();
+    textInput.clear();
+    if (draft.text == base) return;
+
+    // A cancelled draft belongs to this editor session, never to document history.
+    final request = ++_textOpenRequest;
+    final controller = Toast.of(context);
+    void offer(String message) {
+      controller.show(ToastMessage(
+        message,
+        topClearance: canvasScope.bars.topBarsBottom,
+        action: l10n.studyCanvasRecoverDraft,
+        onAction: () {
+          if (!mounted) return;
+          if (document != d || _textOpenRequest != request) {
+            toast(l10n.studyCanvasDraftExpired, kind: ToastKind.warning);
+            return;
+          }
+          if (textCard != null || canvasScope.input.contacts.active || ModalRoute.isCurrentOf(context) == false) {
+            offer(l10n.studyCanvasDraftBusy);
+            return;
+          }
+          final target = fresh ? card : liveTextCard(d, card);
+          if (target == null || !d.editable(target.layer)) {
+            toast(target == null ? l10n.studyEvidenceMissing : l10n.studyLocked, kind: ToastKind.warning);
+            return;
+          }
+          _draftToast = null;
+          // Keep the original base so a later save still detects external changes.
+          textBase = base;
+          textInput.value = draft;
+          _startText(target, fresh: fresh);
+        },
+      ));
+      _draftToast = controller.serial;
+    }
+
+    offer(l10n.studyCanvasEditCancelled);
   }
 
   void _endText() {
@@ -437,7 +494,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
       const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () => unawaited(saveText()),
       const SingleActivator(LogicalKeyboardKey.keyS, control: true): () => unawaited(saveText()),
       const SingleActivator(LogicalKeyboardKey.escape): () {
-        if (!textSaving && textInput.value.composing.isCollapsed) _endText();
+        if (textInput.value.composing.isCollapsed) _cancelText();
       },
     },
     child: Column(
@@ -479,7 +536,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
             IconButton(
               tooltip: l10n.commonCancel,
               icon: const Icon(Icons.close, size: 18),
-              onPressed: textSaving ? null : _endText,
+              onPressed: textSaving ? null : _cancelText,
             ),
             IconButton(
               tooltip: l10n.commonSave,
@@ -593,13 +650,22 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
 
   @override
   Future<void> undo() async {
+    // Match the keyboard guard when a second hand taps the toolbar.
+    if (canvasScope.input.contacts.active) return;
     await document?.undo();
   }
 
   @override
-  void redo() => document?.redo();
+  void redo() {
+    if (canvasScope.input.contacts.active) return;
+    document?.redo();
+  }
+
   @override
-  void finishErase({required bool cancel}) => document?.finishErase(cancel: cancel);
+  void finishErase({required bool cancel}) {
+    canvasScope.viewport.visibility.pictures.endErase();
+    document?.finishErase(cancel: cancel);
+  }
 
   @override
   /// One pointer sequence, including a stroke split across storage chunks,

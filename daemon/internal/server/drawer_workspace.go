@@ -41,7 +41,7 @@ func (s *Server) drawerTool(w http.ResponseWriter, r *http.Request) (any, error)
 		return nil, apiError{403, "会话不属于此画布"}
 	}
 	task := drawerTask(canvas, session, turn)
-	g := deskGrant{Kind: kind, ID: id, Task: task, Session: "drawer-" + digest([]byte(task+"|"+run)), Expires: time.Now().Add(4 * time.Minute)}
+	g := deskGrant{drawer: true, Kind: kind, ID: id, Task: task, Session: "drawer-" + digest([]byte(task+"|"+run)), Expires: time.Now().Add(4 * time.Minute)}
 	name := r.PathValue("tool")
 	visuals := opts.Get("visuals") == "1"
 	switch name {

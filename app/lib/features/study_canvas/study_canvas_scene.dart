@@ -197,6 +197,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
                 owner: canvasScope,
                 onWidthChanged: () => _drawerLayout.value++,
               ),
+            if (!widget.fullscreen) canvasScope.evidence.anchorOverlay(),
           ],
         );
       },
@@ -507,9 +508,11 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
       Positioned.fill(
         child: IgnorePointer(
           child: _isolateUpdates(
-            ValueListenableBuilder<int>(
-              valueListenable: preview ? canvasScope.input.inkGesture.prefixRevision : revision,
-              builder: (_, _, _) {
+            ListenableBuilder(
+              listenable: preview
+                  ? canvasScope.input.inkGesture.prefixRevision
+                  : Listenable.merge([revision, canvasScope.viewport.visibility.pictures.eraseRevision]),
+              builder: (_, _) {
                 final session = canvasScope.edits.transformSession;
                 final ink = CanvasInkScene.visible(
                   d,

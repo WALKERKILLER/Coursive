@@ -24,6 +24,12 @@ class LibraryLeaseRegistry {
   final _release = <LibraryDrain>{};
   final _pending = <Future<void>>{};
   bool frozen = false;
+  bool _retired = false;
+
+  void retire() {
+    _retired = true;
+    frozen = true;
+  }
   Future<void>? _drain;
 
   void Function() register({LibraryDrain? flush, LibraryDrain? release}) {
@@ -37,7 +43,7 @@ class LibraryLeaseRegistry {
   }
 
   void checkWrite() {
-    if (frozen && Zone.current[this] != true) {
+    if (_retired || (frozen && Zone.current[this] != true)) {
       throw StateError(l10n.upgradeOpening);
     }
   }
@@ -57,6 +63,21 @@ class LibraryLeaseRegistry {
   Future<void> quiesce(LibraryDrain drainReading) =>
       _drain ??= _finish(drainReading);
 
+  /// Same epoch after a veto or an acknowledgement timeout. Never thaw a
+  /// retired client, or allow another writer while its drain is still running.
+  Future<void> resumeAfterRollback() async {
+    final drain = _drain;
+    if (drain == null) return;
+    try {
+      await drain;
+    } finally {
+      if (!_retired && identical(drain, _drain)) {
+        _drain = null;
+        frozen = false;
+      }
+    }
+  }
+
   Future<void> _finish(LibraryDrain drainReading) async {
     frozen = true;
     try {
@@ -73,7 +94,7 @@ class LibraryLeaseRegistry {
         await Future.wait(_pending.toList());
       }, zoneValues: {this: true});
     } catch (_) {
-      frozen = false;
+      frozen = _retired;
       _drain = null;
       rethrow;
     }
@@ -100,5 +121,8 @@ class LibraryClient extends http.BaseClient {
   }
 
   @override
-  void close() => _inner.close();
+  void close() {
+    leases.retire();
+    _inner.close();
+  }
 }

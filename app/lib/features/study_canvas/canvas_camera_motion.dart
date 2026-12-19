@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import 'canvas_dynamics.dart';
 import 'study_document.dart';
+import 'canvas_edge_scroll.dart';
 
 /// The document holds the full precision input target for same-frame hit tests.
 /// Only the frame callback publishes that target to the retained scene.
@@ -78,11 +79,54 @@ class CameraController {
     _frame ??= WidgetsBinding.instance.scheduleFrameCallback((time) {
       _frame = null;
       _glide?.call(time);
+      final move = _edge;
+      if (move != null) {
+        final dt = _edgeTime == null
+            ? 0.0
+            : ((time - _edgeTime!).inMicroseconds / 1e6).clamp(0.0, .032);
+        _edgeTime = time;
+        if (move(dt)) {
+          queueFrame();
+        } else {
+          stopEdge();
+        }
+      }
       publish();
     });
   }
 
+  bool Function(double dt)? _edge;
+  Duration? _edgeTime;
+  void stopEdge() {
+    _edge = null;
+    _edgeTime = null;
+  }
+
+  void trackEdge(
+    StudyDocument d,
+    Offset local, {
+    required bool Function() active,
+    required VoidCallback reproject,
+  }) {
+    if (edgeVelocity(local, viewport) == Offset.zero) {
+      stopEdge();
+      return;
+    }
+    _edge = (dt) {
+      if (!active()) return false;
+      final speed = edgeVelocity(local, viewport);
+      if (speed == Offset.zero) return false;
+      if (dt > 0) {
+        d.camera += speed * dt;
+        reproject();
+      }
+      return true;
+    };
+    queueFrame();
+  }
+
   void interrupt() {
+    stopEdge();
     fly.stop();
     _visiting = null;
     _flight = null;

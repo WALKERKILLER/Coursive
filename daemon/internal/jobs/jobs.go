@@ -146,7 +146,11 @@ func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string,
 		if m.removing[id] {
 			return nil, errRemovalInProgress
 		}
-		if _, err := m.St.DB.ExecContext(ctx, "UPDATE jobs SET desk_owner='' WHERE id=? AND desk_owner<>''", id); err != nil {
+		// Resuming an existing attempt cannot change its media policy. Only
+		// an explicit new job after a completed attempt starts in normal mode.
+		if _, err := m.St.DB.ExecContext(ctx, `UPDATE jobs SET desk_owner='',
+			local_transcript=CASE WHEN state='done' THEN 0 ELSE local_transcript END
+			WHERE id=? AND (desk_owner<>'' OR (state='done' AND local_transcript<>0))`, id); err != nil {
 			return nil, err
 		}
 		j, lookupErr := m.St.Job(ctx, id)
@@ -211,8 +215,16 @@ func (m *Manager) EnqueueDeskDownload(ctx context.Context, owner, lectureID stri
 			}
 		}
 		now := time.Now().Unix()
-		_, e = m.St.DB.ExecContext(ctx, `INSERT INTO jobs(id, course_id, lecture_id, kind, title, state, created_at, updated_at, desk_owner)
-			VALUES(?,?,?,?,?,'queued',?,?,?) ON CONFLICT(id) DO UPDATE SET desk_owner=CASE WHEN jobs.desk_owner LIKE 'auto-%' THEN 'auto-shared' ELSE '' END WHERE jobs.desk_owner<>excluded.desk_owner`, id, lec.CourseID, lectureID, k, strings.TrimSpace(c.Title+" · "+lec.Title), now, now, owner)
+		_, e = m.St.DB.ExecContext(ctx, `INSERT INTO jobs(id, course_id, lecture_id, kind, title, state, created_at, updated_at, desk_owner, local_transcript)
+			VALUES(?,?,?,?,?,'queued',?,?,?,?) ON CONFLICT(id) DO UPDATE SET desk_owner=CASE WHEN jobs.desk_owner LIKE 'auto-%' THEN 'auto-shared' ELSE '' END
+			WHERE jobs.desk_owner<>excluded.desk_owner AND jobs.local_transcript=excluded.local_transcript`,
+			id, lec.CourseID, lectureID, k, strings.TrimSpace(c.Title+" · "+lec.Title), now, now, owner, k == "transcript")
+		if e == nil && k == "transcript" {
+			var local bool
+			if e = m.St.DB.QueryRowContext(ctx, "SELECT local_transcript FROM jobs WHERE id=?", id).Scan(&local); e == nil && !local {
+				return rows, ErrTranscriptConflict
+			}
+		}
 		if e != nil {
 			return rows, e
 		}
@@ -495,9 +507,10 @@ func (m *Manager) run(ctx context.Context, rc *runCtl, j store.Job) {
 		}
 	}
 	var err error
-	if j.Kind == "video" || j.Kind == "slides" || j.Kind == "courseware" {
-		var owner string
-		err = m.St.DB.QueryRowContext(ctx, "SELECT desk_owner FROM jobs WHERE id=?", j.ID).Scan(&owner)
+	var owner string
+	var localTranscript bool
+	if j.Kind == "video" || j.Kind == "slides" || j.Kind == "courseware" || j.Kind == "transcript" {
+		err = m.St.DB.QueryRowContext(ctx, "SELECT desk_owner,local_transcript FROM jobs WHERE id=?", j.ID).Scan(&owner, &localTranscript)
 		if err == nil && strings.HasPrefix(owner, "auto-") {
 			ctx = dl.WithTransferBudget(ctx, 512<<20)
 		}
@@ -511,7 +524,11 @@ func (m *Manager) run(ctx context.Context, rc *runCtl, j store.Job) {
 		case "courseware":
 			err = m.runCourseware(ctx, j, progress)
 		case "transcript":
-			err = m.runTranscript(ctx, j, progress)
+			if localTranscript {
+				err = m.runDeskTranscript(ctx, j, progress)
+			} else {
+				err = m.runTranscript(ctx, j, progress)
+			}
 		case "parse":
 			err = m.runParse(ctx, j, progress)
 		}

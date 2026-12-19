@@ -65,11 +65,11 @@ func (s *Server) readReceipt(id string) (deskReceipt, error) {
 		return rec, e
 	}
 	defer root.Close()
-	return readableReceipt(root, id)
+	return s.readableReceipt(root, id)
 }
 
-func readableReceipt(root *os.Root, id string) (deskReceipt, error) {
-	rec, err := readReceiptFile(root, id)
+func (s *Server) readableReceipt(root *os.Root, id string) (deskReceipt, error) {
+	rec, err := s.readReceiptFile(root, id)
 	if err == nil && rec.Group != "" {
 		_, statErr := root.Lstat(retirementFile(rec.Group))
 		switch {
@@ -82,7 +82,7 @@ func readableReceipt(root *os.Root, id string) (deskReceipt, error) {
 	return rec, err
 }
 
-func readReceiptFile(root *os.Root, id string) (deskReceipt, error) {
+func (s *Server) readReceiptFile(root *os.Root, id string) (deskReceipt, error) {
 	var rec deskReceipt
 	info, e := root.Lstat(id + ".json")
 	if e != nil {
@@ -104,7 +104,7 @@ func readReceiptFile(root *os.Root, id string) (deskReceipt, error) {
 	if e != nil {
 		return rec, e
 	}
-	if len(b) > 2<<20 || json.Unmarshal(b, &rec) != nil || rec.ID != id || !trackedWrite(rec.Name) || rec.Created <= 0 {
+	if len(b) > 2<<20 || json.Unmarshal(b, &rec) != nil || rec.ID != id || !s.deskPolicyFor(rec.Name).receipt || rec.Created <= 0 {
 		return rec, board.ErrStudyInvalid
 	}
 	return rec, nil
@@ -130,7 +130,7 @@ func (s *Server) saveReceipt(rec deskReceipt) error {
 func trackedWrite(name string) bool { return deskPolicies[name].receipt }
 func (s *Server) trackedDeskTool(w http.ResponseWriter, r *http.Request, g appGrant) (any, error) {
 	name := r.PathValue("tool")
-	if !trackedWrite(name) {
+	if !s.deskPolicyFor(name).receipt {
 		return s.runAppTool(w, r, g)
 	}
 	var body map[string]json.RawMessage
@@ -308,7 +308,7 @@ func (s *Server) receiptsMatching(match func(deskReceipt) bool) ([]deskReceipt, 
 			if !ok || !receiptPattern.MatchString(id) {
 				continue
 			}
-			item, e := readableReceipt(root, id)
+			item, e := s.readableReceipt(root, id)
 			if e != nil {
 				skipped++
 				continue
@@ -475,7 +475,9 @@ func (s *Server) reverseDeskReceipt(ctx context.Context, r deskReceipt) ([]strin
 			s.quizzesChanged(id)
 		}
 		return nil, nil
-	case "request_lecture_download":
+	case "bind_canvas_course":
+		return s.undoBindCourse(ctx, r, receipt)
+	case "request_lecture_transcribe", "request_lecture_download":
 		var jobs []string
 		b, e := json.Marshal(receipt["job_ids"])
 		if e != nil {
