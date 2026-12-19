@@ -115,8 +115,9 @@ void main() {
       testWidgets('Fabric on ${surface.name} with ${mode.name} app theme', (
         t,
       ) async {
-        final sidebar = surface == UiFabricSurface.sidebar;
-        final chat = surface == UiFabricSurface.sidebar || surface == UiFabricSurface.assistant;
+        final chat =
+            surface == UiFabricSurface.sidebar ||
+            surface == UiFabricSurface.assistant;
         final reader = surface == UiFabricSurface.reader;
         final width = reader
             ? 800.0
@@ -207,10 +208,7 @@ void main() {
         // A bare source action names what it opens, not the evidence ID.
         expect(find.text('e1'), findsNothing);
         expect(find.text('查看来源'), chat ? findsOneWidget : findsNothing);
-        expect(
-          find.byTooltip('钉到画布'),
-          chat ? findsNWidgets(7) : findsNothing,
-        );
+        expect(find.byTooltip('钉到画布'), chat ? findsNWidgets(7) : findsNothing);
         expect(find.byTooltip('提交答案'), findsOneWidget);
         expect(find.text('0/100'), findsNothing);
         final surfaceBox = t.renderObject<RenderRepaintBoundary>(

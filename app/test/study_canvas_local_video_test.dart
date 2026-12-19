@@ -3,15 +3,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:coursive/features/study_canvas/study_canvas.dart';
 import 'package:coursive/features/study_canvas/study_canvas_local_video.dart';
 import 'package:coursive/theme/prefs.dart';
 
 import 'support/study_canvas.dart';
 
 class _FailingPlayer extends FixturePlayer {
+  double _rate = 1;
+
   @override
-  double rate = 1;
+  double get rate => _rate;
+
+  @override
+  set rate(double value) => _rate = value;
 
   @override
   Future<void> close() async {}
