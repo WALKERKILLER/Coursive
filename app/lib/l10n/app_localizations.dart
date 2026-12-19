@@ -494,6 +494,12 @@ abstract class AppLocalizations {
   /// **'显示 {name} 浮层'**
   String studyOverlay(Object name);
 
+  /// No description provided for @studyCanvasLabelTooLong.
+  ///
+  /// In zh, this message translates to:
+  /// **'文字太长，请缩短后再保存。部分表情会占用更多空间。'**
+  String get studyCanvasLabelTooLong;
+
   /// No description provided for @studyPlainLink.
   ///
   /// In zh, this message translates to:
@@ -1399,6 +1405,96 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'此设备没有可用的离线语音。'**
   String get studyVoiceUnavailable;
+
+  /// No description provided for @studyCanvasEditCancelled.
+  ///
+  /// In zh, this message translates to:
+  /// **'已取消编辑'**
+  String get studyCanvasEditCancelled;
+
+  /// No description provided for @studyCanvasRecoverDraft.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复草稿'**
+  String get studyCanvasRecoverDraft;
+
+  /// No description provided for @studyKnowledgeTable.
+  ///
+  /// In zh, this message translates to:
+  /// **'表格（首行为列名，列间用 Tab 分隔）'**
+  String get studyKnowledgeTable;
+
+  /// No description provided for @studyKnowledgeAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'答案与解析'**
+  String get studyKnowledgeAnswer;
+
+  /// No description provided for @studyKnowledgeHeading.
+  ///
+  /// In zh, this message translates to:
+  /// **'小标题'**
+  String get studyKnowledgeHeading;
+
+  /// No description provided for @studyKnowledgeList.
+  ///
+  /// In zh, this message translates to:
+  /// **'列表（每行一项）'**
+  String get studyKnowledgeList;
+
+  /// No description provided for @studyKnowledgeSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'步骤（每行一步）'**
+  String get studyKnowledgeSteps;
+
+  /// No description provided for @studyKnowledgeCode.
+  ///
+  /// In zh, this message translates to:
+  /// **'代码'**
+  String get studyKnowledgeCode;
+
+  /// No description provided for @studyKnowledgeMath.
+  ///
+  /// In zh, this message translates to:
+  /// **'公式'**
+  String get studyKnowledgeMath;
+
+  /// No description provided for @studyKnowledgeExercise.
+  ///
+  /// In zh, this message translates to:
+  /// **'题目'**
+  String get studyKnowledgeExercise;
+
+  /// No description provided for @studyKnowledgeParagraph.
+  ///
+  /// In zh, this message translates to:
+  /// **'正文'**
+  String get studyKnowledgeParagraph;
+
+  /// No description provided for @studyKnowledgeShape.
+  ///
+  /// In zh, this message translates to:
+  /// **'每行的列数应与表头一致，最多 8 列'**
+  String get studyKnowledgeShape;
+
+  /// No description provided for @studyKnowledgeRows.
+  ///
+  /// In zh, this message translates to:
+  /// **'表头下最多 30 行，列表或步骤最多 30 项'**
+  String get studyKnowledgeRows;
+
+  /// No description provided for @studyKnowledgeCell.
+  ///
+  /// In zh, this message translates to:
+  /// **'每个单元格或列表项最多 8000 字节，请缩短内容'**
+  String get studyKnowledgeCell;
+
+  /// No description provided for @studyKnowledgeLength.
+  ///
+  /// In zh, this message translates to:
+  /// **'本段正文、提示和答案合计最多 48000 字节，请缩短内容'**
+  String get studyKnowledgeLength;
 
   /// No description provided for @studyConvertMarkdown.
   ///

@@ -361,6 +361,81 @@ void main() {
     expect(imported('assets/source.txt').markdownReader, isFalse);
   });
 
+  testWidgets('Escape can recover a new text selection without writing or recording an edit', (t) async {
+    final api = _AsideApi(sheet().json());
+    final key = await fixture.open(t, api);
+    final doc = key.currentState!.document!;
+    final initial = doc.cards.length;
+    final editor = find.byKey(const ValueKey('study-inline-text'));
+    final recover = find.text('恢复草稿');
+    await t.tap(find.byTooltip('插入文字笔记'));
+    await t.pumpAndSettle();
+    await t.enterText(editor, '第一段\n第二段');
+    const selection = TextSelection(baseOffset: 4, extentOffset: 7);
+    t.widget<TextField>(editor).controller!.selection = selection;
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(editor, findsNothing);
+    expect(doc.cards, hasLength(initial));
+    expect(doc.canUndo, isFalse);
+    expect(recover, findsOneWidget);
+    await t.tap(recover);
+    await t.pumpAndSettle();
+    final field = t.widget<TextField>(editor);
+    expect(field.controller!.text, '第一段\n第二段');
+    expect(field.controller!.selection, selection);
+    expect(field.focusNode!.hasFocus, isTrue);
+    expect(doc.canUndo, isFalse);
+    await t.tap(find.byTooltip('保存'));
+    await t.pumpAndSettle();
+    expect(doc.cards.last.text, '第一段\n第二段');
+    await doc.undo();
+    expect(doc.cards, hasLength(initial));
+    expect(doc.canUndo, isFalse);
+    await fixture.close(t);
+  });
+
+  testWidgets('a locked layer explains why recovery is blocked without creating a card', (t) async {
+    final key = await fixture.open(t, _AsideApi(sheet().json()));
+    final doc = key.currentState!.document!;
+    await t.tap(find.byTooltip('插入文字笔记'));
+    await t.pumpAndSettle();
+    final editor = find.byKey(const ValueKey('study-inline-text'));
+    await t.enterText(editor, '取消后锁定图层');
+    await t.tap(find.byTooltip('取消'));
+    await t.pumpAndSettle();
+    doc.layers.firstWhere((layer) => layer.id == doc.activeLayer).locked = true;
+    await t.tap(find.text('恢复草稿'));
+    await t.pumpAndSettle();
+    expect(find.text('图层已锁定或隐藏'), findsOneWidget);
+    expect(editor, findsNothing);
+    expect(doc.cards, isEmpty);
+    expect(doc.canUndo, isFalse);
+    await fixture.close(t);
+  });
+
+  testWidgets('inline recovery expires and an unchanged editor leaves no action', (t) async {
+    await fixture.open(t, _AsideApi(sheet().json()));
+    final insert = find.byTooltip('插入文字笔记');
+    final recover = find.text('恢复草稿');
+    await t.tap(insert);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('取消'));
+    await t.pumpAndSettle();
+    expect(recover, findsNothing);
+    await t.tap(insert);
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('study-inline-text')), '临时输入');
+    await t.tap(find.byTooltip('取消'));
+    await t.pumpAndSettle();
+    expect(recover, findsOneWidget);
+    await t.pump(const Duration(seconds: 16));
+    await t.pumpAndSettle();
+    expect(recover, findsNothing);
+    await fixture.close(t);
+  });
+
   testWidgets('new text edits inline and cancels without an empty card', (t) async {
     final api = _AsideApi(sheet().json());
     final key = await fixture.open(t, api);
@@ -376,8 +451,11 @@ void main() {
     await t.tap(find.byTooltip('取消'));
     await t.pumpAndSettle();
     expect(doc.cards.length, initialCount);
+    expect(find.text('恢复草稿'), findsOneWidget);
     await t.tap(insert);
     await t.pumpAndSettle();
+    expect(find.text('恢复草稿'), findsNothing);
+    expect(t.widget<TextField>(field).controller!.text, isEmpty);
     await t.enterText(field, '课堂笔记\n保存第二行');
     await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
     await t.sendKeyEvent(LogicalKeyboardKey.keyS);
@@ -426,7 +504,15 @@ void main() {
     expect(api.body, second);
     await edit();
     await t.enterText(editor, '我的草稿');
+    await t.tap(find.byTooltip('取消'));
+    await t.pumpAndSettle();
+    expect(api.body, second);
+    doc.checkpoint();
+    await doc.undo();
     api.body = '外部修改';
+    await t.tap(find.text('恢复草稿'));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(editor).controller!.text, '我的草稿');
     await t.tap(find.byTooltip('保存'));
     await t.pumpAndSettle();
     expect(api.body, '外部修改');

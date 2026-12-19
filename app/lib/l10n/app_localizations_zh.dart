@@ -216,6 +216,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get studyCanvasLabelTooLong => '文字太长，请缩短后再保存。部分表情会占用更多空间。';
+
+  @override
   String get studyPlainLink => '仅插入链接';
 
   @override
@@ -667,6 +670,51 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyVoiceUnavailable => '此设备没有可用的离线语音。';
+
+  @override
+  String get studyCanvasEditCancelled => '已取消编辑';
+
+  @override
+  String get studyCanvasRecoverDraft => '恢复草稿';
+
+  @override
+  String get studyKnowledgeTable => '表格（首行为列名，列间用 Tab 分隔）';
+
+  @override
+  String get studyKnowledgeAnswer => '答案与解析';
+
+  @override
+  String get studyKnowledgeHeading => '小标题';
+
+  @override
+  String get studyKnowledgeList => '列表（每行一项）';
+
+  @override
+  String get studyKnowledgeSteps => '步骤（每行一步）';
+
+  @override
+  String get studyKnowledgeCode => '代码';
+
+  @override
+  String get studyKnowledgeMath => '公式';
+
+  @override
+  String get studyKnowledgeExercise => '题目';
+
+  @override
+  String get studyKnowledgeParagraph => '正文';
+
+  @override
+  String get studyKnowledgeShape => '每行的列数应与表头一致，最多 8 列';
+
+  @override
+  String get studyKnowledgeRows => '表头下最多 30 行，列表或步骤最多 30 项';
+
+  @override
+  String get studyKnowledgeCell => '每个单元格或列表项最多 8000 字节，请缩短内容';
+
+  @override
+  String get studyKnowledgeLength => '本段正文、提示和答案合计最多 48000 字节，请缩短内容';
 
   @override
   String get studyConvertMarkdown => '转为 Markdown 卡片';
