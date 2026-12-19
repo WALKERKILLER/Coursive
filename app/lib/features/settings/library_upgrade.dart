@@ -460,12 +460,14 @@ class _StepRow extends StatelessWidget {
     final active = state == _RowState.active;
     final total = status['total'] as int? ?? 0;
     final done = status['done'] as int? ?? 0;
-    // Verification reports only its start and end; switching counts internal
-    // phases. Neither has a count worth reading.
+    // Switching counts internal phases rather than user files; placeholder
+    // verifying (0/1) carries no real file count either.
     final (value, count) = switch (step) {
       _Step.boards || _Step.files when total > 0 => ((done / total).clamp(0.0, 1.0), '$done / $total'),
-      _Step.verify when total > 0 && done == 0 => (null, l10n.upgradeItemCount(total)),
-      _Step.verify when total > 0 => (1.0, l10n.upgradeItemCount(total)),
+      _Step.verify when status['stage'] == 'verified' && total > 0 => (1.0, l10n.upgradeItemCount(total)),
+      _Step.verify when total > 1 && done > 0 => ((done / total).clamp(0.0, 1.0), '$done / $total'),
+      _Step.verify when total > 1 => (null, l10n.upgradeItemCount(total)),
+      _Step.verify when total == 1 && status['stage'] != 'verifying' => (done > 0 ? 1.0 : null, l10n.upgradeItemCount(total)),
       _ => (null, null),
     };
     final indicator = AnimatedSwitcher(

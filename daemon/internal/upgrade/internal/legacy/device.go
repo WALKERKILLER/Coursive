@@ -96,7 +96,11 @@ func (t *Tree) Source(name string) *os.Root {
 }
 
 func (t *Tree) CheckInputs(ctx context.Context) error {
-	files, err := Scan(ctx, t.Root)
+	return t.CheckInputsProgress(ctx, nil)
+}
+
+func (t *Tree) CheckInputsProgress(ctx context.Context, onFile func(int)) error {
+	files, err := ScanProgress(ctx, t.Root, onFile)
 	if err != nil {
 		return err
 	}

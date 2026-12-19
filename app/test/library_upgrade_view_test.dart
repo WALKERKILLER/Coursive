@@ -141,4 +141,14 @@ void main() {
     expect(find.text('· ${l10n.upgradeRepairCanvas('courses/c/copy')}'), findsOneWidget);
     expect(find.text('· ${l10n.upgradeRepairPreserved(4)}'), findsOneWidget);
   });
+
+  testWidgets('verify stage shows real progress and hides placeholder 1-file count', (t) async {
+    await t.pumpWidget(_host(LibraryUpgradeView(status: _at('verifying', 0, 1)), still: true));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text(l10n.upgradeItemCount(1)), findsNothing);
+
+    await t.pumpWidget(_host(LibraryUpgradeView(status: _at('verify', 1200, 3120)), still: true));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('1200 / 3120'), findsOneWidget);
+  });
 }

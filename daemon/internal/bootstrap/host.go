@@ -178,11 +178,6 @@ func (h *DaemonHost) prepare(source string, startup bool, peer *datasync.Upgrade
 		inputs.DataDir = h.opts.DataDir
 	}
 	_, err = inputs.Stage(h.ctx, source, h.root, inv.LibraryID, h.progress)
-	if err != nil {
-		return err
-	}
-	h.progress("verifying", 0, 1)
-	_, err = inputs.Verify(h.ctx, source, h.root+".migrating")
 	return err
 }
 
