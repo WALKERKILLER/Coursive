@@ -74,7 +74,7 @@ class CoursiveApp extends StatelessWidget {
                     navigator: rootNavigatorKey,
                     child: Consumer<AppState>(builder:(context,app,route)=>Stack(fit:StackFit.expand,children:[
                       ExcludeFocus(excluding:app.frozen,child:IgnorePointer(ignoring:app.frozen,child:route!)),
-                      if(app.frozen)const LibraryProgress(),
+                      if(app.frozen)const LibraryProgress(overlay:true),
                     ]),child:child!),
                   ),
                 ),
@@ -125,7 +125,10 @@ class RootGate extends StatelessWidget {
       final libraryId=app.session.libraryId,epoch=app.session.epoch;
       child = AppShell(key: ValueKey('$libraryId:$epoch'));
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if(context.mounted&&!app.frozen&&!app.migrating&&app.session.key=='$libraryId:$epoch')DeepLinks.ready();
+        if(context.mounted&&!app.frozen&&!app.migrating&&app.session.key=='$libraryId:$epoch'){
+          DeepLinks.ready();
+          if(app.takeRepairNotice())showToast(context,l10n.upgradeRepairedToast((app.upgrade['repairs'] as List).length),kind:ToastKind.success,icon:Icons.auto_fix_high_rounded);
+        }
       });
     }
     // The switcher stays in the tree either way: toggling motion must not

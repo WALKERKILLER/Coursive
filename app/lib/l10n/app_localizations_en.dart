@@ -10655,4 +10655,108 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fabricSubmit => 'Submit answer';
+
+  @override
+  String get upgradeTitle => 'Upgrading your library';
+
+  @override
+  String get upgradeImportTitle => 'Importing a library';
+
+  @override
+  String get upgradeHint =>
+      'This usually takes a few minutes. Keep Coursive open.';
+
+  @override
+  String get upgradeSafe =>
+      'Your original library is kept unchanged as a backup.';
+
+  @override
+  String get upgradeStepInspect => 'Check the library';
+
+  @override
+  String get upgradeStepBoards => 'Move canvases and history';
+
+  @override
+  String get upgradeStepFiles => 'Move files';
+
+  @override
+  String get upgradeStepVerify => 'Verify files and links';
+
+  @override
+  String get upgradeStepOpen => 'Open the new library';
+
+  @override
+  String get upgradeFailedTitle => 'The upgrade didn’t finish';
+
+  @override
+  String get upgradeFailedBody =>
+      'Your original library was kept. It’s safe to try again.';
+
+  @override
+  String get upgradeDetails => 'Details';
+
+  @override
+  String get upgradeCopyError => 'Copy error details';
+
+  @override
+  String get upgradeProgress => 'Upgrade progress';
+
+  @override
+  String upgradeRepairedToast(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count automatic fixes',
+      one: '1 automatic fix',
+    );
+    return 'Library upgraded with $_temp0. See Settings → Data & sync';
+  }
+
+  @override
+  String upgradeRepaired(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count problems',
+      one: '1 problem',
+    );
+    return 'The upgrade fixed $_temp0 in the old library';
+  }
+
+  @override
+  String upgradeRepairCourse(String path) {
+    return 'Merged the duplicate course folder $path';
+  }
+
+  @override
+  String upgradeRepairLinks(int count, String target) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count links pointed',
+      one: '1 link pointed',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'open',
+      one: 'opens',
+    );
+    return '$_temp0 to a missing $target and now $_temp1 the closest place';
+  }
+
+  @override
+  String get upgradeMissingSlide => 'slide';
+
+  @override
+  String get upgradeMissingLecture => 'lecture';
+
+  @override
+  String get upgradeMissingCourseware => 'courseware file';
+
+  @override
+  String get upgradeMissingFile => 'file';
+
+  @override
+  String get upgradeMissingCourse => 'course';
 }

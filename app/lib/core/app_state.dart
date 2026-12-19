@@ -107,6 +107,15 @@ class AppState extends ChangeNotifier
     if (!_disposed) notifyListeners();
   }
 
+  bool _repairNotice = false;
+
+  /// True once after an upgrade that fixed problems in the old library.
+  bool takeRepairNotice() {
+    final notice = _repairNotice;
+    _repairNotice = false;
+    return notice;
+  }
+
   bool get migrating =>
       upgrade.isNotEmpty &&
       (session.epoch == 0 || upgrade['state'] == 'failed');
@@ -224,6 +233,11 @@ class AppState extends ChangeNotifier
         LibrarySession.from(status).key != session.key) {
       unawaited(_onDaemon());
       return;
+    }
+    if (const {'upgrading', 'switching', 'quiescing'}.contains(upgrade['state']) &&
+        status['state'] == 'active' &&
+        (status['repairs'] as List?)?.isNotEmpty == true) {
+      _repairNotice = true;
     }
     upgrade = status;
     _controlPoll?.cancel();

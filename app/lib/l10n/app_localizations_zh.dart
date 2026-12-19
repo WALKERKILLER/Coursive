@@ -10541,4 +10541,81 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fabricSubmit => '提交答案';
+
+  @override
+  String get upgradeTitle => '正在升级资料库';
+
+  @override
+  String get upgradeImportTitle => '正在导入资料库';
+
+  @override
+  String get upgradeHint => '通常只需几分钟，请保持 Coursive 打开。';
+
+  @override
+  String get upgradeSafe => '旧版资料库会原样保留，作为备份。';
+
+  @override
+  String get upgradeStepInspect => '检查资料库';
+
+  @override
+  String get upgradeStepBoards => '迁移画布与历史记录';
+
+  @override
+  String get upgradeStepFiles => '迁移文件';
+
+  @override
+  String get upgradeStepVerify => '核对文件和引用';
+
+  @override
+  String get upgradeStepOpen => '打开新资料库';
+
+  @override
+  String get upgradeFailedTitle => '升级未完成';
+
+  @override
+  String get upgradeFailedBody => '原资料库已保留，可以放心重试。';
+
+  @override
+  String get upgradeDetails => '详细信息';
+
+  @override
+  String get upgradeCopyError => '复制错误信息';
+
+  @override
+  String get upgradeProgress => '升级进度';
+
+  @override
+  String upgradeRepairedToast(int count) {
+    return '资料库已升级，自动修复了 $count 处问题，详见「设置 → 数据与同步」';
+  }
+
+  @override
+  String upgradeRepaired(int count) {
+    return '升级时自动修复了 $count 处问题';
+  }
+
+  @override
+  String upgradeRepairCourse(String path) {
+    return '合并了重复的课程文件夹 $path';
+  }
+
+  @override
+  String upgradeRepairLinks(int count, String target) {
+    return '$count 个链接指向已不存在的$target，现在会打开最接近的位置';
+  }
+
+  @override
+  String get upgradeMissingSlide => '幻灯片';
+
+  @override
+  String get upgradeMissingLecture => '课次';
+
+  @override
+  String get upgradeMissingCourseware => '课件';
+
+  @override
+  String get upgradeMissingFile => '文件';
+
+  @override
+  String get upgradeMissingCourse => '课程';
 }
