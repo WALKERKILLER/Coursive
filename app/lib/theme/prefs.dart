@@ -112,6 +112,9 @@ class UiPrefs extends ChangeNotifier {
   /// Course ids in the user's own order.
   List<String>? courseOrder;
 
+  /// Fingerprint of the last dismissed upgrade-repairs banner.
+  String? dismissedUpgradeRepairs;
+
   void _read() {
     final raw = _sp.getString('ui');
     if (raw == null) return;
@@ -167,6 +170,7 @@ class UiPrefs extends ChangeNotifier {
     courseGroup = m['courseGroup'] ?? true;
     courseShowHidden = m['courseShowHidden'] ?? false;
     courseOrder = (m['courseOrder'] as List?)?.cast<String>().toList();
+    dismissedUpgradeRepairs = m['dismissedUpgradeRepairs'] as String?;
   }
 
   Map<String, dynamic> _toJson() => {
@@ -212,6 +216,7 @@ class UiPrefs extends ChangeNotifier {
     'courseGroup': courseGroup,
     'courseShowHidden': courseShowHidden,
     'courseOrder': courseOrder,
+    'dismissedUpgradeRepairs': dismissedUpgradeRepairs,
   };
 
   /// The preferences as stored (the assistant reads its registry keys).

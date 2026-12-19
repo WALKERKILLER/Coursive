@@ -90,7 +90,7 @@ func (in Inputs) verify(ctx context.Context, source, shadow string, p Progress) 
 	}
 	for i, entry := range plan {
 		stored := l.Inputs[i]
-		if entry.File != stored.File || entry.To != stored.To || entry.Role != stored.Role || entry.Verbatim != stored.Verbatim {
+		if entry.File != stored.File || entry.To != stored.To || entry.Role != stored.Role || entry.Verbatim != stored.Verbatim || entry.External != stored.External {
 			return l, fmt.Errorf("migration input changed: %s", entry.Name)
 		}
 	}

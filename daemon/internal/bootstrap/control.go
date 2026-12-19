@@ -117,6 +117,7 @@ func (h *DaemonHost) action(w http.ResponseWriter, r *http.Request) {
 			s.State = "active"
 			if err == nil {
 				s.Backup = false
+				s.Repairs = nil
 			}
 		})
 		if err != nil {

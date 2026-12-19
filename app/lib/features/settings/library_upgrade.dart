@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -12,6 +13,7 @@ import '../../core/android_bridge.dart';
 import '../../core/app_state.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/glass.dart';
+import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/loading.dart';
 import '../../widgets/organic_shapes.dart';
@@ -957,10 +959,11 @@ String _repairText(Map repair) => switch (repair['kind']) {
 };
 
 /// What the last upgrade fixed in the old library, shown while its backup
-/// is retained.
+/// is retained or until the user dismisses it.
 class UpgradeRepairs extends StatelessWidget {
-  const UpgradeRepairs({super.key, required this.repairs});
+  const UpgradeRepairs({super.key, required this.repairs, this.onDismiss});
   final List repairs;
+  final VoidCallback? onDismiss;
 
   @override
   Widget build(BuildContext context) {
@@ -991,6 +994,15 @@ class UpgradeRepairs extends StatelessWidget {
               ],
             ),
           ),
+          if (onDismiss != null)
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              iconSize: 18,
+              tooltip: l10n.commonClose,
+              color: cs.onTertiaryContainer,
+              onPressed: onDismiss,
+              icon: const Icon(Icons.close_rounded),
+            ),
         ],
       ),
     );
@@ -1008,6 +1020,7 @@ class LibraryUpgradeActions extends StatefulWidget {
 
 class _LibraryUpgradeActionsState extends State<LibraryUpgradeActions> {
   bool _working = false;
+  String? _dismissedRepairs;
   Future<bool> _confirm(String title, String message) async =>
       await showDialog<bool>(
         context: context,
@@ -1095,6 +1108,10 @@ class _LibraryUpgradeActionsState extends State<LibraryUpgradeActions> {
     final status = app.upgrade;
     final running = status['state'] == 'upgrading' || app.frozen;
     final busy = _working || running || status['state'] == 'cleaning';
+    final prefs = context.watch<UiPrefs?>();
+    final repairs = status['repairs'] is List ? status['repairs'] as List : const [];
+    final repairsKey = repairs.isEmpty ? null : jsonEncode({'libraryId': app.session.libraryId, 'repairs': repairs});
+    final repairsDismissed = repairsKey != null && (prefs?.dismissedUpgradeRepairs ?? _dismissedRepairs) == repairsKey;
     final action = TextButton.icon(
       icon: const Icon(Icons.drive_folder_upload_outlined),
       label: Text(_working ? l10n.upgradeInspect : l10n.upgradeImport),
@@ -1109,8 +1126,17 @@ class _LibraryUpgradeActionsState extends State<LibraryUpgradeActions> {
           action,
           if (running || status['error'] != null)
             const LibraryProgress(compact: true),
-          if (!running && status['repairs'] is List && (status['repairs'] as List).isNotEmpty && !widget.onboarding)
-            UpgradeRepairs(repairs: status['repairs'] as List),
+          if (!running && repairs.isNotEmpty && !repairsDismissed && !widget.onboarding)
+            UpgradeRepairs(
+              repairs: repairs,
+              onDismiss: () {
+                if (prefs != null) {
+                  prefs.update((p) => p.dismissedUpgradeRepairs = repairsKey);
+                } else {
+                  setState(() => _dismissedRepairs = repairsKey);
+                }
+              },
+            ),
           if (status['backup'] == true && !widget.onboarding)
             TextButton.icon(
               icon: const Icon(Icons.delete_outline),

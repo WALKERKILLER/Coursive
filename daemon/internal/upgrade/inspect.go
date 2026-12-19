@@ -178,16 +178,46 @@ func Cleanup(ctx context.Context, active, id string) error {
 	if e != nil {
 		return e
 	}
-	expected := make([]legacy.File, len(l.Inputs))
-	for i, v := range l.Inputs {
-		expected[i] = v.File
-	}
 	after, e := s.parent.Lstat(s.backup)
-	if e != nil || !os.SameFile(before, after) || !slices.Equal(files, expected) {
+	if e != nil || !os.SameFile(before, after) || !backupMatchesLedger(files, l.Inputs) {
 		return errors.New("备份内容已变化，已取消清理")
 	}
 	if e = ctx.Err(); e != nil {
 		return e
 	}
 	return s.parent.RemoveAll(s.backup)
+}
+
+func backupMatchesLedger(files []legacy.File, inputs []legacy.Target) bool {
+	if len(files) == 0 {
+		return false
+	}
+	expected := make([]legacy.File, 0, len(inputs))
+	hasExternal := false
+	for _, v := range inputs {
+		if v.External {
+			hasExternal = true
+			continue
+		}
+		expected = append(expected, v.File)
+	}
+	if slices.Equal(files, expected) {
+		return true
+	}
+	if hasExternal {
+		return false
+	}
+	// Libraries upgraded before Target.External existed appended attached
+	// DataDir session transcripts at the tail of l.Inputs. Require an exact
+	// prefix match against the backup, allowing only device-session paths in
+	// that appended tail.
+	if len(files) > len(expected) || !slices.Equal(files, expected[:len(files)]) {
+		return false
+	}
+	for _, v := range expected[len(files):] {
+		if !legacy.IsDeviceInputPath(v.Name) {
+			return false
+		}
+	}
+	return true
 }

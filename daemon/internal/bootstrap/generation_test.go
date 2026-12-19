@@ -118,7 +118,10 @@ func TestStartupAndManualSwitch(t *testing.T) {
 	input := map[string]any{"libraryId": first.LibraryID, "epoch": first.Epoch}
 	call("POST", "upgrade/cleanup", input, 409)
 	input["confirm"] = true
-	call("POST", "upgrade/cleanup", input, 200)
+	cleaned := call("POST", "upgrade/cleanup", input, 200)
+	if cleaned.Backup || len(cleaned.Repairs) != 0 {
+		t.Fatalf("cleanup left backup/repairs: %+v", cleaned)
+	}
 	if _, e := os.Stat(root + ".v4.bak"); !os.IsNotExist(e) {
 		t.Fatal("retained backup")
 	}

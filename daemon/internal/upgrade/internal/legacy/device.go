@@ -88,6 +88,17 @@ func (t *Tree) AttachDevice(ctx context.Context, d *os.Root) error {
 	return nil
 }
 
+// IsDeviceInputPath reports whether name is one of the narrow paths
+// DeviceFiles may attach from the device data directory.
+func IsDeviceInputPath(name string) bool {
+	return name == "agent/sessions-meta.json" ||
+		(strings.HasPrefix(name, "agent/sessions/") && strings.HasSuffix(name, ".jsonl"))
+}
+
+func (t *Tree) IsExternal(name string) bool {
+	return t.external[name]
+}
+
 func (t *Tree) Source(name string) *os.Root {
 	if t.external[name] {
 		return t.device
