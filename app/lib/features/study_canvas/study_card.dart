@@ -81,10 +81,12 @@ class StudyCard {
   }
 
   Rect _rect;
+  Rect? _visualBoundsCache;
   Rect get rect => _rect;
   set rect(Rect value) {
     if (_rect == value) return;
     _rect = value;
+    _visualBoundsCache = null;
     _geometryChanged();
   }
 
@@ -134,6 +136,7 @@ class StudyCard {
   set rotation(double value) {
     if (_rotation == value) return;
     _rotation = value;
+    _visualBoundsCache = null;
     _geometryChanged();
   }
 
@@ -157,14 +160,21 @@ class StudyCard {
       mapWorld(p, rotation),
   ];
   Rect get visualBounds {
-    if (rotation == 0) return rect;
+    final cached = _visualBoundsCache;
+    if (cached != null) return cached;
+    if (rotation == 0) {
+      _visualBoundsCache = rect;
+      return rect;
+    }
     final points = corners;
-    return points
+    final bounds = points
         .skip(1)
         .fold(
           Rect.fromPoints(points.first, points.first),
           (r, p) => r.expandToInclude(Rect.fromPoints(p, p)),
         );
+    _visualBoundsCache = bounds;
+    return bounds;
   }
 
   /// Contact with the boundary counts, including the lasso's closing segment.

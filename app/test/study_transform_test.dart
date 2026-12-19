@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coursive/features/study_canvas/canvas_arrangement.dart';
 import 'package:coursive/features/study_canvas/study_arrangement.dart';
+import 'package:coursive/features/study_canvas/study_card.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/features/study_canvas/study_transform.dart';
 import 'package:coursive/features/study_canvas/study_input_router.dart';
@@ -26,6 +27,26 @@ void main() {
       expect(snap.locked, isNull);
     },
   );
+  test('visual bounds cache invalidates when card geometry changes', () {
+    final card = StudyCard(
+      id: 'card',
+      type: 'text',
+      layer: 'main',
+      rect: const Rect.fromLTWH(100, 100, 400, 200),
+      rotation: .6,
+    );
+    final rotated = card.visualBounds;
+    expect(card.visualBounds, rotated);
+
+    card.rect = const Rect.fromLTWH(300, 240, 400, 200);
+    expect(card.visualBounds, isNot(rotated));
+
+    card.rotation = 0;
+    expect(card.visualBounds, const Rect.fromLTWH(300, 240, 400, 200));
+
+    card.rect = const Rect.fromLTWH(0, 0, 80, 60);
+    expect(card.visualBounds, const Rect.fromLTWH(0, 0, 80, 60));
+  });
   StudyDocument fixture() {
     final d = StudyDocument();
     d.cards.add(
