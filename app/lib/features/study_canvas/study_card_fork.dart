@@ -7,6 +7,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 
 import 'dart:async';
+import 'dart:convert' show utf8;
 
 import 'package:flutter/material.dart';
 
@@ -24,6 +25,10 @@ mixin StudyCardFork on EditingBase {
     );
     final d = document;
     if (hit == null || !mounted || d == null) return;
+    if (!d.canAddObjects()) {
+      toast(l10n.studyCardLimit, kind: ToastKind.warning);
+      return;
+    }
     try {
       final result = await widget.api.forkCard(
         canvasId,
@@ -36,39 +41,63 @@ mixin StudyCardFork on EditingBase {
       }
       final rows = (result['objects'] as List).cast<Map>();
       final ink = (result['strokes'] as List? ?? []).cast<Map>();
-      if (rows.isEmpty) return;
-      if (d.cards.length + rows.length > 2000 || d.strokes.length + ink.length > 29000) {
-        throw StateError(l10n.studyCardLimit);
+      if (rows.length != 1) throw const FormatException();
+      if (!d.canAddObjects()) {
+        toast(l10n.studyCardLimit, kind: ToastKind.warning);
+        return;
       }
-      final card = StudyCard.fromJson({...rows.first, 'layer': d.activeLayer});
+      if (d.strokes.length + ink.length > 29000) {
+        toast(l10n.studyInkLimit, kind: ToastKind.warning);
+        return;
+      }
+      final ids = <String>{};
+      void reserve(Object? id) {
+        if (id is! String || id.isEmpty || utf8.encode(id).length > 100 ||
+            id.contains(RegExp(r'[/\\\x00]')) || !ids.add(id) ||
+            d.cardById(id) != null || d.strokeById(id) != null ||
+            d.connectionById(id) != null || d.pluginById(id) != null) {
+          throw const FormatException();
+        }
+      }
+
+      // Decode the whole response before taking a checkpoint. A broken final
+      // stroke must not leave a card or a prefix of its annotations behind.
+      reserve(rows.single['id']);
+      final card = StudyCard.fromJson({...rows.single, 'layer': d.activeLayer});
       final delta = canvasScope.viewport.visibleWorld.center - card.rect.center;
-      d.checkpoint();
-      card.rect = card.rect.shift(delta);
-      d.cards.add(card);
+      final attached = <StudyStroke>[];
+      var points = d.inkPointCount;
       for (final row in ink) {
+        reserve(row['id']);
+        final samples = row['points'];
+        if (samples is! List || samples.isEmpty) throw const FormatException();
+        points += samples.length;
+        if (points > StudyDocument.maxInkPoints) {
+          toast(l10n.studyInkLimit, kind: ToastKind.warning);
+          return;
+        }
         final s = StudyStroke.fromJson({...row, 'layer': d.activeLayer});
-        d.strokes.add(
-          StudyStroke(
-            id: s.id,
-            layer: s.layer,
-            gesture: s.gesture,
-            anchor: s.anchor,
-            page: s.page,
-            points: [for (final p in s.points) InkPoint(p.p + delta, p.pressure)],
-            color: s.color,
-            width: s.width,
-            tool: s.tool,
-            brush: s.brush,
-          ),
-        );
+        if (s.anchor != card.id || s.width < StudyStroke.minWidth ||
+            s.width > StudyStroke.maxWidth || !s.width.isFinite ||
+            s.tool != 'pen' && s.tool != 'highlighter') {
+          throw const FormatException();
+        }
+        attached.add(s.withPoints([for (final p in s.points) InkPoint(p.p + delta, p.pressure)]));
       }
+      card.rect = card.rect.shift(delta);
+      d.checkpoint();
+      d.cards.add(card);
+      d.strokes.addAll(attached);
       selection
         ..clear()
         ..add(card.id);
       d.changed();
     } catch (e) {
       if (mounted) {
-        toast(l10n.studyForkCardFailed('$e'), kind: ToastKind.error);
+        final reason = e is FormatException || e is TypeError || e is RangeError
+            ? l10n.studyForkInvalid
+            : '$e';
+        toast(l10n.studyForkCardFailed(reason), kind: ToastKind.error);
       }
     }
   }

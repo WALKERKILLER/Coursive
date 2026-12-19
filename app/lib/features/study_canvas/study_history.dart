@@ -102,6 +102,24 @@ class HistorySnapshot extends DocumentUndo {
   final List<StudyPluginObject> pluginObjects;
 }
 
+/// The preview needs the same geometry and aside rules as the real card.
+/// Never retain reader payloads, PDF glyph maps or answers in a transform.
+StudyCard captureTransform(StudyCard card) => StudyCard(
+  id: card.id,
+  type: card.type,
+  layer: card.layer,
+  rect: card.rect,
+  generation: card.generation,
+  rotation: card.rotation,
+  quarterTurns: card.quarterTurns,
+  contentScale: card.contentScale,
+  expandedH: card.expandedH,
+  collapsed: card.collapsed,
+  positionLocked: card.positionLocked,
+)
+  ..unfoldedLayoutWidth = card.unfoldedLayoutWidth
+  ..settledPlacement = card.settledPlacement;
+
 /// Selection geometry and immutable ink are the entire write set of a drag.
 /// Keep unrelated card state and external receipt history out of this step.
 class TransformUndo extends DocumentUndo {
@@ -109,9 +127,23 @@ class TransformUndo extends DocumentUndo {
   final List<StudyCard> cards;
   final List<StudyStroke> ink;
 
+  bool sameTargets(List<StudyCard> nextCards, List<StudyStroke> nextInk) {
+    if (cards.length != nextCards.length || ink.length != nextInk.length) return false;
+    for (int i = 0; i < cards.length; i++) {
+      if (cards[i].id != nextCards[i].id) return false;
+    }
+    for (int i = 0; i < ink.length; i++) {
+      if (ink[i].id != nextInk[i].id) return false;
+    }
+    return true;
+  }
+
   @override
   TransformUndo inverse(StudyHistoryTarget d) => TransformUndo(
-    [for (final source in cards) ?d.cardById(source.id)?.copy()],
+    [
+      for (final source in cards)
+        if (d.cardById(source.id) case final card?) captureTransform(card),
+    ],
     [for (final source in ink) ?d.strokeById(source.id)],
   );
 
@@ -125,6 +157,7 @@ class TransformUndo extends DocumentUndo {
       c.rotation = old.rotation;
       c.contentScale = old.contentScale;
       c.expandedH = old.expandedH;
+      c.settledPlacement = old.settledPlacement;
     }
     for (final old in ink) {
       final slot = d.strokeSlot(old.id);

@@ -48,7 +48,7 @@ mixin CanvasAudio on MediaBase {
     if (d == null || recordingTransition || microphone != null || !d.editable(d.activeLayer)) {
       return;
     }
-    if (d.cards.length >= 2000) {
+    if (!d.canAddObjects()) {
       toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }
@@ -66,7 +66,11 @@ mixin CanvasAudio on MediaBase {
       final id = studyId(), file = await _localTake(id);
       if (!mounted || document != d) return;
       await recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, numChannels: 1), path: file.path);
-      if (!mounted || document != d) return;
+      if (!mounted || document != d || !d.editable(d.activeLayer)) return;
+      if (!d.canAddObjects()) {
+        toast(l10n.studyCardLimit, kind: ToastKind.warning);
+        return;
+      }
       final now = DateTime.now();
       final card = StudyCard(
         id: id,

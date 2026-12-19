@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'study_document.dart';
+import 'study_geometry.dart' show distanceToInkSegment;
 import 'study_input_router.dart';
 import 'study_selection_geometry.dart';
 import 'study_shape.dart';
@@ -147,6 +148,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
   @override
   bool routeContact(PointerDownEvent e) {
     final d = document!;
+    d.endNudge();
     final decision = contacts.begin(e, d.camera, d.zoom);
     if (decision == ContactDecision.blocked) return false;
     canvasScope.viewport.motion.interrupt();
@@ -203,16 +205,24 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
     };
   }
 
+  String? _toggleCard;
+  Offset? _mousePress;
+  ({Set<String> cards, Set<String> ink})? _boxBase;
+
   void _beginCardDrag(StudyCard card, Offset point) {
     final d = document!;
     final extend = HardwareKeyboard.instance.isShiftPressed;
     final selected =
         canvasScope.edits.selection.contains(card.id) && canvasScope.edits.detail.objectId == null;
+    _toggleCard = selected && extend ? card.id : null;
     if (!selected) {
       if (!extend) canvasScope.edits.selection.clear();
       canvasScope.edits.selection.add(card.id);
     }
-    canvasScope.edits.detail.clear();
+    final detail = canvasScope.edits.detail;
+    if ((!selected && !extend) || detail.objectId != null || detail.region != null) {
+      detail.clear();
+    }
     canvasScope.edits.selectionReady = false;
     canvasScope.edits.regionSelection = null;
     canvasScope.edits.selectionPolygon = [];
@@ -299,6 +309,10 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       return;
     }
     _dispatchContact(e, point, card, pan);
+    if (contacts.role == CanvasGesture.objectDragging) {
+      if (e.kind == PointerDeviceKind.mouse) _mousePress = e.localPosition;
+      canvasScope.edits.selectionTransform.drag?.speed.sample(e.localPosition, e.timeStamp);
+    }
   }
 
   void _dispatchContact(PointerDownEvent e, Offset point, StudyCard? card, bool pan) {
@@ -403,6 +417,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
     inkGesture.begin(
       d,
       InkPoint(point, penPressure(e, pencil: canvasScope.tools.brush.family == 'pencil')),
+      time: e.timeStamp,
       surface: card?.id ?? '',
       preset: canvasScope.tools.brush,
       size: canvasScope.tools.penWidth,
@@ -417,6 +432,18 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
     }
   }
 
+  bool _selectedInkAt(Offset p, StudyDocument d) {
+    final radius = 4 / d.zoom;
+    for (final s in d.inkIn(Rect.fromCircle(center: p, radius: radius))) {
+      if (!canvasScope.edits.detail.strokeIds.contains(s.id) || !d.strokeVisible(s)) continue;
+      for (int i = 0; i < s.points.length; i++) {
+        final previous = i > 0 ? s.points[i - 1].p : s.points[i].p;
+        if (distanceToInkSegment(p, previous, s.points[i].p) <= radius + s.width / 2) return true;
+      }
+    }
+    return false;
+  }
+
   void _beginNavigation(PointerDownEvent e, Offset point, StudyCard? card, bool pan) {
     final d = document!;
     if (e.kind == PointerDeviceKind.mouse && card != null && !pan) {
@@ -426,6 +453,34 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       canvasScope.edits.detail.clear();
       canvasScope.edits.regionSelection = null;
       update(() {});
+      return;
+    }
+    final keys = HardwareKeyboard.instance;
+    final desktop = const {TargetPlatform.linux, TargetPlatform.macOS, TargetPlatform.windows}
+        .contains(defaultTargetPlatform);
+    if (card == null && !pan && canvasScope.tools.activeTool == StudyTool.select &&
+        e.kind == PointerDeviceKind.mouse && e.buttons == kPrimaryButton && !keys.isShiftPressed &&
+        canvasScope.edits.detail.strokeIds.isNotEmpty &&
+        _selectedInkAt(point, d)) {
+      // Undo may have replaced the stroke. The spatial index already tested
+      // its current geometry, including the screen-space hit allowance.
+      final bounds = canvasScope.edits.boundsOfSelection();
+      if (bounds == null) return;
+      _beginTranslation(point, bounds);
+      canvasScope.edits.refreshSelection();
+      return;
+    }
+    if (card == null && !pan && canvasScope.tools.activeTool == StudyTool.select &&
+        e.kind == PointerDeviceKind.mouse && e.buttons == kPrimaryButton &&
+        ((desktop && (d.cards.isNotEmpty || d.strokes.isNotEmpty)) ||
+         keys.isShiftPressed || keys.isMetaPressed || keys.isControlPressed)) {
+      final edits = canvasScope.edits;
+      _boxBase = (
+        cards: keys.isShiftPressed ? Set.of(edits.selection) : <String>{},
+        ink: keys.isShiftPressed ? Set.of(edits.detail.strokeIds) : <String>{},
+      );
+      contacts.claim(CanvasGesture.marqueeSelecting);
+      marquee = Rect.fromPoints(point, point);
       return;
     }
     if (card == null && !pan) {
@@ -455,15 +510,46 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
         if (!mounted || d.cardById(card.id) != card) return;
         canvasScope.viewport.motion.interrupt();
         _beginCardDrag(card, point);
-        unawaited(HapticFeedback.selectionClick());
+        if (!MediaQuery.disableAnimationsOf(context)) unawaited(HapticFeedback.selectionClick());
       });
     }
     canvasScope.viewport.motion.beginPan(e, defaultTargetPlatform);
   }
 
+  void _trackEdge(PointerMoveEvent e) {
+    final role = contacts.role;
+    if (role != CanvasGesture.objectDragging && role != CanvasGesture.marqueeSelecting &&
+        role != CanvasGesture.connectionDragging) {
+      return;
+    }
+    if (role == CanvasGesture.connectionDragging && canvasScope.edits.links.press?.card == null) return;
+    final d = document!, local = e.localPosition;
+    canvasScope.viewport.motion.trackEdge(d, local,
+      active: () => mounted && document == d && contacts.owns(e.pointer) && contacts.role == role,
+      reproject: () {
+        final p = canvasScope.viewport.toWorld(local);
+        if (role == CanvasGesture.objectDragging) {
+          _moveHeldCard(p);
+        } else if (role == CanvasGesture.marqueeSelecting) {
+          _moveMarquee(p);
+        } else {
+          canvasScope.edits.links.move(local);
+        }
+      },
+    );
+  }
+
   @override
   void move(PointerMoveEvent e) {
     if (!contacts.move(e)) return;
+    // Latch once in screen space, before any snapping or edge scrolling.
+    // After crossing the threshold a drag can return to a 1 px adjustment.
+    if (_mousePress case final press?) {
+      if ((e.localPosition - press).distanceSquared <= 9) return;
+      _mousePress = null;
+      _toggleCard = null;
+    }
+    _trackEdge(e);
     if (drawingPointer == e.pointer) realStylus(e);
     final d = document!;
     final link = canvasScope.edits.links.press;
@@ -491,6 +577,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       case CanvasGesture.inkErasing:
         _moveEraser(e, p);
       case CanvasGesture.objectDragging:
+        canvasScope.edits.selectionTransform.drag?.speed.sample(e.localPosition, e.timeStamp);
         _moveHeldCard(p);
       case CanvasGesture.objectTransform:
         _resizeCrop(p);
@@ -509,7 +596,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
     }
     watchPressure(e);
     watchShape(e);
-    inkGesture.append(d, p, penPressure(e, pencil: inkGesture.brush.family == 'pencil'));
+    inkGesture.append(d, p, penPressure(e, pencil: inkGesture.brush.family == 'pencil'), time: e.timeStamp);
     canvasScope.scene.repaintInk();
   }
 
@@ -556,7 +643,23 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
   }
 
   void _moveMarquee(Offset p) {
-    final d = document!;
+    final d = document!, base = _boxBase;
+    if (base != null) {
+      final r = marquee = Rect.fromPoints(contacts.worldStart!, p);
+      final cards = Set.of(base.cards), ink = Set.of(base.ink);
+      if (r.width * d.zoom >= 3 && r.height * d.zoom >= 3) {
+        final polygon = canvasScope.edits.rectCorners(r);
+        for (final c in d.cardsInLasso(polygon, r)) {
+          if (!cards.add(c.id)) cards.remove(c.id);
+        }
+        for (final id in d.strokesInPolygon(polygon, freeOnly: true)) {
+          if (!ink.add(id)) ink.remove(id);
+        }
+      }
+      canvasScope.edits.selectionTransform.boxPreview = (cards: cards, ink: ink);
+      cursor.value++;
+      return;
+    }
     if (marquee != null) {
       marquee = canvasScope.edits.lassoRectangle
           ? Rect.fromPoints(contacts.worldStart!, p)
@@ -579,13 +682,22 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
         drag = canvasScope.edits.selectionTransform.drag!,
         session = canvasScope.edits.transformSession!;
     final raw = p - canvasScope.edits.selectionTransform.transformStart;
+    // Touch holds can also be extended with a physical Shift key.
+    if (_toggleCard != null && raw.distance * d.zoom > 3) _toggleCard = null;
     Iterable<Rect> targets(Rect area) => d
         .cardsIn(area)
         .where((c) => c.onCanvas && d.visible(c.layer) && !session.cardIds.contains(c.id))
         .map((c) => c.visualBounds);
+    final keys = HardwareKeyboard.instance;
     session.preview(
-      translation: drag.update(raw, d.zoom, targets, shift: HardwareKeyboard.instance.isShiftPressed),
+      translation: drag.update(raw, d.zoom, targets, shift: keys.isShiftPressed,
+          enabled: !keys.isControlPressed && !keys.isMetaPressed),
     );
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final snapped = canvasScope.edits.selectionTransform.presentGuides(canvasScope.mount, cursor, reduce);
+    if (snapped && contacts.touching && !reduce && defaultTargetPlatform == TargetPlatform.android) {
+      unawaited(HapticFeedback.selectionClick());
+    }
     cursor.value++;
   }
 
@@ -606,6 +718,10 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
   }
 
   void _discardPreview() {
+    _mousePress = null;
+    _toggleCard = null;
+    _boxBase = null;
+    canvasScope.edits.selectionTransform.boxPreview = null;
     canvasScope.edits.links.clear();
     canvasScope.edits.finishTransform(cancel: true);
     canvasScope.edits.selectionTransform.clearResize();
@@ -618,6 +734,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
 
   @override
   void cancelInteraction() {
+    document?.endNudge();
     canvasScope.viewport.motion.interrupt();
     final d = document;
     final origin = contacts.initialView;
@@ -667,12 +784,13 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       if (!mounted || drawingPointer != pointer || local == null) return;
       resetShape();
       final prefix = keep <= 1 ? null : inkGesture.stroke(document!, inkGesture.points.take(keep).toList());
+      clearPrediction();
       inkGesture.clear();
       contacts.claim(CanvasGesture.inkErasing);
       canvasScope.edits.startErase(local, canvasScope.viewport.toWorld(local), prefix: prefix);
       canvasScope.scene.invalidateScene();
       canvasScope.scene.repaintInk();
-      unawaited(HapticFeedback.selectionClick());
+      if (!MediaQuery.disableAnimationsOf(context)) unawaited(HapticFeedback.selectionClick());
     });
   }
 
@@ -695,14 +813,45 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
   @override
   void up(PointerEvent e) {
     if (!contacts.owns(e.pointer)) return;
+    _mousePress = null;
     if (e is PointerCancelEvent) {
       cancelInteraction();
       return;
     }
+    canvasScope.viewport.motion.stopEdge();
     final d = document!, role = contacts.role;
     final tap = contacts.blankTapStart;
     if (tap != null && (e.position - tap).distance <= kTouchSlop) {
       canvasScope.drawer.panelKey.currentState?.dismiss();
+    }
+    final edits = canvasScope.edits;
+    if (_boxBase != null) {
+      _moveMarquee(canvasScope.viewport.toWorld(e.localPosition));
+      final preview = edits.selectionTransform.boxPreview!;
+      edits.selection
+        ..clear()
+        ..addAll(preview.cards);
+      edits.detail.clear();
+      edits.detail.strokeIds.addAll(preview.ink);
+      edits.regionSelection = null;
+      edits.selectionPolygon = [];
+      edits.selectionReady = false;
+      edits.cropOnly = false;
+      edits.selectionBounds = edits.boundsOfSelection();
+      edits.selectionTransform.boxPreview = null;
+      _boxBase = null;
+      marquee = null;
+      contacts.reset();
+      cursor.value++;
+      edits.refreshSelection();
+      return;
+    }
+    if (_toggleCard case final id?) {
+      _toggleCard = null;
+      edits.finishTransform(cancel: true);
+      edits.selection.remove(id);
+      edits.selectionBounds = edits.boundsOfSelection();
+      edits.refreshSelection();
     }
     if (canvasScope.edits.links.press != null) canvasScope.edits.endCardLink(e);
     if (canvasScope.edits.transformSession != null) canvasScope.edits.finishTransform();
