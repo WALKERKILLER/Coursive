@@ -149,7 +149,18 @@ func (f *WebDAV) put(ctx context.Context, p string, r io.Reader) error {
 		used = true
 		return io.NopCloser(r), size, nil
 	}, "")
-	return e
+	// A successful PUT alone cannot attest to the bytes stored. Check the
+	// immutable object before allowing a manifest to reference its digest.
+	hash, object := strings.CutPrefix(p, "objects/")
+	if e != nil || !object || len(hash) != 64 || size < 0 {
+		return e
+	}
+	stored, err := f.open(ctx, p)
+	if err != nil {
+		return err
+	}
+	defer stored.Close()
+	return copyVerified(ctx, io.Discard, stored, size, hash)
 }
 func (f *AndroidSAF) put(ctx context.Context, p string, r io.Reader) error {
 	return f.write(ctx, p, r, false)

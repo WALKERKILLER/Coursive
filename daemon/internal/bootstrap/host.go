@@ -193,13 +193,18 @@ func (h *DaemonHost) quiesce() bool {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
+	// Only an explicit flush acknowledgement authorizes a manual switch.
+	var ready bool
 	select {
-	case ready := <-ack:
-		if !ready {
-			return false
-		}
+	case ready = <-ack:
 	case <-h.ctx.Done():
 	case <-time.After(timeout):
+	}
+	if !ready || h.ctx.Err() != nil {
+		h.mu.Lock()
+		h.ack = nil
+		h.mu.Unlock()
+		return false
 	}
 	h.set("upgrade", func(s *Status) { h.ack = nil; s.State = "switching"; s.Stage = "draining" })
 	h.slot.Drain()

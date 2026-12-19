@@ -8,6 +8,30 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
+    'timeout resumes only after late saves finish and allows retry',
+    () async {
+      final leases = LibraryLeaseRegistry();
+      final save = Completer<void>();
+      var releases = 0;
+      leases.register(
+        flush: () => save.future,
+        release: () async {
+          releases++;
+        },
+      );
+      final first = leases.quiesce(() async {});
+      final rollback = leases.resumeAfterRollback();
+      expect(leases.checkWrite, throwsStateError);
+      save.complete();
+      await Future.wait([first, rollback]);
+      leases.checkWrite();
+      await leases.quiesce(() async {});
+      expect(releases, 2);
+      expect(leases.checkWrite, throwsStateError);
+    },
+  );
+
+  test(
     'freeze excludes new edits but drains queued bookmarks and saves',
     () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

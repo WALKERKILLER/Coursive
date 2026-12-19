@@ -101,6 +101,16 @@ class AppState extends ChangeNotifier
   }
 
   int _connecting = 0;
+  bool _recoveredImports = false;
+  Future<void> _recoverImports() async {
+    _recoveredImports = true;
+    try {
+      _recoveredImports = await AndroidBridge.recoverLegacyImports();
+    } catch (_) {
+      _recoveredImports = false;
+    }
+  }
+
   bool importing = false;
   void setImporting(bool value) {
     importing = value;
@@ -239,6 +249,19 @@ class AppState extends ChangeNotifier
         (status['repairs'] as List?)?.isNotEmpty == true) {
       _repairNotice = true;
     }
+    if (status['state'] == 'active') {
+      if (defaultTargetPlatform == TargetPlatform.android &&
+          !_recoveredImports &&
+          !importing) {
+        unawaited(_recoverImports());
+      }
+      if (status['stage'] == 'rolled_back' &&
+          _acknowledging != null &&
+          status['operationId'] == _acknowledging) {
+        _acknowledging = null;
+        unawaited(_resumeAfterRollback(api));
+      }
+    }
     upgrade = status;
     _controlPoll?.cancel();
     if (const {
@@ -258,6 +281,15 @@ class AppState extends ChangeNotifier
       }
     }
     notifyListeners();
+  }
+
+  Future<void> _resumeAfterRollback(Api client) async {
+    try {
+      await client.leases.resumeAfterRollback();
+    } catch (_) {
+      // The failed flush already reports a veto through _quiesce.
+    }
+    if (!_disposed && _api == client) notifyListeners();
   }
 
   Future<void> _quiesce(Api client, String id) async {

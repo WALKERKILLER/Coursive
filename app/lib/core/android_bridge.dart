@@ -67,7 +67,11 @@ abstract final class AndroidBridge {
   }
 
   static Future<String?> pickLegacyLibrary()=>_ch.invokeMethod<String>('pickLegacyLibrary');
-  static Future<void> releaseLegacyLibrary(String path)=>_ch.invokeMethod<void>('releaseLegacyLibrary',{'path':path});
+  static Future<bool> releaseLegacyLibrary(String path) async =>
+      await _ch.invokeMethod<bool>('releaseLegacyLibrary', {'path': path}) ?? false;
+
+  static Future<bool> recoverLegacyImports() async =>
+      await _ch.invokeMethod<bool>('recoverLegacyImports') ?? false;
 
   static Future<Map<String, dynamic>?> pickSyncFolder(String? configuredTree) =>
       _ch.invokeMapMethod<String, dynamic>('pickSyncFolder', {

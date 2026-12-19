@@ -1057,15 +1057,14 @@ class _LibraryUpgradeActionsState extends State<LibraryUpgradeActions> {
         return;
       }
       if (!mounted || app.api != client) return;
-      final op = await client.importLibrary(source);
+      // A lost start response may still leave a reader in the daemon.
       started = true;
+      await client.importLibrary(source);
       if (staged != null) {
         while (true) {
           await Future<void>.delayed(const Duration(seconds: 1));
           final state = await app.api.upgradeStatus();
-          if (state['operationId'] != op['operationId'] ||
-              state['state'] == 'active' ||
-              state['state'] == 'failed') {
+          if (state['state'] == 'active' || state['state'] == 'failed') {
             break;
           }
         }
@@ -1077,7 +1076,13 @@ class _LibraryUpgradeActionsState extends State<LibraryUpgradeActions> {
       if (Platform.isAndroid && !clean) {
         app.setImporting(false);
         if (staged != null && !started) {
-          await AndroidBridge.releaseLegacyLibrary(staged);
+          try {
+            if (!await AndroidBridge.releaseLegacyLibrary(staged)) {
+              await AndroidBridge.recoverLegacyImports();
+            }
+          } catch (_) {
+            // The envelope remains marked for the next idle startup.
+          }
         }
       }
       if (mounted) setState(() => _working = false);

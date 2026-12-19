@@ -57,6 +57,21 @@ class LibraryLeaseRegistry {
   Future<void> quiesce(LibraryDrain drainReading) =>
       _drain ??= _finish(drainReading);
 
+  /// Same epoch after a veto or an acknowledgement timeout. Never thaw a
+  /// retired client, or allow another writer while its drain is still running.
+  Future<void> resumeAfterRollback() async {
+    final drain = _drain;
+    if (drain == null) return;
+    try {
+      await drain;
+    } finally {
+      if (identical(drain, _drain)) {
+        _drain = null;
+        frozen = false;
+      }
+    }
+  }
+
   Future<void> _finish(LibraryDrain drainReading) async {
     frozen = true;
     try {

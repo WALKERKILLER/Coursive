@@ -1,3 +1,5 @@
+import 'support/compact_view.dart';
+
 import 'package:coursive/features/plugins/plugin_gallery.dart';
 import 'package:coursive/l10n/l10n.dart';
 
@@ -28,6 +30,35 @@ class CatalogStore extends PluginStore {
 }
 
 void main() {
+  testWidgets('catalog failure stays readable with the keyboard open', (
+    t,
+  ) async {
+    compactView(t);
+    final app = AppState(DaemonService());
+    final store = CatalogStore(app);
+    pluginsView.value = 0;
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppState>.value(value: app),
+          ChangeNotifierProvider<PluginStore>.value(value: store),
+        ],
+        child: MaterialApp(theme: ThemeData.dark(), home: const PluginsPage()),
+      ),
+    );
+    await t.pump();
+    store.requests.single.completeError(StateError('offline ' * 20));
+    await t.pumpAndSettle();
+    await rotateWithKeyboard(t);
+    final retry = find.descendant(
+      of: find.byType(ErrorState),
+      matching: find.text(l10n.commonRetry),
+    );
+    await t.ensureVisible(retry);
+    await t.pumpAndSettle();
+    expect(retry.hitTestable(), findsOneWidget);
+  });
+
   test(
     'added catalogs cannot promote an unsigned source to signed install',
     () {

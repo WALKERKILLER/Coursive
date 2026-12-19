@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -164,8 +165,94 @@ func TestStartupAndManualSwitch(t *testing.T) {
 
 func TestQuiesceTimeout(t *testing.T) {
 	h := &DaemonHost{ctx: t.Context(), bus: events.New(), ackTimeout: time.Millisecond}
-	h.quiesce()
-	if h.status().State != "switching" {
-		t.Fatal("stuck waiting for a missing client")
+	old := newGeneration(t.Context(), 1)
+	h.slot.install(old)
+	defer h.slot.Drain()
+	if h.quiesce() || old.ctx.Err() != nil || h.ack != nil {
+		t.Fatal("switched without a flush acknowledgement")
+	}
+}
+
+func TestTwentyLibrarySwitches(t *testing.T) {
+	root := v4.Build(t)
+	a, b := v4.Build(t), v4.Build(t)
+	if err := os.MkdirAll(filepath.Join(b, "notes", "课程 B"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	h := testHost(t, root)
+	first := waitStatus(t, h, "active", 1)
+	for i := 1; i <= 20; i++ {
+		src := []string{a, b}[i%2]
+		old, release := h.slot.Acquire()
+		if old == nil {
+			t.Fatal("no live generation")
+		}
+		done := make(chan error, 1)
+		old.Go(func() {
+			<-old.ctx.Done()
+			done <- os.WriteFile(filepath.Join(root, "drained"), []byte(fmt.Sprint(i)), 0600)
+		})
+		release()
+		op, e := h.begin(src)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if waitStatus(t, h, "quiescing", uint64(i)).Operation != op.Operation {
+			t.Fatal("wrong switch")
+		}
+		h.mu.Lock()
+		h.ack <- true
+		h.ack = nil
+		h.mu.Unlock()
+		next := waitStatus(t, h, "active", uint64(i+1))
+		if !next.Verified || next.Error != "" || (next.LibraryID == first.LibraryID) != (i%2 == 0) {
+			t.Fatalf("round %d: %+v", i, next)
+		}
+		if e := <-done; e != nil {
+			t.Fatal(e)
+		}
+		if _, err := os.Stat(filepath.Join(root, "drained")); !os.IsNotExist(err) {
+			t.Fatal("write leaked into next library")
+		}
+		retired := root + ".retired"
+		if e := os.Rename(root+".previous-1", retired); e != nil {
+			t.Fatal(e)
+		}
+		data, e := os.ReadFile(filepath.Join(retired, "drained"))
+		if e != nil || string(data) != fmt.Sprint(i) {
+			t.Fatal("lost write", e)
+		}
+		if e := os.RemoveAll(retired); e != nil {
+			t.Fatal(e)
+		}
+	}
+	h.wait.Wait()
+	h.slot.Drain()
+	reopened := testHost(t, root)
+	if s := waitStatus(t, reopened, "active", 1); s.LibraryID != first.LibraryID || !s.Verified {
+		t.Fatal(s)
+	}
+}
+
+func TestCancelledSwitchKeepsGenerationAndRejectsLateAck(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	h := &DaemonHost{ctx: ctx, bus: events.New(), state: Status{Operation: "cancelled", Epoch: 1}}
+	old := newGeneration(t.Context(), 1)
+	h.slot.install(old)
+	defer h.slot.Drain()
+	done := make(chan bool, 1)
+	go func() { done <- h.quiesce() }()
+	waitStatus(t, h, "quiescing", 1)
+	cancel()
+	if <-done || old.ctx.Err() != nil {
+		t.Fatal("cancelled host drained its current library")
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/upgrade/cancelled/quiesced", nil)
+	req.SetPathValue("id", "cancelled")
+	w := httptest.NewRecorder()
+	h.confirm(w, req)
+	if w.Code != http.StatusConflict {
+		t.Fatal("late acknowledgement accepted", w.Code)
 	}
 }
