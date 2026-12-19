@@ -51,6 +51,10 @@ func Verify(ctx context.Context, source, shadow string) (Ledger, error) {
 }
 
 func (in Inputs) Verify(ctx context.Context, source, shadow string) (Ledger, error) {
+	return in.verify(ctx, source, shadow, nil)
+}
+
+func (in Inputs) verify(ctx context.Context, source, shadow string, p Progress) (Ledger, error) {
 	var l Ledger
 	src, err := os.OpenRoot(source)
 	if err != nil {
@@ -65,7 +69,14 @@ func (in Inputs) Verify(ctx context.Context, source, shadow string) (Ledger, err
 	if err = spaces.Read(dst, ledgerName, &l); err != nil {
 		return l, err
 	}
-	t, closeSource, err := in.discover(ctx, src, l.LibraryID)
+	total := len(l.Inputs)
+	half := total / 2
+	progress(p, "verify", 0, total)
+	t, closeSource, err := in.discoverProgress(ctx, src, l.LibraryID, func(n int) {
+		if half > 0 {
+			progress(p, "verify", min(n/2, half), total)
+		}
+	})
 	if err != nil {
 		return l, err
 	}
@@ -79,31 +90,44 @@ func (in Inputs) Verify(ctx context.Context, source, shadow string) (Ledger, err
 	}
 	for i, entry := range plan {
 		stored := l.Inputs[i]
-		if entry.File != stored.File || entry.To != stored.To || entry.Role != stored.Role || entry.Verbatim != stored.Verbatim {
+		if entry.File != stored.File || entry.To != stored.To || entry.Role != stored.Role || entry.Verbatim != stored.Verbatim || entry.External != stored.External {
 			return l, fmt.Errorf("migration input changed: %s", entry.Name)
 		}
 	}
 	l.Inputs = plan
-	counts, err := audit(ctx, t, dst, l)
+	counts, err := audit(ctx, t, dst, l, nil, false, func(n int) {
+		if total > 0 {
+			progress(p, "verify", min(half+(n+1)/2, total), total)
+		}
+	})
 	if err != nil {
 		return l, err
 	}
 	if counts != l.Counts {
 		return l, errors.New("migration counts changed")
 	}
+	progress(p, "verified", total, total)
 	return l, nil
 }
 
-func audit(ctx context.Context, t *legacy.Tree, dst *os.Root, l Ledger) (Counts, error) {
+func audit(ctx context.Context, t *legacy.Tree, dst *os.Root, l Ledger, outputs []legacy.File, checkInputs bool, onFile func(int)) (Counts, error) {
 	var empty Counts
-	if err := t.CheckInputs(ctx); err != nil {
+	if err := ctx.Err(); err != nil {
 		return empty, err
 	}
-	outputs, err := legacy.Scan(ctx, dst)
-	if err != nil {
-		return empty, err
+	if checkInputs {
+		if err := t.CheckInputsProgress(ctx, onFile); err != nil {
+			return empty, err
+		}
 	}
-	outputs = slices.DeleteFunc(outputs, func(f legacy.File) bool { return f.Name == ledgerName })
+	if outputs == nil {
+		var err error
+		outputs, err = legacy.ScanProgress(ctx, dst, onFile)
+		if err != nil {
+			return empty, err
+		}
+	}
+	outputs = slices.DeleteFunc(slices.Clone(outputs), func(f legacy.File) bool { return f.Name == ledgerName })
 	if !slices.Equal(outputs, l.Outputs) {
 		return empty, errors.New("shadow hash ledger mismatch")
 	}

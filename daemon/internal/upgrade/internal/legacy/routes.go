@@ -20,7 +20,10 @@ type Target struct {
 	Role string `json:"role"`
 	// Verbatim keeps the source bytes of a text record conversion cannot
 	// rewrite, such as a note in an encoding other than UTF-8.
-	Verbatim bool                 `json:"verbatim,omitempty"`
+	Verbatim bool `json:"verbatim,omitempty"`
+	// External marks an input attached from the device data directory rather
+	// than the legacy library root.
+	External bool                 `json:"external,omitempty"`
 	Space    *spaces.Space        `json:"-"`
 	Board    *Board               `json:"-"`
 	Chat     *spaces.Conversation `json:"-"`
@@ -196,6 +199,7 @@ func (t *Tree) Plan() ([]Target, error) {
 				}
 			}
 		}
+		target.External = t.IsExternal(file.Name)
 		targets = append(targets, target)
 	}
 	for _, b := range t.Boards {

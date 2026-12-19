@@ -25,6 +25,7 @@ class ToastMessage {
     this.onAction,
     this.icon,
     this.duration,
+    this.topClearance = 0,
   });
   final String text;
   final ToastKind kind;
@@ -36,6 +37,9 @@ class ToastMessage {
   final String? action;
   final VoidCallback? onAction;
   final Duration? duration;
+
+  /// Space below the safe area for controls that must remain tappable.
+  final double topClearance;
 
   /// How long the toast stays while nobody touches it. Hovering, dragging
   /// or expanding it pauses the countdown.
@@ -285,6 +289,9 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
       if (!_dragging) _drag = Offset.zero;
     });
     if (replacing) {
+      // An action can replace its own toast while _hide is animating to zero.
+      // Stop that animation so the new action remains visible and tappable.
+      _presence.value = 1;
       if (!_still) _bump.forward(from: 0);
     } else {
       _settle.stop();
@@ -428,7 +435,8 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
     return Stack(
       children: [
         Positioned(
-          top: mq.padding.top + (compact ? Space.sm : Space.md),
+          top: mq.padding.top + math.min(message.topClearance, mq.size.height * .4) +
+              (compact ? Space.sm : Space.md),
           left: 0,
           right: 0,
           child: Align(
@@ -475,6 +483,7 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
   }
 
   Widget _pill(BuildContext context, ToastMessage m) {
+    final messageSerial = _serial;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final tone = _Tone.of(cs, m.kind);
@@ -611,8 +620,14 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
                           ),
                         ),
                         onPressed: () {
-                          m.onAction?.call();
+                          // Ignore a second tap before the next frame. A callback
+                          // may synchronously publish a new message of its own.
+                          if (widget.controller.serial != messageSerial ||
+                              widget.controller.current != m) {
+                            return;
+                          }
                           _dismiss();
+                          m.onAction?.call();
                         },
                         child: Text(m.action!),
                       ),

@@ -405,3 +405,47 @@ func TestTranscriptReadTimeCoversLaterQuotedSentences(t *testing.T) {
 		t.Fatal(resolved, e)
 	}
 }
+
+func TestSearchCoordinatesFollowMatchedBlock(t *testing.T) {
+	const before = "The title from the preceding page"
+	const hit = "The requested virtual addressing formula"
+	const after = "The rest of the next page"
+	for _, tc := range []struct {
+		name      string
+		duplicate bool
+		want      int
+	}{
+		{"adjacent", false, 2}, {"repeated", true, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			l, _ := reviewFixture(t)
+			a, err := l.ImportCourseware(ctx, "one", "slides.pdf", strings.NewReader("fixture"), 1000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pages := boardpkg.PageIndex{{Type: "text", Text: before, Page: 0}, {Type: "text", Text: hit, Page: 1}, {Type: "text", Text: after, Page: 2}}
+			if tc.duplicate {
+				row := pages[1]
+				row.Page = 2
+				pages = append(pages, row)
+			}
+			raw, err := json.Marshal(pages)
+			if err != nil {
+				t.Fatal(err)
+			}
+			publishCoursewareFixture(t, l, a, 3, map[string]string{"full.md": strings.Join([]string{before, hit, after}, "\n\n"), "content_list.json": string(raw)})
+			rows, err := l.UnifiedSearch(ctx, "virtual addressing", lectureBoard(t, l, "one"), "", 10)
+			if err != nil || len(rows) != 1 || rows[0].Kind != "courseware" {
+				t.Fatal(rows, err)
+			}
+			if rows[0].Page != tc.want {
+				t.Errorf("matched block page = %d, want %d", rows[0].Page, tc.want)
+			}
+			encoded, err := json.Marshal(rows[0])
+			if err != nil || bytes.Contains(encoded, []byte(`"start_ms"`)) {
+				t.Errorf("non-media time in hit: %s, %v", encoded, err)
+			}
+		})
+	}
+}

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -12,6 +13,7 @@ import '../../core/android_bridge.dart';
 import '../../core/app_state.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/glass.dart';
+import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/loading.dart';
 import '../../widgets/organic_shapes.dart';
@@ -460,12 +462,14 @@ class _StepRow extends StatelessWidget {
     final active = state == _RowState.active;
     final total = status['total'] as int? ?? 0;
     final done = status['done'] as int? ?? 0;
-    // Verification reports only its start and end; switching counts internal
-    // phases. Neither has a count worth reading.
+    // Switching counts internal phases rather than user files; placeholder
+    // verifying (0/1) carries no real file count either.
     final (value, count) = switch (step) {
       _Step.boards || _Step.files when total > 0 => ((done / total).clamp(0.0, 1.0), '$done / $total'),
-      _Step.verify when total > 0 && done == 0 => (null, l10n.upgradeItemCount(total)),
-      _Step.verify when total > 0 => (1.0, l10n.upgradeItemCount(total)),
+      _Step.verify when status['stage'] == 'verified' && total > 0 => (1.0, l10n.upgradeItemCount(total)),
+      _Step.verify when total > 1 && done > 0 => ((done / total).clamp(0.0, 1.0), '$done / $total'),
+      _Step.verify when total > 1 => (null, l10n.upgradeItemCount(total)),
+      _Step.verify when total == 1 && status['stage'] != 'verifying' => (done > 0 ? 1.0 : null, l10n.upgradeItemCount(total)),
       _ => (null, null),
     };
     final indicator = AnimatedSwitcher(
@@ -955,10 +959,11 @@ String _repairText(Map repair) => switch (repair['kind']) {
 };
 
 /// What the last upgrade fixed in the old library, shown while its backup
-/// is retained.
+/// is retained or until the user dismisses it.
 class UpgradeRepairs extends StatelessWidget {
-  const UpgradeRepairs({super.key, required this.repairs});
+  const UpgradeRepairs({super.key, required this.repairs, this.onDismiss});
   final List repairs;
+  final VoidCallback? onDismiss;
 
   @override
   Widget build(BuildContext context) {
@@ -989,6 +994,15 @@ class UpgradeRepairs extends StatelessWidget {
               ],
             ),
           ),
+          if (onDismiss != null)
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              iconSize: 18,
+              tooltip: l10n.commonClose,
+              color: cs.onTertiaryContainer,
+              onPressed: onDismiss,
+              icon: const Icon(Icons.close_rounded),
+            ),
         ],
       ),
     );
@@ -1006,6 +1020,7 @@ class LibraryUpgradeActions extends StatefulWidget {
 
 class _LibraryUpgradeActionsState extends State<LibraryUpgradeActions> {
   bool _working = false;
+  String? _dismissedRepairs;
   Future<bool> _confirm(String title, String message) async =>
       await showDialog<bool>(
         context: context,
@@ -1032,7 +1047,6 @@ class _LibraryUpgradeActionsState extends State<LibraryUpgradeActions> {
     final app = context.read<AppState>();
     final client = app.api;
     String? staged;
-    var started = false;
     try {
       if (clean) {
         if (await _confirm(l10n.upgradeClean, l10n.upgradeDeletePrompt)) {
@@ -1057,28 +1071,19 @@ class _LibraryUpgradeActionsState extends State<LibraryUpgradeActions> {
         return;
       }
       if (!mounted || app.api != client) return;
-      final op = await client.importLibrary(source);
-      started = true;
-      if (staged != null) {
-        while (true) {
-          await Future<void>.delayed(const Duration(seconds: 1));
-          final state = await app.api.upgradeStatus();
-          if (state['operationId'] != op['operationId'] ||
-              state['state'] == 'active' ||
-              state['state'] == 'failed') {
-            break;
-          }
-        }
-        started = false;
+      if (staged == null) {
+        await client.importLibrary(source);
+      } else {
+        // The application owns the lease from here, even if the route closes.
+        staged = null;
+        await app.importStagedLibrary(source);
       }
     } catch (e) {
       if (mounted) _notice(context, e);
     } finally {
       if (Platform.isAndroid && !clean) {
+        if (staged != null) await app.releaseStagedLibrary(staged);
         app.setImporting(false);
-        if (staged != null && !started) {
-          await AndroidBridge.releaseLegacyLibrary(staged);
-        }
       }
       if (mounted) setState(() => _working = false);
     }
@@ -1093,6 +1098,10 @@ class _LibraryUpgradeActionsState extends State<LibraryUpgradeActions> {
     final status = app.upgrade;
     final running = status['state'] == 'upgrading' || app.frozen;
     final busy = _working || running || status['state'] == 'cleaning';
+    final prefs = context.watch<UiPrefs?>();
+    final repairs = status['repairs'] is List ? status['repairs'] as List : const [];
+    final repairsKey = repairs.isEmpty ? null : jsonEncode({'libraryId': app.session.libraryId, 'repairs': repairs});
+    final repairsDismissed = repairsKey != null && (prefs?.dismissedUpgradeRepairs ?? _dismissedRepairs) == repairsKey;
     final action = TextButton.icon(
       icon: const Icon(Icons.drive_folder_upload_outlined),
       label: Text(_working ? l10n.upgradeInspect : l10n.upgradeImport),
@@ -1107,8 +1116,17 @@ class _LibraryUpgradeActionsState extends State<LibraryUpgradeActions> {
           action,
           if (running || status['error'] != null)
             const LibraryProgress(compact: true),
-          if (!running && status['repairs'] is List && (status['repairs'] as List).isNotEmpty && !widget.onboarding)
-            UpgradeRepairs(repairs: status['repairs'] as List),
+          if (!running && repairs.isNotEmpty && !repairsDismissed && !widget.onboarding)
+            UpgradeRepairs(
+              repairs: repairs,
+              onDismiss: () {
+                if (prefs != null) {
+                  prefs.update((p) => p.dismissedUpgradeRepairs = repairsKey);
+                } else {
+                  setState(() => _dismissedRepairs = repairsKey);
+                }
+              },
+            ),
           if (status['backup'] == true && !widget.onboarding)
             TextButton.icon(
               icon: const Icon(Icons.delete_outline),

@@ -176,13 +176,12 @@ class _MinerUSettingsState extends State<MinerUSettings> {
                         ),
                       ),
                       const SizedBox(height: Space.sm),
-                      Row(children: [
+                      Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: Space.xs, children: [
                         TextButton.icon(
                           onPressed: () => launchUrl(Uri.parse(_tokenPage)),
                           icon: const Icon(Icons.open_in_new_rounded, size: 16),
                           label: Text(l10n.mineruGetToken),
                         ),
-                        const Spacer(),
                         if (configured) ...[
                           TextButton(
                             onPressed: _busy
@@ -196,7 +195,6 @@ class _MinerUSettingsState extends State<MinerUSettings> {
                           ),
                           TextButton(onPressed: () => setState(() => _editing = false), child: Text(l10n.commonCancel)),
                         ],
-                        const SizedBox(width: Space.xs),
                         FilledButton(onPressed: _busy ? null : _saveToken, child: Text(l10n.commonSave)),
                       ]),
                     ]),

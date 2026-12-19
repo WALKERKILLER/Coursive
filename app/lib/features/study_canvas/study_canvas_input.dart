@@ -28,7 +28,13 @@ import 'study_transform.dart';
 class InkInputController extends InkInputBase with StudyStylus, StudyShapeInteraction {
   InkInputController(super.canvasScope);
   @override
-  late final contacts = CanvasGestureArbiter(editing: () => canvasScope.edits.textCard != null);
+  late final contacts = CanvasGestureArbiter(
+    editing: () => canvasScope.edits.textCard != null,
+    onCommitView: (origin) {
+      final d = document;
+      if (mounted && d != null) canvasScope.viewport.motion.finishGesture(d, origin);
+    },
+  );
   @override
   final inkGesture = CanvasInkGesture();
   @override
@@ -294,11 +300,15 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       contacts.blankTapStart = e.position;
     }
     realStylus(e);
-    final pan =
-        canvasScope.tools.activeTool == StudyTool.pan ||
-        e.buttons == kMiddleMouseButton ||
-        (e.kind == PointerDeviceKind.mouse &&
-            HardwareKeyboard.instance.logicalKeysPressed.contains(LogicalKeyboardKey.space));
+    final focus = FocusManager.instance.primaryFocus?.context;
+    final editing = focus?.widget is EditableText ||
+        focus?.findAncestorWidgetOfExactType<EditableText>() != null;
+    final hand = e.kind == PointerDeviceKind.mouse &&
+        !editing &&
+        e.buttons == kPrimaryButton &&
+        canvasScope.tools.activeTool != StudyTool.pan &&
+        HardwareKeyboard.instance.logicalKeysPressed.contains(LogicalKeyboardKey.space);
+    final pan = canvasScope.tools.activeTool == StudyTool.pan || e.buttons == kMiddleMouseButton || hand;
     if (canvasScope.tools.activeTool == StudyTool.select &&
         !pan &&
         card == null &&
@@ -313,6 +323,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       if (e.kind == PointerDeviceKind.mouse) _mousePress = e.localPosition;
       canvasScope.edits.selectionTransform.drag?.speed.sample(e.localPosition, e.timeStamp);
     }
+    if (hand) contacts.holdHand();
   }
 
   void _dispatchContact(PointerDownEvent e, Offset point, StudyCard? card, bool pan) {
@@ -336,7 +347,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       paper: paper,
       reading: reading,
       inkTool: canvasScope.viewport.inking || canvasScope.tools.activeTool == StudyTool.eraser,
-      lasso: canvasScope.tools.activeTool == StudyTool.region,
+      lasso: !pan && canvasScope.tools.activeTool == StudyTool.region,
       selectionHandle:
           canvasScope.edits.insideGroup(point) ||
           (canvasScope.edits.cropOnly &&

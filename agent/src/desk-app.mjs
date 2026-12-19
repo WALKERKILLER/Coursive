@@ -115,14 +115,14 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
    }
   }
   if(old){
-   if(!current.binding)throw Error("请先在前台确认打开目标画布");
+   if(!current.binding)throw Object.assign(Error("请先在前台确认打开目标画布"),{status:403});
    const result=await deskClient(origin,current.binding.key,updateLease)(name,args,signal);
    if(name==="propose")current.submitted=true;
    return result;
   }
   const sameCanvas=name==="open_canvas" && current.binding?.canvas_id===args.canvas_id;
   const key=workspaceTool||sameCanvas?current.binding?.key:current.key;
-  if(!key)throw Error("请先在前台确认打开目标画布");
+  if(!key)throw Object.assign(Error("请先在前台确认打开目标画布"),{status:403});
   let result=await request(key);
   if ((name==="open_canvas" || name==="create_canvas") && result.state==="pending") {
    current.binding=undefined;
@@ -137,7 +137,7 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
   }
   return [{type:"text",text:JSON.stringify(result)}];
  }
- return (name,args,signal)=>{
+ const execute=(name,args,signal)=>{
   const pending=queue.then(()=>invoke(name,args,signal)).catch(error=>{
    // Discard a revoked handle. Never replay a failed write automatically.
    if(error.status===401)current=undefined;
@@ -145,4 +145,6 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
   });
   queue=pending.catch(()=>{});return pending;
  };
+ execute.foreground=()=>current && !current.expired && current.expires_at*1000>Date.now()?current.binding?.canvas_id??null:null;
+ return execute;
 }

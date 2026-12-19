@@ -29,6 +29,7 @@ mixin StudyCardMemory on EditingBase {
     if (changes == null || changes.isEmpty || !mounted) return;
     try {
       await widget.api.patchCardMemory(canvasId, card.id, changes);
+      if (mounted && changes.containsKey('mastery')) await canvasScope.evidence.refreshMastery();
     } catch (e) {
       if (mounted) toast(l10n.commonSaveFailed('$e'), kind: ToastKind.error);
     }

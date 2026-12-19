@@ -397,6 +397,7 @@ class PlayerViewState extends State<PlayerView> {
               duration: Motion.durationOf(context, Motion.medium2),
               curve: Motion.emphasized,
               left: Space.lg,
+              right: Space.lg,
               bottom: widget.embedded ? 44 : (showUi ? 152 : Space.lg),
               child: AnimatedSwitcher(
                 duration: Motion.durationOf(context, Motion.medium2),
@@ -874,7 +875,12 @@ class _ResumePrompt extends StatelessWidget {
   final VoidCallback onRestart, onClose;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: SizedBox(width: 384, child: _content(context)),
+  );
+
+  Widget _content(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     return Material(

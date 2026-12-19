@@ -1,3 +1,4 @@
+import { locator } from "./tool-registry/locator.mjs";
 import { createHash } from "node:crypto";
 import { Type } from "typebox";
 import { validateFabricNote } from "./ui-fabric.mjs";
@@ -16,9 +17,13 @@ const evidence = Type.Array(str(16), { maxItems: 16 });
 const operation = Type.Object(
   {
     op: Type.Union(
-      ["add", "update", "remove", "connect", "disconnect", "add_quiz_card"].map((v) => Type.Literal(v)),
+      ["add", "update", "remove", "connect", "disconnect", "add_quiz_card", "upsert_term_card", "link_anchor"].map((v) => Type.Literal(v)),
     ),
     id: str(),
+    source: Type.Optional(Type.Unsafe(locator)),
+    target: Type.Optional(Type.Unsafe(locator)),
+    relation: Type.Optional(Type.Union(["define","evidence","drill","expand","compare"].map(v=>Type.Literal(v)))),
+    preview: Type.Optional(str(300)), scope: Type.Optional(str(100)), slug: Type.Optional(str(100)),
     title: Type.Optional(str(240)),
     text: Type.Optional(str(12000)),
     layer: Type.Optional(str()),
@@ -36,9 +41,11 @@ const operation = Type.Object(
 const question = Type.Object(
   {
     stem: str(1500),
-    answer: Type.Integer({ minimum: 0, maximum: 5 }),
+    kind: Type.Optional(Type.Union(["single_choice","short_answer","flashcard"].map(v=>Type.Literal(v)))),
+    reference_points: Type.Optional(Type.Array(str(240),{minItems:1,maxItems:12})),
+    answer: Type.Optional(Type.Integer({ minimum: 0, maximum: 5 })),
     evidence_id: str(16),
-    options: Type.Array(Type.Object({ text: str(500), rationale: str(800) }), { minItems: 2, maxItems: 6 }),
+    options: Type.Optional(Type.Array(Type.Object({ text: str(500), rationale: str(800) }), { minItems: 2, maxItems: 6 })),
   },
   { additionalProperties: false },
 );
@@ -343,14 +350,14 @@ export class CanvasWorkspace {
     const map = await this.call("list_canvas_cards", {});
     const obstacles = [...map.ink_bounds.map((b) => ({ ...b, w: b.width, h: b.height })), ...map.cards];
     const operations = args.operations.map(({ evidence_ids, ...op }) => {
-      if (!["add", "update", "remove", "connect", "disconnect", "add_quiz_card"].includes(op.op))
+      if (!["add", "update", "remove", "connect", "disconnect", "add_quiz_card", "upsert_term_card", "link_anchor"].includes(op.op))
         throw new Error("不支持这种画布修改");
       if(op.sources && (!Array.isArray(op.sources) || op.sources.some(token=>![...this.tokens.values()].includes(token))))throw Error("引用须使用本轮证据编号");
       if(this.skill && !["add","connect"].includes(op.op))throw Error("学习技能只允许添加草稿");
       if(this.skill==="handout" && op.op==="add" && !evidence_ids?.length && !op.sources?.length)throw Error("请先核实每张卡片的来源");
       if (op.text !== undefined) validateFabricNote(op.text, evidence_ids);
       if (evidence_ids?.length) op.sources = evidence_ids.map((id) => this.token(id));
-      if (op.op === "add" || op.op === "add_quiz_card") {
+      if (op.op === "add" || op.op === "add_quiz_card" || op.op === "upsert_term_card") {
         op.x ??= this.viewport[0] + 48;
         op.y ??= this.viewport[1] + 48;
         op.layer ??= map.layers.find((l) => !l.locked)?.id;

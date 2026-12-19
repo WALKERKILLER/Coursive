@@ -198,7 +198,10 @@ func (s *Supervisor) once(ctx context.Context, node, script string) error {
 	if err != nil {
 		return err
 	}
-	stderr, _ := cmd.StderrPipe()
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		return err
+	}
 	if err := cmd.Start(); err != nil {
 		return err
 	}
@@ -207,9 +210,17 @@ func (s *Supervisor) once(ctx context.Context, node, script string) error {
 	s.inkObservers = &observers
 	s.mu.Unlock()
 	defer func() { s.mu.Lock(); s.inkObservers = nil; s.mu.Unlock() }()
-	go s.drain(stderr)
+	stderrDone := make(chan struct{})
+	go func() {
+		defer close(stderrDone)
+		s.drain(stderr)
+	}()
+	stdoutDone := make(chan struct{})
 	ready := make(chan int, 1)
 	go func() {
+		defer close(stdoutDone)
+		defer close(ready)
+		sent := false
 		sc := bufio.NewScanner(stdout)
 		for sc.Scan() {
 			line := sc.Text()
@@ -218,15 +229,30 @@ func (s *Supervisor) once(ctx context.Context, node, script string) error {
 				continue
 			}
 			var port int
-			if _, err := fmt.Sscanf(line, "AGENT_READY %d", &port); err == nil {
-				ready <- port
-				continue
+			if !sent {
+				if _, err := fmt.Sscanf(line, "AGENT_READY %d", &port); err == nil {
+					sent = true
+					ready <- port
+					continue
+				}
 			}
 			s.log(line)
 		}
 	}()
+	waitPipes := func(timeout time.Duration) {
+		select {
+		case <-stderrDone:
+		case <-time.After(timeout):
+		}
+	}
 	select {
-	case port := <-ready:
+	case port, ok := <-ready:
+		if !ok {
+			waitPipes(2 * time.Second)
+			err := cmd.Wait()
+			<-stderrDone
+			return err
+		}
 		target, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", port))
 		p := httputil.NewSingleHostReverseProxy(target)
 		p.FlushInterval = -1 // stream SSE immediately
@@ -234,13 +260,25 @@ func (s *Supervisor) once(ctx context.Context, node, script string) error {
 		slog.Info("agent host ready", "port", port)
 	case <-ctx.Done():
 		cmd.Wait()
+		<-stdoutDone
+		<-stderrDone
 		return ctx.Err()
 	case <-time.After(45 * time.Second):
 		cmd.Process.Kill()
 		cmd.Wait()
+		<-stdoutDone
+		<-stderrDone
 		return fmt.Errorf("agent host 启动超时")
 	}
-	return cmd.Wait()
+	select {
+	case <-stdoutDone:
+		waitPipes(2 * time.Second)
+	case <-ctx.Done():
+	}
+	err = cmd.Wait()
+	<-stdoutDone
+	<-stderrDone
+	return err
 }
 
 func (s *Supervisor) drain(r io.Reader) {

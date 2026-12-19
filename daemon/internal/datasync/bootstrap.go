@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/bits"
 	"os"
 	"strings"
 	"time"
@@ -323,9 +324,19 @@ func sharedOutput(route Route) bool {
 // A peer PUT may still be streaming on a DAV server without atomic object
 // replacement. Re-read only during publication, always checking the full hash.
 func verifyPublication(ctx context.Context, read func() error) error {
+	return verifyObjectPublication(ctx, 0, read)
+}
+
+func verifyObjectPublication(ctx context.Context, size int64, read func() error) error {
+	// Small records keep their 465 ms retry window. From 256 KiB onward
+	// each doubling adds one backoff step, capped at about 15 s of waiting.
+	retries := min(10, 5+bits.Len64(uint64(size)>>18))
 	for attempt := 0; ; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		e := read()
-		if attempt >= 5 || (!errors.Is(e, errObjectMismatch) && !errors.Is(e, io.ErrUnexpectedEOF)) {
+		if attempt >= retries || (!errors.Is(e, errObjectMismatch) && !errors.Is(e, io.ErrUnexpectedEOF)) {
 			return e
 		}
 		if err := waitLocked(ctx, attempt); err != nil {

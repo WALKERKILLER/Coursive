@@ -35,6 +35,7 @@ type View struct {
 	Token      string
 	Incomplete bool
 	parts      map[string]string
+	projected  map[string][]byte
 }
 
 func validKey(key string) bool {
@@ -298,8 +299,20 @@ func ReadAt(root *os.Root, target string) (View, error) {
 			return View{}, nil
 		}
 		var failed string
+		projected := map[string][]byte{}
 		doc, e := decode(parts, func(key, h string) ([]byte, error) {
 			b, e := readVerifiedPart(root, key, h)
+			if e == nil && strings.HasPrefix(key, "cards/") && len(frontier[key]) > 1 {
+				merged, err := projectResponses(root, key, b, frontier[key], index, nodes)
+				if errors.Is(err, ErrIncomplete) {
+					delayed = true
+				} else if err != nil {
+					return nil, err
+				} else if !bytes.Equal(merged, b) {
+					projected[key] = merged
+					b = merged
+				}
+			}
 			if !errors.Is(e, ErrIncomplete) {
 				return b, e
 			}
@@ -323,7 +336,7 @@ func ReadAt(root *os.Root, target string) (View, error) {
 			heads = append(heads, h)
 		}
 		sort.Strings(heads)
-		return View{Document: doc, Heads: heads, Token: digest([]byte(strings.Join(heads, "\n"))), Incomplete: delayed, parts: parts}, nil
+		return View{Document: doc, Heads: heads, Token: digest([]byte(strings.Join(heads, "\n"))), Incomplete: delayed, parts: parts, projected: projected}, nil
 	}
 }
 
@@ -357,6 +370,9 @@ func saveAt(root *os.Root, base View, raw []byte, updatedAt int64, decisionID st
 	}
 	if decisionID != "" {
 		if err = preserveDeskParts(s, current, raw, decisionID, func(key, hash string) ([]byte, error) {
+			if data := current.projected[key]; data != nil && current.parts[key] == hash {
+				return data, nil
+			}
 			return readVerifiedPart(root, key, hash)
 		}, patches...); err != nil {
 			return View{}, err
@@ -364,7 +380,13 @@ func saveAt(root *os.Root, base View, raw []byte, updatedAt int64, decisionID st
 	}
 	delta := map[string]string{}
 	for k, v := range s.parts {
-		if current.parts[k] != v {
+		prior := current.parts[k]
+		// A normal save compares against the displayed answers, including
+		// explicit deletions that happen to recreate the old winning blob.
+		if data := current.projected[k]; data != nil && decisionID == "" {
+			prior = digest(data)
+		}
+		if prior != v {
 			delta[k] = v
 		}
 	}

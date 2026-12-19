@@ -178,11 +178,6 @@ func (h *DaemonHost) prepare(source string, startup bool, peer *datasync.Upgrade
 		inputs.DataDir = h.opts.DataDir
 	}
 	_, err = inputs.Stage(h.ctx, source, h.root, inv.LibraryID, h.progress)
-	if err != nil {
-		return err
-	}
-	h.progress("verifying", 0, 1)
-	_, err = inputs.Verify(h.ctx, source, h.root+".migrating")
 	return err
 }
 
@@ -193,13 +188,17 @@ func (h *DaemonHost) quiesce() bool {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
+	// Only an explicit flush acknowledgement authorizes a manual switch.
+	var ready bool
 	select {
-	case ready := <-ack:
-		if !ready {
-			return false
-		}
+	case ready = <-ack:
 	case <-h.ctx.Done():
 	case <-time.After(timeout):
+	}
+	if !ready || h.ctx.Err() != nil {
+		// Retire this acknowledgement and publish rollback under one lock.
+		h.failed(errors.New("客户端无法保存全部修改，已取消切换"), true)
+		return false
 	}
 	h.set("upgrade", func(s *Status) { h.ack = nil; s.State = "switching"; s.Stage = "draining" })
 	h.slot.Drain()
@@ -235,7 +234,6 @@ func (h *DaemonHost) migrate(source string, startup bool) {
 		}
 	} else {
 		if !h.quiesce() {
-			h.failed(errors.New("客户端无法保存全部修改，已取消切换"), true)
 			return
 		}
 		_, prior, err = upgrade.Replace(h.ctx, source, h.root, h.progress)
@@ -262,6 +260,7 @@ func (h *DaemonHost) migrate(source string, startup bool) {
 
 func (h *DaemonHost) failed(err error, active bool) {
 	h.set("upgrade", func(s *Status) {
+		h.ack = nil
 		s.Stage = "rolled_back"
 		s.Error = err.Error()
 		if active {

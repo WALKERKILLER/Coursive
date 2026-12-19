@@ -29,11 +29,34 @@ type transcriptMetadata struct {
 
 // SaveTranscript writes transcript.srt and transcript.md and indexes segments.
 func (l *Service) SaveTranscript(ctx context.Context, lectureID string, segs []store.Segment, engine string) error {
+	return l.saveTranscript(ctx, lectureID, segs, engine, false)
+}
+
+func (l *Service) SaveNewTranscript(ctx context.Context, lectureID string, segs []store.Segment, engine string) error {
+	return l.saveTranscript(ctx, lectureID, segs, engine, true)
+}
+
+func (l *Service) saveTranscript(ctx context.Context, lectureID string, segs []store.Segment, engine string, onlyNew bool) error {
 	l.Commits.Lock()
 	defer l.Commits.Unlock()
 	c, lec, dir, err := l.ensureLectureLocked(ctx, lectureID)
 	if err != nil {
 		return err
+	}
+	if onlyNew {
+		root, e := os.OpenRoot(l.Root)
+		if e != nil {
+			return e
+		}
+		defer root.Close()
+		for _, name := range []string{TranscriptSRT, TranscriptMarkdown} {
+			if _, e := root.Lstat(dir + "/" + name); !errors.Is(e, os.ErrNotExist) {
+				return errors.New("已有转写或无法确认文件状态，请手动检查")
+			}
+		}
+		if lec.Segments > 0 {
+			return errors.New("已有转写")
+		}
 	}
 	srt, md := RenderTranscript(c, lec, segs, engine)
 	var duration int64

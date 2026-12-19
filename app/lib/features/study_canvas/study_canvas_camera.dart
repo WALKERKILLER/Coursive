@@ -2,10 +2,12 @@ import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import 'study_viewport.dart';
 import 'canvas_camera_motion.dart';
+import 'canvas_dynamics.dart' show centeredCardView;
 
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -99,46 +101,55 @@ class ViewportController extends ViewportBase with StudyViewport {
     }
     GestureBinding.instance.pointerSignalResolver.register(e, (_) {
       final d = document!;
-      if (HardwareKeyboard.instance.isMetaPressed || HardwareKeyboard.instance.isControlPressed) {
-        motion.zoomBy(d, e.localPosition, math.exp(-e.scrollDelta.dy * .002));
-      } else {
-        motion.interrupt();
-        motion.position(d, d.camera - e.scrollDelta);
-      }
+      motion.wheel(d, e.localPosition, e.scrollDelta,
+        windows: defaultTargetPlatform == TargetPlatform.windows && e.kind == PointerDeviceKind.mouse,
+        zooming: HardwareKeyboard.instance.isMetaPressed || HardwareKeyboard.instance.isControlPressed,
+        reduceMotion: MediaQuery.disableAnimationsOf(context),
+        isCurrent: () => identical(d, document),
+      );
     });
   }
 
   @override
-  void zoomBy(double factor) => motion.zoomBy(document!, size.center(Offset.zero), factor);
+  void zoomBy(double factor) {
+    final area = canvasScope.evidence.openArea(mayDismiss: false);
+    motion.zoomBy(document!, area.isEmpty ? size.center(Offset.zero) : area.center, factor);
+  }
 
   @override
   void centerCard(StudyCard card) {
-    final bounds = card.visualBounds;
-    final area = canvasScope.evidence.openArea();
-    if (bounds.isEmpty || area.isEmpty) return;
-    final zoom = math.min(area.width / bounds.width, area.height / bounds.height).clamp(.05, 1.25).toDouble();
-    flyTo(area.center - bounds.center * zoom, zoom);
+    final target = centeredCardView(card.visualBounds, canvasScope.evidence.openArea());
+    if (target != null) flyTo(target.$1, target.$2);
   }
 
   @override
   void fit({bool animate = true}) {
     final d = document!;
-    final cards = d.cards.where((a) => a.onCanvas && d.visible(a.layer));
-    var r = cards.isEmpty ? const Rect.fromLTWH(0, 0, 880, 550) : cards.first.rect;
-    for (final c in cards) {
-      r = r.expandToInclude(c.rect);
+    Rect? extent;
+    void include(Rect r) {
+      if (r.isFinite) extent = extent?.expandToInclude(r) ?? r;
     }
-    fitBounds(r, animate: animate);
+    for (final c in d.cards) {
+      if (c.onCanvas && d.visible(c.layer)) include(c.visualBounds);
+    }
+    for (final s in d.strokes) {
+      if (d.strokeVisible(s)) include(s.bounds);
+    }
+    for (final item in d.pluginObjects) {
+      include(item.rect);
+    }
+    fitBounds(extent ?? const Rect.fromLTWH(0, 0, 880, 550), animate: animate);
   }
 
   @override
   void fitBounds(Rect r, {bool animate = true}) {
     final d = document!;
-    final zoom = math
-        .min((size.width - 100) / r.width, (size.height - 100) / r.height)
-        .clamp(.05, 1.5)
-        .toDouble();
-    final camera = size.center(Offset.zero) - r.center * zoom;
+    final available = canvasScope.evidence.openArea(mayDismiss: false);
+    if (!r.isFinite || available.isEmpty) return;
+    final area = available.shortestSide > 80 ? available.deflate(24) : available;
+    final zoom = math.min(area.width / math.max(1, r.width), area.height / math.max(1, r.height))
+        .clamp(.05, 1.5).toDouble();
+    final camera = area.center - r.center * zoom;
     if (animate) {
       flyTo(camera, zoom);
     } else {

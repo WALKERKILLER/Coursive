@@ -219,12 +219,15 @@ func TestFolderSyncOnResumeHonorsAutoAndKeepsManualSync(t *testing.T) {
 func TestPartialRestoreIndexesCompletedNotes(t *testing.T) {
 	exchange := t.TempDir()
 	a, b := folderIntegratedServer(t, exchange), folderIntegratedServer(t, exchange)
-	// Both installations generate the same README. Give it the same ZIP-precision
-	// timestamp so machine load cannot turn it into an extra restore write.
+	// These replicas share a lineage. Both the README and the personal
+	// space metadata are generated locally. Keep their ZIP timestamps in
+	// sync even when opening the two databases takes several seconds.
 	stamp := time.Unix(1700000000, 0)
 	for _, s := range []*Server{a, b} {
-		if err := os.Chtimes(s.Lib.Abs("README.md"), stamp, stamp); err != nil {
-			t.Fatal(err)
+		for _, path := range []string{"README.md", s.Lib.Native.Snapshot().Personal().Dir() + "/space.json"} {
+			if err := os.Chtimes(s.Lib.Abs(path), stamp, stamp); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	note, err := a.Lib.SaveNote(a.Ctx, store.Note{ID: "partial", Title: "A review", Body: "Keep this note"})
@@ -245,7 +248,8 @@ func TestPartialRestoreIndexesCompletedNotes(t *testing.T) {
 	if err == nil || result.Written != 1 {
 		t.Fatalf("expected the second file to fail after one write: %+v, %v", result, err)
 	}
-	if _, err := os.Stat(b.Lib.Abs(note.Path)); err != nil {
+	before, err := os.Stat(b.Lib.Abs(note.Path))
+	if err != nil {
 		t.Fatalf("completed note is absent: %v", err)
 	}
 	if got, err := b.St.Note(b.Ctx, note.ID); err != nil || got.Body != note.Body {
@@ -256,6 +260,10 @@ func TestPartialRestoreIndexesCompletedNotes(t *testing.T) {
 	}
 	if result, err := b.Data.Restore(b.Ctx, preview.ID, "overwrite"); err != nil || result.Written != 1 {
 		t.Fatalf("retry lost the restore preview or copied the finished file again: %+v, %v", result, err)
+	}
+	after, err := os.Stat(b.Lib.Abs(note.Path))
+	if err != nil || !os.SameFile(before, after) {
+		t.Fatalf("retry replaced the already indexed note: %v", err)
 	}
 }
 

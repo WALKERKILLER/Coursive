@@ -7,6 +7,43 @@ import 'package:coursive/core/library_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('rollback cannot thaw a client replaced during a slow drain', () async {
+    final api = Api('http://127.0.0.1:9', 'fixture');
+    final save = Completer<void>();
+    api.leases.register(flush: () => save.future);
+    final drain = api.quiesce();
+    final rollback = api.leases.resumeAfterRollback();
+    api.close();
+    save.complete();
+    await Future.wait([drain, rollback]);
+    expect(api.leases.frozen, isTrue);
+    expect(api.leases.checkWrite, throwsStateError);
+  });
+
+  test(
+    'rollback resumes only after late saves finish and allows retry',
+    () async {
+      final leases = LibraryLeaseRegistry();
+      final save = Completer<void>();
+      var releases = 0;
+      leases.register(
+        flush: () => save.future,
+        release: () async {
+          releases++;
+        },
+      );
+      final first = leases.quiesce(() async {});
+      final rollback = leases.resumeAfterRollback();
+      expect(leases.checkWrite, throwsStateError);
+      save.complete();
+      await Future.wait([first, rollback]);
+      leases.checkWrite();
+      await leases.quiesce(() async {});
+      expect(releases, 2);
+      expect(leases.checkWrite, throwsStateError);
+    },
+  );
+
   test(
     'freeze excludes new edits but drains queued bookmarks and saves',
     () async {

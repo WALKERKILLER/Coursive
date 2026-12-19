@@ -157,11 +157,16 @@ func (t *Tree) NoteExists(id string) bool {
 	if id == "" || strings.ContainsAny(id, "/\\") {
 		return false
 	}
-	for _, f := range t.Files {
-		if t.unreadable(f.Name) || !strings.HasSuffix(f.Name, ".md") || !(strings.HasPrefix(f.Name, "notes/") || strings.Contains(f.Name, "/notes/")) {
-			continue
+	if !t.noteStemsReady {
+		for _, f := range t.Files {
+			if t.unreadable(f.Name) || !strings.HasSuffix(f.Name, ".md") || !(strings.HasPrefix(f.Name, "notes/") || strings.Contains(f.Name, "/notes/")) {
+				continue
+			}
+			t.noteStems = append(t.noteStems, strings.TrimSuffix(path.Base(f.Name), ".md"))
 		}
-		stem := strings.TrimSuffix(path.Base(f.Name), ".md")
+		t.noteStemsReady = true
+	}
+	for _, stem := range t.noteStems {
 		if stem == id || strings.HasSuffix(stem, "-"+id) {
 			return true
 		}

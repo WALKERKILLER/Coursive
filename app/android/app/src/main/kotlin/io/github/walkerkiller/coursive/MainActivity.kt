@@ -178,6 +178,7 @@ class MainActivity : FlutterActivity() {
                 }
             }
             "pickLegacyLibrary" -> legacy.pickLegacyLibrary(result)
+            "recoverLegacyImports" -> legacy.recover(result)
             "releaseLegacyLibrary" -> legacy.release(call.argument<String>("path"), result)
             "pickSyncFolder" -> {
                 configuredTree = call.argument<String>("configuredTree")

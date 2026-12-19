@@ -13,6 +13,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart' hide DrawerController;
 
 import 'study_document.dart';
+import 'study_knowledge_editor.dart';
 import 'study_theme.dart';
 import 'study_transform.dart';
 
@@ -53,115 +54,31 @@ Rect sourceBounds(StudyCard card) {
 mixin StudyAgentUI on DrawerBase {
   @override
   Future<void> editKnowledge(StudyCard original) async {
-    final card = original.copy();
-    final title = TextEditingController(text: card.title);
-    final controls = <TextEditingController>[];
-    final saved = await showDialog<bool>(
+    final d = document!;
+    final blocks = [for (final block in original.blocks) block.copy()];
+    final saved = await showDialog<String>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('编辑知识卡片'),
-        content: SizedBox(
-          width: 650,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: title,
-                  maxLength: 240,
-                  decoration: const InputDecoration(labelText: '标题'),
-                ),
-                for (final b in card.blocks)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Builder(
-                      builder: (_) {
-                        final value = b.type == 'table'
-                            ? [b.columns, ...b.rows].map((r) => r.join('\t')).join('\n')
-                            : b.type == 'list' || b.type == 'steps'
-                            ? b.items.join('\n')
-                            : b.text;
-                        final ctl = TextEditingController(text: value);
-                        controls.add(ctl);
-                        return Column(
-                          children: [
-                            TextField(
-                              controller: ctl,
-                              minLines: 2,
-                              maxLines: 9,
-                              maxLength: 12000,
-                              decoration: InputDecoration(
-                                labelText: b.type == 'table'
-                                    ? '表格：首行为列名，列用 Tab 分隔'
-                                    : b.type == 'list' || b.type == 'steps'
-                                    ? '每行一项'
-                                    : b.type,
-                              ),
-                              onChanged: (v) {
-                                if (b.type == 'table') {
-                                  final rows = v.split('\n').map((s) => s.split('\t')).toList();
-                                  b.columns = rows.first;
-                                  b.rows = rows.skip(1).toList();
-                                } else if (b.type == 'list' || b.type == 'steps') {
-                                  b.items = v.split('\n');
-                                } else {
-                                  b.text = v;
-                                }
-                              },
-                            ),
-                            if (b.type == 'exercise') ...[
-                              TextFormField(
-                                initialValue: b.hint,
-                                decoration: const InputDecoration(labelText: '提示'),
-                                onChanged: (v) => b.hint = v,
-                              ),
-                              TextFormField(
-                                initialValue: b.answer,
-                                minLines: 2,
-                                maxLines: 5,
-                                decoration: const InputDecoration(labelText: '答案与解析'),
-                                onChanged: (v) => b.answer = v,
-                              ),
-                            ],
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('保存')),
-        ],
+      builder: (context) => KnowledgeEditor(
+        title: original.title,
+        blocks: blocks,
+        ready: () {
+          if (!mounted || document != d || !d.cards.contains(original)) {
+            showToast(context, l10n.studySelectionChanged, kind: ToastKind.warning);
+            return false;
+          }
+          if (!d.editable(original.layer)) {
+            showToast(context, l10n.studyLocked, kind: ToastKind.warning);
+            return false;
+          }
+          return true;
+        },
       ),
     );
-    Future.delayed(const Duration(milliseconds: 400), () {
-      title.dispose();
-      for (final ctl in controls) {
-        ctl.dispose();
-      }
-    });
-    if (!mounted || saved != true) return;
-    final d = document!;
-    if (!d.editable(original.layer)) {
-      toast('该图层不可编辑');
-      return;
-    }
-    if (card.blocks.any(
-      (b) =>
-          b.type == 'table' &&
-          (b.columns.isEmpty || b.columns.length > 8 || b.rows.any((r) => r.length != b.columns.length)),
-    )) {
-      toast('表格各行的列数须相同');
-      return;
-    }
+    if (!mounted || saved == null || document != d || !d.cards.contains(original)) return;
     d.checkpoint();
     original
-      ..title = title.text
-      ..blocks = card.blocks;
+      ..title = saved
+      ..blocks = blocks;
     d.changed();
   }
 

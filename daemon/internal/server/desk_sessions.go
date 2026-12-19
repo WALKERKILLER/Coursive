@@ -21,7 +21,7 @@ import (
 )
 
 type deskGrant struct {
-	External, Direct                     bool
+	External, Direct, drawer             bool
 	EvidenceTask                         string
 	Kind, ID, Task, Image, View, Session string
 	IssuedAt, Expires                    time.Time
@@ -374,6 +374,19 @@ func (ops *deskInputOperations) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	for i, op := range *ops {
+		if op.Op != "link_anchor" && (op.Source != nil || op.Target != nil || op.Relation != "" || op.Preview != "") {
+			return canvas.ErrStudyInvalid
+		}
+		if op.Op != "upsert_term_card" && (op.Slug != "" || op.Scope != "") {
+			return canvas.ErrStudyInvalid
+		}
+		if op.Op == "link_anchor" {
+			for k := range rows[i] {
+				if !slices.Contains([]string{"op", "id", "source", "target", "relation", "preview"}, k) {
+					return canvas.ErrStudyInvalid
+				}
+			}
+		}
 		if op.Op != "update" && op.Op != "remove" && op.Op != "disconnect" {
 			continue
 		}
@@ -403,6 +416,13 @@ func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx cont
 	if e := deskBody(w, r, &q); e != nil {
 		return nil, e
 	}
+	if !g.drawer && s.draftDeskTools == nil {
+		for _, op := range q.Operations {
+			if op.Op == "link_anchor" || op.Op == "upsert_term_card" {
+				return nil, canvas.ErrStudyInvalid
+			}
+		}
+	}
 	if g.External {
 		g.EvidenceTask = g.Task
 		if len(q.RequestID) > 128 || len(q.TaskID) > 128 {
@@ -417,7 +437,7 @@ func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx cont
 	if strings.HasPrefix(g.Session, "drawer-") {
 		for _, op := range q.Operations {
 			switch op.Op {
-			case "add", "update", "remove", "connect", "disconnect", "add_quiz_card":
+			case "add", "update", "remove", "connect", "disconnect", "add_quiz_card", "link_anchor", "upsert_term_card":
 			default:
 				return nil, badRequest("不支持这种画布修改")
 			}

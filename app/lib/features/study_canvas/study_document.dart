@@ -37,6 +37,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   /// The saved canvas shares one object budget across cards and plugin output.
   /// Pass the net change so replacements can still succeed on a full canvas.
   bool canAddObjects([int delta = 1]) => cards.length + pluginObjects.length + delta <= _maxObjects;
+  static const _anchorFormat = 9;
   int revision = 0, edit = 0, formatVersion = 3;
 
   /// The plugin-object revision a plugin batch is checked against. It moves on
@@ -169,6 +170,8 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   List<UndoStep> _undo = [];
   final _redo = <DocumentUndo>[];
   ({TransformUndo step, int edit, int plugin, Stopwatch clock})? _nudge;
+  @visibleForTesting
+  Stopwatch Function() nudgeStopwatch = Stopwatch.new;
   void endNudge() => _nudge = null;
 
   void inheritUndo(DocumentModel previous, {required bool keepSnapshots}) {
@@ -246,6 +249,10 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     d.cards = [for (final a in m['objects'] as List) StudyCard.fromJson(a as Map)];
     d.connections = [for (final a in m['connections'] as List? ?? []) StudyConnection.fromJson(a as Map)];
     d.pluginObjects = [for (final a in m['plugin_objects'] as List? ?? []) StudyPluginObject.fromJson(a)];
+    // Preserve the floor even after the last legacy link is removed.
+    if (d.cards.any(_hasAnchorData)) {
+      d.formatVersion = math.max(d.formatVersion, _anchorFormat);
+    }
     d.strokes = d._loadInk(m['strokes'] as List);
     // A candidate wrote position locks before assigning them a format.
     if (d.cards.any((card) => card.positionLocked)) {
@@ -280,13 +287,17 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
 
   Map<String, dynamic> json({bool includeView = true}) => _payload(includeView, null);
 
-  // Never downgrade a file that already uses a newer schema. A single pass
-  // chooses the highest geometry requirement across all card types.
+  static bool _hasAnchorData(StudyCard card) =>
+      card.anchorLinks.isNotEmpty || card.termScope.isNotEmpty || card.termSlug.isNotEmpty;
+
+  // A later card may need anchors even after a geometry lock raised the floor.
   int get _wireVersion {
     var version = math.max(formatVersion, pluginObjects.isEmpty ? 3 : 5);
-    if (version >= _positionLockFormat) return version;
+    if (version >= _anchorFormat) return version;
     for (final card in cards) {
-      if (card.positionLocked) return _positionLockFormat;
+      if (_hasAnchorData(card)) return _anchorFormat;
+      if (card.positionLocked) version = _positionLockFormat;
+      if (version >= _positionLockFormat) continue;
       if (card.contentScale != 1) version = 7;
       // Once rotation is supported, only scaling or a lock can raise the floor.
       if (version >= 6) continue;
@@ -394,7 +405,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     final step = TransformUndo(cards, ink);
     _record(step);
     if (nudge) {
-      _nudge = (step: step, edit: edit + 1, plugin: pluginRevision, clock: Stopwatch()..start());
+      _nudge = (step: step, edit: edit + 1, plugin: pluginRevision, clock: nudgeStopwatch()..start());
     }
   }
 

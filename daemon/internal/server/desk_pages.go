@@ -68,6 +68,7 @@ func (s *Server) readDeskPageBytes(ctx context.Context, canvas, rel string, page
 }
 func (s *Server) inspectMaterial(w http.ResponseWriter, r *http.Request, g appGrant, name string) (any, error) {
 	var q struct {
+		Pages  []int  `json:"pages"`
 		Path   string `json:"path"`
 		Page   int    `json:"page"`
 		Offset int    `json:"offset"`
@@ -76,6 +77,20 @@ func (s *Server) inspectMaterial(w http.ResponseWriter, r *http.Request, g appGr
 	}
 	if err := deskBody(w, r, &q); err != nil {
 		return nil, err
+	}
+	if name == "read_material_pages_batch" {
+		if len(q.Pages) == 0 || len(q.Pages) > 8 || q.Image || q.Page != 0 {
+			return nil, badRequest("请指定 1 至 8 个不同的页码")
+		}
+		seen := map[int]bool{}
+		for _, n := range q.Pages {
+			if n < 1 || n > 5000 || seen[n] {
+				return nil, badRequest("页码重复或越界")
+			}
+			seen[n] = true
+		}
+	} else if q.Pages != nil {
+		return nil, board.ErrStudyInvalid
 	}
 	if name == "list_material_pages" {
 		if q.Offset < 0 || q.Offset > 4999 || q.Limit < 0 || q.Limit > 16 {
@@ -96,6 +111,31 @@ func (s *Server) inspectMaterial(w http.ResponseWriter, r *http.Request, g appGr
 	b, err := s.deskPageOriginal(r.Context(), g.Canvas, q.Path)
 	if err != nil {
 		return nil, err
+	}
+	if name == "read_material_pages_batch" {
+		pages := make([]map[string]any, 0, len(q.Pages))
+		proofs := make([]evidenceRead, 0, len(q.Pages))
+		for _, n := range q.Pages {
+			p, proof, e := s.readDeskPageBytes(r.Context(), g.Canvas, q.Path, n, b)
+			if e != nil {
+				return nil, e
+			}
+			pages = append(pages, map[string]any{"page": n, "count": p.Count, "width": p.Width, "height": p.Height, "text": p.Text, "boxes": p.Boxes, "anchor": proof.Anchor, "original_fingerprint": proof.Version})
+			proofs = append(proofs, proof)
+		}
+		s.bridge.mu.Lock()
+		locked = true
+		if !s.currentWorkspace(r, g) {
+			return nil, apiError{401, "画布授权已失效"}
+		}
+		for i, p := range proofs {
+			token, e := s.bridge.proofs.issue(g.Session, g.Task, g.Until, p)
+			if e != nil {
+				return nil, e
+			}
+			pages[i]["source_token"] = token
+		}
+		return map[string]any{"path": q.Path, "pages": pages}, nil
 	}
 	p, proof, err := s.readDeskPageBytes(r.Context(), g.Canvas, q.Path, q.Page, b)
 	if err != nil {

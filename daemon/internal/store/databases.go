@@ -82,6 +82,17 @@ func (s *Store) splitDatabases() error {
 	if _, err := s.DB.Exec(durableSchema); err != nil {
 		return err
 	}
+	// Existing device queues predate the local-only transcript request.
+	// Keep this execution policy independent of the mutable desk ownership.
+	var hasPolicy bool
+	if err := s.DB.QueryRow(`SELECT EXISTS(SELECT 1 FROM pragma_table_info('jobs','device') WHERE name='local_transcript')`).Scan(&hasPolicy); err != nil {
+		return err
+	}
+	if !hasPolicy {
+		if _, err := s.DB.Exec(`ALTER TABLE device.jobs ADD COLUMN local_transcript INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
 	for _, t := range []struct{ db, name, cols, source string }{
 		{"device", "activity_reports", "id,at", ""},
 		{"device", "settings", "key,value", ""},

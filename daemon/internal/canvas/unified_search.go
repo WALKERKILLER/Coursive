@@ -101,7 +101,7 @@ func (l *Service) search(ctx context.Context, q, canvas, pack string, limit int,
 			tier = 3
 		}
 		snippet := []rune(h.Snippet)
-		out = append(out, store.UnifiedHit{Kind: "courseware", Tier: tier, PackID: course[h.LectureID], LectureID: h.LectureID, Path: h.File, Title: h.Name, Snippet: string(snippet[:min(len(snippet), 180)]), Offset: h.Offset})
+		out = append(out, store.UnifiedHit{Kind: "courseware", Tier: tier, PackID: course[h.LectureID], LectureID: h.LectureID, Path: h.File, Title: h.Name, Snippet: string(snippet[:min(len(snippet), 180)]), Page: h.Page, Offset: h.Offset})
 	}
 	var cards []store.UnifiedHit
 	if len(kinds) == 0 || slices.Contains(kinds, "card") {

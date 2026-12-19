@@ -1,6 +1,7 @@
 import 'canvas_guides.dart';
 import 'package:flutter/foundation.dart';
 import 'study_arrangement.dart';
+import 'canvas_view_commands.dart';
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import 'canvas_pointer_contacts.dart';
@@ -31,6 +32,10 @@ mixin StudyTransforms on EditingBase {
 
   @override
   bool keyboardTransform(LogicalKeyboardKey key, HardwareKeyboard keys) {
+    if (canvasShortcut(canvasScope, key, keys)) {
+      document?.endNudge();
+      return true;
+    }
     final zoom = switch (key) {
       LogicalKeyboardKey.equal || LogicalKeyboardKey.add || LogicalKeyboardKey.numpadAdd => 1.2,
       LogicalKeyboardKey.minus || LogicalKeyboardKey.numpadSubtract => 1 / 1.2,

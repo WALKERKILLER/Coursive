@@ -157,3 +157,42 @@ func TestExistingQueuedJobSurvivesSplit(t *testing.T) {
 		t.Fatalf("legacy parse job = %+v, %v", j, err)
 	}
 }
+
+func TestDeviceTranscriptPolicyMigration(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "library.db")
+	open := func() *Store {
+		st, err := Open(filename)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { st.Close() })
+		return st
+	}
+	st := open()
+	ctx := t.Context()
+	if err := st.PutJob(ctx, Job{ID: "old", State: "queued", Kind: "transcript", LectureID: "l", CourseID: "c"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.DB.Exec("ALTER TABLE device.jobs DROP COLUMN local_transcript"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 3 {
+		st = open()
+		var mode bool
+		var state string
+		if err := st.DB.QueryRow("SELECT local_transcript,state FROM device.jobs WHERE id='old'").Scan(&mode, &state); err != nil || mode != (i != 0) || state != "queued" {
+			t.Fatal("reopen", i, err, mode, state)
+		}
+		if i == 0 {
+			if _, err := st.DB.Exec("UPDATE device.jobs SET local_transcript=1 WHERE id='old'"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := st.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
