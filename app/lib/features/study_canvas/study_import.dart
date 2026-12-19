@@ -261,7 +261,14 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
       if (!d.editable(slot.layer)) throw StateError(l10n.studyPickLayer);
       final data = result['objects'] as List;
       if (data.isEmpty) throw _ImportIssue(l10n.studyShelfUnsupported);
-      if (!d.completeImport(slot, data.length, (card) => _placeImport(card, data))) {
+      // Geometry-only history needs just the first item's intrinsic size.
+      late final natural = StudyCard.fromJson(data.first as Map).rect.size;
+      if (!d.completeImport(
+        slot,
+        data.length,
+        (card) => _placeImport(card, data),
+        transformRect: (old) => old.rect.topLeft & _importSize(old, natural),
+      )) {
         throw _ImportIssue(l10n.studyCardLimit);
       }
       await canvasScope.mount.flush(commitEditor: false);
@@ -415,24 +422,23 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
   }
 }
 
+Size _importSize(StudyCard slot, Size natural) {
+  // Fractional world coordinates can shift an untouched width by one ULP.
+  final resized = (slot.rect.width - 380).abs() > 1e-7 || (slot.rect.height - 112).abs() > 1e-7;
+  return resized ? slot.rect.size : natural;
+}
+
 // Preserve the placement and title at each point in the edit history.
 List<StudyCard> _placeImport(StudyCard slot, List data) {
   final cards = <StudyCard>[];
   var top = slot.rect.top;
-  // Fractional world coordinates can shift an untouched width by one ULP.
-  final resized = (slot.rect.width - 380).abs() > 1e-7 || (slot.rect.height - 112).abs() > 1e-7;
   for (final row in data) {
     final card = StudyCard.fromJson({
       ...row as Map,
       if (cards.isEmpty) 'id': slot.id,
       'layer': slot.layer,
     });
-    card.rect = Rect.fromLTWH(
-      slot.rect.left,
-      top,
-      resized ? slot.rect.width : card.rect.width,
-      resized ? slot.rect.height : card.rect.height,
-    );
+    card.rect = Offset(slot.rect.left, top) & _importSize(slot, card.rect.size);
     card.headerTitle = slot.headerTitle;
     card.rotation = slot.rotation;
     card.quarterTurns = slot.quarterTurns;

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import '../../core/ink_erase.dart';
+import '../../l10n/l10n.dart';
 import 'study_document.dart';
 
 Rect studyOriginalPaper(StudyCard card, double aspect) {
@@ -136,7 +137,7 @@ extension StudyPDFColumn on StudyDocument {
       throw const FormatException('请先解锁文档和批注图层');
     }
     if (!canAddObjects(root.pageCount - pdfPages(root.id).length)) {
-      throw const FormatException('展开后超过画布 2000 张卡片上限');
+      throw FormatException(l10n.studyPdfExpansionLimit);
     }
     if (root.pdfColumn == root.id) return;
     checkpoint();
@@ -157,7 +158,7 @@ extension StudyPDFColumn on StudyDocument {
     final pages = pdfPages(root.id);
     if (pages.any((c) => c.page == page)) return;
     if (!canAddObjects()) {
-      throw const FormatException('展开后超过画布 2000 张卡片上限');
+      throw FormatException(l10n.studyPdfExpansionLimit);
     }
     if (!canTransformCard(root) || pages.any((c) => !canTransformCard(c))) {
       throw const FormatException('请先解锁文档和批注图层');

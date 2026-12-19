@@ -1538,6 +1538,18 @@ abstract class AppLocalizations {
   /// **'拖动重连终点'**
   String get studyCanvasReconnectEnd;
 
+  /// No description provided for @studyPdfExpansionLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开此 PDF 后，卡片和插件对象合计将超过 2000 个。'**
+  String get studyPdfExpansionLimit;
+
+  /// No description provided for @studyCanvasMovableCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'可移动 {count} 项'**
+  String studyCanvasMovableCount(int count);
+
   /// No description provided for @studyCanvasArrange.
   ///
   /// In zh, this message translates to:

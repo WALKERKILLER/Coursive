@@ -199,6 +199,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     _redo.clear();
   }
 
+  /// Used by the interaction benchmark as well as undo regression tests.
   int get debugUndoDepth => kDebugMode ? _undo.length : 0;
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
@@ -412,7 +413,12 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   /// An upload fills an existing slot, even if undo replaced its instance.
   /// Resolve that same slot in snapshots of intervening edits. Snapshots from
   /// before the paste, or after an explicit deletion, have no matching slot.
-  bool completeImport(StudyCard slot, int count, List<StudyCard> Function(StudyCard) place) {
+  bool completeImport(
+    StudyCard slot,
+    int count,
+    List<StudyCard> Function(StudyCard) place, {
+    required Rect Function(StudyCard) transformRect,
+  }) {
     if (cardById(slot.id) != slot || count < 1) return false;
     final history = [..._undo, ..._redo];
     bool matches(StudyCard c) => c.id == slot.id && c.generation == slot.generation;
@@ -426,12 +432,20 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
       if (list.length + plugins - 1 + count > _maxObjects) return false;
       targets.add((list, index));
     }
+    // Preflight above avoids decoding an upload that cannot fit. Validate
+    // every actual replacement before mutating either side of the history.
+    final replacements = <List<StudyCard>>[];
     for (final (list, index) in targets) {
-      list.replaceRange(index, index + 1, place(list[index]));
+      final replacement = place(list[index]);
+      if (replacement.length != count) return false;
+      replacements.add(replacement);
+    }
+    for (final (i, (list, index)) in targets.indexed) {
+      list.replaceRange(index, index + 1, replacements[i]);
     }
     for (final step in history.whereType<TransformUndo>()) {
       for (final old in step.cards.where(matches)) {
-        old.rect = place(old).first.rect;
+        old.rect = transformRect(old);
       }
     }
     changed();

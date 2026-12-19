@@ -738,6 +738,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyCanvasReconnectEnd => '拖动重连终点';
 
   @override
+  String get studyPdfExpansionLimit => '展开此 PDF 后，卡片和插件对象合计将超过 2000 个。';
+
+  @override
+  String studyCanvasMovableCount(int count) {
+    return '可移动 $count 项';
+  }
+
+  @override
   String get studyCanvasArrange => '对齐与排版';
 
   @override

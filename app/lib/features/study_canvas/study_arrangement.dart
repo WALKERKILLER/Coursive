@@ -45,29 +45,20 @@ Map<String, List<StudyStroke>> _gestures(StudyDocument d, Set<String> ids) {
   return groups;
 }
 
-int arrangementCount(EditingBase owner) =>
-    owner.selection.length +
-    _gestures(owner.document!, owner.detail.strokeIds).length;
+int arrangementCount(EditingBase owner) {
+  final d = owner.document!;
+  final cards = d.cardsById(owner.selection).where((c) => _movable(d, c)).length;
+  final strokes = _gestures(d, owner.detail.strokeIds).values
+      .where((group) => group.every((s) => d.editable(s.layer)));
+  return cards + strokes.length;
+}
 
 bool _movable(StudyDocument d, StudyCard c) =>
     c.onCanvas &&
     d.canTransformCard(c) &&
     d.inkOnCard(c.id).every((s) => d.editable(s.layer));
 
-bool _canArrange(EditingBase owner) {
-  if (owner.selectionBusy) return false;
-  final d = owner.document!;
-  final cardCount = d
-      .cardsById(owner.selection)
-      .where((c) => _movable(d, c))
-      .length;
-  if (cardCount >= 2) return true;
-  return cardCount +
-          _gestures(d, owner.detail.strokeIds).values
-              .where((group) => group.every((s) => d.editable(s.layer)))
-              .length >=
-      2;
-}
+bool _canArrange(EditingBase owner) => !owner.selectionBusy && arrangementCount(owner) >= 2;
 
 bool arrangeSelection(
   StudyDocument d,
@@ -224,7 +215,8 @@ class ArrangementBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = owner.document!;
-    final enabled = _canArrange(owner);
+    final count = arrangementCount(owner);
+    final enabled = !owner.selectionBusy && count >= 2;
     final chrome = owner.chrome;
     return Material(
       key: owner.cardActionsKey,
@@ -242,7 +234,7 @@ class ArrangementBar extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Text(
-                '${arrangementCount(owner)}',
+                l10n.studyCanvasMovableCount(count),
                 style: TextStyle(
                   color: chrome.accent,
                   fontWeight: FontWeight.w600,

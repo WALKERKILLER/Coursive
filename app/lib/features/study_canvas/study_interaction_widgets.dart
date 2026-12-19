@@ -144,7 +144,10 @@ class CanvasAppear extends StatelessWidget {
 }
 
 class CanvasInteractionFeedback extends CustomPainter {
-  CanvasInteractionFeedback(this.state, Listenable repaint) : super(repaint: repaint);
+  CanvasInteractionFeedback(this.state, Listenable repaint)
+      : badgeStyle = Theme.of(state.context).textTheme.labelMedium!,
+        super(repaint: repaint);
+  final TextStyle badgeStyle;
   final CanvasScope state;
   @override
   void paint(Canvas canvas, Size size) {
@@ -165,16 +168,17 @@ class CanvasInteractionFeedback extends CustomPainter {
 
     void badge(String text, Offset at) {
       final label = TextPainter(
-        text: TextSpan(text: text, style: TextStyle(fontSize: 12, color: state.chrome.paper,
+        text: TextSpan(text: text, style: badgeStyle.copyWith(color: state.chrome.paper,
           fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()])),
         textDirection: TextDirection.ltr,
       )..layout();
-      final width = label.width + 12, height = label.height + 6;
+      const padding = EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xs);
+      final width = label.width + padding.horizontal, height = label.height + padding.vertical;
       final start = Offset((at.dx - width / 2).clamp(0.0, math.max(0.0, size.width - width)),
           at.dy.clamp(0.0, math.max(0.0, size.height - height)));
-      canvas.drawRRect(RRect.fromRectAndRadius(start & Size(width, height), const Radius.circular(6)),
+      canvas.drawRRect(RRect.fromRectAndRadius(start & Size(width, height), const Radius.circular(Corners.sm)),
           Paint()..color = accent);
-      label.paint(canvas, start + const Offset(6, 3));
+      label.paint(canvas, start + padding.topLeft);
       label.dispose();
     }
 
@@ -276,7 +280,7 @@ class CanvasInteractionFeedback extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(CanvasInteractionFeedback old) => old.state != state;
+  bool shouldRepaint(CanvasInteractionFeedback old) => old.state != state || old.badgeStyle != badgeStyle;
 }
 
 /// A ring that fills under a finger resting on a card, so the hold that

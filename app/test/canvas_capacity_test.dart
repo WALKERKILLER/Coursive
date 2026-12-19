@@ -24,6 +24,26 @@ void _fill(StudyDocument d, int total) {
 }
 
 void main() {
+  test('an incorrect import count cannot partially replace live or historical slots', () async {
+    final d = withObjects([object('plugin')]);
+    addTearDown(d.dispose);
+    final slot = _card(-1)..generation = 'import-pending';
+    d.cards.add(slot);
+    _fill(d, 2000);
+    d.checkpoint();
+    d.changed();
+    var placements = 0;
+    expect(d.completeImport(slot, 1, (_) {
+      placements++;
+      return [_card(-2), if (placements == 2) _card(-3)];
+    }, transformRect: (card) => card.rect), isFalse);
+    expect(placements, 2);
+    expect(d.cardById(slot.id), same(slot));
+    await d.undo();
+    expect(d.cardById(slot.id)!.generation, 'import-pending');
+    expect(d.cards.length + d.pluginObjects.length, 2000);
+  });
+
   testWidgets(
     'Alt-drag uses the final slot once and leaves the original and history intact on refusal',
     (t) async {
@@ -94,7 +114,7 @@ void main() {
           d.completeImport(current, 2, (c) {
             placements++;
             return [_card(-2), _card(-3)];
-          }),
+          }, transformRect: (card) => card.rect),
           isFalse,
         );
         expect(placements, 0);
@@ -108,7 +128,7 @@ void main() {
         expect(d.pluginObjects, hasLength(1));
         expect(d.cards, hasLength(1999));
         expect(
-          d.completeImport(d.cardById(slot.id)!, 1, (_) => [_card(-2)]),
+          d.completeImport(d.cardById(slot.id)!, 1, (_) => [_card(-2)], transformRect: (card) => card.rect),
           isTrue,
         );
         expect(d.cards, hasLength(1999));

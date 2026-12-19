@@ -220,6 +220,13 @@ jobs:
           dart run check.dart
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: daemon/go.mod
+          cache-dependency-path: daemon/go.sum
+      - name: Validate Flutter interaction snapshots with the daemon
+        working-directory: .
+        run: bash scripts/test-canvas-interaction.sh
       - name: Dense canvas regression
         run: flutter test benchmark/dense_canvas_test.dart
       - name: Canvas save parity and timings

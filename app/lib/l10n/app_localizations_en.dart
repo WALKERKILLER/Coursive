@@ -795,6 +795,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyCanvasReconnectEnd => 'Drag to reconnect end';
 
   @override
+  String get studyPdfExpansionLimit =>
+      'Expanding this PDF would exceed the 2,000-card and plugin object limit.';
+
+  @override
+  String studyCanvasMovableCount(int count) {
+    return 'Movable items: $count';
+  }
+
+  @override
   String get studyCanvasArrange => 'Align and arrange';
 
   @override
