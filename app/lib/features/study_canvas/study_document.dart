@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
 import 'spatial_list.dart';
@@ -29,6 +30,11 @@ typedef StudyDocument = DocumentModel;
 class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   static const currentFormatVersion = 9;
   static const _positionLockFormat = 8;
+  static const _maxObjects = 2000;
+
+  /// The saved canvas shares one object budget across cards and plugin output.
+  /// Pass the net change so replacements can still succeed on a full canvas.
+  bool canAddObjects([int delta = 1]) => cards.length + pluginObjects.length + delta <= _maxObjects;
   int revision = 0, edit = 0, formatVersion = 3;
 
   /// The plugin-object revision a plugin batch is checked against. It moves on
@@ -169,6 +175,8 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     _redo.clear();
   }
 
+  @visibleForTesting
+  int get debugUndoDepth => kDebugMode ? _undo.length : 0;
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
   bool visible(String id) => layers.any((a) => a.id == id && a.visible);
@@ -358,7 +366,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
       links: connections,
       edit: edit,
     );
-    if (cards.length + pluginObjects.length + batch.created.length - batch.deleted.length > 2000) {
+    if (!canAddObjects(batch.created.length - batch.deleted.length)) {
       throw const FormatException('画布对象数量超过限制');
     }
     return batch;

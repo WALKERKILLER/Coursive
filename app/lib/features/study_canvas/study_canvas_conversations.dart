@@ -224,8 +224,8 @@ class DrawerController extends DrawerBase with StudyAgentUI, StudyAssistant, Stu
       revealCard(pinned);
       return;
     }
-    if (d.cards.length >= 2000) {
-      toast('画布卡片已达上限');
+    if (!d.canAddObjects()) {
+      toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }
     final question = '${turn['question'] ?? 'AI 解答'}';

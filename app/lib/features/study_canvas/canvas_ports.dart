@@ -581,7 +581,7 @@ abstract class EvidenceBase extends CanvasComponent {
   String evidenceLocator(Map evidence);
   void previewEvidence(Map? evidence);
   Future<void> followEvidence(Map evidence);
-  Rect openArea();
+  Rect openArea({bool mayDismiss = true});
   void centerInReadingArea(Rect target, {bool fromStart = false});
   bool goBack();
   Future<void> focusSource(StudyAnchor anchor);

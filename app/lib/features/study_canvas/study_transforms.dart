@@ -1,3 +1,4 @@
+import 'canvas_view_commands.dart';
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import 'canvas_pointer_contacts.dart';
@@ -28,6 +29,7 @@ mixin StudyTransforms on EditingBase {
 
   @override
   bool keyboardTransform(LogicalKeyboardKey key, HardwareKeyboard keys) {
+    if (canvasShortcut(canvasScope, key, keys)) return true;
     final zoom = switch (key) {
       LogicalKeyboardKey.equal || LogicalKeyboardKey.add || LogicalKeyboardKey.numpadAdd => 1.2,
       LogicalKeyboardKey.minus || LogicalKeyboardKey.numpadSubtract => 1 / 1.2,

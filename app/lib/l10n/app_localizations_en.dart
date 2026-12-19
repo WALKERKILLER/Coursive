@@ -238,6 +238,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyLocalMedia => 'Local files, images or PDFs';
 
   @override
+  String get studyCanvasCommands => 'Search canvas commands or cards';
+
+  @override
+  String get studyCanvasFocus => 'Fit selection';
+
+  @override
+  String get studyCanvasActual => 'Actual size';
+
+  @override
+  String get studyCanvasPrevious => 'Previous view';
+
+  @override
+  String get studyCanvasNext => 'Next view';
+
+  @override
   String studyOverlay(Object name) {
     return 'Show $name overlay';
   }
@@ -708,6 +723,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get studyInkMissing =>
       'No usable ink in this card. Try a smaller region.';
+
+  @override
+  String get studyCanvasFindCards => 'Find a card by title or text';
 
   @override
   String get studyAskModel => 'Send this content to the selected model?';
@@ -7127,7 +7145,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyConnectionLimit => '画布最多可保存 4000 条连线';
 
   @override
-  String get studyCardLimit => '画布卡片超过 2000 张';
+  String get studyCardLimit =>
+      'A canvas holds up to 2,000 cards and plugin objects. Remove some and try again.';
 
   @override
   String get studyAddText => '添加文字笔记';

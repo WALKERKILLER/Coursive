@@ -129,7 +129,7 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
       }
       final inputs = <StudyImportFile?>[if (courseware != null) null, ...files];
       if (inputs.isEmpty || (retry != null && inputs.length != 1)) return;
-      if (retry == null && d.cards.length + inputs.length > 2000) {
+      if (retry == null && !d.canAddObjects(inputs.length)) {
         toast(l10n.studyCardLimit, kind: ToastKind.warning);
         return;
       }
@@ -175,7 +175,7 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
   @override
   Future<void> insertPlainLink(StudyDocument d, Uri uri, Offset? at) async {
     if (!d.editable(d.activeLayer)) return;
-    if (d.cards.length >= 2000) {
+    if (!d.canAddObjects()) {
       toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }
@@ -255,7 +255,7 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
       if (!d.editable(placeholder.layer)) throw StateError(l10n.studyPickLayer);
       final data = result['objects'] as List;
       if (data.isEmpty) throw _ImportIssue(l10n.studyShelfUnsupported);
-      if (d.cards.length - 1 + data.length > 2000) {
+      if (!d.canAddObjects(data.length - 1)) {
         throw _ImportIssue(l10n.studyCardLimit);
       }
       final cards = <StudyCard>[];
@@ -421,7 +421,7 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
       } catch (_) {
         // The material shelf keeps files that cannot yet be opened on the canvas.
       }
-      if (!mounted || document != d || d.edit != 0 || cards.isEmpty) return;
+      if (!mounted || document != d || d.edit != 0 || cards.isEmpty || !d.canAddObjects(cards.length)) return;
       d.checkpoint();
       d.cards.addAll(cards);
       canvasScope.viewport.fit(animate: false);

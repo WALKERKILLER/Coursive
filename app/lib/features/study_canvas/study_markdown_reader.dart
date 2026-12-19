@@ -280,7 +280,7 @@ mixin StudyMarkdownEditing on MaterialReaderBase {
       toast(l10n.studyLocked, kind: ToastKind.warning);
       return;
     }
-    if (existing == null && d.cards.length >= 2000) {
+    if (existing == null && !d.canAddObjects()) {
       toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }

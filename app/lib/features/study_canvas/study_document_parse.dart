@@ -73,7 +73,7 @@ mixin CanvasDocumentParse on MaterialReaderBase {
       toast(l10n.studyEvidenceStale, kind: ToastKind.warning);
       return;
     }
-    if (d.cards.length + d.pluginObjects.length >= 2000) {
+    if (!d.canAddObjects()) {
       toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }

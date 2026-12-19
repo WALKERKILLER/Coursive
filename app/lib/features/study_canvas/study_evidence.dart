@@ -459,12 +459,12 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation {
 
   @override
   /// The canvas area between the top controls and the pen dock.
-  Rect openArea() {
+  Rect openArea({bool mayDismiss = true}) {
     final drawer = canvasScope.drawer.panelKey.currentState;
     var available = canvasScope.viewport.size.width;
     if (drawer?.expanded == true) {
       final covered = drawer!.drawerWidth(available);
-      if ((!drawer.pinned && covered > available / 2) || available - covered <= Space.lg * 2) {
+      if (mayDismiss && ((!drawer.pinned && covered > available / 2) || available - covered <= Space.lg * 2)) {
         drawer.dismiss();
       } else {
         available -= covered;

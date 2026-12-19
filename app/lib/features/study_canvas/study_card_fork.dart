@@ -37,7 +37,7 @@ mixin StudyCardFork on EditingBase {
       final rows = (result['objects'] as List).cast<Map>();
       final ink = (result['strokes'] as List? ?? []).cast<Map>();
       if (rows.isEmpty) return;
-      if (d.cards.length + rows.length > 2000 || d.strokes.length + ink.length > 29000) {
+      if (!d.canAddObjects(rows.length) || d.strokes.length + ink.length > 29000) {
         throw StateError(l10n.studyCardLimit);
       }
       final card = StudyCard.fromJson({...rows.first, 'layer': d.activeLayer});

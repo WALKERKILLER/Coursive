@@ -168,6 +168,10 @@ mixin StudyModules on DrawerBase {
           toast(l10n.studyLayerUnavailable, kind: ToastKind.warning);
           return;
         }
+        if (!d.canAddObjects()) {
+          toast(l10n.studyCardLimit, kind: ToastKind.warning);
+          return;
+        }
         card = StudyCard(
           id: 'lecture',
           type: 'lecture',
