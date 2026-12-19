@@ -684,6 +684,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get spacePersonal => 'Personal space';
 
   @override
+  String get studyForkInvalid =>
+      'The card or its ink is incomplete. Reopen the source canvas and try again.';
+
+  @override
   String get studyPasteLink => 'Paste media link';
 
   @override
@@ -7304,18 +7308,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get studyForkCard => '从其他画布添加卡片…';
+  String get studyForkCard => 'Add a card from another canvas…';
 
   @override
-  String get studyForkCardHint => '搜索其他画布上的卡片';
+  String get studyForkCardHint => 'Search cards on other canvases';
 
   @override
   String studyForkCardFailed(String error) {
-    return '无法添加卡片：$error';
+    return 'Couldn’t add the card. $error';
   }
 
   @override
-  String get studyCardOrigin => '打开来源卡片';
+  String get studyCardOrigin => 'Open source card';
 
   @override
   String get deskApplied => '已应用';

@@ -206,6 +206,7 @@
   "spaceAdd": "添加资料",
   "spaceImport": "导入资料",
   "spacePersonal": "个人空间",
+  "studyForkInvalid": "来源卡片或笔迹数据异常，请重新打开来源画布后再试",
   "studyPasteLink": "粘贴媒体链接",
   "studyNoLinkSource": "请先在插件中启用支持链接导入的来源。",
   "studyLinkInput": "视频链接或编号",

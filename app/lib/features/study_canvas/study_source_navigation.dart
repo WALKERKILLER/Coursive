@@ -177,9 +177,8 @@ mixin StudySourceNavigation on EvidenceBase {
         throw FormatException(l10n.studyEvidenceMissing);
       }
       if (card == null) {
-        if (!d.editable(d.activeLayer) || d.cards.length >= 1998) {
-          throw FormatException(l10n.studyLocked);
-        }
+        if (!d.editable(d.activeLayer)) throw FormatException(l10n.studyLocked);
+        if (!d.canAddObjects()) throw FormatException(l10n.studyCardLimit);
         if (excerpt) {
           card = StudyCard(
             id: studyId(),
@@ -199,6 +198,8 @@ mixin StudySourceNavigation on EvidenceBase {
           card.layer = d.activeLayer;
           card.rect = canvasScope.drawer.freeSpot(card.rect.size);
         }
+        if (!d.editable(card.layer)) throw FormatException(l10n.studyLocked);
+        if (!d.canAddObjects()) throw FormatException(l10n.studyCardLimit);
         d.checkpoint();
         d.cards.add(card);
         d.changed();

@@ -1334,6 +1334,12 @@ abstract class AppLocalizations {
   /// **'个人空间'**
   String get spacePersonal;
 
+  /// No description provided for @studyForkInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'来源卡片或笔迹数据异常，请重新打开来源画布后再试'**
+  String get studyForkInvalid;
+
   /// No description provided for @studyPasteLink.
   ///
   /// In zh, this message translates to:

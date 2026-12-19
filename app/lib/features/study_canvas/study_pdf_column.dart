@@ -135,7 +135,7 @@ extension StudyPDFColumn on StudyDocument {
         !canTransformCard(root)) {
       throw const FormatException('请先解锁文档和批注图层');
     }
-    if (cards.length + root.pageCount - pdfPages(root.id).length > 2000) {
+    if (!canAddObjects(root.pageCount - pdfPages(root.id).length)) {
       throw const FormatException('展开后超过画布 2000 张卡片上限');
     }
     if (root.pdfColumn == root.id) return;
@@ -156,6 +156,9 @@ extension StudyPDFColumn on StudyDocument {
     if (!cards.contains(root) || root.pdfColumn != root.id) return;
     final pages = pdfPages(root.id);
     if (pages.any((c) => c.page == page)) return;
+    if (!canAddObjects()) {
+      throw const FormatException('展开后超过画布 2000 张卡片上限');
+    }
     if (!canTransformCard(root) || pages.any((c) => !canTransformCard(c))) {
       throw const FormatException('请先解锁文档和批注图层');
     }

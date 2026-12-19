@@ -29,12 +29,12 @@ import 'package:coursive/features/study_canvas/study_canvas_surface.dart';
 import 'package:coursive/theme/prefs.dart';
 import 'package:coursive/theme/theme.dart';
 
-import 'support/study_canvas.dart' show FixtureApi;
+import 'support/study_canvas.dart' as fixture;
 
 const bookId = '0123456789abcdef0123456789abcdef';
 const assetDir = 'notebooks/$bookId/study-assets/abc';
 
-class _NotebookApi extends FixtureApi {
+class _NotebookApi extends fixture.FixtureApi {
   _NotebookApi() : super(StudyDocument().json());
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
@@ -55,6 +55,7 @@ class _NotebookApi extends FixtureApi {
 
 class _ForkApi extends _NotebookApi {
   final forks = <List<String>>[];
+  String? fault;
   @override
   Future<dynamic> unifiedSearch(
     String q, {
@@ -110,6 +111,16 @@ class _ForkApi extends _NotebookApi {
           'points': [
             [10, 20, .5],
           ],
+        },
+        if (fault == 'malformed') {'id': 'bad', 'points': 'truncated'},
+        if (fault == 'duplicate') {
+          'id': 'ink',
+          'layer': 'main',
+          'anchor': 'copy',
+          'tool': 'pen',
+          'color': 0xff333333,
+          'width': 2,
+          'points': [[15, 25, .6]],
         },
       ],
     };
@@ -295,6 +306,35 @@ void main() {
     ]);
     await t.pumpWidget(const SizedBox());
   });
+
+  for (final invalid in ['capacity', 'malformed', 'duplicate']) {
+    testWidgets('a $invalid fork leaves the entire destination untouched', (t) async {
+      final api = _ForkApi()..fault = invalid;
+      final key = await fixture.open(t, api, notebookId: bookId);
+      final d = key.currentState!.document!;
+      if (invalid == 'capacity') {
+        // Use valid, offscreen strokes. The incoming card contributes one point.
+        final points = List.filled(1000, const InkPoint(Offset(6000, 8000), .5));
+        d.strokes.addAll([
+          for (var i = 0; i < 500; i++)
+            StudyStroke(id: 'legacy-$i', layer: 'main', points: points, width: 1, color: 0xff333333),
+        ]);
+      }
+      final before = (d.cards.length, d.strokes.length, d.inkPointCount, d.debugUndoDepth, d.edit);
+      await t.tap(find.byIcon(Icons.more_horiz));
+      await t.pumpAndSettle();
+      await t.tap(find.text('从其他画布添加卡片…'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField).last, '页表');
+      await t.pump(const Duration(milliseconds: 200));
+      await t.pumpAndSettle();
+      await t.tap(find.text('页表图'));
+      await t.pumpAndSettle();
+      expect(api.forks, hasLength(1));
+      expect((d.cards.length, d.strokes.length, d.inkPointCount, d.debugUndoDepth, d.edit), before);
+      await fixture.close(t);
+    });
+  }
 
   testWidgets('a card added from another canvas keeps its origin', (t) async {
     SharedPreferences.setMockInitialValues({});

@@ -184,12 +184,12 @@ mixin StudySelectionTools on EditingBase {
   }
 
   @override
-  void checkSelectionEdit(StudyDocument d, int edit) {
+  void checkSelectionEdit(StudyDocument d, int edit, {int added = 1}) {
     if (!mounted || document != d || d.edit != edit) {
       throw FormatException(l10n.studySelectionChanged);
     }
     if (!d.editable(d.activeLayer)) throw FormatException(l10n.studyLocked);
-    if (d.cards.length >= 1998) throw FormatException(l10n.studyCardLimit);
+    if (!d.canAddObjects(added)) throw FormatException(l10n.studyCardLimit);
   }
 
   @override
@@ -312,7 +312,7 @@ mixin StudySelectionTools on EditingBase {
     final d = document!, edit = d.edit, bounds = regionSelection;
     if (bounds == null) throw FormatException(l10n.studySelectionEmpty);
     final sources = await selectionSources(canvasScope.drawer.selectedQuery());
-    checkSelectionEdit(d, edit);
+    checkSelectionEdit(d, edit, added: 2);
     if (sources.isEmpty) throw FormatException(l10n.studySelectionEmpty);
     if (linkStart == null) {
       linkStart = sources;
@@ -390,7 +390,7 @@ mixin StudySelectionTools on EditingBase {
       builder: (_) => _ShapeAnchorDialog(shape: shape),
     );
     if (!mounted || changed == null) return;
-    checkSelectionEdit(d, edit);
+    checkSelectionEdit(d, edit, added: 0);
     final original = ink.first;
     final replacement = StudyStroke(
       id: original.gesture,

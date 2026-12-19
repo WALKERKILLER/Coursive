@@ -636,6 +636,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get spacePersonal => '个人空间';
 
   @override
+  String get studyForkInvalid => '来源卡片或笔迹数据异常，请重新打开来源画布后再试';
+
+  @override
   String get studyPasteLink => '粘贴媒体链接';
 
   @override
