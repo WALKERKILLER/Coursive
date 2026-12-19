@@ -124,15 +124,19 @@ void main() {
     await t.pump(const Duration(seconds: 10));
   });
 
-  testWidgets('repairs read as plain sentences', (t) async {
-    await t.pumpWidget(_host(const Scaffold(
-      body: UpgradeRepairs(repairs: [
-        {'kind': 'course_merged', 'path': 'courses/海洋地质学-b0'},
-        {'kind': 'links_redirected', 'missing': 'slide', 'count': 11},
-        {'kind': 'links_redirected', 'missing': 'link', 'count': 1},
-        {'kind': 'canvas_preserved', 'path': 'courses/c/copy'},
-        {'kind': 'records_preserved', 'count': 4},
-      ]),
+  testWidgets('repairs read as plain sentences and can be dismissed', (t) async {
+    var dismissed = 0;
+    await t.pumpWidget(_host(Scaffold(
+      body: UpgradeRepairs(
+        repairs: const [
+          {'kind': 'course_merged', 'path': 'courses/海洋地质学-b0'},
+          {'kind': 'links_redirected', 'missing': 'slide', 'count': 11},
+          {'kind': 'links_redirected', 'missing': 'link', 'count': 1},
+          {'kind': 'canvas_preserved', 'path': 'courses/c/copy'},
+          {'kind': 'records_preserved', 'count': 4},
+        ],
+        onDismiss: () => dismissed++,
+      ),
     )));
     expect(find.text(l10n.upgradeRepaired(5)), findsOneWidget);
     expect(find.text('· ${l10n.upgradeRepairCourse('courses/海洋地质学-b0')}'), findsOneWidget);
@@ -140,6 +144,8 @@ void main() {
     expect(find.text('· ${l10n.upgradeRepairLinks(1, l10n.upgradeMissingLink)}'), findsOneWidget);
     expect(find.text('· ${l10n.upgradeRepairCanvas('courses/c/copy')}'), findsOneWidget);
     expect(find.text('· ${l10n.upgradeRepairPreserved(4)}'), findsOneWidget);
+    await t.tap(find.byTooltip(l10n.commonClose));
+    expect(dismissed, 1);
   });
 
   testWidgets('verify stage shows real progress and hides placeholder 1-file count', (t) async {
