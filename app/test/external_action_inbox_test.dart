@@ -63,6 +63,33 @@ class _App extends AppState {
   Stream<Map<String, dynamic>> get events => stream.stream;
 }
 
+Future<_App> _showReceipts(WidgetTester t, {int count = 5}) async {
+  final app = _App();
+  await t.pumpWidget(
+    const MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: Locale('zh'),
+      home: Scaffold(),
+    ),
+  );
+  final inbox = ExternalActionInbox(app, t.element(find.byType(Scaffold)));
+  addTearDown(() async {
+    inbox.dispose();
+    await app.stream.close();
+  });
+
+  // The daemon can deliver several receipts before Flutter builds one frame.
+  for (var i = 1; i <= count; i++) {
+    app.stream.add({
+      'type': 'desk_receipt',
+      'data': {'receipt_id': 'receipt-$i'},
+    });
+  }
+  await t.pumpAndSettle();
+  return app;
+}
+
 void main() {
   testWidgets('navigation undo returns to the same screen only for its own route', (t) async {
     final app = _App();
@@ -128,6 +155,55 @@ void main() {
     expect(app.api.decisions,['/api/desk-actions/receipt-test/undo']);
     inbox.dispose();
     await app.stream.close();
+  });
+
+  final undoCard = find.byKey(const ValueKey('external-action-undo-card'));
+
+  testWidgets('one close dismisses a burst of task receipts without undo', (
+    t,
+  ) async {
+    final app = await _showReceipts(t);
+    expect(undoCard, findsOneWidget);
+    await t.tap(find.text('关闭'));
+    await t.pumpAndSettle();
+    expect(undoCard, findsNothing);
+    expect(app.api.decisions, isEmpty);
+  });
+
+  testWidgets('expiry leaves no older receipt under the latest one', (t) async {
+    final app = await _showReceipts(t);
+    await t.pump(const Duration(seconds: 7));
+    await t.pumpAndSettle();
+    expect(undoCard, findsNothing);
+    expect(app.api.decisions, isEmpty);
+  });
+
+  testWidgets('only the latest receipt can be undone after a burst', (t) async {
+    final app = await _showReceipts(t);
+    await t.tap(find.text('撤销'));
+    await t.pumpAndSettle();
+    expect(app.api.decisions, ['/api/desk-actions/receipt-5/undo']);
+    expect(undoCard, findsNothing);
+  });
+
+  testWidgets('a late tap cannot undo or dismiss a replacement receipt', (
+    t,
+  ) async {
+    final app = await _showReceipts(t, count: 1);
+    final tap = await t.startGesture(t.getCenter(find.text('撤销')));
+    app.stream.add({
+      'type': 'desk_receipt',
+      'data': {'receipt_id': 'replacement'},
+    });
+    await t.idle();
+    await tap.up();
+    await t.pumpAndSettle();
+    expect(app.api.decisions, isEmpty);
+    expect(undoCard, findsOneWidget);
+    await t.tap(find.text('撤销'));
+    await t.pumpAndSettle();
+    expect(app.api.decisions, ['/api/desk-actions/replacement/undo']);
+    expect(undoCard, findsNothing);
   });
 
   testWidgets(
