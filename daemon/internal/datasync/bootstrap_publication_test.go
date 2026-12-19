@@ -262,3 +262,31 @@ func TestBootstrapConditionalPutWithoutMove(t *testing.T) {
 	}
 	assertFolderBytes(t, dir, "library.json", "winner")
 }
+
+// tornMarker serves a partly written marker until its last read, like a DAV
+// server answering while another peer's PUT has truncated the record.
+type tornMarker struct {
+	Transport
+	reads, whole int
+	marker       []byte
+}
+
+func (t *tornMarker) open(context.Context, string) (io.ReadCloser, error) {
+	t.reads++
+	if t.reads < t.whole {
+		return io.NopCloser(bytes.NewReader(t.marker[:len(t.marker)/2])), nil
+	}
+	return io.NopCloser(bytes.NewReader(t.marker)), nil
+}
+
+func TestReadMarkerWaitsOutAnInPlaceRewrite(t *testing.T) {
+	raw, _ := json.Marshal(folderMarker{Format: folderFormat, Version: 4, ID: testLineage})
+	torn := &tornMarker{whole: 3, marker: raw}
+	if m, err := readMarker(t.Context(), &folderStorage{torn}); err != nil || m.ID != testLineage || torn.reads != 3 {
+		t.Fatal(m, err, torn.reads)
+	}
+	stuck := &tornMarker{whole: 100, marker: raw}
+	if _, err := readMarker(t.Context(), &folderStorage{stuck}); err == nil || stuck.reads >= 100 {
+		t.Fatal("a marker that stays unreadable was accepted", err, stuck.reads)
+	}
+}
