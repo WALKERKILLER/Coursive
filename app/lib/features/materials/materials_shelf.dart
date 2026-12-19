@@ -139,36 +139,97 @@ class _EmptyShelf extends StatelessWidget {
   }
 }
 
+/// Loose materials sit under the courses with their own heading and the
+/// way into the full folder.
+class _UnfiledHeader extends StatelessWidget {
+  const _UnfiledHeader({required this.onOpen});
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.shelfUnfiled,
+                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              Text(
+                l10n.shelfUnfiledHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: Space.sm),
+        FilledButton.tonalIcon(
+          style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: onOpen,
+          icon: const Icon(Icons.folder_open_rounded),
+          label: Text(l10n.shelfOpenFolder),
+        ),
+      ],
+    );
+  }
+}
+
+class _UnfiledList extends StatelessWidget {
+  const _UnfiledList({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: ShapeDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(Corners.xl)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(Space.xs),
+      child: Column(children: children),
+    ),
+  );
+}
+
 class _UnfiledItem extends StatelessWidget {
   const _UnfiledItem({
-    required this.title,
-    required this.icon,
+    this.path,
+    this.title,
+    required this.kind,
+    required this.meta,
     required this.onOpen,
     required this.onMove,
   });
-  final String title;
-  final IconData icon;
+  final String? path, title;
+  final MaterialKind kind;
+  final String meta;
   final VoidCallback onOpen;
   final VoidCallback? onMove;
 
   @override
-  Widget build(BuildContext context) => ContentWidth(
-    max: 1280,
-    child: ListTile(
-      contentPadding: EdgeInsets.symmetric(
-        horizontal: context.isCompact ? Space.md : Space.lg,
-      ),
-      minTileHeight: 60,
-      leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
-      title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-      onTap: onOpen,
-      trailing: onMove == null
-          ? const Icon(Icons.chevron_right)
-          : TextButton(
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: onMove,
-              child: Text(l10n.shelfMove),
-            ),
-    ),
+  Widget build(BuildContext context) => MaterialEntryRow(
+    kind: kind,
+    title: title ?? materialDisplayName(path!),
+    meta: meta,
+    onTap: onOpen,
+    trailing: [
+      if (onMove == null)
+        const Padding(
+          padding: EdgeInsets.all(Space.md),
+          child: Icon(Icons.chevron_right_rounded),
+        )
+      else
+        TextButton.icon(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: onMove,
+          icon: const Icon(Icons.drive_file_move_rounded, size: 18),
+          label: Text(l10n.shelfMove),
+        ),
+    ],
   );
 }

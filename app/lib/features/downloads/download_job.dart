@@ -7,6 +7,7 @@ import '../../core/models.dart';
 import '../../core/open_path.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/course_visuals.dart';
+import '../../widgets/fold_chevron.dart';
 import '../../widgets/selection.dart';
 import '../player/player_page.dart';
 import '../../l10n/l10n.dart';
@@ -18,9 +19,17 @@ class DownloadCourseHeading extends StatelessWidget {
     required this.courseId,
     required this.fallback,
     required this.bytes,
+    this.lectures,
+    this.open,
   });
   final String courseId, fallback;
   final int bytes;
+
+  /// The lecture count, shown beside the size.
+  final int? lectures;
+
+  /// Whether the course's lectures show; null for a heading that never folds.
+  final bool? open;
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
@@ -41,9 +50,10 @@ class DownloadCourseHeading extends StatelessWidget {
           ),
         ),
         Text(
-          fmtBytes(bytes),
+          [if (lectures != null) l10n.courseLectureCount(lectures!), fmtBytes(bytes)].join(' · '),
           style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
         ),
+        if (open != null) FoldChevron(open: open!),
       ],
     );
   }

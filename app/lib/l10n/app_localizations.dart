@@ -18954,6 +18954,204 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'课程'**
   String get upgradeMissingCourse;
+
+  /// No description provided for @folderAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部文件'**
+  String get folderAll;
+
+  /// No description provided for @folderUp.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一级'**
+  String get folderUp;
+
+  /// No description provided for @folderFolders.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹'**
+  String get folderFolders;
+
+  /// No description provided for @folderFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件'**
+  String get folderFiles;
+
+  /// No description provided for @folderImages.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片'**
+  String get folderImages;
+
+  /// No description provided for @folderKindFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹'**
+  String get folderKindFolder;
+
+  /// No description provided for @folderKindLecture.
+  ///
+  /// In zh, this message translates to:
+  /// **'课次'**
+  String get folderKindLecture;
+
+  /// No description provided for @folderKindNotes.
+  ///
+  /// In zh, this message translates to:
+  /// **'笔记'**
+  String get folderKindNotes;
+
+  /// No description provided for @folderKindRecordings.
+  ///
+  /// In zh, this message translates to:
+  /// **'录像'**
+  String get folderKindRecordings;
+
+  /// No description provided for @folderKindSlides.
+  ///
+  /// In zh, this message translates to:
+  /// **'课件'**
+  String get folderKindSlides;
+
+  /// No description provided for @folderKindAssignments.
+  ///
+  /// In zh, this message translates to:
+  /// **'作业与考试'**
+  String get folderKindAssignments;
+
+  /// No description provided for @fileKindCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布'**
+  String get fileKindCanvas;
+
+  /// No description provided for @fileKindPresentation.
+  ///
+  /// In zh, this message translates to:
+  /// **'演示文稿'**
+  String get fileKindPresentation;
+
+  /// No description provided for @fileKindDocument.
+  ///
+  /// In zh, this message translates to:
+  /// **'文档'**
+  String get fileKindDocument;
+
+  /// No description provided for @fileKindSheet.
+  ///
+  /// In zh, this message translates to:
+  /// **'表格'**
+  String get fileKindSheet;
+
+  /// No description provided for @fileKindNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'笔记'**
+  String get fileKindNote;
+
+  /// No description provided for @fileKindText.
+  ///
+  /// In zh, this message translates to:
+  /// **'文本'**
+  String get fileKindText;
+
+  /// No description provided for @fileKindSubtitles.
+  ///
+  /// In zh, this message translates to:
+  /// **'字幕'**
+  String get fileKindSubtitles;
+
+  /// No description provided for @fileKindVideo.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频'**
+  String get fileKindVideo;
+
+  /// No description provided for @fileKindAudio.
+  ///
+  /// In zh, this message translates to:
+  /// **'音频'**
+  String get fileKindAudio;
+
+  /// No description provided for @fileKindImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片'**
+  String get fileKindImage;
+
+  /// No description provided for @fileKindArchive.
+  ///
+  /// In zh, this message translates to:
+  /// **'压缩包'**
+  String get fileKindArchive;
+
+  /// No description provided for @fileKindCode.
+  ///
+  /// In zh, this message translates to:
+  /// **'代码'**
+  String get fileKindCode;
+
+  /// No description provided for @fileKindData.
+  ///
+  /// In zh, this message translates to:
+  /// **'数据'**
+  String get fileKindData;
+
+  /// No description provided for @fileKindOther.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件'**
+  String get fileKindOther;
+
+  /// No description provided for @folderOpenSystem.
+  ///
+  /// In zh, this message translates to:
+  /// **'用其他应用打开'**
+  String get folderOpenSystem;
+
+  /// No description provided for @folderPrevious.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一张'**
+  String get folderPrevious;
+
+  /// No description provided for @folderNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一张'**
+  String get folderNext;
+
+  /// No description provided for @folderDropHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'松开即可导入到这里'**
+  String get folderDropHint;
+
+  /// No description provided for @folderEmptyBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'把课件、录像或笔记拖到这里，或点「导入文件」。'**
+  String get folderEmptyBody;
+
+  /// No description provided for @folderCanvasHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'点文件预览，点右侧按钮放到画布中央'**
+  String get folderCanvasHint;
+
+  /// No description provided for @folderCourseHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'录像、课件、笔记与作业'**
+  String get folderCourseHint;
+
+  /// No description provided for @shelfUnfiledHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没放进课程的资料和画布'**
+  String get shelfUnfiledHint;
 }
 
 class _AppLocalizationsDelegate

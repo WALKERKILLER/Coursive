@@ -10759,4 +10759,105 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get upgradeMissingCourse => 'course';
+
+  @override
+  String get folderAll => 'All files';
+
+  @override
+  String get folderUp => 'Up one level';
+
+  @override
+  String get folderFolders => 'Folders';
+
+  @override
+  String get folderFiles => 'Files';
+
+  @override
+  String get folderImages => 'Images';
+
+  @override
+  String get folderKindFolder => 'Folder';
+
+  @override
+  String get folderKindLecture => 'Lecture';
+
+  @override
+  String get folderKindNotes => 'Notes';
+
+  @override
+  String get folderKindRecordings => 'Recordings';
+
+  @override
+  String get folderKindSlides => 'Slides';
+
+  @override
+  String get folderKindAssignments => 'Assignments & exams';
+
+  @override
+  String get fileKindCanvas => 'Canvas';
+
+  @override
+  String get fileKindPresentation => 'Presentation';
+
+  @override
+  String get fileKindDocument => 'Document';
+
+  @override
+  String get fileKindSheet => 'Spreadsheet';
+
+  @override
+  String get fileKindNote => 'Note';
+
+  @override
+  String get fileKindText => 'Text';
+
+  @override
+  String get fileKindSubtitles => 'Subtitles';
+
+  @override
+  String get fileKindVideo => 'Video';
+
+  @override
+  String get fileKindAudio => 'Audio';
+
+  @override
+  String get fileKindImage => 'Image';
+
+  @override
+  String get fileKindArchive => 'Archive';
+
+  @override
+  String get fileKindCode => 'Code';
+
+  @override
+  String get fileKindData => 'Data';
+
+  @override
+  String get fileKindOther => 'File';
+
+  @override
+  String get folderOpenSystem => 'Open in another app';
+
+  @override
+  String get folderPrevious => 'Previous';
+
+  @override
+  String get folderNext => 'Next';
+
+  @override
+  String get folderDropHint => 'Drop to import here';
+
+  @override
+  String get folderEmptyBody =>
+      'Drag slides, recordings or notes here, or choose Import files.';
+
+  @override
+  String get folderCanvasHint =>
+      'Tap a file to preview it, or the button beside it to place it on the canvas';
+
+  @override
+  String get folderCourseHint => 'Recordings, slides, notes and assignments';
+
+  @override
+  String get shelfUnfiledHint => 'Materials and canvases not yet in a course';
 }
