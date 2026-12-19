@@ -197,6 +197,13 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
       return canvasScope.evidence.goBack();
     }
     if (canvasScope.input.contacts.active) return false;
+    // Only arrow nudges repeat. Each view command gets one stop per press.
+    if (e is KeyRepeatEvent && !const [
+      LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowRight,
+      LogicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowDown,
+    ].contains(k)) {
+      return false;
+    }
     if (!keys.isAltPressed && canvasScope.edits.textCard == null &&
         (keys.isMetaPressed || keys.isControlPressed)) {
       final find = !keys.isShiftPressed && k == LogicalKeyboardKey.keyF;

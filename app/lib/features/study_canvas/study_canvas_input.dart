@@ -27,7 +27,13 @@ import 'study_transform.dart';
 class InkInputController extends InkInputBase with StudyStylus, StudyShapeInteraction {
   InkInputController(super.canvasScope);
   @override
-  late final contacts = CanvasGestureArbiter(editing: () => canvasScope.edits.textCard != null);
+  late final contacts = CanvasGestureArbiter(
+    editing: () => canvasScope.edits.textCard != null,
+    onCommitView: (origin) {
+      final d = document;
+      if (mounted && d != null) canvasScope.viewport.motion.finishGesture(d, origin);
+    },
+  );
   @override
   final inkGesture = CanvasInkGesture();
   @override

@@ -831,20 +831,23 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
             onPressed: () => canvasScope.viewport.zoomBy(1 / 1.2),
             icon: const Icon(Icons.remove_rounded, size: 18),
           ),
-          Tooltip(
-            message: l10n.studyCanvasCommands,
-            child: InkWell(
-              onTap: () => openCanvasCommands(canvasScope),
-              child: SizedBox(
-                width: 44,
-                height: 36,
-                child: Center(
-                  child: ValueListenableBuilder<int>(
-                    valueListenable: canvasScope.viewport.motion.zoomPercent,
-                    builder: (_, value, child) => Text(
-                      '$value%',
-                      style: Theme.of(context).textTheme.labelMedium
-                          ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+          Semantics(
+            button: true,
+            child: Tooltip(
+              message: l10n.studyCanvasCommands,
+              child: InkWell(
+                onTap: () => openCanvasCommands(canvasScope),
+                child: SizedBox(
+                  width: kMinInteractiveDimension,
+                  height: kMinInteractiveDimension,
+                  child: Center(
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: canvasScope.viewport.motion.zoomPercent,
+                      builder: (_, value, child) => Text(
+                        '$value%',
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                      ),
                     ),
                   ),
                 ),

@@ -175,6 +175,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     _redo.clear();
   }
 
+  @visibleForTesting
   int get debugUndoDepth => kDebugMode ? _undo.length : 0;
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
@@ -365,7 +366,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
       links: connections,
       edit: edit,
     );
-    if (cards.length + pluginObjects.length + batch.created.length - batch.deleted.length > 2000) {
+    if (!canAddObjects(batch.created.length - batch.deleted.length)) {
       throw const FormatException('画布对象数量超过限制');
     }
     return batch;

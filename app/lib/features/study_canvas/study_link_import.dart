@@ -96,7 +96,7 @@ mixin CanvasLinkImport on ImportExportBase {
       if (!mounted || result == null || document != d || !d.editable(d.activeLayer)) {
         return;
       }
-      if (d.cards.length >= 2000) {
+      if (!d.canAddObjects()) {
         toast(l10n.studyCardLimit, kind: ToastKind.warning);
         return;
       }

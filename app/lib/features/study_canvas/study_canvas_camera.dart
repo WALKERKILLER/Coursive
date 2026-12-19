@@ -1,4 +1,3 @@
-import '../../theme/tokens.dart';
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import 'study_viewport.dart';
@@ -112,16 +111,7 @@ class ViewportController extends ViewportBase with StudyViewport {
 
   @override
   void zoomBy(double factor) {
-    // Fit uses the reading area. Keep its centre under the same screen pixel
-    // without asking openArea() to dismiss a narrow, unpinned drawer.
-    final panel = canvasScope.drawer.panelKey.currentState;
-    final covered = panel?.expanded == true ? panel!.drawerWidth(size.width) : 0.0;
-    final area = Rect.fromLTRB(
-      Space.lg,
-      canvasScope.bars.topBarsBottom + Space.xxxl,
-      size.width - covered - Space.lg,
-      size.height - Space.huge,
-    );
+    final area = canvasScope.evidence.openArea(mayDismiss: false);
     motion.zoomBy(document!, area.isEmpty ? size.center(Offset.zero) : area.center, factor);
   }
 
@@ -153,7 +143,7 @@ class ViewportController extends ViewportBase with StudyViewport {
   @override
   void fitBounds(Rect r, {bool animate = true}) {
     final d = document!;
-    final available = canvasScope.evidence.openArea();
+    final available = canvasScope.evidence.openArea(mayDismiss: false);
     if (!r.isFinite || available.isEmpty) return;
     final area = available.shortestSide > 80 ? available.deflate(24) : available;
     final zoom = math.min(area.width / math.max(1, r.width), area.height / math.max(1, r.height))

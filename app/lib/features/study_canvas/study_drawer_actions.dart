@@ -150,9 +150,9 @@ mixin CanvasDrawerActions on DrawerBase {
     try {
       if (block == null && studyAnswerNeedsDraft(turn)) {
         final task = drawerHash('$session/$id');
-        if (!await canvasScope.mount.flush() || !mounted) return;
+        if (!await canvasScope.mount.flush() || !mounted || document != d) return;
         await canvasScope.desk.loadDeskDrafts();
-        if (!mounted) return;
+        if (!mounted || document != d) return;
         if (!canvasScope.desk.deskDrafts.any((draft) => draft['id'] == task)) {
           final parts = text
               .split(RegExp(r'\n(?=#{1,2} )'))
@@ -185,9 +185,10 @@ mixin CanvasDrawerActions on DrawerBase {
             'title': title,
             'operations': operations,
           });
+          if (!mounted || document != d) return;
           await canvasScope.desk.loadDeskDrafts();
         }
-        if (mounted) {
+        if (mounted && document == d) {
           update(() => canvasScope.desk.deskPreview = task);
           panelKey.currentState?.dismiss();
         }
@@ -225,12 +226,13 @@ mixin CanvasDrawerActions on DrawerBase {
       }
       toast(l10n.drawerPasted, kind: ToastKind.success);
       try {
-        if (!await canvasScope.mount.flush() ||
-            !mounted ||
-            !await drawerSignal('answer_pasted', pinId, session: session, card: card.id)) {
-          pendingDrawerPastes.add(card.id);
+        final saved = await canvasScope.mount.flush();
+        if (!mounted || document != d) return;
+        if (!saved || !await drawerSignal('answer_pasted', pinId, session: session, card: card.id)) {
+          if (mounted && document == d) pendingDrawerPastes.add(card.id);
         }
       } catch (_) {
+        if (!mounted || document != d) return;
         pendingDrawerPastes.add(card.id);
         rethrow;
       }

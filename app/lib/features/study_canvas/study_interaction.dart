@@ -135,7 +135,7 @@ mixin StudyInteraction on EditingBase {
     final cardIds = {for (final c in cards) c.id: studyId()};
     final ink = d.selectedInk(cardIds.keys.toSet(), detail.strokeIds);
     if (cards.isEmpty && ink.isEmpty) return;
-    if (d.cards.length + cards.length > 2000 ||
+    if (!d.canAddObjects(cards.length) ||
         d.strokes.length + ink.length > 29000 ||
         d.inkPointCount + ink.fold<int>(0, (n, s) => n + s.points.length) > 490000) {
       toast(l10n.studyCardLimit, kind: ToastKind.warning);

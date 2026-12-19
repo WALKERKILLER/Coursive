@@ -201,10 +201,10 @@ class StudyViewportCulling {
       );
     }
     _inner = safe.deflate(lead);
+    if (_searchHit != null && document.cardById(_searchHit!) == null) _searchHit = null;
     if (_searchHit != null && capture == null) {
       final i = cards.indexWhere((c) => c.id == _searchHit);
       if (i >= 0 && i != cards.length - 1) cards.add(cards.removeAt(i));
-      if (document.cardById(_searchHit!) == null) _searchHit = null;
     }
     return cards;
   }

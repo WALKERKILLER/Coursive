@@ -27,7 +27,8 @@ enum ContactDecision { route, blocked, pinch }
 /// Roles are exclusive. A provisional finger may move its target immediately,
 /// but a pen can still roll it back. Suppressed contacts never rejoin a stroke.
 class CanvasGestureArbiter implements GestureArenaMember {
-  CanvasGestureArbiter({required this.editing});
+  CanvasGestureArbiter({required this.editing, this.onCommitView});
+  final void Function((Offset, double) origin)? onCommitView;
   final bool Function() editing;
   final controlPointers = <int>{};
   final _pointers = <int, Offset>{};
@@ -301,7 +302,12 @@ class CanvasGestureArbiter implements GestureArenaMember {
 
   void reset({bool rollback = false}) {
     if (rollback || _pointers.isNotEmpty) _stopReader(rollback: rollback);
-    if (rollback) restoreSelection?.call();
+    if (rollback) {
+      restoreSelection?.call();
+    } else if (_role == CanvasGesture.cameraPan ||
+        _role == CanvasGesture.cameraPinch) {
+      if (initialView case final origin?) onCommitView?.call(origin);
+    }
     for (final pointer in _arenas.keys.toList()) {
       _capture(pointer);
     }
@@ -320,6 +326,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
   }
 
   void dispose() {
+    initialView = null;
     reset();
     _guard?.cancel();
     holdCue.dispose();

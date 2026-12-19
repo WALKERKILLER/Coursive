@@ -171,7 +171,7 @@ mixin CanvasPaperSelection on MaterialReaderBase {
         return;
       }
       if (!d.editable(card.layer)) throw FormatException(l10n.studyLocked);
-      if (d.cards.length + d.pluginObjects.length >= 2000) {
+      if (!d.canAddObjects()) {
         throw FormatException(l10n.studyCardLimit);
       }
       final note = action == _PaperAction.annotate;
