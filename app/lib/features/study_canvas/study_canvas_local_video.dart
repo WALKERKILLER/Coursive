@@ -30,10 +30,12 @@ class CanvasLocalVideo extends StatefulWidget {
     required this.onReady,
     required this.api,
     required this.title,
+    this.onUnavailable,
     this.posterUrl,
     required this.onPosition,
   });
   final String url, title;
+  final VoidCallback? onUnavailable;
   final String? posterUrl;
   final Api api;
   final int? initialMs;
@@ -176,5 +178,17 @@ class CanvasLocalVideoState extends State<CanvasLocalVideo> {
                 onBack: null,
                 onFullscreen: _openFullscreen,
               )
-      : Center(child: Text(l10n.studyLocalVideoError));
+      : Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(l10n.studyVideoUnavailable),
+              if (widget.onUnavailable != null)
+                TextButton(
+                  onPressed: widget.onUnavailable,
+                  child: Text(l10n.studyShelfTranscript),
+                ),
+            ],
+          ),
+        );
 }

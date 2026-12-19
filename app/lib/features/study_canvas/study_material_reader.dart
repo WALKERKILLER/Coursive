@@ -780,6 +780,20 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
             : widget.api.fileUrl(card.path),
         api: widget.api,
         title: card.title,
+        onUnavailable: card.transcript == null
+            ? null
+            : () => showDialog<void>(
+                context: context,
+                builder: (_) => Dialog(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720, maxHeight: 640),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: canvasScope.transfer.transcriptBody(card),
+                    ),
+                  ),
+                ),
+              ),
         prepare: canvasScope.mount.flush,
         posterUrl: card.source.toLowerCase().endsWith('.jpg') ? widget.api.fileUrl(card.source) : null,
         linked: () => card.sourceLectureId.isEmpty || card.originalPath.isEmpty
