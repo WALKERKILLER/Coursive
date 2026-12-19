@@ -456,3 +456,50 @@ func TestMissingCitationRequiresMatchingCaptureOrPage(t *testing.T) {
 		})
 	}
 }
+
+// Lease files, folder markers, creation receipts and the generated guide are
+// not materials.
+func TestInternalFilesStayOutOfMaterials(t *testing.T) {
+	src := v4.Build(t)
+	for rel, data := range map[string]string{
+		".slides-download-ab.lock":                 "",
+		".courseware-parse.lock":                   "",
+		"creation-receipts/note/agent-note-1.json": `{"schema":"coursive/creation-receipt@1","kind":"note","entity_id":"agent-note-1"}`,
+		"README.md": "# Coursive 课程库\n",
+		"courses/c/materials/录像/.coursive-directory": "",
+	} {
+		name := filepath.Join(src, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(name), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Stage(t.Context(), src, src, "shared-library", nil); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(src + ".migrating") })
+	if _, err := Verify(t.Context(), src, src+".migrating"); err != nil {
+		t.Fatal(err)
+	}
+	dst, err := os.OpenRoot(src + ".migrating")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dst.Close()
+	g, err := spaces.Open(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range g.Spaces {
+		for _, m := range s.Materials {
+			if strings.HasSuffix(m.Path, ".lock") || strings.Contains(m.Path, "agent-note") || strings.HasSuffix(m.Path, "README.md") || strings.HasSuffix(m.Path, "coursive-directory") {
+				t.Fatalf("internal file filed as material: %s", m.Path)
+			}
+		}
+	}
+	if _, err := dst.Stat("creation-receipts/note/agent-note-1.json"); err != nil {
+		t.Fatal(err)
+	}
+}
