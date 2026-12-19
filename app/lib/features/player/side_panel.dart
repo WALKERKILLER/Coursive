@@ -18,8 +18,10 @@ class PlayerSidePanel extends StatefulWidget {
     required this.ctl,
     this.onAsk,
     this.assistant,
+    this.noteEditorKey,
   });
   final LecturePlayer ctl;
+  final Key? noteEditorKey;
 
   /// Embedded assistant shown as the last tab.
   final Widget? assistant;
@@ -166,6 +168,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel>
                 PlayerMaterialsTab(ctl: ctl),
                 PlayerNotesTab(
                   ctl: ctl,
+                  noteEditorKey: widget.noteEditorKey,
                   onAsk: widget.onAsk == null ? null : _ask,
                 ),
                 ?widget.assistant,

@@ -103,11 +103,7 @@ class _UnifiedResultsState extends State<UnifiedResults> {
           ),
         );
       case 'transcript':
-        seekOrOpen(
-          context,
-          h['lecture_id'],
-          (h['start_ms'] as int? ?? 0) ~/ 1000,
-        );
+        seekOrOpenMs(context, h['lecture_id'], h['start_ms'] as int? ?? 0);
       case 'courseware':
         openLibraryFile(context, h['path']);
     }

@@ -77,8 +77,13 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
    _focus.cancel(_ticket);
    _saver?.cancel();
    _watch?.stop();
-   await save();
-   await _focus.stop(this,_releaseDecoder);
+   // Silence playback before waiting for a slow progress write. Keep the
+   // library lease until the final position has been acknowledged or failed.
+   try {
+     await _focus.stop(this,_releaseDecoder);
+   } finally {
+     await save();
+   }
   }
 
   void _bindMedia(Player player) {
@@ -215,6 +220,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   final _subs = <StreamSubscription>[];
   Timer? _saver;
   int _lastSaved = -1;
+  Future<void>? _savingPosition;
   final _focus = PlaybackFocus.instance;
   int? _ticket, _starting;
   bool _disposed = false;
@@ -622,7 +628,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     buffering = playing = boosting = false;
     buffer.value = Duration.zero;
     notifyListeners();
-    await save();
+    if (!_switching) await save();
   }
 
   Future<void> pause() {
@@ -763,17 +769,34 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   // ---- persistence ----
 
   Future<void> save() async {
+    // Closing can race the periodic save. Read the latest position after the
+    // previous write finishes so a late response cannot rewind the next visit.
+    while (_savingPosition != null) {
+      await _savingPosition;
+    }
     if (lectureId.isEmpty) return;
     final ms = positionMs;
     if (ms <= 0 || (ms - _lastSaved).abs() < 2000) return;
-    _lastSaved = ms;
+    final write = _writePosition(ms);
+    _savingPosition = write;
+    try {
+      await write;
+    } finally {
+      _savingPosition = null;
+    }
+  }
+
+  Future<void> _writePosition(int ms) async {
     try {
       await api.put('/api/lectures/$lectureId/playback', {
         'position_ms': ms,
         'duration_ms': duration.inMilliseconds,
         'speed': rate,
       });
-    } catch (_) {}
+      _lastSaved = ms;
+    } catch (_) {
+      // Leave the previous acknowledgement intact so close can retry.
+    }
   }
 
   Future<void> reloadSyncedState() async {

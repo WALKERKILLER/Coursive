@@ -33,6 +33,7 @@ class ShellFixtureApi extends FixtureApi {
   List<Map> canvases = [];
   List<Map> searchHits = [];
   final bundles = <int>[];
+  final playbackWrites = <int>[];
   @override
   Future<dynamic> importCanvasBundle(Stream<List<int>> data, int length) async {
     await for (final chunk in data) {
@@ -71,6 +72,10 @@ class ShellFixtureApi extends FixtureApi {
     if (path == '/api/canvases/$fixtureNotebook/document') {
       if (failSaves) throw StateError('offline');
       return saveStudyCanvas(fixtureNotebook, body as Map<String, dynamic>);
+    }
+    if (path.endsWith('/playback') && path.startsWith('/api/lectures/')) {
+      playbackWrites.add((body as Map)['position_ms'] as int);
+      return responses[path] ?? {'ok': true};
     }
     return super.put(path, body);
   }

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
@@ -14,7 +12,13 @@ import '../../core/study_reference.dart';
 import '../../l10n/l10n.dart';
 
 class PlayerNotesTab extends StatefulWidget {
-  const PlayerNotesTab({super.key, required this.ctl, this.onAsk});
+  const PlayerNotesTab({
+    super.key,
+    required this.ctl,
+    this.onAsk,
+    this.noteEditorKey,
+  });
+  final Key? noteEditorKey;
   final LecturePlayer ctl;
   final ValueChanged<String>? onAsk;
   @override
@@ -26,7 +30,34 @@ class _NotesTabState extends State<PlayerNotesTab>
   Note? _editing;
   bool _new = false;
   bool _write = false;
-  StreamSubscription? _sub;
+  int _request = 0;
+  String? _opening, _failed;
+
+  Future<void> _read(Note note) async {
+    final ctl = widget.ctl;
+    final request = ++_request;
+    setState(() {
+      _opening = note.id;
+      _failed = null;
+    });
+    bool current() => mounted && request == _request && ctl == widget.ctl;
+    try {
+      final full = await ctl.api.get('/api/notes/${note.id}');
+      if (!current()) return;
+      final loaded = Note((full as Map).cast<String, dynamic>());
+      setState(() {
+        _opening = null;
+        _editing = loaded;
+        _write = false;
+      });
+    } catch (_) {
+      if (!current()) return;
+      setState(() {
+        _opening = null;
+        _failed = note.id;
+      });
+    }
+  }
 
   @override
   bool get wantKeepAlive => true;
@@ -59,13 +90,16 @@ class _NotesTabState extends State<PlayerNotesTab>
       return Padding(
         padding: const EdgeInsets.all(Space.md),
         child: MarkdownNoteForm(
-          key: ValueKey(_editing?.id ?? 'new'),
+          key: widget.noteEditorKey ?? ValueKey(_editing?.id ?? 'new'),
           note: _editing,
           courseId: ctl.lecture?.courseId ?? '',
           lectureId: ctl.lectureId,
           timestamp: () => ctl.positionMs,
           onRef: (ref) =>
               openRef(context, ref, lectureId: ctl.lectureId, onSeek: seek),
+          onReloaded: (n) {
+            if (_editing?.id == n.id) _editing = n;
+          },
           onSaved: (n) {
             ctl.reloadNotes();
             if (_editing != null) _editing = n;
@@ -124,7 +158,12 @@ class _NotesTabState extends State<PlayerNotesTab>
             Text(l10n.commonNotes, style: tt.titleSmall),
             const Spacer(),
             FilledButton.tonalIcon(
-              onPressed: () => setState(() => _new = true),
+              onPressed: () => setState(() {
+                // An earlier read must never replace a new, unsaved draft.
+                _request++;
+                _opening = _failed = null;
+                _new = true;
+              }),
               icon: const Icon(Icons.add_rounded, size: 18),
               label: Text(l10n.commonNew),
             ),
@@ -147,19 +186,18 @@ class _NotesTabState extends State<PlayerNotesTab>
               ),
               title: Text(n.title),
               subtitle: Text(
-                fmtRelative(
-                  DateTime.fromMillisecondsSinceEpoch(n.updatedAt * 1000),
-                ),
+                _failed == n.id
+                    ? l10n.commonTryAgain
+                    : fmtRelative(
+                        DateTime.fromMillisecondsSinceEpoch(n.updatedAt * 1000),
+                      ),
               ),
-              onTap: () async {
-                final full = await ctl.api.get('/api/notes/${n.id}');
-                if (mounted) {
-                  setState(() {
-                    _editing = Note((full as Map).cast<String, dynamic>());
-                    _write = false;
-                  });
-                }
-              },
+              trailing: _opening == n.id
+                  ? const Icon(Icons.hourglass_top_rounded)
+                  : _failed == n.id
+                  ? const Icon(Icons.refresh_rounded)
+                  : null,
+              onTap: _opening == n.id ? null : () => _read(n),
             ),
           ),
         const SizedBox(height: Space.lg),
@@ -194,11 +232,5 @@ class _NotesTabState extends State<PlayerNotesTab>
   String _snippetAt(LecturePlayer ctl, int ms) {
     final i = ctl.segmentAt(ms);
     return i >= 0 ? ctl.segments[i].text : l10n.commonBookmarks;
-  }
-
-  @override
-  void dispose() {
-    _sub?.cancel();
-    super.dispose();
   }
 }
