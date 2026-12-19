@@ -1,6 +1,7 @@
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import 'study_source_navigation.dart';
+import 'study_anchor_navigation.dart';
 import '../../core/format.dart';
 import '../../core/study_reference.dart';
 import '../../l10n/l10n.dart';
@@ -23,7 +24,7 @@ import 'package:flutter/material.dart';
 import 'study_agent_ui.dart';
 import 'study_document.dart';
 
-class EvidenceController extends EvidenceBase with StudySourceNavigation {
+class EvidenceController extends EvidenceBase with StudySourceNavigation, StudyAnchorNavigation {
   EvidenceController(super.canvasScope);
 
   @override
@@ -53,6 +54,7 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation {
   @override
   /// The system back action first returns from a followed citation.
   bool returnFromSource() {
+    if (closeAnchor()) return true;
     if (canvasScope.reader.focusedMaterial != null && !widget.fullscreen) {
       if (canvasScope.reader.readerAsideId != null && canvasScope.reader.focusedMaterial!.markdownReader) {
         update(canvasScope.reader.dismissReaderAside);
@@ -228,7 +230,8 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation {
 
   @override
   /// Validates, remembers the current view and carries it to [evidence].
-  Future<void> followEvidence(Map evidence) async {
+  Future<void> followEvidence(Map evidence, {StudyAnchor? origin}) async {
+    closeAnchor();
     final d = document;
     if (d == null) return;
     final source = StudyAnchor.fromJson(evidence['anchor'] as Map? ?? const {});
@@ -314,7 +317,11 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation {
         a.quote.isNotEmpty &&
         (markdownBlockIndex(a.id) != null || (evidence['kind'] == 'exact_text' && a.end > a.start)) &&
         (card?.markdownReader == true || card?.blocks.isNotEmpty == true);
-    if (markdownPassage && card!.collapsed) {
+    if (a.kind == 'video' && card?.type == 'lecture' && widget.player == null) {
+      toast(l10n.studyVideoUnavailable, kind: ToastKind.warning);
+      return;
+    }
+    if ((markdownPassage || origin != null) && card != null && card.collapsed) {
       d.checkpoint();
       canvasScope.scene.setCardCollapsed(card, false);
       d.changed();
@@ -350,11 +357,12 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation {
       }
     }
     final mark = EvidenceReturnPoint(
+      origin: origin,
       camera: d.camera,
       zoom: d.zoom,
       selection: {...canvasScope.edits.selection},
       reading: {
-        for (final id in {...canvasScope.edits.selection, ?card?.id, ?canvasScope.reader.focusedMaterial?.id})
+        for (final id in {...canvasScope.edits.selection, ?origin?.objectId, ?card?.id, ?canvasScope.reader.focusedMaterial?.id})
           if (canvasScope.reader.markdownScroll[id] case final controller?)
             id: controller.readingOffset
           else if (id == card?.id && markdownPassage)
@@ -402,7 +410,14 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation {
         ..textBoxes = (page['boxes'] as List? ?? []).cast<Map>();
       view = evidenceView(evidence);
     }
-    if (a.kind == 'video' && card != null) {
+    if (a.kind == 'video' && card?.generation == 'desk-lecture') {
+      final lecture = canvasScope.media.lectureLinks.recordingId(card!);
+      if (lecture.isEmpty) {
+        toast(l10n.studyVideoUnavailable, kind: ToastKind.warning);
+        return;
+      }
+      unawaited(canvasScope.desk.openDeskTime(lecture, a.timeStartMs, waitForFocus: true));
+    } else if (a.kind == 'video' && card != null) {
       // A cited moment is shown, not played over the learner.
       mark
         ..video = card.id
@@ -503,6 +518,7 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation {
   /// Alt+← / ⌘[ follow PDF readers' back navigation, e.g. Zotero's
   /// (https://www.zotero.org/support/kb/keyboard_shortcuts).
   bool goBack() {
+    closeAnchor();
     final d = document;
     if (d == null || bookmarks.isEmpty) return false;
     final mark = bookmarks.removeLast();
@@ -575,6 +591,17 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation {
     }
     canvasScope.scene.invalidateScene();
     canvasScope.viewport.flyTo(mark.camera, mark.zoom);
+    final origin = mark.origin;
+    if (origin != null && origin.workspaceId == widget.canvasId) {
+      final edge = anchorGraph.outgoing(origin.objectId).where((e) => e.id == origin.id).firstOrNull;
+      final source = edge == null ? null : anchorAt(edge.source, edge.id);
+      if (source != null && source.quote == origin.quote) {
+        final flash = {'kind': 'exact_text', 'anchor': source.json(), 'returning': true};
+        if (mark.readerId == origin.objectId) canvasScope.reader.readerEvidence.value = flash;
+        evidenceFocus.value = locatedEvidence = flash;
+        evidenceLanding.forward(from: 0);
+      }
+    }
     // Back where the learner was typing or reviewing, focus included.
     final focus = mark.focus;
     if (focus != null && focus.context?.mounted == true) {

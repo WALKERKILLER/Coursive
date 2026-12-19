@@ -43,6 +43,10 @@ type StudyCamera struct {
 }
 
 type StudyObject struct {
+	// Store extension records verbatim, including fields from newer peers.
+	AnchorLinks     []json.RawMessage        `json:"anchor_links,omitempty"`
+	TermScope       string                   `json:"term_scope,omitempty"`
+	TermSlug        string                   `json:"term_slug,omitempty"`
 	Transcript      *pluginfabric.Transcript `json:"transcript,omitempty"`
 	SRS             *pluginfabric.SRS        `json:"srs,omitempty"`
 	OriginAnchor    *PDFOrigin               `json:"origin_anchor,omitempty"`
@@ -257,6 +261,14 @@ func ValidateStudyMaterials(d StudyDocument, root *os.Root, dir string, standalo
 		}
 		if a.QuarterTurns < 0 || a.QuarterTurns > 3 || (a.QuarterTurns != 0 && (d.Version < 4 || (d.Version < 6 && a.Type != "image"))) || !finite(a.Rotation) || math.Abs(a.Rotation) > math.Pi || (a.Rotation != 0 && d.Version < 6) {
 			return invalid("旋转角度或画布版本")
+		}
+		if (a.TermScope != "" || a.TermSlug != "") && !ValidTerm(a.TermScope, a.TermSlug) || len(a.AnchorLinks) > 256 {
+			return invalid("锚点")
+		}
+		for _, link := range a.AnchorLinks {
+			if len(link) > 16384 || !json.Valid(link) {
+				return invalid("锚点")
+			}
 		}
 		if a.PDFColumn != "" && !ValidStudyID(a.PDFColumn) {
 			return invalid("PDF 列标识")

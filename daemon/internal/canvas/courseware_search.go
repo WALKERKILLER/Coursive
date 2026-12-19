@@ -20,22 +20,36 @@ func Squash(s string) string {
 	}, s)
 }
 
-func (p PageIndex) Find(snippet string, imgs []string) int {
+// Use only the matched block. Neighbouring text and images in the
+// discovery snippet can come from other pages of the same document.
+func (p PageIndex) Find(block string, imgs []string) int {
+	page := 0
 	for _, img := range imgs {
 		for _, it := range p {
-			if it.Img != "" && path.Base(it.Img) == path.Base(img) {
-				return it.Page + 1
+			if it.Img == "" || path.Base(it.Img) != path.Base(img) {
+				continue
 			}
+			if page != 0 && page != it.Page+1 {
+				return 0
+			}
+			page = it.Page + 1
 		}
 	}
-	s := Squash(snippet)
+	if page != 0 {
+		return page
+	}
+	s := Squash(block)
 	for _, it := range p {
-		t := []rune(Squash(it.Text))
-		if len(t) >= 6 && strings.Contains(s, string(t[:min(len(t), 24)])) {
-			return it.Page + 1
+		t := Squash(it.Text)
+		if len([]rune(t)) < 6 || !strings.Contains(s, t) {
+			continue
 		}
+		if page != 0 && page != it.Page+1 {
+			return 0
+		}
+		page = it.Page + 1
 	}
-	return 0
+	return page
 }
 
 // CoursewareHit is a passage of parsed courseware that matches a search.
@@ -48,6 +62,7 @@ type CoursewareHit struct {
 	Snippet   string   `json:"snippet"`
 	Images    []string `json:"images,omitempty"` // library-relative, near the passage
 	score     int
+	matched   string // the original block, without context from nearby pages
 }
 
 var mdImage = regexp.MustCompile(`!\[[^\]]*\]\(([^)\s]+)\)`)
@@ -108,7 +123,8 @@ func (l *Service) SearchCourseware(ctx context.Context, lectureIDs []string, que
 				for i, img := range h.Images {
 					h.Images[i] = path.Clean(path.Join(dir, img))
 				}
-				h.Page = pages.Find(h.Snippet, h.Images)
+				h.Page = pages.Find(h.matched, localMarkdownImages(h.matched))
+				h.matched = "" // avoid retaining the entire parse through a string slice
 				hits = append(hits, h)
 			}
 		}
@@ -137,7 +153,17 @@ type block struct {
 	text  string
 }
 
-// searchBlocks scores blank-line separated blocks; a hit carries its block
+func localMarkdownImages(block string) []string {
+	var imgs []string
+	for _, m := range mdImage.FindAllStringSubmatch(block, -1) {
+		if !strings.Contains(m[1], "://") {
+			imgs = append(imgs, m[1])
+		}
+	}
+	return imgs
+}
+
+// SearchBlocks scores blank-line separated blocks; a hit carries its block
 // with the neighbours for context, and the images among them.
 func SearchBlocks(md string, terms []string) []CoursewareHit {
 	var blocks []block
@@ -165,17 +191,13 @@ func SearchBlocks(md string, terms []string) []CoursewareHit {
 		var parts, imgs []string
 		for _, nb := range blocks[from:to] {
 			parts = append(parts, nb.text)
-			for _, m := range mdImage.FindAllStringSubmatch(nb.text, -1) {
-				if !strings.Contains(m[1], "://") {
-					imgs = append(imgs, m[1])
-				}
-			}
+			imgs = append(imgs, localMarkdownImages(nb.text)...)
 		}
 		snippet := []rune(strings.Join(parts, "\n\n"))
 		if len(snippet) > 900 {
 			snippet = append(snippet[:900], '…')
 		}
-		hits = append(hits, CoursewareHit{Offset: b.start, Snippet: string(snippet), Images: imgs, score: distinct*100 + min(count, 50)})
+		hits = append(hits, CoursewareHit{matched: b.text, Offset: b.start, Snippet: string(snippet), Images: imgs, score: distinct*100 + min(count, 50)})
 	}
 	return hits
 }

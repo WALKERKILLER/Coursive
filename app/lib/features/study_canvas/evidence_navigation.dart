@@ -57,7 +57,10 @@ class EvidenceReturnPoint {
     this.readerId,
     this.scroll,
     this.region,
+    this.origin,
   });
+  /// In-canvas navigation retains the source canvas, card, link and quote.
+  final StudyAnchor? origin;
   final Offset camera;
   final double zoom;
   final Set<String> selection;

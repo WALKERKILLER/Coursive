@@ -52,6 +52,9 @@ class StudyCard {
     this.contentScale = 1,
     this.origin,
     this.originAnchor,
+    this.anchorLinks = const [],
+    this.termScope = '',
+    this.termSlug = '',
     this.srs,
     this.transcript,
     List<StudyBlock>? blocks,
@@ -61,6 +64,8 @@ class StudyCard {
        blocks = blocks ?? [],
        sources = sources ?? [];
   final String id, type;
+  final String termScope, termSlug;
+  final List<dynamic> anchorLinks;
   String layer, title, headerTitle, text, path, source, format;
   // A card may be shared by a fixture or a second in-memory document.
   final _indexes = <void Function(StudyCard)>{};
@@ -301,6 +306,9 @@ class StudyCard {
       originAnchor: PdfOrigin.read(m['origin_anchor']),
       srs: StudySrs.read(m['srs']),
       transcript: StudyTranscript.read(m['transcript']),
+      anchorLinks: List.unmodifiable(m['anchor_links'] as List? ?? const []),
+      termScope: m['term_scope'] as String? ?? '',
+      termSlug: m['term_slug'] as String? ?? '',
       responses: Map<String, String>.from(m['responses'] as Map? ?? {}),
       blocks: [
         for (final b in m['blocks'] as List? ?? [])
@@ -358,6 +366,10 @@ class StudyCard {
           transcript: transcript,
           blocks: [for (final block in blocks) block.copy()],
           sources: List.of(sources),
+          // Duplicating a card must not mint a second definition or link ID.
+          anchorLinks: id == null || id == this.id ? anchorLinks : const [],
+          termScope: id == null || id == this.id ? termScope : '',
+          termSlug: id == null || id == this.id ? termSlug : '',
           responses: Map.of(responses),
         )
         ..unfoldedLayoutWidth = unfoldedLayoutWidth
@@ -407,6 +419,9 @@ class StudyCard {
       if (quarterTurns != 0) 'quarter_turns': quarterTurns,
       if (origin != null) 'origin': origin!.json(),
       if (originAnchor != null) 'origin_anchor': originAnchor!.json(),
+      if (anchorLinks.isNotEmpty) 'anchor_links': anchorLinks,
+      if (termScope.isNotEmpty) 'term_scope': termScope,
+      if (termSlug.isNotEmpty) 'term_slug': termSlug,
       if (srs != null) 'srs': srs!.json(),
       if (transcript != null) 'transcript': transcript!.json(),
       'responses': Map.of(responses),

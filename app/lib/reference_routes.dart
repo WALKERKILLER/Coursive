@@ -7,6 +7,7 @@ import 'core/app_state.dart';
 import 'core/study_reference.dart';
 import 'widgets/coursive_markdown.dart' show openLibraryFile;
 import 'features/player/player_page.dart';
+import 'features/practice/inline_practice.dart';
 import 'features/library/markdown_material.dart';
 import 'features/library/markdown_focus_reader.dart';
 import 'features/library/canvas_navigation.dart';
@@ -100,6 +101,16 @@ void routeReference(
 
 
 Future<void> _openLibraryLink(BuildContext context, Uri uri) async {
+  if (uri.host == 'quiz') {
+    await showModalBottomSheet<void>(
+      context: context, useSafeArea:true, isScrollControlled:true,
+      builder:(sheet)=>FractionallySizedBox(heightFactor:.85,child:InlinePractice(
+        quizId:uri.pathSegments.single, initialItem:int.parse(uri.queryParameters['q']??'0'),
+        onClose:()=>Navigator.pop(sheet),
+      )),
+    );
+    return;
+  }
   final api = context.read<AppState>().api;
   try {
     final target = await api.resolveLibraryLink(uri);

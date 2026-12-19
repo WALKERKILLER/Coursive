@@ -98,6 +98,84 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @anchorDim.
+  ///
+  /// In zh, this message translates to:
+  /// **'淡化已掌握词条的下划线'**
+  String get anchorDim;
+
+  /// No description provided for @anchorMemoryUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取学习进度，已保留全部下划线'**
+  String get anchorMemoryUnavailable;
+
+  /// No description provided for @anchorJump.
+  ///
+  /// In zh, this message translates to:
+  /// **'定位'**
+  String get anchorJump;
+
+  /// No description provided for @anchorReadTerm.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看词条'**
+  String get anchorReadTerm;
+
+  /// No description provided for @anchorPin.
+  ///
+  /// In zh, this message translates to:
+  /// **'钉到画布侧面'**
+  String get anchorPin;
+
+  /// No description provided for @anchorBacklinks.
+  ///
+  /// In zh, this message translates to:
+  /// **'引用此词条'**
+  String get anchorBacklinks;
+
+  /// No description provided for @recallPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'先写下你的回答'**
+  String get recallPrompt;
+
+  /// No description provided for @revealPoints.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看参考要点'**
+  String get revealPoints;
+
+  /// No description provided for @recallAssess.
+  ///
+  /// In zh, this message translates to:
+  /// **'对照要点自评'**
+  String get recallAssess;
+
+  /// No description provided for @recallKnown.
+  ///
+  /// In zh, this message translates to:
+  /// **'已掌握'**
+  String get recallKnown;
+
+  /// No description provided for @recallAgain.
+  ///
+  /// In zh, this message translates to:
+  /// **'还需复习'**
+  String get recallAgain;
+
+  /// No description provided for @bridgeTranscriptOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'在本机转写，不保留新视频'**
+  String get bridgeTranscriptOnly;
+
+  /// No description provided for @bridgeBindCourse.
+  ///
+  /// In zh, this message translates to:
+  /// **'将课程关联到此画布'**
+  String get bridgeBindCourse;
+
   /// No description provided for @archivedSelection.
   ///
   /// In zh, this message translates to:

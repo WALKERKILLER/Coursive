@@ -10,6 +10,47 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get anchorDim => 'Dim underlines for mastered terms';
+
+  @override
+  String get anchorMemoryUnavailable =>
+      'Could not load progress. All underlines are still visible.';
+
+  @override
+  String get anchorJump => 'Jump to source';
+
+  @override
+  String get anchorReadTerm => 'Read term';
+
+  @override
+  String get anchorPin => 'Pin beside source';
+
+  @override
+  String get anchorBacklinks => 'Linked from';
+
+  @override
+  String get recallPrompt => 'Write your answer first';
+
+  @override
+  String get revealPoints => 'Reveal key points';
+
+  @override
+  String get recallAssess => 'Check your recall';
+
+  @override
+  String get recallKnown => 'I knew it';
+
+  @override
+  String get recallAgain => 'Review again';
+
+  @override
+  String get bridgeTranscriptOnly =>
+      'Transcribe locally without keeping a new video';
+
+  @override
+  String get bridgeBindCourse => 'Link course to this canvas';
+
+  @override
   String get archivedSelection =>
       'The original card or ink was removed. This is the selection saved with the citation.';
 

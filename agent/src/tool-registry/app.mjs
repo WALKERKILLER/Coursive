@@ -6,11 +6,14 @@ function tool(name,description,properties,required=[]){
 const write={task_id:str,request_id:str};
 const rectangle={type:"array",items:{type:"number"},minItems:4,maxItems:4};
 const option={type:"object",properties:{text:str,rationale:str},required:["text","rationale"],additionalProperties:false};
-const question={type:"object",properties:{id:str,stem:str,options:{type:"array",items:option},answer:num,hint:str,topic:str,source_token:str},required:["stem","options","answer","source_token"],additionalProperties:false};
+const question={type:"object",properties:{kind:{enum:["single_choice","short_answer","flashcard"]},reference_points:{type:"array",items:str,minItems:1,maxItems:12},id:str,stem:str,options:{type:"array",items:option},answer:num,hint:str,topic:str,source_token:str},required:["stem","source_token"],anyOf:[{properties:{kind:{const:"single_choice"}},required:["options","answer"]},{properties:{kind:{enum:["short_answer","flashcard"]}},required:["kind","reference_points"]}],additionalProperties:false};
 export const appTools=[
  tool("get_canvas","Read the authorized canvas and base without opening it.",{canvas_id:str,offset:num}),
  tool("list_material_pages","Inspect a local document's page count and a window of page dimensions and titles.",{canvas_id:str,path:str,offset:num,limit:{type:"integer",minimum:1,maximum:16}},["path"]),
  tool("read_material_page","Read one page and its text boxes. Request a PNG when visual details matter.",{canvas_id:str,path:str,page:{type:"integer",minimum:1},include_image:{type:"boolean"}},["path","page"]),
+ tool("read_material_pages_batch","Read up to eight distinct one-based pages of one original in order. Each page returns its own source_token.",{canvas_id:str,path:str,pages:{type:"array",minItems:1,maxItems:8,uniqueItems:true,items:{type:"integer",minimum:1}}},["path","pages"]),
+ tool("bind_canvas_course","Attach one existing course to the authorized notebook. Retain all other courses.",{...write,canvas_id:str,course_id:str},["canvas_id","course_id"]),
+ tool("request_lecture_transcribe","Request local ASR. No new video is retained. Poll get_action_status using the request_id.",{...write,lecture_ids:{type:"array",items:str,minItems:1,maxItems:32,uniqueItems:true},keep_video:{type:"boolean",const:false,default:false}},["lecture_ids"]),
  tool("read_canvas_region","Render one visible-layer card or a rectangle clipped to the target canvas viewport, including handwriting.",{canvas_id:str,card_id:str,region:rectangle}),
  tool("list_annotations","List visible highlights and asides with their anchor state.",{canvas_id:str}),
  tool("create_course","Create a local course.",{...write,title:str,term:str,description:str},["title"]),
@@ -18,7 +21,7 @@ export const appTools=[
  tool("attach_lecture_materials","Copy explicit local originals to the lesson's materials folder.",{...write,lecture_id:str,paths:{...strings,minItems:1,maxItems:32},kinds:strings},["lecture_id","paths"]),
  tool("list_quizzes","List practice sets and scores in the authorized courses.",{canvas_id:str,course_id:str,lecture_id:str}),
  tool("read_quiz_results","Read a set's scores, actual attempts and mistakes.",{canvas_id:str,quiz_id:str},["quiz_id"]),
- tool("create_quiz","Create a native practice set. Each question needs a source_token issued after reading original material.",{...write,canvas_id:str,course_id:str,lecture_id:str,title:str,difficulty:{enum:["easy","medium","hard"]},questions:{type:"array",items:question}},["title","difficulty","questions"]),
+ tool("create_quiz","Create single_choice (options and answer), short_answer or flashcard questions (reference_points). Each question needs a source_token issued after reading original material.",{...write,canvas_id:str,course_id:str,lecture_id:str,title:str,difficulty:{enum:["easy","medium","hard"]},questions:{type:"array",items:question}},["title","difficulty","questions"]),
  tool("read_learning_memory","Read scoped study notes and preferences. Memory is never evidence.",{canvas_id:str,course_id:str,card_id:str}),
  tool("note_learning_progress","Update a real card's memory or append an observation to the authorized course or canvas.",{...write,canvas_id:str,course_id:str,card_id:str,summary:str,mastery:{enum:["learning","review","mastered",""]},open_questions:strings,observation:str}),
  tool("undo_action","Undo the task containing this receipt. Full trust accepts known receipts across paired sessions. Returns retained items and the number of unreadable receipts skipped.",{receipt_id:str},["receipt_id"]),
@@ -32,7 +35,7 @@ export const appTools=[
  tool("import_materials","Copy up to 32 explicit local study files into the bound canvas folder.",{canvas_id:str,paths:{type:"array",items:str,minItems:1,maxItems:32},target_subdir:str,...write},["paths"]),
  tool("organize_folder","Apply reversible mkdir, move or rename operations in the bound materials tree.",{canvas_id:str,ops:{type:"array",minItems:1,maxItems:32,items:{type:"object",properties:{op:{enum:["mkdir","move","rename"]},path:str,to:str},required:["op","path"],additionalProperties:false}},...write},["ops"]),
  tool("list_folder","Browse the bound canvas materials folder.",{canvas_id:str,path:str,query:str}),
- tool("search_library","Search indexed study material. Read a passage to obtain source evidence.",{query:str,course_id:str,canvas_id:str,kinds:strings,limit:num},["query"]),
+ tool("search_library","Search indexed material. Passage hits have one-based page numbers where known. Transcript hits have start_ms and end_ms. Read a passage to obtain source evidence.",{query:str,course_id:str,canvas_id:str,kinds:strings,limit:num},["query"]),
  tool("read_transcript","Read a bounded transcript in milliseconds and obtain a source token.",{canvas_id:str,lecture_id:str,from_ms:num,to_ms:num,expected_fingerprint:str},["lecture_id"]),
  tool("read_material_passage","Read UTF-16 text coordinates of a canvas material and obtain a source token.",{canvas_id:str,path:str,offset:num,limit:num,expected_fingerprint:str},["canvas_id","path"]),
  tool("create_canvas","Create a canvas. Pass open_in_app=false to keep the current view.",{title:str,course_id:str,open_in_app:{type:"boolean"},...write},["title"]),

@@ -256,6 +256,10 @@ func deskPracticeCard(q store.Quiz) board.StudyObject {
 		for i, o := range v.Options {
 			options = append(options, fmt.Sprintf("%c. %s", 'A'+i, o.Text))
 		}
+		if len(v.ReferencePoints) > 0 {
+			c.Blocks = append(c.Blocks, board.StudyBlock{Type: "exercise", Text: v.Stem, Hint: v.Hint, Answer: strings.Join(v.ReferencePoints, "\n")})
+			continue
+		}
 		c.Blocks = append(c.Blocks, board.StudyBlock{Type: "exercise", Text: v.Stem + "\n" + strings.Join(options, "\n"), Hint: v.Hint, Answer: v.Options[v.Answer].Text})
 	}
 	return c

@@ -68,7 +68,8 @@ func (c LinkCodec) Resolve(raw string) (string, error) {
 				q[k] = v
 			}
 		}
-	} else if u.Host != "material" && u.Host != "canvas" && u.Host != "space" && u.Host != "note" {
+	} else if u.Host != "material" && u.Host != "canvas" && u.Host != "space" && u.Host != "note" &&
+		u.Host != "card" && u.Host != "term" && u.Host != "quiz" {
 		return "", fmt.Errorf("unresolved link %q", raw)
 	}
 	for _, k := range []string{"page", "start_ms", "end_ms"} {

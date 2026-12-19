@@ -8,7 +8,7 @@
   "app": [
     {
       "name": "canvas_map",
-      "description": "Read visible card titles, positions, summaries, layers and relationships. Each connection gives the source and destination card IDs and, when set, their local edges. An omitted direction means forward; both and none describe two-way and undirected relationships. The optional color and show_label fields control appearance. Use base for proposals and revision for reading. Paginate with offset.",
+      "description": "Read visible anchor_links, card titles, positions, summaries, layers and relationships. Each connection gives the source and destination card IDs and, when set, their local edges. An omitted direction means forward; both and none describe two-way and undirected relationships. The optional color and show_label fields control appearance. Use base for proposals and revision for reading. Paginate with offset.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -127,7 +127,7 @@
     },
     {
       "name": "propose",
-      "description": "Apply a reversible batch under the configured trust policy. Use stage_only for a draft. Move: id,x,y. Add: new id,layer,title,text,x,y and optional width,height. Connect: new id,from,to and optional from_edge,to_edge. Use existing visible editable layers. New notes default to Markdown. Pass source_token strings from actual reads as sources. For native media use add_material_card with path, or add_lecture_card with lecture_id; both require id,layer,x,y. Update changes only named fields. Remove detaches a card and its edges. Disconnect removes an edge. add_quiz_card places a native practice card by quiz_id.",
+      "description": "Apply a reversible batch under the configured trust policy. Use stage_only for a draft. Move: id,x,y. Add: new id,layer,title,text,x,y and optional width,height. Connect: new id,from,to and optional from_edge,to_edge. Use existing visible editable layers. New notes default to Markdown. Pass source_token strings from actual reads as sources. For native media use add_material_card with path, or add_lecture_card with lecture_id; both require id,layer,x,y. Update changes only named fields. Remove detaches a card and its edges. Disconnect removes an edge. add_quiz_card places a native practice card by quiz_id. upsert_term_card uses stable id, scope, slug, title, text and initial layer/x/y. link_anchor follows the cards in the batch with id, source, target, relation and a one-line preview. Quote exact text in UTF-16 ranges.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -165,10 +165,144 @@
                     "update",
                     "remove",
                     "disconnect",
-                    "add_quiz_card"
+                    "add_quiz_card",
+                    "link_anchor",
+                    "upsert_term_card"
                   ]
                 },
                 "id": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "card"
+                  ],
+                  "properties": {
+                    "card": {
+                      "type": "string"
+                    },
+                    "start": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "end": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "from_ms": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "to_ms": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "region": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 4,
+                      "maxItems": 4
+                    },
+                    "kind": {
+                      "enum": [
+                        "text",
+                        "pdf",
+                        "media",
+                        "quiz_item",
+                        "card"
+                      ]
+                    },
+                    "quote": {
+                      "type": "string"
+                    },
+                    "item_index": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "target": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "card"
+                  ],
+                  "properties": {
+                    "card": {
+                      "type": "string"
+                    },
+                    "start": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "end": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "from_ms": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "to_ms": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "region": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 4,
+                      "maxItems": 4
+                    },
+                    "kind": {
+                      "enum": [
+                        "text",
+                        "pdf",
+                        "media",
+                        "quiz_item",
+                        "card"
+                      ]
+                    },
+                    "quote": {
+                      "type": "string"
+                    },
+                    "item_index": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "relation": {
+                  "enum": [
+                    "define",
+                    "evidence",
+                    "drill",
+                    "expand",
+                    "compare"
+                  ]
+                },
+                "preview": {
+                  "type": "string"
+                },
+                "scope": {
+                  "type": "string"
+                },
+                "slug": {
                   "type": "string"
                 },
                 "format": {
@@ -331,6 +465,95 @@
         "required": [
           "path",
           "page"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_material_pages_batch",
+      "description": "Read up to eight distinct one-based pages of one original in order. Each page returns its own source_token.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "canvas_id": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "required": [
+          "path",
+          "pages"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "bind_canvas_course",
+      "description": "Attach one existing course to the authorized notebook. Retain all other courses.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "canvas_id": {
+            "type": "string"
+          },
+          "course_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "canvas_id",
+          "course_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "request_lecture_transcribe",
+      "description": "Request local ASR. No new video is retained. Poll get_action_status using the request_id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "lecture_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true
+          },
+          "keep_video": {
+            "type": "boolean",
+            "const": false,
+            "default": false
+          }
+        },
+        "required": [
+          "lecture_ids"
         ],
         "additionalProperties": false
       }
@@ -513,7 +736,7 @@
     },
     {
       "name": "create_quiz",
-      "description": "Create a native practice set. Each question needs a source_token issued after reading original material.",
+      "description": "Create single_choice (options and answer), short_answer or flashcard questions (reference_points). Each question needs a source_token issued after reading original material.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -547,6 +770,21 @@
             "items": {
               "type": "object",
               "properties": {
+                "kind": {
+                  "enum": [
+                    "single_choice",
+                    "short_answer",
+                    "flashcard"
+                  ]
+                },
+                "reference_points": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 12
+                },
                 "id": {
                   "type": "string"
                 },
@@ -588,9 +826,34 @@
               },
               "required": [
                 "stem",
-                "options",
-                "answer",
                 "source_token"
+              ],
+              "anyOf": [
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "single_choice"
+                    }
+                  },
+                  "required": [
+                    "options",
+                    "answer"
+                  ]
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "short_answer",
+                        "flashcard"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "reference_points"
+                  ]
+                }
               ],
               "additionalProperties": false
             }
@@ -996,7 +1259,7 @@
     },
     {
       "name": "search_library",
-      "description": "Search indexed study material. Read a passage to obtain source evidence.",
+      "description": "Search indexed material. Passage hits have one-based page numbers where known. Transcript hits have start_ms and end_ms. Read a passage to obtain source evidence.",
       "inputSchema": {
         "type": "object",
         "properties": {

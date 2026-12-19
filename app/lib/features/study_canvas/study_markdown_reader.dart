@@ -1,3 +1,5 @@
+import 'anchor_graph.dart';
+import 'anchor_hotspot.dart';
 import 'canvas_config.dart';
 import 'study_ui_fabric_bridge.dart';
 import '../../widgets/ui_fabric/fabric_parser.dart';
@@ -83,12 +85,20 @@ mixin StudyMarkdownEditing on MaterialReaderBase {
           (markdownMarks[anchor.objectId] ??= {}).putIfAbsent(block, () => []).add((
             anchor: anchor,
             highlight: linked.passageNote,
+            term: null,
           ));
         }
       }
     }
     final marks = markdownMarks[card.id];
-    return [...?marks?[block], ...?marks?[null]];
+    return [
+      ...?marks?[block], ...?marks?[null],
+      if (block < 0)
+        for (final edge in canvasScope.evidence.anchorGraph.outgoing(card.id))
+          if (!edge.legacy && edge.source.kind == 'text')
+            if (canvasScope.evidence.anchorAt(edge.source, edge.id) case final anchor?)
+              (anchor: anchor, highlight: false, term: edge.target.card),
+    ];
   }
 
   @override
@@ -152,6 +162,7 @@ mixin StudyMarkdownEditing on MaterialReaderBase {
         sourceText: block < 0 ? card.text : card.contentText,
         selectable: selectable,
         marks: marks,
+        owner: canvasScope.evidence,
         findNote: (p) => document!.cards
             .where(
               (c) =>
@@ -398,6 +409,7 @@ class _SelectableMarkdownPassage extends StatefulWidget {
     required this.body,
     required this.selectable,
     required this.marks,
+    required this.owner,
     required this.child,
     required this.findNote,
     required this.linkedAsides,
@@ -409,6 +421,7 @@ class _SelectableMarkdownPassage extends StatefulWidget {
     required this.edit,
     required this.aside,
   });
+  final EvidenceBase owner;
   final StudyCard card;
   final String body;
   final int block;
@@ -522,7 +535,25 @@ class _SelectableMarkdownPassageState extends State<_SelectableMarkdownPassage> 
 
   // Translate saved anchors through the current text layout, so line breaks
   // and resizing only change the marks' geometry.
-  Iterable<({Rect box, bool highlight})> _markBoxes() sync* {
+  List<_MarkRegion> _painted = const [];
+
+  AnchorLink? _hit(Offset global) {
+    final root = _passagePaint.currentContext?.findRenderObject();
+    if (root is! RenderBox || !root.hasSize) return null;
+    final local = root.globalToLocal(global);
+    for (final part in _painted) {
+      if (!part.box.contains(local)) continue;
+      for (final edge in widget.owner.anchorGraph.outgoing(widget.card.id)) {
+        if (edge.id == part.anchor.id || edge.legacy && edge.source.kind == 'text' &&
+            edge.source.start == part.anchor.start && edge.source.quote == part.anchor.quote) {
+          return edge;
+        }
+      }
+    }
+    return null;
+  }
+
+  Iterable<_MarkRegion> _markBoxes() sync* {
     if (widget.marks.isEmpty) return;
     final root = _passagePaint.currentContext?.findRenderObject();
     if (root == null) return;
@@ -537,7 +568,7 @@ class _SelectableMarkdownPassageState extends State<_SelectableMarkdownPassage> 
         boxHeightStyle: mark.highlight ? ui.BoxHeightStyle.tight : ui.BoxHeightStyle.max,
       ).map((part) => MatrixUtils.transformRect(part.renderObject.getTransformTo(root), part.box));
       for (final box in mark.highlight ? boxes : _joinUnderlineRuns(boxes)) {
-        yield (box: box, highlight: mark.highlight);
+        yield (box: box, highlight: mark.highlight, anchor: mark.anchor, term: mark.term);
       }
     }
   }
@@ -613,7 +644,9 @@ class _SelectableMarkdownPassageState extends State<_SelectableMarkdownPassage> 
       _area.currentState?.selectableRegion.clearSelection();
       final scroll = Scrollable.maybeOf(paintContext);
       final viewport = RenderAbstractViewport.maybeOf(root);
-      if (scroll != null &&
+      if (evidence['returning'] == true) {
+        // Back restores the saved scroll position before the underline flashes.
+      } else if (scroll != null &&
           axisDirectionToAxis(scroll.widget.axisDirection) == Axis.vertical &&
           scroll.position.hasContentDimensions &&
           viewport != null) {
@@ -796,7 +829,7 @@ class _SelectableMarkdownPassageState extends State<_SelectableMarkdownPassage> 
   Widget build(BuildContext context) {
     final accent = StudyChrome.of(context).accent;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return IgnorePointer(
+    final passage = IgnorePointer(
       ignoring: !widget.selectable,
       child: Listener(
         onPointerDown: (_) => _desktopMenu.remove(),
@@ -831,7 +864,8 @@ class _SelectableMarkdownPassageState extends State<_SelectableMarkdownPassage> 
                 color: accent.withValues(alpha: .24),
                 marks: widget.marks,
                 body: widget.body,
-                locateMarks: _markBoxes,
+                locateMarks: () => _painted = _markBoxes().toList(growable: false),
+                mastered: widget.owner.masteredTerms,
                 lineColor: accent.withValues(alpha: .78),
                 highlightColor: dark ? const Color(0x45CA9238) : const Color(0x59FFD76A),
               ),
@@ -841,8 +875,12 @@ class _SelectableMarkdownPassageState extends State<_SelectableMarkdownPassage> 
         ),
       ),
     );
+    if (!widget.selectable || widget.marks.isEmpty) return passage;
+    return AnchorHotspot(owner: widget.owner, hit: _hit, child: passage);
   }
 }
+
+typedef _MarkRegion = ({Rect box, bool highlight, StudyAnchor anchor, String? term});
 
 class _MarkdownPassagePainter extends CustomPainter {
   _MarkdownPassagePainter({
@@ -851,15 +889,18 @@ class _MarkdownPassagePainter extends CustomPainter {
     required this.marks,
     required this.body,
     required this.locateMarks,
+    required this.mastered,
     required this.lineColor,
     required this.highlightColor,
-  }) : super(repaint: boxes);
+  }) : super(repaint: marks.isEmpty ? boxes : Listenable.merge([boxes, mastered]));
+
+  final ValueListenable<Set<String>?> mastered;
 
   final ValueListenable<List<Rect>> boxes;
   final Color color, lineColor, highlightColor;
   final List<CanvasMarkdownMark> marks;
   final String body;
-  final Iterable<({Rect box, bool highlight})> Function() locateMarks;
+  final List<_MarkRegion> Function() locateMarks;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -872,28 +913,29 @@ class _MarkdownPassagePainter extends CustomPainter {
 
   void _paintMarks(Canvas canvas, Size size) {
     final highlights = Path();
-    final underline = Path();
-    for (final (:box, :highlight) in locateMarks()) {
+    final underline = Path(), dimmed = Path();
+    for (final (:box, :highlight, anchor: _, :term) in locateMarks()) {
       if (highlight) {
         highlights.addRRect(RRect.fromRectAndRadius(box.inflate(1), const Radius.circular(Corners.xs)));
       } else {
         final y = math.min(box.bottom + 1, size.height - 1);
         for (var x = box.left; x < box.right; x += 7) {
-          underline
+          (term != null && mastered.value?.contains(term) == true ? dimmed : underline)
             ..moveTo(x, y)
             ..lineTo(math.min(x + 4, box.right), y);
         }
       }
     }
     canvas.drawPath(highlights, Paint()..color = highlightColor);
-    canvas.drawPath(
-      underline,
-      Paint()
-        ..color = lineColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.25
-        ..strokeCap = StrokeCap.round,
-    );
+    final stroke = Paint()
+      ..color = lineColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(underline, stroke);
+    if (mastered.value != null) {
+      canvas.drawPath(dimmed, stroke..color = lineColor.withValues(alpha: .38));
+    }
   }
 
   @override

@@ -445,7 +445,9 @@ func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) 
 		return s.memoryTool(w, r, g, name)
 	case "list_quizzes", "read_quiz_results", "create_quiz":
 		return s.quizTool(w, r, g, name)
-	case "list_material_pages", "read_material_page":
+	case "bind_canvas_course":
+		return s.bindCourse(w, r, g)
+	case "list_material_pages", "read_material_page", "read_material_pages_batch":
 		return s.inspectMaterial(w, r, g, name)
 	case "canvas_map", "get_canvas", "source_slice", "propose", "list_annotations", "read_canvas_region":
 		kind, id, err := s.Lib.Boards.ResolveCanvas(g.Canvas)
@@ -471,7 +473,7 @@ func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) 
 		return s.runDeskTool(w, r, ctx, grant)
 	case "list_schedule":
 		return s.readDeskSchedule(w, r, g)
-	case "request_material_prepare", "propose_schedule", "request_lecture_download":
+	case "request_material_prepare", "propose_schedule", "request_lecture_download", "request_lecture_transcribe":
 		return s.stageStudyTask(w, r, g, name)
 	case "import_materials", "organize_folder":
 		return s.stageDeskFolder(w, r, g, name)
@@ -492,7 +494,7 @@ func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) 
 			if pin := r.Header.Get("X-Coursive-Target"); pin != "" && pin != s.targetPin(rec.Canvas) {
 				return nil, board.ErrStudyConflict
 			}
-			return rec.Result, nil
+			return s.actionProgress(r.Context(), rec.Result), nil
 		}
 		a := s.bridge.actions[q.ID]
 		if a == nil {
@@ -506,7 +508,7 @@ func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) 
 		if a == nil || a.Session != g.Session {
 			return nil, apiError{404, "操作不存在"}
 		}
-		return s.actionStatus(a), nil
+		return s.actionProgress(r.Context(), s.actionStatus(a)), nil
 	default:
 		return s.appCatalog(w, r, g, name)
 	}
@@ -826,9 +828,11 @@ func (s *Server) queueLocalWrite(ctx context.Context, g appGrant, name, request 
 }
 func (s *Server) applyAppAction(ctx context.Context, a *appAction) error {
 	switch a.Name {
-	case "note_learning_progress", "create_quiz", "create_course", "create_lecture":
+	case "bind_canvas_course", "note_learning_progress", "create_quiz", "create_course", "create_lecture":
 		var err error
-		if a.Name == "note_learning_progress" {
+		if a.Name == "bind_canvas_course" {
+			err = s.applyBindCourse(ctx, a)
+		} else if a.Name == "note_learning_progress" {
 			err = s.applyDeskMemory(ctx, a)
 		} else if a.Name == "create_quiz" {
 			err = s.applyDeskQuiz(ctx, a)
@@ -842,7 +846,7 @@ func (s *Server) applyAppAction(ctx context.Context, a *appAction) error {
 		a.Approved = true
 		s.publishAction(a)
 		return nil
-	case "request_material_prepare", "request_lecture_download", "propose_schedule":
+	case "request_material_prepare", "request_lecture_download", "request_lecture_transcribe", "propose_schedule":
 		return s.applyStudyTask(ctx, a)
 	}
 	if a.Name == "import_materials" || a.Name == "organize_folder" || a.Name == "attach_lecture_materials" {

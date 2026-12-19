@@ -12,12 +12,12 @@ func NormalizeDeskOperations(d *DeskDraft, version int) error {
 	for i := range d.Operations {
 		op := &d.Operations[i]
 		if op.RequestedWidth != nil || op.RequestedHeight != nil {
-			if version < 2 || (op.Op != "add" && op.Op != "update") || !validDeskDimension(op.RequestedWidth, 240, 1400) || !validDeskDimension(op.RequestedHeight, 120, 1800) {
+			if version < 2 || (op.Op != "add" && op.Op != "update" && op.Op != "upsert_term_card") || !validDeskDimension(op.RequestedWidth, 240, 1400) || !validDeskDimension(op.RequestedHeight, 120, 1800) {
 				return ErrStudyInvalid
 			}
 		}
 		switch op.Op {
-		case "add":
+		case "add", "upsert_term_card":
 			if op.Path != "" || op.LectureID != "" || (op.Format != "" && op.Format != "text" && op.Format != "markdown") {
 				return ErrStudyInvalid
 			}

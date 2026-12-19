@@ -149,6 +149,8 @@ class DocumentRepository extends DocumentRepositoryBase {
       }
       canvasScope.viewport.motion.interrupt();
       canvasScope.viewport.visibility.reset();
+      canvasScope.evidence.closeAnchor();
+      canvasScope.evidence.resetMastery();
       canvasScope.evidence.bookmarks.clear();
       canvasScope.reader.readerEvidence.value = null;
       canvasScope.evidence.evidenceFocus.value = canvasScope.evidence.locatedEvidence = null;

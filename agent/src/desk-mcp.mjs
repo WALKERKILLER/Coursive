@@ -1,3 +1,4 @@
+import {instructions,validateArguments,toolFailure} from "./desk-guidance.mjs";
 import {ExecutionContext,ToolRegistry} from "./tool-registry/index.mjs";
 // Local stdio MCP transport. The process never receives the application's owner token.
 import { readFile } from "node:fs/promises";
@@ -6,7 +7,8 @@ import { deskClient } from "./desk-tools.mjs";
 import { appDeskClient } from "./desk-app.mjs";
 const grant = process.argv[2] ? JSON.parse(await readFile(process.argv[2], "utf8")) :
   {url:process.env.COURSIVE_DESK_URL, key:process.env.COURSIVE_DESK_KEY};
-const registry = new ToolRegistry(new ExecutionContext(grant.key?"scoped":"app",{identity:"stdio",receiptScope:"session"}),[],grant.key ? deskClient(grant.url, grant.key) : appDeskClient());
+const client = grant.key ? deskClient(grant.url, grant.key) : appDeskClient();
+const registry = new ToolRegistry(new ExecutionContext(grant.key?"scoped":"app",{identity:"stdio",receiptScope:"session"}),[],client);
 const running = new Map();
 const send = response => process.stdout.write(JSON.stringify({jsonrpc:"2.0",...response})+"\n");
 const versions = ["2025-11-25","2025-06-18","2025-03-26","2024-11-05"];
@@ -16,13 +18,15 @@ async function dispatch(req){
  if(req.id==null)return;
  const reply = result=>send({id:req.id,result});
  switch(req.method){
- case "initialize":return reply({protocolVersion:versions.includes(req.params?.protocolVersion)?req.params.protocolVersion:versions[0],capabilities:{tools:{}},serverInfo:{name:"coursive",version:"1.0"}});
+ case "initialize":return reply({protocolVersion:versions.includes(req.params?.protocolVersion)?req.params.protocolVersion:versions[0],capabilities:{tools:{}},instructions:instructions(!!grant.key),serverInfo:{name:"coursive",version:"2.0"}});
  case "ping":return reply({});
  case "tools/list":return reply({tools:registry.list()});
  case "tools/call":{
   const ac=new AbortController();running.set(req.id,ac);
-  try{return reply({content:await registry.execute(req.params?.name,req.params?.arguments??{},ac.signal)});}
-  catch(e){return reply({isError:true,structuredContent:{status:e.status??null,code:e.status===409?"conflict":"tool_error",message:e.message},content:[{type:"text",text:e.message}]});}
+  try{
+   validateArguments(registry.require(req.params?.name).tool.inputSchema,req.params?.arguments??{});
+   return reply({content:await registry.execute(req.params?.name,req.params?.arguments??{},ac.signal)});}
+  catch(e){return reply({isError:true,structuredContent:toolFailure(e,client.foreground?.()),content:[{type:"text",text:e.message}]});}
   finally{running.delete(req.id);}
  }
  default:return send({id:req.id,error:{code:-32601,message:"Method not found"}});

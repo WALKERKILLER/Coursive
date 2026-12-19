@@ -109,7 +109,7 @@ func (s *Server) describeRichOperations(ctx context.Context, g deskGrant, ops []
 	canvas := s.canvasForDesk(g.Kind, g.ID)
 	for i := range ops {
 		op := &ops[i]
-		if len(op.SourceTokens) > 16 || (len(op.SourceTokens) > 0 && op.Op != "add" && op.Op != "update") {
+		if len(op.SourceTokens) > 16 || (len(op.SourceTokens) > 0 && op.Op != "add" && op.Op != "update" && op.Op != "upsert_term_card") {
 			return canvasdoc.ErrStudyInvalid
 		}
 		for _, token := range op.SourceTokens {

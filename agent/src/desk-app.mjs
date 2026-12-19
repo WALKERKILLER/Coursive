@@ -60,7 +60,7 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
   if(rule.receipt)args={...args,request_id:args.request_id||randomUUID()};
   async function request(key){
    const explicit=rule.targeted && (args.canvas_id||current.binding?.canvas_id);
-   const byCourse=args.course_id||args.lecture_id;
+   const byCourse=name!=="bind_canvas_course" && (args.course_id||args.lecture_id);
    if(rule.receipt && rule.targeted && current.expired && !args.canvas_id)throw Error("授权已过期，请先重新读取画布");
    if(rule.receipt && rule.targeted && !byCourse && current.target_canvas_supported &&
        (!current.pin || (explicit && explicit!==current.canvas))){
@@ -94,7 +94,7 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
    }
    return [{type:"text",text:JSON.stringify(result)}];
   }
-  const workspaceTool=["search_library","read_transcript","read_material_passage","list_folder","import_materials","organize_folder","request_material_prepare","list_schedule"].includes(name);
+  const workspaceTool=["bind_canvas_course","read_material_pages_batch","search_library","read_transcript","read_material_passage","list_folder","import_materials","organize_folder","request_material_prepare","list_schedule"].includes(name);
   if((current.binding || current.trust_policy_supported) && (workspaceTool||old||name==="open_canvas")){
    let focus;
    try{focus=JSON.parse(await readFile(join(directory,"active-desk.json"),"utf8"));}catch(e){if(e.code!=="ENOENT")throw e;}
@@ -115,14 +115,14 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
    }
   }
   if(old){
-   if(!current.binding)throw Error("请先在前台确认打开目标画布");
+   if(!current.binding)throw Object.assign(Error("请先在前台确认打开目标画布"),{status:403});
    const result=await deskClient(origin,current.binding.key,updateLease)(name,args,signal);
    if(name==="propose")current.submitted=true;
    return result;
   }
   const sameCanvas=name==="open_canvas" && current.binding?.canvas_id===args.canvas_id;
   const key=workspaceTool||sameCanvas?current.binding?.key:current.key;
-  if(!key)throw Error("请先在前台确认打开目标画布");
+  if(!key)throw Object.assign(Error("请先在前台确认打开目标画布"),{status:403});
   let result=await request(key);
   if ((name==="open_canvas" || name==="create_canvas") && result.state==="pending") {
    current.binding=undefined;
@@ -137,7 +137,7 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
   }
   return [{type:"text",text:JSON.stringify(result)}];
  }
- return (name,args,signal)=>{
+ const execute=(name,args,signal)=>{
   const pending=queue.then(()=>invoke(name,args,signal)).catch(error=>{
    // Discard a revoked handle. Never replay a failed write automatically.
    if(error.status===401)current=undefined;
@@ -145,4 +145,6 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
   });
   queue=pending.catch(()=>{});return pending;
  };
+ execute.foreground=()=>current && !current.expired && current.expires_at*1000>Date.now()?current.binding?.canvas_id??null:null;
+ return execute;
 }

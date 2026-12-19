@@ -57,6 +57,8 @@ func (g *Graph) Resolve(root *os.Root, raw string) (Destination, error) {
 	out.URI = link
 	out.Kind = u.Host
 	switch u.Host {
+	case "term", "card":
+		return g.resolveCard(root, u, id, obj)
 	case "space":
 		out.SpaceID = g.Spaces[id].ID
 	case "canvas":

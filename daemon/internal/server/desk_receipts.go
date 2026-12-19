@@ -475,7 +475,9 @@ func (s *Server) reverseDeskReceipt(ctx context.Context, r deskReceipt) ([]strin
 			s.quizzesChanged(id)
 		}
 		return nil, nil
-	case "request_lecture_download":
+	case "bind_canvas_course":
+		return s.undoBindCourse(ctx, r, receipt)
+	case "request_lecture_transcribe", "request_lecture_download":
 		var jobs []string
 		b, e := json.Marshal(receipt["job_ids"])
 		if e != nil {
