@@ -3,6 +3,7 @@ import 'canvas_ports.dart';
 import 'canvas_tool_widgets.dart';
 import '../../l10n/l10n.dart';
 import 'canvas_snap.dart';
+import 'canvas_pointer_contacts.dart';
 
 import 'dart:math' as math;
 import 'dart:ui';
@@ -11,6 +12,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'study_agent_ui.dart';
+import 'study_interaction_widgets.dart';
 import 'study_document.dart';
 import 'study_transform.dart';
 
@@ -31,29 +33,49 @@ mixin StudyConnectionTools on EditingBase {
         d.pluginsIn(Rect.fromCircle(center: point, radius: .01)).any((o) => o.rect.contains(point))) {
       return false;
     }
-    final hit = connectionAt(d, point);
-    if (hit == null) return false;
-    final link = hit.link;
-    final from = editableConnectionCard(d, link.from);
-    final to = editableConnectionCard(d, link.to);
-    final fixed = from == null || to == null
-        ? null
-        : hit.fromEnd
-        ? to
-        : from;
-    final edge = hit.fromEnd ? link.toEdge : link.fromEdge;
-    links.begin(
-      LinkPress(
-        e.pointer,
-        e.position,
-        d,
-        fixed,
-        edge ?? (fixed == null ? StudyCardEdge.left : StudyCardTransform(fixed).nearestEdge(hit.fixedPoint)),
-        slop: e.kind == PointerDeviceKind.touch ? kTouchSlop : 6,
-        reconnect: (link: link, fromEnd: hit.fromEnd),
+    final link = connectionAt(d, point);
+    if (link == null) return false;
+    links.begin(LinkPress(e.pointer, e.position, d, null, StudyCardEdge.left,
+        slop: e.kind == PointerDeviceKind.touch ? kTouchSlop : 6, body: link));
+    return true;
+  }
+
+  PointerEvent _local(PointerEvent event) {
+    final surface = canvasScope.input.inputSurface.currentContext!.findRenderObject() as RenderBox;
+    return event.transformed(Matrix4.inverted(surface.getTransformTo(null)));
+  }
+
+  Widget _endpoint(StudyDocument d, StudyConnection link, bool fromEnd, Offset fixedPoint) {
+    final chrome = StudyChrome.of(context);
+    return Tooltip(
+      message: fromEnd ? l10n.studyCanvasReconnectStart : l10n.studyCanvasReconnectEnd,
+      child: Listener(
+        key: ValueKey(fromEnd ? 'canvas-reconnect-from' : 'canvas-reconnect-to'),
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (event) {
+          if (event.buttons != kPrimaryButton || event.kind == PointerDeviceKind.invertedStylus) return;
+          final fixed = editableConnectionCard(d, fromEnd ? link.to : link.from);
+          if (fixed == null || document != d || d.connectionById(link.id) != link) return;
+          if (!canvasScope.input.routeContact(_local(event) as PointerDownEvent)) return;
+          canvasScope.input.contacts.claim(CanvasGesture.connectionDragging);
+          final edge = fromEnd ? link.toEdge : link.fromEdge;
+          links.begin(LinkPress(event.pointer, event.position, d, fixed,
+              edge ?? StudyCardTransform(fixed).nearestEdge(fixedPoint),
+              reconnect: (link: link, fromEnd: fromEnd)));
+        },
+        onPointerMove: (event) => canvasScope.input.move(_local(event) as PointerMoveEvent),
+        onPointerUp: (event) => canvasScope.input.up(_local(event)),
+        onPointerCancel: (event) => canvasScope.input.up(_local(event)),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.grab,
+          child: SizedBox.square(dimension: 36, child: Center(child: CanvasAppear(
+            child: Container(width: 14, height: 14,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: chrome.paper,
+                  border: Border.all(color: chrome.accent, width: 2.5))),
+          ))),
+        ),
       ),
     );
-    return true;
   }
 
   @override
@@ -81,12 +103,12 @@ mixin StudyConnectionTools on EditingBase {
             canvasScope.viewport.visibleWorld,
             links: [link],
           ).firstOrNull;
-          final metric = curve?.path.computeMetrics().firstOrNull;
+          final metric = curve?.geometry.metric;
           final middle = metric?.getTangentForOffset(metric.length / 2)?.position;
           if (middle == null) return const SizedBox.shrink();
           final anchor = middle * d.zoom + d.camera;
           final view = Offset.zero & canvasScope.viewport.size;
-          if (!curve!.path.getBounds().inflate(12 / d.zoom).overlaps(canvasScope.viewport.visibleWorld)) {
+          if (!curve!.geometry.bounds.inflate(12 / d.zoom).overlaps(canvasScope.viewport.visibleWorld)) {
             return const SizedBox.shrink();
           }
           Offset inside(Offset p, double w, double h) => Offset(
@@ -94,7 +116,7 @@ mixin StudyConnectionTools on EditingBase {
             p.dy.clamp(8.0, math.max(8.0, view.height - h - 8)),
           );
           // Keep the controls near the visible line even when an endpoint is offscreen.
-          final top = curve.path.getBounds().top * d.zoom + d.camera.dy;
+          final top = curve.geometry.bounds.top * d.zoom + d.camera.dy;
           final width = editable ? 164.0 : 36.0;
           final bar = inside(
             Offset(
@@ -160,6 +182,11 @@ mixin StudyConnectionTools on EditingBase {
           Widget at(Offset p, Widget child) => Positioned(left: p.dx, top: p.dy, child: child);
           return Stack(
             children: [
+              if (editable)
+                for (final start in [true, false])
+                  at(canvasScope.viewport.toScreen(start ? curve.geometry.start : curve.geometry.end) -
+                      const Offset(18, 18),
+                    _endpoint(d, link, start, start ? curve.geometry.end : curve.geometry.start)),
               at(
                 bar,
                 surface(
@@ -299,6 +326,7 @@ mixin StudyConnectionTools on EditingBase {
                             ),
                             onFieldSubmitted: (value) {
                               final label = value.trim();
+                              if (!checkCanvasLabel(context, label)) return;
                               if (label == link.label && link.showLabel == label.isNotEmpty) {
                                 panel(CanvasEdgePanel.label);
                                 return;

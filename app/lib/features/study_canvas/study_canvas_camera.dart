@@ -30,8 +30,9 @@ class ViewportController extends ViewportBase with StudyViewport {
   Timer? viewportTimer;
   @override
   void releaseOverviewReaders() {
-    if (!canvasScope.input.pdfPinching &&
-        visibility.overview &&
+    if (canvasScope.input.pdfPinching) return;
+    visibility.endPinch();
+    if (visibility.overview &&
         canvasScope.reader.pdfBodies.values.any((key) => key.currentState != null)) {
       visibility.revision.value++;
     }
@@ -66,7 +67,7 @@ class ViewportController extends ViewportBase with StudyViewport {
     motion.syncZoom(d);
     cameraRevision.value++;
     scheduleViewportSave();
-    visibility.cameraMoved(visibleWorld, d.zoom);
+    visibility.cameraMoved(visibleWorld, d.zoom, pinching: canvasScope.input.pdfPinching);
   }
 
   @override

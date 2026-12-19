@@ -216,6 +216,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get studyCanvasLabelTooLong => '文字太长，请缩短后再保存。部分表情会占用更多空间。';
+
+  @override
   String get studyPlainLink => '仅插入链接';
 
   @override
@@ -657,6 +660,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyLinkSubmit => '获取字幕';
 
   @override
+  String get studyCanvasEraseLimit => '这次局部擦除会超出笔迹上限，请改用整笔擦除。';
+
+  @override
   String get studyInkMissing => '卡片范围内没有可用的笔迹，请缩小书写区域后再试。';
 
   @override
@@ -688,6 +694,48 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyParseUpload => '仅上传下列原始页图像，不含手写批注。';
+
+  @override
+  String get studyCanvasLeft => '左对齐';
+
+  @override
+  String get studyCanvasCenterX => '水平居中';
+
+  @override
+  String get studyCanvasRight => '右对齐';
+
+  @override
+  String get studyCanvasTop => '顶对齐';
+
+  @override
+  String get studyCanvasCenterY => '垂直居中';
+
+  @override
+  String get studyCanvasBottom => '底对齐';
+
+  @override
+  String get studyCanvasDistributeX => '水平等间距';
+
+  @override
+  String get studyCanvasDistributeY => '垂直等间距';
+
+  @override
+  String get studyCanvasWidth => '统一宽度';
+
+  @override
+  String get studyCanvasHeight => '统一高度';
+
+  @override
+  String get studyCanvasGrid => '整理为网格';
+
+  @override
+  String get studyCanvasReconnectStart => '拖动重连起点';
+
+  @override
+  String get studyCanvasReconnectEnd => '拖动重连终点';
+
+  @override
+  String get studyCanvasArrange => '对齐与排版';
 
   @override
   String get studyPdfAnnotate => '旁白批注';
@@ -7054,7 +7102,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyConnectionLimit => '画布最多可保存 4000 条连线';
 
   @override
-  String get studyCardLimit => '画布卡片超过 2000 张';
+  String get studyCardLimit => '每张画布最多容纳 2000 个卡片和插件对象，请先移除一些再试';
 
   @override
   String get studyAddText => '添加文字笔记';

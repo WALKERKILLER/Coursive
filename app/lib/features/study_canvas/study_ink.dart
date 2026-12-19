@@ -64,6 +64,13 @@ class StudyStroke {
   final int color;
   final double width;
   final StudyBrush? brush;
+
+  // Save validation applies to every chunk, including attached annotations.
+  static const minWidth = .1, maxWidth = 200.0;
+  double get minScale => minWidth / width;
+  double get maxScale => maxWidth / width;
+  double scaledWidth(double scale) => (width * scale).clamp(minWidth, maxWidth);
+
   late final Rect bounds = points.fold<Rect>(
     Rect.fromCircle(center: points.first.p, radius: width),
     (r, p) => r.expandToInclude(Rect.fromCircle(center: p.p, radius: width)),

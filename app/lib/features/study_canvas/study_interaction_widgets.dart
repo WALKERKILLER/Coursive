@@ -163,13 +163,65 @@ class CanvasInteractionFeedback extends CustomPainter {
       }
     }
 
+    void badge(String text, Offset at) {
+      final label = TextPainter(
+        text: TextSpan(text: text, style: TextStyle(fontSize: 12, color: state.chrome.paper,
+          fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()])),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final width = label.width + 12, height = label.height + 6;
+      final start = Offset((at.dx - width / 2).clamp(0.0, math.max(0.0, size.width - width)),
+          at.dy.clamp(0.0, math.max(0.0, size.height - height)));
+      canvas.drawRRect(RRect.fromRectAndRadius(start & Size(width, height), const Radius.circular(6)),
+          Paint()..color = accent);
+      label.paint(canvas, start + const Offset(6, 3));
+      label.dispose();
+    }
+
+    final preview = s.edits.selectionTransform.boxPreview;
+    if (preview != null && s.input.marquee != null) {
+      final r = s.input.marquee!;
+      final wash = Paint()..color = accent.withValues(alpha: .08);
+      canvas.drawRect(Rect.fromPoints(screen(r.topLeft), screen(r.bottomRight)), wash);
+      final visible = s.viewport.visibleWorld;
+      for (final c in d.cardsById(preview.cards)) {
+        if (!c.visualBounds.overlaps(visible)) continue;
+        final outline = Path()..addPolygon(c.corners.map(screen).toList(), true);
+        canvas.drawPath(outline, wash);
+        canvas.drawPath(outline, line);
+      }
+      final gestures = <String>{};
+      for (final id in preview.ink) {
+        final stroke = d.strokeById(id);
+        if (stroke == null) continue;
+        gestures.add(stroke.gesture);
+        final b = stroke.bounds;
+        if (b.overlaps(visible)) {
+          canvas.drawRect(Rect.fromPoints(screen(b.topLeft), screen(b.bottomRight)), wash);
+        }
+      }
+      badge('${preview.cards.length + gestures.length}', screen(r.bottomRight) + const Offset(18, 8));
+    }
     final drag = s.edits.selectionTransform.drag;
     if (drag != null) {
       if (drag.operation == DragOperation.copy) {
         dash(Path()..addRect(Rect.fromPoints(screen(drag.frame.topLeft), screen(drag.frame.bottomRight))));
       }
-      for (final guide in drag.guides) {
-        canvas.drawLine(screen(guide.from), screen(guide.to), line);
+    }
+    final guides = s.edits.selectionTransform;
+    final alpha = guides.opacity;
+    if (alpha > 0 && guides.guides.isNotEmpty) {
+      final pen = Paint()..color = accent.withValues(alpha: alpha)..strokeWidth = 1.2;
+      for (final guide in guides.guides) {
+        final a = screen(guide.from), b = screen(guide.to);
+        canvas.drawLine(a, b, pen);
+        if (guide.length case final distance? when alpha >= .4) {
+          final cap = a.dy == b.dy ? const Offset(0, 4) : const Offset(4, 0);
+          canvas.drawLine(a - cap, a + cap, pen);
+          canvas.drawLine(b - cap, b + cap, pen);
+          final at = (a + b) / 2;
+          if ((Offset.zero & size).contains(at)) badge('${distance.round()}', at + const Offset(0, -11));
+        }
       }
     }
     final loop = s.input.erasing ? s.input.eraserLasso : s.input.lasso;

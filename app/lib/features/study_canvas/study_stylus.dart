@@ -68,7 +68,7 @@ mixin StudyStylus on InkInputBase {
       } else {
         canvasScope.tools.chooseTool(StudyTool.eraser);
       }
-      unawaited(HapticFeedback.selectionClick());
+      if (!MediaQuery.disableAnimationsOf(context)) unawaited(HapticFeedback.selectionClick());
       return;
     }
     if (value['type'] != 'prediction' ||
@@ -84,14 +84,16 @@ mixin StudyStylus on InkInputBase {
     final x = value['x'], y = value['y'], samples = value['points'];
     if (box == null || x is! num || y is! num || samples is! List) return;
     final actual = Offset(x.toDouble(), y.toDouble());
-    if ((actual - lastRealStylusPosition).distance > 3) return;
+    if (!actual.isFinite || (actual - lastRealStylusPosition).distance > 3) return;
+    var previous = Offset.zero;
     final preview = <InkPoint>[];
     for (final sample in samples.take(8)) {
       if (sample is! List || sample.length != 3 || sample.any((v) => v is! num || !v.isFinite)) {
         continue;
       }
       final p = Offset((sample[0] as num).toDouble(), (sample[1] as num).toDouble());
-      if ((p - actual).distance > 48) continue;
+      if (!inkGesture.motion.accepts(p - actual, previous)) break;
+      previous = p - actual;
       preview.add(
         InkPoint(
           canvasScope.viewport.toWorld(box.globalToLocal(p)),
@@ -100,11 +102,13 @@ mixin StudyStylus on InkInputBase {
       );
     }
     clearPrediction();
+    if (preview.isEmpty) return;
     predicted = preview;
-    if (preview.isNotEmpty) acceptedPredictions++;
+    acceptedPredictions++;
     canvasScope.scene.repaintInk();
     // A stopped pen cannot leave a predicted hook on screen indefinitely.
-    predictionExpiry = Timer(const Duration(milliseconds: 48), () {
+    predictionExpiry = Timer(const Duration(milliseconds: 24), () {
+      lastRealStylusTime = null;
       if (mounted) clearPrediction();
     });
   }

@@ -243,6 +243,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get studyCanvasLabelTooLong =>
+      'Shorten the text to save it. Some emoji take up extra space.';
+
+  @override
   String get studyPlainLink => 'Insert link only';
 
   @override
@@ -706,6 +710,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyLinkSubmit => 'Get captions';
 
   @override
+  String get studyCanvasEraseLimit =>
+      'This cut would exceed the ink limit. Switch to the whole-stroke eraser.';
+
+  @override
   String get studyInkMissing =>
       'No usable ink in this card. Try a smaller region.';
 
@@ -742,6 +750,48 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get studyParseUpload =>
       'Upload only this page image, excluding handwritten notes.';
+
+  @override
+  String get studyCanvasLeft => 'Align left';
+
+  @override
+  String get studyCanvasCenterX => 'Align horizontal centers';
+
+  @override
+  String get studyCanvasRight => 'Align right';
+
+  @override
+  String get studyCanvasTop => 'Align top';
+
+  @override
+  String get studyCanvasCenterY => 'Align vertical centers';
+
+  @override
+  String get studyCanvasBottom => 'Align bottom';
+
+  @override
+  String get studyCanvasDistributeX => 'Distribute horizontal gaps';
+
+  @override
+  String get studyCanvasDistributeY => 'Distribute vertical gaps';
+
+  @override
+  String get studyCanvasWidth => 'Match width';
+
+  @override
+  String get studyCanvasHeight => 'Match height';
+
+  @override
+  String get studyCanvasGrid => 'Tidy into a grid';
+
+  @override
+  String get studyCanvasReconnectStart => 'Drag to reconnect start';
+
+  @override
+  String get studyCanvasReconnectEnd => 'Drag to reconnect end';
+
+  @override
+  String get studyCanvasArrange => 'Align and arrange';
 
   @override
   String get studyPdfAnnotate => 'Annotate';
@@ -7095,7 +7145,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyLayerUnavailable => '当前图层已隐藏或锁定';
 
   @override
-  String get studyInkLimit => '本画布笔迹已接近上限，请另建课次画布';
+  String get studyInkLimit =>
+      'This canvas is near its ink limit. Start another canvas to keep writing.';
 
   @override
   String get studyMaterials => '学习材料';
@@ -7127,7 +7178,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyConnectionLimit => '画布最多可保存 4000 条连线';
 
   @override
-  String get studyCardLimit => '画布卡片超过 2000 张';
+  String get studyCardLimit =>
+      'A canvas holds up to 2,000 cards and plugin objects. Remove some and try again.';
 
   @override
   String get studyAddText => '添加文字笔记';

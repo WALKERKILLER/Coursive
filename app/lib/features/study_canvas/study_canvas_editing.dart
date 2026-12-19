@@ -585,13 +585,22 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
 
   @override
   Future<void> undo() async {
+    // Match the keyboard guard when a second hand taps the toolbar.
+    if (canvasScope.input.contacts.active) return;
     await document?.undo();
   }
 
   @override
-  void redo() => document?.redo();
+  void redo() {
+    if (canvasScope.input.contacts.active) return;
+    document?.redo();
+  }
+
   @override
-  void finishErase({required bool cancel}) => document?.finishErase(cancel: cancel);
+  void finishErase({required bool cancel}) {
+    canvasScope.viewport.visibility.pictures.endErase();
+    document?.finishErase(cancel: cancel);
+  }
 
   @override
   /// One pointer sequence, including a stroke split across storage chunks,
