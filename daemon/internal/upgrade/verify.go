@@ -70,7 +70,7 @@ func (in Inputs) Verify(ctx context.Context, source, shadow string) (Ledger, err
 	if err != nil {
 		return l, err
 	}
-	if len(plan) != len(l.Inputs) || mappingHash(t, plan) != l.MappingDigest {
+	if len(plan) != len(l.Inputs) || mappingHash(t, plan) != l.MappingDigest || !slices.Equal(t.Repairs, l.Repairs) {
 		return l, errors.New("migration mapping changed")
 	}
 	for i, entry := range plan {

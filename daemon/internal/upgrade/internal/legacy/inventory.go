@@ -45,6 +45,18 @@ type Tree struct {
 	Links    spaces.LinkCodec
 	Paths    map[string]spaces.Material
 	Metadata map[string]string
+	// Repairs lists the defects in the old library that conversion fixed
+	// instead of refusing it, in the order found.
+	Repairs []Repair
+}
+
+// Repair is one kind of defect fixed during conversion: a duplicate course
+// folder merged at Path, or Count links whose Missing target no longer exists.
+type Repair struct {
+	Kind    string `json:"kind"`
+	Path    string `json:"path,omitempty"`
+	Missing string `json:"missing,omitempty"`
+	Count   int    `json:"count,omitempty"`
 }
 type identity struct {
 	ID       string          `json:"id"`
@@ -141,8 +153,21 @@ func Discover(ctx context.Context, root *os.Root, libraryID string) (*Tree, erro
 			return nil, err
 		}
 		key := "course:" + c.ID
-		if c.ID == "" || t.Spaces[key] != nil {
+		if c.ID == "" {
 			return nil, fmt.Errorf("invalid course identity %q", c.ID)
+		}
+		// A course re-added or re-synced into a second folder keeps its ID.
+		// Both folders describe one course, so they become one Space.
+		if prior := t.Spaces[key]; prior != nil {
+			var raw json.RawMessage
+			if err := spaces.Read(root, file.Name, &raw); err != nil {
+				return nil, err
+			}
+			prior.Sources = append(prior.Sources, spaces.Source{CourseID: c.ID, Provider: c.Provider, Metadata: raw})
+			t.Owners[path.Dir(file.Name)] = prior
+			t.Metadata[file.Name] = prior.Dir() + "/space.json"
+			t.Repairs = append(t.Repairs, Repair{Kind: "course_merged", Path: path.Dir(file.Name)})
+			continue
 		}
 		s := f.NewSpace(key, c.Title)
 		s.Capabilities = []string{"course", "schedule"}

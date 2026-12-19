@@ -112,6 +112,18 @@ func (c LinkCodec) Rewrite(text string) (string, error) {
 	return result.String(), nil
 }
 
+// Unresolved lists the links in text that Rewrite would refuse.
+func (c LinkCodec) Unresolved(text string) []string {
+	var out []string
+	for _, span := range linkSpans(text) {
+		raw := strings.TrimRight(text[span[0]:span[1]], ",.;!")
+		if _, err := c.Resolve(raw); err != nil {
+			out = append(out, raw)
+		}
+	}
+	return out
+}
+
 func (c LinkCodec) Check(text string, resolve func(host, id, object string) bool) error {
 	for _, span := range linkSpans(text) {
 		raw := strings.TrimRight(text[span[0]:span[1]], ",.;!")
