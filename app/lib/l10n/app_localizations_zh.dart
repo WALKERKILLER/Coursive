@@ -9410,6 +9410,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get obsidianSaveLocation => '保存位置';
 
   @override
+  String get obsidianMermaid => '将简单流程图导出为 Mermaid';
+
+  @override
   String get obsidianAutoExport => '笔记变化后自动导出';
 
   @override
@@ -10439,4 +10442,103 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get providerTongjiBlurb => '需在同济校园网或 VPN 内访问';
+
+  @override
+  String get fabricTheorem => '定理';
+
+  @override
+  String get fabricProof => '证明';
+
+  @override
+  String get fabricPitfall => '易错点';
+
+  @override
+  String get fabricWarning => '注意';
+
+  @override
+  String get fabricTip => '提示';
+
+  @override
+  String get fabricExample => '示例';
+
+  @override
+  String get fabricDetails => '详情';
+
+  @override
+  String get fabricCopyRow => '复制此行';
+
+  @override
+  String get fabricFilter => '筛选表格';
+
+  @override
+  String get fabricSteps => '分步推导';
+
+  @override
+  String get fabricCheck => '随堂快测';
+
+  @override
+  String get fabricCompare => '对比';
+
+  @override
+  String get fabricActions => '下一步';
+
+  @override
+  String get fabricPin => '钉到画布';
+
+  @override
+  String get fabricSource => '查看源码';
+
+  @override
+  String get fabricExpand => '全部展开';
+
+  @override
+  String get fabricCollapse => '全部收起';
+
+  @override
+  String get fabricAnswer => '输入你的答案';
+
+  @override
+  String get fabricCorrect => '回答正确';
+
+  @override
+  String get fabricIncorrect => '再想一想';
+
+  @override
+  String get fabricAskStep => '此步不懂';
+
+  @override
+  String get fabricPlain => '偏好简洁纯文本回复';
+
+  @override
+  String get fabricReset => '重置';
+
+  @override
+  String get fabricFormula => '公式探索';
+
+  @override
+  String get fabricPlot => '函数图像';
+
+  @override
+  String get fabricCards => '概念翻卡';
+
+  @override
+  String get fabricFlow => '流程图';
+
+  @override
+  String get fabricPrevious => '上一张';
+
+  @override
+  String get fabricNext => '下一张';
+
+  @override
+  String get fabricFlip => '翻面';
+
+  @override
+  String get fabricMissing => '无法在此处查看该内容';
+
+  @override
+  String get fabricOpenSource => '查看来源';
+
+  @override
+  String get fabricSubmit => '提交答案';
 }

@@ -175,6 +175,20 @@ class _UnknownView extends StatelessWidget {
   }
 }
 
+/// Only resolve a tool result owned by its still-enabled view provider.
+Widget? pluginToolView(BuildContext context, Map view) {
+  final plugin = view['plugin'];
+  final kind = view['kind'];
+  if (plugin is! String || kind is! String || !pluginViewBuilders.containsKey(kind)) return null;
+  final store = context.watch<PluginStore?>();
+  if (store == null || !store.active.any((p) => p['id'] == plugin &&
+      ((p['views'] as List?)?.contains(kind) == true ||
+       ((p['contributes'] as Map?)?['blocks'] as List?)?.contains(kind) == true))) {
+    return null;
+  }
+  return PluginView(view: view.cast<String, dynamic>());
+}
+
 /// A fenced ```coursive-view block (`{"kind": ..., "data": ...}`) in Markdown,
 /// drawn when an active plugin declares the kind in `contributes.blocks`.
 Widget? coursiveViewBlock(BuildContext context, String lang, String code) {

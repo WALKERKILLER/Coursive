@@ -287,3 +287,20 @@ func TestExportObsidianScope(t *testing.T) {
 		t.Fatal("a course outside the scope keeps its note")
 	}
 }
+
+func TestObsidianTeachingDiagramOptIn(t *testing.T) {
+	lib, ctx := newTestLibrary(t)
+	if _, err := lib.SaveNote(ctx, store.Note{Title: "Flow", Body: "~~~ui:flow\nA[Start] -> B[Done]\n~~~"}); err != nil {
+		t.Fatal(err)
+	}
+	vault := t.TempDir()
+	for _, enabled := range []bool{false, true, false} {
+		if _, err := lib.ExportObsidian(ctx, vault, "", export.KnowledgeScope{ObsidianMermaid: enabled}); err != nil {
+			t.Fatal(err)
+		}
+		md := readFile(t, filepath.Join(vault, export.ObsidianFolder, "未归类笔记", "Flow.md"))
+		if strings.Contains(md, "```mermaid") != enabled || strings.Contains(md, "Start → Done") == enabled {
+			t.Fatalf("mermaid=%t %s", enabled, md)
+		}
+	}
+}

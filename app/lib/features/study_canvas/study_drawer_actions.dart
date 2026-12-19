@@ -1,4 +1,7 @@
 import 'canvas_config.dart';
+import 'study_ui_fabric_bridge.dart';
+import '../../widgets/ui_fabric/fabric_parser.dart';
+import '../chat/chat_session_adapter.dart';
 import 'canvas_ports.dart';
 import '../../core/api.dart';
 import '../../l10n/l10n.dart';
@@ -117,11 +120,25 @@ mixin CanvasDrawerActions on DrawerBase {
   }
 
   @override
-  Future<void> keepDrawerTurn(Map turn, String session) async {
+  Future<void> keepDrawerTurn(Map turn, String session) => _paste(turn, session);
+
+  @override
+  Future<void> keepDrawerBlock(Map turn, String session, FabricBlock block, Map<String, String> localState) async {
+    if (block.fallback || block.kind == 'actions' || !block.closed || turn['state'] != 'done') return;
+    if (!fabricBlocks(turn['answer'] as String).any((b) => b.source == block.source)) return;
+    await _paste(turn, session, block: block, localState: localState);
+  }
+
+  Future<void> _paste(Map turn, String session, {FabricBlock? block, Map<String, String>? localState}) async {
     final d = document;
     if (d == null || !d.editable(d.activeLayer)) return;
     final id = turn['id'] as String, answer = turn['answer'] as String;
-    final title = '${turn['question']}'.characters.take(60).toString();
+    final pinId = block == null ? id : '$id#${block.hash}';
+    final name = block?.title.replaceAll(fabricMarkers, '').trim() ?? '';
+    final title = String.fromCharCodes((name.isEmpty ? '${turn['question'] ?? ''}' : name)
+        .replaceAll(RegExp(r'[\r\n]+'), ' ').runes.take(60));
+    final text = studyCanvasAnswer(block == null ? answer : '# $title\n\n${block.source}');
+    if (text.trim().isEmpty) return;
     final anchors = studyAnswerSources(turn, d.cards, widget.canvasId);
     final first = anchors.firstOrNull;
     final source = first == null
@@ -129,15 +146,15 @@ mixin CanvasDrawerActions on DrawerBase {
         : first.kind == 'ink'
         ? d.linkedInkBounds(first.strokeIds, region: first.inkRegion) ?? first.region
         : d.cards.where((c) => c.id == first.objectId).firstOrNull?.visualBounds;
-    final rect = placeNear(source, const Size(400, 240));
+    final rect = placeNear(source, block == null ? const Size(400, 240) : const Size(460, 360));
     try {
-      if (studyAnswerNeedsDraft(turn)) {
+      if (block == null && studyAnswerNeedsDraft(turn)) {
         final task = drawerHash('$session/$id');
         if (!await canvasScope.mount.flush() || !mounted) return;
         await canvasScope.desk.loadDeskDrafts();
         if (!mounted) return;
         if (!canvasScope.desk.deskDrafts.any((draft) => draft['id'] == task)) {
-          final parts = studyPlainAnswer(answer)
+          final parts = text
               .split(RegExp(r'\n(?=#{1,2} )'))
               .where((s) => s.trim().isNotEmpty)
               .toList();
@@ -176,7 +193,7 @@ mixin CanvasDrawerActions on DrawerBase {
         }
         return;
       }
-      var card = pinnedCard(turn, session, const []);
+      var card = pinnedCard({...turn, 'id': pinId}, session, const []);
       if (card == null) {
         if (d.cards.length >= 2000) {
           toast(l10n.studyCardLimit, kind: ToastKind.warning);
@@ -188,11 +205,14 @@ mixin CanvasDrawerActions on DrawerBase {
           layer: d.activeLayer,
           rect: rect,
           title: title,
-          text: studyPlainAnswer(answer),
+          text: text,
+          format: 'markdown',
           documentId: id,
-          generation: studyPinGeneration(session, id),
+          generation: studyPinGeneration(session, pinId),
           sources: anchors,
         );
+        final core = panelKey.currentState?.core;
+        migrateFabricState(card, core == null ? null : chatFabricState(core), '$session/$id', local: localState);
         d.checkpoint();
         d.cards.add(card);
         pendingDrawerPastes.add(card.id);
@@ -207,7 +227,7 @@ mixin CanvasDrawerActions on DrawerBase {
       try {
         if (!await canvasScope.mount.flush() ||
             !mounted ||
-            !await drawerSignal('answer_pasted', id, session: session, card: card.id)) {
+            !await drawerSignal('answer_pasted', pinId, session: session, card: card.id)) {
           pendingDrawerPastes.add(card.id);
         }
       } catch (_) {

@@ -137,7 +137,7 @@ func (l *Service) ExportObsidian(ctx context.Context, vault, folder string, scop
 		slides: map[string][]store.Slide{},
 		res:    ObsidianResult{Root: root, Conflicts: []string{}, Vault: vaultErr == nil},
 	}
-	e.conv = &portable.Converter{Lib: e, Place: func(rel string) string { return e.names.place(rel) }, Use: func(rel string) { e.copies[rel] = true }}
+	e.conv = &portable.Converter{Lib: e, Mermaid: scope.ObsidianMermaid, Place: func(rel string) string { return e.names.place(rel) }, Use: func(rel string) { e.copies[rel] = true }}
 	if err := e.run(); err != nil {
 		return e.res, err
 	}

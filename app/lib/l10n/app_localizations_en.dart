@@ -9495,6 +9495,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get obsidianSaveLocation => '保存位置';
 
   @override
+  String get obsidianMermaid => 'Export simple flow charts as Mermaid';
+
+  @override
   String get obsidianAutoExport => '笔记变化后自动导出';
 
   @override
@@ -10553,4 +10556,103 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get providerTongjiBlurb => '需在同济校园网或 VPN 内访问';
+
+  @override
+  String get fabricTheorem => 'Theorem';
+
+  @override
+  String get fabricProof => 'Proof';
+
+  @override
+  String get fabricPitfall => 'Pitfall';
+
+  @override
+  String get fabricWarning => 'Warning';
+
+  @override
+  String get fabricTip => 'Tip';
+
+  @override
+  String get fabricExample => 'Example';
+
+  @override
+  String get fabricDetails => 'Details';
+
+  @override
+  String get fabricCopyRow => 'Copy row';
+
+  @override
+  String get fabricFilter => 'Filter table';
+
+  @override
+  String get fabricSteps => 'Walkthrough';
+
+  @override
+  String get fabricCheck => 'Quick check';
+
+  @override
+  String get fabricCompare => 'Compare';
+
+  @override
+  String get fabricActions => 'Next steps';
+
+  @override
+  String get fabricPin => 'Pin to canvas';
+
+  @override
+  String get fabricSource => 'View Markdown';
+
+  @override
+  String get fabricExpand => 'Expand all';
+
+  @override
+  String get fabricCollapse => 'Collapse all';
+
+  @override
+  String get fabricAnswer => 'Your answer';
+
+  @override
+  String get fabricCorrect => 'Correct';
+
+  @override
+  String get fabricIncorrect => 'Try again';
+
+  @override
+  String get fabricAskStep => 'Ask about this step';
+
+  @override
+  String get fabricPlain => 'Prefer concise, plain Markdown replies';
+
+  @override
+  String get fabricReset => 'Reset';
+
+  @override
+  String get fabricFormula => 'Formula';
+
+  @override
+  String get fabricPlot => 'Function plot';
+
+  @override
+  String get fabricCards => 'Flashcards';
+
+  @override
+  String get fabricFlow => 'Flow diagram';
+
+  @override
+  String get fabricPrevious => 'Previous card';
+
+  @override
+  String get fabricNext => 'Next card';
+
+  @override
+  String get fabricFlip => 'Flip card';
+
+  @override
+  String get fabricMissing => 'Unable to show this item here';
+
+  @override
+  String get fabricOpenSource => 'Open source';
+
+  @override
+  String get fabricSubmit => 'Submit answer';
 }

@@ -106,7 +106,7 @@ test("legacy model choices migrate locally and ignore a peer across restarts and
 	const p = await start();
 	assert.equal(await p.currentModel(), chat);
 	assert.equal(await p.visionModel(), visual);
-	assert.deepEqual(p.prefs, { ...selected, ...portable });
+	assert.deepEqual(p.prefs, { ...selected, ...portable, plainReplies: false });
 	await p.setPrefs({ provider: "tablet", model: "explicit-offline", vision: "" });
 	assert.deepEqual(JSON.parse(await readFile(shared)), portable);
 	assert.equal(await (await start()).currentModel(), undefined);

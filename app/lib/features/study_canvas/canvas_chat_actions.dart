@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../chat/chat_canvas_actions.dart';
 import 'canvas_ports.dart';
+import 'study_ui_fabric_bridge.dart';
 import 'study_card.dart';
 import 'study_content.dart';
 import 'study_evidence.dart';
@@ -49,6 +50,15 @@ class CanvasChatActions implements ChatCanvasActions {
 
   @override
   void revealCard(StudyCard card) => owner.drawer.revealCard(card);
+
+  @override
+  Widget? resolveFabricRef(String kind, String id) => canvasFabricRef(owner, kind, id);
+
+  @override
+  void seekRecording(int seconds) {
+    final lecture = owner.widget.player?.lectureId;
+    if (lecture != null) owner.evidence.showCanvasRecording(lecture, seconds * 1000, play: true);
+  }
 
   @override
   void followEvidence(Map ref) => owner.evidence.followEvidence(ref);

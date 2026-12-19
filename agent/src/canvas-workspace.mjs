@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { Type } from "typebox";
+import { validateFabricNote } from "./ui-fabric.mjs";
 import { neutralize } from "./canvas-evidence-text.mjs";
 
 const str = (maxLength = 120) => Type.String({ minLength: 1, maxLength });
@@ -347,6 +348,7 @@ export class CanvasWorkspace {
       if(op.sources && (!Array.isArray(op.sources) || op.sources.some(token=>![...this.tokens.values()].includes(token))))throw Error("引用须使用本轮证据编号");
       if(this.skill && !["add","connect"].includes(op.op))throw Error("学习技能只允许添加草稿");
       if(this.skill==="handout" && op.op==="add" && !evidence_ids?.length && !op.sources?.length)throw Error("请先核实每张卡片的来源");
+      if (op.text !== undefined) validateFabricNote(op.text, evidence_ids);
       if (evidence_ids?.length) op.sources = evidence_ids.map((id) => this.token(id));
       if (op.op === "add" || op.op === "add_quiz_card") {
         op.x ??= this.viewport[0] + 48;

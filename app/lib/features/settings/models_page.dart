@@ -734,6 +734,19 @@ class _PreferencesState extends State<_Preferences> {
             ],
             SwitchListTile(
               contentPadding: const EdgeInsets.only(left: Space.xs),
+              secondary: const Icon(Icons.notes_rounded),
+              value: prefs['plainReplies'] == true,
+              onChanged: (v) async {
+                try {
+                  await a.setPrefs({'plainReplies': v});
+                } catch (_) {
+                  if (context.mounted) showToast(context, l10n.modelPrefsSaveFailed, kind: ToastKind.error);
+                }
+              },
+              title: Text(l10n.fabricPlain),
+            ),
+            SwitchListTile(
+              contentPadding: const EdgeInsets.only(left: Space.xs),
               secondary: const Icon(Icons.title_rounded),
               value: prefs['autoTitle'] != false,
               onChanged: (v) => a.setPrefs({'autoTitle': v}),

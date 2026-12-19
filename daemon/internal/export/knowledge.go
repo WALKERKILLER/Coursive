@@ -33,6 +33,7 @@ type KnowledgeDoc struct {
 // are always exported. Narrowing the scope removes the pages it no longer
 // covers, unless they were edited at the target.
 type KnowledgeScope struct {
+	ObsidianMermaid bool     `json:"-"`                 // target-only preference, off by default
 	Courses         []string `json:"courses,omitempty"` // course ids; empty means every course
 	SkipTranscripts bool     `json:"skip_transcripts,omitempty"`
 }

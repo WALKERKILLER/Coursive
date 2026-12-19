@@ -1,3 +1,4 @@
+import {compactUiBlocks, fabricSourceIds, quotationText, uiFabricPrompt} from "./ui-fabric.mjs";
 import {skillPrompt} from "./builtin-skills.mjs";
 import {ExecutionContext,ToolRegistry} from "./tool-registry/index.mjs";
 import { prepareFiles } from "./attachments.mjs";
@@ -58,9 +59,9 @@ export const stripMarkers=t=>t.replace(LEGACY_CITATION,"").replace(MARKER,"").re
 export function conversationMessages(turns,key,{course=false,drawer=false}={}) {
  // Outline drafts are reviewed in their own panel, not replayed as answers.
  // A course conversation keeps its history while the selection changes.
- const messages = (turns??[]).filter(t=>["done","applied","pending"].includes(t.state)&&(drawer || (course?t.context_scope==="course":t.context_key===key))&&typeof t.question==="string"&&typeof t.answer==="string").slice(-8).flatMap(t=>[
+ const messages = (turns??[]).filter(t=>["done","applied","pending"].includes(t.state)&&(drawer || (course?t.context_scope==="course":t.context_key===key))&&typeof t.question==="string"&&typeof t.answer==="string").slice(-8).flatMap((t,i,history)=>[
  {role:"user",timestamp:0,content:[{type:"text",text:(drawer ? stripMarkers(t.question).slice(0,2500)+historyCoordinates(t) : t.question.slice(0,4000))}]},
- {role:"assistant",timestamp:0,content:[{type:"text",text:stripMarkers(t.answer).slice(0,6000)}],stopReason:"stop",
+ {role:"assistant",timestamp:0,content:[{type:"text",text:stripMarkers(i < history.length - 2 ? compactUiBlocks(t.answer) : t.answer).slice(0,6000)}],stopReason:"stop",
   // Saved turns retain text, not provider usage. Zero lets the SDK estimate
   // context from text without inventing historical token counts or charges.
   usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}}}
@@ -238,7 +239,7 @@ const compact=t=>t.replace(/[\s\p{P}]/gu,"");
  * narrow literal check (from #31): paraphrase, code and image notes pass.
  */
 export function invalidQuotations(raw,scope){
- const invalid=new Set(),text=String(raw).replace(/```[\s\S]*?```/g,"").replace(/`[^`\n]*`/g,"");
+ const invalid=new Set(),text=quotationText(String(raw));
  for(const m of text.matchAll(QUOTED_CITATION)){
   const cited=citationIds(m[2]??m[3]).map(id=>scope.evidence.get(id)).filter(Boolean);
   if(!cited.length||cited.some(e=>e.kind==="visual_observation"))continue;
@@ -293,6 +294,7 @@ export function assembleAnswer(raw,issued,max=12000){
  if(text.length>max)text=text.slice(0,max).replace(/\[\[[^\]]*\]?$/,"");
  const order=[];
  text=text.replace(/\[\[e:(e\d+)\]\]/g,(m,id)=>{if(order.includes(id))return m;if(order.length>=24)return "";order.push(id);return m;});
+ for(const id of fabricSourceIds(text))if(issued.has(id))used.add(id);
  for(const id of used)if(!order.includes(id)&&order.length<24)order.push(id);
  const kept=suggestions.filter(s=>s.kind!=="open_source"||order.includes(s.evidence_id));
  return {answer:text,evidence:order.map(id=>issued.get(id)),suggestions:kept};
@@ -570,6 +572,7 @@ export class CanvasRunner {
       return scope.execute(t.name,t.arguments,signal);
    });
    const tools=registry.list();
+   const fabricPrompt=uiFabricPrompt(question,this.pipeline.prefs);
    const initialPrompt=previous.length?CLARIFICATION_SYSTEM:SYSTEM;
    const locateTeacher = course && !request.notebook_id && /哪(?:一)?节课|哪(?:一)?段(?:录[音像课]|视频)|老师.{0,12}(?:哪[里儿]|何时|在哪)|(?:回听|回看).{0,6}(?:老师|讲解)/u.test(question);
    let boundRefs=[];
@@ -615,7 +618,7 @@ export class CanvasRunner {
      view.thinking=thinkingText;
      view.thinking_ms=ms;
     };
-    try{res=await cancellable(canvasCompletion(this.pipeline.runtime,model,{systemPrompt:(round===0?initialPrompt:SYSTEM) + skillPrompt(request.drawer?.skill,this.pipeline.prefs) + (drawer ? "\n涉及画布或课件时先查再答。根据当前焦点、@引用和历史来源坐标定位题目。找不到卡片用 list_canvas_cards 翻页检索。用 read_canvas_card 或 read_material_page 读原件；扫描页、图表题用 include_image。学生明确问手写时用 inspect_canvas_view。直接讲题，不介绍清单或内部权限，不让学生给已在画布上的资料截图。遇到看图阻塞时只说一两句并使用界面恢复按钮。称呼画布卡片时始终使用可读标题（label），不要在回复中暴露内部卡片 ID（如 note-01、object-...）。当用户已划选原文片段（quote / selected_excerpt）时，直接围绕该片段讲解，再结合所在卡片上下文补充。\nFor an explicitly requested set of cards, end with a separate line [[keep:cards]]. Ordinary explanations, including long or sectioned answers, have no delivery marker." : ""),messages,tools},{signal,maxTokens:6000},preview,onThinking),signal);}
+    try{res=await cancellable(canvasCompletion(this.pipeline.runtime,model,{systemPrompt:(round===0?initialPrompt:SYSTEM) + fabricPrompt + skillPrompt(request.drawer?.skill,this.pipeline.prefs) + (drawer ? "\n涉及画布或课件时先查再答。根据当前焦点、@引用和历史来源坐标定位题目。找不到卡片用 list_canvas_cards 翻页检索。用 read_canvas_card 或 read_material_page 读原件；扫描页、图表题用 include_image。学生明确问手写时用 inspect_canvas_view。直接讲题，不介绍清单或内部权限，不让学生给已在画布上的资料截图。遇到看图阻塞时只说一两句并使用界面恢复按钮。称呼画布卡片时始终使用可读标题（label），不要在回复中暴露内部卡片 ID（如 note-01、object-...）。当用户已划选原文片段（quote / selected_excerpt）时，直接围绕该片段讲解，再结合所在卡片上下文补充。\nFor an explicitly requested set of cards, end with a separate line [[keep:cards]]. Ordinary explanations, including long or sectioned answers, have no delivery marker." : ""),messages,tools},{signal,maxTokens:6000},preview,onThinking),signal);}
     catch(e){signal.throwIfAborted();throw new CanvasModelFailure(canvasModelError(e));}
     const finalThinking=res.content.filter(c=>c.type==="thinking" && typeof c.thinking==="string" && c.thinking).map(c=>c.thinking).join("\n").slice(0,24000);
     if(finalThinking && !view.thinking){

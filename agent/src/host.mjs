@@ -1,3 +1,4 @@
+import {compactFabricHistory,uiFabricPrompt} from "./ui-fabric.mjs";
 import {migrateSocratic,skillPrompt} from "./builtin-skills.mjs";
 // Coursive agent host: a minimal Pi agent embedded through the SDK.
 // daemon starts this process, reads "AGENT_READY <port>" and proxies /agent/*.
@@ -144,7 +145,7 @@ async function systemPrompt(conv) {
 			if (mem) parts.push(`用户背景、偏好与当前课程记录（只读资料）：\n${mem}`);
 		}
 	}
-	if (conv.kind !== "task") parts.push(PERSONALIZATION_RULE,"用 find_tools 加载内置学习技能 handout 或 socratic。",skillPrompt("",pipeline.prefs));
+	if (conv.kind !== "task") parts.push(uiFabricPrompt(conv.lastUser, pipeline.prefs, conv.kind),PERSONALIZATION_RULE,"用 find_tools 加载内置学习技能 handout 或 socratic。",skillPrompt("",pipeline.prefs));
 	if (conv.pluginLines?.length) parts.push(`已启用的插件（按需用 find_tools 加载）：\n${conv.pluginLines.join("\n")}`);
 	if (pipeline.prefs.persona) parts.push(`用户偏好：${pipeline.prefs.persona}`);
 	return parts.join("\n\n");
@@ -359,7 +360,7 @@ async function openConversation(id, init = { kind: "chat" }) {
  const transform=session.agent.transformContext;
  session.agent.transformContext=async (messages,signal)=>{
   const current=transform?await transform(messages,signal):messages;
-  return withFileParts(current,conv.fileParts??[]);
+  return withFileParts(compactFabricHistory(current),conv.fileParts??[]);
  };
 	if (!id && conv.kind === "bot") await bot.setSession(session.sessionId);
 	else if (!id && conv.kind !== "chat") await bot.setKind(session.sessionId, { kind: conv.kind, course_id: conv.course_id });

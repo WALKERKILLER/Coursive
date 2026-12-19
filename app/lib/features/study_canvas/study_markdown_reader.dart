@@ -1,4 +1,6 @@
 import 'canvas_config.dart';
+import 'study_ui_fabric_bridge.dart';
+import '../../widgets/ui_fabric/fabric_parser.dart';
 import 'canvas_ports.dart';
 import '../../core/reference_navigation.dart';
 import '../../core/study_reference.dart';
@@ -98,9 +100,13 @@ mixin StudyMarkdownEditing on MaterialReaderBase {
     Widget? rendered,
   }) {
     final header = sectionOffset == null && block < 0 && body == card.text
-        ? coursiveMarkdownBodyStart(body)
+        ? math.max(coursiveMarkdownBodyStart(body), pinnedFabricPrefix(card))
         : 0;
     if (header > 0) body = body.substring(header);
+    final fabricIndex = FabricIndex();
+    for (var i=0; i<block; i++) {
+      fabricIndex.add(card.blocks[i].text);
+    }
     final rawOffset = sectionOffset ?? (header == 0 ? null : header);
     final links = canvasScope.media.lectureLinks;
     final content = MarkdownTimeScope(
@@ -122,6 +128,9 @@ mixin StudyMarkdownEditing on MaterialReaderBase {
           rendered ??
           CoursiveMarkdown(
             body,
+            fabric: cardFabric(canvasScope, card, blockIndex: block, offset: header),
+            fabricPrefix: fabricIndex.preceding,
+            fabricRepeats: block <= 0 ? const {} : fabricIndex.add(body),
             allowRemoteImages: !card.assistantMarkdown,
             lectureId: links.resolve(card).lectureId ?? '',
             onRef: openMarkdownReference,

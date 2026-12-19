@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'study_content.dart';
+import '../../widgets/ui_fabric/fabric_state.dart';
 import '../plugins/srs.dart';
 import 'study_transcript.dart';
 import 'study_geometry.dart';
@@ -256,8 +257,8 @@ class StudyCard {
       const {'note', 'explanation', 'knowledge', 'practice'}.contains(type);
   String get contentText {
     final value = generated ? blocks.map((b) => b.plainText).join('\n') : text;
-    final keys = responses.keys.toList()..sort();
-    return responses.isEmpty
+    final keys = responses.keys.where((k) => !k.startsWith('_ui.')).toList()..sort();
+    return keys.isEmpty
         ? value
         : '$value\n用户作答\n${keys.map((k) => '$k: ${responses[k]}').join('\n')}';
   }
@@ -361,7 +362,14 @@ class StudyCard {
         )
         ..unfoldedLayoutWidth = unfoldedLayoutWidth
         ..settledPlacement = settledPlacement;
+  void pruneFabricState() {
+    if (linkedNote && text.isEmpty) return;
+    final active = savedFabricResponses(responses, [text, for (final b in blocks) b.text]);
+    if (active.length != responses.length) responses = active;
+  }
+
   Map<String, dynamic> json() {
+    pruneFabricState();
     final frame = collapsed && unfoldedLayoutWidth != null
         ? withLayoutWidth(unfoldedLayoutWidth!)
         : rect;
@@ -401,7 +409,7 @@ class StudyCard {
       if (originAnchor != null) 'origin_anchor': originAnchor!.json(),
       if (srs != null) 'srs': srs!.json(),
       if (transcript != null) 'transcript': transcript!.json(),
-      'responses': responses,
+      'responses': Map.of(responses),
       'blocks': blocks.map((b) => b.json()).toList(),
       'sources': sources.map((a) => a.json()).toList(),
     };

@@ -206,6 +206,8 @@ test('assembly keeps issued markers only, numbers by first use and bounds sugges
  assert.equal(r.answer,'A [[e:e2]] B  C [[e:e1]][[e:e2]] [[e:e3]]');
  assert.deepEqual(r.evidence.map(e=>e.id),['e2','e1','e3']);
  assert.deepEqual(r.suggestions,[{kind:'open_source',evidence_id:'e3'},{kind:'ask_followup',text:'再举一例'}]);
+ const actions=assembleAnswer('```ui:actions\n- open_source: e2\n- open_source: e99\n```\n```dart\n- open_source: e3\n```',issued);
+ assert.deepEqual(actions.evidence,[{id:'e2'}]);
  const forged=assembleAnswer('x [[e:e99]] [[next:open_source:e99]]',issued);
  assert.equal(forged.answer,'x');assert.deepEqual(forged.evidence,[]);assert.deepEqual(forged.suggestions,[]);
  const short=assembleAnswer('课堂补充 [[e2]] [[e99]]',issued);
@@ -395,4 +397,36 @@ test('drawer binding reports a busy sync before contacting a model', async () =>
   assert.equal(bindings,1);
   assert.equal(completions,0);
  }
+});
+
+test("compact old components before clipping and preserve two fresh answers", () => {
+  const answer="```ui:steps\ntitle: Lesson\n"+"x".repeat(6100)+"\n```\nimportant";
+  const fresh="```ui:plot\nexpr: x\n```";
+  const turns=[answer,fresh,fresh].map(answer=>({question:"why",answer,state:"done"}));
+  const messages=conversationMessages(turns,"",{drawer:true});
+  assert.match(messages[1].content[0].text,/Lesson \(ui:steps\)\]\nimportant/);
+  assert.equal(messages[3].content[0].text,fresh);
+  assert.equal(messages[5].content[0].text,fresh);
+  assert.ok(Buffer.byteLength(JSON.stringify(messages))<=8192);
+});
+
+test("quotation repair sees teaching fences, exempts Python and strips forged IDs",async()=>{
+  let round=0;
+  const runner=new CanvasRunner({
+    currentModel:async()=>({id:"fixture"}),
+    runtime:{completeSimple:async(_model,input)=>{
+      round++;
+      assert.equal(input.systemPrompt.split("普通问答只用 Markdown").length,2);
+      if(round===1)return message([tool("a","read_document_selection",{source_id:"pdf-selection"})]);
+      const quote="“这是来源中根本没有出现过的一整段原句”[[e:e1]]";
+      if(round>2)assert.match(JSON.stringify(input.messages.at(-1)),/系统引用核验/);
+      const kind=["ui:steps","ui:compare","python"][round-2];
+      return message([{type:"text",text:"```"+kind+"\n"+quote+"\n```\n```ui:steps\n[[e:e99]]\n```"}],"stop");
+    }}
+  },{call:async()=>context()});
+  const run=await runner.start({canvas_id:"lec:L",lecture_id:"L",question:"推导",selection:{revision:7}});
+  const result=await settled(runner,run.id);
+  assert.equal(result.state,"done");
+  assert.equal(round,4);
+  assert.doesNotMatch(result.answer,/e99/);
 });

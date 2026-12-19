@@ -48,6 +48,8 @@ type Converter struct {
 	// NoDeepLinks keeps timestamps and lecture links as plain text, for
 	// targets that only accept web links (Notion).
 	NoDeepLinks bool
+	// Mermaid enables simple diagrams for Markdown targets supporting them.
+	Mermaid bool
 }
 
 // Doc identifies the document being converted.
@@ -56,31 +58,11 @@ type Doc struct {
 	LectureID string // lecture that bare timestamps refer to; "" when none
 }
 
-var fenceLine = regexp.MustCompile("^\\s*(```|~~~)")
-
-// Markdown converts one document. Fenced code is copied unchanged.
+// Markdown lowers teaching blocks, then rewrites links outside code.
 func (c *Converter) Markdown(md string, doc Doc) string {
-	var out, text strings.Builder
-	fence := false
-	flush := func() {
-		out.WriteString(c.text(text.String(), doc))
-		text.Reset()
-	}
-	lines := strings.SplitAfter(md, "\n")
-	for _, line := range lines {
-		isFence := fenceLine.MatchString(line)
-		if fence || isFence {
-			flush()
-			out.WriteString(line)
-			if isFence {
-				fence = !fence
-			}
-		} else {
-			text.WriteString(line)
-		}
-	}
-	flush()
-	return out.String()
+	return mapTeaching(md, func(s string) string { return c.text(s, doc) }, func(block teachingBlock, body string) string {
+		return c.text(block.markdown(body, c.Mermaid && !c.NoDeepLinks), doc)
+	}, false)
 }
 
 // Regions that are copied (code, $ math) or converted (\( \), \[ \], bare
@@ -218,7 +200,7 @@ func (c *Converter) link(image bool, label, raw string, doc Doc) string {
 	seg := strings.Split(strings.Trim(u.Path, "/"), "/")
 	q := u.Query()
 	file := func(rel string) string {
-		if rel == "" || strings.Contains(rel, "..") || !c.Lib.FileExists(rel) {
+		if c.Lib == nil || c.Place == nil || c.Use == nil || rel == "" || strings.Contains(rel, "..") || !c.Lib.FileExists(rel) {
 			return label
 		}
 		c.Use(rel)
@@ -240,7 +222,7 @@ func (c *Converter) link(image bool, label, raw string, doc Doc) string {
 		}
 		return fmt.Sprintf("[%s](%s)", label, LectureLink(id, sec))
 	case "slide":
-		if len(seg) < 2 {
+		if c.Lib == nil || len(seg) < 2 {
 			return label
 		}
 		idx, err := strconv.Atoi(seg[1])

@@ -16759,6 +16759,12 @@ abstract class AppLocalizations {
   /// **'保存位置'**
   String get obsidianSaveLocation;
 
+  /// No description provided for @obsidianMermaid.
+  ///
+  /// In zh, this message translates to:
+  /// **'将简单流程图导出为 Mermaid'**
+  String get obsidianMermaid;
+
   /// No description provided for @obsidianAutoExport.
   ///
   /// In zh, this message translates to:
@@ -18612,6 +18618,204 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'需在同济校园网或 VPN 内访问'**
   String get providerTongjiBlurb;
+
+  /// No description provided for @fabricTheorem.
+  ///
+  /// In zh, this message translates to:
+  /// **'定理'**
+  String get fabricTheorem;
+
+  /// No description provided for @fabricProof.
+  ///
+  /// In zh, this message translates to:
+  /// **'证明'**
+  String get fabricProof;
+
+  /// No description provided for @fabricPitfall.
+  ///
+  /// In zh, this message translates to:
+  /// **'易错点'**
+  String get fabricPitfall;
+
+  /// No description provided for @fabricWarning.
+  ///
+  /// In zh, this message translates to:
+  /// **'注意'**
+  String get fabricWarning;
+
+  /// No description provided for @fabricTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'提示'**
+  String get fabricTip;
+
+  /// No description provided for @fabricExample.
+  ///
+  /// In zh, this message translates to:
+  /// **'示例'**
+  String get fabricExample;
+
+  /// No description provided for @fabricDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'详情'**
+  String get fabricDetails;
+
+  /// No description provided for @fabricCopyRow.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制此行'**
+  String get fabricCopyRow;
+
+  /// No description provided for @fabricFilter.
+  ///
+  /// In zh, this message translates to:
+  /// **'筛选表格'**
+  String get fabricFilter;
+
+  /// No description provided for @fabricSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'分步推导'**
+  String get fabricSteps;
+
+  /// No description provided for @fabricCheck.
+  ///
+  /// In zh, this message translates to:
+  /// **'随堂快测'**
+  String get fabricCheck;
+
+  /// No description provided for @fabricCompare.
+  ///
+  /// In zh, this message translates to:
+  /// **'对比'**
+  String get fabricCompare;
+
+  /// No description provided for @fabricActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一步'**
+  String get fabricActions;
+
+  /// No description provided for @fabricPin.
+  ///
+  /// In zh, this message translates to:
+  /// **'钉到画布'**
+  String get fabricPin;
+
+  /// No description provided for @fabricSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看源码'**
+  String get fabricSource;
+
+  /// No description provided for @fabricExpand.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部展开'**
+  String get fabricExpand;
+
+  /// No description provided for @fabricCollapse.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部收起'**
+  String get fabricCollapse;
+
+  /// No description provided for @fabricAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入你的答案'**
+  String get fabricAnswer;
+
+  /// No description provided for @fabricCorrect.
+  ///
+  /// In zh, this message translates to:
+  /// **'回答正确'**
+  String get fabricCorrect;
+
+  /// No description provided for @fabricIncorrect.
+  ///
+  /// In zh, this message translates to:
+  /// **'再想一想'**
+  String get fabricIncorrect;
+
+  /// No description provided for @fabricAskStep.
+  ///
+  /// In zh, this message translates to:
+  /// **'此步不懂'**
+  String get fabricAskStep;
+
+  /// No description provided for @fabricPlain.
+  ///
+  /// In zh, this message translates to:
+  /// **'偏好简洁纯文本回复'**
+  String get fabricPlain;
+
+  /// No description provided for @fabricReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置'**
+  String get fabricReset;
+
+  /// No description provided for @fabricFormula.
+  ///
+  /// In zh, this message translates to:
+  /// **'公式探索'**
+  String get fabricFormula;
+
+  /// No description provided for @fabricPlot.
+  ///
+  /// In zh, this message translates to:
+  /// **'函数图像'**
+  String get fabricPlot;
+
+  /// No description provided for @fabricCards.
+  ///
+  /// In zh, this message translates to:
+  /// **'概念翻卡'**
+  String get fabricCards;
+
+  /// No description provided for @fabricFlow.
+  ///
+  /// In zh, this message translates to:
+  /// **'流程图'**
+  String get fabricFlow;
+
+  /// No description provided for @fabricPrevious.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一张'**
+  String get fabricPrevious;
+
+  /// No description provided for @fabricNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一张'**
+  String get fabricNext;
+
+  /// No description provided for @fabricFlip.
+  ///
+  /// In zh, this message translates to:
+  /// **'翻面'**
+  String get fabricFlip;
+
+  /// No description provided for @fabricMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法在此处查看该内容'**
+  String get fabricMissing;
+
+  /// No description provided for @fabricOpenSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看来源'**
+  String get fabricOpenSource;
+
+  /// No description provided for @fabricSubmit.
+  ///
+  /// In zh, this message translates to:
+  /// **'提交答案'**
+  String get fabricSubmit;
 }
 
 class _AppLocalizationsDelegate

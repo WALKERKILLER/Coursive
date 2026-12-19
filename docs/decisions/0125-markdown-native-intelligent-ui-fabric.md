@@ -2,14 +2,14 @@
 
 ## Status
 
-Proposed
+Accepted
 Class: architecture
 
 ## Context and Problem Statement
 
-Coursive's assistant sidebar and study canvas currently render model responses primarily as static Markdown prose, LaTeX and tables via [coursive_markdown.dart](../../app/lib/widgets/coursive_markdown.dart). Existing structured view mechanisms are split across two narrow paths: closed JSON `coursive-view` blocks in [plugin_views.dart](../../app/lib/features/plugins/plugin_views.dart) (wired only in [assistant_panel.dart](../../app/lib/features/assistant/assistant_panel.dart) for plugin-declared kinds) and the Plugin Fabric `DeclarativeRenderer` in [declarative_renderer.dart](../../app/lib/features/plugins/declarative_renderer.dart) ([spec 0032](../specs/0032-ui-extension-protocol.md), [decision 0033](0033-plugin-fabric-and-ui-extension-protocol.md)), whose `chart`, `math`, `mediaRef`, `sourceRef` and `canvasGraph` nodes remain placeholders and whose nested JSON format is verbose for streaming LLM output.
+Learners need to inspect a derivation, vary a parameter or answer a question without leaving the [shared conversation](../../app/lib/features/chat/chat_citations.dart) or changing a passage under their ink. The stored document must remain readable in a plain Markdown editor. A long answer can arrive in small increments, and a partially generated block already has readers.
 
-Learners need ChatGPT-style interactive learning widgets (step-by-step derivations, parameter-driven formula and function plots, inline quick checks, flashcards, comparison matrices and flow diagrams) inside both the sidebar chat and persistent canvas cards, while preserving Coursive's core invariants: minimal LLM token usage, valid local-first Markdown storage, deterministic export to Obsidian and Notion, grounded citation verification ([decision 0029](0029-host-issued-evidence-markers.md)), stylus-first canvas interaction and zero arbitrary script execution.
+[Plugin views](../../app/lib/features/plugins/plugin_views.dart) require an enabled provider. The [declarative renderer](../../app/lib/features/plugins/declarative_renderer.dart) accepts structured documents under [spec 0032](../specs/0032-ui-extension-protocol.md) and [decision 0033](0033-plugin-fabric-and-ui-extension-protocol.md). Neither a tool identifier in prose nor a model-generated fence grants access to a plugin or permission to write.
 
 ## Decision Drivers
 
@@ -31,19 +31,18 @@ Learners need ChatGPT-style interactive learning widgets (step-by-step derivatio
 
 Chosen option: D. Coursive keeps standard Markdown as the single durable text representation and layers a host-owned Intelligent UI Fabric on top of `CoursiveMarkdown`.
 
-Standard Markdown constructs (callouts, `<details>`, GFM tables, checklists) upgrade automatically at zero token cost (Tier 0). High-value interactive learning widgets use compact line-oriented `ui:<kind>` fenced blocks that avoid JSON syntax noise and LaTeX double-escaping, reducing structured output tokens by roughly 60%–72% compared to equivalent JSON payloads while streaming line-by-line (Tier 1). Heavy tool-backed artifacts (`quiz`, `timeline`, plugin views) bind through single-line `ui:ref` blocks (Tier 2) and share native widgets with Spec 0032's `DeclarativeRenderer`. Surface behavior diverges explicitly by host policy (`sidebar`, `assistant`, `canvas`, `aside`, `reader`): canvas widget state persists in existing `StudyCard.responses` under `_ui.<blockHash>.<key>` so `card.text` and passage anchors never shift, stylus and pan tools retain hit-test priority, and `daemon/internal/portable` deterministically lowers `ui:*` blocks to plain Markdown on export.
+The [renderer](../../app/lib/widgets/coursive_markdown.dart) recognizes ordinary disclosures, tables and checklists without extra model output. Teaching components use line-oriented `ui:<kind>` fences. Each complete line can render before the fence closes. A `ui:ref` identifies an authorized tool result so the model can omit its payload.
 
-This decision complements [decision 0005](0005-plugins-as-pi-extensions-with-declarative-views.md), [decision 0029](0029-host-issued-evidence-markers.md), [decision 0033](0033-plugin-fabric-and-ui-extension-protocol.md) and [decision 0106](0106-reversible-local-assistant-actions.md) without superseding them. Normative contracts are drafted in [draft-intelligent-ui-fabric-protocol.md](../specs/draft-intelligent-ui-fabric-protocol.md) and [draft-intelligent-ui-fabric-surfaces.md](../specs/draft-intelligent-ui-fabric-surfaces.md).
+Hosts supply surface policies and keep interaction state outside the streaming Markdown tree. Canvas cards use `StudyCard.responses`, leaving UTF-16 passage anchors in `card.text` intact. The canvas gives ink priority over controls. Both [portable export](../../daemon/internal/portable/ui_fallback.go) and [client copy](../../app/lib/widgets/ui_fabric/fabric_fallback.dart) lower the same source to plain Markdown.
+
+This decision complements [decision 0005](0005-plugins-as-pi-extensions-with-declarative-views.md), [decision 0029](0029-host-issued-evidence-markers.md), [decision 0033](0033-plugin-fabric-and-ui-extension-protocol.md) and [decision 0106](0106-reversible-local-assistant-actions.md) without superseding them. Normative contracts live in [draft-intelligent-ui-fabric-protocol.md](../specs/draft-intelligent-ui-fabric-protocol.md) and [draft-intelligent-ui-fabric-surfaces.md](../specs/draft-intelligent-ui-fabric-surfaces.md).
 
 ### Consequences
 
-- Good: stored conversations, canvas cards and notes stay readable Markdown everywhere, and external exports degrade deterministically at zero token cost.
-- Good: line-oriented micro-DSL syntax cuts structural token overhead sharply versus JSON and removes LaTeX backslash escaping failures in smaller models.
-- Good: native Flutter rendering plus a pure-Dart math evaluator deliver 60 fps canvas zoom/pan and stylus compatibility across all five target platforms with zero script execution risk.
-- Good: unifies the fragmented `coursive-view` and `DeclarativeRenderer` placeholder paths onto one host-owned widget catalog.
-- Bad: Coursive must maintain a small cross-platform parser specification (Dart and Go) synchronized via shared fixtures.
-- Bad: interactive freedom is bounded to the host component catalog and safe math expressions rather than arbitrary web apps.
-- Mitigation: share a single golden fixture suite (`docs/specs/fixtures/ui-fabric/cases.json`) across Flutter and Go tests, enforce strict size/line/depth caps with graceful fallback, and keep Spec 0032 L3 isolated Web UI available for opt-in heavy plugin labs.
+- A single Markdown source supports live interaction, local storage and deterministic export.
+- Native controls share a bounded math evaluator and plotting primitives. The model cannot add code to the component catalog.
+- The host must maintain two parsers. The [shared fixtures](../specs/fixtures/ui-fabric/cases.json) check their interpretation of incomplete, oversized and ordinary fences.
+- The catalog limits layout freedom. Rich plugin documents retain their own approval and resource boundaries.
 
 ## Pros and Cons of the Options
 
@@ -70,7 +69,7 @@ This decision complements [decision 0005](0005-plugins-as-pi-extensions-with-dec
 ## Links
 
 - Design reference (PRD): [intelligent-ui-fabric.md](../intelligent-ui-fabric.md)
-- Draft contracts: [draft-intelligent-ui-fabric-protocol.md](../specs/draft-intelligent-ui-fabric-protocol.md), [draft-intelligent-ui-fabric-surfaces.md](../specs/draft-intelligent-ui-fabric-surfaces.md)
+- Contracts: [draft-intelligent-ui-fabric-protocol.md](../specs/draft-intelligent-ui-fabric-protocol.md), [draft-intelligent-ui-fabric-surfaces.md](../specs/draft-intelligent-ui-fabric-surfaces.md)
 - Related repository decisions: [0005](0005-plugins-as-pi-extensions-with-declarative-views.md), [0029](0029-host-issued-evidence-markers.md), [0033](0033-plugin-fabric-and-ui-extension-protocol.md), [0106](0106-reversible-local-assistant-actions.md)
 - Tracking epic: https://github.com/WALKERKILLER/Coursive/issues/173
 - Google A2UI specification and repository: https://github.com/a2ui-project/a2ui and https://a2ui.org/

@@ -12,6 +12,9 @@ import 'package:coursive/features/study_canvas/text_fingerprint.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:coursive/widgets/md_reader.dart';
+import 'package:coursive/features/study_canvas/study_drawer_view.dart';
+import 'package:coursive/widgets/ui_fabric/components/plot.dart';
+import 'package:coursive/widgets/ui_fabric/fabric_context.dart';
 import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart' show sheet;
 import 'support/study_pdf.dart' as pdf;
@@ -306,6 +309,33 @@ void main() {
     await t.tap(find.widgetWithText(MenuItemButton, '整卡总结'));
     await t.pumpAndSettle();
     expect(find.widgetWithText(TextButton, '返回原文'), findsNothing);
+    await fixture.close(t);
+  });
+
+  testWidgets('narrow components and a sorted table keep the passage offsets around them', (t) async {
+    final source = imported()
+      ..rect = const Rect.fromLTWH(240, 200, 400, 900)
+      ..text =
+          '# 对比\n\n```ui:compare\ncols: 方法 | 适用\n夹逼 | 有界\n洛必达 | 0/0 型\nverdict: 先放缩\n```\n\n'
+          '| 名 | 值 |\n| --- | --- |\n| 乙 | 2 |\n| 甲 | 1 |\n\n多头注意力并行子空间';
+    final key = await fixture.open(t, _AsideApi((sheet()..cards.add(source)).json()));
+    await t.tap(find.text('值', findRichText: true));
+    await t.pumpAndSettle();
+    expect(
+      t.getTopLeft(find.text('甲', findRichText: true)).dy,
+      lessThan(t.getTopLeft(find.text('乙', findRichText: true)).dy),
+    );
+    final paragraph = t.renderObject<RenderParagraph>(
+      find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == '多头注意力并行子空间').first,
+    );
+    await selectRange(t, paragraph, 0, 5);
+    await t.tap(find.text('加注释'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('保存'));
+    await t.pumpAndSettle();
+    final note = key.currentState!.document!.cards.singleWhere((c) => c.passageNote);
+    expect(note.sources.single.quote, '多头注意力');
+    expect(note.sources.single.start, source.text.indexOf('多头注意力'));
     await fixture.close(t);
   });
 
@@ -744,6 +774,33 @@ void main() {
     },
   );
 
+  for (final component in [
+    '~~~ui:compare\ncols: kind | value\none | 1\ntwo | 2\n~~~',
+    '| rank | tag |\n| --- | --- |\n| 10 | first |\n| 2 | second |',
+    '~~~ui:flow\nB[Middle] -> C[End]\nA[Start] -> B\n~~~',
+  ]) {
+    testWidgets('prose selection survives reordered content ${component.split('\n').first}', (t) async {
+      final card = imported()
+        ..rect = const Rect.fromLTWH(180, 120, 400, 600)
+        ..text = '**process** and process\n\n$component\n\nEnd of lesson';
+      final api = _AsideApi((sheet()..cards.add(card)).json());
+      final key = await fixture.open(t, api);
+      if (component.startsWith('|')) {
+        await t.tap(find.text('rank'));
+        await t.pumpAndSettle();
+      }
+      await selectWord(t, 12, 19);
+      await t.tap(find.text('加注释'));
+      await t.pumpAndSettle();
+      await t.enterText(annotationInput().last, '处理');
+      await t.tap(find.byTooltip('保存'));
+      await t.pumpAndSettle();
+      final source = key.currentState!.document!.cards.singleWhere((c) => c.generation == 'markdown-annotation').sources.single;
+      expect((source.start,source.quote), (card.text.lastIndexOf('process'), 'process'));
+      await fixture.close(t);
+    });
+  }
+
   testWidgets('a different annotation on each occurrence survives reopening', (
     t,
   ) async {
@@ -820,6 +877,42 @@ void main() {
     await t.tap(find.byKey(const ValueKey('drawer-capsule')));await t.pumpAndSettle();
     expect(find.text('进程是什么？'),findsOneWidget);
     expect(api.conversations.values.single['turns'],hasLength(1));
+    await fixture.close(t);
+  });
+
+  testWidgets('a focus reader aside ignores canvas LOD and carries picks to a pinned answer', (t) async {
+    final source=imported();
+    final aside=StudyCard(
+      id:'aside',type:'conversation',layer:'main',generation:'markdown-aside',
+      conversationId:'aside',title:'旁问 · process',rect:const Rect.fromLTWH(820,200,420,360),
+      sources:[StudyAnchor(id:'md-0-5-12',objectId:source.id,kind:'text',quote:'process')],
+    );
+    final api=_AsideApi((sheet()..cards.addAll([source,aside])).json());
+    final turn={'id':'plots','state':'done','question':'Practice',
+      'answer':'~~~ui:check\nq: Value?\na: *eight | nine\n~~~\n~~~ui:plot\nexpr: x\n~~~'};
+    api.conversations['aside']={'revision':1,'query':{'objects':['md']},'turns':[turn]};
+    final key=await fixture.open(t,api);
+    final doc=key.currentState!.document!;
+    final owner=t.widget<CanvasHistoricalAside>(find.byType(CanvasHistoricalAside).first).owner;
+    owner.reader.openMaterialReader(doc.cards.first);
+    await t.pumpAndSettle();
+    doc.zoom=.3;
+    owner.reader.showPassageCard(doc.cards.last);
+    await t.pumpAndSettle();
+    expect(find.byType(FabricPlot),findsOneWidget);
+    final host=t.widget<FabricPlot>(find.byType(FabricPlot)).expressions;
+    expect(host,isNotEmpty);
+    final asideBody=t.widgetList<CoursiveMarkdown>(find.byType(CoursiveMarkdown)).singleWhere((w)=>w.data.contains('ui:plot'));
+    expect(asideBody.fabric!.surface,UiFabricSurface.reader);
+    expect(asideBody.fabric!.canInteract,isNull);
+    await t.tap(find.text('eight',findRichText:true));
+    await t.pumpAndSettle();
+    expect(find.text('回答正确'),findsOneWidget);
+    owner.drawer.pinAnswer(turn,'aside');
+    await t.pumpAndSettle();
+    final card=doc.cards.singleWhere((c)=>c.pinnedAnswer);
+    expect(card.responses.entries.single.key,endsWith('.pick0'));
+    expect(card.responses.values.single,'0');
     await fixture.close(t);
   });
 
