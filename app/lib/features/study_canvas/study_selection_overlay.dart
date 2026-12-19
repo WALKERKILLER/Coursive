@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'study_arrangement.dart';
 import 'study_card.dart';
 import 'study_document.dart';
 import 'study_interaction_widgets.dart';
@@ -140,6 +141,7 @@ mixin StudySelectionOverlay on EditingBase {
           tooltip: linkStart == null ? l10n.studyRelateHint : l10n.studyRelateHereHint,
           onPressed: selectionBusy ? null : () => selectionJob(linkSelection),
         ),
+      if (region && groupSelected && arrangementCount(this) >= 2) arrangementMenu(this),
       if (region && groupSelected && regionCanTransform)
         CanvasBarAction(
           icon: groupTransform ? Icons.check : Icons.aspect_ratio,

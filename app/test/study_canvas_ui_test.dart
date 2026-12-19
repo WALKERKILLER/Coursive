@@ -280,7 +280,7 @@ void main() {
     expect(d.connections.single.direction, 'both');
   });
 
-  testWidgets('dragging either half of a relationship reconnects that end', (
+  testWidgets('only a visible endpoint grip can reconnect a relationship', (
     t,
   ) async {
     final doc = StudyDocument()
@@ -329,8 +329,26 @@ void main() {
     const firstHalf = Offset(552, 485), secondHalf = Offset(675, 485);
     const drop = Offset(610, 650);
 
+    Future<Offset> endpoint(String side) async {
+      final grip = find.byKey(ValueKey('canvas-reconnect-$side'));
+      if (grip.evaluate().isEmpty) {
+        await t.tapAt(screen(firstHalf));
+        await t.pumpAndSettle();
+      }
+      expect(grip, findsOneWidget);
+      return t.getCenter(grip);
+    }
+
+    final body = await t.startGesture(screen(firstHalf), kind: PointerDeviceKind.mouse);
+    await body.moveTo(screen(drop));
+    await t.pump();
+    expect(preview, findsNothing);
+    await body.up();
+    await t.pumpAndSettle();
+    expect(d.connections.single.from, 'a');
+    expect(d.canUndo, isFalse);
     final initialZoom = d.zoom;
-    final firstTouch = await t.startGesture(screen(firstHalf));
+    final firstTouch = await t.startGesture(await endpoint('from'));
     await firstTouch.moveBy(const Offset(0, 24));
     await t.pump();
     expect(preview, findsOneWidget);
@@ -347,7 +365,7 @@ void main() {
     final camera = (d.camera, d.zoom);
 
     final mouse = await t.startGesture(
-      screen(firstHalf),
+      await endpoint('from'),
       kind: PointerDeviceKind.mouse,
     );
     // Crossing the midpoint during the drag keeps the endpoint chosen at down.
@@ -392,7 +410,7 @@ void main() {
     expect(d.connections.single.toEdge, isNull);
     expect(d.canUndo, isFalse);
 
-    final cancelled = await t.startGesture(screen(secondHalf));
+    final cancelled = await t.startGesture(await endpoint('to'));
     await cancelled.moveTo(screen(drop));
     await cancelled.cancel();
     await t.pumpAndSettle();
@@ -400,7 +418,7 @@ void main() {
     expect(d.connections.single.to, 'b');
     expect(d.canUndo, isFalse);
 
-    final invalid = await t.startGesture(screen(secondHalf));
+    final invalid = await t.startGesture(await endpoint('to'));
     await invalid.moveTo(screen(const Offset(610, 580)));
     await invalid.up();
     await t.pumpAndSettle();
@@ -408,7 +426,7 @@ void main() {
     expect(d.canUndo, isFalse);
     expect((d.camera, d.zoom), camera);
 
-    final finger = await t.startGesture(screen(secondHalf));
+    final finger = await t.startGesture(await endpoint('to'));
     await finger.moveTo(screen(drop));
     await finger.up();
     await t.pumpAndSettle();

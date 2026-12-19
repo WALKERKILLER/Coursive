@@ -7,6 +7,24 @@ int _nextId = 0;
 double studyNumber(dynamic v, [double fallback = 0]) =>
     v is num && v.isFinite ? v.toDouble() : fallback;
 
+/// Project the extreme corner for each axis without allocating four corners.
+/// Use actual edge offsets, not width/2, to match fractional frame painting.
+Rect rotatedFrameBounds(Rect r, double angle) {
+  if (angle == 0) return r;
+  final center = r.center;
+  final left = r.left - center.dx, right = r.right - center.dx;
+  final top = r.top - center.dy, bottom = r.bottom - center.dy;
+  final c = math.cos(angle), s = math.sin(angle);
+  final x0 = left * c, x1 = right * c, x2 = top * s, x3 = bottom * s;
+  final y0 = left * s, y1 = right * s, y2 = top * c, y3 = bottom * c;
+  return Rect.fromLTRB(
+    center.dx + (math.min(x0, x1) - math.max(x2, x3)),
+    center.dy + (math.min(y0, y1) + math.min(y2, y3)),
+    center.dx + (math.max(x0, x1) - math.min(x2, x3)),
+    center.dy + (math.max(y0, y1) + math.max(y2, y3)),
+  );
+}
+
 double distanceToInkSegment(Offset p, Offset a, Offset b) {
   final v = b - a;
   final t = v.distanceSquared == 0

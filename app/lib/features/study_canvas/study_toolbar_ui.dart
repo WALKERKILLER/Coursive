@@ -198,8 +198,10 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
     }
     // Esc steps back one level: composer, selection, then a followed citation.
     if (k == LogicalKeyboardKey.escape) {
-      if (canvasScope.edits.selectionReady || canvasScope.edits.selection.isNotEmpty) {
-        canvasScope.edits.clearSelection();
+      final edits = canvasScope.edits;
+      if (edits.selectionReady || edits.selection.isNotEmpty ||
+          (edits.detail.region == null && edits.detail.strokeIds.isNotEmpty)) {
+        edits.clearSelection();
         return true;
       }
       return canvasScope.evidence.goBack();

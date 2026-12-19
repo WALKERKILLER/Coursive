@@ -3,11 +3,13 @@ import '../../l10n/l10n.dart';
 
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert' show utf8;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
+import 'canvas_link_geometry.dart';
 import 'spatial_list.dart';
 import 'study_card.dart';
 import 'study_content.dart';
@@ -30,6 +32,11 @@ typedef StudyDocument = DocumentModel;
 class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   static const currentFormatVersion = 9;
   static const _positionLockFormat = 8;
+  static const _maxObjects = 2000;
+
+  /// The saved canvas shares one object budget across cards and plugin output.
+  /// Pass the net change so replacements can still succeed on a full canvas.
+  bool canAddObjects([int delta = 1]) => cards.length + pluginObjects.length + delta <= _maxObjects;
   static const _anchorFormat = 9;
   int revision = 0, edit = 0, formatVersion = 3;
 
@@ -91,13 +98,28 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     return _ink.ordered(ids).toList();
   }
 
-  IndexedStrokes _ink = IndexedStrokes(const []);
+  // A null removal retires the entire index (snapshot restore or disposal).
+  final _retire = <void Function(StudyStroke?)>{};
+  VoidCallback listenForRetiredInk(void Function(StudyStroke?) listener) {
+    _retire.add(listener);
+    return () => _retire.remove(listener);
+  }
+
+  void _releaseInk(StudyStroke? stroke) {
+    for (final release in _retire) {
+      release(stroke);
+    }
+  }
+
+  late IndexedStrokes _ink = IndexedStrokes(const [])..retired = _releaseInk;
   @override
   List<StudyStroke> get strokes => _ink;
   @override
   set strokes(List<StudyStroke> value) {
     _ink.pictures.dispose();
-    _ink = IndexedStrokes(value);
+    _ink.retired = null;
+    _releaseInk(null);
+    _ink = IndexedStrokes(value)..retired = _releaseInk;
   }
 
   Rect? linkedInkBounds(Iterable<String> ids, {Rect? region, Rect Function(StudyStroke)? project}) {
@@ -121,6 +143,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   Iterable<StudyStroke> inkIn(Rect area, {Iterable<String> include = const []}) =>
       _ink.within(area, include: include);
   Iterable<StudyStroke> inkOnCard(String id) => _ink.anchored(id);
+  final linkGeometry = LinkGeometryCache();
   late final _edges = ConnectionIndex((id) => cardById(id)?.visualBounds ?? _plugins.byId(id)?.rect);
   @override
   List<StudyConnection> get connections => _edges;
@@ -179,7 +202,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     _redo.clear();
   }
 
-  @visibleForTesting
+  /// Used by the interaction benchmark as well as undo regression tests.
   int get debugUndoDepth => kDebugMode ? _undo.length : 0;
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
@@ -225,13 +248,12 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     d.activeLayer = d.layers.first.id;
     d.cards = [for (final a in m['objects'] as List) StudyCard.fromJson(a as Map)];
     d.connections = [for (final a in m['connections'] as List? ?? []) StudyConnection.fromJson(a as Map)];
-    // Older files may contain long strokes; normalize their render/erase work into bounded chunks.
-    d.strokes = [for (final a in m['strokes'] as List) ...chunks(StudyStroke.fromJson(a as Map))];
     d.pluginObjects = [for (final a in m['plugin_objects'] as List? ?? []) StudyPluginObject.fromJson(a)];
     // Preserve the floor even after the last legacy link is removed.
     if (d.cards.any(_hasAnchorData)) {
       d.formatVersion = math.max(d.formatVersion, _anchorFormat);
     }
+    d.strokes = d._loadInk(m['strokes'] as List);
     // A candidate wrote position locks before assigning them a format.
     if (d.cards.any((card) => card.positionLocked)) {
       d.formatVersion = math.max(d.formatVersion, _positionLockFormat);
@@ -239,6 +261,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     return d;
   }
   DocumentModel() {
+    _edges.boundsChanged = linkGeometry.remove;
     _cards.boundsChanged = _edges.moved;
     _plugins.boundsChanged = _edges.moved;
   }
@@ -247,6 +270,11 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   void dispose() {
     endNudge();
     _ink.pictures.dispose();
+    _ink.retired = null;
+    _releaseInk(null);
+    _retire.clear();
+    linkGeometry.clear();
+    _edges.boundsChanged = null;
     _cards.release();
     _plugins.boundsChanged = null;
     super.dispose();
@@ -282,6 +310,18 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     return version;
   }
 
+  // Rect width and height subtract two world coordinates. A rotation at a
+  // limit can turn 24 into 23.99999999999997. Keep larger errors observable.
+  static Map<String, dynamic> _cardRow(StudyCard card) {
+    final row = card.json();
+    for (final key in const ['w', 'h']) {
+      final size = row[key] as double;
+      if (size < 24 && size >= 24 - 1e-7) row[key] = 24.0;
+      if (size > 100000 && size <= 100000 + 1e-7) row[key] = 100000.0;
+    }
+    return row;
+  }
+
   Map<String, dynamic> _payload(bool includeView, HistorySnapshot? snapshot) {
     List<Map<String, dynamic>> rows<T>(List<T> items, Map<String, dynamic> Function(T) encode) {
       final values = items.map(encode);
@@ -295,7 +335,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
       if (_legacyAppliedRuns.isNotEmpty) 'applied_runs': _legacyAppliedRuns.toList(),
       if (includeView) 'camera': {'x': _savedCamera.dx, 'y': _savedCamera.dy, 'z': zoom},
       'layers': rows(snapshot?.layers ?? layers, (a) => a.json()),
-      'objects': rows(snapshot?.cards ?? cards, (a) => a.json()),
+      'objects': rows(snapshot?.cards ?? cards, _cardRow),
       'strokes': rows(
         snapshot == null
             ? committedInk
@@ -306,6 +346,38 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
       if (pluginObjects.isNotEmpty)
         'plugin_objects': rows(snapshot?.pluginObjects ?? pluginObjects, (a) => a.json()),
     };
+  }
+
+  static const _maxStrokes = 30000, maxInkPoints = 500000;
+
+  // Split legacy strokes only when the resulting document still fits. A
+  // seam duplicates one sample and the generated IDs share the object namespace.
+  List<StudyStroke> _loadInk(List rows) {
+    final raw = [for (final row in rows) StudyStroke.fromJson(row as Map)];
+    bool longPen(StudyStroke s) => s.tool != 'highlighter' && s.points.length > 65;
+    if (!raw.any(longPen)) return raw;
+    final taken = {
+      for (final c in cards) c.id,
+      for (final s in raw) s.id,
+      for (final edge in connections) edge.id,
+      for (final o in pluginObjects) o.id,
+    };
+    var room = math.min(_maxStrokes - raw.length, maxInkPoints - raw.fold<int>(0, (n, s) => n + s.points.length));
+    final result = <StudyStroke>[];
+    for (final stroke in raw) {
+      if (!longPen(stroke) || (stroke.points.length - 2) ~/ 64 > room) {
+        result.add(stroke);
+        continue;
+      }
+      final parts = chunks(stroke);
+      if (parts.any((s) => taken.contains(s.id) || utf8.encode(s.id).length > 100)) {
+        result.add(stroke);
+        continue;
+      }
+      result.addAll(parts);
+      room -= parts.length - 1;
+    }
+    return result;
   }
 
   static List<StudyStroke> chunks(StudyStroke s) {
@@ -339,7 +411,57 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
 
   void checkpointConnection(String id) => _record(ConnectionUndo.capture(this, id));
 
-  void checkpointAppend() => _record(AppendUndo(strokes.length, const [], cardStart: cards.length));
+  void checkpointAppend() {
+    // A pending slot can still expand to multiple pages before this append
+    // is undone. In that case a positional tail would cut through the pages.
+    if (cards.any((c) => c.generation == 'import-pending' || c.generation == 'audio-recording')) {
+      checkpoint();
+      return;
+    }
+    _record(AppendUndo(strokes.length, const [], cardStart: cards.length));
+  }
+
+  /// An upload fills an existing slot, even if undo replaced its instance.
+  /// Resolve that same slot in snapshots of intervening edits. Snapshots from
+  /// before the paste, or after an explicit deletion, have no matching slot.
+  bool completeImport(
+    StudyCard slot,
+    int count,
+    List<StudyCard> Function(StudyCard) place, {
+    required Rect Function(StudyCard) transformRect,
+  }) {
+    if (cardById(slot.id) != slot || count < 1) return false;
+    final history = [..._undo, ..._redo];
+    bool matches(StudyCard c) => c.id == slot.id && c.generation == slot.generation;
+    final targets = <(List<StudyCard>, int)>[];
+    for (final (list, plugins) in [
+      (cards, pluginObjects.length),
+      for (final step in history.whereType<HistorySnapshot>()) (step.cards, step.pluginObjects.length),
+    ]) {
+      final index = list.indexWhere(matches);
+      if (index < 0) continue;
+      if (list.length + plugins - 1 + count > _maxObjects) return false;
+      targets.add((list, index));
+    }
+    // Preflight above avoids decoding an upload that cannot fit. Validate
+    // every actual replacement before mutating either side of the history.
+    final replacements = <List<StudyCard>>[];
+    for (final (list, index) in targets) {
+      final replacement = place(list[index]);
+      if (replacement.length != count) return false;
+      replacements.add(replacement);
+    }
+    for (final (i, (list, index)) in targets.indexed) {
+      list.replaceRange(index, index + 1, replacements[i]);
+    }
+    for (final step in history.whereType<TransformUndo>()) {
+      for (final old in step.cards.where(matches)) {
+        old.rect = transformRect(old);
+      }
+    }
+    changed();
+    return true;
+  }
 
   void checkpointInkTail(int start) => _record(AppendUndo(start, strokes.sublist(start)));
 
@@ -397,7 +519,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
       links: connections,
       edit: edit,
     );
-    if (cards.length + pluginObjects.length + batch.created.length - batch.deleted.length > 2000) {
+    if (!canAddObjects(batch.created.length - batch.deleted.length)) {
       throw const FormatException('画布对象数量超过限制');
     }
     return batch;
@@ -477,7 +599,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     }
     final ink = selectedInk({for (final c in movable) c.id}, const {});
     for (final s in ink) {
-      strokes[strokeSlot(s.id)] = s.withPoints(s.mappedPoints(move), width: s.width * math.sqrt(sx * sy));
+      strokes[strokeSlot(s.id)] = s.withPoints(s.mappedPoints(move), width: s.scaledWidth(math.sqrt(sx * sy)));
     }
     changed();
   }
@@ -517,7 +639,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     final selected = cardsById(cardIds).toList();
     final ink = selectedInk(cardIds, inkIds);
     if (recordUndo) {
-      checkpointTransform([for (final c in selected) c.copy()], ink);
+      checkpointTransform([for (final c in selected) captureTransform(c)], ink);
     }
     for (final c in selected) {
       c.rect = Rect.fromCenter(
@@ -539,6 +661,8 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   }
 
   EraseUndo? _erase;
+  bool _cutLimited = false;
+  bool get cutLimited => _cutLimited;
   // An in-flight save or recovery checkpoint must never see provisional cuts.
   @override
   List<StudyStroke> get committedInk {
@@ -551,6 +675,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
 
   void beginErase({StudyStroke? prefix}) {
     if (_erase != null) throw StateError('Erase already in progress');
+    _cutLimited = false;
     _erase = EraseUndo([]);
     if (prefix != null) {
       _replaceInk(strokes.length, 0, chunks(prefix));
@@ -583,6 +708,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   bool erase(Offset a, Offset b, double radius) {
     final hit = Rect.fromPoints(a, b).inflate(radius);
     final replacements = <(int, List<StudyStroke>)>[];
+    var count = strokes.length, samples = inkPointCount;
     InkEraser? eraser;
     for (final i in _ink.intersecting(hit)) {
       final s = strokes[i];
@@ -600,9 +726,20 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
       if (fragments.length == 1 && identical(fragments.first, s.points)) {
         continue;
       }
+      count += fragments.length - 1;
+      samples -= s.points.length;
+      for (final fragment in fragments) {
+        samples += fragment.length;
+      }
       replacements.add((i, [for (final fragment in fragments) s.withPoints(fragment, id: studyId())]));
     }
     if (replacements.isEmpty) return false;
+    // Partial erasure can add fragments and interpolated endpoints. Reject
+    // the entire sample before it touches the index or undo journal.
+    if (count > _maxStrokes || samples > maxInkPoints) {
+      _cutLimited = true;
+      return false;
+    }
     _applyCuts(replacements);
     if (_erase == null) changed();
     return true;
@@ -681,7 +818,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   }
 
   /// Select whole physical strokes, including sparse segments crossing the loop.
-  Set<String> strokesInPolygon(List<Offset> polygon) {
+  Set<String> strokesInPolygon(List<Offset> polygon, {bool freeOnly = false}) {
     if (polygon.length < 3) return {};
     var region = Rect.fromPoints(polygon.first, polygon.first);
     for (final p in polygon) {
@@ -690,6 +827,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     final loop = Path()..addPolygon(polygon, true);
     final hit = <String>{};
     for (final s in inkIn(region).where(strokeVisible)) {
+      if (freeOnly && s.anchor.isNotEmpty) continue;
       if (hit.contains(s.gesture) || s.points.isEmpty) continue;
       // An ink sample inside the lasso already proves an intersection.
       // Only edge grazes and segments crossing between samples need path ops.
@@ -718,7 +856,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
                 (p) => Offset(to.left + (p.dx - from.left) * sx, to.top + (p.dy - from.top) * sy),
               ),
         color: color,
-        width: (width ?? s.width * math.sqrt(sx * sy)).clamp(.2, 80),
+        width: width?.clamp(.2, 80.0) ?? (from == to ? s.width : s.scaledWidth(math.sqrt(sx * sy))),
       );
     }
     changed();

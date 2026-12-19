@@ -1412,6 +1412,12 @@ abstract class AppLocalizations {
   /// **'个人空间'**
   String get spacePersonal;
 
+  /// No description provided for @studyForkInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'来源卡片或笔迹数据异常，请重新打开来源画布后再试'**
+  String get studyForkInvalid;
+
   /// No description provided for @studyPasteLink.
   ///
   /// In zh, this message translates to:
@@ -1459,6 +1465,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'获取字幕'**
   String get studyLinkSubmit;
+
+  /// No description provided for @studyCanvasEraseLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'这次局部擦除会超出笔迹上限，请改用整笔擦除。'**
+  String get studyCanvasEraseLimit;
 
   /// No description provided for @studyInkMissing.
   ///
@@ -1657,6 +1669,102 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'仅上传下列原始页图像，不含手写批注。'**
   String get studyParseUpload;
+
+  /// No description provided for @studyCanvasLeft.
+  ///
+  /// In zh, this message translates to:
+  /// **'左对齐'**
+  String get studyCanvasLeft;
+
+  /// No description provided for @studyCanvasCenterX.
+  ///
+  /// In zh, this message translates to:
+  /// **'水平居中'**
+  String get studyCanvasCenterX;
+
+  /// No description provided for @studyCanvasRight.
+  ///
+  /// In zh, this message translates to:
+  /// **'右对齐'**
+  String get studyCanvasRight;
+
+  /// No description provided for @studyCanvasTop.
+  ///
+  /// In zh, this message translates to:
+  /// **'顶对齐'**
+  String get studyCanvasTop;
+
+  /// No description provided for @studyCanvasCenterY.
+  ///
+  /// In zh, this message translates to:
+  /// **'垂直居中'**
+  String get studyCanvasCenterY;
+
+  /// No description provided for @studyCanvasBottom.
+  ///
+  /// In zh, this message translates to:
+  /// **'底对齐'**
+  String get studyCanvasBottom;
+
+  /// No description provided for @studyCanvasDistributeX.
+  ///
+  /// In zh, this message translates to:
+  /// **'水平等间距'**
+  String get studyCanvasDistributeX;
+
+  /// No description provided for @studyCanvasDistributeY.
+  ///
+  /// In zh, this message translates to:
+  /// **'垂直等间距'**
+  String get studyCanvasDistributeY;
+
+  /// No description provided for @studyCanvasWidth.
+  ///
+  /// In zh, this message translates to:
+  /// **'统一宽度'**
+  String get studyCanvasWidth;
+
+  /// No description provided for @studyCanvasHeight.
+  ///
+  /// In zh, this message translates to:
+  /// **'统一高度'**
+  String get studyCanvasHeight;
+
+  /// No description provided for @studyCanvasGrid.
+  ///
+  /// In zh, this message translates to:
+  /// **'整理为网格'**
+  String get studyCanvasGrid;
+
+  /// No description provided for @studyCanvasReconnectStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动重连起点'**
+  String get studyCanvasReconnectStart;
+
+  /// No description provided for @studyCanvasReconnectEnd.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动重连终点'**
+  String get studyCanvasReconnectEnd;
+
+  /// No description provided for @studyPdfExpansionLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开此 PDF 后，卡片和插件对象合计将超过 2000 个。'**
+  String get studyPdfExpansionLimit;
+
+  /// No description provided for @studyCanvasMovableCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'可移动 {count} 项'**
+  String studyCanvasMovableCount(int count);
+
+  /// No description provided for @studyCanvasArrange.
+  ///
+  /// In zh, this message translates to:
+  /// **'对齐与排版'**
+  String get studyCanvasArrange;
 
   /// No description provided for @studyPdfAnnotate.
   ///
@@ -12701,7 +12809,7 @@ abstract class AppLocalizations {
   /// No description provided for @studyCardLimit.
   ///
   /// In zh, this message translates to:
-  /// **'画布卡片超过 2000 张'**
+  /// **'每张画布最多容纳 2000 个卡片和插件对象，请先移除一些再试'**
   String get studyCardLimit;
 
   /// No description provided for @studyAddText.

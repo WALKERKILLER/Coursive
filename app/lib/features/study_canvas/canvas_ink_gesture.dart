@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/ink_curve.dart';
 import '../../core/stylus_contact.dart';
+import 'canvas_pen_motion.dart';
 import 'study_document.dart';
 
 /// Fixed-length, read-only view. Prefixes live only for this gesture. The
@@ -37,6 +38,7 @@ class CanvasInkGesture {
   int _prefixEnd = 0;
   final prefixRevision = ValueNotifier(0);
   final press = PenPress();
+  final motion = PenMotion();
   final _curve = InkCurve();
   int _budget = 0;
   StudyBrush brush = const StudyBrush();
@@ -54,6 +56,7 @@ class CanvasInkGesture {
     required double size,
     required int argb,
     required bool highlighter,
+    Duration time = Duration.zero,
   }) {
     anchor = surface;
     brush = preset;
@@ -65,26 +68,45 @@ class CanvasInkGesture {
         ? remaining
         : math.min(remaining * 64 ~/ 65, (29999 - d.strokes.length) * 64);
     _curve.reset();
+    motion.reset(first.p, time);
     points = [first];
     clearPrefix();
   }
 
-  StudyStroke stroke(StudyDocument d, [List<InkPoint>? samples]) => StudyStroke(
-    id: studyId(),
-    layer: d.activeLayer,
-    points: samples ?? points,
-    color: color,
-    width: width,
-    brush: brush,
-    tool: tool,
-    anchor: anchor,
-    page: d.inkPage(anchor),
-  );
+  StudyStroke stroke(StudyDocument d, [List<InkPoint>? samples]) {
+    // If the surface disappeared mid-contact, keep the real world samples
+    // as free ink. A dangling anchor would invalidate the entire save.
+    final target = anchor.isNotEmpty && d.cardById(anchor) == null ? '' : anchor;
+    return StudyStroke(
+      id: studyId(),
+      layer: d.activeLayer,
+      points: samples ?? points,
+      color: color,
+      width: width,
+      brush: brush,
+      tool: tool,
+      anchor: target,
+      page: d.inkPage(target),
+    );
+  }
 
-  void append(StudyDocument d, Offset p, double pressure, {bool lift = false}) {
+  void append(
+    StudyDocument d,
+    Offset p,
+    double pressure, {
+    bool lift = false,
+    Duration time = Duration.zero,
+  }) {
+    if (!p.isFinite || points.isEmpty) return;
     final previous = points.last;
-    final delta = (p - previous.p) * (lift ? 1 : 1 - brush.smoothing * .7);
-    if (delta.distance < .4 / d.zoom || points.length >= _budget) return;
+    final response = lift
+        ? 1.0
+        : motion.response(p, time, d.zoom, brush.smoothing);
+    final delta = (p - previous.p) * response;
+    if (delta.distance < (lift ? .001 : .4) / d.zoom ||
+        points.length >= _budget) {
+      return;
+    }
     _curve.append(
       previous.p,
       previous.p + delta,

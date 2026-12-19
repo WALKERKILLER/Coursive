@@ -100,7 +100,7 @@ mixin StudyPaperFocus on MaterialReaderBase {
           await canvasScope.drawer.startConversation(beside: card, passageAnchor: a, sourceQuery: query);
           return;
         }
-        if (d.cards.length >= 2000) throw FormatException(l10n.studyCardLimit);
+        if (!d.canAddObjects()) throw FormatException(l10n.studyCardLimit);
         d.checkpoint();
         d.cards.add(
           StudyCard(

@@ -294,6 +294,10 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
     if (textCard != null && !await saveText()) return;
     if (!mounted || request != _textOpenRequest) return;
     final d = document!;
+    if (card == null && !d.canAddObjects()) {
+      toast(l10n.studyCardLimit, kind: ToastKind.warning);
+      return;
+    }
     if (card != null) {
       final shown = card.text;
       if (card.linkedNote || card.lessonNote) {
@@ -424,6 +428,10 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
     if (text == textBase) {
       _endText();
       return true;
+    }
+    if (newText && !d.canAddObjects()) {
+      toast(l10n.studyCardLimit, kind: ToastKind.warning);
+      return false;
     }
     var card = newText ? editing : liveTextCard(d, editing);
     if (card == null) {
@@ -642,13 +650,22 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
 
   @override
   Future<void> undo() async {
+    // Match the keyboard guard when a second hand taps the toolbar.
+    if (canvasScope.input.contacts.active) return;
     await document?.undo();
   }
 
   @override
-  void redo() => document?.redo();
+  void redo() {
+    if (canvasScope.input.contacts.active) return;
+    document?.redo();
+  }
+
   @override
-  void finishErase({required bool cancel}) => document?.finishErase(cancel: cancel);
+  void finishErase({required bool cancel}) {
+    canvasScope.viewport.visibility.pictures.endErase();
+    document?.finishErase(cancel: cancel);
+  }
 
   @override
   /// One pointer sequence, including a stroke split across storage chunks,

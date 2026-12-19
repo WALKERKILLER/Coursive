@@ -102,6 +102,24 @@ class HistorySnapshot extends DocumentUndo {
   final List<StudyPluginObject> pluginObjects;
 }
 
+/// The preview needs the same geometry and aside rules as the real card.
+/// Never retain reader payloads, PDF glyph maps or answers in a transform.
+StudyCard captureTransform(StudyCard card) => StudyCard(
+  id: card.id,
+  type: card.type,
+  layer: card.layer,
+  rect: card.rect,
+  generation: card.generation,
+  rotation: card.rotation,
+  quarterTurns: card.quarterTurns,
+  contentScale: card.contentScale,
+  expandedH: card.expandedH,
+  collapsed: card.collapsed,
+  positionLocked: card.positionLocked,
+)
+  ..unfoldedLayoutWidth = card.unfoldedLayoutWidth
+  ..settledPlacement = card.settledPlacement;
+
 /// Selection geometry and immutable ink are the entire write set of a drag.
 /// Keep unrelated card state and external receipt history out of this step.
 class TransformUndo extends DocumentUndo {
@@ -122,7 +140,10 @@ class TransformUndo extends DocumentUndo {
 
   @override
   TransformUndo inverse(StudyHistoryTarget d) => TransformUndo(
-    [for (final source in cards) ?d.cardById(source.id)?.copy()],
+    [
+      for (final source in cards)
+        if (d.cardById(source.id) case final card?) captureTransform(card),
+    ],
     [for (final source in ink) ?d.strokeById(source.id)],
   );
 
@@ -136,6 +157,7 @@ class TransformUndo extends DocumentUndo {
       c.rotation = old.rotation;
       c.contentScale = old.contentScale;
       c.expandedH = old.expandedH;
+      c.settledPlacement = old.settledPlacement;
     }
     for (final old in ink) {
       final slot = d.strokeSlot(old.id);
