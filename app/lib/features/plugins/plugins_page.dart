@@ -299,7 +299,13 @@ class _PluginsPageState extends State<PluginsPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _header(store, sources, pad, compact),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: box.maxHeight * .45),
+                child: SingleChildScrollView(
+                  primary: false,
+                  child: _header(store, sources, pad, compact),
+                ),
+              ),
               Expanded(
                 child: AnimatedSwitcher(
                   duration: Motion.durationOf(context, Motion.medium2),

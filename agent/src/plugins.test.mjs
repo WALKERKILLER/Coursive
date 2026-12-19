@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import {createHash} from "node:crypto";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
@@ -909,4 +910,53 @@ test("study assist is one-shot, approval bound and unavailable to ordinary actio
 	const result=await host.bridgeAction("template","grade",{args,approved:"test-approval"});
 	assert.equal(result.notification.text,"graded");
 	assert.deepEqual(requests,[[{type:"text",text:"Read this sample"},{type:"image",mimeType:"image/png",data:args.study_request.png}]]);
+});
+
+test("duplicate registrations reject only the offending activation", async t => {
+	const { host, bundled, write } = await fixture(t);
+	await install(host, "bundled:demo");
+	for (const entry of [
+		'export function activate(c) { c.action("same", () => 1); c.action("same", () => 2); }',
+		'export default function(pi) { for(let i=0;i<2;i++) pi.registerTool({name:"same", parameters:{type:"object"}, execute:async()=>({})}); }',
+	]) {
+		await write(join(bundled, "broken"), { "index.mjs": entry });
+		await assert.rejects(install(host, "bundled:broken"), /重复.*same/);
+		assert.equal(host.state.plugins.broken, undefined);
+		assert.equal((await host.runAction("demo", "hello", { name: "still here" })).toast, "hi still here");
+	}
+	await host.close();
+});
+
+test("an interrupted action leaves the next host able to revoke the plugin and load its peers", async t => {
+	const { host, root, bundled, write } = await fixture(t);
+	await install(host, "bundled:demo");
+	await write(join(bundled, "broken"), {
+		"index.mjs": 'export function activate(c) { c.action("interrupt", () => globalThis.interruptFixture()); }',
+	});
+	await install(host, "bundled:broken");
+	await host.close();
+
+	// Kill only a throwaway host in the middle of a registered action. Do
+	// not run the normal close path or carry application credentials across.
+	const moduleURL = new URL("./plugins.mjs", import.meta.url).href;
+	const child = spawnSync(process.execPath, ["--input-type=module", "--eval", `
+		import { PluginHost } from ${JSON.stringify(moduleURL)};
+		const host = new PluginHost({dataDir:"data", libraryRoot:"lib", bundledDir:"bundled", daemon:async()=>({})});
+		globalThis.interruptFixture = () => process.exit(86);
+		await host.init();
+		await host.runAction("broken", "interrupt", {});
+	`], {
+		cwd: root, encoding: "utf8", timeout: 15000,
+		env: { HOME: root, USERPROFILE: root, TMPDIR: root, SystemRoot: process.env.SystemRoot },
+	});
+	assert.equal(child.status, 86, child.error?.message ?? child.stderr);
+	const restarted = new PluginHost({
+		dataDir: join(root, "data"), libraryRoot: join(root, "lib"), bundledDir: bundled,
+		daemon: async () => ({}),
+	});
+	t.after(() => restarted.close());
+	await restarted.init();
+	assert.equal((await restarted.update("broken", { enabled: false })).state, "disabled");
+	await assert.rejects(restarted.runAction("broken", "interrupt", {}));
+	assert.equal((await restarted.runAction("demo", "hello", {name:"again"})).toast, "hi again");
 });

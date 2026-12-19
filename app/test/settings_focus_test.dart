@@ -1,3 +1,5 @@
+import 'support/compact_view.dart';
+
 import 'package:coursive/core/api.dart';
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
@@ -28,6 +30,34 @@ class _SettingsApp extends AppState {
 }
 
 void main() {
+  testWidgets('transfer settings with large text in dark mode', (tester) async {
+    compactView(tester);
+    SharedPreferences.setMockInitialValues({});
+    final profile = await UserProfile.load();
+    final prefs = await UiPrefs.load();
+    final focus = SettingsFocus()..value = 'transfer';
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: focus),
+          ChangeNotifierProvider<AppState>(create: (_) => _SettingsApp()),
+          ChangeNotifierProvider(create: (_) => ScreenContext()),
+          ChangeNotifierProvider.value(value: profile),
+          ChangeNotifierProvider.value(value: prefs),
+        ],
+        child: MaterialApp(
+          theme: ThemeData.dark(),
+          home: const Scaffold(body: SettingsPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final transfer = find.byKey(const PageStorageKey('settings-transfer'));
+    expect(transfer, findsOneWidget);
+    await rotateWithKeyboard(tester);
+    expect(transfer, findsOneWidget);
+  });
+
   testWidgets('the diagnostics transfer link opens before and after mounting', (
     tester,
   ) async {

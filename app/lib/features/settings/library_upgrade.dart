@@ -1047,7 +1047,6 @@ class _LibraryUpgradeActionsState extends State<LibraryUpgradeActions> {
     final app = context.read<AppState>();
     final client = app.api;
     String? staged;
-    var started = false;
     try {
       if (clean) {
         if (await _confirm(l10n.upgradeClean, l10n.upgradeDeletePrompt)) {
@@ -1072,28 +1071,19 @@ class _LibraryUpgradeActionsState extends State<LibraryUpgradeActions> {
         return;
       }
       if (!mounted || app.api != client) return;
-      final op = await client.importLibrary(source);
-      started = true;
-      if (staged != null) {
-        while (true) {
-          await Future<void>.delayed(const Duration(seconds: 1));
-          final state = await app.api.upgradeStatus();
-          if (state['operationId'] != op['operationId'] ||
-              state['state'] == 'active' ||
-              state['state'] == 'failed') {
-            break;
-          }
-        }
-        started = false;
+      if (staged == null) {
+        await client.importLibrary(source);
+      } else {
+        // The application owns the lease from here, even if the route closes.
+        staged = null;
+        await app.importStagedLibrary(source);
       }
     } catch (e) {
       if (mounted) _notice(context, e);
     } finally {
       if (Platform.isAndroid && !clean) {
+        if (staged != null) await app.releaseStagedLibrary(staged);
         app.setImporting(false);
-        if (staged != null && !started) {
-          await AndroidBridge.releaseLegacyLibrary(staged);
-        }
       }
       if (mounted) setState(() => _working = false);
     }

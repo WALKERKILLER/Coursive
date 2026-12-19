@@ -8,13 +8,12 @@ import android.provider.DocumentsContract.Document
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.IOException
-import java.util.UUID
 import kotlin.concurrent.thread
 
 /** An ephemeral read grant, independent of persistent sync-folder grants. */
 class LegacyTreeBridge(private val activity: Activity) {
     private val resolver = activity.contentResolver
-    private val imports = File(activity.filesDir, "legacy-imports")
+    private val staging = LegacyStaging(File(activity.filesDir, "legacy-imports"))
     private var pending: MethodChannel.Result? = null
 
     fun pickLegacyLibrary(result: MethodChannel.Result) {
@@ -37,14 +36,12 @@ class LegacyTreeBridge(private val activity: Activity) {
             return result.success(null)
         }
         thread(name = "legacy-tree-import") {
-            val shadow = File(imports, UUID.randomUUID().toString())
             val copied = runCatching {
                 require(tree.scheme == "content" && DocumentsContract.isTreeUri(tree))
-                check(shadow.mkdirs())
-                stream(tree, DocumentsContract.getTreeDocumentId(tree), shadow, mutableSetOf(), 0)
-                shadow.absolutePath
+                staging.copy { shadow ->
+                    stream(tree, DocumentsContract.getTreeDocumentId(tree), shadow, mutableSetOf(), 0)
+                }.absolutePath
             }
-            if (copied.isFailure) shadow.deleteRecursively()
             activity.runOnUiThread {
                 pending = null
                 copied.fold({ result.success(it) }, { result.error("legacy", it.message, null) })
@@ -82,17 +79,19 @@ class LegacyTreeBridge(private val activity: Activity) {
                 }
             }
             check(!it.extras.getBoolean(DocumentsContract.EXTRA_LOADING, false))
+            check(it.extras.getString(DocumentsContract.EXTRA_ERROR) == null) { "Incomplete directory" }
         }
     }
 
     fun release(path: String?, result: MethodChannel.Result) {
-        val dir = path?.let { File(it) }
-        if (dir == null || dir.parentFile != imports ||
-            runCatching { UUID.fromString(dir.name).toString() }.getOrNull() != dir.name) {
-            return result.error("legacy", "Invalid staging path", null)
-        }
+        cleanup(result) { path != null && staging.release(File(path)) }
+    }
+
+    fun recover(result: MethodChannel.Result) = cleanup(result) { staging.recover() }
+
+    private fun cleanup(result: MethodChannel.Result, work: () -> Boolean) {
         thread(name = "legacy-tree-cleanup") {
-            val removed = dir.deleteRecursively()
+            val removed = runCatching(work).getOrDefault(false)
             activity.runOnUiThread { result.success(removed) }
         }
     }

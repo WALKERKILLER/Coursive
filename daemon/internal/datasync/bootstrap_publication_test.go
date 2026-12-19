@@ -290,3 +290,55 @@ func TestReadMarkerWaitsOutAnInPlaceRewrite(t *testing.T) {
 		t.Fatal("a marker that stays unreadable was accepted", err, stuck.reads)
 	}
 }
+
+// A sync reader observes the v5 writer between truncate and close. Stop
+// the reader there so the test does not depend on filesystem timing.
+type rewritingPeer struct {
+	Transport
+	first chan struct{}
+}
+
+func (p *rewritingPeer) open(ctx context.Context, name string) (io.ReadCloser, error) {
+	if name == "library.json" && p.first != nil {
+		close(p.first)
+		p.first = nil
+		return io.NopCloser(bytes.NewBufferString("{")), nil
+	}
+	return p.Transport.open(ctx, name)
+}
+
+func TestSyncRestartAfterCancellationDuringUpgradePublication(t *testing.T) {
+	s, f, elected, mapping, _ := bootstrapFixture(t)
+	s.Mapping = &mapping
+	before, err := f.get(t.Context(), "library.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	first := make(chan struct{})
+	reader := &folderStorage{&rewritingPeer{f, first}}
+	done := make(chan error, 1)
+	go func() {
+		_, err := readMarker(ctx, reader)
+		done <- err
+	}()
+	<-first
+	cancel()
+	if err = <-done; !errors.Is(err, context.Canceled) {
+		t.Fatal("cancelled sync accepted an incomplete upgrade", err)
+	}
+	restarted := &Service{Roots: s.Roots, Mapping: s.Mapping}
+	retry := &folderStorage{&rewritingPeer{f, make(chan struct{})}}
+	marker, err := readMarker(t.Context(), retry)
+	if err != nil || marker != elected {
+		t.Fatal("wrong election after restart", marker, err)
+	}
+	if _, _, err := restarted.bootstrapRecords(t.Context(), retry, marker); err != nil {
+		t.Fatal(err)
+	}
+	after, err := f.get(t.Context(), "library.json")
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("reader replaced the published marker", err)
+	}
+}
