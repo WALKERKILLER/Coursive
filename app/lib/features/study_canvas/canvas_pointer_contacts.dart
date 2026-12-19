@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/stylus_contact.dart';
@@ -27,7 +28,8 @@ enum ContactDecision { route, blocked, pinch }
 /// Roles are exclusive. A provisional finger may move its target immediately,
 /// but a pen can still roll it back. Suppressed contacts never rejoin a stroke.
 class CanvasGestureArbiter implements GestureArenaMember {
-  CanvasGestureArbiter({required this.editing});
+  CanvasGestureArbiter({required this.editing, this.onCommitView});
+  final void Function((Offset, double) origin)? onCommitView;
   final bool Function() editing;
   final controlPointers = <int>{};
   final _pointers = <int, Offset>{};
@@ -55,6 +57,28 @@ class CanvasGestureArbiter implements GestureArenaMember {
   Offset? worldStart, last, blankTapStart;
   Offset? _panOffset;
   Offset get pan => _panOffset! + _pointers.values.single;
+  bool _temporaryHand = false;
+  bool _listeningForSpace = false;
+  bool _releaseHand(KeyEvent e) {
+    if (e is KeyUpEvent &&
+        e.logicalKey == LogicalKeyboardKey.space &&
+        _temporaryHand) {
+      // Keep the camera where the user left it and discard the rest of this
+      // mouse sequence. No tool change and no new stroke under a held button.
+      reset();
+    }
+    return false;
+  }
+
+  void holdHand() {
+    if (_temporaryHand || role != CanvasGesture.cameraPan) return;
+    _temporaryHand = true;
+    if (!_listeningForSpace) {
+      HardwareKeyboard.instance.addHandler(_releaseHand);
+      _listeningForSpace = true;
+    }
+  }
+
   void beginPan(Offset camera) {
     _panOffset = camera - _pointers.values.single;
     claim(CanvasGesture.cameraPan);
@@ -171,6 +195,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
   }
 
   ({int pointer, Offset world})? _trackpad;
+  Offset _readerPan = Offset.zero;
   bool beginTrackpad(
     PointerPanZoomStartEvent e,
     Offset camera,
@@ -179,6 +204,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
   }) {
     if (active) return false;
     initialView = (camera, zoom);
+    _readerPan = Offset.zero;
     _trackpad = (pointer: e.pointer, world: (e.localPosition - camera) / zoom);
     claim(reading ? CanvasGesture.contentReading : CanvasGesture.cameraPan);
     return true;
@@ -189,8 +215,16 @@ class CanvasGestureArbiter implements GestureArenaMember {
     final pad = _trackpad;
     if (pad == null || pad.pointer != e.pointer) return null;
     if (e.scale != 1) claim(CanvasGesture.cameraPinch);
-    if (role == CanvasGesture.contentReading) return null;
-    return (pad.world, e.localPosition + e.pan, initialView!.$2 * e.scale);
+    if (role == CanvasGesture.contentReading) {
+      // A pinch can start after the reader has consumed part of this pan.
+      _readerPan = e.pan;
+      return null;
+    }
+    return (
+      pad.world,
+      e.localPosition + e.pan - _readerPan,
+      initialView!.$2 * e.scale,
+    );
   }
 
   void endTrackpad(PointerPanZoomEndEvent e) {
@@ -300,8 +334,14 @@ class CanvasGestureArbiter implements GestureArenaMember {
   }
 
   void reset({bool rollback = false}) {
+    _temporaryHand = false;
     if (rollback || _pointers.isNotEmpty) _stopReader(rollback: rollback);
-    if (rollback) restoreSelection?.call();
+    if (rollback) {
+      restoreSelection?.call();
+    } else if (_role == CanvasGesture.cameraPan ||
+        _role == CanvasGesture.cameraPinch) {
+      if (initialView case final origin?) onCommitView?.call(origin);
+    }
     for (final pointer in _arenas.keys.toList()) {
       _capture(pointer);
     }
@@ -320,6 +360,8 @@ class CanvasGestureArbiter implements GestureArenaMember {
   }
 
   void dispose() {
+    if (_listeningForSpace) HardwareKeyboard.instance.removeHandler(_releaseHand);
+    initialView = null;
     reset();
     _guard?.cancel();
     holdCue.dispose();

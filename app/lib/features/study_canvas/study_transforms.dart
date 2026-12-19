@@ -1,3 +1,4 @@
+import 'canvas_view_commands.dart';
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import 'canvas_pointer_contacts.dart';
@@ -28,6 +29,10 @@ mixin StudyTransforms on EditingBase {
 
   @override
   bool keyboardTransform(LogicalKeyboardKey key, HardwareKeyboard keys) {
+    if (canvasShortcut(canvasScope, key, keys)) {
+      document?.endNudge();
+      return true;
+    }
     final zoom = switch (key) {
       LogicalKeyboardKey.equal || LogicalKeyboardKey.add || LogicalKeyboardKey.numpadAdd => 1.2,
       LogicalKeyboardKey.minus || LogicalKeyboardKey.numpadSubtract => 1 / 1.2,
@@ -49,7 +54,7 @@ mixin StudyTransforms on EditingBase {
         keys.isControlPressed ||
         selectionBusy ||
         detail.objectId != null ||
-        (!selectionReady && selection.isEmpty) ||
+        (!selectionReady && selection.isEmpty && detail.strokeIds.isEmpty) ||
         (selectionReady && cropOnly)) {
       return false;
     }
@@ -62,6 +67,7 @@ mixin StudyTransforms on EditingBase {
       selection,
       detail.strokeIds,
       pivot: bounds.center,
+      nudge: true,
     )..preview(translation: direction * ((keys.isShiftPressed ? 10 : 1) / d.zoom));
     finishTransform();
     return true;

@@ -591,7 +591,7 @@ abstract class EvidenceBase extends CanvasComponent {
   ValueListenable<Set<String>?> get masteredTerms;
   void resetMastery();
   Future<void> refreshMastery();
-  Rect openArea();
+  Rect openArea({bool mayDismiss = true});
   void centerInReadingArea(Rect target, {bool fromStart = false});
   bool goBack();
   Future<void> focusSource(StudyAnchor anchor);
