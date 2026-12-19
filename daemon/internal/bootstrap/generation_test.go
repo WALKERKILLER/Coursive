@@ -171,6 +171,9 @@ func TestQuiesceTimeout(t *testing.T) {
 	if h.quiesce() || old.ctx.Err() != nil || h.ack != nil {
 		t.Fatal("switched without a flush acknowledgement")
 	}
+	if s := h.status(); s.State != "active" || s.Stage != "rolled_back" {
+		t.Fatal("timeout did not publish rollback", s)
+	}
 }
 
 func TestTwentyLibrarySwitches(t *testing.T) {

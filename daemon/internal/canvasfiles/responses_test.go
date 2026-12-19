@@ -222,3 +222,28 @@ func TestCanvasCausalResponsesAgreedTips(t *testing.T) {
 		t.Fatal("unnecessary revision", err)
 	}
 }
+
+func TestCanvasCausalResponsesOmittedByMovingPeer(t *testing.T) {
+	a, b := openTestStore(t), openTestStore(t)
+	doc := func(x int, answers string) []byte {
+		return fmt.Appendf(nil, `{"version":9,"layers":[],"objects":[{"id":"q","text":"Q","x":%d%s}],"connections":[]}`, x, answers)
+	}
+	const answer = `,"responses":{"q":"yes"}`
+	base, err := SaveRevision(a, View{}, doc(0, ""), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	transfer(t, a, b, "")
+	if _, err = SaveRevision(a, base, doc(0, answer), 2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = SaveRevision(b, base, doc(7, ""), 3); err != nil {
+		t.Fatal(err)
+	}
+	transfer(t, b, a, "")
+	got, err := ReadAt(a, "")
+	if err != nil || got.Incomplete {
+		t.Fatal("read concurrent edits", err)
+	}
+	equalDocument(t, got.Document, doc(7, answer))
+}

@@ -376,7 +376,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
       );
     }
     final d = document!;
-    final recording = card.type == 'lecture' && widget.player != null || card.type == 'video';
+    final recording = (card.type == 'lecture' && widget.player != null) || card.type == 'video';
     final player = card.type == 'lecture'
         ? widget.player
         : canvasScope.media.localVideoKeys[card.id]?.currentState?.session;

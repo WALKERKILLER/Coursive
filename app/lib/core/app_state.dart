@@ -117,6 +117,69 @@ class AppState extends ChangeNotifier
     if (!_disposed) notifyListeners();
   }
 
+  /// Take ownership of the picker's lease before starting the daemon job.
+  /// A transport error can lose an accepted response. Only an explicit
+  /// rejection, or a fresh idle status, rules out a reader of this path.
+  Future<void> importStagedLibrary(String path) async {
+    var waitForIdle = true;
+    try {
+      try {
+        await api.importLibrary(path);
+      } on ApiError catch (error) {
+        if (error.status == 400 || error.status == 409) waitForIdle = false;
+        rethrow;
+      }
+      while (!_disposed) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        if (_disposed) return;
+        if (_idleImport(await api.upgradeStatus())) {
+          waitForIdle = false;
+          break;
+        }
+      }
+    } finally {
+      if (waitForIdle) {
+        // Report the original error to the UI while retrying the status
+        // independently of the route that launched the import.
+        unawaited(_releaseWhenIdle(path));
+      } else {
+        await releaseStagedLibrary(path);
+      }
+    }
+  }
+
+  bool _idleImport(Map status) => status['state'] == 'active' || status['state'] == 'failed';
+
+  Future<void> _releaseWhenIdle(String path) async {
+    while (!_disposed) {
+      try {
+        if (_idleImport(await api.upgradeStatus())) {
+          await releaseStagedLibrary(path);
+          return;
+        }
+      } catch (_) {
+        // A lost status response is not proof that the reader has stopped.
+      }
+      await Future<void>.delayed(const Duration(seconds: 2));
+    }
+  }
+
+  Future<void> releaseStagedLibrary(String path) async {
+    try {
+      if (await AndroidBridge.releaseLegacyLibrary(path)) return;
+    } catch (_) {
+      // Releasing the specific lease may have failed before the native call.
+      if (!_disposed) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        try {
+          if (await AndroidBridge.releaseLegacyLibrary(path)) return;
+        } catch (_) {}
+      }
+    }
+    _recoveredImports = false;
+    if (!_disposed && _idleImport(upgrade)) await _recoverImports();
+  }
+
   bool _repairNotice = false;
 
   /// True once after an upgrade that fixed problems in the old library.
@@ -300,7 +363,7 @@ class AppState extends ChangeNotifier
       debugPrint('Unable to save changes before switch: $e');
       ready = false;
     }
-    if (_disposed || _api != client) return;
+    if (_disposed || _api != client || _acknowledging != id) return;
     try {
       await client.acknowledgeSwitch(id, ready: ready);
     } catch (_) {

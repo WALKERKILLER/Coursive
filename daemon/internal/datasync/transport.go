@@ -119,9 +119,6 @@ func (f *WebDAV) put(ctx context.Context, p string, r io.Reader) error {
 	if !validFolderPath(p) {
 		return errors.New("同步路径无效")
 	}
-	if e := f.dav.MkdirAll(ctx, parent(p)); e != nil {
-		return e
-	}
 	size := int64(-1)
 	switch v := r.(type) {
 	case *bytes.Reader:
@@ -134,6 +131,13 @@ func (f *WebDAV) put(ctx context.Context, p string, r io.Reader) error {
 				size = st.Size() - off
 			}
 		}
+	}
+	hash, object := strings.CutPrefix(p, "objects/")
+	if object && (size < 0 || !digestOK(hash)) {
+		return errors.New("无法验证同步对象的大小或哈希")
+	}
+	if e := f.dav.MkdirAll(ctx, parent(p)); e != nil {
+		return e
 	}
 	used := false
 	_, e := f.dav.Put(ctx, p, func() (io.ReadCloser, int64, error) {
@@ -151,13 +155,12 @@ func (f *WebDAV) put(ctx context.Context, p string, r io.Reader) error {
 	}, "")
 	// A successful PUT alone cannot attest to the bytes stored. Check the
 	// immutable object before allowing a manifest to reference its digest.
-	hash, object := strings.CutPrefix(p, "objects/")
-	if e != nil || !object || len(hash) != 64 || size < 0 {
+	if e != nil || !object {
 		return e
 	}
 	// Another upgrader may be streaming the same digest in place. Only
 	// re-read the object, never replay the PUT or accept a partial hash.
-	return verifyPublication(ctx, func() error {
+	return verifyObjectPublication(ctx, size, func() error {
 		stored, err := f.open(ctx, p)
 		if err != nil {
 			return err

@@ -107,7 +107,7 @@ func responseHistory(key string, ids []string, nodes []revision) []revision {
 // combine answers while the question body and block definitions agree.
 func projectResponses(root *os.Root, key string, winner []byte, ids []string, index map[string]revision, nodes []revision) ([]byte, error) {
 	var card record
-	if len(ids) < 2 || json.Unmarshal(winner, &card) != nil || card.Value["responses"] == nil {
+	if len(ids) < 2 || json.Unmarshal(winner, &card) != nil || card.Value == nil {
 		return winner, nil
 	}
 	// Most parallel saves only move a card. If all tips agree, the current
