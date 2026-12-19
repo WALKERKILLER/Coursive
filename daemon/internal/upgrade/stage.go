@@ -3,7 +3,6 @@
 package upgrade
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -236,26 +235,10 @@ func build(ctx context.Context, t *legacy.Tree, dst *os.Root, plan []legacy.Targ
 
 func writeTarget(ctx context.Context, t *legacy.Tree, dst *os.Root, item legacy.Target) error {
 	ext := strings.ToLower(path.Ext(item.Name))
-	if item.Role == "recovery" || item.Role == "receipt" || item.Role == "database" || !slices.Contains([]string{".json", ".jsonl", ".md", ".txt", ".srt"}, ext) {
-		return vault.Stage(ctx, t.Root, item.Name, dst, item.To, (item.Role == "material" || item.Role == "recovery") && legacy.Media(item.Name))
+	if item.Verbatim || item.Role == "recovery" || item.Role == "receipt" || item.Role == "database" || !slices.Contains([]string{".json", ".jsonl", ".md", ".txt", ".srt"}, ext) {
+		return vault.Stage(ctx, t.Source(item.Name), item.Name, dst, item.To, (item.Role == "material" || item.Role == "recovery") && legacy.Media(item.Name))
 	}
-	if item.Size > 128<<20 {
-		return fmt.Errorf("oversize text record")
-	}
-	data, err := t.Source(item.Name).ReadFile(item.Name)
-	if err != nil {
-		return err
-	}
-	switch ext {
-	case ".json":
-		data, err = t.Rewrite(item.Board, data)
-	case ".jsonl":
-		data, err = rewriteLog(t, item.Board, data)
-	default:
-		var text string
-		text, err = t.Links.Rewrite(string(data))
-		data = []byte(text)
-	}
+	data, err := t.Convert(item)
 	if err != nil {
 		return err
 	}
@@ -280,18 +263,4 @@ func writeTarget(ctx context.Context, t *legacy.Tree, dst *os.Root, item legacy.
 	}
 	defer dir.Close()
 	return vault.Publish(dir, path.Base(item.To), data)
-}
-
-func rewriteLog(t *legacy.Tree, board *legacy.Board, data []byte) ([]byte, error) {
-	var err error
-	lines := bytes.Split(data, []byte{'\n'})
-	for i, line := range lines {
-		if len(bytes.TrimSpace(line)) == 0 {
-			continue
-		}
-		if lines[i], err = t.Rewrite(board, line); err != nil {
-			return nil, err
-		}
-	}
-	return bytes.Join(lines, []byte{'\n'}), nil
 }

@@ -10717,4 +10717,33 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get shelfUnfiledHint => '还没放进课程的资料和画布';
+
+  @override
+  String get upgradeMissingLink => '地址';
+
+  @override
+  String get upgradeMissingNote => '笔记';
+
+  @override
+  String get upgradeMissingCanvas => '画布';
+
+  @override
+  String upgradeRepairCanvas(String path) {
+    return '重复或损坏的画布文件夹 $path 已原样保存到恢复区';
+  }
+
+  @override
+  String upgradeRepairDetached(int count) {
+    return '$count 段对话所属的画布已删除，现在不再关联画布';
+  }
+
+  @override
+  String upgradeRepairPreserved(int count) {
+    return '$count 条无法读取的记录已原样保存到恢复区';
+  }
+
+  @override
+  String upgradeRepairVerbatim(int count) {
+    return '$count 个文件无法转换，已原样保留';
+  }
 }

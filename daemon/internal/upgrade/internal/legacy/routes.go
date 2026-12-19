@@ -1,8 +1,11 @@
 package legacy
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"path"
 	"regexp"
 	"strconv"
@@ -13,11 +16,14 @@ import (
 
 type Target struct {
 	File
-	To    string               `json:"to"`
-	Role  string               `json:"role"`
-	Space *spaces.Space        `json:"-"`
-	Board *Board               `json:"-"`
-	Chat  *spaces.Conversation `json:"-"`
+	To   string `json:"to"`
+	Role string `json:"role"`
+	// Verbatim keeps the source bytes of a text record conversion cannot
+	// rewrite, such as a note in an encoding other than UTF-8.
+	Verbatim bool                 `json:"verbatim,omitempty"`
+	Space    *spaces.Space        `json:"-"`
+	Board    *Board               `json:"-"`
+	Chat     *spaces.Conversation `json:"-"`
 }
 
 func Media(name string) bool {
@@ -42,6 +48,7 @@ func (t *Tree) Plan() ([]Target, error) {
 		return nil, err
 	}
 	targets := make([]Target, 0, len(t.Files))
+	preserved := 0
 	media := map[string]spaces.Material{}
 	paths := map[string]spaces.MaterialPaths{}
 	assigned := map[string]spaces.Material{}
@@ -56,8 +63,9 @@ func (t *Tree) Plan() ([]Target, error) {
 				File string
 			}
 		}
-		if err := spaces.Read(t.Root, file.Name, &slides); err != nil {
-			return nil, err
+		if spaces.Read(t.Root, file.Name, &slides) != nil {
+			// Slides keep their file names when the index is unreadable.
+			continue
 		}
 		for _, item := range slides.Items {
 			slideNumbers[path.Join(path.Dir(file.Name), item.File)] = item.Idx
@@ -77,7 +85,9 @@ func (t *Tree) Plan() ([]Target, error) {
 		}
 		switch {
 		case recovery(name) || strings.HasPrefix(local, "study-canvas.pre-v") || strings.HasSuffix(local, ".pre-v2.json"):
-			target.Role, target.To = "recovery", "migration/recovery/"+spaces.Key(t.Format.LibraryID, "recovery", name)
+			target = t.preserve(target)
+		case t.unreadable(name):
+			target = t.preserve(target)
 		case localRecord.MatchString(local):
 			target.Role, target.To = "record", dir+"/"+local
 		case t.Metadata[name] != "":
@@ -90,20 +100,25 @@ func (t *Tree) Plan() ([]Target, error) {
 			target.Role, target.To = "single", dir+"/study-parts"
 		case strings.HasPrefix(local, "study-conversations/") && strings.HasSuffix(local, ".json") && !strings.HasSuffix(local, ".pre-v2.json"):
 			var header struct{ ID string }
-			if err := spaces.Read(t.Root, name, &header); err != nil {
-				return nil, err
-			}
-			if header.ID == "" {
-				return nil, fmt.Errorf("conversation without identity %s", name)
+			if spaces.Read(t.Root, name, &header) != nil || header.ID == "" {
+				target = t.preserve(target)
+				preserved++
+				break
 			}
 			target.Chat = &spaces.Conversation{ID: header.ID, SpaceID: s.ID, CanvasID: board.Canvas.ID, Kind: "canvas"}
 			target.Role, target.To = "chat", target.Chat.Dir(t.Format, *s)+"/tree.json"
 		case strings.HasPrefix(local, "study-drafts/") || strings.HasPrefix(local, "desk-drafts/") || strings.HasPrefix(local, "study-conversations/"):
 			target.Role, target.To = "record", dir+"/drafts/"+spaces.Key(t.Format.LibraryID, "draft", local)+path.Ext(local)
 		case strings.HasPrefix(name, "agent/sessions/") && strings.HasSuffix(name, ".jsonl"):
-			target, err = t.session(file, sessions)
+			var detached bool
+			target, detached, err = t.session(file, sessions)
 			if err != nil {
 				return nil, err
+			}
+			if target.Role == "recovery" {
+				preserved++
+			} else if detached {
+				t.detached++
 			}
 		// Creation receipts and the generated guide keep their root paths in
 		// v5; they are not the learner's materials.
@@ -120,9 +135,9 @@ func (t *Tree) Plan() ([]Target, error) {
 					Course string `json:"course_id"`
 				}
 			}
-			if err := spaces.Read(t.Root, name, &q); err != nil {
-				return nil, err
-			}
+			// An unreadable quiz stays with the folder's owner; conversion
+			// preserves it below.
+			_ = spaces.Read(t.Root, name, &q)
 			if owner := t.Spaces["course:"+q.Quiz.Course]; owner != nil {
 				s = owner
 			}
@@ -191,10 +206,114 @@ func (t *Tree) Plan() ([]Target, error) {
 	if err := t.bindSources(); err != nil {
 		return nil, err
 	}
+	t.separate(targets, &preserved)
 	if err := t.repairLinks(targets); err != nil {
 		return nil, err
 	}
+	verbatim, err := t.rehearse(targets, &preserved)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range []Repair{
+		{Kind: "conversations_detached", Count: t.detached},
+		{Kind: "records_preserved", Count: preserved},
+		{Kind: "records_verbatim", Count: verbatim},
+	} {
+		if r.Count > 0 {
+			t.Repairs = append(t.Repairs, r)
+		}
+	}
 	return targets, t.indexCaptures(targets)
+}
+
+// preserve keeps a record's exact bytes outside the live library, where
+// recovery files go; the backup keeps the original in place as well.
+func (t *Tree) preserve(target Target) Target {
+	target.Role, target.To, target.Chat = "recovery", "migration/recovery/"+spaces.Key(t.Format.LibraryID, "recovery", target.Name), nil
+	return target
+}
+
+// separate preserves the later of two records that would land on one
+// destination, such as a session copied by a sync conflict.
+func (t *Tree) separate(targets []Target, preserved *int) {
+	seen := map[string]bool{}
+	for i, target := range targets {
+		switch target.Role {
+		case "history", "single", "duplicate", "metadata", "recovery":
+			continue
+		}
+		if seen[target.To] {
+			targets[i] = t.preserve(target)
+			*preserved++
+			continue
+		}
+		seen[target.To] = true
+	}
+}
+
+// rehearse converts every text record as staging will. A conversation that
+// cannot be converted is preserved; a note or material keeps its bytes.
+func (t *Tree) rehearse(targets []Target, preserved *int) (int, error) {
+	verbatim := 0
+	for i, target := range targets {
+		if target.Role == "schedule" || !t.convertible(target) {
+			continue
+		}
+		if _, err := t.Convert(target); err == nil {
+			continue
+		} else if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
+			return 0, err
+		}
+		switch target.Role {
+		case "chat", "session", "record":
+			if ext := strings.ToLower(path.Ext(target.Name)); target.Role != "record" || ext == ".json" || ext == ".jsonl" {
+				targets[i] = t.preserve(target)
+				*preserved++
+				continue
+			}
+		}
+		targets[i].Verbatim = true
+		verbatim++
+	}
+	return verbatim, nil
+}
+
+// Convert returns the bytes a text record is staged as.
+func (t *Tree) Convert(item Target) ([]byte, error) {
+	if item.Size > 128<<20 {
+		return nil, fmt.Errorf("oversize text record")
+	}
+	data, err := t.Source(item.Name).ReadFile(item.Name)
+	if err != nil {
+		return nil, err
+	}
+	switch strings.ToLower(path.Ext(item.Name)) {
+	case ".json":
+		return t.Rewrite(item.Board, data)
+	case ".jsonl":
+		data, err = t.RewriteLog(item.Board, data)
+		if err == nil && item.Role == "session" {
+			err = spaces.ValidateAssistantLog(item.Chat.ID, data)
+		}
+		return data, err
+	}
+	text, err := t.RewriteText(item.Board, string(data))
+	return []byte(text), err
+}
+
+// RewriteLog converts a JSON Lines log record by record.
+func (t *Tree) RewriteLog(board *Board, data []byte) ([]byte, error) {
+	var err error
+	lines := bytes.Split(data, []byte{'\n'})
+	for i, line := range lines {
+		if len(bytes.TrimSpace(line)) == 0 {
+			continue
+		}
+		if lines[i], err = t.Rewrite(board, line); err != nil {
+			return nil, err
+		}
+	}
+	return bytes.Join(lines, []byte{'\n'}), nil
 }
 
 func (t *Tree) AddSchedule(data []byte) error {

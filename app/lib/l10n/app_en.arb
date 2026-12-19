@@ -456,5 +456,12 @@
   "folderEmptyBody": "Drag slides, recordings or notes here, or choose Import files.",
   "folderCanvasHint": "Tap a file to preview it, or the button beside it to place it on the canvas",
   "folderCourseHint": "Recordings, slides, notes and assignments",
-  "shelfUnfiledHint": "Materials and canvases not yet in a course"
+  "shelfUnfiledHint": "Materials and canvases not yet in a course",
+  "upgradeMissingLink": "address",
+  "upgradeMissingNote": "note",
+  "upgradeMissingCanvas": "canvas",
+  "upgradeRepairCanvas": "Kept the duplicate or damaged canvas folder {path} unchanged in the recovery area",
+  "upgradeRepairDetached": "{count, plural, =1{1 conversation belonged} other{{count} conversations belonged}} to a deleted canvas and {count, plural, =1{is} other{are}} now kept without one",
+  "upgradeRepairPreserved": "{count, plural, =1{1 unreadable record was} other{{count} unreadable records were}} kept unchanged in the recovery area",
+  "upgradeRepairVerbatim": "{count, plural, =1{1 file couldn’t be converted and was} other{{count} files couldn’t be converted and were}} kept as-is"
 }

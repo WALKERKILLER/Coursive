@@ -29,10 +29,14 @@ type Counts struct {
 	Deduplicated  int `json:"deduplicated"`
 	Links         int `json:"links"`
 	Anchors       int `json:"anchors"`
+	// Dangling counts anchors and links to a card or stroke deleted before
+	// the upgrade; they stay as they were, as in any live library.
+	Dangling int `json:"danglingAnchors,omitempty"`
 }
 
 type auditState struct {
 	links  spaces.LinkCodec
+	notes  func(string) bool
 	boards map[string]*legacy.Board
 	Counts
 	graph   *spaces.Graph
@@ -75,7 +79,7 @@ func (in Inputs) Verify(ctx context.Context, source, shadow string) (Ledger, err
 	}
 	for i, entry := range plan {
 		stored := l.Inputs[i]
-		if entry.File != stored.File || entry.To != stored.To || entry.Role != stored.Role {
+		if entry.File != stored.File || entry.To != stored.To || entry.Role != stored.Role || entry.Verbatim != stored.Verbatim {
 			return l, fmt.Errorf("migration input changed: %s", entry.Name)
 		}
 	}
@@ -121,7 +125,7 @@ func audit(ctx context.Context, t *legacy.Tree, dst *os.Root, l Ledger) (Counts,
 	if !reflect.DeepEqual(t.Links, links) {
 		return empty, errors.New("alias table mismatch")
 	}
-	state := auditState{graph: g, links: t.Links, boards: map[string]*legacy.Board{}, objects: map[string]map[string]bool{}, strokes: map[string]map[string]bool{}}
+	state := auditState{graph: g, links: t.Links, notes: t.NoteExists, boards: map[string]*legacy.Board{}, objects: map[string]map[string]bool{}, strokes: map[string]map[string]bool{}}
 	state.Files = len(t.Files)
 	media := map[string]string{}
 	for _, m := range g.Materials {
@@ -188,7 +192,7 @@ func audit(ctx context.Context, t *legacy.Tree, dst *os.Root, l Ledger) (Counts,
 			}
 			state.Conversations++
 		}
-		if item.Role == "recovery" {
+		if item.Role == "recovery" || item.Verbatim {
 			if file.Hash != item.Hash || file.Size != item.Size {
 				return empty, errors.New("recovery bytes changed")
 			}
@@ -213,7 +217,7 @@ func audit(ctx context.Context, t *legacy.Tree, dst *os.Root, l Ledger) (Counts,
 			if err != nil {
 				return empty, err
 			}
-			expected, err := rewriteLog(t, item.Board, src)
+			expected, err := t.RewriteLog(item.Board, src)
 			if err != nil || !bytes.Equal(expected, data) {
 				return empty, fmt.Errorf("assistant transcript changed: %s", item.Name)
 			}
@@ -363,18 +367,26 @@ func (a *auditState) check(v any) error {
 				}
 				a.Snapshots++
 			}
-			if (snapshot == "" && !a.objects[canvas][id]) || a.graph.Canvases[canvas].SpaceID != space {
+			if a.graph.Canvases[canvas].SpaceID != space || space == "" {
 				return fmt.Errorf("unresolved anchor %q on %q", id, canvas)
 			}
+			// The selected card was deleted before the upgrade; the anchor
+			// keeps naming it and never binds to another card.
+			dangling := snapshot == "" && !a.objects[canvas][id]
 			if m, ok := x["materialId"].(string); ok && a.graph.Materials[m].SpaceID != space {
 				return fmt.Errorf("unresolved anchor material %q", m)
 			}
 			if ids, ok := x["stroke_ids"].([]any); ok && snapshot == "" {
 				for _, v := range ids {
-					if s, ok := v.(string); !ok || !a.strokes[canvas][s] {
+					s, ok := v.(string)
+					if !ok {
 						return fmt.Errorf("unresolved stroke %v", v)
 					}
+					dangling = dangling || !a.strokes[canvas][s]
 				}
+			}
+			if dangling {
+				a.Dangling++
 			}
 			a.Anchors++
 		}
@@ -407,9 +419,17 @@ func (a *auditState) checkLinks(text string) error {
 		case "space":
 			return a.graph.Spaces[id].ID != "" && object == ""
 		case "canvas":
-			return a.graph.Canvases[id].ID != "" && (object == "" || a.objects[id][object])
+			if a.graph.Canvases[id].ID == "" {
+				return false
+			}
+			if object != "" && !a.objects[id][object] {
+				a.Dangling++
+			}
+			return true
 		case "material":
 			return a.graph.Materials[id].ID != "" && object == ""
+		case "note":
+			return a.notes(id) && object == ""
 		}
 		return false
 	})

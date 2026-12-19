@@ -123,6 +123,10 @@ func TestLibraryGuideExamplesAndRealLink(t *testing.T) {
 	if err := codec.Check(got, func(host, id, obj string) bool { checked++; return host == "canvas" && id == "board" && obj == "" }); err != nil || checked != 1 {
 		t.Fatal(err, checked)
 	}
+	const scheme = "notes use the coursive://. scheme, or coursive://!"
+	if got, err := codec.Rewrite(scheme); err != nil || got != scheme || codec.Unresolved(scheme) != nil {
+		t.Fatal("bare scheme read as a link", got, err)
+	}
 	for _, uri := range []string{"coursive://courseware/", "coursive://courseware/missing?file=x", "coursive://lecture/gone"} {
 		if _, err := codec.Rewrite(prefix + uri); err == nil {
 			t.Fatal("ignored real URI", uri)

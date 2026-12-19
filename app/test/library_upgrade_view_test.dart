@@ -129,10 +129,16 @@ void main() {
       body: UpgradeRepairs(repairs: [
         {'kind': 'course_merged', 'path': 'courses/海洋地质学-b0'},
         {'kind': 'links_redirected', 'missing': 'slide', 'count': 11},
+        {'kind': 'links_redirected', 'missing': 'link', 'count': 1},
+        {'kind': 'canvas_preserved', 'path': 'courses/c/copy'},
+        {'kind': 'records_preserved', 'count': 4},
       ]),
     )));
-    expect(find.text(l10n.upgradeRepaired(2)), findsOneWidget);
+    expect(find.text(l10n.upgradeRepaired(5)), findsOneWidget);
     expect(find.text('· ${l10n.upgradeRepairCourse('courses/海洋地质学-b0')}'), findsOneWidget);
     expect(find.text('· ${l10n.upgradeRepairLinks(11, l10n.upgradeMissingSlide)}'), findsOneWidget);
+    expect(find.text('· ${l10n.upgradeRepairLinks(1, l10n.upgradeMissingLink)}'), findsOneWidget);
+    expect(find.text('· ${l10n.upgradeRepairCanvas('courses/c/copy')}'), findsOneWidget);
+    expect(find.text('· ${l10n.upgradeRepairPreserved(4)}'), findsOneWidget);
   });
 }

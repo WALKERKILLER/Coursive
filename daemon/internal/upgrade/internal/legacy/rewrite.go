@@ -193,7 +193,7 @@ func (t *Tree) transform(b *Board, value any) (any, error) {
 		}
 	case string:
 		if strings.Contains(v, "coursive://") {
-			return t.Links.Rewrite(v)
+			return t.RewriteText(b, v)
 		}
 	}
 	return value, nil

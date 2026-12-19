@@ -72,7 +72,7 @@ func (t *Tree) WriteBoard(ctx context.Context, dst *os.Root, b *Board) error {
 		defer from.Close()
 		b.Canvas.Revisions, err = canvasfiles.Repack(ctx, from, parts, func(key string, raw []byte) ([]byte, error) {
 			if strings.HasPrefix(key, "bodies/") {
-				text, e := t.Links.Rewrite(string(raw))
+				text, e := t.RewriteText(b, string(raw))
 				return []byte(text), e
 			}
 			if strings.HasPrefix(key, "ink/") || strings.HasPrefix(key, "orders/") {

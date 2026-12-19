@@ -19152,6 +19152,48 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'还没放进课程的资料和画布'**
   String get shelfUnfiledHint;
+
+  /// No description provided for @upgradeMissingLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'地址'**
+  String get upgradeMissingLink;
+
+  /// No description provided for @upgradeMissingNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'笔记'**
+  String get upgradeMissingNote;
+
+  /// No description provided for @upgradeMissingCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布'**
+  String get upgradeMissingCanvas;
+
+  /// No description provided for @upgradeRepairCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'重复或损坏的画布文件夹 {path} 已原样保存到恢复区'**
+  String upgradeRepairCanvas(String path);
+
+  /// No description provided for @upgradeRepairDetached.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 段对话所属的画布已删除，现在不再关联画布'**
+  String upgradeRepairDetached(int count);
+
+  /// No description provided for @upgradeRepairPreserved.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 条无法读取的记录已原样保存到恢复区'**
+  String upgradeRepairPreserved(int count);
+
+  /// No description provided for @upgradeRepairVerbatim.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个文件无法转换，已原样保留'**
+  String upgradeRepairVerbatim(int count);
 }
 
 class _AppLocalizationsDelegate
