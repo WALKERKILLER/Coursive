@@ -688,6 +688,7 @@ abstract class CanvasDrawerBase<W extends StatefulWidget> extends State<W> {
   InkCluster? get previewInk;
   void resizeInk(InkCluster? value);
   Widget suggestions();
+  Future<void> fairCopySelection(InkCluster ink);
 }
 
 abstract class CanvasThreadSessionBase extends ChangeNotifier {

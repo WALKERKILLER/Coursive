@@ -10,6 +10,45 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get inkCopyExisting => '请开启图片并移除已有附件或截图，再誊写当前笔迹';
+
+  @override
+  String get penStart => '起笔渐细';
+
+  @override
+  String get penEnd => '收笔出锋';
+
+  @override
+  String get penVelocity => '速度压感';
+
+  @override
+  String get inkLevel => '拉平对齐';
+
+  @override
+  String get inkLevelSkip => '请只圈选单行普通文字，分式、根号和矩阵会保留原样';
+
+  @override
+  String get inkLevelApply => '应用对齐';
+
+  @override
+  String get inkFairCopy => '誊写为整洁卡片';
+
+  @override
+  String get inkKeep => '保留手写，添加卡片';
+
+  @override
+  String get inkReplace => '替换选中手写';
+
+  @override
+  String get inkConfirmReplace => '确定用这张卡片替换圈选的手写笔迹吗？';
+
+  @override
+  String get inkConfirm => '确认替换';
+
+  @override
+  String get inkCopyConsent => '只发送预览中的笔迹和所选课件上下文，按原式誊写。识别存疑处会标出，原手写默认保留。';
+
+  @override
   String get drawerRecentInk => '加入刚才的推导';
 
   @override

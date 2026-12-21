@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'study_document.dart';
+import 'study_attachment.dart';
 import 'study_ink_cluster.dart';
 import 'study_snapshot_capture.dart' show captureInk;
 
@@ -52,6 +53,119 @@ mixin CanvasDrawerWorkspace<W extends StatefulWidget> on CanvasDrawerBase<W> {
   }
 
   @override
+  Future<void> fairCopySelection(InkCluster ink) async {
+    final d = owner.document;
+    if (d == null || busy) return;
+    final edit = d.edit;
+    final shot = await captureInk(d, ink);
+    if (!mounted || d != owner.document || !context.mounted) return;
+    if (chips.any((c) => c['kind'] == 'region') ||
+        snapshots.isNotEmpty ||
+        core.files.isNotEmpty ||
+        !visuals) {
+      open();
+      owner.toast(l10n.inkCopyExisting);
+      return;
+    }
+    final chosen = ambientFocus;
+    final allowed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.inkFairCopy),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.memory(shot.bytes, height: 160, fit: BoxFit.contain),
+              Text(l10n.inkCopyConsent),
+              for (final c in [...chips, ?chosen]) Text('${c['label']}'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.inkFairCopy)),
+        ],
+      ),
+    );
+    if (!mounted || allowed != true || busy || d != owner.document || d.edit != edit) return;
+    open();
+    final id = studyId();
+    attach([
+      {
+        'id': id,
+        'kind': 'region',
+        'label': l10n.inkFairCopy,
+        'anchor': StudyAnchor(id: id, objectId: '', kind: 'ink', region: ink.bounds).json(),
+      },
+    ], shot);
+    if (!snapshots.containsKey(id)) return;
+    allowImage(id, true);
+    await send(preset: l10n.inkFairCopy, intent: 'transcribe');
+  }
+
+  (StudyCard, List<StudyStroke>)? _copiedInk;
+
+  void placeFairCopy(StudyDocument d, StudySnapshot shot, String text) {
+    if (d != owner.document ||
+        text.trim().isEmpty ||
+        text.length > 60000 ||
+        !d.canAddObjects() ||
+        !d.editable(d.activeLayer)) {
+      owner.toast(l10n.studySelectionChanged);
+      return;
+    }
+    final source = StudyAnchor.fromJson(shot.selection['sources'].first as Map);
+    final r = source.region;
+    final card = StudyCard(
+      id: studyId(),
+      type: 'text',
+      format: 'markdown',
+      layer: d.activeLayer,
+      rect: owner.drawer.placeNear(r, const Size(480, 320)),
+      title: l10n.inkFairCopy,
+      text: text.trim(),
+      sources: [source],
+    );
+    final originals = source.strokeIds.map(d.strokeById).whereType<StudyStroke>().toList();
+    final canReplace = shot.query?['local_ink_edit']==d.edit && r!=null &&
+        originals.every((s)=>r.contains(s.bounds.topLeft) && r.contains(s.bounds.bottomRight));
+    d.checkpoint();
+    d.cards.add(card);
+    d.changed();
+    if (canReplace && originals.length == source.strokeIds.length && originals.isNotEmpty) {
+      setState(() => _copiedInk = (card, originals));
+    }
+  }
+
+  Future<void> _replaceOriginal() async {
+    final d = owner.document, pair = _copiedInk;
+    if (d == null || pair == null || d.cardById(pair.$1.id) != pair.$1) return;
+    final edit = d.edit;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.inkConfirmReplace),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.inkConfirm)),
+        ],
+      ),
+    );
+    if (!mounted || yes != true || owner.document != d || d.edit != edit || _copiedInk != pair) return;
+    if (pair.$2.any((s) => d.strokeById(s.id) != s || !d.editable(s.layer) || !isLiveInk(d, s))) {
+      owner.toast(l10n.studySelectionChanged);
+      return;
+    }
+    final ids = pair.$2.map((s) => s.id).toSet();
+    d.checkpoint();
+    d.strokes.removeWhere((s) => ids.contains(s.id));
+    d.changed();
+    setState(() => _copiedInk = null);
+    await owner.mount.flush();
+  }
+
+  @override
   Widget suggestions() {
     final d = owner.document;
     if (d == null) return const SizedBox.shrink();
@@ -69,6 +183,7 @@ mixin CanvasDrawerWorkspace<W extends StatefulWidget> on CanvasDrawerBase<W> {
                 'hint': l10n.drawerHintIntent,
                 'check': l10n.drawerCheckIntent,
                 'solve': l10n.drawerSolveIntent,
+                if (snapshots.length == 1) 'transcribe': l10n.inkFairCopy,
               }
             : video
             ? {
@@ -104,6 +219,8 @@ mixin CanvasDrawerWorkspace<W extends StatefulWidget> on CanvasDrawerBase<W> {
                 }),
                 button(l10n.commonCancel, () => resizeInk(null)),
               ] else ...[
+                if (_copiedInk != null && d.cardById(_copiedInk!.$1.id) == _copiedInk!.$1)
+                  button(l10n.inkReplace, _replaceOriginal),
                 if (recent != null && !ink) button('+ ${l10n.drawerRecentInk}', () => resizeInk(recent)),
                 if (candidates.length > 1)
                   for (final card in candidates)

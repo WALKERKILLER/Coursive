@@ -98,6 +98,84 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @inkCopyExisting.
+  ///
+  /// In zh, this message translates to:
+  /// **'请开启图片并移除已有附件或截图，再誊写当前笔迹'**
+  String get inkCopyExisting;
+
+  /// No description provided for @penStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'起笔渐细'**
+  String get penStart;
+
+  /// No description provided for @penEnd.
+  ///
+  /// In zh, this message translates to:
+  /// **'收笔出锋'**
+  String get penEnd;
+
+  /// No description provided for @penVelocity.
+  ///
+  /// In zh, this message translates to:
+  /// **'速度压感'**
+  String get penVelocity;
+
+  /// No description provided for @inkLevel.
+  ///
+  /// In zh, this message translates to:
+  /// **'拉平对齐'**
+  String get inkLevel;
+
+  /// No description provided for @inkLevelSkip.
+  ///
+  /// In zh, this message translates to:
+  /// **'请只圈选单行普通文字，分式、根号和矩阵会保留原样'**
+  String get inkLevelSkip;
+
+  /// No description provided for @inkLevelApply.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用对齐'**
+  String get inkLevelApply;
+
+  /// No description provided for @inkFairCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'誊写为整洁卡片'**
+  String get inkFairCopy;
+
+  /// No description provided for @inkKeep.
+  ///
+  /// In zh, this message translates to:
+  /// **'保留手写，添加卡片'**
+  String get inkKeep;
+
+  /// No description provided for @inkReplace.
+  ///
+  /// In zh, this message translates to:
+  /// **'替换选中手写'**
+  String get inkReplace;
+
+  /// No description provided for @inkConfirmReplace.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定用这张卡片替换圈选的手写笔迹吗？'**
+  String get inkConfirmReplace;
+
+  /// No description provided for @inkConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认替换'**
+  String get inkConfirm;
+
+  /// No description provided for @inkCopyConsent.
+  ///
+  /// In zh, this message translates to:
+  /// **'只发送预览中的笔迹和所选课件上下文，按原式誊写。识别存疑处会标出，原手写默认保留。'**
+  String get inkCopyConsent;
+
   /// No description provided for @drawerRecentInk.
   ///
   /// In zh, this message translates to:

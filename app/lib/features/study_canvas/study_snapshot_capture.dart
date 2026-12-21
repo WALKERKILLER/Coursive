@@ -257,7 +257,7 @@ Future<StudySnapshot> captureInk(StudyDocument d, InkCluster cluster) async {
       return StudySnapshot(data.buffer.asUint8List(), {
         'bounds': [r.left, r.top, r.width, r.height],
         'sources': [source.json()],
-      });
+      },query:{'local_ink_edit':edit});
     } finally {
       image.dispose();
     }

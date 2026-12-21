@@ -843,6 +843,11 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       _scrollToTurn(id);
       await _save(turns);
       await _poll(next, response);
+      if (mounted && intent == 'transcribe' && next['state'] == 'done' && doc != null &&
+          images.length == 1 && images.values.single != null) {
+        placeFairCopy(doc, images.values.single!, next['answer'] as String);
+        await owner.mount.flush();
+      }
     } catch (error) {
       if (!mounted) return;
       if (pending != null && !admitted) {

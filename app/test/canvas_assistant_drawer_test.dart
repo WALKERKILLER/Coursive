@@ -194,6 +194,22 @@ void main() {
    expect(api.request,isNull);
    expect(t.widget<FilterChip>(byKey('drawer-image-consent-0')).selected,isFalse);
    expect(find.text(l10n.drawerHintIntent),findsOneWidget);
+   api.answer=r'$$x+2=5$$ 【存疑】';
+   await t.tap(byKey('drawer-image-consent-0'));
+   await t.pumpAndSettle();
+   final fairCopy=find.text(l10n.inkFairCopy);
+   await t.ensureVisible(fairCopy);
+   await t.pumpAndSettle();
+   await t.tap(fairCopy);
+   await t.pumpAndSettle();
+   expect(api.request!['drawer']['intent'],'transcribe');
+   expect(doc.cards.last.text,api.answer);
+   expect(doc.cards.last.format,'markdown');
+   expect(doc.strokeById(stroke.id),isNotNull);
+   await doc.undo();
+   await t.pumpAndSettle();
+   expect(doc.cards.length,1);
+   expect(doc.strokeById(stroke.id),isNotNull);
    await fixture.close(t);
  });
 

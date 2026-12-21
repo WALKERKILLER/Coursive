@@ -42,6 +42,7 @@ class CanvasInkGesture {
   final _curve = InkCurve();
   int _budget = 0;
   StudyBrush brush = const StudyBrush();
+  StudyBrush get tailBrush => brush.section(_prefixEnd == 0, true);
   String anchor = '', tool = 'pen';
   double width = 3;
   int color = 0;
@@ -76,14 +77,16 @@ class CanvasInkGesture {
   StudyStroke stroke(StudyDocument d, [List<InkPoint>? samples]) {
     // If the surface disappeared mid-contact, keep the real world samples
     // as free ink. A dangling anchor would invalidate the entire save.
-    final target = anchor.isNotEmpty && d.cardById(anchor) == null ? '' : anchor;
+    final target = anchor.isNotEmpty && d.cardById(anchor) == null
+        ? ''
+        : anchor;
     return StudyStroke(
       id: studyId(),
       layer: d.activeLayer,
       points: samples ?? points,
       color: color,
       width: width,
-      brush: brush,
+      brush: samples == null ? brush : brush.section(_prefixEnd == 0, false),
       tool: tool,
       anchor: target,
       page: d.inkPage(target),
@@ -106,6 +109,9 @@ class CanvasInkGesture {
     if (delta.distance < (lift ? .001 : .4) / d.zoom ||
         points.length >= _budget) {
       return;
+    }
+    if (tool == 'pen' && !lift) {
+      pressure = motion.pressure(pressure, brush.velocityPressure);
     }
     _curve.append(
       previous.p,

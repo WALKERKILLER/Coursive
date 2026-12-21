@@ -7,10 +7,19 @@ class PenMotion {
   Offset _last = Offset.zero, _direction = Offset.zero;
   Duration _time = Duration.zero;
   double _reach = 0;
+  double _velocity = 0;
+  double pressure(double raw, double weight) {
+    if (weight <= 0) return raw;
+    // Blend the device signal with a low-pass velocity estimate. The value
+    // recorded in InkPoint is the final sample, never recomputed on replay.
+    final simulated = .25 + .7 / (1 + _velocity / 580);
+    return (raw + (simulated - raw) * weight).clamp(0, 1);
+  }
 
   void reset(Offset first, Duration time) {
     _last = first;
     _time = time;
+    _velocity = 0;
     _direction = Offset.zero;
     _reach = 0;
   }
@@ -20,6 +29,7 @@ class PenMotion {
     final micros = (time - _time).inMicroseconds;
     final speed =
         step.distance * 1e6 / (micros > 0 ? micros.clamp(1000, 64000) : 8333);
+    _velocity += (speed.clamp(0, 4500) - _velocity) * .42;
     _last = actual;
     _time = time;
     if (step.distance < .18) {

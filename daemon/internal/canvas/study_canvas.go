@@ -343,6 +343,11 @@ func ValidateStudyMaterials(d StudyDocument, root *os.Root, dir string, standalo
 			if !finite(b.Opacity) || b.Opacity < .05 || b.Opacity > 1 || !finite(b.Pressure) || b.Pressure < 0 || b.Pressure > 1 || !finite(b.Smoothing) || b.Smoothing < 0 || b.Smoothing > 1 {
 				return invalid("笔刷设置")
 			}
+			for _, v := range []*float64{b.TaperStart, b.TaperEnd, b.VelocityPressure} {
+				if v != nil && (!finite(*v) || *v < 0 || *v > 1) {
+					return invalid("笔锋设置")
+				}
+			}
 			switch b.Family {
 			case "ballpoint", "fountain", "pencil", "brush", "highlighter":
 			default:
@@ -566,6 +571,15 @@ func (l *Service) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 			}
 			if f != nil {
 				f.Close()
+			}
+		}
+	}
+	for _, stroke := range d.Strokes {
+		if b := stroke.Brush; b != nil {
+			for _, v := range []*float64{b.TaperStart, b.TaperEnd, b.VelocityPressure} {
+				if v != nil && finite(*v) {
+					*v = min(1, max(0, *v))
+				}
 			}
 		}
 	}

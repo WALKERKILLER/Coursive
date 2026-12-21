@@ -247,6 +247,7 @@ test("block pins verify the originating turn, deduplicate by block and compact m
 });
 
 test("drawer intents are bounded and do not grant tools",()=>{
+ assert.match(drawerIntent("transcribe"),/存疑.*严禁改错/);
  assert.match(drawerIntent("hint"),/ui:steps/);
  assert.match(drawerIntent("check"),/先逐行复述/);
  const use=intent=>drawerRequest({...request,drawer:{...request.drawer,intent}});
