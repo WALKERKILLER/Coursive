@@ -84,6 +84,9 @@ func (f *AndroidSAF) open(ctx context.Context, p string) (io.ReadCloser, error) 
 		return nil, errors.New("同步路径无效")
 	}
 	u := f.remote + "/file?path=" + url.QueryEscape(p)
+	if ctx.Value(inspectExchange{}) != nil {
+		u += "&inspect=1"
+	}
 	if ctx.Value(uploadProbeKey{}) != nil {
 		u += "&probe=1"
 	}
@@ -233,7 +236,11 @@ func (f *WebDAV) devices(ctx context.Context) ([]string, error) {
 	return names, nil
 }
 func (f *AndroidSAF) devices(ctx context.Context) ([]string, error) {
-	req, e := http.NewRequestWithContext(ctx, "GET", f.remote+"/list?path=devices", nil)
+	endpoint := f.remote + "/list?path=devices"
+	if ctx.Value(inspectExchange{}) != nil {
+		endpoint += "&inspect=1"
+	}
+	req, e := http.NewRequestWithContext(ctx, "GET", endpoint, nil)
 	if e != nil {
 		return nil, e
 	}
@@ -263,6 +270,9 @@ func (s *Service) folderStorage(c config) (*folderStorage, error) {
 			if pass, e = s.Unseal(c.Pass); e != nil || pass == "" {
 				return nil, errStoredPassword
 			}
+		}
+		if c.Kind == "cloud" {
+			return s.cloudStorage(c, pass)
 		}
 		dav, e := s.client(c.URL, c.Folder, c.User, pass)
 		if e != nil {

@@ -58,13 +58,13 @@ func (s *Service) Soon(ctx context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loadLocked()
-	if !s.cfg.FullLibrary || !s.cfg.Auto || !s.cfg.configured() {
-		return
-	}
 	s.saveGeneration++
 	if !s.cfg.PendingSave {
 		s.cfg.PendingSave = true
 		s.saveLocked()
+	}
+	if !s.cfg.FullLibrary || !s.cfg.Auto || !s.cfg.configured() {
+		return
 	}
 	s.cancelPendingSyncLocked()
 	delay := webdavSaveDelay

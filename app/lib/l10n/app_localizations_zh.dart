@@ -10,6 +10,16 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get syncCloud => '云同步';
+
+  @override
+  String get syncCloudToken => '访问令牌';
+
+  @override
+  String get syncCloudDescription =>
+      '连接 Coursive 云同步原型。请输入你信任的服务地址、账号和令牌。当前服务可以读取同步内容。';
+
+  @override
   String get syncWaitingObjects => '等待剩余对象到达，已保留本机文件';
 
   @override

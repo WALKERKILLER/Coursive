@@ -151,7 +151,16 @@ func (s *Server) syncConfigure(_ http.ResponseWriter, r *http.Request) (any, err
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	st, err := s.Data.Configure(r.Context(), in)
+	if in.Cancel != 0 {
+		return s.Data.CancelSwitch(in.Cancel), nil
+	}
+	var st datasync.Status
+	var err error
+	if in.Switch {
+		st, err = s.Data.BeginSwitch(s.Ctx, in)
+	} else {
+		st, err = s.Data.Configure(r.Context(), in)
+	}
 	if err != nil {
 		return nil, dataErr(err)
 	}

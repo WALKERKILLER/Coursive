@@ -35,6 +35,30 @@ func tabletBridge(t *testing.T, dir string) string {
 			return
 		}
 		p := r.URL.Query().Get("path")
+		if r.URL.Path == "/list" && p == "objects" {
+			var names []string
+			entries, err := os.ReadDir(filepath.Join(dir, "objects"))
+			if err != nil && !os.IsNotExist(err) {
+				http.Error(w, err.Error(), 500)
+				return
+			}
+			for _, entry := range entries {
+				if digestOK(entry.Name()) {
+					names = append(names, entry.Name())
+				}
+			}
+			json.NewEncoder(w).Encode(names)
+			return
+		}
+		if r.URL.Path == "/list" && p == "root" {
+			names, err := transport.rootNames(r.Context())
+			if err != nil {
+				http.Error(w, err.Error(), 500)
+				return
+			}
+			json.NewEncoder(w).Encode(names)
+			return
+		}
 		if r.URL.Path == "/list" && p == "devices" {
 			names, err := transport.devices(r.Context())
 			if err != nil {

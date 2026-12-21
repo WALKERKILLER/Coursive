@@ -79,6 +79,10 @@ type Service struct {
 	control        operationGate // admits a single round or a connection change
 	local          operationGate // metadata updates and short local publication only
 	roundDone      chan struct{}
+	roundCancel    context.CancelFunc
+	epoch          uint64
+	switching      *Switching
+	switchCancel   context.CancelFunc
 
 	indexRemaining   time.Duration // shared by all indexing under the current sync gate
 	confirmedWaiters int
@@ -188,7 +192,7 @@ func (s *Service) controlAvailable() bool {
 		return false
 	}
 	s.mu.Lock()
-	active := s.roundDone != nil
+	active := s.roundDone != nil || s.switchCancel != nil
 	s.mu.Unlock()
 	if active || !s.local.TryLock() {
 		s.control.Unlock()
@@ -237,6 +241,8 @@ func (c config) configured() bool {
 
 // Settings are the user-editable part of the sync configuration.
 type Settings struct {
+	Switch        bool   `json:"switch,omitempty"`
+	Cancel        uint64 `json:"cancel_switch,omitempty"`
 	RestoreBridge bool   `json:"restore_bridge,omitempty"`
 	Kind          string `json:"kind,omitempty"`
 	LocalFolder   string `json:"local_folder,omitempty"`
@@ -276,11 +282,12 @@ type Result struct {
 }
 
 type Status struct {
-	BackupOnly               bool   `json:"backup_only,omitempty"`
-	FolderVersion            int    `json:"folderVersion"`
-	ScopeConfirmationPending bool   `json:"scope_confirmation_pending,omitempty"`
-	Kind                     string `json:"kind"`
-	LocalFolder              string `json:"local_folder,omitempty"`
+	Switching                *Switching `json:"switching,omitempty"`
+	BackupOnly               bool       `json:"backup_only,omitempty"`
+	FolderVersion            int        `json:"folderVersion"`
+	ScopeConfirmationPending bool       `json:"scope_confirmation_pending,omitempty"`
+	Kind                     string     `json:"kind"`
+	LocalFolder              string     `json:"local_folder,omitempty"`
 
 	Configured  bool      `json:"configured"`
 	URL         string    `json:"url,omitempty"`
@@ -310,7 +317,7 @@ func (s *Service) loadLocked() {
 	if s.cfg.configured() && s.cfg.Video == nil {
 		s.cfg.Video = new(s.cfg.Media)
 	}
-	if s.cfg.URL != "" {
+	if s.cfg.URL != "" && s.cfg.Kind != "cloud" {
 		s.cfg.Kind = "webdav"
 	}
 	if s.cfg.Pass != "" && s.Unseal != nil {
@@ -371,6 +378,9 @@ func (s *Service) installConnectionLocked(next config, pass string) error {
 		return err
 	}
 	s.cfg, s.pass = next, pass
+	if s.switchCancel != nil {
+		s.switchCancel = nil
+	}
 	s.resetAutomaticSyncLocked()
 	return nil
 }
@@ -561,7 +571,7 @@ func (s *Service) Status() Status {
 	if kind == "" {
 		kind = "webdav"
 	}
-	return Status{BackupOnly: c.BackupOnly, FolderVersion: folderVersion, Kind: kind, LocalFolder: c.LocalFolder, Configured: c.configured(), URL: c.URL, User: c.User, HasPassword: c.Pass != "", Folder: c.Folder,
+	return Status{Switching: s.switching, BackupOnly: c.BackupOnly, FolderVersion: folderVersion, Kind: kind, LocalFolder: c.LocalFolder, Configured: c.configured(), URL: c.URL, User: c.User, HasPassword: c.Pass != "", Folder: c.Folder,
 		ScopeConfirmationPending: c.configured() && !c.FullLibrary, Auto: c.Auto && c.FullLibrary, Media: c.Media, Video: c.Video, Device: s.deviceName(), Files: len(c.Base), Running: s.running,
 		Progress: s.progress, Last: c.Last}
 }
@@ -650,10 +660,13 @@ func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
 		return Status{}, ErrBusy
 	}
 	defer s.control.Unlock()
-	if in.Kind != "" && in.Kind != "webdav" && in.Kind != "folder" {
+	if in.Kind != "" && in.Kind != "webdav" && in.Kind != "cloud" && in.Kind != "folder" {
 		return Status{}, errors.New("不支持的同步方式")
 	}
-	return s.configureFolder(ctx, in)
+	s.mu.Lock()
+	epoch := s.epoch
+	s.mu.Unlock()
+	return s.configureFolder(ctx, in, epoch)
 }
 
 // SetAuto turns automatic sync on or off without checking the account.
@@ -685,8 +698,7 @@ func (s *Service) Disconnect() error {
 	defer s.control.Unlock()
 	s.mu.Lock()
 	s.loadLocked()
-	next := config{DeviceID: s.cfg.DeviceID, Folder: "Coursive", refreshState: s.cfg.refreshState}
-	err := s.installConnectionLocked(next, "")
+	err := s.disconnectLocked()
 	s.mu.Unlock()
 	if err != nil {
 		return err

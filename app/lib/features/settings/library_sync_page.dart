@@ -43,10 +43,12 @@ final _presets = [
 /// One line for the sync status, also used by the settings tile.
 String webdavSummary(Map<String, dynamic> st) {
   if (st['configured'] != true) return l10n.webdavSubtitle;
+  if (_map(st['switching'])['state'] == 'checking') return l10n.commonConnecting;
   if (st['running'] == true) return l10n.commonSyncing;
   final last = _map(st['last']);
   final err = '${last['error'] ?? ''}';
   if (err.isNotEmpty) return err;
+  if (last['phase'] == 'waiting') return l10n.syncWaitingObjects;
   final host = st['kind'] == 'folder'
       ? '${st['local_folder'] ?? ''}'
       : Uri.tryParse('${st['url'] ?? ''}')?.host ?? '';
@@ -147,7 +149,50 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
   Object? _error;
   String? _formError;
   bool _busy = false, _editing = false, _auto = true, _media = false;
-  bool _useFolder = false;
+  String _method = 'webdav';
+  bool get _useFolder => _method == 'folder';
+  bool get _cloud => _method == 'cloud';
+  int? _switchGeneration;
+  int _attempt = 0;
+
+  Future<void> _cancelSwitch() async {
+    final generation = _switchGeneration;
+    if (generation == null) return;
+    try {
+      final status = _map(await _call('PUT', '/api/sync', {'cancel_switch': generation}));
+      if (!mounted || _switchGeneration != generation) return;
+      if (_map(status['switching'])['state'] != 'cancelled') return;
+      _attempt++;
+      setState(() {
+        _switchGeneration = null;
+        _busy = false;
+        _st = status;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _formError = '$error');
+    }
+  }
+
+  Future<Map<String, dynamic>?> _switch(int attempt, Map<String, dynamic> settings) async {
+    final call = _call;
+    var st = _map(await call('PUT', '/api/sync', {...settings, 'switch': true}));
+    final generation = _map(st['switching'])['generation'];
+    while (mounted && attempt == _attempt) {
+      final transition = _map(st['switching']);
+      if (transition['generation'] != generation) return null;
+      if (transition['state'] == 'cancelled') return null;
+      if (transition['error'] != null) throw StateError('${transition['error']}');
+      if (transition['state'] != 'checking') return st;
+      if (generation is int && _switchGeneration == null) {
+        setState(() => _switchGeneration = generation);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      if (!mounted || attempt != _attempt) return null;
+      st = _map(await call('GET', '/api/sync'));
+    }
+    return null;
+  }
+
   String _localFolder = '';
   Map<String, dynamic> _bridge = {};
   Future<void> _pickFolder() async {
@@ -250,7 +295,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
       _folder.text = '${st['folder'] ?? 'Coursive'}';
       _auto = st['auto'] == true;
       _media = st['video'] == true;
-      _useFolder = st['kind'] == 'folder';
+      _method = '${st['kind'] ?? 'webdav'}';
       _localFolder = '${st['local_folder'] ?? ''}';
       _bridge = {};
       final i = _presets.indexWhere((p) => p.url.length > 8 && url.startsWith(p.url));
@@ -259,53 +304,62 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
   }
 
   Future<void> _save() async {
+    final previous = _st;
+    final attempt = ++_attempt;
     setState(() {
       _busy = true;
       _formError = null;
     });
     final keepPass =
-        _st?['configured'] == true && _st?['has_password'] == true && _pass.text.isEmpty;
+        previous?['kind'] == _method &&
+        previous?['has_password'] == true &&
+        _url.text.trim() == previous?['url'] &&
+        _user.text.trim() == previous?['user'] &&
+        _pass.text.isEmpty;
     try {
       if (_useFolder && _localFolder.startsWith('content:') && _bridge.isEmpty) {
         final grant = await AndroidBridge.syncFolderBridge(_localFolder);
         if (grant == null) throw StateError(l10n.syncSelectFolder);
         _bridge = grant;
       }
-      final st = _map(
-        await _call('PUT', '/api/sync', {
-          'kind': _useFolder ? 'folder' : 'webdav',
-          if (_useFolder) ...{
-            'local_folder': _localFolder,
-            ..._bridge,
-          } else ...{
-            'url': _url.text.trim(),
-            'user': _user.text.trim(),
-            if (!keepPass) 'password': _pass.text,
-            'folder': _folder.text.trim(),
-          },
-          'auto': _auto,
-          'video': _media,
-        }),
-      );
+      final st = await _switch(attempt, {
+        'kind': _method,
+        if (_useFolder) ...{
+          'local_folder': _localFolder,
+          ..._bridge,
+        } else ...{
+          'url': _url.text.trim(),
+          'user': _user.text.trim(),
+          if (!keepPass) 'password': _pass.text,
+          'folder': _folder.text.trim(),
+        },
+        'auto': _auto,
+        'video': _media,
+      });
+      if (st == null || !mounted) return;
       _pass.clear();
-      if (!mounted) return;
       // A changed destination needs its initial exchange.
       final first =
-          _st?['configured'] != true ||
-          (_st?['kind'] ?? 'webdav') != (st['kind'] ?? 'webdav') ||
-          _st?['local_folder'] != st['local_folder'] ||
-          _st?['url'] != st['url'] ||
-          _st?['folder'] != st['folder'] ||
-          _st?['user'] != st['user'];
+          previous?['configured'] != true ||
+          (previous?['kind'] ?? 'webdav') != (st['kind'] ?? 'webdav') ||
+          previous?['local_folder'] != st['local_folder'] ||
+          previous?['url'] != st['url'] ||
+          previous?['folder'] != st['folder'] ||
+          previous?['user'] != st['user'];
       setState(() {
         _st = st;
         _editing = false;
       });
       if (first) unawaited(_do('POST', '/api/sync/run'));
     } catch (e) {
-      if (mounted) setState(() => _formError = '$e');
+      if (mounted && attempt == _attempt) setState(() => _formError = '$e');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && attempt == _attempt) {
+        setState(() {
+          _busy = false;
+          _switchGeneration = null;
+        });
+      }
     }
   }
 
@@ -321,7 +375,22 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
         ],
       ),
     );
-    if (ok == true) await _do('DELETE', '/api/sync');
+    if (ok != true || !mounted) return;
+    final attempt = ++_attempt;
+    setState(() => _busy = true);
+    try {
+      final st = await _switch(attempt, {'kind': 'off'});
+      if (mounted && st != null) setState(() => _st = st);
+    } catch (error) {
+      if (mounted) showToast(context, '$error', kind: ToastKind.error);
+    } finally {
+      if (mounted && attempt == _attempt) {
+        setState(() {
+          _busy = false;
+          _switchGeneration = null;
+        });
+      }
+    }
   }
 
   @override
@@ -373,23 +442,39 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final preset = _presets[_preset];
-    final hasPass = _st?['has_password'] == true;
+    final hasPass =
+        _st?['kind'] == _method &&
+        _st?['has_password'] == true &&
+        _st?['url'] == _url.text.trim() &&
+        _st?['user'] == _user.text.trim();
     final ready = _useFolder
         ? _localFolder.isNotEmpty
         : (Uri.tryParse(_url.text.trim())?.host.isNotEmpty == true &&
-              (_preset == _presets.length - 1 ||
+              (!_cloud && _preset == _presets.length - 1 ||
                   (_user.text.trim().isNotEmpty && (_pass.text.isNotEmpty || hasPass))));
     return SettingsGroup(
       title: on ? l10n.webdavEditAccount : l10n.webdavConnect,
       children: [
         const SizedBox(height: Space.xs),
-        SegmentedButton<bool>(
+        SegmentedButton<String>(
           segments: [
-            ButtonSegment(value: true, label: Text(l10n.syncFolder)),
-            const ButtonSegment(value: false, label: Text('WebDAV')),
+            ButtonSegment(value: 'folder', label: Text(l10n.syncFolder)),
+            const ButtonSegment(value: 'webdav', label: Text('WebDAV')),
+            ButtonSegment(value: 'cloud', label: Text(l10n.syncCloud)),
           ],
-          selected: {_useFolder},
-          onSelectionChanged: _busy ? null : (v) => setState(() => _useFolder = v.single),
+          selected: {_method},
+          onSelectionChanged: _busy
+              ? null
+              : (v) => setState(() {
+                  _pass.clear();
+                  _method = v.single;
+                  _formError = null;
+                  if (!_useFolder && _method != _st?['kind']) {
+                    _url.clear();
+                    _user.clear();
+                    _folder.clear();
+                  }
+                }),
         ),
         if (_useFolder)
           ListTile(
@@ -399,43 +484,50 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
             onTap: _busy ? null : _pickFolder,
           )
         else ...[
-          Wrap(
-            spacing: Space.sm,
-            runSpacing: Space.sm,
-            children: [
-              for (final (i, p) in _presets.indexed)
-                ChoiceChip(
-                  label: Text(p.name),
-                  selected: _preset == i,
-                  onSelected: _busy
-                      ? null
-                      : (_) => setState(() {
-                          _preset = i;
-                          _url.text = p.url;
-                          _formError = null;
-                        }),
+          if (_cloud)
+            _Notice(icon: Icons.cloud_outlined, text: l10n.syncCloudDescription)
+          else ...[
+            Wrap(
+              spacing: Space.sm,
+              runSpacing: Space.sm,
+              children: [
+                for (final (i, p) in _presets.indexed)
+                  ChoiceChip(
+                    label: Text(p.name),
+                    selected: _preset == i,
+                    onSelected: _busy
+                        ? null
+                        : (_) => setState(() {
+                            _preset = i;
+                            _url.text = p.url;
+                            _formError = null;
+                          }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: Space.md),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline_rounded, size: 18, color: cs.onSurfaceVariant),
+                const SizedBox(width: Space.sm),
+                Expanded(
+                  child: Text(
+                    preset.hint,
+                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                  ),
                 ),
-            ],
-          ),
-          const SizedBox(height: Space.md),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.info_outline_rounded, size: 18, color: cs.onSurfaceVariant),
-              const SizedBox(width: Space.sm),
-              Expanded(
-                child: Text(preset.hint, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-              ),
-            ],
-          ),
-          const SizedBox(height: Space.lg),
+              ],
+            ),
+            const SizedBox(height: Space.lg),
+          ],
           WebDavAccountFields(
             url: _url,
             user: _user,
             password: _pass,
             folder: _folder,
-            userLabel: preset.userLabel,
-            passwordLabel: preset.passLabel,
+            userLabel: _cloud ? l10n.webdavAccount : preset.userLabel,
+            passwordLabel: _cloud ? l10n.syncCloudToken : preset.passLabel,
             hasSavedPassword: on && hasPass,
             onChanged: () => setState(() => _formError = null),
           ),
@@ -478,7 +570,9 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
                 _busy ? l10n.commonConnecting : (on ? l10n.commonSave : l10n.webdavConnectAndSync),
               ),
             ),
-            if (on)
+            if (_switchGeneration != null)
+              TextButton(onPressed: _cancelSwitch, child: Text(l10n.commonCancel))
+            else if (on)
               TextButton(
                 onPressed: _busy ? null : () => setState(() => _editing = false),
                 child: Text(l10n.commonCancel),
@@ -579,7 +673,13 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.dns_outlined),
-            title: Text(st['kind'] == 'folder' ? l10n.syncFolder : '${st['user'] ?? ''}'),
+            title: Text(
+              st['kind'] == 'folder'
+                  ? l10n.syncFolder
+                  : st['kind'] == 'cloud'
+                  ? l10n.syncCloud
+                  : '${st['user'] ?? ''}',
+            ),
             subtitle: Text(
               st['kind'] == 'folder'
                   ? '${st['local_folder']}'
@@ -599,12 +699,9 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
             spacing: Space.sm,
             runSpacing: Space.sm,
             children: [
-              OutlinedButton(
-                onPressed: _busy || running ? null : _edit,
-                child: Text(l10n.commonModify),
-              ),
+              OutlinedButton(onPressed: _busy ? null : _edit, child: Text(l10n.commonModify)),
               TextButton(
-                onPressed: _busy || running ? null : _disconnect,
+                onPressed: _busy ? null : _disconnect,
                 style: TextButton.styleFrom(foregroundColor: cs.error),
                 child: Text(l10n.webdavStop),
               ),

@@ -281,3 +281,7 @@ export async function replicationStatus() {
   if (status.folderVersion !== folderVersion) throw new Error("Unsupported replication format");
   return status;
 }
+
+// Owner controls only. Never expose remote credentials to the model tool list.
+export const beginReplicaSwitch = settings => api("PUT", "/api/sync", {...settings, switch: true});
+export const cancelReplicaSwitch = generation => api("PUT", "/api/sync", {cancel_switch: generation});

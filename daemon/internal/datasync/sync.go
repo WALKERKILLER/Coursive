@@ -52,6 +52,10 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 	}()
 	s.mu.Lock()
 	s.loadLocked()
+	if s.switchCancel != nil {
+		s.mu.Unlock()
+		return Result{}, ErrBusy
+	}
 	if admit != nil && (s.indexPausedLocked() || !admit()) {
 		s.mu.Unlock()
 		return Result{}, nil
@@ -75,6 +79,10 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 		s.cfg = next
 	}
 	generation := s.saveGeneration
+	epoch := s.epoch
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	s.roundCancel = cancel
 	s.running = true
 	s.roundDone = make(chan struct{})
 	admitted = true
@@ -89,7 +97,16 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 		res.Rebind = errors.Is(err, errBridge)
 	}
 	s.mu.Lock()
-	s.running, s.progress = false, nil
+	s.running, s.progress, s.roundCancel = false, nil, nil
+	if epoch != s.epoch {
+		s.cfg.PendingSave = true
+		if checkRoots() == nil {
+			s.saveLocked()
+		}
+		s.mu.Unlock()
+		s.publish("sync_done", Result{Partial: true})
+		return Result{Partial: true}, context.Canceled
+	}
 	if s.pendingRefreshLocked() != (RefreshScope{}) {
 		if s.indexPausedLocked() && res.Error == "" {
 			res.Error = "资料库索引多次超时，已暂停自动同步。请手动同步以重试索引。"

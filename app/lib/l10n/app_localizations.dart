@@ -98,6 +98,24 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @syncCloud.
+  ///
+  /// In zh, this message translates to:
+  /// **'云同步'**
+  String get syncCloud;
+
+  /// No description provided for @syncCloudToken.
+  ///
+  /// In zh, this message translates to:
+  /// **'访问令牌'**
+  String get syncCloudToken;
+
+  /// No description provided for @syncCloudDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接 Coursive 云同步原型。请输入你信任的服务地址、账号和令牌。当前服务可以读取同步内容。'**
+  String get syncCloudDescription;
+
   /// No description provided for @syncWaitingObjects.
   ///
   /// In zh, this message translates to:

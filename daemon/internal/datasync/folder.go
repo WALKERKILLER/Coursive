@@ -69,10 +69,16 @@ func (s *Service) folderVideo(requested *bool) *bool {
 	return new(false)
 }
 
-func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, error) {
+func (s *Service) configureFolder(ctx context.Context, in Settings, epoch uint64) (Status, error) {
 	kind := "folder"
 	if in.URL != "" {
 		kind = "webdav"
+		if in.Kind == "cloud" {
+			kind = "cloud"
+		}
+	}
+	if in.Kind == "cloud" && strings.TrimSpace(in.URL) == "" {
+		return Status{}, errors.New("请填写云服务地址")
 	}
 	c := config{FullLibrary: true, Kind: kind, BridgeURL: in.BridgeURL, Auto: in.Auto, Video: s.folderVideo(in.Video)}
 	pass := ""
@@ -83,16 +89,21 @@ func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, err
 			return Status{}, err
 		}
 		c.URL, c.Folder, c.User = norm, folder, strings.TrimSpace(in.User)
+		if in.Pass == nil && s.Status().Kind != kind {
+			in.Pass = new(string)
+		}
 		pass, err = s.webdavPassword(c.URL, c.User, in.Pass)
 		if err != nil {
 			return Status{}, err
 		}
-		root, err := s.client(norm, "", c.User, pass)
-		if err != nil {
-			return Status{}, err
-		}
-		if err := root.Check(ctx); err != nil {
-			return Status{}, err
+		if kind != "cloud" {
+			root, err := s.client(norm, "", c.User, pass)
+			if err != nil {
+				return Status{}, err
+			}
+			if err := root.Check(ctx); err != nil {
+				return Status{}, err
+			}
 		}
 		if pass != "" {
 			if s.Seal == nil {
@@ -130,7 +141,13 @@ func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, err
 		return Status{}, e
 	}
 	defer f.close()
-	if _, e = readMarker(ctx, f); e != nil {
+	if in.RestoreBridge {
+		// Refresh only this endpoint. A missing object must not strand the
+		// existing replica on an expired listener while its peer is publishing.
+		if _, e = readMarker(ctx, f); e != nil {
+			return Status{}, e
+		}
+	} else if e = s.preflight(ctx, f, c); e != nil {
 		return Status{}, e
 	}
 	if dav, ok := f.Transport.(*WebDAV); ok {
@@ -148,8 +165,13 @@ func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, err
 		c.BackupOnly = !safe
 	}
 	s.mu.Lock()
+	if ctx.Err() != nil || epoch != s.epoch {
+		s.mu.Unlock()
+		return Status{}, context.Canceled
+	}
+	c.PendingSave = s.cfg.PendingSave
 	c.refreshState = s.cfg.refreshState
-	if s.cfg.configured() && s.cfg.LocalFolder == c.LocalFolder && s.cfg.URL == c.URL && (c.URL == "" || s.cfg.Folder == c.Folder && s.cfg.User == c.User) {
+	if s.cfg.configured() && s.cfg.targetID() == c.targetID() {
 		c.Base, c.Last, c.PendingSave = s.cfg.Base, s.cfg.Last, s.cfg.PendingSave
 		if in.RestoreBridge {
 			c.FullLibrary, c.Auto, c.Video = s.cfg.FullLibrary, s.cfg.Auto, s.cfg.Video
@@ -737,6 +759,10 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		return result, e
 	}
 	s.mu.Lock()
+	if ctx.Err() != nil {
+		s.mu.Unlock()
+		return result, ctx.Err()
+	}
 	s.cfg.BoundTarget = c.targetID()
 	s.cfg.Base = make(map[string]Entry, len(base.Files))
 	for p, v := range base.Files {
