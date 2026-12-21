@@ -293,7 +293,7 @@ mixin CanvasCards on SceneBase {
       if (c.type == 'pdfdoc' && c.source.isNotEmpty && c.pageCount > 0)
         (
           l10n.studyConvertMarkdown,
-          Icons.document_scanner_outlined,
+          Icons.document_scanner_rounded,
           () => canvasScope.reader.convertPDF(d, c),
         ),
       if (c.type == 'video' || c.type == 'lecture')
@@ -533,6 +533,12 @@ mixin CanvasCards on SceneBase {
                                   () => canvasScope.reader.openMaterialReader(c),
                                 ),
                                 if (c.originAnchor != null) canvasScope.reader.pageLinks(c),
+                                if (c.type == 'pdfdoc' && c.source.isNotEmpty && c.pageCount > 0)
+                                  action(
+                                    l10n.studyConvertMarkdown,
+                                    Icons.document_scanner_rounded,
+                                    () => canvasScope.reader.convertPDF(d, c),
+                                  ),
 
                                 if (canvasScope.reader.inlinePDF && c.type == 'pdfdoc')
                                   PopupMenuButton<String>(

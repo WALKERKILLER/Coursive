@@ -878,15 +878,72 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyParseStart => 'Start conversion';
 
   @override
-  String get studyParseApprove => 'Approve this request';
+  String get studyParseApprove => 'This step only';
+
+  @override
+  String studyParseApproveAll(int count) {
+    return 'Approve all $count pages';
+  }
+
+  @override
+  String get studyParseApprovePage => 'Approve & upload';
 
   @override
   String get studyParseCloud =>
-      'Cloud parsing was selected or local OCR is unavailable. Request an upload address from MinerU? You will review each page.';
+      'Cloud parsing was selected or local OCR is unavailable. MinerU will receive only original page images, excluding handwritten notes.';
 
   @override
   String get studyParseUpload =>
       'Upload only this page image, excluding handwritten notes.';
+
+  @override
+  String studyParseTotalPages(int count) {
+    return '$count pages total';
+  }
+
+  @override
+  String studyParsePresetCurrent(int page) {
+    return 'Current (p. $page)';
+  }
+
+  @override
+  String studyParsePresetNext(int count) {
+    return 'Next $count pages';
+  }
+
+  @override
+  String studyParsePresetAll(int count) {
+    return 'All $count pages';
+  }
+
+  @override
+  String studyParseSummarySingle(int page) {
+    return 'Will convert page $page';
+  }
+
+  @override
+  String studyParseSummaryRange(int first, int last, int count) {
+    return 'Will convert pages $first–$last ($count pages)';
+  }
+
+  @override
+  String get studyParseNote =>
+      'Creates a linked Markdown card beside this PDF with links back to each page.';
+
+  @override
+  String get studyParseServiceLabel => 'Service';
+
+  @override
+  String get studyParsePageLabel => 'Page';
+
+  @override
+  String get studyParseSizeLabel => 'Size';
+
+  @override
+  String get studyParseDestinationLabel => 'Destination';
+
+  @override
+  String get studyParseWorking => 'Preparing conversion…';
 
   @override
   String get studyCanvasLeft => 'Align left';

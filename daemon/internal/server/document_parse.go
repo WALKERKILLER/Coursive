@@ -83,6 +83,7 @@ func (s *Server) startDocumentParse(w http.ResponseWriter, r *http.Request) (any
 func (s *Server) approveDocumentParse(w http.ResponseWriter, r *http.Request) (any, error) {
 	var q struct {
 		Challenge string `json:"challenge"`
+		AllPages  bool   `json:"all_pages"`
 	}
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&q) != nil || q.Challenge == "" {
 		return nil, badRequest("缺少授权")
@@ -92,6 +93,14 @@ func (s *Server) approveDocumentParse(w http.ResponseWriter, r *http.Request) (a
 	j := studyMediaTasks.jobs[r.PathValue("media")]
 	if j == nil || j.owner != s || j.lecture != r.PathValue("id") || j.notebook != canvas.IsStandalone(r.Context(), j.lecture) || j.state != "running" || j.review == nil || j.review.Challenge != q.Challenge {
 		return nil, apiError{409, "此授权已过期"}
+	}
+	if q.AllPages {
+		j.approveAll = true
+		if j.review.Bytes > 0 {
+			if u, e := url.Parse(j.review.Destination); e == nil {
+				j.approvedHost = strings.ToLower(u.Hostname())
+			}
+		}
 	}
 	close(j.permit)
 	j.review = nil
@@ -106,9 +115,21 @@ func (j *studyMediaTask) approve(ctx context.Context, mode, destination string, 
 	if e != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" {
 		return errors.New("上传目标无效")
 	}
+	host := strings.ToLower(u.Hostname())
 	u.RawQuery, u.ForceQuery = "", false
-	permit := make(chan struct{})
 	studyMediaTasks.Lock()
+	if j.approveAll && n > 0 {
+		if j.approvedHost == "" {
+			j.approvedHost = host
+			studyMediaTasks.Unlock()
+			return ctx.Err()
+		}
+		if j.approvedHost == host {
+			studyMediaTasks.Unlock()
+			return ctx.Err()
+		}
+	}
+	permit := make(chan struct{})
 	j.review = &documentReview{rand.Text(), mode, u.String(), page, n}
 	j.permit = permit
 	studyMediaTasks.Unlock()
