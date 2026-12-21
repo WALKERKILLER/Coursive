@@ -813,13 +813,69 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyParseStart => '开始解析';
 
   @override
-  String get studyParseApprove => '同意本次请求';
+  String get studyParseApprove => '仅同意本步';
 
   @override
-  String get studyParseCloud => '本地解析不可用或已选择云端。是否向 MinerU 申请上传地址？下一步会逐页确认。';
+  String studyParseApproveAll(int count) {
+    return '同意全部 $count 页';
+  }
+
+  @override
+  String get studyParseApprovePage => '同意并上传';
+
+  @override
+  String get studyParseCloud => '本地解析不可用或已选择云端，将通过 MinerU 解析（仅上传原始页图像，不含手写批注）。';
 
   @override
   String get studyParseUpload => '仅上传下列原始页图像，不含手写批注。';
+
+  @override
+  String studyParseTotalPages(int count) {
+    return '共 $count 页';
+  }
+
+  @override
+  String studyParsePresetCurrent(int page) {
+    return '当前第 $page 页';
+  }
+
+  @override
+  String studyParsePresetNext(int count) {
+    return '本页起 $count 页';
+  }
+
+  @override
+  String studyParsePresetAll(int count) {
+    return '全部 $count 页';
+  }
+
+  @override
+  String studyParseSummarySingle(int page) {
+    return '将转换第 $page 页';
+  }
+
+  @override
+  String studyParseSummaryRange(int first, int last, int count) {
+    return '将转换第 $first–$last 页，共 $count 页';
+  }
+
+  @override
+  String get studyParseNote => '转换结果会生成在原 PDF 旁的新卡片中，可随时跳回原页。';
+
+  @override
+  String get studyParseServiceLabel => '解析服务';
+
+  @override
+  String get studyParsePageLabel => '当前页面';
+
+  @override
+  String get studyParseSizeLabel => '上传体积';
+
+  @override
+  String get studyParseDestinationLabel => '目标地址';
+
+  @override
+  String get studyParseWorking => '正在准备解析…';
 
   @override
   String get studyCanvasLeft => '左对齐';

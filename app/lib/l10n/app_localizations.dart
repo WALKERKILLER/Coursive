@@ -1691,13 +1691,25 @@ abstract class AppLocalizations {
   /// No description provided for @studyParseApprove.
   ///
   /// In zh, this message translates to:
-  /// **'同意本次请求'**
+  /// **'仅同意本步'**
   String get studyParseApprove;
+
+  /// No description provided for @studyParseApproveAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'同意全部 {count} 页'**
+  String studyParseApproveAll(int count);
+
+  /// No description provided for @studyParseApprovePage.
+  ///
+  /// In zh, this message translates to:
+  /// **'同意并上传'**
+  String get studyParseApprovePage;
 
   /// No description provided for @studyParseCloud.
   ///
   /// In zh, this message translates to:
-  /// **'本地解析不可用或已选择云端。是否向 MinerU 申请上传地址？下一步会逐页确认。'**
+  /// **'本地解析不可用或已选择云端，将通过 MinerU 解析（仅上传原始页图像，不含手写批注）。'**
   String get studyParseCloud;
 
   /// No description provided for @studyParseUpload.
@@ -1705,6 +1717,78 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'仅上传下列原始页图像，不含手写批注。'**
   String get studyParseUpload;
+
+  /// No description provided for @studyParseTotalPages.
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {count} 页'**
+  String studyParseTotalPages(int count);
+
+  /// No description provided for @studyParsePresetCurrent.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前第 {page} 页'**
+  String studyParsePresetCurrent(int page);
+
+  /// No description provided for @studyParsePresetNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'本页起 {count} 页'**
+  String studyParsePresetNext(int count);
+
+  /// No description provided for @studyParsePresetAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部 {count} 页'**
+  String studyParsePresetAll(int count);
+
+  /// No description provided for @studyParseSummarySingle.
+  ///
+  /// In zh, this message translates to:
+  /// **'将转换第 {page} 页'**
+  String studyParseSummarySingle(int page);
+
+  /// No description provided for @studyParseSummaryRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'将转换第 {first}–{last} 页，共 {count} 页'**
+  String studyParseSummaryRange(int first, int last, int count);
+
+  /// No description provided for @studyParseNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'转换结果会生成在原 PDF 旁的新卡片中，可随时跳回原页。'**
+  String get studyParseNote;
+
+  /// No description provided for @studyParseServiceLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'解析服务'**
+  String get studyParseServiceLabel;
+
+  /// No description provided for @studyParsePageLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前页面'**
+  String get studyParsePageLabel;
+
+  /// No description provided for @studyParseSizeLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'上传体积'**
+  String get studyParseSizeLabel;
+
+  /// No description provided for @studyParseDestinationLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'目标地址'**
+  String get studyParseDestinationLabel;
+
+  /// No description provided for @studyParseWorking.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在准备解析…'**
+  String get studyParseWorking;
 
   /// No description provided for @studyCanvasLeft.
   ///

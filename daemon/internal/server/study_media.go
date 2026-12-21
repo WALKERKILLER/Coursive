@@ -24,6 +24,8 @@ type studyMediaTask struct {
 	result                      any
 	review                      *documentReview
 	permit                      chan struct{}
+	approveAll                  bool
+	approvedHost                string
 	document                    bool
 	cancel                      context.CancelFunc
 }

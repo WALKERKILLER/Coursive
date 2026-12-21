@@ -273,3 +273,79 @@ func TestCloudSnapshotCleanup(t *testing.T) {
 		})
 	}
 }
+
+func TestApproveAllPagesReusesPinnedHostAndPausesOnHostChange(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	s := &Server{Ctx: ctx, Token: "fixture"}
+	job := &studyMediaTask{owner: s, lecture: "c1", id: "m1", state: "running", document: true}
+	studyMediaTasks.Lock()
+	studyMediaTasks.jobs["m1"] = job
+	studyMediaTasks.Unlock()
+	defer func() {
+		studyMediaTasks.Lock()
+		delete(studyMediaTasks.jobs, "m1")
+		studyMediaTasks.Unlock()
+	}()
+
+	// Step 1: initial ticket request pauses, and approving with all_pages=true sets job.approveAll.
+	firstDone := make(chan error, 1)
+	go func() {
+		firstDone <- job.approve(ctx, "precise", mineru.UploadRequestEndpoint("precise"), 1, 0)
+	}()
+	var challenge string
+	for ctx.Err() == nil {
+		studyMediaTasks.Lock()
+		if job.review != nil {
+			challenge = job.review.Challenge
+		}
+		studyMediaTasks.Unlock()
+		if challenge != "" {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	req := httptest.NewRequest("POST", "/api/canvases/c1/document-parse/m1", strings.NewReader(fmt.Sprintf(`{"challenge":%q,"all_pages":true}`, challenge)))
+	req.SetPathValue("id", "c1")
+	req.SetPathValue("media", "m1")
+	if _, err := s.approveDocumentParse(httptest.NewRecorder(), req); err != nil {
+		t.Fatalf("approveDocumentParse: %v", err)
+	}
+	if err := <-firstDone; err != nil {
+		t.Fatalf("initial approve: %v", err)
+	}
+
+	// Step 2: first upload pins the HTTPS storage host and proceeds without pausing;
+	// subsequent pages on the same host also proceed immediately.
+	if err := job.approve(ctx, "precise", "https://oss-a.example.test/p1?sig=1", 1, 1024); err != nil {
+		t.Fatalf("first pinned upload paused or failed: %v", err)
+	}
+	if err := job.approve(ctx, "precise", "https://oss-a.example.test/p2?sig=2", 2, 2048); err != nil {
+		t.Fatalf("second upload on same host paused or failed: %v", err)
+	}
+
+	// Step 3: a different storage host mid-job MUST pause for explicit confirmation again.
+	hostChangeDone := make(chan error, 1)
+	go func() {
+		hostChangeDone <- job.approve(ctx, "precise", "https://oss-b.example.test/p3?sig=3", 3, 512)
+	}()
+	var secondChallenge string
+	for ctx.Err() == nil {
+		studyMediaTasks.Lock()
+		if job.review != nil {
+			secondChallenge = job.review.Challenge
+		}
+		studyMediaTasks.Unlock()
+		if secondChallenge != "" {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if secondChallenge == "" {
+		t.Fatal("different storage host did not pause for review")
+	}
+	cancel()
+	if err := <-hostChangeDone; !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected cancellation after host change pause, got %v", err)
+	}
+}
