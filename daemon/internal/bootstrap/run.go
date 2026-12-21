@@ -233,7 +233,7 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 		opts.WebConfig(WebHostConfig{Origin: base, Token: token, HostKey: hostKey, ScheduledToken: scheduledToken, AssetKey: web.AssetKey})
 	}
 	parser := mineru.NewService(filepath.Join(dataDir, "mineru.json"), vault.Seal, vault.Unseal)
-	mgr.ParseCourseware = parser.Parse
+	mgr.ParseCourseware = parser.ParseDirect
 	rt.Restart = sup.Restart
 	local := &localasr.Manager{Dir: filepath.Join(dataDir, "asr")}
 	srv := &server.Server{Launch: g.Go, DeskPairFile: filepath.Join(dataDir, "active-desk.json"), DeskOrigin: base, Token: token, HostKey: hostKey, ScheduledToken: scheduledToken, Sources: reg, Market: market, St: st, Lib: lib, Jobs: mgr, Eng: eng, Bus: bus, Agent: sup, EmbeddedHost: hostHandler, Runtime: rt, Ctx: ctx, MinerU: parser, Local: local}

@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/mineru"
 )
 
 // Keep operating-system paths private. Clients only need a status and a
@@ -19,6 +20,19 @@ func materialError(err error) error {
 	}
 	if e := studyError(err); e != err {
 		return e
+	}
+	var me mineru.Error
+	if errors.As(err, &me) {
+		switch {
+		case mineru.Auth(err):
+			return apiError{http.StatusUnauthorized, me.Error()}
+		case me.Code == "-60018" || me.Code == "-60019":
+			return apiError{http.StatusTooManyRequests, me.Error()}
+		case me.Code == "-60005" || me.Code == "-60006" || me.Code == "-30001" || me.Code == "-30002" || me.Code == "-30003":
+			return apiError{http.StatusBadRequest, me.Error()}
+		default:
+			return apiError{http.StatusBadGateway, me.Error()}
+		}
 	}
 	if errors.Is(err, os.ErrPermission) {
 		return apiError{403, "无法访问所选文件"}
@@ -106,14 +120,16 @@ func (s *Server) parseFolderPDF(_ http.ResponseWriter, r *http.Request) (any, er
 	if err := decodeStrict(r.Body, 8192, &req); err != nil {
 		return nil, badRequest("无效的素材路径")
 	}
-	if s.MinerU == nil {
+	parser := s.deskParser()
+	if parser == nil {
 		return nil, apiError{503, "课件解析不可用"}
 	}
 	if s.Bus != nil {
 		s.Bus.Publish("material_parse", map[string]bool{"running": true})
 		defer s.Bus.Publish("material_parse", map[string]bool{"running": false})
 	}
-	info, err := s.Lib.Boards.PrepareFolderPDF(r.Context(), r.PathValue("id"), req.Path, s.MinerU)
+	ctx := mineru.AuthorizeDirectUpload(r.Context(), parser.Status())
+	info, err := s.Lib.Boards.PrepareFolderPDF(ctx, r.PathValue("id"), req.Path, parser)
 	return info, materialError(err)
 }
 
