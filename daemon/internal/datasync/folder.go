@@ -737,6 +737,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		return result, e
 	}
 	s.mu.Lock()
+	s.cfg.BoundTarget = c.targetID()
 	s.cfg.Base = make(map[string]Entry, len(base.Files))
 	for p, v := range base.Files {
 		s.cfg.Base[p] = v.Entry

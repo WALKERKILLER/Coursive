@@ -65,3 +65,31 @@ func TestSAFClosedLoopbackDoesNotLeakNetworkError(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPortableLibraryChangeTime(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "record")
+	if err := os.WriteFile(path, []byte("base"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	read := func() int64 {
+		st, err := os.Lstat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		at, err := changeTime(path, st)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	first := read()
+	for range 32 {
+		if read() != first {
+			t.Fatal("metadata read changed the timestamp")
+		}
+	}
+	rewriteSameRevision(t, path, "edit")
+	if read() == first {
+		t.Fatal("same-mtime edit not detected")
+	}
+}

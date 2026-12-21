@@ -30,7 +30,7 @@ func (c config) baseName(library string) string {
 // persisted matching entries. Keep it intact for rollback to old clients.
 func (c config) readBase(dir, library string) ([]byte, error) {
 	b, err := os.ReadFile(filepath.Join(dir, c.baseName(library)))
-	if !os.IsNotExist(err) || len(c.Base) == 0 {
+	if !os.IsNotExist(err) || c.BoundTarget != "" || !c.configured() {
 		return b, err
 	}
 	prior, e := os.ReadFile(filepath.Join(dir, "library-base-"+library+".json"))
@@ -38,7 +38,15 @@ func (c config) readBase(dir, library string) ([]byte, error) {
 		return nil, e
 	}
 	var old folderBase
-	if json.Unmarshal(prior, &old) != nil || old.Library != library || len(c.Base) != len(old.Files) {
+	if json.Unmarshal(prior, &old) != nil || old.Library != library {
+		return nil, errLineage
+	}
+	// A v4 installation predates config.Base. The upgrade controller
+	// validates its routes against the mapping and the offline bytes.
+	if old.Version < folderVersion && len(c.Base) == 0 {
+		return prior, nil
+	}
+	if len(c.Base) != len(old.Files) {
 		return nil, errLineage
 	}
 	for p, f := range old.Files {

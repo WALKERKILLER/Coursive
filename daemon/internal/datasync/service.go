@@ -199,6 +199,7 @@ func (s *Service) controlAvailable() bool {
 }
 
 type config struct {
+	BoundTarget string `json:"bound_target,omitempty"`
 	BackupOnly  bool   `json:"backup_only,omitempty"`
 	FullLibrary bool   `json:"full_library_confirmed,omitempty"`
 	PendingSave bool   `json:"pending_save,omitempty"`
@@ -360,6 +361,12 @@ func (s *Service) persistConfigLocked(next config) error {
 }
 
 func (s *Service) installConnectionLocked(next config, pass string) error {
+	if next.configured() {
+		next.BoundTarget = next.targetID()
+		if s.cfg.configured() && s.cfg.targetID() == next.BoundTarget {
+			next.BoundTarget = s.cfg.BoundTarget
+		}
+	}
 	if err := s.persistConfigLocked(next); err != nil {
 		return err
 	}
