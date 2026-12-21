@@ -152,7 +152,10 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 	opts, base, token, ctx, bus := h.opts, h.base, h.token, g.ctx, h.bus
 	cfg := config{LibraryRoot: h.root}
 	dataDir, node, agentScript := opts.DataDir, opts.Node, opts.AgentScript
-	_, indexErr := os.Stat(filepath.Join(h.root, "library.db"))
+	missing, err := prepareLibraryIndex(ctx, h.root)
+	if err != nil {
+		return fmt.Errorf("verify library index: %w", err)
+	}
 	if err := os.MkdirAll(cfg.LibraryRoot, 0o755); err != nil {
 		return err
 	}
@@ -169,10 +172,17 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 	lib.PDF = opts.PDF
 	lib.Media = opts.Media
 	g.id = lib.Native.Snapshot().Format.LibraryID
-	if rebuild || os.IsNotExist(indexErr) {
+	rebuild, err = st.PrepareIndex(ctx, g.id, server.Version, rebuild || missing)
+	if err != nil {
+		return err
+	}
+	if rebuild {
 		if _, err = lib.Reindex(ctx); err != nil {
 			return fmt.Errorf("rebuild library: %w", err)
 		}
+	}
+	if err = st.ConfirmIndex(ctx, g.id, server.Version); err != nil {
+		return err
 	}
 	// Downloads and API clients honour the system's proxy environment.
 	transport := http.DefaultTransport.(*http.Transport).Clone()

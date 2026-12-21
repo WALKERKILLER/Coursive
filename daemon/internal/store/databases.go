@@ -82,15 +82,26 @@ func (s *Store) splitDatabases() error {
 	if _, err := s.DB.Exec(durableSchema); err != nil {
 		return err
 	}
-	// Existing device queues predate the local-only transcript request.
-	// Keep this execution policy independent of the mutable desk ownership.
-	var hasPolicy bool
-	if err := s.DB.QueryRow(`SELECT EXISTS(SELECT 1 FROM pragma_table_info('jobs','device') WHERE name='local_transcript')`).Scan(&hasPolicy); err != nil {
-		return err
-	}
-	if !hasPolicy {
-		if _, err := s.DB.Exec(`ALTER TABLE device.jobs ADD COLUMN local_transcript INTEGER NOT NULL DEFAULT 0`); err != nil {
+	// Keep upgrades additive even on a device whose index was just rebuilt.
+	for _, c := range []struct{ table, name, definition string }{
+		{"jobs", "local_transcript", "INTEGER NOT NULL DEFAULT 0"},
+		{"jobs", "desk_owner", "TEXT NOT NULL DEFAULT ''"},
+		{"media_bindings", "sha256", "TEXT NOT NULL DEFAULT ''"},
+		{"media_bindings", "sample_sha256", "TEXT NOT NULL DEFAULT ''"},
+		{"media_bindings", "size", "INTEGER NOT NULL DEFAULT 0"},
+		{"media_bindings", "offset_ms", "INTEGER NOT NULL DEFAULT 0"},
+		{"sync_outbox", "size", "INTEGER NOT NULL DEFAULT 0"},
+		{"sync_cursors", "receipt", "TEXT NOT NULL DEFAULT ''"},
+		{"library_checks", "pending_rebuild", "INTEGER NOT NULL DEFAULT 0"},
+	} {
+		var exists bool
+		if err := s.DB.QueryRow(`SELECT EXISTS(SELECT 1 FROM pragma_table_info(?,'device') WHERE name=?)`, c.table, c.name).Scan(&exists); err != nil {
 			return err
+		}
+		if !exists {
+			if _, err := s.DB.Exec("ALTER TABLE device." + c.table + " ADD COLUMN " + c.name + " " + c.definition); err != nil {
+				return err
+			}
 		}
 	}
 	for _, t := range []struct{ db, name, cols, source string }{

@@ -101,7 +101,7 @@ func TestJournalRecoveryWithoutDB(t *testing.T) {
 func domainSnapshot(t *testing.T, l *Library) map[string][]string {
 	t.Helper()
 	out := map[string][]string{}
-	for _, table := range []string{"courses", "lectures", "assets", "slides", "segments", "notes", "schedule", "timeline", "activity", "quizzes", "quiz_attempts", "learning.playback", "learning.bookmarks", "learning.canvas_visits", "learning.course_preferences", "device.jobs", "device.settings", "device.desk_viewports", "device.activity_reports"} {
+	for _, table := range []string{"courses", "lectures", "assets", "slides", "segments", "notes", "schedule", "timeline", "activity", "quizzes", "quiz_attempts", "learning.playback", "learning.bookmarks", "learning.canvas_visits", "learning.course_preferences", "device.jobs", "device.settings", "device.desk_viewports", "device.activity_reports", "device.media_bindings", "device.sync_cursors", "device.sync_outbox"} {
 		rows, err := l.Store.DB.Query("SELECT * FROM " + table)
 		if err != nil {
 			t.Fatal(err)
@@ -150,6 +150,10 @@ func TestReindexFromEmptyDB(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	_, seedErr := st.DB.ExecContext(ctx, `INSERT INTO device.media_bindings(library_id,media_id,path,offset_ms) VALUES('lib','lesson','mine.mp4',123);
+INSERT INTO device.sync_cursors(library_id,target_id,cursor) VALUES('lib','remote',17);
+INSERT INTO device.sync_outbox(library_id,target_id,object_hash) VALUES('lib','remote','pending');`)
+	must(seedErr)
 	must(st.UpsertCourse(ctx, store.Course{ID: "remote", Source: "fixture", Title: "No downloads"}))
 	must(st.UpsertLectures(ctx, []store.Lecture{{ID: "remote-item", CourseID: "remote", Title: "Later"}}))
 	must(st.SetLectureMedia(ctx, "remote-item", 42, "fixture-thumb"))

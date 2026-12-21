@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ffi' show Abi;
 import 'dart:io';
 
@@ -134,6 +135,73 @@ void main() {
     expect(await u.file!.readAsBytes(), bytes);
     expect(u.via?.id, 'direct');
     expect(u.probes['gh-proxy']?.error, 'mismatch');
+  });
+
+  test('a late beta lookup cannot override a newer stable check', () async {
+    final stale = Completer<List>(), started = Completer<void>();
+    var lookup = 0;
+    final updater = AppUpdater(version: () => '0.9.0-beta.1', fetchReleases: () async {
+      if (lookup++ == 0) {
+        started.complete();
+        return stale.future;
+      }
+      return [release('v1.0.0')];
+    });
+    final first = updater.check();
+    await started.future;
+    await updater.setChannel(UpdateChannel.stable);
+    stale.complete([release('v2.0.0-beta.1', pre: true)]);
+    await first;
+    expect(updater.release?.version, '1.0.0');
+  });
+
+  test('rejects malformed tags, mislabeled betas and unsafe installer names', () {
+    expect(newerRelease([release('v9.bad'), release('v2.0.0-beta.1')], '1.0.0'), isNull);
+    const tag = 'v1.2.0';
+    final r = newerRelease([release(tag, assets: [
+      asset(tag, 'nested/bad.apk', [1]),
+      asset(tag, 'bad.apk', [2], host: 'github.com:1234'),
+    ])], '1.0.0');
+    expect(r!.assets, isEmpty);
+    expect(compareVersions('1.0.0+123', '1.0.0'), 0);
+  });
+
+  test('64 KiB probes, cancellation during verification and a swapped installer', () async {
+    final dir = await Directory.systemTemp.createTemp('coursive-digest-');
+    addTearDown(() => dir.delete(recursive: true));
+    debugInstallerSuffix = _suffix;
+    const tag = 'v1.1.0', name = 'coursive-1.1.0-$_suffix';
+    final bytes = List.filled(100000, 3);
+    var ranged = false;
+    final updater = AppUpdater(
+      version: () => '1.0.0',
+      fetchReleases: () async => [release(tag, assets: [asset(tag, name, bytes)])],
+      directory: () async => dir,
+      client: () => MockClient((req) async {
+        if (req.headers['range'] == 'bytes=0-65535') ranged = true;
+        return http.Response.bytes(bytes, 200);
+      }),
+    );
+    await updater.check();
+    await updater.probe();
+    expect(ranged, isTrue);
+    void cancel() {
+      if (updater.verifying) {
+        updater.cancel();
+        updater.cancel();
+      }
+    }
+    updater.addListener(cancel);
+    await updater.download();
+    expect(updater.file, isNull);
+    expect(updater.phase, UpdatePhase.available);
+    updater.removeListener(cancel);
+    await updater.download();
+    expect(updater.phase, UpdatePhase.ready);
+    await updater.file!.writeAsBytes(List.filled(bytes.length, 4));
+    await expectLater(updater.install(), throwsFormatException);
+    expect(updater.phase, UpdatePhase.failed);
+    expect(updater.file, isNull);
   });
 
   test('the daily check tells of each version once', () async {

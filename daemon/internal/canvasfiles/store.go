@@ -322,7 +322,7 @@ func ReadAt(root *os.Root, target string) (View, error) {
 			}
 			failed = owners[ownerKey]
 			return nil, ErrIncomplete
-		})
+		}, concurrentExtensions(root, frontier, index, owners))
 		if errors.Is(e, ErrIncomplete) && target == "" && failed != "" && !excluded[failed] {
 			excluded[failed] = true
 			delayed = true
