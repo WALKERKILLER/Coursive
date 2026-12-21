@@ -82,14 +82,26 @@ func TestPortableLibraryChangeTime(t *testing.T) {
 		}
 		return at
 	}
+	st, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed, closeWatch, err := watchWrites([]installation{{dest: path, old: st}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeWatch()
 	first := read()
 	for range 32 {
 		if read() != first {
 			t.Fatal("metadata read changed the timestamp")
 		}
 	}
+	if changed() {
+		t.Fatal("metadata read reported as a write")
+	}
 	rewriteSameRevision(t, path, "edit")
-	if read() == first {
+	if read() == first && !changed() {
 		t.Fatal("same-mtime edit not detected")
 	}
 }

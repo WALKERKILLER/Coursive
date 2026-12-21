@@ -192,6 +192,14 @@ func (s *Service) commitEntities(ctx context.Context, snap *roundSnapshot, keys 
 }
 
 func (s *Service) installGroup(ctx context.Context, changes []installation, ready func() error, arrived *installedFiles, result *Result) (bool, error) {
+	changed, closeWatch, watchErr := watchWrites(changes)
+	if errors.Is(watchErr, os.ErrNotExist) {
+		return true, nil
+	}
+	if watchErr != nil {
+		return false, watchErr
+	}
+	defer closeWatch()
 	// Hash before acquiring either the short local gate or business leases.
 	// A second metadata CAS under the lease also detects equal-mtime writes.
 	for j := range changes {
@@ -246,6 +254,10 @@ func (s *Service) installGroup(ctx context.Context, changes []installation, read
 		}
 		if e := ready(); e != nil {
 			return e
+		}
+		if changed() {
+			dirty = true
+			return nil
 		}
 		for _, i := range changes {
 			if i.incoming.Deleted != 0 {
