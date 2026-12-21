@@ -98,6 +98,96 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @drawerRecentInk.
+  ///
+  /// In zh, this message translates to:
+  /// **'加入刚才的推导'**
+  String get drawerRecentInk;
+
+  /// No description provided for @drawerConfirmInk.
+  ///
+  /// In zh, this message translates to:
+  /// **'加入选中笔迹'**
+  String get drawerConfirmInk;
+
+  /// No description provided for @drawerLasso.
+  ///
+  /// In zh, this message translates to:
+  /// **'改用套索'**
+  String get drawerLasso;
+
+  /// No description provided for @drawerHintIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'给个提示'**
+  String get drawerHintIntent;
+
+  /// No description provided for @drawerCheckIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查步骤'**
+  String get drawerCheckIntent;
+
+  /// No description provided for @drawerSolveIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'完整解答'**
+  String get drawerSolveIntent;
+
+  /// No description provided for @drawerExplainIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'串讲'**
+  String get drawerExplainIntent;
+
+  /// No description provided for @drawerExampleIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'举例'**
+  String get drawerExampleIntent;
+
+  /// No description provided for @drawerQuizIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'自测'**
+  String get drawerQuizIntent;
+
+  /// No description provided for @drawerTranslateIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'直译术语'**
+  String get drawerTranslateIntent;
+
+  /// No description provided for @drawerParseIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'拆长难句'**
+  String get drawerParseIntent;
+
+  /// No description provided for @drawerLogicIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'核心逻辑'**
+  String get drawerLogicIntent;
+
+  /// No description provided for @drawerApproveInk.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先开启图片并勾选要发送的推导截图'**
+  String get drawerApproveInk;
+
+  /// No description provided for @drawerCloudOnce.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有本地模型。仅本次上传录音到云端识别'**
+  String get drawerCloudOnce;
+
+  /// No description provided for @drawerPTT.
+  ///
+  /// In zh, this message translates to:
+  /// **'按住说话，松开转成文字'**
+  String get drawerPTT;
+
   /// No description provided for @syncCloud.
   ///
   /// In zh, this message translates to:

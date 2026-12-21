@@ -1,4 +1,6 @@
 import 'canvas_config.dart';
+import 'study_ink_preview.dart';
+import 'study_audio.dart' show DrawerVoice;
 import 'canvas_ports.dart';
 import 'study_ui_fabric_bridge.dart';
 import '../../l10n/l10n.dart';
@@ -479,8 +481,13 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
                         ],
                       ),
                     ),
-                  if (ambientFocus case final focus?)
-                    Align(
+                  suggestions(),
+                  ListenableBuilder(
+                    listenable:Listenable.merge([owner.document,owner.viewport.cameraRevision]),
+                    builder:(context,_) {
+                      final focus=ambientFocus;
+                      if(focus==null) return const SizedBox.shrink();
+                      return Align(
                       alignment: Alignment.centerLeft,
                       child: InputChip(
                         key: const ValueKey('drawer-ambient-focus'),
@@ -493,7 +500,8 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
                         ),
                         onDeleted: () => ignoreFocus(focus['id'] as String),
                       ),
-                    ),
+                    );
+                    }),
                   if (chips.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(Space.xs, Space.xs, Space.xs, 0),
@@ -539,6 +547,12 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       const AttachmentButton(),
+                      DrawerVoice(api:api,enabled:!busy && owner.media.microphone==null,
+                        append:(words){
+                          final next=(input.text+words).characters.take(4000).toString();
+                          input.value=TextEditingValue(text:next,selection:TextSelection.collapsed(offset:next.length));
+                          search(next);
+                        },warn:(message)=>owner.toast(message)),
                       Expanded(
                         child: CallbackShortcuts(
                           bindings: {
@@ -644,6 +658,8 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
           final minResponseHeight = math.max(0.0, (box.maxHeight - 280) * 0.55);
           return Stack(
             children: [
+              if (expanded && owner.reader.focusedMaterial==null)
+                if (previewInk case final ink?) InkPreview(owner,ink,resizeInk),
               if (!expanded)
                 Positioned(
                   top: owner.bars.topBarsInset + (owner.reader.focusedMaterial == null ? 0 : 116),

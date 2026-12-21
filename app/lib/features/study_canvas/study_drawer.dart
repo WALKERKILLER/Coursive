@@ -412,6 +412,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
 
   @override void dismiss() {
     if (!expanded) return;
+    resizeInk(null);
     setState(() => expanded = false);
     widget.onWidthChanged?.call();
   }
@@ -637,7 +638,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     });
   }
 
-  @override Future<void> send({String? preset, Map<String, dynamic>? retryTurn}) async {
+  @override Future<void> send({String? preset, String? intent, Map<String, dynamic>? retryTurn}) async {
     if (core.pendingFiles > 0) {
       owner.toast(l10n.attUpload);
       return;
@@ -663,7 +664,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
           ];
     final ambient = retryTurn == null ? ambientFocus : retryTurn['ambient_focus'];
     final useVisuals = visuals;
-    final mode = retryTurn == null ? studyMode : 'chat';
+    final mode = intent == 'hint' ? 'socratic' : intent == 'quiz' ? 'quiz' : intent != null || retryTurn != null ? 'chat' : studyMode;
     final apply = autoApply && mode == 'propose';
     final inheriting = retryTurn == null ? List.of(copied) : <Map<String, dynamic>>[];
     final receiptTurn = retryTurn ?? turns.lastOrNull;
@@ -807,6 +808,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
           'ambient_focus': ?ambient,
           'allow_visuals': useVisuals,
           'auto_apply': apply,
+          'intent': ?intent,
           if (mode == 'handout' || mode == 'socratic') 'skill': mode,
           if (mode == 'propose') 'proposal_grant': true,
           if (mode == 'quiz') 'quiz_grant': true,

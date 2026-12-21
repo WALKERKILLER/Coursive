@@ -36,6 +36,7 @@ import 'study_attachment.dart';
 import 'study_canvas_local_video.dart';
 import 'study_canvas_papers.dart';
 import 'study_document.dart';
+import 'study_ink_cluster.dart';
 import 'study_shape.dart';
 import 'study_transform.dart';
 import 'study_viewport_culling.dart';
@@ -680,10 +681,13 @@ abstract class CanvasDrawerBase<W extends StatefulWidget> extends State<W> {
   Future<void> continueFrom(StudyCard card, List history, String draft);
   void search(String value);
   void chooseFile(String path);
-  Future<void> send({String? preset, Map<String, dynamic>? retryTurn});
+  Future<void> send({String? preset, String? intent, Map<String, dynamic>? retryTurn});
   Widget surface(BuildContext context);
   Map<String, dynamic>? get ambientFocus;
   Widget resourceMenu();
+  InkCluster? get previewInk;
+  void resizeInk(InkCluster? value);
+  Widget suggestions();
 }
 
 abstract class CanvasThreadSessionBase extends ChangeNotifier {

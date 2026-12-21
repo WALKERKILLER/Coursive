@@ -10,6 +10,51 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get drawerRecentInk => '加入刚才的推导';
+
+  @override
+  String get drawerConfirmInk => '加入选中笔迹';
+
+  @override
+  String get drawerLasso => '改用套索';
+
+  @override
+  String get drawerHintIntent => '给个提示';
+
+  @override
+  String get drawerCheckIntent => '检查步骤';
+
+  @override
+  String get drawerSolveIntent => '完整解答';
+
+  @override
+  String get drawerExplainIntent => '串讲';
+
+  @override
+  String get drawerExampleIntent => '举例';
+
+  @override
+  String get drawerQuizIntent => '自测';
+
+  @override
+  String get drawerTranslateIntent => '直译术语';
+
+  @override
+  String get drawerParseIntent => '拆长难句';
+
+  @override
+  String get drawerLogicIntent => '核心逻辑';
+
+  @override
+  String get drawerApproveInk => '请先开启图片并勾选要发送的推导截图';
+
+  @override
+  String get drawerCloudOnce => '没有本地模型。仅本次上传录音到云端识别';
+
+  @override
+  String get drawerPTT => '按住说话，松开转成文字';
+
+  @override
   String get syncCloud => '云同步';
 
   @override

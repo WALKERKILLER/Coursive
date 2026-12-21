@@ -285,3 +285,5 @@ export async function replicationStatus() {
 // Owner controls only. Never expose remote credentials to the model tool list.
 export const beginReplicaSwitch = settings => api("PUT", "/api/sync", {...settings, switch: true});
 export const cancelReplicaSwitch = generation => api("PUT", "/api/sync", {cancel_switch: generation});
+// Voice input is only invoked by an explicit press in the local client.
+export const transcribeVoice = (pcm, allowCloud = false) => api("POST", "/api/asr/transcribe", {pcm,allow_cloud:allowCloud === true});

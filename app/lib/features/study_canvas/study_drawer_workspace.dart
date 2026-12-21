@@ -9,8 +9,121 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'study_document.dart';
+import 'study_ink_cluster.dart';
+import 'study_snapshot_capture.dart' show captureInk;
 
 mixin CanvasDrawerWorkspace<W extends StatefulWidget> on CanvasDrawerBase<W> {
+  @override
+  InkCluster? previewInk;
+  @override
+  void resizeInk(InkCluster? value) => setState(() => previewInk = value);
+
+  List<StudyCard> get _candidates {
+    final d = owner.document;
+    if (d == null ||
+        owner.reader.focusedMaterial != null ||
+        owner.edits.detail.objectId != null ||
+        owner.edits.selection.isNotEmpty ||
+        chips.any((c) => c['object_id'] != null)) {
+      return [];
+    }
+    return nearbyMaterial(d, owner.viewport.visibleWorld, InkJournal.of(d).recent(d)?.last);
+  }
+
+  Future<void> _addInk(InkCluster ink) async {
+    final d = owner.document;
+    if (d == null) return;
+    try {
+      final shot = await captureInk(d, ink);
+      if (!mounted || owner.document != d || previewInk != ink) return;
+      final id = studyId();
+      attach([
+        {
+          'id': id,
+          'kind': 'region',
+          'label': l10n.drawerRecentInk,
+          'anchor': StudyAnchor(id: id, objectId: '', kind: 'ink', region: ink.bounds).json(),
+        },
+      ], shot);
+      if (snapshots.containsKey(id)) resizeInk(null);
+    } catch (e) {
+      if (mounted) owner.toast('$e');
+    }
+  }
+
+  @override
+  Widget suggestions() {
+    final d = owner.document;
+    if (d == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: Listenable.merge([d, owner.viewport.cameraRevision]),
+      builder: (context, _) {
+        final recent = InkJournal.of(d).recent(d);
+        final candidates = _candidates;
+        final chip = chips.lastOrNull ?? ambientFocus;
+        final type = d.cardById(chip?['object_id'] as String? ?? '')?.type;
+        final ink = chips.any((c) => c['kind'] == 'region');
+        final video = type == 'lecture' || type == 'video' || chip?['kind'] == 'lesson';
+        final actions = ink
+            ? {
+                'hint': l10n.drawerHintIntent,
+                'check': l10n.drawerCheckIntent,
+                'solve': l10n.drawerSolveIntent,
+              }
+            : video
+            ? {
+                'explain': l10n.drawerExplainIntent,
+                'example': l10n.drawerExampleIntent,
+                'quiz': l10n.drawerQuizIntent,
+              }
+            : chip != null
+            ? {
+                'translate': l10n.drawerTranslateIntent,
+                'parse': l10n.drawerParseIntent,
+                'logic': l10n.drawerLogicIntent,
+              }
+            : <String, String>{};
+        Widget button(String label, VoidCallback tap) => ActionChip(
+          visualDensity: VisualDensity.compact,
+          label: Text(label),
+          onPressed: busy ? null : tap,
+        );
+        final preview = previewInk;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            spacing: 6,
+            children: [
+              if (preview != null) ...[
+                button(l10n.drawerConfirmInk, () => _addInk(preview)),
+                button(l10n.drawerLasso, () {
+                  resizeInk(null);
+                  owner.edits.lassoRectangle = false;
+                  owner.tools.chooseTool(StudyTool.region);
+                  dismiss();
+                }),
+                button(l10n.commonCancel, () => resizeInk(null)),
+              ] else ...[
+                if (recent != null && !ink) button('+ ${l10n.drawerRecentInk}', () => resizeInk(recent)),
+                if (candidates.length > 1)
+                  for (final card in candidates)
+                    button(_cardFocus(card)['label'] as String, () => attach([_cardFocus(card)], null)),
+                for (final action in actions.entries)
+                  button(action.value, () {
+                    if (ink && (!visuals || snapshots.keys.any((id) => !approvedImages.contains(id)))) {
+                      owner.toast(l10n.drawerApproveInk);
+                      return;
+                    }
+                    send(preset: action.value, intent: action.key);
+                  }),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Map<String, dynamic> _cardFocus(StudyCard card, {int? selectedPage, bool followSelection = false}) {
     final detail = owner.edits.detail, body = card.contentText;
     final passage =
@@ -46,7 +159,10 @@ mixin CanvasDrawerWorkspace<W extends StatefulWidget> on CanvasDrawerBase<W> {
   Map<String, dynamic>? get ambientFocus {
     final d = owner.document;
     final id =
-        owner.reader.focusedMaterial?.id ?? owner.edits.detail.objectId ?? owner.edits.selection.singleOrNull;
+        owner.reader.focusedMaterial?.id ??
+        owner.edits.detail.objectId ??
+        owner.edits.selection.singleOrNull ??
+        _candidates.singleOrNull?.id;
     final card = d?.cards.where((c) => c.id == id && c.onCanvas && d.visible(c.layer)).firstOrNull;
     final focus = card == null ? null : _cardFocus(card, followSelection: true);
     if (ignoredFocus != null && ignoredFocus != focus?['id']) {

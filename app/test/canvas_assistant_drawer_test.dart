@@ -1,3 +1,4 @@
+import 'package:coursive/features/study_canvas/study_ink_cluster.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -174,6 +175,28 @@ StudyDocument board() => StudyDocument()
     ),
   );
 void main() {
+ testWidgets('drawer ink uses a local preview and opt-in image', (t)async{
+   final api=DrawerApi(board().json());
+   final state=(await fixture.open(t,api)).currentState!;
+   final doc=state.document!;
+   final stroke=StudyStroke(id:'new-ink',layer:'main',points:const [
+     InkPoint(Offset(80,80),.5),InkPoint(Offset(140,130),.7)
+   ],color:0xff000000,width:2);
+   doc.addStroke(stroke);
+   InkJournal.of(doc).commit([stroke]);
+   await show(t);
+   await t.tap(find.textContaining(l10n.drawerRecentInk));
+   await t.pumpAndSettle();
+   expect(find.text(l10n.drawerLasso),findsOneWidget);
+   await t.tap(find.text(l10n.drawerConfirmInk));
+   await t.runAsync(()async{await Future<void>.delayed(const Duration(milliseconds:150));});
+   await t.pumpAndSettle();
+   expect(api.request,isNull);
+   expect(t.widget<FilterChip>(byKey('drawer-image-consent-0')).selected,isFalse);
+   expect(find.text(l10n.drawerHintIntent),findsOneWidget);
+   await fixture.close(t);
+ });
+
   testWidgets(
     'ambient PDF focus follows the reader page and dismisses for the current position',
     (t) async {
