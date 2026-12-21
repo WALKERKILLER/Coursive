@@ -6,7 +6,7 @@ import 'export_destination.dart';
 typedef ExportChoice = ({
   CanvasFormat format,
   bool selected,
-  bool media,
+  String mode,
   int dpi,
 });
 
@@ -18,7 +18,8 @@ class ExportMenu extends StatefulWidget {
 }
 
 class _ExportMenuState extends State<ExportMenu> {
-  bool selected = false, media = false;
+  bool selected = false;
+  String mode='share';
   int dpi = 192;
   @override
   Widget build(BuildContext context) {
@@ -29,7 +30,7 @@ class _ExportMenuState extends State<ExportMenu> {
       onTap: () => Navigator.pop(context, (
         format: format,
         selected: selected,
-        media: media,
+        mode: mode,
         dpi: dpi,
       )),
     );
@@ -75,11 +76,18 @@ class _ExportMenuState extends State<ExportMenu> {
                 Icons.inventory_2_outlined,
                 l10n.canvasBundleType,
               ),
-              CheckboxListTile(
-                value: media,
-                title: Text(l10n.exportIncludeMedia),
-                onChanged: (v) => setState(() => media = v!),
+              DropdownButton<String>(
+                isExpanded:true,
+                value:mode,
+                items:[
+                  DropdownMenuItem(value:'share',child:Text(l10n.bundleShare)),
+                  DropdownMenuItem(value:'private',child:Text(l10n.bundlePrivate)),
+                  DropdownMenuItem(value:'archive',child:Text(l10n.bundleArchive)),
+                ],
+                onChanged:(v)=>setState(()=>mode=v!),
               ),
+              Text(mode=='share'?l10n.bundleShareHint:mode=='private'?l10n.bundlePrivateHint:l10n.bundleArchiveHint,
+                style:Theme.of(context).textTheme.bodySmall),
             ],
           ],
         ),

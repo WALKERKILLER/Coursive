@@ -43,6 +43,7 @@ type StudyCamera struct {
 }
 
 type StudyObject struct {
+	MediaRef *MediaRef `json:"media_ref,omitempty"`
 	// Store extension records verbatim, including fields from newer peers.
 	AnchorLinks     []json.RawMessage        `json:"anchor_links,omitempty"`
 	TermScope       string                   `json:"term_scope,omitempty"`
@@ -277,7 +278,10 @@ func ValidateStudyMaterials(d StudyDocument, root *os.Root, dir string, standalo
 		if a.PDFColumn != "" && !ValidStudyID(a.PDFColumn) {
 			return invalid("PDF 列标识")
 		}
-		if a.Transcript != nil && (!(a.Type == "text" && a.Generation == "transcript" && a.Transcript.Provider != "" || a.Type == "note" && a.Transcript.Provider == "") || !a.Transcript.Valid()) {
+		if a.MediaRef != nil && (a.Type != "video" && !(a.Type == "text" && a.Generation == "transcript") || !a.MediaRef.Valid()) {
+			return invalid("视频标识")
+		}
+		if a.Transcript != nil && (!(a.Type == "video" && a.MediaRef != nil || a.Type == "text" && a.Generation == "transcript" && a.Transcript.Provider != "" || a.Type == "note" && a.Transcript.Provider == "") || !a.Transcript.Valid()) {
 			return invalid("字幕时间轴")
 		}
 		if !a.SRS.Valid() {
@@ -309,7 +313,7 @@ func ValidateStudyMaterials(d StudyDocument, root *os.Root, dir string, standalo
 		if a.Type == "pdfdoc" && (!finite(a.PageAspect) || a.PageAspect <= 0 || a.Source == "" || a.Page < 1 || a.Page > a.PageCount) {
 			return invalid("分页文档")
 		}
-		if (a.Type == "image" || a.Type == "pdf" || a.Type == "video") && a.Path == "" && !(a.Type == "video" && (a.OriginalPath != "" || (a.Generation == "desk-lecture" && ValidStudyID(a.DocumentID)))) {
+		if (a.Type == "image" || a.Type == "pdf" || a.Type == "video") && a.Path == "" && !(a.Type == "video" && (a.MediaRef != nil || a.OriginalPath != "" || (a.Generation == "desk-lecture" && ValidStudyID(a.DocumentID)))) {
 			return invalid("缺少素材")
 		}
 		if a.Type == "lecture" {

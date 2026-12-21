@@ -20,7 +20,7 @@ import (
 
 const (
 	Schema           = "coursive/canvas-bundle@1"
-	Limit      int64 = 1 << 30
+	Limit      int64 = 10 << 30
 	maxMembers       = 8192
 )
 
@@ -82,7 +82,7 @@ func (b *Writer) Add(name string, r io.Reader) error {
 	}
 	b.size += n
 	if b.size > Limit-(2<<20) {
-		return fmt.Errorf("%w：超过 1 GiB", ErrInvalid)
+		return fmt.Errorf("%w：超过 10 GiB", ErrInvalid)
 	}
 	b.manifest.Files[name] = hex.EncodeToString(hash.Sum(nil))
 	return nil

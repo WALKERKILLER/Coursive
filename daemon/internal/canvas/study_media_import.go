@@ -130,6 +130,18 @@ func (l *Service) importOriginal(ctx context.Context, root *os.Root, dir, name, 
 		*created = append(*created, dest)
 	}
 	card := StudyObject{ID: StudyID(), DocumentID: key, Layer: "main", Type: kind, Title: Sanitize(name, "素材"), Path: dest + "/" + base, Source: dest + "/" + base, W: 600, H: 400}
+	if kind == "video" {
+		f, e := root.Open(card.Path)
+		if e != nil {
+			return out, e
+		}
+		sample, e := sampleVideo(f, size)
+		f.Close()
+		if e != nil {
+			return out, e
+		}
+		card.MediaRef = &MediaRef{Kind: "local", ID: digest, SHA256: digest, Sample: sample, Size: size}
+	}
 	if kind == "file" {
 		card.Type, card.Generation = "text", "file-original"
 		card.W, card.H = 380, 116

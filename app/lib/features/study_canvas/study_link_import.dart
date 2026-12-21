@@ -1,5 +1,6 @@
 import 'canvas_ports.dart';
 import '../../core/api.dart';
+import '../../core/models.dart' show MediaRef;
 import '../../core/format.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
@@ -122,6 +123,8 @@ mixin CanvasLinkImport on ImportExportBase {
         ),
         text: timeline.cues.map((c) => c.text).join('\n'),
         transcript: timeline,
+        mediaRef: result['public_ref'] as MediaRef? ?? MediaRef('provider', timeline.ref,
+            provider: timeline.provider, sha256: timeline.digest ?? ''),
       );
       d.checkpoint();
       d.cards.add(card);
@@ -160,6 +163,10 @@ mixin CanvasLinkImport on ImportExportBase {
 
   @override
   Future<void> replaySubtitle(StudyCard card, StudyCue cue) async {
+    if (card.type=='video' && card.mediaRef!=null) {
+      await canvasScope.reader.openVideo(card, expanded:false,at:cue.start);
+      return;
+    }
     final timeline = card.transcript;
     final imported = timeline != null && timeline.provider.isNotEmpty;
     final player = imported ? null : _nativeSession(card);
@@ -273,7 +280,10 @@ class _ImportLinkDialogState extends State<_ImportLinkDialog> {
         'allow_cloud': cloud,
         'cache_video': cache,
       }, cancel.future);
-      if (mounted && !cancel.isCompleted) Navigator.pop(context, result);
+      if (mounted && !cancel.isCompleted) {
+        final source=MediaRef.publicLink(Uri.tryParse(input.text.trim()));
+        Navigator.pop(context, {...result, 'public_ref':?source});
+      }
     } catch (e) {
       if (mounted) {
         setState(() {

@@ -28,6 +28,11 @@ func (l *Service) studyMediaFile(ctx context.Context, lecture, object string) (*
 			continue
 		}
 		if o.Type == "video" {
+			if o.MediaRef != nil {
+				if f, _, e := l.BoundVideo(ctx, *o.MediaRef); e == nil {
+					return f, nil
+				}
+			}
 			if o.Path == "" && o.OriginalPath != "" {
 				return l.StudyCourseSource(ctx, lecture, o.OriginalPath)
 			}

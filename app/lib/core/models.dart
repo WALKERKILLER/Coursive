@@ -269,6 +269,8 @@ Uri? recordingLink(String address, int ms) {
       address.startsWith('@', address.indexOf('://') + 3)) {
     return null;
   }
+  final public = MediaRef.publicLink(uri);
+  if (public != null) return public.at(ms);
   final seconds = ms < 0 ? 0 : ms ~/ 1000;
   bool timePart(String part) => part.split('=').first == 't';
   final query = uri.hasQuery ? uri.query.split('&') : <String>[];
@@ -288,6 +290,43 @@ Uri? recordingLink(String address, int ms) {
   return uri.replace(fragment: fragment.join('&'));
 }
 
+/// An addressable medium, independent of a user's current session or file.
+class MediaRef {
+  const MediaRef(this.kind,this.id,{this.provider='',this.part=0,this.sha256='',this.sample='',this.size=0});
+  final String kind,id,provider,sha256,sample;
+  final int part,size;
+  static MediaRef? read(Object? raw){
+    if(raw is! Map || raw['id'] is! String || raw['kind'] is! String)return null;
+    return MediaRef(raw['kind'],raw['id'],provider:_s(raw['provider']),part:_i(raw['part']),
+      sha256:_s(raw['sha256']),sample:_s(raw['sample_sha256_v1']),size:_i(raw['size']));
+  }
+  Map<String,dynamic> json()=>{'kind':kind,'id':id,if(provider!='')'provider':provider,
+    if(part!=0)'part':part,if(sha256!='')'sha256':sha256,if(sample!='')'sample_sha256_v1':sample,if(size>0)'size':size};
+
+  static MediaRef? publicLink(Uri? uri){
+    if(uri==null || uri.userInfo.isNotEmpty || !['http','https'].contains(uri.scheme))return null;
+    final parts=uri.pathSegments;
+    if(const {'www.bilibili.com','bilibili.com','m.bilibili.com'}.contains(uri.host) && parts.length>=2&&parts.first=='video'&&RegExp(r'^BV[a-zA-Z0-9]{10}$').hasMatch(parts[1])){
+      return MediaRef('public',parts[1],provider:'bilibili',part:(_i(uri.queryParameters['p'])).clamp(1,10000));
+    }
+    if(!const {'www.youtube.com','m.youtube.com','youtube.com','youtu.be'}.contains(uri.host))return null;
+    final video=uri.host=='youtu.be'?parts.firstOrNull:parts.firstOrNull=='watch'?uri.queryParameters['v']:
+      parts.length>1&&const {'shorts','embed','live'}.contains(parts.first)?parts[1]:null;
+    if(video==null||!RegExp(r'^[a-zA-Z0-9_-]{11}$').hasMatch(video))return null;
+    return MediaRef('public',video,provider:'youtube');
+  }
+
+  Uri? at(int ms){
+    if(kind!='public')return null;
+    final seconds=ms<0?0:ms~/1000;
+    return switch(provider){
+      'bilibili'=>Uri.https('www.bilibili.com','/video/$id',{'p':'${part.clamp(1,10000)}','t':'$seconds'}),
+      'youtube'=>Uri.https('www.youtube.com','/watch',{'v':id,'t':'${seconds}s'}),
+      _=>null,
+    };
+  }
+}
+
 class LectureMedia {
   LectureMedia(this.j);
   final Map<String, dynamic> j;
@@ -299,6 +338,7 @@ class LectureMedia {
     (k, v) => MapEntry(k.toString(), v.toString()),
   );
   String get localPath => _s(j['local_path']);
+  bool get allowDrag => j['allow_drag'] != false;
   bool get transcriptOnly => _b(j['transcript_only']);
   Uri? sourceAt(int ms) => recordingLink(_s(j['source_url']),ms);
 

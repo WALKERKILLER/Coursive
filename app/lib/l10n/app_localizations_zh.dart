@@ -10,6 +10,63 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get bundleShare => '分享学习成果';
+
+  @override
+  String get bundlePrivate => '私人多端同步';
+
+  @override
+  String get bundleArchive => '完整离线归档';
+
+  @override
+  String get bundleShareHint => '仅保留笔记、手写、时间戳和媒体标识。请自行核对笔记中摘录的原文。';
+
+  @override
+  String get bundlePrivateHint => '包含课件、转写、对话和学习记忆，不附带视频。仅供自己的设备使用。';
+
+  @override
+  String get bundleArchiveHint => '将本机可用的视频和私人学习资料一同打包，请妥善保管。';
+
+  @override
+  String get mediaReconnect => '重新关联视频';
+
+  @override
+  String get mediaFile => '选择本机视频';
+
+  @override
+  String get mediaFolder => '匹配文件夹中的视频';
+
+  @override
+  String get mediaPickMany => '批量选择视频';
+
+  @override
+  String get mediaOffset => '视频偏移（毫秒）';
+
+  @override
+  String get mediaSrt => '从本机 SRT 恢复字幕';
+
+  @override
+  String get mediaCaptions => '从我的课程账号恢复字幕';
+
+  @override
+  String get mediaDetach => '解除本机关联';
+
+  @override
+  String get mediaNoMatch => '未找到指纹匹配的视频';
+
+  @override
+  String get mediaConnected => '已关联匹配的视频';
+
+  @override
+  String get mediaForgot => '已解除本机关联，源文件保留';
+
+  @override
+  String get mediaSeekLimited => '此来源不允许跳转，将从允许的位置播放';
+
+  @override
+  String get mediaRead => '阅读转写';
+
+  @override
   String get inkCopyExisting => '请开启图片并移除已有附件或截图，再誊写当前笔迹';
 
   @override

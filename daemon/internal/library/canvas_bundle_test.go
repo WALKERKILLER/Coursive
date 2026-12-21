@@ -97,10 +97,10 @@ func TestCanvasBundleRoundTripsALectureCanvasAsANotebook(t *testing.T) {
 			if b, err := os.ReadFile(other.Abs(other.Native.Snapshot().Personal().Dir() + "/" + byID["clip"].Path)); err != nil || string(b) != "recording" || byID["clip"].Type != "video" {
 				t.Fatal(byID["clip"], err)
 			}
-		} else if c := byID["clip"]; c.Type != "text" || c.Generation != "offline-video" || c.Path != "" {
+		} else if c := byID["clip"]; c.Type != "video" || c.MediaRef == nil || c.MediaRef.Kind != "local" || !c.MediaRef.Valid() || c.Path != "" {
 			t.Fatal(c)
 		}
-		if c := byID["lecture"]; c.Type != "text" || c.Generation != "offline-video" {
+		if c := byID["lecture"]; c.Type != "video" || c.MediaRef == nil || !c.MediaRef.Valid() {
 			t.Fatal("lecture without a recording file", c)
 		}
 		if c := byID["summary"]; c.Type != "text" || c.Text != "要点" {

@@ -126,7 +126,7 @@ class _CanvasGridState extends State<CanvasGrid> {
     if (file != null) await _importFiles([file]);
   }
 
-  Future<void> _export(Map item, bool media) async {
+  Future<void> _export(Map item, String mode) async {
     final api = context.read<AppState>().api;
     const destination = ExportDestination();
     setState(() => working = true);
@@ -136,7 +136,7 @@ class _CanvasGridState extends State<CanvasGrid> {
         '${item['title'] ?? l10n.canvasUntitled}',
         CanvasFormat.bundle,
         (file) =>
-            BundleExporter(api).write(item['id'] as String, file, media: media),
+            BundleExporter(api).write(item['id'] as String, file, mode: mode),
       );
       if (mounted && target != null) {
         showToast(
@@ -333,7 +333,7 @@ class _CanvasGridState extends State<CanvasGrid> {
                           onPin: () => _togglePin(item),
                           onRename: () => _rename(item),
                           onDelete: () => _delete(item),
-                          onExport: (media) => _export(item, media),
+                          onExport: (mode) => _export(item, mode),
                         ),
                       );
                     },

@@ -60,7 +60,7 @@ mixin StudySelectionExport on ImportExportBase {
 
   @override
   Future<void> exportSelectionMarkdown() =>
-      _writeExport((format: CanvasFormat.markdown, selected: true, media: false, dpi: 192));
+      _writeExport((format: CanvasFormat.markdown, selected: true, mode: 'share', dpi: 192));
 
   Future<void> _writeExport(ExportChoice choice) async {
     final d = document;
@@ -85,7 +85,7 @@ mixin StudySelectionExport on ImportExportBase {
           if (!mounted || document != d || edit != d.edit) {
             throw StateError(l10n.exportPending);
           }
-          await BundleExporter(api).write(canvasId, file, media: choice.media, saved: d);
+          await BundleExporter(api).write(canvasId, file, mode: choice.mode, saved: d);
         });
       } else {
         if (!await canvasScope.edits.saveText() || document != d || !mounted) return;

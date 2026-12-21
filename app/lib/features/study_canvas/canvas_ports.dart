@@ -394,7 +394,7 @@ abstract class MaterialReaderBase extends CanvasComponent {
   bool readerHostsAside(StudyCard aside);
   void dismissReaderAside();
   void showPassageCard(StudyCard card);
-  Future<void> openVideo(StudyCard card, {required bool expanded, int? at});
+  Future<void> openVideo(StudyCard card, {required bool expanded, int? at, bool paused=false});
   Widget readingScroll(StudyCard card, Widget body, {required bool canvas});
   Future<void> playReadingReference(String lecture, int? ms, {int? ticket});
   Widget paperReader(StudyDocument d, StudyCard card, Widget body);

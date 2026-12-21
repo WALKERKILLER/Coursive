@@ -148,7 +148,11 @@ func (s *Server) canvasBundle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	title, err := s.Lib.Exports.ExportCanvasBundleAt(r.Context(), r.PathValue("id"), q.Get("media") == "1", scratch, revision, q.Get("base"))
+	mode := q.Get("mode")
+	if mode == "" && q.Get("media") == "1" {
+		mode = board.OfflineArchive
+	}
+	title, err := s.Lib.Exports.ExportCanvasBundleMode(r.Context(), r.PathValue("id"), mode, scratch, revision, q.Get("base"))
 	if err != nil {
 		writeErr(w, studyError(err))
 		return

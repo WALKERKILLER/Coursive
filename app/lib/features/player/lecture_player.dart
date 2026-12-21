@@ -324,7 +324,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     loading = false;
     notifyListeners();
 
-    final start = playbackStartMs(
+    final start = !canSeek ? 0 : playbackStartMs(
       requested: initialPositionMs,
       saved: resumeMs,
       duration: duration.inMilliseconds,
@@ -513,7 +513,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     await video?.platform.future;
     if (_disposed) return;
     await player.open(Media(next.uri, httpHeaders: next.headers,
-        start: start > Duration.zero ? start : null), play: false);
+        start: canSeek && start > Duration.zero ? start : null), play: false);
     await player.setRate(speed);
     await player.setVolume(level);
     _openedSource = next;
@@ -537,7 +537,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
 
   /// Shows a second camera in a floating window, kept in sync with the main one.
   Future<void> setPip(int? index) async {
-    if (index == null) {
+    if (index == null || !canSeek) {
       await _focus.withOwner(this, _closePip);
       return;
     }
@@ -603,8 +603,11 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     }
   }
 
+  bool get canSeek => source?.local == true || media?.allowDrag != false;
+
   @override
   void seekTo(int ms) {
+    if (!canSeek) return;
     if (media?.transcriptOnly == true) return;
     if (_starting != null) _focus.cancel(_starting);
     unawaited(seek(ms));
@@ -647,6 +650,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
 
   Future<void> _start(int ticket, {int? at, bool reopen = false, bool autoplay = true}) async {
     if (_disposed || _switching || !_focus.current(ticket) || source == null) return;
+    if (!canSeek) at = null;
     _ticket = _starting = ticket;
     try {
       await _focus.start(ticket, this, release: _releaseDecoder, play: () async {
@@ -688,7 +692,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   }
 
   Future<void> seek(int ms) {
-    if (media?.transcriptOnly == true) return Future.value();
+    if (!canSeek || media?.transcriptOnly == true) return Future.value();
     final next = _setPosition(ms);
     return _focus.withOwner(this, () async {
       await _nativePlayer?.seek(next);

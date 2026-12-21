@@ -287,3 +287,10 @@ export const beginReplicaSwitch = settings => api("PUT", "/api/sync", {...settin
 export const cancelReplicaSwitch = generation => api("PUT", "/api/sync", {cancel_switch: generation});
 // Voice input is only invoked by an explicit press in the local client.
 export const transcribeVoice = (pcm, allowCloud = false) => api("POST", "/api/asr/transcribe", {pcm,allow_cloud:allowCloud === true});
+
+// Binding management belongs to the user's local media picker, never a model tool.
+export const resolveCanvasMedia = (canvas, object_id) => api("POST", canvasPath(canvas)+"/media-binding", {action:"resolve",object_id});
+export const exportCanvasBundlePath = (canvas, mode="share") => {
+ if (!["share","private","archive"].includes(mode)) throw new Error("Unknown bundle mode");
+ return canvasPath(canvas)+"/bundle?mode="+mode;
+};

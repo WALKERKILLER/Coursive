@@ -98,6 +98,120 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @bundleShare.
+  ///
+  /// In zh, this message translates to:
+  /// **'分享学习成果'**
+  String get bundleShare;
+
+  /// No description provided for @bundlePrivate.
+  ///
+  /// In zh, this message translates to:
+  /// **'私人多端同步'**
+  String get bundlePrivate;
+
+  /// No description provided for @bundleArchive.
+  ///
+  /// In zh, this message translates to:
+  /// **'完整离线归档'**
+  String get bundleArchive;
+
+  /// No description provided for @bundleShareHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅保留笔记、手写、时间戳和媒体标识。请自行核对笔记中摘录的原文。'**
+  String get bundleShareHint;
+
+  /// No description provided for @bundlePrivateHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含课件、转写、对话和学习记忆，不附带视频。仅供自己的设备使用。'**
+  String get bundlePrivateHint;
+
+  /// No description provided for @bundleArchiveHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'将本机可用的视频和私人学习资料一同打包，请妥善保管。'**
+  String get bundleArchiveHint;
+
+  /// No description provided for @mediaReconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新关联视频'**
+  String get mediaReconnect;
+
+  /// No description provided for @mediaFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择本机视频'**
+  String get mediaFile;
+
+  /// No description provided for @mediaFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配文件夹中的视频'**
+  String get mediaFolder;
+
+  /// No description provided for @mediaPickMany.
+  ///
+  /// In zh, this message translates to:
+  /// **'批量选择视频'**
+  String get mediaPickMany;
+
+  /// No description provided for @mediaOffset.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频偏移（毫秒）'**
+  String get mediaOffset;
+
+  /// No description provided for @mediaSrt.
+  ///
+  /// In zh, this message translates to:
+  /// **'从本机 SRT 恢复字幕'**
+  String get mediaSrt;
+
+  /// No description provided for @mediaCaptions.
+  ///
+  /// In zh, this message translates to:
+  /// **'从我的课程账号恢复字幕'**
+  String get mediaCaptions;
+
+  /// No description provided for @mediaDetach.
+  ///
+  /// In zh, this message translates to:
+  /// **'解除本机关联'**
+  String get mediaDetach;
+
+  /// No description provided for @mediaNoMatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'未找到指纹匹配的视频'**
+  String get mediaNoMatch;
+
+  /// No description provided for @mediaConnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已关联匹配的视频'**
+  String get mediaConnected;
+
+  /// No description provided for @mediaForgot.
+  ///
+  /// In zh, this message translates to:
+  /// **'已解除本机关联，源文件保留'**
+  String get mediaForgot;
+
+  /// No description provided for @mediaSeekLimited.
+  ///
+  /// In zh, this message translates to:
+  /// **'此来源不允许跳转，将从允许的位置播放'**
+  String get mediaSeekLimited;
+
+  /// No description provided for @mediaRead.
+  ///
+  /// In zh, this message translates to:
+  /// **'阅读转写'**
+  String get mediaRead;
+
   /// No description provided for @inkCopyExisting.
   ///
   /// In zh, this message translates to:

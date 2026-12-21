@@ -124,9 +124,8 @@ func (l *Service) portableCard(ctx context.Context, root *os.Root, ref canvasRef
 		snap.Files[name] = open
 		return name
 	}
-	offline := func() {
-		c.Type, c.Generation, c.Path, c.Source = "text", "offline-video", "", ""
-		FlattenCard(c)
+	if e := l.identifyVideo(ctx, root, ref, c); e != nil {
+		return e
 	}
 	if c.Generation == "linked-note" || c.Generation == "lesson-note" {
 		if c.DocumentID != "" {
@@ -182,7 +181,15 @@ func (l *Service) portableCard(ctx context.Context, root *os.Root, ref canvasRef
 	}
 	switch {
 	case c.Type == "video" && c.Path == "":
-		offline()
+		c.Source = ""
+		if withMedia && c.MediaRef != nil {
+			m := *c.MediaRef
+			if f, _, e := l.BoundVideo(ctx, m); e == nil {
+				ext := strings.ToLower(path.Ext(f.Name()))
+				f.Close()
+				c.Path = media(m.SHA256+ext, func() (io.ReadCloser, error) { f, _, e := l.BoundVideo(ctx, m); return f, e })
+			}
+		}
 	case (c.Type == "image" || c.Type == "pdf") && c.Path == "", c.Type == "pdfdoc" && c.Source == "":
 		c.Path, c.Source = "", ""
 		FlattenCard(c)
@@ -208,8 +215,17 @@ func (l *Service) portableCard(ctx context.Context, root *os.Root, ref canvasRef
 	return snap.err
 }
 
-func (l *Service) SnapshotBundle(ctx context.Context, id string, withMedia bool) (bundleSnapshot, *os.Root, error) {
-	defer l.Entities.Acquire(l.boardKey(id))()
+func (l *Service) SnapshotBundle(ctx context.Context, id string, mode string) (bundleSnapshot, *os.Root, error) {
+	if mode != ShareResults && mode != PrivateCopy && mode != OfflineArchive {
+		return bundleSnapshot{}, nil, ErrStudyInvalid
+	}
+	withMedia := mode == OfflineArchive
+	unlock := l.Entities.Acquire(l.boardKey(id))
+	defer func() {
+		if unlock != nil {
+			unlock()
+		}
+	}()
 	snap := bundleSnapshot{refs: map[string]string{}, Json: map[string][]byte{}, Files: map[string]func() (io.ReadCloser, error){}}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
@@ -232,6 +248,20 @@ func (l *Service) SnapshotBundle(ctx context.Context, id string, withMedia bool)
 		return fail(err)
 	}
 	snap.Revision, snap.Base = d.Revision, d.BaseHash
+	// The copy is immutable. Long fingerprint reads must not block handwriting.
+	unlock()
+	unlock = nil
+	if mode == ShareResults {
+		clean, err := l.shareResults(ctx, root, ref, d)
+		if err != nil {
+			return fail(err)
+		}
+		snap.Json["document.json"], err = json.Marshal(clean)
+		if err != nil {
+			return fail(err)
+		}
+		return snap, root, nil
+	}
 	for i := range d.Objects {
 		if err = l.portableCard(ctx, root, ref, &d.Objects[i], withMedia, &snap); err != nil {
 			return fail(err)
