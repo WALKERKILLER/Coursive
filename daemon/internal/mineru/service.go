@@ -184,6 +184,13 @@ func (s *Service) Test(ctx context.Context) error {
 	return err
 }
 
+// ParseDirect parses a file directly initiated by the local user (such as
+// lecture courseware parse jobs), pinning current settings and authorizing the
+// resolved HTTPS upload destination.
+func (s *Service) ParseDirect(ctx context.Context, file, out string, p Progress) (int, string, error) {
+	return s.Parse(AuthorizeDirectUpload(ctx, s.Status()), file, out, p)
+}
+
 // Parse converts file into out/full.md (plus images for the precise API)
 // and returns the page count when known.
 func (s *Service) Parse(ctx context.Context, file, out string, p Progress) (int, string, error) {
@@ -198,16 +205,20 @@ func (s *Service) Parse(ctx context.Context, file, out string, p Progress) (int,
 	if tok != "" {
 		mode = "precise"
 	}
-	httpClient := s.hc
-	if guard, ok := ctx.Value(uploadReviewKey{}).(uploadReview); ok {
-		if mode != guard.mode || opts != guard.options || guard.credential != sha256.Sum256([]byte(tok)) {
-			return 0, mode, errors.New("云服务设置已变更，请重新确认")
-		}
-		// A redirect would choose a new endpoint outside the reviewed transaction.
-		pinned := *s.hc
-		pinned.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-		httpClient = &pinned
+	guard, ok := ctx.Value(uploadReviewKey{}).(uploadReview)
+	if !ok {
+		return 0, mode, errors.New("缺少上传审批")
 	}
+	if mode != guard.mode || opts != guard.options || guard.credential != sha256.Sum256([]byte(tok)) {
+		return 0, mode, errors.New("云服务设置已变更，请重新确认")
+	}
+	if guard.authorize == nil {
+		return 0, mode, errors.New("上传尚未获得同意")
+	}
+	// A redirect would choose a new endpoint outside the reviewed transaction.
+	pinned := *s.hc
+	pinned.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	httpClient := &pinned
 	switch {
 	case mode == "precise" && fi.Size() > MaxBytes:
 		return 0, mode, Error{Code: "-60005"}

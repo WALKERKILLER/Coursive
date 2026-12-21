@@ -109,7 +109,7 @@ func TestPreciseFlow(t *testing.T) {
 	}
 
 	c.token = "wrong"
-	if _, err := c.precise(context.Background(), file, out, Options{}.normalized(), func(string, float64) {}); !Auth(err) {
+	if _, err := c.precise(reviewed, file, out, Options{}.normalized(), func(string, float64) {}); !Auth(err) {
 		t.Fatalf("want auth error, got %v", err)
 	}
 }
