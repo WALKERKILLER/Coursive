@@ -281,7 +281,7 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 	g.closeWith(func() { mgr.WaitActive(); srv.WaitStudyMedia() })
 	srv.Notion = &notion.Service{Path: filepath.Join(dataDir, "notion.json"), Docs: srv.NotionDocs, Publish: bus.Publish,
 		HC: &http.Client{Timeout: 2 * time.Minute, Transport: transport}}
-	srv.Data = &datasync.Service{Launch: g.Go, AcquireFolder: g.folder(opts.AcquireFolder), Roots: datasync.Roots{Library: cfg.LibraryRoot, Data: dataDir}, App: server.Version,
+	srv.Data = &datasync.Service{Cloud: st, Launch: g.Go, AcquireFolder: g.folder(opts.AcquireFolder), Roots: datasync.Roots{Library: cfg.LibraryRoot, Data: dataDir}, App: server.Version,
 		State: srv.UserState, MergeState: srv.MergeUserState, ApplyFiles: lib.ApplySyncFiles, LearningState: srv.LearningState, MergeLearningState: srv.MergeLearningState, Changed: srv.DataArrived, Publish: bus.Publish,
 		Seal: vault.Seal, Unseal: vault.Unseal}
 	if err = h.prepareReplication(srv.Data); err != nil {

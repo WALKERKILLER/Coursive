@@ -43,8 +43,11 @@ var (
 type FolderAccess func(bookmark string) (path string, release func(), err error)
 
 type Service struct {
-	Mapping *MigrationMap
-	seed    Transport
+	Mapping     *MigrationMap
+	Cloud       CloudJournal
+	cloudCursor int64
+	cloudTarget string
+	seed        Transport
 
 	Launch              func(func())
 	attachmentMu        sync.Mutex

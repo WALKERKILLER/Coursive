@@ -3,7 +3,6 @@
 package cloudsync
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
@@ -22,9 +21,10 @@ import (
 )
 
 type Handler struct {
-	Root  *os.Root
-	Token string
-	mu    sync.Mutex
+	Root   *os.Root
+	Token  string
+	mu     sync.Mutex
+	states map[string]*namespaceState
 }
 
 var namespace = regexp.MustCompile("^[a-f0-9]{64}$")
@@ -38,6 +38,19 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	prefix, name, ok := strings.Cut(strings.TrimPrefix(r.URL.Path, "/v1/"), "/")
 	if !strings.HasPrefix(r.URL.Path, "/v1/") || !ok || !namespace.MatchString(prefix) {
 		w.WriteHeader(400)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	if r.Method == "GET" && name == "changes" {
+		h.changes(w, r, prefix)
+		return
+	}
+	if r.Method == "POST" && name == "missing" {
+		h.missing(w, r, prefix)
+		return
+	}
+	if r.Header.Get("X-Coursive-Envelope") != "" {
+		w.WriteHeader(415)
 		return
 	}
 	if r.Method == "GET" && name == "" {
@@ -130,12 +143,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(412)
 		return
 	}
-	if err = filecommit.Replace(h.Root, file, bytes.NewReader(b), 0600); err != nil {
-		w.WriteHeader(500)
-		return
-	}
-	w.Header().Set("ETag", etag(b))
-	w.WriteHeader(201)
+	h.commit(w, prefix, name, b)
 }
 
 func etag(b []byte) string { return fmt.Sprintf(`"%x"`, sha256.Sum256(b)) }

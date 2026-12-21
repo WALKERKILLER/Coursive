@@ -19,7 +19,7 @@ import (
 )
 
 // Transport operates on one exchange root. The engine owns paths, manifests,
-// object verification and publication order across all three implementations.
+// object verification and publication order across all implementations.
 type Transport interface {
 	create(context.Context, string, []byte) error
 	open(context.Context, string) (io.ReadCloser, error)

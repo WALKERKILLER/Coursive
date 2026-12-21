@@ -20,6 +20,7 @@ type CloudTransport struct {
 	endpoint, token string
 	client          *http.Client
 	revisions       map[string]string
+	round           *cloudRound
 }
 
 func (s *Service) cloudStorage(c config, token string) (*folderStorage, error) {
@@ -82,11 +83,21 @@ func (f *CloudTransport) list(ctx context.Context, name string) ([]string, error
 }
 func (f *CloudTransport) rootNames(ctx context.Context) ([]string, error) { return f.list(ctx, "root") }
 func (f *CloudTransport) devices(ctx context.Context) ([]string, error) {
-	return f.list(ctx, "devices")
+	if f.round == nil {
+		return f.list(ctx, "devices")
+	}
+	var names []string
+	for p := range f.round.heads {
+		names = append(names, strings.TrimPrefix(p, "devices/"))
+	}
+	return names, nil
 }
 func (f *CloudTransport) open(ctx context.Context, p string) (io.ReadCloser, error) {
 	if !validFolderPath(p) {
 		return nil, errLineage
+	}
+	if f.round != nil && strings.HasPrefix(p, "devices/") {
+		return f.fetchHead(ctx, p)
 	}
 	resp, err := f.request(ctx, "GET", p, nil, "")
 	if err != nil {
@@ -114,11 +125,27 @@ func (f *CloudTransport) put(ctx context.Context, p string, r io.Reader) error {
 	if tag == "" {
 		tag = "*"
 	}
-	return f.write(ctx, p, r, tag)
+	err := f.write(ctx, p, r, tag)
+	if errors.Is(err, os.ErrExist) && strings.HasPrefix(p, "objects/") {
+		return nil
+	}
+	return err
 }
 func (f *CloudTransport) write(ctx context.Context, p string, r io.Reader, tag string) error {
 	if !validFolderPath(p) {
 		return errLineage
+	}
+	var b []byte
+	if f.round != nil && !strings.HasPrefix(p, "objects/") {
+		var err error
+		b, err = io.ReadAll(io.LimitReader(r, folderRecordLimit+1))
+		if err != nil {
+			return err
+		}
+		if int64(len(b)) > folderRecordLimit {
+			return errLineage
+		}
+		r = bytes.NewReader(b)
 	}
 	body := r
 	if _, ok := r.(*os.File); ok {
@@ -131,6 +158,9 @@ func (f *CloudTransport) write(ctx context.Context, p string, r io.Reader, tag s
 	defer resp.Body.Close()
 	if !strings.HasPrefix(p, "objects/") {
 		f.revisions[p] = resp.Header.Get("ETag")
+		if f.round != nil {
+			return f.observe(p, b, resp.Header.Get("X-Previous-Cursor"), resp.Header.Get("X-Cursor"))
+		}
 	}
 	return nil
 }

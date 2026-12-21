@@ -309,6 +309,12 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	if marker.Version == 0 && len(base.Files) > 0 {
 		return result, errMissingMarker
 	}
+	cloud, _ := f.Transport.(*CloudTransport)
+	if cloud != nil {
+		if e := cloud.begin(ctx, s.Cloud, marker.ID, c.targetID()); e != nil {
+			return result, e
+		}
+	}
 	manifests, mapping, e := s.bootstrapRecords(ctx, f, marker)
 	if errors.Is(e, os.ErrNotExist) {
 		return Result{Partial: true, Waiting: 1}, nil
@@ -394,6 +400,13 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		}
 	}
 	verified := map[string]bool{}
+	if cloud != nil {
+		verified, e = cloud.objects(ctx, local, hashes)
+		if e != nil {
+			return result, e
+		}
+		listed = map[string]bool{}
+	}
 	checked := 0
 	for p := range paths {
 		if checked%50 == 0 {
@@ -775,6 +788,11 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	}
 	if len(result.Errors) > 0 {
 		return result, errors.New(result.Errors[0])
+	}
+	if cloud != nil && !result.Partial && result.Waiting == 0 && failed == (RefreshScope{}) {
+		if err := s.acknowledgeCloud(ctx, cloud.round); err != nil {
+			return result, err
+		}
 	}
 	return result, nil
 }
