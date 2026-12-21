@@ -311,7 +311,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
       _formError = null;
     });
     final keepPass =
-        previous?['kind'] == _method &&
+        (previous?['kind'] ?? 'webdav') == _method &&
         previous?['has_password'] == true &&
         _url.text.trim() == previous?['url'] &&
         _user.text.trim() == previous?['user'] &&
@@ -443,7 +443,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
     final tt = Theme.of(context).textTheme;
     final preset = _presets[_preset];
     final hasPass =
-        _st?['kind'] == _method &&
+        (_st?['kind'] ?? 'webdav') == _method &&
         _st?['has_password'] == true &&
         _st?['url'] == _url.text.trim() &&
         _st?['user'] == _user.text.trim();
@@ -469,7 +469,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
                   _pass.clear();
                   _method = v.single;
                   _formError = null;
-                  if (!_useFolder && _method != _st?['kind']) {
+                  if (!_useFolder && _method != (_st?['kind'] ?? 'webdav')) {
                     _url.clear();
                     _user.clear();
                     _folder.clear();
