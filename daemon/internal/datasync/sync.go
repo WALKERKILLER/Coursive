@@ -86,6 +86,7 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 	res.At = time.Now().UnixMilli()
 	if err != nil {
 		res.Error = err.Error()
+		res.Rebind = errors.Is(err, errBridge)
 	}
 	s.mu.Lock()
 	s.running, s.progress = false, nil
@@ -100,6 +101,11 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 	if err == nil && !res.Partial && generation == s.saveGeneration {
 		s.cfg.PendingSave = false
 		s.cancelPendingSyncLocked()
+	}
+	if err == nil && !res.Partial {
+		res.Phase = "complete"
+	} else if res.Waiting > 0 && err == nil {
+		res.Phase = "waiting"
 	}
 	s.cfg.Last = &res
 	// Do not recreate a private root that disappeared during the round.

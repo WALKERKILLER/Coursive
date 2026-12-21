@@ -126,7 +126,7 @@ func TestBootstrapInterruptedPublication(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer f.close()
-			base := filepath.Join(s.Roots.Data, "library-base-"+testLineage+".json")
+			base := filepath.Join(s.Roots.Data, s.cfg.baseName(testLineage))
 			marker := filepath.Join(dir, "library.json")
 			proposal := "devices/" + sum([]byte("bootstrap:" + testLineage))[:24] + ".json"
 			at := "library.json"

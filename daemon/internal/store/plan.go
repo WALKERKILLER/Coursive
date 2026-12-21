@@ -345,3 +345,32 @@ func deleteAsset(ctx context.Context, q querier, lectureID, kind, path string) e
 	_, err := q.ExecContext(ctx, `DELETE FROM assets WHERE lecture_id=? AND kind=? AND path=?`, lectureID, kind, path)
 	return err
 }
+
+// ProjectSchedule reconciles embedded Space schedules in one transaction.
+// Upsert only changed rows and prune IDs withdrawn from the complete graph.
+func (s *Store) ProjectSchedule(ctx context.Context, items []ScheduleItem) error {
+	return s.updateDetails(ctx, func(tx *sql.Tx) error {
+		current, err := readSchedule(ctx, tx, ScheduleQuery{}, -1)
+		if err != nil {
+			return err
+		}
+		prior := map[string]ScheduleItem{}
+		for _, row := range current {
+			prior[row.ID] = row
+		}
+		for _, it := range items {
+			if durableScheduleItem(prior[it.ID]) != durableScheduleItem(it) {
+				if err := putScheduleItem(ctx, tx, it); err != nil {
+					return err
+				}
+			}
+			delete(prior, it.ID)
+		}
+		for id := range prior {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM schedule WHERE id=?", id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}

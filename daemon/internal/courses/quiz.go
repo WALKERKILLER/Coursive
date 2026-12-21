@@ -154,24 +154,31 @@ func (l *Service) reindexQuizDir(ctx context.Context, root *os.Root, dir string)
 		if !isJSON || id == "" || !entry.Type().IsRegular() {
 			continue
 		}
-		var f struct {
-			Quiz     store.Quiz          `json:"quiz"`
-			Attempts []store.QuizAttempt `json:"attempts"`
-		}
-		if _, err := readLibraryManifest(ctx, root, dir+"/"+entry.Name(), &f); err != nil || f.Quiz.ID != id || store.ValidateQuiz(&f.Quiz) != nil {
-			continue
-		}
-		// Only attempts that belong to this set and grade to their stored
-		// score; they replace whatever the index held for the set.
-		var attempts []store.QuizAttempt
-		for _, a := range f.Attempts {
-			if store.CheckAttempt(f.Quiz, a) == nil {
-				attempts = append(attempts, a)
-			}
-		}
-		if l.Store.RestoreQuiz(ctx, f.Quiz, attempts) == nil {
+		if l.restoreQuizFile(ctx, root, dir+"/"+entry.Name(), id) == nil {
 			n++
 		}
 	}
 	return n
+}
+
+func (l *Service) restoreQuizFile(ctx context.Context, root *os.Root, file, id string) error {
+	var f struct {
+		Quiz     store.Quiz          `json:"quiz"`
+		Attempts []store.QuizAttempt `json:"attempts"`
+	}
+	if _, err := readLibraryManifest(ctx, root, file, &f); err != nil {
+		return err
+	}
+	if f.Quiz.ID != id || store.ValidateQuiz(&f.Quiz) != nil {
+		return canvas.ErrStudyInvalid
+	}
+	// Only attempts that belong to this set and grade to their stored
+	// score; they replace whatever the index held for the set.
+	var attempts []store.QuizAttempt
+	for _, a := range f.Attempts {
+		if store.CheckAttempt(f.Quiz, a) == nil {
+			attempts = append(attempts, a)
+		}
+	}
+	return l.Store.RestoreQuiz(ctx, f.Quiz, attempts)
 }

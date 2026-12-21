@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 
 	"net/http"
 	"net/url"
@@ -16,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
@@ -197,6 +199,7 @@ func (s *Service) controlAvailable() bool {
 }
 
 type config struct {
+	BackupOnly  bool   `json:"backup_only,omitempty"`
 	FullLibrary bool   `json:"full_library_confirmed,omitempty"`
 	PendingSave bool   `json:"pending_save,omitempty"`
 	Kind        string `json:"kind,omitempty"`
@@ -220,10 +223,11 @@ type config struct {
 
 // These local reader obligations survive connection changes.
 type refreshState struct {
-	PendingLibraryRoot string `json:"pending_library_refresh,omitempty"`
-	PendingCanvasRoot  string `json:"pending_canvas_refresh,omitempty"`
-	PendingAssistant   bool   `json:"pending_assistant_refresh,omitempty"`
-	IndexTimeouts      int    `json:"index_timeouts,omitempty"`
+	PendingPaths       spaces.FileChanges `json:"pending_paths,omitempty"`
+	PendingLibraryRoot string             `json:"pending_library_refresh,omitempty"`
+	PendingCanvasRoot  string             `json:"pending_canvas_refresh,omitempty"`
+	PendingAssistant   bool               `json:"pending_assistant_refresh,omitempty"`
+	IndexTimeouts      int                `json:"index_timeouts,omitempty"`
 }
 
 func (c config) configured() bool {
@@ -248,6 +252,7 @@ type Settings struct {
 }
 
 type Progress struct {
+	Phase string `json:"phase,omitempty"`
 	Step  string `json:"step"`
 	Done  int    `json:"done"`
 	Total int    `json:"total"`
@@ -255,6 +260,9 @@ type Progress struct {
 }
 
 type Result struct {
+	Phase       string   `json:"phase,omitempty"`
+	Waiting     int      `json:"waiting,omitempty"`
+	Rebind      bool     `json:"rebind,omitempty"`
 	At          int64    `json:"at"`
 	Uploaded    int      `json:"uploaded"`
 	Downloaded  int      `json:"downloaded"`
@@ -267,6 +275,7 @@ type Result struct {
 }
 
 type Status struct {
+	BackupOnly               bool   `json:"backup_only,omitempty"`
 	FolderVersion            int    `json:"folderVersion"`
 	ScopeConfirmationPending bool   `json:"scope_confirmation_pending,omitempty"`
 	Kind                     string `json:"kind"`
@@ -373,6 +382,20 @@ func (s *Service) pendingRefreshLocked() RefreshScope {
 	}
 }
 
+// IndexChanges snapshots the pending publication receipt during Changed.
+func (s *Service) IndexChanges() spaces.FileChanges {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	prior := s.pendingRefreshLocked()
+	if !prior.Library && !prior.Canvases {
+		return nil
+	}
+	return maps.Clone(s.cfg.PendingPaths)
+}
+
 func (s *Service) indexPausedLocked() bool {
 	return s.cfg.IndexTimeouts >= maxIndexTimeouts && s.pendingRefreshLocked().Library
 }
@@ -386,14 +409,18 @@ func (scope RefreshScope) union(other RefreshScope) RefreshScope {
 }
 
 // Keep the receipt even when an apply callback unwinds after installing files.
-func (s *Service) recordArrivals(arrived RefreshScope, checkRoots func() error) {
-	if s.Changed == nil || arrived == (RefreshScope{}) || checkRoots() != nil {
+func (s *Service) recordArrivals(arrived installedFiles, checkRoots func() error) {
+	if s.Changed == nil || arrived.RefreshScope == (RefreshScope{}) || checkRoots() != nil {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	prior := s.pendingRefreshLocked()
-	if scope := prior.union(arrived); scope != prior {
+	if s.cfg.PendingPaths == nil || (!prior.Library && !prior.Canvases) {
+		s.cfg.PendingPaths = spaces.FileChanges{}
+	}
+	maps.Copy(s.cfg.PendingPaths, arrived.paths)
+	if scope := prior.union(arrived.RefreshScope); scope != prior || len(arrived.paths) > 0 {
 		s.savePendingRefreshLocked(scope, false)
 	}
 }
@@ -441,7 +468,7 @@ func (s *Service) refreshReaders(ctx context.Context, scope RefreshScope, syncin
 	refresh, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
 	defer cancel()
 	if syncing && scope.Library {
-		s.setProgress(&Progress{Step: "更新资料库索引"})
+		s.setProgress(&Progress{Step: "更新资料库索引", Phase: "indexing"})
 		s.mu.Lock()
 		if s.confirmedWaiters > 0 {
 			s.mu.Unlock()
@@ -501,6 +528,9 @@ func (s *Service) savePendingRefreshLocked(scope RefreshScope, timedOut bool) {
 	} else if prior.Canvases {
 		s.cfg.PendingCanvasRoot = ""
 	}
+	if !scope.Library && !scope.Canvases {
+		s.cfg.PendingPaths = nil
+	}
 	s.cfg.PendingAssistant = scope.Assistant
 	s.saveLocked()
 }
@@ -524,7 +554,7 @@ func (s *Service) Status() Status {
 	if kind == "" {
 		kind = "webdav"
 	}
-	return Status{FolderVersion: folderVersion, Kind: kind, LocalFolder: c.LocalFolder, Configured: c.configured(), URL: c.URL, User: c.User, HasPassword: c.Pass != "", Folder: c.Folder,
+	return Status{BackupOnly: c.BackupOnly, FolderVersion: folderVersion, Kind: kind, LocalFolder: c.LocalFolder, Configured: c.configured(), URL: c.URL, User: c.User, HasPassword: c.Pass != "", Folder: c.Folder,
 		ScopeConfirmationPending: c.configured() && !c.FullLibrary, Auto: c.Auto && c.FullLibrary, Media: c.Media, Video: c.Video, Device: s.deviceName(), Files: len(c.Base), Running: s.running,
 		Progress: s.progress, Last: c.Last}
 }

@@ -297,7 +297,7 @@ func TestAndroidSAFMarksUploadProbes(t *testing.T) {
 	abs := filepath.Join(d.Roots.Data, "note.md")
 	f := &folderStorage{&AndroidSAF{srv.URL, "fixture", srv.Client()}}
 	h := fmt.Sprintf("%x", sha256.Sum256([]byte(body)))
-	if uploaded, err := d.ensureObject(t.Context(), f, File{Abs: abs, Size: int64(len(body))}, h); err != nil || !uploaded {
+	if uploaded, err := d.ensureObject(t.Context(), f, File{Abs: abs, Size: int64(len(body))}, h, nil); err != nil || !uploaded {
 		t.Fatal(uploaded, err)
 	}
 	if _, err := f.open(t.Context(), "objects/other"); !os.IsNotExist(err) {

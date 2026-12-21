@@ -10,6 +10,25 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get syncWaitingObjects => '等待剩余对象到达，已保留本机文件';
+
+  @override
+  String get syncInstallingVerified => '已校验落盘';
+
+  @override
+  String get syncIndexingChanges => '增量更新索引中';
+
+  @override
+  String get syncRoundComplete => '已完成';
+
+  @override
+  String get syncBackupOnly =>
+      '此 WebDAV 服务不支持安全的条件写入。已切换为单向备份，备份保存在 backups 目录，不接收远端修改或删除。';
+
+  @override
+  String get syncNotFinished => '同步尚未完成，下次将继续';
+
+  @override
   String get anchorDim => 'Dim underlines for mastered terms';
 
   @override

@@ -188,7 +188,7 @@ class MainActivity : FlutterActivity() {
             }
             "syncFolderBridge" -> {
                 val saved = call.argument<String>("tree")
-                try { result.success(if(saved==null) null else SyncFolderBridge.open(this,android.net.Uri.parse(saved))) } catch(e:Exception) { result.error("folder","文件夹授权已失效，请重新选择",null) }
+                try { result.success(if(saved==null) null else SyncFolderBridge.open(this, android.net.Uri.parse(saved), renew = call.argument<Boolean>("renew") == true)) } catch(e:Exception) { result.error("folder","文件夹授权已失效，请重新选择",null) }
             }
             "keepAlive" -> {
                 val service = Intent(this, WorkspaceService::class.java)

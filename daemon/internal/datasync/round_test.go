@@ -74,7 +74,7 @@ func TestSyncSlowTransferConcurrentWrites(t *testing.T) {
 					return e
 				}
 				defer board.Close()
-				_, e = canvasfiles.SaveCurrent(board, baseline.Token, []byte(`{"version":8,"objects":[{"id":"card","text":"edited"}],"strokes":[],"layers":[]}`))
+				_, e = canvasfiles.SaveCurrent(board, baseline.Token, []byte(`{"version":8,"objects":[{"id":"card","text":"edited"}],"strokes":[{"id":"ink-during-transfer","tool":"pen","points":[[1,2,0.5],[3,4,0.8]]}],"layers":[]}`))
 				return e
 			})
 		}},
@@ -149,7 +149,7 @@ func TestSyncSlowTransferConcurrentWrites(t *testing.T) {
 	}
 	defer board.Close()
 	view, e := canvasfiles.Current(board)
-	if e != nil || !strings.Contains(string(view.Document), "edited") {
+	if e != nil || !strings.Contains(string(view.Document), "edited") || !strings.Contains(string(view.Document), "ink-during-transfer") {
 		t.Fatal(view, e)
 	}
 	if result := b.sync(t); result.Partial {

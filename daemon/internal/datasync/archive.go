@@ -99,6 +99,10 @@ func (s *Service) Export(ctx context.Context, w io.Writer, withMedia bool) error
 			return ctx.Err()
 		}
 	}
+	return s.writeBackup(ctx, w, withMedia)
+}
+
+func (s *Service) writeBackup(ctx context.Context, w io.Writer, withMedia bool) error {
 	library, err := s.Roots.ScanLibrary(withMedia)
 	if err != nil {
 		return err

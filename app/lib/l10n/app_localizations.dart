@@ -98,6 +98,42 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @syncWaitingObjects.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待剩余对象到达，已保留本机文件'**
+  String get syncWaitingObjects;
+
+  /// No description provided for @syncInstallingVerified.
+  ///
+  /// In zh, this message translates to:
+  /// **'已校验落盘'**
+  String get syncInstallingVerified;
+
+  /// No description provided for @syncIndexingChanges.
+  ///
+  /// In zh, this message translates to:
+  /// **'增量更新索引中'**
+  String get syncIndexingChanges;
+
+  /// No description provided for @syncRoundComplete.
+  ///
+  /// In zh, this message translates to:
+  /// **'已完成'**
+  String get syncRoundComplete;
+
+  /// No description provided for @syncBackupOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'此 WebDAV 服务不支持安全的条件写入。已切换为单向备份，备份保存在 backups 目录，不接收远端修改或删除。'**
+  String get syncBackupOnly;
+
+  /// No description provided for @syncNotFinished.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步尚未完成，下次将继续'**
+  String get syncNotFinished;
+
   /// No description provided for @anchorDim.
   ///
   /// In zh, this message translates to:

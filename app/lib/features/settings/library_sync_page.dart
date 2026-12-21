@@ -503,6 +503,8 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
       SettingsGroup(
         title: l10n.commonSync,
         children: [
+          if (st['backup_only'] == true)
+            _Notice(icon: Icons.backup_outlined, text: l10n.syncBackupOnly),
           if (st['scope_confirmation_pending'] == true)
             _Notice(icon: Icons.pause_circle_outline, text: l10n.syncConfirmFullScope),
           Text(l10n.syncRecoveryGuide),
@@ -531,7 +533,12 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
                         const SizedBox(height: Space.sm),
                         Text(
                           [
-                            '${prog['step'] ?? l10n.webdavSyncing}',
+                            switch (prog['phase']) {
+                              'installed' => l10n.syncInstallingVerified,
+                              'indexing' => l10n.syncIndexingChanges,
+                              'waiting' => l10n.syncWaitingObjects,
+                              _ => '${prog['step'] ?? l10n.webdavSyncing}',
+                            },
                             if (total > 0) '$done / $total',
                             if ((prog['bytes'] as num? ?? 0) > 0) fmtBytes(prog['bytes'] as num),
                           ].join(' · '),
@@ -627,15 +634,21 @@ class _LastSync extends StatelessWidget {
       if (n('bytes') > 0) fmtBytes(n('bytes')),
     ];
     final partial = last['partial'] == true;
+    final text = switch (last['phase']) {
+      'waiting' => l10n.syncWaitingObjects,
+      'indexing' => l10n.syncIndexingChanges,
+      'complete' => [l10n.syncRoundComplete, ...counts].join(' · '),
+      _ => partial ? l10n.syncNotFinished : (counts.isEmpty ? l10n.syncInSync : counts.join(' · ')),
+    };
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(
-          error.isEmpty
+          error.isEmpty && !partial
               ? Icons.check_circle_outline_rounded
               : (partial ? Icons.pause_circle_outline_rounded : Icons.error_outline_rounded),
           size: 20,
-          color: error.isEmpty ? cs.primary : (partial ? cs.tertiary : cs.error),
+          color: error.isEmpty && !partial ? cs.primary : (partial ? cs.tertiary : cs.error),
         ),
         const SizedBox(width: Space.md),
         Expanded(
@@ -644,7 +657,7 @@ class _LastSync extends StatelessWidget {
             children: [
               Text(l10n.commonLastSynced(fmtRelative(at)), style: tt.bodyMedium),
               Text(
-                error.isNotEmpty ? error : (counts.isEmpty ? l10n.syncInSync : counts.join(' · ')),
+                error.isNotEmpty ? error : text,
                 style: tt.bodySmall?.copyWith(
                   color: error.isEmpty ? cs.onSurfaceVariant : (partial ? cs.tertiary : cs.error),
                 ),

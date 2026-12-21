@@ -77,7 +77,7 @@ func TestSyncContentCAS(t *testing.T) {
 				}
 			}
 			a.sync(t)
-			base := filepath.Join(b.Roots.Data, "library-base-"+testLineage+".json")
+			base := filepath.Join(b.Roots.Data, b.cfg.baseName(testLineage))
 			before := readSyncFile(t, base)
 			generation := b.saveGeneration
 			var refreshed RefreshScope
