@@ -27,6 +27,41 @@ func TestFolderResumeRechecksAutoAtTransferAdmission(t *testing.T) {
 	}
 }
 
+func TestSyncDoneAllowsImmediateDisconnect(t *testing.T) {
+	s, root := folderFixture(t)
+	writeFolderTest(t, root, testContent+"courses/pilot/course.json", `{"id":"pilot"}`)
+	if _, err := s.Configure(t.Context(), Settings{
+		Kind: "folder", LocalFolder: t.TempDir(), Auto: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Run the observer inline so it cannot miss the interval between
+	// receiving the completion event and the call to Resume returning.
+	started, finished := false, false
+	s.Publish = func(kind string, _ any) {
+		switch kind {
+		case "sync_progress":
+			if !started {
+				started = true
+				if err := s.Disconnect(); !errors.Is(err, ErrBusy) {
+					t.Errorf("disconnect during transfer: %v", err)
+				}
+			}
+		case "sync_done":
+			finished = true
+			if err := s.Disconnect(); err != nil {
+				t.Errorf("disconnect on completion: %v", err)
+			}
+		}
+	}
+	if r, err := s.Resume(t.Context()); err != nil || r.Uploaded == 0 {
+		t.Fatalf("resume: %+v, %v", r, err)
+	}
+	if !started || !finished || s.Status().Configured {
+		t.Fatalf("progress=%v done=%v configured=%v", started, finished, s.Status().Configured)
+	}
+}
+
 func TestPendingAutomaticSyncStopsWhenSettingsChange(t *testing.T) {
 	for _, action := range []string{"disable", "disable and enable", "disconnect", "change destination"} {
 		t.Run(action, func(t *testing.T) {

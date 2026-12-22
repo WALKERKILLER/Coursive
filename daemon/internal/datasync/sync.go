@@ -40,15 +40,22 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 		return Result{}, ErrBusy
 	}
 	admitted := false
+	var completed *Result
 	defer func() {
 		if !admitted {
 			s.control.Unlock()
 			return
 		}
 		s.mu.Lock()
+		s.running, s.progress, s.roundCancel = false, nil, nil
 		close(s.roundDone)
 		s.roundDone = nil
 		s.mu.Unlock()
+		// A completion observer may immediately disconnect or start another
+		// round. Release the old round before delivering the event.
+		if completed != nil {
+			s.publish("sync_done", *completed)
+		}
 	}()
 	s.mu.Lock()
 	s.loadLocked()
@@ -97,15 +104,14 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 		res.Rebind = errors.Is(err, errBridge)
 	}
 	s.mu.Lock()
-	s.running, s.progress, s.roundCancel = false, nil, nil
 	if epoch != s.epoch {
 		s.cfg.PendingSave = true
 		if checkRoots() == nil {
 			s.saveLocked()
 		}
 		s.mu.Unlock()
-		s.publish("sync_done", Result{Partial: true})
-		return Result{Partial: true}, context.Canceled
+		completed = &Result{Partial: true}
+		return *completed, context.Canceled
 	}
 	if s.pendingRefreshLocked() != (RefreshScope{}) {
 		if s.indexPausedLocked() && res.Error == "" {
@@ -140,7 +146,7 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 			}
 		}
 	}
-	s.publish("sync_done", res)
+	completed = &res
 	return res, err
 }
 
