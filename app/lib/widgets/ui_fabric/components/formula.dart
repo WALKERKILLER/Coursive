@@ -13,11 +13,21 @@ class FabricMath extends StatelessWidget {
   const FabricMath(this.tex, {super.key, this.style});
   final String tex;
   final TextStyle? style;
+  String get normalizedTex {
+    var value = tex.trim();
+    if (value.startsWith(r'$$') && value.endsWith(r'$$') && value.length >= 4) {
+      value = value.substring(2, value.length - 2).trim();
+    } else if (value.startsWith(r'$') && value.endsWith(r'$') && value.length >= 2) {
+      value = value.substring(1, value.length - 1).trim();
+    }
+    return value;
+  }
+
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
     child: Math.tex(
-      tex,
+      normalizedTex,
       parseOptions: const ParseOptions(strict: Strict.ignore, streaming: true),
       textStyle: style ?? Theme.of(context).textTheme.titleLarge,
       onError: (_, _) => Text(tex, style: style),

@@ -28,9 +28,21 @@ void main() {
       'min(2,3)': 2,
       'max(2,3)': 3,
       'clamp(5,-2,3)': 3,
+      '2x+1': 9,
+      '2(x+1)': 10,
+      'x**2': 16,
+      'x²': 16,
+      'π': 3.141592653589793,
+      '2×3': 6,
+      '√x': 2,
+      'pow(x,2)': 16,
+      'log10(100)': 2,
+      'y=x²': 16,
     }.entries) {
+      final variables = e.key.contains('x') ? {'x'} : const <String>{};
+      final values = e.key.contains('x') ? {'x': 4.0} : const <String, double>{};
       expect(
-        MathExpression.compile(e.key).evaluate(),
+        MathExpression.compile(e.key, variables: variables).evaluate(values),
         closeTo(e.value, 1e-9),
         reason: e.key,
       );
@@ -48,7 +60,6 @@ void main() {
       'eval(2)',
       'sin(1,2)',
       'a.b',
-      'x=1',
       '2 3',
       '2e9999',
       '1;2',

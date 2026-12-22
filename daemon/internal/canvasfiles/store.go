@@ -416,11 +416,16 @@ func saveAt(root *os.Root, base View, raw []byte, updatedAt int64, decisionID st
 			}
 			if r.Body != "" {
 				bodyKey := "bodies/" + strings.TrimPrefix(key, "cards/")
-				name := blobPath(bodyKey, r.Body)
-				if body, staged := s.files[name]; staged {
-					if err := publish(root, name, body); err != nil {
+				bodyName := blobPath(bodyKey, r.Body)
+				if body, staged := s.files[bodyName]; staged {
+					// Both blobs are immutable. Overlap their fsync calls, but
+					// never expose the revision until both publications succeed.
+					bodyDone := make(chan error, 1)
+					go func() { bodyDone <- publish(root, bodyName, body) }()
+					if err := errors.Join(publish(root, name, data), <-bodyDone); err != nil {
 						return View{}, err
 					}
+					continue
 				} else if _, err := readVerifiedPart(root, bodyKey, r.Body); err != nil {
 					return View{}, err
 				}

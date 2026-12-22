@@ -174,7 +174,8 @@ List<FabricField> parseFabricLines(
   final fields = <FabricField>[if (title != null) ('title', title[2]!)];
   final lines = body.split('\n');
   if (!closed) lines.removeLast();
-  for (final raw in lines) {
+  for (var i = 0; i < lines.length; i++) {
+    final raw = lines[i];
     final line = raw.trim();
     if (line.isEmpty || line == '---') continue;
     final item = line.replaceFirst(_bullet, '');
@@ -194,9 +195,21 @@ List<FabricField> parseFabricLines(
         (item == line || const {'ask', 'seek', 'open_source'}.contains(m[1]))) {
       final key = m[1]!.replaceAll(RegExp(r'\s+'), ' ');
       final lower = key.toLowerCase();
+      var value = m[2]!.trim();
+      if (lower == 'tex' && value == '|') {
+        final tex = <String>[];
+        while (i + 1 < lines.length) {
+          final next = lines[i + 1];
+          final nextKey = _field.firstMatch(next.trim());
+          if (next == next.trim() && nextKey != null) break;
+          i++;
+          tex.add(lines[i].trim());
+        }
+        value = tex.join('\n').trim();
+      }
       fields.add((
         lower.startsWith('param ') ? 'param ${key.substring(6)}' : lower,
-        m[2]!.trim(),
+        value,
       ));
     } else {
       fields.add(('', item));

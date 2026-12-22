@@ -701,3 +701,42 @@ func TestMissingSpaceIndexBlocksOrphanedMaterial(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+// A tablet without the recording must still get corrected, seekable subtitles.
+// Editing notes while offline must not imply deletion of the source recording.
+func TestPortableLibraryTranscriptWithoutLocalVideo(t *testing.T) {
+	exchange := t.TempDir()
+	desktop, source := folderFixture(t)
+	tablet, copyRoot := folderFixture(t)
+	const dir = testContent + "courses/study/day/"
+	const original = "1\n00:00:01,250 --> 00:00:04,500\n初稿\n"
+	const corrected = "1\n00:00:01,275 --> 00:00:04,500\n修订\n"
+	writeFolderTest(t, source, testContent+"courses/study/course.json", `{"id":"local-pilot","title":"Study"}`)
+	writeFolderTest(t, source, dir+"video.mp4", "recording")
+	writeFolderTest(t, source, dir+"transcript.srt", original)
+	configureTest(t, desktop, exchange)
+	runFolderTest(t, desktop)
+	if _, err := tablet.Configure(t.Context(), Settings{Kind: "folder", LocalFolder: exchange, Media: true, Video: new(false)}); err != nil {
+		t.Fatal(err)
+	}
+	check := func(root, name, want string) {
+		t.Helper()
+		got, err := os.ReadFile(filepath.Join(root, dir, name))
+		if err != nil || string(got) != want {
+			t.Fatalf("%s = %q, %v, want %q", name, got, err, want)
+		}
+	}
+	runFolderTest(t, tablet)
+	check(copyRoot, "transcript.srt", original)
+	writeFolderTest(t, copyRoot, dir+"note.md", "00:01.275")
+	writeFolderTest(t, source, dir+"transcript.srt", corrected)
+	runFolderTest(t, desktop)
+	runFolderTest(t, tablet)
+	runFolderTest(t, desktop)
+	check(copyRoot, "transcript.srt", corrected)
+	check(source, "video.mp4", "recording")
+	check(source, "note.md", "00:01.275")
+	if _, err := os.Stat(filepath.Join(copyRoot, dir, "video.mp4")); !os.IsNotExist(err) {
+		t.Fatalf("tablet expected no local video, stat error = %v", err)
+	}
+}

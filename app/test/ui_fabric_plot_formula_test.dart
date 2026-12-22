@@ -66,7 +66,7 @@ void main() {
     ) async {
       final store = UiFabricSessionStore();
       const text =
-          '```ui:formula\ntex: a^2\nexpr: a^2\nparam a: 2 (1..3, 1) side\n```\n```ui:plot\nexpr: x^2\nexpr: sin(x)\nmark: 0,0\n```';
+          '```ui:formula\ntex: \$a^2\$\nexpr: a^2\nparam a: 2 (1..3, 1) side\n```\n```ui:plot\nexpr: x^2\nexpr: sin(x)\nmark: 0,0\n```';
       Widget build({double scale = 1}) => MaterialApp(
         theme: ThemeData(brightness: wide ? Brightness.dark : Brightness.light),
         home: Scaffold(

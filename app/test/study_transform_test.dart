@@ -26,6 +26,26 @@ void main() {
       expect(snap.locked, isNull);
     },
   );
+  test('visual bounds cache invalidates when card geometry changes', () {
+    final card = StudyCard(
+      id: 'card',
+      type: 'text',
+      layer: 'main',
+      rect: const Rect.fromLTWH(100, 100, 400, 200),
+      rotation: .6,
+    );
+    final rotated = card.visualBounds;
+    expect(card.visualBounds, rotated);
+
+    card.rect = const Rect.fromLTWH(300, 240, 400, 200);
+    expect(card.visualBounds, isNot(rotated));
+
+    card.rotation = 0;
+    expect(card.visualBounds, const Rect.fromLTWH(300, 240, 400, 200));
+
+    card.rect = const Rect.fromLTWH(0, 0, 80, 60);
+    expect(card.visualBounds, const Rect.fromLTWH(0, 0, 80, 60));
+  });
   StudyDocument fixture() {
     final d = StudyDocument();
     d.cards.add(
@@ -75,9 +95,15 @@ void main() {
           final projected = StudyCardTransform(session.projectedCard(c));
           expect(projected.layoutSize.width, closeTo(size.width + 80, 1e-8));
           expect(projected.layoutSize.height, closeTo(size.height, 1e-8));
-          expect((projected.corners[(corner + 2) % 4] - fixed).distance, lessThan(1e-8));
+          expect(
+            (projected.corners[(corner + 2) % 4] - fixed).distance,
+            lessThan(1e-8),
+          );
           final previewPoint = session.project(d.strokes.single.points.first.p);
-          expect((projected.toLocal(previewPoint) - ink).distance, lessThan(1e-8));
+          expect(
+            (projected.toLocal(previewPoint) - ink).distance,
+            lessThan(1e-8),
+          );
           expect(d.canUndo, false);
           session.commit();
           expect(t.layoutSize.width, closeTo(size.width + 80, 1e-8));
@@ -113,7 +139,10 @@ void main() {
       final session = StudyTransformSession(d, {'card'}, {'ink'}, pivot: fixed);
       session.preview(scale: 2);
       final preview = session.projectedCard(c);
-      expect((StudyCardTransform(preview).corners.first - fixed).distance, lessThan(1e-8));
+      expect(
+        (StudyCardTransform(preview).corners.first - fixed).distance,
+        lessThan(1e-8),
+      );
       expect(preview.contentScale, 2);
       expect(session.projectedStroke(d.strokes.single).width, 6);
       expect(c.contentScale, 1);
