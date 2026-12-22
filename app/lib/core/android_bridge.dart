@@ -77,8 +77,8 @@ abstract final class AndroidBridge {
       _ch.invokeMapMethod<String, dynamic>('pickSyncFolder', {
         'configuredTree': configuredTree,
       });
-  static Future<Map<String, dynamic>?> syncFolderBridge(String tree) =>
-      _ch.invokeMapMethod<String, dynamic>('syncFolderBridge', {'tree': tree});
+  static Future<Map<String, dynamic>?> syncFolderBridge(String tree, {bool renew = false}) =>
+      _ch.invokeMapMethod<String, dynamic>('syncFolderBridge', {'tree': tree, if (renew) 'renew': true});
 
   /// Keeps the app running in the background with a notification.
   static Future<void> keepAlive(bool on, {String? text}) =>

@@ -1,3 +1,4 @@
+import 'study_ink_cluster.dart';
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import 'study_interaction.dart';
@@ -684,6 +685,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
     if (shape != null) _commitShape(firstNew, shape);
     if (controlsChanged) selectionTransform.controls.value++;
     final added = d.strokes.getRange(firstNew, d.strokes.length);
+    InkJournal.of(d).commit(added);
     detail.clear();
     detail.strokeIds.addAll(added.map((s) => s.id));
     var region = added.map((s) => s.bounds).reduce((a, b) => a.expandToInclude(b)).inflate(16);

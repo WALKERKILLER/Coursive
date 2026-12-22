@@ -6,11 +6,62 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"sync"
 	"testing"
 
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
+
+func TestNewConversationRequiresBothFiles(t *testing.T) {
+	for _, file := range []string{"conversation.json", "tree.json"} {
+		t.Run(file, func(t *testing.T) {
+			root, err := os.OpenRoot(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer root.Close()
+			c, err := Initialize(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			g := c.Snapshot()
+			board := g.Format.NewCanvas(g.Personal(), "board", "Board")
+			if err := c.PublishCanvas(root, board, ""); err != nil {
+				t.Fatal(err)
+			}
+			conv, dir, err := c.Snapshot().Conversation(board.ID, "thread")
+			if err != nil {
+				t.Fatal(err)
+			}
+			key := conv.Key(g.Format)
+			collision := path.Dir(dir) + "/.chat-" + key + "/" + file
+			if err := root.MkdirAll(collision, 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.WriteTree(root, conv, []byte(`{"text":"first"}`)); err == nil {
+				t.Fatal("expected staging error")
+			}
+			if _, err := root.Lstat(dir); !errors.Is(err, fs.ErrNotExist) || len(c.Snapshot().Conversations) != 0 {
+				t.Fatal("partially published conversation", err)
+			}
+			if err := root.Remove(collision); err != nil {
+				t.Fatal(err)
+			}
+			const retry = `{"text":"retry"}`
+			if err := c.WriteTree(root, conv, []byte(retry)); err != nil {
+				t.Fatal(err)
+			}
+			reopened, err := Open(root)
+			if err != nil || reopened.Conversations[key] != conv {
+				t.Fatal("conversation not recoverable", err)
+			}
+			if got, err := root.ReadFile(dir + "/tree.json"); err != nil || string(got) != retry {
+				t.Fatalf("stale reply after retry: %s %v", got, err)
+			}
+		})
+	}
+}
 
 func TestSharedMaterials(t *testing.T) {
 	root, err := os.OpenRoot(t.TempDir())

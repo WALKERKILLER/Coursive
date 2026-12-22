@@ -11,6 +11,7 @@ class BundleExporter {
     String canvasId,
     File destination, {
     bool media = false,
+    String mode = 'share',
     StudyDocument? saved,
   }) async {
     final path = api.canvasPath(canvasId);
@@ -26,7 +27,7 @@ class BundleExporter {
       'revision': '${actual["revision"] ?? 0}',
       if ((actual['base_hash'] ?? '') != '')
         'base': actual['base_hash'] as String,
-      if (media) 'media': '1',
+      if (media) 'media': '1' else 'mode': mode,
     }, destination);
   }
 }

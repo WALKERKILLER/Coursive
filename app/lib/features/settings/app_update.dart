@@ -96,6 +96,7 @@ String? installerSuffix({String? os, Abi? abi, Map<String, String>? env}) {
 /// before its release (semantic versioning).
 int compareVersions(String a, String b) {
   (List<String>, List<String>) split(String v) {
+    v = v.split('+').first;
     final i = v.indexOf('-');
     return (
       (i < 0 ? v : v.substring(0, i)).split('.'),
@@ -128,6 +129,7 @@ int compareVersions(String a, String b) {
 /// The channel someone gets before choosing: the one their version is on.
 UpdateChannel channelOf(String version) => version.contains('-') ? UpdateChannel.beta : UpdateChannel.stable;
 
+final _releaseTag = RegExp(r'^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$');
 final _digest = RegExp(r'^sha256:([0-9a-fA-F]{64})$');
 
 /// An asset of release [tag] as GitHub lists it, or null unless it is a
@@ -140,6 +142,10 @@ ReleaseAsset? _asset(Map a, String tag) {
   if (url == null ||
       url.scheme != 'https' ||
       url.host != 'github.com' ||
+      url.userInfo.isNotEmpty ||
+      url.hasPort ||
+      url.hasFragment ||
+      !RegExp(r'^[A-Za-z0-9][A-Za-z0-9._+-]*$').hasMatch(name) ||
       url.hasQuery ||
       url.path != '/$repoSlug/releases/download/$tag/$name' ||
       size is! int ||
@@ -158,14 +164,16 @@ Release? newerRelease(List releases, String current, {UpdateChannel? channel}) {
   Release? best;
   for (final r in releases.whereType<Map>()) {
     final tag = '${r['tag_name'] ?? ''}';
-    final pre = r['prerelease'] == true;
-    if (r['draft'] == true || !RegExp(r'^v\d').hasMatch(tag) || (pre && !beta)) continue;
+    final pre = r['prerelease'] == true || tag.split('+').first.contains('-');
+    if (r['draft'] == true || !_releaseTag.hasMatch(tag) || (pre && !beta)) continue;
+    final published = DateTime.tryParse('${r['published_at']}');
+    if (published == null) continue;
     final v = tag.substring(1);
     if (compareVersions(v, current) <= 0 || (best != null && compareVersions(v, best.version) <= 0)) continue;
     best = Release(
       v,
-      '${r['html_url']}',
-      DateTime.tryParse('${r['published_at']}')?.toLocal(),
+      'https://github.com/$repoSlug/releases/tag/$tag',
+      published.toLocal(),
       [
         for (final a in (r['assets'] as List? ?? const []).whereType<Map>())
           ?_asset(a, tag),
@@ -331,6 +339,7 @@ class AppUpdater extends ChangeNotifier {
   /// The routes for [release]'s installer and their speed tests.
   List<UpdateRoute> routes = const [];
   Map<String, RouteProbe> probes = const {};
+  int _generation = 0;
   Future<void>? _probing;
   bool get probing => _probing != null;
 
@@ -382,9 +391,12 @@ class AppUpdater extends ChangeNotifier {
 
   Future<void> setChannel(UpdateChannel c) async {
     if (c == channel || phase == UpdatePhase.downloading) return;
+    final prefs = await _prefs();
+    if (phase == UpdatePhase.downloading) return;
     _channel = c;
-    await (await _prefs())?.setString('update.channel', c.name);
     _reset();
+    await prefs?.setString('update.channel', c.name);
+    if (_channel != c) return;
     await check();
   }
 
@@ -398,6 +410,8 @@ class AppUpdater extends ChangeNotifier {
   }
 
   void _reset() {
+    _generation++;
+    _probing = null;
     release = null;
     error = null;
     file = null;
@@ -411,15 +425,20 @@ class AppUpdater extends ChangeNotifier {
   /// platform, tests the routes to it.
   Future<Release?> check() async {
     if (phase == UpdatePhase.checking || phase == UpdatePhase.downloading) return release;
+    final generation = _generation;
     final known = release?.version;
+    final previous = release?.installer;
     phase = UpdatePhase.checking;
     error = null;
     notifyListeners();
     try {
       await _prefs();
       final r = newerRelease(await fetchReleases(), version(), channel: channel);
+      if (generation != _generation) return null;
       await _sp?.setInt('update.lastCheck', DateTime.now().millisecondsSinceEpoch);
-      if (r?.version != known) {
+      if (generation != _generation) return null;
+      if (r?.version != known || previous?.sha256 != r?.installer?.sha256 ||
+          previous?.url != r?.installer?.url || previous?.size != r?.installer?.size) {
         _reset();
         release = r;
       }
@@ -432,6 +451,7 @@ class AppUpdater extends ChangeNotifier {
       if (r?.installer != null && probes.isEmpty) unawaited(probe());
       return r;
     } catch (e) {
+      if (generation != _generation) return null;
       error = e;
       phase = UpdatePhase.failed;
       notifyListeners();
@@ -466,10 +486,14 @@ class AppUpdater extends ChangeNotifier {
 
   /// Tests every route to the installer at once; a test under way is
   /// joined.
-  Future<void> probe() => _probing ??= _probe().whenComplete(() {
-        _probing = null;
-        notifyListeners();
-      });
+  Future<void> probe() {
+    final generation = _generation;
+    return _probing ??= _probe().whenComplete(() {
+      if (generation != _generation) return;
+      _probing = null;
+      notifyListeners();
+    });
+  }
 
   Future<void> _probe() async {
     final asset = release?.installer;
@@ -483,9 +507,11 @@ class AppUpdater extends ChangeNotifier {
     }
     final client = _client();
     try {
-      routes = routesFor(state, asset.url);
-      final results = await Future.wait([for (final r in routes) probeRoute(client, r, asset)]);
-      probes = {for (var i = 0; i < routes.length; i++) routes[i].id: results[i]};
+      if (!identical(asset, release?.installer)) return;
+      final candidates = routes = routesFor(state, asset.url);
+      final results = await Future.wait([for (final r in candidates) probeRoute(client, r, asset)]);
+      if (!identical(asset, release?.installer)) return;
+      probes = {for (var i = 0; i < candidates.length; i++) candidates[i].id: results[i]};
     } finally {
       client.close();
     }
@@ -514,24 +540,26 @@ class AppUpdater extends ChangeNotifier {
   /// GitHub recorded.
   Future<void> download() async {
     final r = release, asset = r?.installer;
-    if (asset == null || phase == UpdatePhase.downloading) return;
+    if (asset == null || phase == UpdatePhase.downloading || phase == UpdatePhase.checking) return;
     if (routes.isEmpty) await probe();
-    // The per-user cache, not a shared temporary folder where another
-    // account could swap the file between its check and its install.
-    final dir = Directory('${(await (directory ?? getApplicationCacheDirectory)()).path}/coursive-update');
-    if (await dir.exists()) await dir.delete(recursive: true);
-    await dir.create(recursive: true);
-    final target = File('${dir.path}/${asset.name}');
-    final part = File('${target.path}.part');
+    if (!identical(asset, release?.installer) || phase == UpdatePhase.downloading) return;
     phase = UpdatePhase.downloading;
-    error = null;
-    received = 0;
-    speed = 0;
-    droppedRoute = null;
+    file = null;
     final abort = _abort = Completer<void>();
-    notifyListeners();
     final client = _client();
     try {
+      // The per-user cache, not a shared temporary folder where another
+      // account could swap the file between its check and its install.
+      final dir = Directory('${(await (directory ?? getApplicationCacheDirectory)()).path}/coursive-update');
+      if (await dir.exists()) await dir.delete(recursive: true);
+      await dir.create(recursive: true);
+      final target = File('${dir.path}/${asset.name}');
+      final part = File('${target.path}.part');
+      error = null;
+      received = 0;
+      speed = 0;
+      droppedRoute = null;
+      notifyListeners();
       for (final route in order) {
         if (abort.isCompleted) break;
         via = route;
@@ -539,13 +567,15 @@ class AppUpdater extends ChangeNotifier {
         notifyListeners();
         try {
           await _fetch(client, route, asset, part, abort.future);
-          if (await part.length() != asset.size) throw const FormatException('size');
-          final path = part.path;
           verifying = true;
           notifyListeners();
-          final sum = await Isolate.run(() async => '${await sha256.bind(File(path).openRead()).first}');
+          await _verifyInstaller(part, asset);
           verifying = false;
-          if (sum != asset.sha256) throw const FormatException('digest');
+          if (abort.isCompleted) {
+            await part.delete();
+            break;
+          }
+          error = null;
           file = await part.rename(target.path);
           phase = UpdatePhase.ready;
           return;
@@ -561,6 +591,9 @@ class AppUpdater extends ChangeNotifier {
       }
       phase = abort.isCompleted ? UpdatePhase.available : UpdatePhase.failed;
       if (abort.isCompleted) error = null;
+    } catch (e) {
+      phase = UpdatePhase.failed;
+      error = e;
     } finally {
       client.close();
       _abort = null;
@@ -569,7 +602,12 @@ class AppUpdater extends ChangeNotifier {
   }
 
   Future<void> _fetch(http.Client client, UpdateRoute route, ReleaseAsset asset, File part, Future<void> abort) async {
-    final res = await client.send(http.AbortableRequest('GET', route.url, abortTrigger: abort));
+    final expired = Completer<void>();
+    final req = http.AbortableRequest('GET', route.url, abortTrigger: Future.any([abort, expired.future]));
+    final res = await client.send(req).timeout(const Duration(seconds: 30), onTimeout: () {
+      expired.complete();
+      throw TimeoutException('response headers');
+    });
     if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode}');
     if (res.contentLength != null && res.contentLength != asset.size) throw const FormatException('size');
     final sink = part.openWrite();
@@ -594,12 +632,38 @@ class AppUpdater extends ChangeNotifier {
     }
   }
 
-  void cancel() => _abort?.complete();
+  void cancel() {
+    final current = _abort;
+    if (current != null && !current.isCompleted) current.complete();
+  }
+
+  static Future<void> _verifyInstaller(File file, ReleaseAsset asset) async {
+    final path = file.path;
+    if (await FileSystemEntity.type(path, followLinks: false) != FileSystemEntityType.file ||
+        await file.length() != asset.size) {
+      throw const FormatException('size');
+    }
+    final sum = await Isolate.run(() async => '${await sha256.bind(File(path).openRead()).first}');
+    if (sum != asset.sha256) throw const FormatException('digest');
+  }
 
   /// Hands the checked installer to the platform.
   Future<InstallOutcome> install() async {
     final f = file;
-    if (f == null) throw StateError('no installer');
+    final asset = release?.installer;
+    if (f == null || asset == null || phase != UpdatePhase.ready) throw StateError('no installer');
+    try {
+      await _verifyInstaller(f, asset);
+    } catch (e) {
+      if (file == f) {
+        file = null;
+        error = e;
+        phase = UpdatePhase.failed;
+        notifyListeners();
+      }
+      rethrow;
+    }
+    if (file != f || release?.installer != asset) throw StateError('release changed');
     switch (Platform.operatingSystem) {
       case 'android':
         return await AndroidBridge.installPackage(f.path) ? InstallOutcome.opened : InstallOutcome.needsPermission;
@@ -609,21 +673,23 @@ class AppUpdater extends ChangeNotifier {
         await Process.start(f.path, const [], mode: ProcessStartMode.detached);
         return InstallOutcome.quitting;
       case 'macos':
-        await Process.run('open', [f.path]);
+        final opened = await Process.run('open', [f.path]);
+        if (opened.exitCode != 0) throw ProcessException('open', [f.path], '${opened.stderr}', opened.exitCode);
         return InstallOutcome.opened;
       default:
         final image = Platform.environment['APPIMAGE'];
         if (image == null || image.isEmpty) throw StateError('not an AppImage');
         // Beside the old file, so the rename that replaces it is atomic.
-        final next = File('$image.update');
+        final stage = await File(image).parent.createTemp('.coursive-update-');
+        final next = File('${stage.path}/installer');
         try {
           await f.copy(next.path);
+          await _verifyInstaller(next, asset);
           final chmod = await Process.run('chmod', ['755', next.path]);
           if (chmod.exitCode != 0) throw ProcessException('chmod', [next.path], '${chmod.stderr}', chmod.exitCode);
           await next.rename(image);
-        } catch (_) {
-          if (await next.exists()) await next.delete();
-          rethrow;
+        } finally {
+          await stage.delete(recursive: true);
         }
         return InstallOutcome.replaced;
     }

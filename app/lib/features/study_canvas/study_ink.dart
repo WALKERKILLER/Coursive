@@ -87,6 +87,7 @@ class StudyStroke {
     String? layer,
     String? gesture,
     String? anchor,
+    StudyBrush? brush,
   }) => StudyStroke(
     id: id ?? this.id,
     layer: layer ?? this.layer,
@@ -97,7 +98,7 @@ class StudyStroke {
     anchor: anchor ?? this.anchor,
     page: page,
     gesture: gesture ?? this.gesture,
-    brush: brush,
+    brush: brush ?? this.brush,
   );
 
   // A stroke may outlive its document in history. Borrow the last attached
@@ -189,6 +190,35 @@ double sampleInkWidth(double width, StudyBrush? brush, double a, double b) {
   return width * (brush?.radiusScale(pressure) ?? (.35 + .65 * pressure));
 }
 
+/// Arc-length at segment midpoints is independent of sample density.
+/// Preserve punctuation and very short marks at their original pressure.
+List<double>? taperProfile(
+  List<InkPoint> points,
+  double width,
+  StudyBrush? brush,
+) {
+  if (brush == null || !brush.tapered || points.length < 3) return null;
+  final arc = List<double>.filled(points.length, 0);
+  for (var i = 1; i < points.length; i++) {
+    arc[i] = arc[i - 1] + (points[i].p - points[i - 1].p).distance;
+  }
+  final total = arc.last;
+  if (total < math.max(14, width * 5)) return null;
+  double weight(double distance, double amount) {
+    if (amount <= 0) return 1;
+    final length = math.min(total * .42, width * (2 + amount * 6));
+    final t = (distance / length).clamp(0.0, 1.0);
+    return 1 - .93 * amount * (1 - t) * (1 - t);
+  }
+
+  for (var i = arc.length - 1; i > 0; i--) {
+    final mid = (arc[i] + arc[i - 1]) * .5;
+    arc[i] =
+        weight(mid, brush.taperStart) * weight(total - mid, brush.taperEnd);
+  }
+  return arc;
+}
+
 void paintInk(
   Canvas canvas,
   List<InkPoint> points,
@@ -237,11 +267,13 @@ void paintInk(
   }
   // A constant-width opaque round pen has the same outline along a single
   // round-joined path. Submit it once, including when replaying legacy ink.
+  final taper = taperProfile(points, width, brush);
   final fixedWidth =
       brush?.family == 'ballpoint' ||
       brush?.pressure == 0 ||
       points.every((p) => p.pressure == points.first.pressure);
-  if (fixedWidth &&
+  if (taper == null &&
+      fixedWidth &&
       brush?.family != 'pencil' &&
       brush?.squareTip != true &&
       (brush?.opacity ?? 1) == 1 &&
@@ -275,7 +307,9 @@ void paintInk(
     paint.style = PaintingStyle.stroke;
     for (var i = 1; i < points.length; i++) {
       final a = points[i - 1], b = points[i];
-      final next = sampleInkWidth(width, brush, a.pressure, b.pressure);
+      final next =
+          sampleInkWidth(width, brush, a.pressure, b.pressure) *
+          (taper?[i] ?? 1);
       if (runWidth != null && (runWidth - next).abs() > tolerance) {
         canvas.drawPath(path, paint..strokeWidth = runWidth);
         path = Path()..moveTo(a.p.dx, a.p.dy);
@@ -288,12 +322,14 @@ void paintInk(
     return;
   }
   for (var i = 1; i < points.length; i++) {
-    paint.strokeWidth = sampleInkWidth(
-      width,
-      brush,
-      points[i - 1].pressure,
-      points[i].pressure,
-    );
+    paint.strokeWidth =
+        sampleInkWidth(
+          width,
+          brush,
+          points[i - 1].pressure,
+          points[i].pressure,
+        ) *
+        (taper?[i] ?? 1);
     canvas.drawLine(points[i - 1].p, points[i].p, paint);
     if (brush?.family == 'pencil') {
       final delta = points[i].p - points[i - 1].p;
@@ -315,6 +351,7 @@ void paintInk(
 Path studyStrokeOutline(StudyStroke stroke) {
   final outline = Path();
   final points = stroke.points;
+  final taper = taperProfile(points, stroke.width, stroke.brush);
   if (points.isEmpty) return outline;
   if (points.length == 1) {
     return outline..addOval(
@@ -325,6 +362,7 @@ Path studyStrokeOutline(StudyStroke stroke) {
     final a = points[i - 1], b = points[i];
     final pressure = (a.pressure + b.pressure) / 2;
     final radius =
+        (taper?[i] ?? 1) *
         stroke.width /
         2 *
         (stroke.tool == 'highlighter'

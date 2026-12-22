@@ -37,6 +37,9 @@ class AppState extends ChangeNotifier
   Future<void> _syncLifecycle(String action) async {
     if (!connected || _restoringFolderBridge) return;
     try {
+      if (action == 'resume' && defaultTargetPlatform == TargetPlatform.android) {
+        if (await _renewBridge()) return;
+      }
       await api.call('POST', '/api/sync/$action');
     } catch (_) {
       // The periodic sync can retry after a transient connection failure.
@@ -373,26 +376,44 @@ class AppState extends ChangeNotifier
     }
   }
 
-  Future<void> _restoreFolderBridge() async {
-    final sync = await api.get('/api/sync') as Map;
-    final folder = sync['local_folder'];
-    if (sync['kind'] != 'folder' ||
-        folder is! String ||
-        !folder.startsWith('content:')) {
-      return;
-    }
+  DateTime? _lastBridgeRetry;
+
+  Future<bool> _renewBridge({bool retry = false}) async {
+    if (_restoringFolderBridge || !connected || _disposed) return false;
+    final now = DateTime.now();
+    final last = _lastBridgeRetry;
+    if (retry && last != null && now.difference(last).inSeconds < 15) return false;
+    if (retry) _lastBridgeRetry = now;
+    _restoringFolderBridge = true;
     try {
-      final bridge = await AndroidBridge.syncFolderBridge(folder);
-      if (bridge != null && bridge['local_folder'] == folder) {
-        await api.put('/api/sync', {
-          'kind': 'folder',
-          ...bridge,
-          'restore_bridge': true,
-          if (sync['video'] is bool) 'video': sync['video'],
-        });
-        await api.call('POST', '/api/sync/resume');
+      return await _restoreFolderBridge(renew: true, retry: retry);
+    } finally {
+      _restoringFolderBridge = false;
+    }
+  }
+
+  Future<bool> _restoreFolderBridge({bool renew = false, bool retry = false}) async {
+    final client = api;
+    try {
+      final sync = await client.get('/api/sync') as Map;
+      final folder = sync['local_folder'];
+      if (sync['kind'] != 'folder' || sync['running'] == true ||
+          folder is! String || !folder.startsWith('content:')) {
+        return false;
       }
-    } catch (_) {}
+      final bridge = await AndroidBridge.syncFolderBridge(folder, renew: renew);
+      if (_disposed || !connected || api != client || bridge?['local_folder'] != folder) return false;
+      await client.put('/api/sync', {
+        'kind': 'folder',
+        ...?bridge,
+        'restore_bridge': true,
+        if (sync['video'] is bool) 'video': sync['video'],
+      });
+      await client.call('POST', retry ? '/api/sync/run' : '/api/sync/resume');
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   void _connectEvents() {
@@ -435,6 +456,10 @@ class AppState extends ChangeNotifier
       case 'sync_progress':
       case 'sync_done':
         final running = e['type'] == 'sync_progress';
+        if (!running && data is Map && data['rebind'] == true &&
+            defaultTargetPlatform == TargetPlatform.android) {
+          unawaited(_renewBridge(retry: true));
+        }
         if (syncing != running) {
           syncing = running;
           notifyListeners();

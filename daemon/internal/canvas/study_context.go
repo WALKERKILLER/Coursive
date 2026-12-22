@@ -43,11 +43,14 @@ type StudyAnchor struct {
 }
 
 type StudyBrush struct {
-	Family    string  `json:"family"`
-	Opacity   float64 `json:"opacity"`
-	Pressure  float64 `json:"pressure"`
-	Smoothing float64 `json:"smoothing"`
-	SquareTip bool    `json:"square_tip"`
+	TaperStart       *float64 `json:"taper_start,omitempty"`
+	TaperEnd         *float64 `json:"taper_end,omitempty"`
+	VelocityPressure *float64 `json:"velocity_pressure,omitempty"`
+	Family           string   `json:"family"`
+	Opacity          float64  `json:"opacity"`
+	Pressure         float64  `json:"pressure"`
+	Smoothing        float64  `json:"smoothing"`
+	SquareTip        bool     `json:"square_tip"`
 }
 
 type StudyBlock struct {

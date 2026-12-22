@@ -45,6 +45,17 @@ internal class FolderObjectIndex(
         objectsDirectoryId = parent
     }
 
+    /** A single snapshot for negative upload probes in this round. A backup
+     * still counts as present so opening it runs normal publication recovery. */
+    fun snapshot(): Set<String> {
+        try {
+            scan(false)
+        } catch (_: FileNotFoundException) {
+            return emptySet()
+        }
+        return objects.keys + backups.keys
+    }
+
     private fun lookup(
         name: String,
         writing: Boolean,

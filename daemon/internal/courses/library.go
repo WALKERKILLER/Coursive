@@ -209,7 +209,7 @@ func (l *Service) reindex(ctx context.Context, repair bool) (int, error) {
 			return 0, err
 		}
 	}
-	count, err := l.reindexLectures(ctx)
+	count, err := l.reindexLectures(ctx, nil)
 	if err != nil {
 		return count, err
 	}
@@ -219,7 +219,7 @@ func (l *Service) reindex(ctx context.Context, repair bool) (int, error) {
 	if err := l.Store.RestorePreferences(ctx); err != nil {
 		return count, err
 	}
-	textCount, err := l.reindexLectureText(ctx)
+	textCount, err := l.reindexLectureText(ctx, nil)
 	count += textCount
 	if err != nil {
 		return count, err

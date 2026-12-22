@@ -12,10 +12,16 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
+type installedFiles struct {
+	RefreshScope
+	paths map[string]bool
+}
+
 type installation struct {
 	name, dest, root, tmp string
 	old                   os.FileInfo
 	oldHash               string
+	checkedAt             int64
 	incoming              folderEntry
 }
 
@@ -115,7 +121,7 @@ func (s *Service) prepareIncoming(ctx context.Context, i *installation, source, 
 	return os.Chtimes(i.tmp, stamp, stamp)
 }
 
-func (s *Service) commitEntities(ctx context.Context, snap *roundSnapshot, keys []string, combined map[string]folderEntry, staged map[string]string, next, base map[string]folderEntry, result *Result, arrived *RefreshScope, ready func() error) error {
+func (s *Service) commitEntities(ctx context.Context, snap *roundSnapshot, keys []string, combined map[string]folderEntry, staged map[string]string, next, base map[string]folderEntry, result *Result, arrived *installedFiles, ready func() error) error {
 	var order []string
 	groups := map[string][]string{}
 	for _, p := range keys {
@@ -185,7 +191,34 @@ func (s *Service) commitEntities(ctx context.Context, snap *roundSnapshot, keys 
 	return nil
 }
 
-func (s *Service) installGroup(ctx context.Context, changes []installation, ready func() error, arrived *RefreshScope, result *Result) (bool, error) {
+func (s *Service) installGroup(ctx context.Context, changes []installation, ready func() error, arrived *installedFiles, result *Result) (bool, error) {
+	changed, closeWatch, watchErr := watchWrites(changes)
+	if errors.Is(watchErr, os.ErrNotExist) {
+		return true, nil
+	}
+	if watchErr != nil {
+		return false, watchErr
+	}
+	defer closeWatch()
+	// Hash before acquiring either the short local gate or business leases.
+	// A second metadata CAS under the lease also detects equal-mtime writes.
+	for j := range changes {
+		i := &changes[j]
+		if i.old != nil {
+			at, err := changeTime(i.dest, i.old)
+			if errors.Is(err, os.ErrNotExist) {
+				return true, nil
+			}
+			if err != nil {
+				return false, err
+			}
+			i.checkedAt = at
+		}
+		ok, err := i.current(ctx)
+		if err != nil || !ok {
+			return !ok, err
+		}
+	}
 	if err := s.local.acquire(ctx); err != nil {
 		return false, err
 	}
@@ -199,17 +232,32 @@ func (s *Service) installGroup(ctx context.Context, changes []installation, read
 			if e := safeWorkingPath(i.dest, i.root); e != nil {
 				return e
 			}
-			ok, e := i.current(ctx)
+			fi, e := os.Lstat(i.dest)
+			if i.old == nil && errors.Is(e, os.ErrNotExist) {
+				continue
+			}
+			if e != nil && !errors.Is(e, os.ErrNotExist) {
+				return e
+			}
+			if !sameRevision(i.old, fi) {
+				dirty = true
+				return nil
+			}
+			at, e := changeTime(i.dest, fi)
 			if e != nil {
 				return e
 			}
-			if !ok {
+			if at != i.checkedAt {
 				dirty = true
 				return nil
 			}
 		}
 		if e := ready(); e != nil {
 			return e
+		}
+		if changed() {
+			dirty = true
+			return nil
 		}
 		for _, i := range changes {
 			if i.incoming.Deleted != 0 {
@@ -228,6 +276,9 @@ func (s *Service) installGroup(ctx context.Context, changes []installation, read
 				result.Bytes += i.incoming.Size
 			}
 			arrived.recordFile(i.name)
+			if rel, ok := strings.CutPrefix(i.name, "library/"); ok && strings.HasPrefix(rel, "spaces/") {
+				arrived.paths[rel] = i.incoming.Deleted != 0
+			}
 		}
 		return nil
 	}

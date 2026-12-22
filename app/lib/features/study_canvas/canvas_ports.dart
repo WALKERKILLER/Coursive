@@ -36,6 +36,7 @@ import 'study_attachment.dart';
 import 'study_canvas_local_video.dart';
 import 'study_canvas_papers.dart';
 import 'study_document.dart';
+import 'study_ink_cluster.dart';
 import 'study_shape.dart';
 import 'study_transform.dart';
 import 'study_viewport_culling.dart';
@@ -393,7 +394,7 @@ abstract class MaterialReaderBase extends CanvasComponent {
   bool readerHostsAside(StudyCard aside);
   void dismissReaderAside();
   void showPassageCard(StudyCard card);
-  Future<void> openVideo(StudyCard card, {required bool expanded, int? at});
+  Future<void> openVideo(StudyCard card, {required bool expanded, int? at, bool paused=false});
   Widget readingScroll(StudyCard card, Widget body, {required bool canvas});
   Future<void> playReadingReference(String lecture, int? ms, {int? ticket});
   Widget paperReader(StudyDocument d, StudyCard card, Widget body);
@@ -680,10 +681,14 @@ abstract class CanvasDrawerBase<W extends StatefulWidget> extends State<W> {
   Future<void> continueFrom(StudyCard card, List history, String draft);
   void search(String value);
   void chooseFile(String path);
-  Future<void> send({String? preset, Map<String, dynamic>? retryTurn});
+  Future<void> send({String? preset, String? intent, Map<String, dynamic>? retryTurn});
   Widget surface(BuildContext context);
   Map<String, dynamic>? get ambientFocus;
   Widget resourceMenu();
+  InkCluster? get previewInk;
+  void resizeInk(InkCluster? value);
+  Widget suggestions();
+  Future<void> fairCopySelection(InkCluster ink);
 }
 
 abstract class CanvasThreadSessionBase extends ChangeNotifier {

@@ -119,15 +119,24 @@ class SyncFolderBridge(private val context: Context, private val tree: Uri) {
                 val headers = mutableMapOf<String, String>()
                 var headerCount = 0
                 while (true) { val h = line(input); if (h.isBlank()) break; require(++headerCount <= 64); val pos = h.indexOf(':'); if (pos > 0) headers[h.substring(0, pos).lowercase()] = h.substring(pos+1).trim() }
-                if (!MessageDigest.isEqual((headers["authorization"] ?: "").toByteArray(), "Bearer $token".toByteArray())) { reply(output, 403); return }
+                if (!MessageDigest.isEqual((headers["authorization"] ?: "").toByteArray(), "Bearer $token".toByteArray())) { reply(output, 401); return }
                 val requestUri = Uri.parse(request[1]); val path = requestUri.getQueryParameter("path") ?: ""
+                val inspect = requestUri.getQueryParameter("inspect") == "1"
+                if (request[0] == "GET" && requestUri.path == "/list" && path == "objects") {
+                    reply(output, 200, JSONArray(objectIndex.snapshot()).toString().toByteArray())
+                    return
+                }
+                if (request[0] == "GET" && requestUri.path == "/list" && path == "root") {
+                    reply(output, 200, JSONArray(children(rootId).keys).toString().toByteArray())
+                    return
+                }
                 if (request[0] == "GET" && requestUri.path == "/list" && path == "devices") {
                     val devices = children(rootId)["devices"]
                     val names = if (devices == null) emptyList() else {
                         val entries = children(devices)
                         val names = entries.keys.map { it.substringBefore(".previous-") }
                             .filter { it.matches(Regex("[a-f0-9]+\\.json")) }.distinct()
-                        names.filter { recover(devices, it) != null }
+                        names.filter { inspect || entries.containsKey(it) || recover(devices, it) != null }
                     }
                     reply(output, 200, JSONArray(names).toString().toByteArray()); return
                 }
@@ -143,7 +152,10 @@ class SyncFolderBridge(private val context: Context, private val tree: Uri) {
                         fun open(id: String) = resolver.openInputStream(uri(id)) ?: throw java.io.IOException("无法打开文件")
                         // The daemon marks an upload's existence check; other reads expect the object.
                         val expected = requestUri.getQueryParameter("probe") != "1"
-                        val stream = if (objectPath) objectIndex.open(name, expected, ::open) else
+                        val stream = if (inspect) {
+                            val parent = if (objectPath) directory("objects", false) else metadataParent(false)
+                            open(parent?.let { children(it)[name] } ?: throw java.io.FileNotFoundException(path))
+                        } else if (objectPath) objectIndex.open(name, expected, ::open) else
                             open(recover(metadataParent(false), name) ?: throw java.io.FileNotFoundException(path))
                         stream.use { source ->
                             output.write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/octet-stream\r\n\r\n".toByteArray())
@@ -173,10 +185,16 @@ class SyncFolderBridge(private val context: Context, private val tree: Uri) {
         // A candidate needs a live bridge for preview. Keep the daemon's
         // configured tree reachable until the user confirms a replacement.
         private val running = mutableMapOf<String, SyncFolderBridge>()
-        @Synchronized fun open(context: Context, tree: Uri, keep: String? = null): Map<String, String> {
+        @Synchronized fun open(context: Context, tree: Uri, keep: String? = null, renew: Boolean = false): Map<String, String> {
             val key = tree.toString()
             for (old in running.keys.toList()) {
                 if (old != key && old != keep) running.remove(old)?.close()
+            }
+            if (renew || running[key]?.server?.isClosed == true) {
+                val next = SyncFolderBridge(context.applicationContext, tree)
+                val old = running.put(key, next)
+                // Allow an already admitted request to finish during handover.
+                if (old != null) android.os.Handler(context.mainLooper).postDelayed({ old.close() }, 30_000)
             }
             val bridge = running.getOrPut(key) { SyncFolderBridge(context.applicationContext, tree) }
             return bridge.descriptor()

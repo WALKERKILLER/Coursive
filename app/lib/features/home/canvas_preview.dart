@@ -61,7 +61,7 @@ class CanvasCanvasPreviewCard extends StatefulWidget {
   final VoidCallback onPin;
   final VoidCallback onRename;
   final VoidCallback onDelete;
-  final ValueChanged<bool> onExport;
+  final ValueChanged<String> onExport;
 
   @override
   State<CanvasCanvasPreviewCard> createState() => _CanvasPreviewCardState();
@@ -79,9 +79,11 @@ class _CanvasPreviewCardState extends State<CanvasCanvasPreviewCard> {
       case 'delete':
         widget.onDelete();
       case 'export':
-        widget.onExport(false);
+        widget.onExport('share');
+      case 'export-private':
+        widget.onExport('private');
       case 'export-media':
-        widget.onExport(true);
+        widget.onExport('archive');
     }
   }
 
@@ -108,11 +110,15 @@ class _CanvasPreviewCardState extends State<CanvasCanvasPreviewCard> {
       ),
       PopupMenuItem(
         value: 'export',
-        child: row(Icons.ios_share_rounded, l10n.canvasExportBundle),
+        child: row(Icons.ios_share_rounded, l10n.bundleShare),
+      ),
+      PopupMenuItem(
+        value: 'export-private',
+        child: row(Icons.devices, l10n.bundlePrivate),
       ),
       PopupMenuItem(
         value: 'export-media',
-        child: row(Icons.movie_outlined, l10n.canvasExportBundleMedia),
+        child: row(Icons.movie_outlined, l10n.bundleArchive),
       ),
       PopupMenuItem(
         value: 'delete',

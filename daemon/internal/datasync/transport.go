@@ -19,7 +19,7 @@ import (
 )
 
 // Transport operates on one exchange root. The engine owns paths, manifests,
-// object verification and publication order across all three implementations.
+// object verification and publication order across all implementations.
 type Transport interface {
 	create(context.Context, string, []byte) error
 	open(context.Context, string) (io.ReadCloser, error)
@@ -84,6 +84,9 @@ func (f *AndroidSAF) open(ctx context.Context, p string) (io.ReadCloser, error) 
 		return nil, errors.New("同步路径无效")
 	}
 	u := f.remote + "/file?path=" + url.QueryEscape(p)
+	if ctx.Value(inspectExchange{}) != nil {
+		u += "&inspect=1"
+	}
 	if ctx.Value(uploadProbeKey{}) != nil {
 		u += "&probe=1"
 	}
@@ -92,7 +95,7 @@ func (f *AndroidSAF) open(ctx context.Context, p string) (io.ReadCloser, error) 
 		return nil, e
 	}
 	req.Header.Set("Authorization", "Bearer "+f.token)
-	resp, e := f.hc.Do(req)
+	resp, e := f.request(req)
 	if e != nil {
 		return nil, e
 	}
@@ -190,7 +193,7 @@ func (f *AndroidSAF) write(ctx context.Context, p string, r io.Reader, create bo
 		}
 	}
 	req.Header.Set("Authorization", "Bearer "+f.token)
-	resp, e := f.hc.Do(req)
+	resp, e := f.request(req)
 	if e != nil {
 		return e
 	}
@@ -233,12 +236,16 @@ func (f *WebDAV) devices(ctx context.Context) ([]string, error) {
 	return names, nil
 }
 func (f *AndroidSAF) devices(ctx context.Context) ([]string, error) {
-	req, e := http.NewRequestWithContext(ctx, "GET", f.remote+"/list?path=devices", nil)
+	endpoint := f.remote + "/list?path=devices"
+	if ctx.Value(inspectExchange{}) != nil {
+		endpoint += "&inspect=1"
+	}
+	req, e := http.NewRequestWithContext(ctx, "GET", endpoint, nil)
 	if e != nil {
 		return nil, e
 	}
 	req.Header.Set("Authorization", "Bearer "+f.token)
-	resp, e := f.hc.Do(req)
+	resp, e := f.request(req)
 	if e != nil {
 		return nil, e
 	}
@@ -264,6 +271,9 @@ func (s *Service) folderStorage(c config) (*folderStorage, error) {
 				return nil, errStoredPassword
 			}
 		}
+		if c.Kind == "cloud" {
+			return s.cloudStorage(c, pass)
+		}
 		dav, e := s.client(c.URL, c.Folder, c.User, pass)
 		if e != nil {
 			return nil, e
@@ -272,7 +282,7 @@ func (s *Service) folderStorage(c config) (*folderStorage, error) {
 	}
 	if c.BridgeURL != "" {
 		u, e := url.Parse(c.BridgeURL)
-		if e != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.Path != "" {
+		if e != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.Port() == "" || u.Path != "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || c.BridgeToken == "" {
 			return nil, errors.New("安卓目录桥接地址无效")
 		}
 		if s.Unseal == nil {
@@ -282,7 +292,7 @@ func (s *Service) folderStorage(c config) (*folderStorage, error) {
 		if e != nil {
 			return nil, e
 		}
-		return &folderStorage{&AndroidSAF{strings.TrimRight(c.BridgeURL, "/"), token, &http.Client{Timeout: 10 * time.Minute}}}, nil
+		return &folderStorage{&AndroidSAF{strings.TrimRight(c.BridgeURL, "/"), token, &http.Client{Timeout: 10 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}}, nil
 	}
 	if s.AcquireFolder != nil {
 		path, release, err := s.AcquireFolder(c.LocalFolder)
@@ -412,4 +422,54 @@ func (f *WebDAV) createBootstrap(ctx context.Context, p string, b []byte) error 
 
 func (f *AndroidSAF) create(ctx context.Context, p string, b []byte) error {
 	return f.write(ctx, p, bytes.NewReader(b), true)
+}
+
+var errBridge = errors.New("同步文件夹连接已断开，正在重新连接")
+
+func (f *AndroidSAF) request(req *http.Request) (*http.Response, error) {
+	resp, err := f.hc.Do(req)
+	if err != nil {
+		if req.Context().Err() != nil {
+			return nil, req.Context().Err()
+		}
+		return nil, errBridge
+	}
+	if resp.StatusCode == http.StatusUnauthorized {
+		resp.Body.Close()
+		return nil, errBridge
+	}
+	return resp, nil
+}
+
+// One listing per round avoids thousands of negative GETs when seeding a
+// new tree. Positive hits still require digest verification before use.
+func (f *AndroidSAF) objects(ctx context.Context) (map[string]bool, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", f.remote+"/list?path=objects", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+f.token)
+	resp, err := f.request(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == 400 || resp.StatusCode == 404 {
+		return nil, nil
+	}
+	if resp.StatusCode != 200 {
+		return nil, errors.New("无法读取授权文件夹，请重新授权")
+	}
+	var names []string
+	if err = json.NewDecoder(io.LimitReader(resp.Body, folderRecordLimit)).Decode(&names); err != nil {
+		return nil, err
+	}
+	known := map[string]bool{}
+	for _, h := range names {
+		if !digestOK(h) {
+			return nil, errObjectMismatch
+		}
+		known[h] = true
+	}
+	return known, nil
 }

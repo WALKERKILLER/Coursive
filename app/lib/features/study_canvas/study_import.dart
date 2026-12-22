@@ -180,17 +180,19 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
       toast(l10n.studyCardLimit, kind: ToastKind.warning);
       return;
     }
+    final ref = MediaRef.publicLink(uri);
     final card = StudyCard(
       id: studyId(),
-      type: 'text',
+      type: ref == null ? 'text' : 'video',
+      mediaRef: ref,
       layer: d.activeLayer,
       title: uri.host,
-      text: uri.toString(),
-      generation: 'web-link',
+      text: ref == null ? uri.toString() : '',
+      generation: ref == null ? 'web-link' : '',
       rect: Rect.fromCenter(
         center: at ?? canvasScope.viewport.toWorld(canvasScope.viewport.size.center(Offset.zero)),
         width: 380,
-        height: 110,
+        height: ref == null ? 110 : 240,
       ),
     );
     d.checkpoint();

@@ -28,7 +28,7 @@ func TestShadowJoinPinsVerifiedEdit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeFolderTest(t, b.Roots.Data, "library-base-"+testLineage+".json", string(raw))
+	writeFolderTest(t, b.Roots.Data, b.cfg.baseName(testLineage), string(raw))
 	b.write(t, nativeNote, "offline", 0)
 	peer, err := b.ProbeUpgrade(ctx, testLineage)
 	if err != nil || peer == nil {

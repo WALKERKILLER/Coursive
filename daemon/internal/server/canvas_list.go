@@ -148,7 +148,11 @@ func (s *Server) canvasBundle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	title, err := s.Lib.Exports.ExportCanvasBundleAt(r.Context(), r.PathValue("id"), q.Get("media") == "1", scratch, revision, q.Get("base"))
+	mode := q.Get("mode")
+	if mode == "" && q.Get("media") == "1" {
+		mode = board.OfflineArchive
+	}
+	title, err := s.Lib.Exports.ExportCanvasBundleMode(r.Context(), r.PathValue("id"), mode, scratch, revision, q.Get("base"))
 	if err != nil {
 		writeErr(w, studyError(err))
 		return
@@ -171,7 +175,7 @@ func (s *Server) importCanvasBundle(w http.ResponseWriter, r *http.Request) (any
 	defer scratch.Close()
 	n, err := io.Copy(scratch, http.MaxBytesReader(w, r.Body, canvasbundle.Limit))
 	if err != nil {
-		return nil, apiError{http.StatusRequestEntityTooLarge, "画布包超过 1 GiB 或上传中断"}
+		return nil, apiError{http.StatusRequestEntityTooLarge, "画布包超过 10 GiB 或上传中断"}
 	}
 	v, err := s.Lib.Boards.ImportCanvasBundle(r.Context(), scratch, n)
 	if err == nil {

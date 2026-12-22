@@ -43,6 +43,7 @@ type StudyCamera struct {
 }
 
 type StudyObject struct {
+	MediaRef *MediaRef `json:"media_ref,omitempty"`
 	// Store extension records verbatim, including fields from newer peers.
 	AnchorLinks     []json.RawMessage        `json:"anchor_links,omitempty"`
 	TermScope       string                   `json:"term_scope,omitempty"`
@@ -277,7 +278,10 @@ func ValidateStudyMaterials(d StudyDocument, root *os.Root, dir string, standalo
 		if a.PDFColumn != "" && !ValidStudyID(a.PDFColumn) {
 			return invalid("PDF 列标识")
 		}
-		if a.Transcript != nil && (!(a.Type == "text" && a.Generation == "transcript" && a.Transcript.Provider != "" || a.Type == "note" && a.Transcript.Provider == "") || !a.Transcript.Valid()) {
+		if a.MediaRef != nil && (a.Type != "video" && !(a.Type == "text" && a.Generation == "transcript") || !a.MediaRef.Valid()) {
+			return invalid("视频标识")
+		}
+		if a.Transcript != nil && (!(a.Type == "video" && a.MediaRef != nil || a.Type == "text" && a.Generation == "transcript" && a.Transcript.Provider != "" || a.Type == "note" && a.Transcript.Provider == "") || !a.Transcript.Valid()) {
 			return invalid("字幕时间轴")
 		}
 		if !a.SRS.Valid() {
@@ -309,7 +313,7 @@ func ValidateStudyMaterials(d StudyDocument, root *os.Root, dir string, standalo
 		if a.Type == "pdfdoc" && (!finite(a.PageAspect) || a.PageAspect <= 0 || a.Source == "" || a.Page < 1 || a.Page > a.PageCount) {
 			return invalid("分页文档")
 		}
-		if (a.Type == "image" || a.Type == "pdf" || a.Type == "video") && a.Path == "" && !(a.Type == "video" && (a.OriginalPath != "" || (a.Generation == "desk-lecture" && ValidStudyID(a.DocumentID)))) {
+		if (a.Type == "image" || a.Type == "pdf" || a.Type == "video") && a.Path == "" && !(a.Type == "video" && (a.MediaRef != nil || a.OriginalPath != "" || (a.Generation == "desk-lecture" && ValidStudyID(a.DocumentID)))) {
 			return invalid("缺少素材")
 		}
 		if a.Type == "lecture" {
@@ -342,6 +346,11 @@ func ValidateStudyMaterials(d StudyDocument, root *os.Root, dir string, standalo
 			b := a.Brush
 			if !finite(b.Opacity) || b.Opacity < .05 || b.Opacity > 1 || !finite(b.Pressure) || b.Pressure < 0 || b.Pressure > 1 || !finite(b.Smoothing) || b.Smoothing < 0 || b.Smoothing > 1 {
 				return invalid("笔刷设置")
+			}
+			for _, v := range []*float64{b.TaperStart, b.TaperEnd, b.VelocityPressure} {
+				if v != nil && (!finite(*v) || *v < 0 || *v > 1) {
+					return invalid("笔锋设置")
+				}
 			}
 			switch b.Family {
 			case "ballpoint", "fountain", "pencil", "brush", "highlighter":
@@ -566,6 +575,15 @@ func (l *Service) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 			}
 			if f != nil {
 				f.Close()
+			}
+		}
+	}
+	for _, stroke := range d.Strokes {
+		if b := stroke.Brush; b != nil {
+			for _, v := range []*float64{b.TaperStart, b.TaperEnd, b.VelocityPressure} {
+				if v != nil && finite(*v) {
+					*v = min(1, max(0, *v))
+				}
 			}
 		}
 	}

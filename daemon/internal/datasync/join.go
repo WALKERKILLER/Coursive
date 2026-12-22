@@ -101,6 +101,7 @@ type joinedCopy struct {
 type joinedCopies map[string]joinedCopy
 
 type joinedBase struct {
+	Target   string       `json:"target,omitempty"`
 	Original string       `json:"original"`
 	Base     folderBase   `json:"base"`
 	Copies   joinedCopies `json:"copies,omitempty"`
@@ -169,8 +170,8 @@ func (p *UpgradePeer) Join(ctx context.Context, shadow string, mapping *Migratio
 		return e
 	}
 	defer os.RemoveAll(dir)
-	name := "library-base-" + p.ID() + ".json"
-	current, e := os.ReadFile(filepath.Join(p.service.Roots.Data, name))
+	name := p.cfg.baseName(p.ID())
+	current, e := p.cfg.readBase(p.service.Roots.Data, p.ID())
 	if e != nil && !os.IsNotExist(e) {
 		return e
 	}
@@ -214,7 +215,7 @@ func (p *UpgradePeer) Join(ctx context.Context, shadow string, mapping *Migratio
 	if e != nil {
 		return e
 	}
-	record := joinedBase{Original: sum(current), Copies: copies}
+	record := joinedBase{Target: p.cfg.targetID(), Original: sum(current), Copies: copies}
 	if e = json.Unmarshal(b, &record.Base); e != nil {
 		return e
 	}
@@ -259,9 +260,16 @@ func (s *Service) AdoptJoinedBase() (bool, error) {
 	if e != nil {
 		return false, e
 	}
+	s.mu.Lock()
+	s.loadLocked()
+	cfg := s.cfg
+	s.mu.Unlock()
+	if record.Target != "" && record.Target != cfg.targetID() {
+		return false, nil
+	}
 	s.Mapping = agreed
-	name := filepath.Join(s.Roots.Data, "library-base-"+f.LibraryID+".json")
-	old, e := os.ReadFile(name)
+	name := filepath.Join(s.Roots.Data, cfg.baseName(f.LibraryID))
+	old, e := cfg.readBase(s.Roots.Data, f.LibraryID)
 	if e != nil && !os.IsNotExist(e) {
 		return false, e
 	}

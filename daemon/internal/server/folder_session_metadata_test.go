@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/walkerkiller/coursive/daemon/internal/datasync"
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 )
 
 func TestNodeAndFolderSyncPreserveBothSessionEdits(t *testing.T) {
@@ -171,6 +172,15 @@ func TestAgentSessionDeletionValidatesAndWaitsBeforeChangingDisk(t *testing.T) {
 
 func TestFolderSessionCacheCannotUndoLocalReassignment(t *testing.T) {
 	root, data := t.TempDir(), t.TempDir()
+	library, err := os.OpenRoot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = spaces.Initialize(library)
+	library.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
 	sync := &datasync.Service{Roots: datasync.Roots{Library: root, Data: data}}
 	if _, err := sync.Configure(context.Background(), datasync.Settings{Kind: "folder", LocalFolder: t.TempDir()}); err != nil {
 		t.Fatal(err)

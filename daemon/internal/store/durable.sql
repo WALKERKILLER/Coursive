@@ -84,3 +84,37 @@ CREATE TABLE IF NOT EXISTS device.provider_slides (
 CREATE TABLE IF NOT EXISTS learning.note_origin (
   id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, pinned INTEGER NOT NULL
 );
+
+-- Never exported. A binding is meaningful only on the device that owns it.
+CREATE TABLE IF NOT EXISTS device.media_bindings (
+  library_id TEXT NOT NULL,
+  media_id TEXT NOT NULL,
+  path TEXT NOT NULL,
+  sha256 TEXT NOT NULL DEFAULT '',
+  sample_sha256 TEXT NOT NULL DEFAULT '',
+  size INTEGER NOT NULL DEFAULT 0,
+  offset_ms INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (library_id, media_id)
+);
+
+CREATE TABLE IF NOT EXISTS device.sync_outbox (
+  library_id TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  object_hash TEXT NOT NULL,
+  size INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (library_id, target_id, object_hash)
+);
+
+CREATE TABLE IF NOT EXISTS device.sync_cursors (
+  library_id TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  cursor INTEGER NOT NULL DEFAULT 0,
+  receipt TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (library_id, target_id)
+);
+
+CREATE TABLE IF NOT EXISTS device.library_checks (
+  library_id TEXT PRIMARY KEY,
+  verified_version TEXT NOT NULL DEFAULT '',
+  pending_rebuild INTEGER NOT NULL DEFAULT 0
+);

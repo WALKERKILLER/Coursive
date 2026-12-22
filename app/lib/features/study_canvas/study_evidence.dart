@@ -67,6 +67,11 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation, StudyA
   }
 
   void _showVideoFrame(String id, int ms) {
+    final video=document?.cardById(id);
+    if(video!=null && video.mediaRef!=null){
+      unawaited(canvasScope.reader.openVideo(video,expanded:false,at:ms,paused:true));
+      return;
+    }
     final focus = PlaybackFocus.instance;
     final ticket = focus.request();
     canvasScope.media.activeLocalVideo = id;
@@ -79,7 +84,7 @@ class EvidenceController extends EvidenceBase with StudySourceNavigation, StudyA
   }
 
   StudyCard? _evidenceCard(StudyAnchor a) => document!.cards
-      .where((c) => a.objectId == 'lecture' ? c.type == 'lecture' : c.id == a.objectId)
+      .where((c) => c.id == a.objectId || (a.objectId == 'lecture' && c.type == 'lecture'))
       .firstOrNull;
 
   bool _samePdfSource(StudyCard card, StudyAnchor a) =>

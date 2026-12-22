@@ -231,9 +231,9 @@ export const canvasMemory = (id) => get(canvasPath(id) + '/memory');
 export const patchCardMemory = (id, card, patch) => api('PATCH', canvasPath(id) + '/memory/cards/' + encodeURIComponent(card), patch);
 export const unifiedSearch = (q, { canvasId, packId, limit, folders = false } = {}) => get('/api/unified-search?' + searchParams({ q, folders: folders ? 1 : undefined, canvas_id: canvasId, pack_id: packId, limit }));
 // .coursive packages: export returns the zip bytes, import opens one as a new notebook.
-export async function exportCanvasBundle(id, { media=false, revision, base }={}) {
- const query=new URLSearchParams();
- if(media)query.set("media","1");
+export async function exportCanvasBundle(id, { media = false, mode = media ? "archive" : "share", revision, base } = {}) {
+ if (!["share", "private", "archive"].includes(mode)) throw new Error("Unknown bundle mode");
+ const query = new URLSearchParams({ mode });
  if(revision!==undefined)query.set("revision",String(revision));
  if(base)query.set("base",base);
 	const res = await fetch(`${BASE}${canvasPath(id)}/bundle${query.size?'?'+query:''}`, { headers: { Authorization: `Bearer ${requestToken()}` }, signal: AbortSignal.timeout(600_000) });

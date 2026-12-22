@@ -152,7 +152,10 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 	opts, base, token, ctx, bus := h.opts, h.base, h.token, g.ctx, h.bus
 	cfg := config{LibraryRoot: h.root}
 	dataDir, node, agentScript := opts.DataDir, opts.Node, opts.AgentScript
-	_, indexErr := os.Stat(filepath.Join(h.root, "library.db"))
+	missing, err := prepareLibraryIndex(ctx, h.root)
+	if err != nil {
+		return fmt.Errorf("verify library index: %w", err)
+	}
 	if err := os.MkdirAll(cfg.LibraryRoot, 0o755); err != nil {
 		return err
 	}
@@ -169,10 +172,17 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 	lib.PDF = opts.PDF
 	lib.Media = opts.Media
 	g.id = lib.Native.Snapshot().Format.LibraryID
-	if rebuild || os.IsNotExist(indexErr) {
+	rebuild, err = st.PrepareIndex(ctx, g.id, server.Version, rebuild || missing)
+	if err != nil {
+		return err
+	}
+	if rebuild {
 		if _, err = lib.Reindex(ctx); err != nil {
 			return fmt.Errorf("rebuild library: %w", err)
 		}
+	}
+	if err = st.ConfirmIndex(ctx, g.id, server.Version); err != nil {
+		return err
 	}
 	// Downloads and API clients honour the system's proxy environment.
 	transport := http.DefaultTransport.(*http.Transport).Clone()
@@ -271,7 +281,7 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 	g.closeWith(func() { mgr.WaitActive(); srv.WaitStudyMedia() })
 	srv.Notion = &notion.Service{Path: filepath.Join(dataDir, "notion.json"), Docs: srv.NotionDocs, Publish: bus.Publish,
 		HC: &http.Client{Timeout: 2 * time.Minute, Transport: transport}}
-	srv.Data = &datasync.Service{Launch: g.Go, AcquireFolder: g.folder(opts.AcquireFolder), Roots: datasync.Roots{Library: cfg.LibraryRoot, Data: dataDir}, App: server.Version,
+	srv.Data = &datasync.Service{Cloud: st, Launch: g.Go, AcquireFolder: g.folder(opts.AcquireFolder), Roots: datasync.Roots{Library: cfg.LibraryRoot, Data: dataDir}, App: server.Version,
 		State: srv.UserState, MergeState: srv.MergeUserState, ApplyFiles: lib.ApplySyncFiles, LearningState: srv.LearningState, MergeLearningState: srv.MergeLearningState, Changed: srv.DataArrived, Publish: bus.Publish,
 		Seal: vault.Seal, Unseal: vault.Unseal}
 	if err = h.prepareReplication(srv.Data); err != nil {

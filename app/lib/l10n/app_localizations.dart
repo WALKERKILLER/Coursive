@@ -98,6 +98,366 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @bundleShare.
+  ///
+  /// In zh, this message translates to:
+  /// **'分享学习成果'**
+  String get bundleShare;
+
+  /// No description provided for @bundlePrivate.
+  ///
+  /// In zh, this message translates to:
+  /// **'私人多端同步'**
+  String get bundlePrivate;
+
+  /// No description provided for @bundleArchive.
+  ///
+  /// In zh, this message translates to:
+  /// **'完整离线归档'**
+  String get bundleArchive;
+
+  /// No description provided for @bundleShareHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅分享笔记、手写、时间戳和媒体标识。原课件、图片、练习、转写、对话和记忆不会导出。请检查笔记中的摘录。'**
+  String get bundleShareHint;
+
+  /// No description provided for @bundlePrivateHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含课件、转写、对话和学习记忆，不附带视频。仅供自己的设备使用。'**
+  String get bundlePrivateHint;
+
+  /// No description provided for @bundleArchiveHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'将本机可用的视频和私人学习资料一同打包，请妥善保管。'**
+  String get bundleArchiveHint;
+
+  /// No description provided for @mediaReconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新关联视频'**
+  String get mediaReconnect;
+
+  /// No description provided for @mediaFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择本机视频'**
+  String get mediaFile;
+
+  /// No description provided for @mediaFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配文件夹中的视频'**
+  String get mediaFolder;
+
+  /// No description provided for @mediaPickMany.
+  ///
+  /// In zh, this message translates to:
+  /// **'批量选择视频'**
+  String get mediaPickMany;
+
+  /// No description provided for @mediaOffset.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频偏移（毫秒）'**
+  String get mediaOffset;
+
+  /// No description provided for @mediaSrt.
+  ///
+  /// In zh, this message translates to:
+  /// **'从本机 SRT 恢复字幕'**
+  String get mediaSrt;
+
+  /// No description provided for @mediaCaptions.
+  ///
+  /// In zh, this message translates to:
+  /// **'从我的课程账号恢复字幕'**
+  String get mediaCaptions;
+
+  /// No description provided for @mediaDetach.
+  ///
+  /// In zh, this message translates to:
+  /// **'解除本机关联'**
+  String get mediaDetach;
+
+  /// No description provided for @mediaNoMatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'未找到指纹匹配的视频'**
+  String get mediaNoMatch;
+
+  /// No description provided for @mediaConnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已关联匹配的视频'**
+  String get mediaConnected;
+
+  /// No description provided for @mediaForgot.
+  ///
+  /// In zh, this message translates to:
+  /// **'已解除本机关联，源文件保留'**
+  String get mediaForgot;
+
+  /// No description provided for @mediaSeekLimited.
+  ///
+  /// In zh, this message translates to:
+  /// **'此来源不允许跳转，将从允许的位置播放'**
+  String get mediaSeekLimited;
+
+  /// No description provided for @mediaRead.
+  ///
+  /// In zh, this message translates to:
+  /// **'阅读转写'**
+  String get mediaRead;
+
+  /// No description provided for @inkCopyExisting.
+  ///
+  /// In zh, this message translates to:
+  /// **'请开启图片并移除已有附件或截图，再誊写当前笔迹'**
+  String get inkCopyExisting;
+
+  /// No description provided for @penCalligraphy.
+  ///
+  /// In zh, this message translates to:
+  /// **'秀丽笔'**
+  String get penCalligraphy;
+
+  /// No description provided for @penPractice.
+  ///
+  /// In zh, this message translates to:
+  /// **'练字钢笔'**
+  String get penPractice;
+
+  /// No description provided for @penSelectHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name}：点选，再点设置'**
+  String penSelectHint(Object name);
+
+  /// No description provided for @bundleSharedImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'已导入学习成果分享包。原课件、对话和记忆未包含在内。'**
+  String get bundleSharedImport;
+
+  /// No description provided for @penStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'起笔渐细'**
+  String get penStart;
+
+  /// No description provided for @penEnd.
+  ///
+  /// In zh, this message translates to:
+  /// **'收笔出锋'**
+  String get penEnd;
+
+  /// No description provided for @penVelocity.
+  ///
+  /// In zh, this message translates to:
+  /// **'速度压感'**
+  String get penVelocity;
+
+  /// No description provided for @inkLevel.
+  ///
+  /// In zh, this message translates to:
+  /// **'拉平对齐'**
+  String get inkLevel;
+
+  /// No description provided for @inkLevelSkip.
+  ///
+  /// In zh, this message translates to:
+  /// **'请只圈选单行普通文字，分式、根号和矩阵会保留原样'**
+  String get inkLevelSkip;
+
+  /// No description provided for @inkLevelApply.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用对齐'**
+  String get inkLevelApply;
+
+  /// No description provided for @inkFairCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'誊写为整洁卡片'**
+  String get inkFairCopy;
+
+  /// No description provided for @inkKeep.
+  ///
+  /// In zh, this message translates to:
+  /// **'保留手写，添加卡片'**
+  String get inkKeep;
+
+  /// No description provided for @inkReplace.
+  ///
+  /// In zh, this message translates to:
+  /// **'替换选中手写'**
+  String get inkReplace;
+
+  /// No description provided for @inkConfirmReplace.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定用这张卡片替换圈选的手写笔迹吗？'**
+  String get inkConfirmReplace;
+
+  /// No description provided for @inkConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认替换'**
+  String get inkConfirm;
+
+  /// No description provided for @inkCopyConsent.
+  ///
+  /// In zh, this message translates to:
+  /// **'只发送预览中的笔迹和所选课件上下文，按原式誊写。识别存疑处会标出，原手写默认保留。'**
+  String get inkCopyConsent;
+
+  /// No description provided for @drawerRecentInk.
+  ///
+  /// In zh, this message translates to:
+  /// **'加入刚才的推导'**
+  String get drawerRecentInk;
+
+  /// No description provided for @drawerConfirmInk.
+  ///
+  /// In zh, this message translates to:
+  /// **'加入选中笔迹'**
+  String get drawerConfirmInk;
+
+  /// No description provided for @drawerLasso.
+  ///
+  /// In zh, this message translates to:
+  /// **'改用套索'**
+  String get drawerLasso;
+
+  /// No description provided for @drawerHintIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'给个提示'**
+  String get drawerHintIntent;
+
+  /// No description provided for @drawerCheckIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查步骤'**
+  String get drawerCheckIntent;
+
+  /// No description provided for @drawerSolveIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'完整解答'**
+  String get drawerSolveIntent;
+
+  /// No description provided for @drawerExplainIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'串讲'**
+  String get drawerExplainIntent;
+
+  /// No description provided for @drawerExampleIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'举例'**
+  String get drawerExampleIntent;
+
+  /// No description provided for @drawerQuizIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'自测'**
+  String get drawerQuizIntent;
+
+  /// No description provided for @drawerTranslateIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'直译术语'**
+  String get drawerTranslateIntent;
+
+  /// No description provided for @drawerParseIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'拆长难句'**
+  String get drawerParseIntent;
+
+  /// No description provided for @drawerLogicIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'核心逻辑'**
+  String get drawerLogicIntent;
+
+  /// No description provided for @drawerApproveInk.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先开启图片并勾选要发送的推导截图'**
+  String get drawerApproveInk;
+
+  /// No description provided for @drawerCloudOnce.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有本地模型。仅本次上传录音到云端识别'**
+  String get drawerCloudOnce;
+
+  /// No description provided for @drawerPTT.
+  ///
+  /// In zh, this message translates to:
+  /// **'按住说话，松开转成文字'**
+  String get drawerPTT;
+
+  /// No description provided for @syncCloud.
+  ///
+  /// In zh, this message translates to:
+  /// **'云同步'**
+  String get syncCloud;
+
+  /// No description provided for @syncCloudToken.
+  ///
+  /// In zh, this message translates to:
+  /// **'访问令牌'**
+  String get syncCloudToken;
+
+  /// No description provided for @syncCloudDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接 Coursive 云同步原型。请输入你信任的服务地址、账号和令牌。当前服务可以读取同步内容。'**
+  String get syncCloudDescription;
+
+  /// No description provided for @syncWaitingObjects.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待剩余对象到达，已保留本机文件'**
+  String get syncWaitingObjects;
+
+  /// No description provided for @syncInstallingVerified.
+  ///
+  /// In zh, this message translates to:
+  /// **'已校验落盘'**
+  String get syncInstallingVerified;
+
+  /// No description provided for @syncIndexingChanges.
+  ///
+  /// In zh, this message translates to:
+  /// **'增量更新索引中'**
+  String get syncIndexingChanges;
+
+  /// No description provided for @syncRoundComplete.
+  ///
+  /// In zh, this message translates to:
+  /// **'已完成'**
+  String get syncRoundComplete;
+
+  /// No description provided for @syncBackupOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'此 WebDAV 服务不支持安全的条件写入。已切换为单向备份，备份保存在 backups 目录，不接收远端修改或删除。'**
+  String get syncBackupOnly;
+
+  /// No description provided for @syncNotFinished.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步尚未完成，下次将继续'**
+  String get syncNotFinished;
+
   /// No description provided for @anchorDim.
   ///
   /// In zh, this message translates to:

@@ -5,14 +5,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"io"
+	"maps"
 	"os"
 	"path"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
@@ -111,6 +114,23 @@ func publish(root *os.Root, name string, data []byte) error {
 		}
 	}
 	return err
+}
+
+// Immutable blobs can flush together. Limit open files even on a large import,
+// and wait for every write in the batch before returning an error or committing.
+func publishBlobs(root *os.Root, blobs map[string][]byte) error {
+	for batch := range slices.Chunk(slices.Collect(maps.Keys(blobs)), 4) {
+		var writes sync.WaitGroup
+		errs := make([]error, len(batch))
+		for i, name := range batch {
+			writes.Go(func() { errs[i] = publish(root, name, blobs[name]) })
+		}
+		writes.Wait()
+		if err := errors.Join(errs...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func history(root *os.Root) ([]revision, bool, error) {
@@ -322,7 +342,7 @@ func ReadAt(root *os.Root, target string) (View, error) {
 			}
 			failed = owners[ownerKey]
 			return nil, ErrIncomplete
-		})
+		}, concurrentExtensions(root, frontier, index, owners))
 		if errors.Is(e, ErrIncomplete) && target == "" && failed != "" && !excluded[failed] {
 			excluded[failed] = true
 			delayed = true
@@ -398,17 +418,14 @@ func saveAt(root *os.Root, base View, raw []byte, updatedAt int64, decisionID st
 	if len(delta) == 0 {
 		return current, nil
 	}
-	written := map[string]bool{}
+	blobs := make(map[string][]byte, len(delta))
 	for key, hash := range delta {
 		if hash == "" {
 			continue
 		}
 		name := blobPath(key, hash)
-		if written[name] {
-			continue
-		}
-		written[name] = true
 		data := s.files[name]
+		blobs[name] = data
 		if strings.HasPrefix(key, "cards/") {
 			var r record
 			if err := json.Unmarshal(data, &r); err != nil {
@@ -418,22 +435,15 @@ func saveAt(root *os.Root, base View, raw []byte, updatedAt int64, decisionID st
 				bodyKey := "bodies/" + strings.TrimPrefix(key, "cards/")
 				bodyName := blobPath(bodyKey, r.Body)
 				if body, staged := s.files[bodyName]; staged {
-					// Both blobs are immutable. Overlap their fsync calls, but
-					// never expose the revision until both publications succeed.
-					bodyDone := make(chan error, 1)
-					go func() { bodyDone <- publish(root, bodyName, body) }()
-					if err := errors.Join(publish(root, name, data), <-bodyDone); err != nil {
-						return View{}, err
-					}
-					continue
+					blobs[bodyName] = body
 				} else if _, err := readVerifiedPart(root, bodyKey, r.Body); err != nil {
 					return View{}, err
 				}
 			}
 		}
-		if err := publish(root, name, data); err != nil {
-			return View{}, err
-		}
+	}
+	if err := publishBlobs(root, blobs); err != nil {
+		return View{}, err
 	}
 	manifest, err := json.Marshal(change{UpdatedAt: updatedAt, SchemaVersion: SchemaVersion, Parents: current.Heads, Parts: delta})
 	if err != nil {

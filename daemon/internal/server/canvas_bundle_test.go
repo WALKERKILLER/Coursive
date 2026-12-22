@@ -67,6 +67,16 @@ func TestCanvasRoutesBundleAndForkCards(t *testing.T) {
 	if got.Code != 200 || json.Unmarshal(got.Body.Bytes(), &s) != nil || s.Title != "复习 A" || s.ID == nb.ID {
 		t.Fatal(got.Code, got.Body.String())
 	}
+	for query, want := range map[string]string{"": "share", "?mode=private": "private", "?mode=archive": "archive", "?media=1": "archive", "?mode=share&media=1": "share"} {
+		pkg := send("GET", "/api/canvases/"+url.PathEscape(nb.ID)+"/bundle"+query, "")
+		result := send("POST", "/api/canvases/import-bundle", pkg.Body.String())
+		var summary struct {
+			Mode string `json:"bundle_mode"`
+		}
+		if result.Code != 200 || json.Unmarshal(result.Body.Bytes(), &summary) != nil || summary.Mode != want {
+			t.Fatalf("query %q expected %q, got %d %s", query, want, result.Code, result.Body)
+		}
+	}
 	if w = send("GET", "/api/canvases/nb:missing/bundle", ""); w.Code != http.StatusNotFound {
 		t.Fatal(w.Code, w.Body.String())
 	}

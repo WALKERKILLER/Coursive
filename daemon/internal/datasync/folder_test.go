@@ -262,7 +262,11 @@ func TestFolderIncompleteObjectsLeaveWorkingFilesIntact(t *testing.T) {
 			writeFolderTest(t, remote, "objects/"+h, "bad")
 		}
 		res, err := b.Sync(t.Context())
-		if err == nil || !res.Partial || !strings.Contains(err.Error(), testContent+"courses/test/note.md") || !strings.Contains(err.Error(), hashPrefix(h)) {
+		if missing {
+			if err != nil || !res.Partial || res.Waiting != 1 || res.Phase != "waiting" || len(res.Errors) != 0 {
+				t.Fatal(res, err)
+			}
+		} else if err == nil || !res.Partial || !strings.Contains(err.Error(), testContent+"courses/test/note.md") || !strings.Contains(err.Error(), hashPrefix(h)) {
 			t.Fatal(res, err)
 		}
 		for file, want := range map[string]string{"note.md": "one", "healthy.md": "arrived"} {
@@ -690,8 +694,8 @@ func TestMissingSpaceIndexBlocksOrphanedMaterial(t *testing.T) {
 	if e = os.Remove(filepath.Join(remote, "objects", h)); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = b.Sync(t.Context()); e == nil {
-		t.Fatal("unresolved parent accepted")
+	if result, err := b.Sync(t.Context()); err != nil || !result.Partial || result.Waiting != 1 || result.Phase != "waiting" || result.Downloaded != 0 || len(b.cfg.Base) != 0 {
+		t.Fatal("unresolved parent did not pause the transfer", result, err)
 	}
 	if _, e = os.Stat(filepath.Join(br, testBoard, "study-assets/new.pdf")); !os.IsNotExist(e) {
 		t.Fatal("partial installation")

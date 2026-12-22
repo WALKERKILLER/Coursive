@@ -92,6 +92,19 @@ func (s *Service) probe(ctx context.Context, f *folderStorage) (folderMarker, er
 			m.ID = s.Mapping.Library
 		}
 	}
+	// A valid exchange can be swapped in while this device is offline.
+	// Recheck the local lineage even outside an upgrade.
+	if m.Version == folderVersion {
+		root, err := os.OpenRoot(s.Roots.Library)
+		if err != nil {
+			return m, err
+		}
+		format, err := spaces.Inspect(root)
+		root.Close()
+		if err != nil || format.LibraryID != m.ID {
+			return m, errLineage
+		}
+	}
 	if s.Mapping != nil && s.Mapping.Library != m.ID {
 		return m, errLineage
 	}

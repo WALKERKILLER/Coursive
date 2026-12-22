@@ -337,6 +337,7 @@ func (s *Server) Handler() http.Handler {
 		cfg, chans, events := s.Jobs.ASR.Status()
 		return map[string]any{"config": cfg, "channels": chans, "events": events}, nil
 	})
+	h("POST /api/asr/transcribe", s.transcribeVoice)
 	h("GET /api/asr/local", s.localASRStatus)
 	h("POST /api/asr/local/install", s.localASRInstall)
 	h("POST /api/asr/local/cancel", func(http.ResponseWriter, *http.Request) (any, error) {

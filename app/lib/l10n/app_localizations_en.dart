@@ -10,6 +10,202 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get bundleShare => 'Share learning results';
+
+  @override
+  String get bundlePrivate => 'Private copy';
+
+  @override
+  String get bundleArchive => 'Offline archive';
+
+  @override
+  String get bundleShareHint =>
+      'Only notes, ink, timestamps and media references are shared. Source files, images, exercises, transcripts, chats and memory are omitted. Review any quotations in your notes.';
+
+  @override
+  String get bundlePrivateHint =>
+      'Includes course materials, transcripts, conversations and memory without video. For your own devices only.';
+
+  @override
+  String get bundleArchiveHint =>
+      'Includes available local videos and private study materials. Store this archive securely.';
+
+  @override
+  String get mediaReconnect => 'Reconnect video';
+
+  @override
+  String get mediaFile => 'Choose a local video';
+
+  @override
+  String get mediaFolder => 'Match videos in a folder';
+
+  @override
+  String get mediaPickMany => 'Select multiple videos';
+
+  @override
+  String get mediaOffset => 'Video offset (ms)';
+
+  @override
+  String get mediaSrt => 'Load a local SRT file';
+
+  @override
+  String get mediaCaptions => 'Restore captions from my course account';
+
+  @override
+  String get mediaDetach => 'Disconnect on this device';
+
+  @override
+  String get mediaNoMatch => 'No matching video fingerprint found';
+
+  @override
+  String get mediaConnected => 'Matching video linked';
+
+  @override
+  String get mediaForgot => 'Disconnected. The source file is unchanged.';
+
+  @override
+  String get mediaSeekLimited =>
+      'This source restricts seeking. Playback starts at the permitted position.';
+
+  @override
+  String get mediaRead => 'Read transcript';
+
+  @override
+  String get inkCopyExisting =>
+      'Enable images and remove existing attachments or screenshots before copying this handwriting.';
+
+  @override
+  String get penCalligraphy => 'Calligraphy pen';
+
+  @override
+  String get penPractice => 'Practice fountain pen';
+
+  @override
+  String penSelectHint(Object name) {
+    return '$name · Tap to select, then tap again for settings';
+  }
+
+  @override
+  String get bundleSharedImport =>
+      'Imported a shared copy without source materials, conversations or memory.';
+
+  @override
+  String get penStart => 'Start taper';
+
+  @override
+  String get penEnd => 'End taper';
+
+  @override
+  String get penVelocity => 'Speed sensitivity';
+
+  @override
+  String get inkLevel => 'Align handwriting';
+
+  @override
+  String get inkLevelSkip =>
+      'Select a single line of plain handwriting. Fractions, radicals and matrices stay unchanged.';
+
+  @override
+  String get inkLevelApply => 'Apply alignment';
+
+  @override
+  String get inkFairCopy => 'Transcribe to a clean card';
+
+  @override
+  String get inkKeep => 'Keep handwriting and add card';
+
+  @override
+  String get inkReplace => 'Replace selected handwriting';
+
+  @override
+  String get inkConfirmReplace =>
+      'Replace the selected handwriting with this card?';
+
+  @override
+  String get inkConfirm => 'Replace';
+
+  @override
+  String get inkCopyConsent =>
+      'Only the previewed strokes and selected course context will be sent. Uncertain symbols are marked and your original handwriting is kept by default.';
+
+  @override
+  String get drawerRecentInk => 'Add recent work';
+
+  @override
+  String get drawerConfirmInk => 'Add selected strokes';
+
+  @override
+  String get drawerLasso => 'Use lasso';
+
+  @override
+  String get drawerHintIntent => 'Give a hint';
+
+  @override
+  String get drawerCheckIntent => 'Check steps';
+
+  @override
+  String get drawerSolveIntent => 'Full solution';
+
+  @override
+  String get drawerExplainIntent => 'Walk me through it';
+
+  @override
+  String get drawerExampleIntent => 'Give an example';
+
+  @override
+  String get drawerQuizIntent => 'Quiz me';
+
+  @override
+  String get drawerTranslateIntent => 'Translate terms';
+
+  @override
+  String get drawerParseIntent => 'Break down the sentence';
+
+  @override
+  String get drawerLogicIntent => 'Key reasoning';
+
+  @override
+  String get drawerApproveInk =>
+      'Enable images and select the screenshot of your work first.';
+
+  @override
+  String get drawerCloudOnce =>
+      'No local model is installed. Send this recording to cloud recognition once.';
+
+  @override
+  String get drawerPTT => 'Hold to talk and release to transcribe';
+
+  @override
+  String get syncCloud => 'Cloud sync';
+
+  @override
+  String get syncCloudToken => 'Access token';
+
+  @override
+  String get syncCloudDescription =>
+      'Connect to the Coursive cloud prototype. Use a trusted server address, account and token. The server can read synced content.';
+
+  @override
+  String get syncWaitingObjects =>
+      'Waiting for remaining objects. Local files are safe.';
+
+  @override
+  String get syncInstallingVerified => 'Verified and saved';
+
+  @override
+  String get syncIndexingChanges => 'Indexing changes';
+
+  @override
+  String get syncRoundComplete => 'Complete';
+
+  @override
+  String get syncBackupOnly =>
+      'This WebDAV server lacks safe conditional writes. One-way backups go to backups/. Remote edits and deletions are ignored.';
+
+  @override
+  String get syncNotFinished => 'Sync will resume next time.';
+
+  @override
   String get anchorDim => 'Dim underlines for mastered terms';
 
   @override
@@ -1278,7 +1474,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get assetVideo => '视频';
+  String get assetVideo => 'Video';
 
   @override
   String get assetCourseware => '课件';

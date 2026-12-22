@@ -63,18 +63,23 @@ func (l *Service) DiscoverCourseFolders(ctx context.Context, courses []store.Cou
 	return false, ctx.Err()
 }
 
-func (l *Service) reindexLectures(ctx context.Context) (int, error) {
+func (l *Service) reindexLectures(ctx context.Context, selected *sourceSelection) (int, error) {
 	root, e := os.OpenRoot(l.Root)
 	if e != nil {
 		return 0, e
 	}
 	defer root.Close()
-	if e = l.Native.Refresh(root); e != nil {
-		return 0, e
+	if selected == nil {
+		if e = l.Native.Refresh(root); e != nil {
+			return 0, e
+		}
 	}
 	g := l.Native.Snapshot()
 	count := 0
 	for _, s := range g.Spaces {
+		if selected != nil && !selected.spaces[s.ID] {
+			continue
+		}
 		for _, src := range s.Sources {
 			if src.LectureID != "" {
 				continue
@@ -102,7 +107,7 @@ func (l *Service) reindexLectures(ctx context.Context) (int, error) {
 			}
 		}
 		for _, src := range s.Sources {
-			if src.LectureID == "" {
+			if src.LectureID == "" || selected != nil && !selected.lectures[src.LectureID] {
 				continue
 			}
 			if e = ctx.Err(); e != nil {
@@ -287,7 +292,7 @@ func (l *Service) reindexLectureAssets(ctx context.Context, root *os.Root, lectu
 
 // reindexLectureText reads the active lecture folder. Its pruning pass during
 // manifest adoption handles confirmed withdrawals.
-func (l *Service) reindexLectureText(ctx context.Context) (int, error) {
+func (l *Service) reindexLectureText(ctx context.Context, selected *sourceSelection) (int, error) {
 	dirs, err := l.Store.LectureDirectories(ctx)
 	if err != nil || len(dirs) == 0 {
 		return 0, err
@@ -299,6 +304,9 @@ func (l *Service) reindexLectureText(ctx context.Context) (int, error) {
 	defer root.Close()
 	count := 0
 	for _, folder := range dirs {
+		if selected != nil && !selected.lectures[folder.ID] {
+			continue
+		}
 		if err := ctx.Err(); err != nil {
 			return count, err
 		}

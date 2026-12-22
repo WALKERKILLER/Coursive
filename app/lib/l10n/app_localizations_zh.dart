@@ -10,6 +10,191 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get bundleShare => '分享学习成果';
+
+  @override
+  String get bundlePrivate => '私人多端同步';
+
+  @override
+  String get bundleArchive => '完整离线归档';
+
+  @override
+  String get bundleShareHint =>
+      '仅分享笔记、手写、时间戳和媒体标识。原课件、图片、练习、转写、对话和记忆不会导出。请检查笔记中的摘录。';
+
+  @override
+  String get bundlePrivateHint => '包含课件、转写、对话和学习记忆，不附带视频。仅供自己的设备使用。';
+
+  @override
+  String get bundleArchiveHint => '将本机可用的视频和私人学习资料一同打包，请妥善保管。';
+
+  @override
+  String get mediaReconnect => '重新关联视频';
+
+  @override
+  String get mediaFile => '选择本机视频';
+
+  @override
+  String get mediaFolder => '匹配文件夹中的视频';
+
+  @override
+  String get mediaPickMany => '批量选择视频';
+
+  @override
+  String get mediaOffset => '视频偏移（毫秒）';
+
+  @override
+  String get mediaSrt => '从本机 SRT 恢复字幕';
+
+  @override
+  String get mediaCaptions => '从我的课程账号恢复字幕';
+
+  @override
+  String get mediaDetach => '解除本机关联';
+
+  @override
+  String get mediaNoMatch => '未找到指纹匹配的视频';
+
+  @override
+  String get mediaConnected => '已关联匹配的视频';
+
+  @override
+  String get mediaForgot => '已解除本机关联，源文件保留';
+
+  @override
+  String get mediaSeekLimited => '此来源不允许跳转，将从允许的位置播放';
+
+  @override
+  String get mediaRead => '阅读转写';
+
+  @override
+  String get inkCopyExisting => '请开启图片并移除已有附件或截图，再誊写当前笔迹';
+
+  @override
+  String get penCalligraphy => '秀丽笔';
+
+  @override
+  String get penPractice => '练字钢笔';
+
+  @override
+  String penSelectHint(Object name) {
+    return '$name：点选，再点设置';
+  }
+
+  @override
+  String get bundleSharedImport => '已导入学习成果分享包。原课件、对话和记忆未包含在内。';
+
+  @override
+  String get penStart => '起笔渐细';
+
+  @override
+  String get penEnd => '收笔出锋';
+
+  @override
+  String get penVelocity => '速度压感';
+
+  @override
+  String get inkLevel => '拉平对齐';
+
+  @override
+  String get inkLevelSkip => '请只圈选单行普通文字，分式、根号和矩阵会保留原样';
+
+  @override
+  String get inkLevelApply => '应用对齐';
+
+  @override
+  String get inkFairCopy => '誊写为整洁卡片';
+
+  @override
+  String get inkKeep => '保留手写，添加卡片';
+
+  @override
+  String get inkReplace => '替换选中手写';
+
+  @override
+  String get inkConfirmReplace => '确定用这张卡片替换圈选的手写笔迹吗？';
+
+  @override
+  String get inkConfirm => '确认替换';
+
+  @override
+  String get inkCopyConsent => '只发送预览中的笔迹和所选课件上下文，按原式誊写。识别存疑处会标出，原手写默认保留。';
+
+  @override
+  String get drawerRecentInk => '加入刚才的推导';
+
+  @override
+  String get drawerConfirmInk => '加入选中笔迹';
+
+  @override
+  String get drawerLasso => '改用套索';
+
+  @override
+  String get drawerHintIntent => '给个提示';
+
+  @override
+  String get drawerCheckIntent => '检查步骤';
+
+  @override
+  String get drawerSolveIntent => '完整解答';
+
+  @override
+  String get drawerExplainIntent => '串讲';
+
+  @override
+  String get drawerExampleIntent => '举例';
+
+  @override
+  String get drawerQuizIntent => '自测';
+
+  @override
+  String get drawerTranslateIntent => '直译术语';
+
+  @override
+  String get drawerParseIntent => '拆长难句';
+
+  @override
+  String get drawerLogicIntent => '核心逻辑';
+
+  @override
+  String get drawerApproveInk => '请先开启图片并勾选要发送的推导截图';
+
+  @override
+  String get drawerCloudOnce => '没有本地模型。仅本次上传录音到云端识别';
+
+  @override
+  String get drawerPTT => '按住说话，松开转成文字';
+
+  @override
+  String get syncCloud => '云同步';
+
+  @override
+  String get syncCloudToken => '访问令牌';
+
+  @override
+  String get syncCloudDescription =>
+      '连接 Coursive 云同步原型。请输入你信任的服务地址、账号和令牌。当前服务可以读取同步内容。';
+
+  @override
+  String get syncWaitingObjects => '等待剩余对象到达，已保留本机文件';
+
+  @override
+  String get syncInstallingVerified => '已校验落盘';
+
+  @override
+  String get syncIndexingChanges => '增量更新索引中';
+
+  @override
+  String get syncRoundComplete => '已完成';
+
+  @override
+  String get syncBackupOnly =>
+      '此 WebDAV 服务不支持安全的条件写入。已切换为单向备份，备份保存在 backups 目录，不接收远端修改或删除。';
+
+  @override
+  String get syncNotFinished => '同步尚未完成，下次将继续';
+
+  @override
   String get anchorDim => '淡化已掌握词条的下划线';
 
   @override

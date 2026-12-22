@@ -78,31 +78,31 @@ func (s *Server) homeStateChanged() {
 // DataArrived refreshes what reads files that came from another device.
 func (s *Server) DataArrived(ctx context.Context, scope datasync.RefreshScope) datasync.RefreshScope {
 	var failed datasync.RefreshScope
-	if scope.Canvases && !scope.Library {
-		{
-			r, e := os.OpenRoot(s.Lib.Root)
-			if e == nil {
-				e = s.Lib.Native.Refresh(r)
+	if scope.Library || scope.Canvases {
+		var err error
+		if changes := s.Data.IndexChanges(); len(changes) > 0 {
+			_, err = s.Lib.Courses.ApplyIndexChanges(ctx, changes)
+		} else if scope.Library {
+			// A restore or a legacy pending receipt has no entity list.
+			_, err = s.Lib.Courses.Reindex(ctx)
+		} else {
+			var r *os.Root
+			if r, err = os.OpenRoot(s.Lib.Root); err == nil {
+				err = s.Lib.Native.Refresh(r)
 				r.Close()
 			}
-			if e != nil {
-				failed.Canvases = true
-				return failed
-			}
 		}
-	}
-	if scope.Library {
-		if _, err := s.Lib.Courses.Reindex(ctx); err != nil {
-			slog.Warn("reindex after sync", "err", err)
-			failed.Library = true
-		} else {
+		if err != nil {
+			slog.Warn("refresh after sync", "err", err)
+			failed.Library, failed.Canvases = scope.Library, scope.Canvases
+		} else if scope.Library {
 			for _, kind := range []string{"courses_changed", "lecture_changed", "notes_changed", "schedule_changed",
 				"activity_changed", "quizzes_changed"} {
 				s.Bus.Publish(kind, map[string]string{"reason": "sync"})
 			}
 		}
 	}
-	if scope.Canvases && !failed.Library {
+	if scope.Canvases && !failed.Library && !failed.Canvases {
 		s.canvasChanged("")
 	}
 	if scope.Assistant {
@@ -151,7 +151,16 @@ func (s *Server) syncConfigure(_ http.ResponseWriter, r *http.Request) (any, err
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	st, err := s.Data.Configure(r.Context(), in)
+	if in.Cancel != 0 {
+		return s.Data.CancelSwitch(in.Cancel), nil
+	}
+	var st datasync.Status
+	var err error
+	if in.Switch {
+		st, err = s.Data.BeginSwitch(s.Ctx, in)
+	} else {
+		st, err = s.Data.Configure(r.Context(), in)
+	}
 	if err != nil {
 		return nil, dataErr(err)
 	}

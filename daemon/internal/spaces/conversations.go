@@ -39,10 +39,17 @@ func (c *Catalog) WriteTree(root *os.Root, conv Conversation, data []byte) error
 		return errors.Join(err, fs.ErrExist)
 	}
 	stage := path.Dir(dir) + "/.chat-" + key
-	if err := Write(root, stage+"/conversation.json", conv); err != nil {
+	staging, err := vault.Directory(root, stage, true)
+	if err != nil {
 		return err
 	}
-	if err := vault.Publish(root, stage+"/tree.json", data); err != nil {
+	// Flush the two independent files together. Close the staging directory
+	// only after both writes return, before making the conversation visible.
+	metadata := make(chan error, 1)
+	go func() { metadata <- Write(staging, "conversation.json", conv) }()
+	treeErr := vault.Publish(staging, "tree.json", data)
+	metaErr := <-metadata
+	if err := errors.Join(treeErr, metaErr, staging.Close()); err != nil {
 		return err
 	}
 	if err := vault.At(root).Rename(stage, dir); err != nil {

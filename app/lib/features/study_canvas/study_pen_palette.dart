@@ -77,7 +77,7 @@ mixin StudyPenPalette on DrawingToolsBase {
     i == presetIndex,
     (selected) => _palettePen(
       vertical: vertical,
-      label: '${presets[i].name}：点选，再点设置',
+      label: l10n.penSelectHint(presets[i].displayName),
       key: i == 0 ? const ValueKey('study-tool-pen') : ValueKey('study-pen-$i'),
       anchor: penItemKeys.putIfAbsent(i, GlobalKey.new),
       selected: selected,
@@ -483,7 +483,7 @@ mixin StudyPenPalette on DrawingToolsBase {
                           children: [
                             Expanded(
                               child: Text(
-                                eraser ? '橡皮' : presets[presetIndex].name,
+                                eraser ? '橡皮' : presets[presetIndex].displayName,
                                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                               ),
                             ),
@@ -578,6 +578,11 @@ mixin StudyPenPalette on DrawingToolsBase {
                             slider('压感', brush.pressure, 0, 1, (v) => brush = brush.copyWith(pressure: v)),
                           if (brush.family == 'highlighter' || brush.family == 'pencil')
                             slider('不透明度', brush.opacity, .05, 1, (v) => brush = brush.copyWith(opacity: v)),
+                          if (brush.family != 'highlighter' && brush.family != 'ballpoint') ...[
+                            slider(l10n.penStart, brush.taperStart, 0, 1, (v) => brush = brush.copyWith(taperStart: v)),
+                            slider(l10n.penEnd, brush.taperEnd, 0, 1, (v) => brush = brush.copyWith(taperEnd: v)),
+                            slider(l10n.penVelocity, brush.velocityPressure, 0, 1, (v) => brush = brush.copyWith(velocityPressure: v)),
+                          ],
                           slider('平滑程度', brush.smoothing, 0, 1, (v) => brush = brush.copyWith(smoothing: v)),
                         ],
                         TextButton(

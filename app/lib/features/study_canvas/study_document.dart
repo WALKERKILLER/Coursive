@@ -385,7 +385,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     if (s.tool == 'highlighter' || s.points.length <= 65) return [s];
     return [
       for (var i = 0; i < s.points.length - 1; i += 64)
-        s.withPoints(s.points.sublist(i, math.min(i + 65, s.points.length)), id: '${s.id}-$i'),
+        s.withPoints(s.points.sublist(i, math.min(i + 65, s.points.length)), id: '${s.id}-$i', brush: s.brush?.section(i == 0, i + 65 >= s.points.length)),
     ];
   }
 

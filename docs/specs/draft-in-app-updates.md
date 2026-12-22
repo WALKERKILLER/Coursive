@@ -34,4 +34,6 @@ Constraints: a mirror can make a download faster but never change it; release me
 
 ## Evidence
 
-Pending.
+- `app/test/about_test.dart` covers route fallback, channel races and replacement of a downloaded file before installation. Recheck the regular file, size and digest immediately before handoff, including a newly staged AppImage.
+- `daemon/internal/bootstrap/index_health_test.go` and `daemon/internal/library/disposable_index_test.go` cover restart, interrupted index rebuilds and durable state. Keep the v5 marker. Quarantine a damaged disposable index only after validating the graph and both durable databases. Retry interrupted rebuilds on startup.
+- Platform permission dialogs and restart after interactive installation still require on-device verification.

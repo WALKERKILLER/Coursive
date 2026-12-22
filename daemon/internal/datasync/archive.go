@@ -39,6 +39,7 @@ type Entry struct {
 }
 
 type BackupManifest struct {
+	LibraryID      string           `json:"libraryId,omitempty"`
 	ProfileOmitted bool             `json:"profile_omitted,omitempty"`
 	Format         string           `json:"format"`
 	Version        int              `json:"version"`
@@ -99,6 +100,10 @@ func (s *Service) Export(ctx context.Context, w io.Writer, withMedia bool) error
 			return ctx.Err()
 		}
 	}
+	return s.writeBackup(ctx, w, withMedia)
+}
+
+func (s *Service) writeBackup(ctx context.Context, w io.Writer, withMedia bool) error {
 	library, err := s.Roots.ScanLibrary(withMedia)
 	if err != nil {
 		return err
@@ -109,7 +114,11 @@ func (s *Service) Export(ctx context.Context, w io.Writer, withMedia bool) error
 		return err
 	}
 	files := append(library, data...)
-	m := BackupManifest{ProfileOmitted: omitted, Format: backupFormat, Version: 1, Created: time.Now().UnixMilli(), Device: s.deviceName(),
+	id, err := s.Roots.archiveLibraryID()
+	if err != nil {
+		return err
+	}
+	m := BackupManifest{LibraryID: id, ProfileOmitted: omitted, Format: backupFormat, Version: 1, Created: time.Now().UnixMilli(), Device: s.deviceName(),
 		App: s.App, Media: withMedia, Files: map[string]Entry{}}
 	for _, f := range files {
 		m.Files[f.Path] = Entry{Size: f.Size, MTime: f.ModTime.UnixMilli()}
@@ -303,6 +312,9 @@ func (s *Service) Inspect(id string) (Preview, error) {
 		return Preview{}, err
 	}
 	defer zr.Close()
+	if err := s.Roots.checkArchive(zr.File, m, ""); err != nil {
+		return Preview{}, err
+	}
 	if _, err := backupProfile(zr.File); err != nil {
 		return Preview{}, fmt.Errorf("%w: %v", ErrNotBackup, err)
 	}
@@ -382,11 +394,14 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 	if err != nil {
 		return res, err
 	}
-	zr, _, err := openBackup(p)
+	zr, manifest, err := openBackup(p)
 	if err != nil {
 		return res, err
 	}
 	defer zr.Close()
+	if err := s.Roots.checkArchive(zr.File, manifest, mode); err != nil {
+		return res, err
+	}
 	incoming, err := backupProfile(zr.File)
 	if err != nil {
 		return res, err

@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import '../../core/api.dart';
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import '../../l10n/l10n.dart';
@@ -164,6 +167,194 @@ mixin CanvasAudio on MediaBase {
                 },
               )
             : Text(l10n.studyRecordRecover),
+      ),
+    );
+  }
+}
+
+/// A short push-to-talk take stays in memory. Only a separate, one-shot tap
+/// can authorize retrying that exact take without an installed local model.
+class DrawerVoice extends StatefulWidget {
+  const DrawerVoice({
+    super.key,
+    required this.api,
+    required this.append,
+    required this.warn,
+    required this.enabled,
+  });
+  final Api api;
+  final ValueChanged<String> append, warn;
+  final bool enabled;
+  @override
+  State<DrawerVoice> createState() => _DrawerVoiceState();
+}
+
+class _DrawerVoiceState extends State<DrawerVoice> with WidgetsBindingObserver {
+  AudioRecorder? _recorder;
+  final _pcm = BytesBuilder();
+  StreamSubscription<Uint8List>? _stream;
+  Timer? _limit;
+  bool _pressed = false, _waiting = false;
+  String? _retry;
+  int? _pointer;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      _retry = null;
+      unawaited(_release(cancel: true));
+    }
+  }
+
+  Future<void> _start(int pointer) async {
+    if (!widget.enabled || _pressed || _waiting || _recorder != null) return;
+    _pointer = pointer;
+    _pcm.clear();
+    setState(() {
+      _pressed = true;
+      _retry = null;
+    });
+    final mic = AudioRecorder();
+    _recorder = mic;
+    try {
+      if (!await mic.hasPermission()) {
+        if (mounted) widget.warn(l10n.studyRecordPermission);
+        return;
+      }
+      if (!mounted || !_pressed) return;
+      final audio = await mic.startStream(
+        const RecordConfig(encoder: AudioEncoder.pcm16bits, numChannels: 1, sampleRate: 16000),
+      );
+      if (!mounted || !_pressed) {
+        await mic.cancel();
+        return;
+      }
+      _stream = audio.listen((bytes) {
+        if (_pcm.length + bytes.length <= 1920000) _pcm.add(bytes);
+      }, onError: (Object error) => unawaited(_release(cancel: true)));
+      _limit = Timer(const Duration(seconds: 60), _release);
+    } catch (e) {
+      if (mounted) widget.warn('$e');
+    } finally {
+      if (_stream == null && _recorder == mic) {
+        _recorder = null;
+        await mic.dispose();
+        if (mounted) setState(() => _pressed = false);
+      }
+    }
+  }
+
+  Future<void> _release({bool cancel = false}) async {
+    final mic = _recorder, stream = _stream;
+    _limit?.cancel();
+    _pointer = null;
+    _pressed = false;
+    if (mounted) setState(() {});
+    if (mic == null || stream == null) return;
+    _recorder = null;
+    _stream = null;
+    _waiting = true;
+    try {
+      await mic.stop();
+      if (!cancel && mounted && _pcm.length >= 3200) await _transcribe(base64Encode(_pcm.takeBytes()));
+    } catch (e) {
+      if (mounted) widget.warn('$e');
+    } finally {
+      await stream.cancel();
+      await mic.dispose();
+      _pcm.clear();
+      if (mounted) setState(() => _waiting = false);
+    }
+  }
+
+  Future<void> _transcribe(String audio, {bool cloud = false}) async {
+    if (!mounted) return;
+    setState(() {
+      _waiting = true;
+      _retry = null;
+    });
+    try {
+      final result = await widget.api.post('/api/asr/transcribe', {
+        'pcm': audio,
+        'allow_cloud': cloud,
+      }, const Duration(minutes: 2));
+      if (mounted) widget.append(result['text'] as String);
+    } catch (e) {
+      if (!mounted) return;
+      if (!cloud && e is ApiError && e.status == 412) {
+        setState(() => _retry = audio);
+        widget.warn(l10n.drawerCloudOnce);
+      } else {
+        widget.warn('$e');
+      }
+    } finally {
+      if (mounted) setState(() => _waiting = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pressed = false;
+    _limit?.cancel();
+    final mic = _recorder;
+    if (mic != null && _stream != null) {
+      _recorder = null;
+      unawaited(_stream!.cancel());
+      unawaited(mic.cancel().whenComplete(mic.dispose));
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final retry = _retry;
+    if (retry != null) {
+      return PopupMenuButton<bool>(
+        tooltip: l10n.drawerCloudOnce,
+        icon: const Icon(Icons.cloud_upload_outlined, size: 19),
+        onSelected: (allowed) {
+          if (allowed) {
+            unawaited(_transcribe(retry, cloud: true));
+          } else {
+            setState(() => _retry = null);
+          }
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem(value: true, child: Text(l10n.drawerCloudOnce)),
+          PopupMenuItem(value: false, child: Text(l10n.commonCancel)),
+        ],
+      );
+    }
+    return Tooltip(
+      message: l10n.drawerPTT,
+      triggerMode: TooltipTriggerMode.manual,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (e) => _start(e.pointer),
+        onPointerUp: (e) {
+          if (e.pointer == _pointer) unawaited(_release());
+        },
+        onPointerCancel: (e) {
+          if (e.pointer == _pointer) unawaited(_release(cancel: true));
+        },
+        child: SizedBox.square(
+          dimension: 36,
+          child: Icon(
+            _waiting
+                ? Icons.hourglass_top
+                : _pressed
+                ? Icons.mic
+                : Icons.mic_none,
+            color: _pressed ? Theme.of(context).colorScheme.error : null,
+            size: 19,
+          ),
+        ),
       ),
     );
   }

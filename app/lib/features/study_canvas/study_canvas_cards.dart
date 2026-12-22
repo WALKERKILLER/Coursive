@@ -31,6 +31,7 @@ mixin CanvasCards on SceneBase {
   @override
   String cardHeader(StudyCard card) {
     if (card.headerTitle.isNotEmpty) return card.headerTitle;
+    if (card.type == 'video' && card.title.isEmpty) return l10n.assetVideo;
     // Older local recordings were imported under their private recovery filename.
     if (card.type == 'video' &&
         card.title.length == 68 &&

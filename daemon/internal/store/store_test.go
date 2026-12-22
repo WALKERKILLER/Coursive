@@ -196,3 +196,31 @@ func TestDeviceTranscriptPolicyMigration(t *testing.T) {
 		}
 	}
 }
+
+func TestAdditiveDeviceColumns(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "library.db")
+	for i := 0; i < 3; i++ {
+		s, err := Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			_, err = s.DB.Exec(`DROP TABLE device.media_bindings;
+CREATE TABLE device.media_bindings(library_id TEXT,media_id TEXT,path TEXT,PRIMARY KEY(library_id,media_id));
+INSERT INTO device.media_bindings VALUES('library','id','local');`)
+		} else {
+			var path, sample string
+			var offset int
+			err = s.DB.QueryRow("SELECT path,sample_sha256,offset_ms FROM device.media_bindings WHERE media_id='id'").Scan(&path, &sample, &offset)
+			if path != "local" || sample != "" || offset != 0 {
+				t.Fatal(path, sample, offset, err)
+			}
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = s.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

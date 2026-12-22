@@ -17,6 +17,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'study_agent_ui.dart';
 import 'study_document.dart';
+import 'study_ink_alignment.dart';
+import 'study_ink_cluster.dart';
 import 'study_interaction_widgets.dart';
 import 'study_shape.dart';
 import 'study_transform.dart';
@@ -109,6 +111,8 @@ mixin StudySelectionTools on EditingBase {
         if (directCard == null) ...[
           if (ink && !widget.standalone) PopupMenuItem(value: 'excerpt', child: Text(l10n.studyExcerpt)),
           if (content && linkStart == null) PopupMenuItem(value: 'relate', child: Text(l10n.studyRelate)),
+          if (ink) PopupMenuItem(value: 'fair-copy', child: Text(l10n.inkFairCopy)),
+          if (ink) PopupMenuItem(value: 'level', child: Text(l10n.inkLevel)),
           if (ink) PopupMenuItem(value: 'width', child: Text(l10n.studySelectionWidth)),
           PopupMenuItem(
             value: 'duplicate',
@@ -152,6 +156,10 @@ mixin StudySelectionTools on EditingBase {
             unawaited(captureRegionCard());
           case 'relate':
             selectionJob(linkSelection);
+          case 'fair-copy':
+            selectionJob(_copyInk);
+          case 'level':
+            selectionJob(_levelInk);
           case 'width':
             unawaited(_setSelectionWidth());
           case 'cancel-link':
@@ -361,6 +369,33 @@ mixin StudySelectionTools on EditingBase {
       canvasScope.input.cursor.value++;
     });
     await canvasScope.mount.flush();
+  }
+
+  Future<void> _levelInk() async {
+    final d = document!, edit = d.edit;
+    final aligned = alignedInk(d, detail.strokeIds);
+    if (aligned == null) throw FormatException(l10n.inkLevelSkip);
+    if (!await previewAlignment(context, aligned) || !mounted) return;
+    checkSelectionEdit(d, edit, added: 0);
+    if (!setEquals(detail.strokeIds, aligned.map((s) => s.id).toSet())) return;
+    applyAlignedInk(d, aligned);
+    update(() {
+      selectionPolygon = [];
+      selectionBounds = regionSelection = boundsOfSelection();
+      detail.region = regionSelection;
+      canvasScope.input.cursor.value++;
+    });
+    await canvasScope.mount.flush();
+  }
+
+  Future<void> _copyInk() async {
+    final d = document!;
+    final ink = detail.strokeIds.map(d.strokeById).whereType<StudyStroke>().where(d.strokeVisible).toList();
+    if (ink.isEmpty) throw FormatException(l10n.studySelectionEmpty);
+    final bounds = ink.map((s) => s.bounds).reduce((a, b) => a.expandToInclude(b)).inflate(8);
+    final panel = canvasScope.drawer.panelKey.currentState;
+    if (panel == null) throw FormatException(l10n.studySelectionChanged);
+    await panel.fairCopySelection(InkCluster(ink.map((s) => s.id).toSet(), bounds, ink.last.bounds.center));
   }
 
   Future<void> _editSelectedShape() async {

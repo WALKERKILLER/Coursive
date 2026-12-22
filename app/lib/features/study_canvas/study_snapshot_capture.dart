@@ -1,3 +1,7 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'study_ink_cluster.dart';
 import 'canvas_ports.dart';
 import 'canvas_tool_widgets.dart';
 import '../../l10n/l10n.dart';
@@ -13,7 +17,6 @@ import 'package:flutter/services.dart';
 
 import 'reading_glow.dart';
 import 'study_attachment.dart';
-import 'study_card.dart';
 import 'study_document.dart';
 
 mixin StudySnapshotCapture on ImportExportBase {
@@ -213,5 +216,52 @@ mixin StudySnapshotCapture on ImportExportBase {
     } catch (e) {
       if (mounted) toast('$e', kind: ToastKind.error);
     }
+  }
+}
+
+/// No screen readback, textures or surrounding ink. Render only the selected
+/// IDs, in document order. The drawer still requires explicit image consent.
+Future<StudySnapshot> captureInk(StudyDocument d, InkCluster cluster) async {
+  final strokes = cluster.live(d);
+  final r = cluster.bounds;
+  if (strokes.isEmpty || !r.isFinite || r.isEmpty) throw FormatException(l10n.studySelectionEmpty);
+  final edit = d.edit;
+  final scale = math.min(3.0, 2048 / r.longestSide);
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)
+    ..scale(scale)
+    ..translate(-r.left, -r.top)
+    ..clipRect(r);
+  canvas.drawColor(Colors.white, BlendMode.src);
+  for (final s in strokes) {
+    s.recordInk(canvas);
+  }
+  final picture = recorder.endRecording();
+  try {
+    final image = await picture.toImage((r.width * scale).ceil(), (r.height * scale).ceil());
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null || data.lengthInBytes > 3 * 1024 * 1024) {
+        throw FormatException(l10n.studySnapshotTooLarge);
+      }
+      if (d.edit != edit || !listEquals(strokes, cluster.live(d))) {
+        throw FormatException(l10n.studySelectionChanged);
+      }
+      final source = StudyAnchor(
+        id: studyId(),
+        objectId: '',
+        kind: 'ink',
+        region: r,
+        strokeIds: strokes.map((s) => s.id).toList(),
+      );
+      return StudySnapshot(data.buffer.asUint8List(), {
+        'bounds': [r.left, r.top, r.width, r.height],
+        'sources': [source.json()],
+      },query:{'local_ink_edit':edit});
+    } finally {
+      image.dispose();
+    }
+  } finally {
+    picture.dispose();
   }
 }

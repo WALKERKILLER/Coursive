@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -31,10 +32,34 @@ func tabletBridge(t *testing.T, dir string) string {
 	transport := &LocalFolder{root}
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer fixture" {
-			http.Error(w, "grant required", 403)
+			http.Error(w, "stale bridge", http.StatusUnauthorized)
 			return
 		}
 		p := r.URL.Query().Get("path")
+		if r.URL.Path == "/list" && p == "objects" {
+			var names []string
+			entries, err := os.ReadDir(filepath.Join(dir, "objects"))
+			if err != nil && !os.IsNotExist(err) {
+				http.Error(w, err.Error(), 500)
+				return
+			}
+			for _, entry := range entries {
+				if digestOK(entry.Name()) {
+					names = append(names, entry.Name())
+				}
+			}
+			json.NewEncoder(w).Encode(names)
+			return
+		}
+		if r.URL.Path == "/list" && p == "root" {
+			names, err := transport.rootNames(r.Context())
+			if err != nil {
+				http.Error(w, err.Error(), 500)
+				return
+			}
+			json.NewEncoder(w).Encode(names)
+			return
+		}
 		if r.URL.Path == "/list" && p == "devices" {
 			names, err := transport.devices(r.Context())
 			if err != nil {
@@ -280,6 +305,21 @@ func TestObsoleteManifestCannotAdvertiseAUsableLibrary(t *testing.T) {
 	}
 }
 
+func TestThreePlatformStaleBridgeToken(t *testing.T) {
+	dir := t.TempDir()
+	f := AndroidSAF{tabletBridge(t, dir), "stale", http.DefaultClient}
+	if _, err := f.objects(t.Context()); !errors.Is(err, errBridge) {
+		t.Fatalf("stale listing: %v", err)
+	}
+	if _, err := f.open(t.Context(), "library.json"); !errors.Is(err, errBridge) {
+		t.Fatalf("stale read: %v", err)
+	}
+	f.token = "fixture"
+	if _, err := f.objects(t.Context()); err != nil {
+		t.Fatalf("renewed bridge: %v", err)
+	}
+}
+
 func TestAndroidSAFMarksUploadProbes(t *testing.T) {
 	probes := map[string]string{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -297,7 +337,7 @@ func TestAndroidSAFMarksUploadProbes(t *testing.T) {
 	abs := filepath.Join(d.Roots.Data, "note.md")
 	f := &folderStorage{&AndroidSAF{srv.URL, "fixture", srv.Client()}}
 	h := fmt.Sprintf("%x", sha256.Sum256([]byte(body)))
-	if uploaded, err := d.ensureObject(t.Context(), f, File{Abs: abs, Size: int64(len(body))}, h); err != nil || !uploaded {
+	if uploaded, err := d.ensureObject(t.Context(), f, File{Abs: abs, Size: int64(len(body))}, h, nil); err != nil || !uploaded {
 		t.Fatal(uploaded, err)
 	}
 	if _, err := f.open(t.Context(), "objects/other"); !os.IsNotExist(err) {

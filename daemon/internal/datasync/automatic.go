@@ -42,10 +42,13 @@ func (s *Service) Run(ctx context.Context) {
 		} else {
 			delay = pollInterval
 		}
-		select {
-		case <-ctx.Done():
+		deadline, cancel := context.WithTimeout(ctx, delay)
+		if delay != pollInterval || !s.waitCloud(deadline) {
+			<-deadline.Done()
+		}
+		cancel()
+		if ctx.Err() != nil {
 			return
-		case <-time.After(delay):
 		}
 	}
 }
@@ -58,17 +61,17 @@ func (s *Service) Soon(ctx context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loadLocked()
-	if !s.cfg.FullLibrary || !s.cfg.Auto || !s.cfg.configured() {
-		return
-	}
 	s.saveGeneration++
 	if !s.cfg.PendingSave {
 		s.cfg.PendingSave = true
 		s.saveLocked()
 	}
+	if !s.cfg.FullLibrary || !s.cfg.Auto || !s.cfg.configured() {
+		return
+	}
 	s.cancelPendingSyncLocked()
 	delay := webdavSaveDelay
-	if s.cfg.URL == "" {
+	if s.cfg.URL == "" || s.cfg.Kind == "cloud" {
 		delay = folderSaveDelay
 	}
 	pending := &pendingSync{}
@@ -106,6 +109,9 @@ func (s *Service) automaticSyncDueLocked(pending *pendingSync) bool {
 	}
 	if pending != nil {
 		return pending == s.pendingSync
+	}
+	if s.cfg.Kind == "cloud" && s.cloudTarget != s.cfg.targetID() {
+		return true
 	}
 	return s.cfg.PendingSave && s.pendingSync == nil || s.cfg.URL == "" || time.Since(s.lastPoll) >= webdavInterval
 }

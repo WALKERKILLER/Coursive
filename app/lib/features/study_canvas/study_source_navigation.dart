@@ -29,7 +29,7 @@ mixin StudySourceNavigation on EvidenceBase {
     final isCurrent = lecture == widget.player?.lectureId;
     final videos = available.where((c) => c.type == 'video');
     final local = videos
-        .where((c) => c.generation != 'desk-lecture' && c.sourceLectureId == lecture)
+        .where((c) => c.generation != 'desk-lecture' && (c.sourceLectureId == lecture || c.mediaRef?.id == lecture))
         .firstOrNull;
     final lesson = isCurrent ? available.where((c) => c.type == 'lecture').firstOrNull : null;
     final online = videos

@@ -31,9 +31,13 @@ func copyVerified(ctx context.Context, dst io.Writer, src io.Reader, size int64,
 
 var errObjectMismatch = errors.New("文件大小或哈希校验失败")
 
-func (s *Service) ensureObject(ctx context.Context, f *folderStorage, file File, h string) (bool, error) {
+func (s *Service) ensureObject(ctx context.Context, f *folderStorage, file File, h string, listed map[string]bool) (bool, error) {
 	name := "objects/" + h
-	r, err := f.open(uploadProbe(ctx), name)
+	var r io.ReadCloser
+	var err error = os.ErrNotExist
+	if listed == nil || listed[h] {
+		r, err = f.open(uploadProbe(ctx), name)
+	}
 	if err == nil {
 		err = copyVerified(ctx, io.Discard, r, file.Size, h)
 		r.Close()

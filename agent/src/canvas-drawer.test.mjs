@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CanvasRunner } from "./canvas-agent.mjs";
-import { drawerRequest, DrawerContext, DRAWER_CONTEXT_BYTES } from "./canvas-drawer.mjs";
+import { drawerRequest, drawerIntent, DrawerContext, DRAWER_CONTEXT_BYTES } from "./canvas-drawer.mjs";
 import { CanvasSignalLearner } from "./canvas-signals.mjs";
 import { MemoryStore,canvasMemoryPath,courseMemoryPath } from "./memory.mjs";
 
@@ -244,4 +244,13 @@ test("block pins verify the originating turn, deduplicate by block and compact m
  const memory=(await store.read(canvasMemoryPath(canvas))).content;
  assert.match(memory,/已展示交互组件/);
  assert.doesNotMatch(memory,/~~~|1\. detail/);
+});
+
+test("drawer intents are bounded and do not grant tools",()=>{
+ assert.match(drawerIntent("transcribe"),/存疑.*严禁改错/);
+ assert.match(drawerIntent("hint"),/ui:steps/);
+ assert.match(drawerIntent("check"),/先逐行复述/);
+ const use=intent=>drawerRequest({...request,drawer:{...request.drawer,intent}});
+ assert.throws(()=>use("__proto__"));
+ assert.equal(use("quiz").drawer.quiz_grant,undefined);
 });

@@ -37,12 +37,19 @@ Future<void> importCanvasFiles(BuildContext context, List<XFile> files) async {
   final bundles = files.where(_isBundle).toList();
   files = files.where((f) => !_isBundle(f)).toList();
   Map? last;
+  var shared = false;
   for (final file in bundles) {
     last = await context.read<AppState>().api.importCanvasBundle(
       file.openRead(),
       await file.length(),
     ) as Map;
     if (!context.mounted) return;
+    shared |= last['bundle_mode'] == 'share';
+  }
+  if (shared) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.bundleSharedImport)),
+    );
   }
   if (last != null && files.isEmpty) {
     await openCanvasSummary(context, last);
@@ -126,7 +133,7 @@ class _CanvasGridState extends State<CanvasGrid> {
     if (file != null) await _importFiles([file]);
   }
 
-  Future<void> _export(Map item, bool media) async {
+  Future<void> _export(Map item, String mode) async {
     final api = context.read<AppState>().api;
     const destination = ExportDestination();
     setState(() => working = true);
@@ -136,7 +143,7 @@ class _CanvasGridState extends State<CanvasGrid> {
         '${item['title'] ?? l10n.canvasUntitled}',
         CanvasFormat.bundle,
         (file) =>
-            BundleExporter(api).write(item['id'] as String, file, media: media),
+            BundleExporter(api).write(item['id'] as String, file, mode: mode),
       );
       if (mounted && target != null) {
         showToast(
@@ -333,7 +340,7 @@ class _CanvasGridState extends State<CanvasGrid> {
                           onPin: () => _togglePin(item),
                           onRename: () => _rename(item),
                           onDelete: () => _delete(item),
-                          onExport: (media) => _export(item, media),
+                          onExport: (mode) => _export(item, mode),
                         ),
                       );
                     },

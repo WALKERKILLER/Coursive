@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'study_content.dart';
+import '../../core/models.dart' show MediaRef;
 import '../../widgets/ui_fabric/fabric_state.dart';
 import '../plugins/srs.dart';
 import 'study_transcript.dart';
@@ -57,6 +58,7 @@ class StudyCard {
     this.termSlug = '',
     this.srs,
     this.transcript,
+    this.mediaRef,
     List<StudyBlock>? blocks,
     List<StudyAnchor>? sources,
     Map<String, String>? responses,
@@ -103,7 +105,8 @@ class StudyCard {
   final StudyOrigin? origin;
   final PdfOrigin? originAnchor;
   StudySrs? srs;
-  final StudyTranscript? transcript;
+  StudyTranscript? transcript;
+  final MediaRef? mediaRef;
   bool collapsed;
   // A user gesture or a saved document settles a card's position. Automatic
   // layout only moves asides placed during this session.
@@ -316,6 +319,7 @@ class StudyCard {
       originAnchor: PdfOrigin.read(m['origin_anchor']),
       srs: StudySrs.read(m['srs']),
       transcript: StudyTranscript.read(m['transcript']),
+      mediaRef: MediaRef.read(m['media_ref']),
       anchorLinks: List.unmodifiable(m['anchor_links'] as List? ?? const []),
       termScope: m['term_scope'] as String? ?? '',
       termSlug: m['term_slug'] as String? ?? '',
@@ -374,6 +378,7 @@ class StudyCard {
           originAnchor: originAnchor,
           srs: srs,
           transcript: transcript,
+          mediaRef: mediaRef,
           blocks: [for (final block in blocks) block.copy()],
           sources: List.of(sources),
           // Duplicating a card must not mint a second definition or link ID.
@@ -434,6 +439,7 @@ class StudyCard {
       if (termSlug.isNotEmpty) 'term_slug': termSlug,
       if (srs != null) 'srs': srs!.json(),
       if (transcript != null) 'transcript': transcript!.json(),
+      if (mediaRef != null) 'media_ref': mediaRef!.json(),
       'responses': Map.of(responses),
       'blocks': blocks.map((b) => b.json()).toList(),
       'sources': sources.map((a) => a.json()).toList(),

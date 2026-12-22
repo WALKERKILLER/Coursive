@@ -61,6 +61,11 @@ class DrawingTools extends DrawingToolsBase with StudyPenPalette {
       final data = jsonDecode(raw) as Map;
       final values = [for (final p in (data['presets'] as List).take(20)) StudyPenPreset.fromJson(p as Map)];
       if (values.isEmpty) return;
+      if (data['calligraphy'] != true) {
+        for (final pen in StudyPenPreset.calligraphy()) {
+          if (values.length < 20 && !values.any((p) => p.name == pen.name)) values.add(pen);
+        }
+      }
       for (final pen in values) {
         if (pen.name == '铅笔' &&
             pen.brush.family == 'pencil' &&
@@ -128,6 +133,7 @@ class DrawingTools extends DrawingToolsBase with StudyPenPalette {
       await prefs.setString(
         'study.brush-presets.v1',
         jsonEncode({
+          'calligraphy': true,
           'presets': presets.map((p) => p.json()).toList(),
           'selected': presetIndex,
           'quick_widths': _normalWidths,
