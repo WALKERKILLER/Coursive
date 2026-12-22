@@ -19,7 +19,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bundleArchive => '完整离线归档';
 
   @override
-  String get bundleShareHint => '仅保留笔记、手写、时间戳和媒体标识。请自行核对笔记中摘录的原文。';
+  String get bundleShareHint =>
+      '仅分享笔记、手写、时间戳和媒体标识。原课件、图片、练习、转写、对话和记忆不会导出。请检查笔记中的摘录。';
 
   @override
   String get bundlePrivateHint => '包含课件、转写、对话和学习记忆，不附带视频。仅供自己的设备使用。';
@@ -68,6 +69,20 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get inkCopyExisting => '请开启图片并移除已有附件或截图，再誊写当前笔迹';
+
+  @override
+  String get penCalligraphy => '秀丽笔';
+
+  @override
+  String get penPractice => '练字钢笔';
+
+  @override
+  String penSelectHint(Object name) {
+    return '$name：点选，再点设置';
+  }
+
+  @override
+  String get bundleSharedImport => '已导入学习成果分享包。原课件、对话和记忆未包含在内。';
 
   @override
   String get penStart => '起笔渐细';

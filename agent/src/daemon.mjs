@@ -231,9 +231,9 @@ export const canvasMemory = (id) => get(canvasPath(id) + '/memory');
 export const patchCardMemory = (id, card, patch) => api('PATCH', canvasPath(id) + '/memory/cards/' + encodeURIComponent(card), patch);
 export const unifiedSearch = (q, { canvasId, packId, limit, folders = false } = {}) => get('/api/unified-search?' + searchParams({ q, folders: folders ? 1 : undefined, canvas_id: canvasId, pack_id: packId, limit }));
 // .coursive packages: export returns the zip bytes, import opens one as a new notebook.
-export async function exportCanvasBundle(id, { media=false, revision, base }={}) {
- const query=new URLSearchParams();
- if(media)query.set("media","1");
+export async function exportCanvasBundle(id, { media = false, mode = media ? "archive" : "share", revision, base } = {}) {
+ if (!["share", "private", "archive"].includes(mode)) throw new Error("Unknown bundle mode");
+ const query = new URLSearchParams({ mode });
  if(revision!==undefined)query.set("revision",String(revision));
  if(base)query.set("base",base);
 	const res = await fetch(`${BASE}${canvasPath(id)}/bundle${query.size?'?'+query:''}`, { headers: { Authorization: `Bearer ${requestToken()}` }, signal: AbortSignal.timeout(600_000) });
@@ -281,16 +281,3 @@ export async function replicationStatus() {
   if (status.folderVersion !== folderVersion) throw new Error("Unsupported replication format");
   return status;
 }
-
-// Owner controls only. Never expose remote credentials to the model tool list.
-export const beginReplicaSwitch = settings => api("PUT", "/api/sync", {...settings, switch: true});
-export const cancelReplicaSwitch = generation => api("PUT", "/api/sync", {cancel_switch: generation});
-// Voice input is only invoked by an explicit press in the local client.
-export const transcribeVoice = (pcm, allowCloud = false) => api("POST", "/api/asr/transcribe", {pcm,allow_cloud:allowCloud === true});
-
-// Binding management belongs to the user's local media picker, never a model tool.
-export const resolveCanvasMedia = (canvas, object_id) => api("POST", canvasPath(canvas)+"/media-binding", {action:"resolve",object_id});
-export const exportCanvasBundlePath = (canvas, mode="share") => {
- if (!["share","private","archive"].includes(mode)) throw new Error("Unknown bundle mode");
- return canvasPath(canvas)+"/bundle?mode="+mode;
-};

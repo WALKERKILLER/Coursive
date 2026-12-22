@@ -1,7 +1,7 @@
 # Separate local indexing receipts from replica baselines
 
 ## Status
-Proposed
+Accepted
 Class: architecture
 
 ## Context and Problem Statement

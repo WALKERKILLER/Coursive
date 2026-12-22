@@ -175,7 +175,7 @@ func (s *Server) importCanvasBundle(w http.ResponseWriter, r *http.Request) (any
 	defer scratch.Close()
 	n, err := io.Copy(scratch, http.MaxBytesReader(w, r.Body, canvasbundle.Limit))
 	if err != nil {
-		return nil, apiError{http.StatusRequestEntityTooLarge, "画布包超过 1 GiB 或上传中断"}
+		return nil, apiError{http.StatusRequestEntityTooLarge, "画布包超过 10 GiB 或上传中断"}
 	}
 	v, err := s.Lib.Boards.ImportCanvasBundle(r.Context(), scratch, n)
 	if err == nil {

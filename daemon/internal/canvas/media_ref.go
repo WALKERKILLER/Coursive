@@ -148,6 +148,7 @@ func (l *Service) BindVideos(ctx context.Context, refs []MediaRef, path string, 
 			return e
 		}
 		var actual MediaRef
+		var matches []MediaRef
 		for _, m := range candidates {
 			if m.Sample != "" && sample != m.Sample {
 				continue
@@ -161,13 +162,31 @@ func (l *Service) BindVideos(ctx context.Context, refs []MediaRef, path string, 
 			if actual.SHA256 != m.SHA256 {
 				continue
 			}
-			_, e = l.Store.DB.ExecContext(ctx, `INSERT INTO device.media_bindings(library_id,media_id,path,sha256,sample_sha256,size,offset_ms)
+			matches = append(matches, m)
+		}
+		if len(matches) == 0 {
+			return nil
+		}
+		// Keep file hashing outside the transaction. Multiple source identities
+		// can share one upload and must either all commit or all roll back.
+		tx, e := l.Store.DB.BeginTx(ctx, nil)
+		if e != nil {
+			return e
+		}
+		defer tx.Rollback()
+		for _, m := range matches {
+			_, e = tx.ExecContext(ctx, `INSERT INTO device.media_bindings(library_id,media_id,path,sha256,sample_sha256,size,offset_ms)
     VALUES(?,?,?,?,?,?,?) ON CONFLICT(library_id,media_id) DO UPDATE SET path=excluded.path,sha256=excluded.sha256,sample_sha256=excluded.sample_sha256,size=excluded.size,offset_ms=excluded.offset_ms`,
 				lib, m.key(), file, actual.SHA256, actual.Sample, actual.Size, offset)
 			if e != nil {
 				return e
 			}
-			count++
+		}
+		if e = tx.Commit(); e != nil {
+			return e
+		}
+		count += len(matches)
+		for _, m := range matches {
 			delete(wanted, m.key())
 		}
 		return nil

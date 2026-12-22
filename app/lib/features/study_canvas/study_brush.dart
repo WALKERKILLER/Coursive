@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../../l10n/l10n.dart';
+
 /// Stored with each new stroke; absent settings preserve version-1 ink replay.
 class StudyBrush {
   const StudyBrush({
@@ -94,6 +96,16 @@ class StudyPenPreset {
     this.brush, {
     this.shapeAssist = true,
   });
+  static const _calligraphy = 'preset.calligraphy';
+  static const _practice = 'preset.practice';
+
+  // Store stable identifiers so switching languages also updates saved presets.
+  String get displayName => switch (name) {
+    _calligraphy => l10n.penCalligraphy,
+    _practice => l10n.penPractice,
+    _ => name,
+  };
+
   String name;
   int color;
   double width;
@@ -115,7 +127,7 @@ class StudyPenPreset {
   );
   static List<StudyPenPreset> calligraphy() => [
     StudyPenPreset(
-      '秀丽笔',
+      _calligraphy,
       0xff232b38,
       5.5,
       const StudyBrush(
@@ -129,7 +141,7 @@ class StudyPenPreset {
       shapeAssist: false,
     ),
     StudyPenPreset(
-      '练字钢笔',
+      _practice,
       0xff233954,
       3.6,
       const StudyBrush(

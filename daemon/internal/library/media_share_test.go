@@ -17,7 +17,19 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
 )
 
+func TestShareAndReconnectAllAnchors(t *testing.T) {
+	checkShareAndReconnect(t, 6<<20, "")
+}
+
 func TestShareFourGiBAndReconnectAllAnchors(t *testing.T) {
+	if testing.Short() || os.Getenv("COURSIVE_TEST_4GIB") != "1" {
+		t.Skip("set COURSIVE_TEST_4GIB=1 to enable full-size video verification")
+	}
+	checkShareAndReconnect(t, 4<<30, os.Getenv("COURSIVE_TEST_FFMPEG"))
+}
+
+func checkShareAndReconnect(t *testing.T, size int64, decoder string) {
+	t.Helper()
 	ctx := t.Context()
 	sender, _ := reviewFixture(t)
 	receiver, _ := reviewFixture(t)
@@ -31,7 +43,6 @@ func TestShareFourGiBAndReconnectAllAnchors(t *testing.T) {
 	}
 	dir := t.TempDir()
 	name := filepath.Join(dir, "movie.mp4")
-	decoder := os.Getenv("COURSIVE_TEST_FFMPEG")
 	if decoder != "" {
 		if out, err := exec.CommandContext(ctx, decoder, "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=128x72:rate=10:duration=126", "-c:v", "mpeg4", "-movflags", "+faststart", name).CombinedOutput(); err != nil {
 			t.Fatal(err, string(out))
@@ -41,9 +52,6 @@ func TestShareFourGiBAndReconnectAllAnchors(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	// A sparse file exercises the complete length and full hash without
-	// requiring the workstation or CI worker to reserve four GiB of disk.
-	const size = int64(4) << 30
 	if decoder != "" {
 		st, e := f.Stat()
 		if e != nil {
@@ -147,7 +155,7 @@ func TestShareFourGiBAndReconnectAllAnchors(t *testing.T) {
 	if e != nil || n != 1 {
 		t.Fatal(n, e)
 	}
-	t.Logf("4 GiB verified, %d-byte package, renamed folder match %s", b.Len(), time.Since(started))
+	t.Logf("%d bytes verified, %d-byte package, renamed folder match %s", size, b.Len(), time.Since(started))
 	r, offset, e := receiver.BoundVideo(ctx, m)
 	if e != nil || offset != 137 {
 		t.Fatal(e, offset)
@@ -155,7 +163,7 @@ func TestShareFourGiBAndReconnectAllAnchors(t *testing.T) {
 	defer r.Close()
 	seen := 0
 	for _, o := range doc.Objects {
-		if o.ID == movie.ID && (o.MediaRef == nil || *o.MediaRef != m || o.Path != "" || o.Transcript != nil) {
+		if o.ID == movie.ID && (o.MediaRef == nil || *o.MediaRef != m || o.Path != "" || o.Title != "" || o.Transcript != nil) {
 			t.Fatal(o)
 		}
 		if !strings.HasPrefix(o.ID, "n-") {

@@ -1,7 +1,7 @@
 # Resume cloud sync from verified device heads
 
 ## Status
-Proposed
+Accepted
 Class: architecture
 
 ## Context and Problem Statement
@@ -20,7 +20,7 @@ Retain the existing checks for library identity, connection generation, mapping 
 
 ## Decision Outcome
 
-Use conditional metadata writes and immutable content-addressed objects. A namespace serializes metadata publication, records the last revision per device and wakes waiting requests. The local prototype uses one process with a private filesystem root. In a hosted implementation, a Worker would authenticate and select an owner, a Durable Object would serialize each namespace and R2 would hold immutable objects.
+Use conditional metadata writes and immutable content-addressed objects. A namespace serializes metadata publication, records the last revision per device and wakes waiting requests. The local prototype uses one process with a private filesystem root.
 
 A receipt contains the observed cursor and the manifests it describes. A client can advance across its own successful conditional write only if the preceding server cursor equals the observed one. The next pull fetches concurrent revisions. Persist the receipt and clear the corresponding outbox in one device database transaction after local installation, indexing and publication. Keep the causal baseline and the pending local edits independent of this optimization.
 

@@ -77,7 +77,7 @@ mixin StudyPenPalette on DrawingToolsBase {
     i == presetIndex,
     (selected) => _palettePen(
       vertical: vertical,
-      label: '${presets[i].name}：点选，再点设置',
+      label: l10n.penSelectHint(presets[i].displayName),
       key: i == 0 ? const ValueKey('study-tool-pen') : ValueKey('study-pen-$i'),
       anchor: penItemKeys.putIfAbsent(i, GlobalKey.new),
       selected: selected,
@@ -483,7 +483,7 @@ mixin StudyPenPalette on DrawingToolsBase {
                           children: [
                             Expanded(
                               child: Text(
-                                eraser ? '橡皮' : presets[presetIndex].name,
+                                eraser ? '橡皮' : presets[presetIndex].displayName,
                                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                               ),
                             ),

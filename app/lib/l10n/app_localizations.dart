@@ -119,7 +119,7 @@ abstract class AppLocalizations {
   /// No description provided for @bundleShareHint.
   ///
   /// In zh, this message translates to:
-  /// **'仅保留笔记、手写、时间戳和媒体标识。请自行核对笔记中摘录的原文。'**
+  /// **'仅分享笔记、手写、时间戳和媒体标识。原课件、图片、练习、转写、对话和记忆不会导出。请检查笔记中的摘录。'**
   String get bundleShareHint;
 
   /// No description provided for @bundlePrivateHint.
@@ -217,6 +217,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'请开启图片并移除已有附件或截图，再誊写当前笔迹'**
   String get inkCopyExisting;
+
+  /// No description provided for @penCalligraphy.
+  ///
+  /// In zh, this message translates to:
+  /// **'秀丽笔'**
+  String get penCalligraphy;
+
+  /// No description provided for @penPractice.
+  ///
+  /// In zh, this message translates to:
+  /// **'练字钢笔'**
+  String get penPractice;
+
+  /// No description provided for @penSelectHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name}：点选，再点设置'**
+  String penSelectHint(Object name);
+
+  /// No description provided for @bundleSharedImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'已导入学习成果分享包。原课件、对话和记忆未包含在内。'**
+  String get bundleSharedImport;
 
   /// No description provided for @penStart.
   ///

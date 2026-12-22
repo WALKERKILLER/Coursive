@@ -37,12 +37,19 @@ Future<void> importCanvasFiles(BuildContext context, List<XFile> files) async {
   final bundles = files.where(_isBundle).toList();
   files = files.where((f) => !_isBundle(f)).toList();
   Map? last;
+  var shared = false;
   for (final file in bundles) {
     last = await context.read<AppState>().api.importCanvasBundle(
       file.openRead(),
       await file.length(),
     ) as Map;
     if (!context.mounted) return;
+    shared |= last['bundle_mode'] == 'share';
+  }
+  if (shared) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.bundleSharedImport)),
+    );
   }
   if (last != null && files.isEmpty) {
     await openCanvasSummary(context, last);

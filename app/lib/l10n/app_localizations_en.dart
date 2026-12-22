@@ -10,174 +10,200 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get bundleShare => '分享学习成果';
+  String get bundleShare => 'Share learning results';
 
   @override
-  String get bundlePrivate => '私人多端同步';
+  String get bundlePrivate => 'Private copy';
 
   @override
-  String get bundleArchive => '完整离线归档';
+  String get bundleArchive => 'Offline archive';
 
   @override
-  String get bundleShareHint => '仅保留笔记、手写、时间戳和媒体标识。请自行核对笔记中摘录的原文。';
+  String get bundleShareHint =>
+      'Only notes, ink, timestamps and media references are shared. Source files, images, exercises, transcripts, chats and memory are omitted. Review any quotations in your notes.';
 
   @override
-  String get bundlePrivateHint => '包含课件、转写、对话和学习记忆，不附带视频。仅供自己的设备使用。';
+  String get bundlePrivateHint =>
+      'Includes course materials, transcripts, conversations and memory without video. For your own devices only.';
 
   @override
-  String get bundleArchiveHint => '将本机可用的视频和私人学习资料一同打包，请妥善保管。';
+  String get bundleArchiveHint =>
+      'Includes available local videos and private study materials. Store this archive securely.';
 
   @override
-  String get mediaReconnect => '重新关联视频';
+  String get mediaReconnect => 'Reconnect video';
 
   @override
-  String get mediaFile => '选择本机视频';
+  String get mediaFile => 'Choose a local video';
 
   @override
-  String get mediaFolder => '匹配文件夹中的视频';
+  String get mediaFolder => 'Match videos in a folder';
 
   @override
-  String get mediaPickMany => '批量选择视频';
+  String get mediaPickMany => 'Select multiple videos';
 
   @override
-  String get mediaOffset => '视频偏移（毫秒）';
+  String get mediaOffset => 'Video offset (ms)';
 
   @override
-  String get mediaSrt => '从本机 SRT 恢复字幕';
+  String get mediaSrt => 'Load a local SRT file';
 
   @override
-  String get mediaCaptions => '从我的课程账号恢复字幕';
+  String get mediaCaptions => 'Restore captions from my course account';
 
   @override
-  String get mediaDetach => '解除本机关联';
+  String get mediaDetach => 'Disconnect on this device';
 
   @override
-  String get mediaNoMatch => '未找到指纹匹配的视频';
+  String get mediaNoMatch => 'No matching video fingerprint found';
 
   @override
-  String get mediaConnected => '已关联匹配的视频';
+  String get mediaConnected => 'Matching video linked';
 
   @override
-  String get mediaForgot => '已解除本机关联，源文件保留';
+  String get mediaForgot => 'Disconnected. The source file is unchanged.';
 
   @override
-  String get mediaSeekLimited => '此来源不允许跳转，将从允许的位置播放';
+  String get mediaSeekLimited =>
+      'This source restricts seeking. Playback starts at the permitted position.';
 
   @override
-  String get mediaRead => '阅读转写';
+  String get mediaRead => 'Read transcript';
 
   @override
-  String get inkCopyExisting => '请开启图片并移除已有附件或截图，再誊写当前笔迹';
+  String get inkCopyExisting =>
+      'Enable images and remove existing attachments or screenshots before copying this handwriting.';
 
   @override
-  String get penStart => '起笔渐细';
+  String get penCalligraphy => 'Calligraphy pen';
 
   @override
-  String get penEnd => '收笔出锋';
+  String get penPractice => 'Practice fountain pen';
 
   @override
-  String get penVelocity => '速度压感';
+  String penSelectHint(Object name) {
+    return '$name · Tap to select, then tap again for settings';
+  }
 
   @override
-  String get inkLevel => '拉平对齐';
+  String get bundleSharedImport =>
+      'Imported a shared copy without source materials, conversations or memory.';
 
   @override
-  String get inkLevelSkip => '请只圈选单行普通文字，分式、根号和矩阵会保留原样';
+  String get penStart => 'Start taper';
 
   @override
-  String get inkLevelApply => '应用对齐';
+  String get penEnd => 'End taper';
 
   @override
-  String get inkFairCopy => '誊写为整洁卡片';
+  String get penVelocity => 'Speed sensitivity';
 
   @override
-  String get inkKeep => '保留手写，添加卡片';
+  String get inkLevel => 'Align handwriting';
 
   @override
-  String get inkReplace => '替换选中手写';
+  String get inkLevelSkip =>
+      'Select a single line of plain handwriting. Fractions, radicals and matrices stay unchanged.';
 
   @override
-  String get inkConfirmReplace => '确定用这张卡片替换圈选的手写笔迹吗？';
+  String get inkLevelApply => 'Apply alignment';
 
   @override
-  String get inkConfirm => '确认替换';
+  String get inkFairCopy => 'Transcribe to a clean card';
 
   @override
-  String get inkCopyConsent => '只发送预览中的笔迹和所选课件上下文，按原式誊写。识别存疑处会标出，原手写默认保留。';
+  String get inkKeep => 'Keep handwriting and add card';
 
   @override
-  String get drawerRecentInk => '加入刚才的推导';
+  String get inkReplace => 'Replace selected handwriting';
 
   @override
-  String get drawerConfirmInk => '加入选中笔迹';
+  String get inkConfirmReplace =>
+      'Replace the selected handwriting with this card?';
 
   @override
-  String get drawerLasso => '改用套索';
+  String get inkConfirm => 'Replace';
 
   @override
-  String get drawerHintIntent => '给个提示';
+  String get inkCopyConsent =>
+      'Only the previewed strokes and selected course context will be sent. Uncertain symbols are marked and your original handwriting is kept by default.';
 
   @override
-  String get drawerCheckIntent => '检查步骤';
+  String get drawerRecentInk => 'Add recent work';
 
   @override
-  String get drawerSolveIntent => '完整解答';
+  String get drawerConfirmInk => 'Add selected strokes';
 
   @override
-  String get drawerExplainIntent => '串讲';
+  String get drawerLasso => 'Use lasso';
 
   @override
-  String get drawerExampleIntent => '举例';
+  String get drawerHintIntent => 'Give a hint';
 
   @override
-  String get drawerQuizIntent => '自测';
+  String get drawerCheckIntent => 'Check steps';
 
   @override
-  String get drawerTranslateIntent => '直译术语';
+  String get drawerSolveIntent => 'Full solution';
 
   @override
-  String get drawerParseIntent => '拆长难句';
+  String get drawerExplainIntent => 'Walk me through it';
 
   @override
-  String get drawerLogicIntent => '核心逻辑';
+  String get drawerExampleIntent => 'Give an example';
 
   @override
-  String get drawerApproveInk => '请先开启图片并勾选要发送的推导截图';
+  String get drawerQuizIntent => 'Quiz me';
 
   @override
-  String get drawerCloudOnce => '没有本地模型。仅本次上传录音到云端识别';
+  String get drawerTranslateIntent => 'Translate terms';
 
   @override
-  String get drawerPTT => '按住说话，松开转成文字';
+  String get drawerParseIntent => 'Break down the sentence';
 
   @override
-  String get syncCloud => '云同步';
+  String get drawerLogicIntent => 'Key reasoning';
 
   @override
-  String get syncCloudToken => '访问令牌';
+  String get drawerApproveInk =>
+      'Enable images and select the screenshot of your work first.';
+
+  @override
+  String get drawerCloudOnce =>
+      'No local model is installed. Send this recording to cloud recognition once.';
+
+  @override
+  String get drawerPTT => 'Hold to talk and release to transcribe';
+
+  @override
+  String get syncCloud => 'Cloud sync';
+
+  @override
+  String get syncCloudToken => 'Access token';
 
   @override
   String get syncCloudDescription =>
-      '连接 Coursive 云同步原型。请输入你信任的服务地址、账号和令牌。当前服务可以读取同步内容。';
+      'Connect to the Coursive cloud prototype. Use a trusted server address, account and token. The server can read synced content.';
 
   @override
-  String get syncWaitingObjects => '等待剩余对象到达，已保留本机文件';
+  String get syncWaitingObjects =>
+      'Waiting for remaining objects. Local files are safe.';
 
   @override
-  String get syncInstallingVerified => '已校验落盘';
+  String get syncInstallingVerified => 'Verified and saved';
 
   @override
-  String get syncIndexingChanges => '增量更新索引中';
+  String get syncIndexingChanges => 'Indexing changes';
 
   @override
-  String get syncRoundComplete => '已完成';
+  String get syncRoundComplete => 'Complete';
 
   @override
   String get syncBackupOnly =>
-      '此 WebDAV 服务不支持安全的条件写入。已切换为单向备份，备份保存在 backups 目录，不接收远端修改或删除。';
+      'This WebDAV server lacks safe conditional writes. One-way backups go to backups/. Remote edits and deletions are ignored.';
 
   @override
-  String get syncNotFinished => '同步尚未完成，下次将继续';
+  String get syncNotFinished => 'Sync will resume next time.';
 
   @override
   String get anchorDim => 'Dim underlines for mastered terms';
@@ -1448,7 +1474,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get assetVideo => '视频';
+  String get assetVideo => 'Video';
 
   @override
   String get assetCourseware => '课件';

@@ -224,5 +224,7 @@ func (l *Service) ImportCanvasBundle(ctx context.Context, r io.ReaderAt, size in
 	if e = l.Native.Install(ctx, root, in); e != nil {
 		return empty, e
 	}
-	return l.CanvasSummaryOf(ctx, id)
+	summary, err := l.CanvasSummaryOf(ctx, id)
+	summary.BundleMode = manifest.Mode
+	return summary, err
 }

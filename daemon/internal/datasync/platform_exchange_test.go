@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -31,7 +32,7 @@ func tabletBridge(t *testing.T, dir string) string {
 	transport := &LocalFolder{root}
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer fixture" {
-			http.Error(w, "grant required", 403)
+			http.Error(w, "stale bridge", http.StatusUnauthorized)
 			return
 		}
 		p := r.URL.Query().Get("path")
@@ -301,6 +302,21 @@ func TestObsoleteManifestCannotAdvertiseAUsableLibrary(t *testing.T) {
 				t.Fatal("implicit legacy transfer")
 			}
 		})
+	}
+}
+
+func TestThreePlatformStaleBridgeToken(t *testing.T) {
+	dir := t.TempDir()
+	f := AndroidSAF{tabletBridge(t, dir), "stale", http.DefaultClient}
+	if _, err := f.objects(t.Context()); !errors.Is(err, errBridge) {
+		t.Fatalf("stale listing: %v", err)
+	}
+	if _, err := f.open(t.Context(), "library.json"); !errors.Is(err, errBridge) {
+		t.Fatalf("stale read: %v", err)
+	}
+	f.token = "fixture"
+	if _, err := f.objects(t.Context()); err != nil {
+		t.Fatalf("renewed bridge: %v", err)
 	}
 }
 

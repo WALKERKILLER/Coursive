@@ -9,9 +9,9 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/canvasbundle"
 )
 
-func WriteBundle(ctx context.Context, w io.Writer, title string, metadata map[string][]byte, files map[string]func() (io.ReadCloser, error)) (string, error) {
+func WriteBundle(ctx context.Context, w io.Writer, title, mode string, metadata map[string][]byte, files map[string]func() (io.ReadCloser, error)) (string, error) {
 	var err error
-	bundle := canvasbundle.NewWriter(w, title)
+	bundle := canvasbundle.NewWriter(w, title, mode)
 	names := make([]string, 0, len(metadata)+len(files))
 	for name := range metadata {
 		names = append(names, name)

@@ -36,17 +36,15 @@ String _normalizeExpression(String source) {
       .replaceAll('×', '*')
       .replaceAll('÷', '/')
       .replaceAll('π', 'pi')
-      .replaceAll('²', '^2')
-      .replaceAll('³', '^3')
-      .replaceAll('⁴', '^4')
-      .replaceAll('⁵', '^5')
-      .replaceAll('⁶', '^6')
-      .replaceAll('⁷', '^7')
-      .replaceAll('⁸', '^8')
-      .replaceAll('⁹', '^9')
-      .replaceAll('⁰', '^0')
-      .replaceAll('⁻', '-')
-      .replaceAll('⁺', '+')
+      .replaceAllMapped(RegExp(r'[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+'), (match) {
+        const superscripts = '⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺';
+        const ascii = '0123456789-+';
+        final exponent = match[0]!
+            .split('')
+            .map((c) => ascii[superscripts.indexOf(c)])
+            .join();
+        return '^($exponent)';
+      })
       .replaceAll('**', '^');
   text = text.replaceFirst(RegExp(r'^\s*[a-zA-Z_]\w*\s*=\s*'), '');
   text = text.replaceAllMapped(

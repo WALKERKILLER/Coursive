@@ -19,6 +19,7 @@ import (
 
 type CanvasSummary struct {
 	ID            string   `json:"id"`
+	BundleMode    string   `json:"bundle_mode,omitempty"` // Only on the import response.
 	SpaceID       string   `json:"spaceId"`
 	LectureID     string   `json:"lectureId,omitempty"`
 	Kind          string   `json:"kind"`

@@ -242,19 +242,29 @@ func TestCanvasCausalFrontierIgnoresHeightAndClockSkew(t *testing.T) {
 }
 
 func TestCanvasCausalCardPublicationFailureKeepsPriorHead(t *testing.T) {
-	for _, dir := range []string{"cards", "bodies"} {
+	for _, dir := range []string{"cards", "bodies", "ink", "order"} {
 		t.Run(dir, func(t *testing.T) {
 			root := openTestStore(t)
 			base := saveTestStore(t, root, View{}, fixture)
 			next := strings.Replace(fixture, "original", "replacement", 1)
+			next = strings.Replace(next, "stroke/一", "stroke/二", 1)
 			s, err := encode([]byte(next), base, false)
 			if err != nil {
 				t.Fatal(err)
 			}
 			key := "cards/" + digest([]byte("a"))
 			name := blobPath(key, s.parts[key])
-			if dir == "bodies" {
+			switch dir {
+			case "bodies":
 				name = blobPath("bodies/"+digest([]byte("a")), digest([]byte("replacement")))
+			case "ink":
+				key = "ink/" + digest([]byte("stroke/二"))
+				name = blobPath(key, s.parts[key])
+			case "order":
+				name = blobPath("orders/ink", s.parts["orders/ink"])
+			}
+			if err := root.MkdirAll(filepath.Dir(name), 0700); err != nil {
+				t.Fatal(err)
 			}
 			if err := root.WriteFile(name, []byte("collision"), 0600); err != nil {
 				t.Fatal(err)
@@ -267,6 +277,11 @@ func TestCanvasCausalCardPublicationFailureKeepsPriorHead(t *testing.T) {
 				t.Fatalf("published incomplete head: %v, %v", v.Heads, err)
 			}
 			equalDocument(t, v.Document, base.Document)
+			if err := root.Remove(name); err != nil {
+				t.Fatal(err)
+			}
+			retry := saveTestStore(t, root, base, next)
+			equalDocument(t, retry.Document, []byte(next))
 		})
 	}
 }

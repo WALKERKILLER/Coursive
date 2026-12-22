@@ -3,11 +3,26 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/features/study_canvas/study_ink_alignment.dart';
 import 'package:coursive/features/study_canvas/canvas_pen_motion.dart';
 
 void main() {
+  test('saved calligraphy presets use the current locale and preserve custom names', () {
+    final previous = l10n;
+    addTearDown(() => l10n = previous);
+    l10n = lookupAppLocalizations(const Locale('zh'));
+    final pens = StudyPenPreset.calligraphy();
+    expect(pens.map((p) => p.displayName), ['秀丽笔', '练字钢笔']);
+    final saved = pens.map((p) => p.json()).toList();
+    l10n = lookupAppLocalizations(const Locale('en'));
+    final restored = saved.map(StudyPenPreset.fromJson).toList();
+    expect(restored.map((p) => p.displayName), ['Calligraphy pen', 'Practice fountain pen']);
+    restored.first.name = 'My pen';
+    expect(restored.first.displayName, 'My pen');
+  });
+
   final pen = StudyPenPreset.calligraphy().first.brush;
   StudyStroke stroke(String id, double x, double y, {double height = 20, double width = 8}) => StudyStroke(
     id: id,

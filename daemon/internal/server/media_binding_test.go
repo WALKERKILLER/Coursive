@@ -68,7 +68,27 @@ func TestMediaBindingOnlyServesMatchingFilesAndNeverSyncsPaths(t *testing.T) {
 		t.Fatal(e)
 	}
 	doc.Objects = append(doc.Objects, canvas.StudyObject{ID: "test", MediaRef: &m, Type: "video", Layer: doc.Layers[0].ID, W: 500, H: 360})
+	// Two source identities can point to the same bytes. Reject the second
+	// insert regardless of map order to reproduce a partial upload failure.
+	alias := m
+	alias.Kind, alias.Provider, alias.ID = "provider", "fixture", "lesson"
+	doc.Objects = append(doc.Objects, canvas.StudyObject{ID: "alias", MediaRef: &alias, Type: "video", Layer: doc.Layers[0].ID, W: 500, H: 360})
 	if _, e = l.NotebookCanvas(ctx, b.ID, &doc); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = db.DB.ExecContext(ctx, `CREATE TRIGGER device.reject_second BEFORE INSERT ON media_bindings
+		WHEN EXISTS (SELECT 1 FROM media_bindings) BEGIN SELECT RAISE(ABORT, 'fixture'); END`); e != nil {
+		t.Fatal(e)
+	}
+	call("POST", "media-binding?upload=1&offset_ms=5", data, 400)
+	var count int
+	if e = db.DB.QueryRowContext(ctx, "SELECT count(*) FROM device.media_bindings").Scan(&count); e != nil || count != 0 {
+		t.Fatalf("failed upload retained %d bindings: %v", count, e)
+	}
+	if entries, err := os.ReadDir(filepath.Join(root, ".cache", "bound-video")); err != nil || len(entries) != 0 {
+		t.Fatalf("failed upload left %d cache files: %v", len(entries), err)
+	}
+	if _, e = db.DB.ExecContext(ctx, "DROP TRIGGER device.reject_second"); e != nil {
 		t.Fatal(e)
 	}
 	before := call("GET", "document", nil, 200)
@@ -94,6 +114,12 @@ func TestMediaBindingOnlyServesMatchingFilesAndNeverSyncsPaths(t *testing.T) {
 		t.Fatal("streamed binding failed")
 	}
 	bind("forget")
+	if result := call("POST", "media-binding?upload=1&offset_ms=7", data, 200); !bytes.Contains(result, []byte(`"matched":2`)) {
+		t.Fatal("missing bindings on retry", string(result))
+	}
+	if !bytes.Equal(call("GET", "media-file/alias", nil, 200), data) {
+		t.Fatal("second source did not resolve")
+	}
 	if after := call("GET", "document", nil, 200); !bytes.Equal(before, after) || bytes.Contains(after, []byte("local-secret")) {
 		t.Fatal("device binding changed shared document")
 	}

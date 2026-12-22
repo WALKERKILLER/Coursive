@@ -81,7 +81,7 @@ func (s *Server) mediaBinding(w http.ResponseWriter, r *http.Request) (any, erro
 			}
 		}
 		n, e := boards.BindVideos(ctx, refs, q.Path, q.Offset)
-		if upload && n == 0 {
+		if upload && (e != nil || n == 0) {
 			os.Remove(q.Path)
 		}
 		if e != nil {

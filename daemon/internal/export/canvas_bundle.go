@@ -33,5 +33,5 @@ func (l *Service) ExportCanvasBundleMode(ctx context.Context, id, mode string, w
 	if (revision >= 0 && snap.Revision != revision) || (base != "" && snap.Base != base) {
 		return "", canvas.ErrStudyConflict
 	}
-	return WriteBundle(ctx, w, snap.Title, snap.Json, snap.Files)
+	return WriteBundle(ctx, w, snap.Title, mode, snap.Json, snap.Files)
 }
