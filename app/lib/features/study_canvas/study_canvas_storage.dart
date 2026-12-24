@@ -244,6 +244,7 @@ class DocumentRepository extends DocumentRepositoryBase {
       }
       await loadDocument(synced: remote);
     } catch (_) {
+      // Leave the local document intact. The next sync retries the remote comparison.
     } finally {
       persistence.refreshing = false;
     }

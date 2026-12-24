@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/app_state.dart';
+import '../../core/api.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../../l10n/l10n.dart';
@@ -23,8 +24,13 @@ Future<void> showDownloadSheet(BuildContext context, List<String> lectureIds, {S
   var deleteVideo = false;
   try {
     final st = await context.read<AppState>().api.get('/api/settings');
-    deleteVideo = st is Map && st['transcript.delete_video'] == true;
-  } catch (_) {}
+    if (st is! Map) throw FormatException(l10n.commonTryAgain);
+    deleteVideo = st['transcript.delete_video'] == true;
+  } catch (error) {
+    // A failed settings read must not suppress the media deletion warning.
+    if (context.mounted) showToast(context, errorText(error), kind: ToastKind.error);
+    return;
+  }
   if (!context.mounted) return;
   final picked = await showModalBottomSheet<List<String>>(
     context: context,
