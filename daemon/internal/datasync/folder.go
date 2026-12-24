@@ -19,6 +19,8 @@ import (
 	dp "github.com/walkerkiller/coursive/daemon/internal/displayprofile"
 )
 
+// New connections omit video. An existing connection keeps its
+// saved video choice, including the legacy media flag on older configurations.
 func (s *Service) folderVideo(requested *bool) *bool {
 	if requested != nil {
 		return requested
@@ -258,7 +260,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	if e = s.translate(&base, mapping, hashes); e != nil {
 		return result, e
 	}
-	combined, e := s.mergeDeviceManifests(ctx, f, marker, manifests, len(mapping.Paths) > 0, enabled)
+	combined, manifests, e := s.mergeDeviceManifests(ctx, f, marker, manifests, len(mapping.Paths) > 0, enabled)
 	if e != nil {
 		return result, e
 	}

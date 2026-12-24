@@ -43,8 +43,6 @@ type folderBase struct {
 	Files   map[string]folderEntry `json:"files"`
 }
 
-// New connections omit video. An existing connection keeps its
-// saved video choice, including the legacy media flag on older configurations.
 func decodeMarker(b []byte) (folderMarker, error) {
 	var m folderMarker
 	if json.Unmarshal(b, &m) != nil || m.Format != folderFormat || (m.Version < 4 || m.Version > folderVersion) || (len(m.ID) != 32 && len(m.ID) != 64) {
@@ -56,11 +54,13 @@ func decodeMarker(b []byte) (folderMarker, error) {
 	return m, nil
 }
 
+// Return the expanded peer list as well as the file set. Learning state
+// and acknowledgement still need every peer on a round with zero files.
 // Merge only portable, validated operations before computing any local changes.
-func (s *Service) mergeDeviceManifests(ctx context.Context, f *folderStorage, marker folderMarker, manifests []folderManifest, hasMapping bool, enabled func(string) bool) (map[string]folderEntry, error) {
+func (s *Service) mergeDeviceManifests(ctx context.Context, f *folderStorage, marker folderMarker, manifests []folderManifest, hasMapping bool, enabled func(string) bool) (map[string]folderEntry, []folderManifest, error) {
 	names, e := f.devices(ctx)
 	if e != nil {
-		return nil, e
+		return nil, nil, e
 	}
 	sort.Strings(names)
 	for _, name := range names {
@@ -69,18 +69,18 @@ func (s *Service) mergeDeviceManifests(ctx context.Context, f *folderStorage, ma
 		}
 		b, e := f.get(ctx, "devices/"+name)
 		if e != nil {
-			return nil, e
+			return nil, nil, e
 		}
 		var m folderManifest
 		if json.Unmarshal(b, &m) != nil || m.Format != folderFormat || (m.Version < 4 || m.Version > folderVersion) || m.Library != marker.ID {
-			return nil, errors.New("设备清单格式不兼容或传输尚未完成，请稍后重试")
+			return nil, nil, errors.New("设备清单格式不兼容或传输尚未完成，请稍后重试")
 		}
 		if m.Files == nil || m.Device == "" || m.Device+".json" != name {
-			return nil, errors.New("设备清单标识无效")
+			return nil, nil, errors.New("设备清单标识无效")
 		}
 		if m.Version != folderVersion {
 			if !hasMapping {
-				return nil, errLineage
+				return nil, nil, errLineage
 			}
 			continue // A v4 peer must join from the verified bootstrap first.
 		}
@@ -95,10 +95,10 @@ func (s *Service) mergeDeviceManifests(ctx context.Context, f *folderStorage, ma
 	for _, m := range manifests {
 		for p, v := range m.Files {
 			if _, ok := s.Roots.Abs(p); !ok || !portablePath(p) {
-				return nil, fmt.Errorf("无效的同步路径：%s", p)
+				return nil, nil, fmt.Errorf("无效的同步路径：%s", p)
 			}
 			if err := validateClocks(v); err != nil {
-				return nil, fmt.Errorf("%s: %w", p, err)
+				return nil, nil, fmt.Errorf("%s: %w", p, err)
 			}
 			if enabled(p) {
 				combined[p] = combine(combined[p], v)
@@ -106,5 +106,5 @@ func (s *Service) mergeDeviceManifests(ctx context.Context, f *folderStorage, ma
 		}
 	}
 
-	return combined, nil
+	return combined, manifests, nil
 }
