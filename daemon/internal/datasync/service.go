@@ -72,6 +72,7 @@ type Service struct {
 	cfg            config
 	pass           string
 	loaded         bool
+	loadFailed     bool
 	newDevice      bool
 	running        bool
 	progress       *Progress
@@ -314,19 +315,23 @@ func (s *Service) loadLocked() {
 		return
 	}
 	s.loaded = true
-	if b, err := os.ReadFile(s.path()); err == nil {
-		json.Unmarshal(b, &s.cfg)
+	b, err := os.ReadFile(s.path())
+	if err == nil {
+		var stored config
+		if err = json.Unmarshal(b, &stored); err == nil {
+			s.cfg = stored
+		}
+	}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		// Never replace damaged credentials or refresh receipts with defaults.
+		s.loadFailed = true
+		slog.Warn("datasync: could not read settings, preserving file")
 	}
 	if s.cfg.configured() && s.cfg.Video == nil {
 		s.cfg.Video = new(s.cfg.Media)
 	}
 	if s.cfg.URL != "" && s.cfg.Kind != "cloud" {
 		s.cfg.Kind = "webdav"
-	}
-	if s.cfg.Pass != "" && s.Unseal != nil {
-		if pass, err := s.Unseal(s.cfg.Pass); err == nil {
-			s.pass = pass
-		}
 	}
 	s.newDevice = s.cfg.DeviceID == ""
 	if s.newDevice {
@@ -351,10 +356,14 @@ func (s *Service) DeviceID() string {
 }
 
 func (s *Service) saveLocked() {
-	_ = s.persistConfigLocked(s.cfg)
+	// Background receipts have no synchronous caller. Persistence logs a failure.
+	s.persistConfigLocked(s.cfg)
 }
 
 func (s *Service) persistConfigLocked(next config) error {
+	if s.loadFailed {
+		return errConfigSave
+	}
 	b, err := json.MarshalIndent(next, "", "  ")
 	if err == nil {
 		err = os.MkdirAll(filepath.Dir(s.path()), 0755)
@@ -643,15 +652,23 @@ func (s *Service) webdavPassword(address, user string, supplied *string) (string
 		return *supplied, nil
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.loadLocked()
-	if s.cfg.URL == address && s.cfg.User == user {
-		if s.cfg.Pass != "" && s.pass == "" {
-			return "", errStoredPassword
-		}
-		return s.pass, nil
+	sameOwner := s.cfg.URL == address && s.cfg.User == user
+	pass, sealed := s.pass, s.cfg.Pass
+	s.mu.Unlock()
+	if !sameOwner {
+		return "", nil
 	}
-	return "", nil
+	if pass != "" || sealed == "" {
+		return pass, nil
+	}
+	// The vault may call back into Status. Only open the matching account.
+	if s.Unseal != nil {
+		if plain, err := s.Unseal(sealed); err == nil && plain != "" {
+			return plain, nil
+		}
+	}
+	return "", errStoredPassword
 }
 
 // Configure checks and installs a connection between sync and restore rounds.
@@ -662,14 +679,19 @@ func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
 	if !s.controlAvailable() {
 		return Status{}, ErrBusy
 	}
-	defer s.control.Unlock()
 	if in.Kind != "" && in.Kind != "webdav" && in.Kind != "cloud" && in.Kind != "folder" {
+		s.control.Unlock()
 		return Status{}, errors.New("不支持的同步方式")
 	}
 	s.mu.Lock()
 	epoch := s.epoch
 	s.mu.Unlock()
-	return s.configureFolder(ctx, in, epoch)
+	status, err := s.configureFolder(ctx, in, epoch)
+	s.control.Unlock()
+	if err == nil {
+		s.publish("sync_changed", map[string]string{"what": "folder"})
+	}
+	return status, err
 }
 
 // SetAuto turns automatic sync on or off without checking the account.
@@ -698,11 +720,11 @@ func (s *Service) Disconnect() error {
 	if !s.controlAvailable() {
 		return ErrBusy
 	}
-	defer s.control.Unlock()
 	s.mu.Lock()
 	s.loadLocked()
 	err := s.disconnectLocked()
 	s.mu.Unlock()
+	s.control.Unlock()
 	if err != nil {
 		return err
 	}

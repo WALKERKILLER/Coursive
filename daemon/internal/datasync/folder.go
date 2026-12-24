@@ -184,7 +184,6 @@ func (s *Service) configureFolder(ctx context.Context, in Settings, epoch uint64
 	if err != nil {
 		return Status{}, err
 	}
-	s.publish("sync_changed", map[string]string{"what": "folder"})
 	return s.Status(), nil
 }
 func decodeMarker(b []byte) (folderMarker, error) {

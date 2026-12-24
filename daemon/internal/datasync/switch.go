@@ -56,6 +56,9 @@ func (s *Service) BeginSwitch(parent context.Context, in Settings) (Status, erro
 		s.switching = state
 		s.switchCancel = nil
 		s.mu.Unlock()
+		if err == nil && in.Kind != "off" {
+			s.publish("sync_changed", map[string]string{"what": "folder"})
+		}
 		s.publish("sync_changed", state)
 	}
 	if s.Launch != nil {
