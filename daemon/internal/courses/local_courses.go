@@ -131,6 +131,9 @@ func (l *Service) ImportLocalVideo(ctx context.Context, courseID, name string, i
 	}
 	digest := sha256.New()
 	n, copyErr := io.Copy(io.MultiWriter(f, digest), io.LimitReader(canvas.LocalUploadReader{Ctx: ctx, Input: input}, canvas.LocalVideoLimit+1))
+	if copyErr == nil && n <= canvas.LocalVideoLimit && ctx.Err() == nil {
+		copyErr = f.Sync()
+	}
 	closeErr := f.Close()
 	if copyErr != nil {
 		return store.Lecture{}, copyErr
@@ -176,24 +179,18 @@ func (l *Service) ImportLocalVideo(ctx context.Context, courseID, name string, i
 	l.Commits.Lock()
 	defer l.Commits.Unlock()
 	// Retrying an upload after a lost response reuses the published lesson.
-	previous, err := l.Store.Lectures(ctx, courseID)
+	videos, err := l.Store.CourseVideos(ctx, courseID)
 	if err != nil {
 		return store.Lecture{}, err
 	}
-	for _, existing := range previous {
-		assets, err := l.Store.Assets(ctx, existing.ID)
-		if err != nil {
-			return store.Lecture{}, err
+	for _, asset := range videos {
+		var m struct {
+			Name   string `json:"name"`
+			SHA256 string `json:"sha256"`
 		}
-		for _, asset := range assets {
-			var m struct {
-				Name   string `json:"name"`
-				SHA256 string `json:"sha256"`
-			}
-			if asset.Kind == "video" && json.Unmarshal(asset.Meta, &m) == nil && m.Name == name && m.SHA256 == checksum {
-				if fi, err := root.Stat(asset.Path); err == nil && fi.Mode().IsRegular() {
-					return existing, nil
-				}
+		if json.Unmarshal(asset.Meta, &m) == nil && m.Name == name && m.SHA256 == checksum {
+			if fi, err := root.Stat(asset.Path); err == nil && fi.Mode().IsRegular() {
+				return l.Store.Lecture(ctx, asset.LectureID)
 			}
 		}
 	}
