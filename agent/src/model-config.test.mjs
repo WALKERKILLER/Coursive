@@ -293,3 +293,76 @@ test("damaged provider choice diagnoses locally without activating a saved paid 
  await assert.rejects(p.runtime.getAuth("openai"),{status:401});
  assert.equal(await readFile(path,"utf8"),"{");
 });
+
+test("discovery and endpoint edits never take a saved credential to a different origin", async t => {
+	const p = new ModelPipeline();
+	p.rebuild = async () => {};
+	p.catalog.lookup = async () => ({});
+	const provider = { id: "sample", api: "openai-completions", baseUrl: "https://first.invalid/v1", models: [{ id: "sample" }] };
+	await p.upsertProvider({ ...provider, apiKey: "sample-secret", headers: { "X-Model": "private" } });
+	const before = await readFile(join(dir, "models.json"));
+	const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([]));
+	const baseUrl = "https://second.invalid/v1";
+	await assert.rejects(p.discover({ provider: provider.id, baseUrl }), { status: 400 });
+	assert.equal(fetch.mock.callCount(), 0);
+	await assert.rejects(p.upsertProvider({ ...provider, baseUrl }), { status: 400 });
+	assert.deepEqual(await readFile(join(dir, "models.json")), before);
+	await p.discover({ provider: provider.id, baseUrl: "https://first.invalid/v2" });
+	assert.equal(fetch.mock.calls[0].arguments[1].headers.Authorization, "Bearer sample-secret");
+	assert.equal(fetch.mock.calls[0].arguments[1].redirect, "error");
+});
+
+test("discovery cannot reveal an upstream diagnostic or send dormant account keys", async t => {
+	const p = new ModelPipeline();
+	p.openaiMethod = "signed_out";
+	await writeFile(join(dir, "keys.json"), JSON.stringify({ openai: "sample-secret" }));
+	const fetch = t.mock.method(globalThis, "fetch", async () => new Response("private-marker", { status: 401 }));
+	await assert.rejects(p.discover({ provider: "openai", baseUrl: "https://catalog.invalid/v1" }), error =>
+		error.message.includes("401") && !error.message.includes("private-marker"));
+	assert.equal(fetch.mock.calls[0].arguments[1].headers.Authorization, undefined);
+});
+
+test("malformed saved keys cannot silently fall back to an older model credential", async t => {
+	const p = new ModelPipeline();
+	await writeFile(join(dir, "keys.json"), '{"private-marker":');
+	await writeFile(join(dir, "models.json"), JSON.stringify({
+		providers: { sample: { apiKey: "old", baseUrl: "https://catalog.invalid" } },
+	}));
+	const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([]));
+	await assert.rejects(p.discover({ provider: "sample" }), /keys\.json/);
+	assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("provider descriptions cannot echo credentials embedded in a base URL", async () => {
+	const p = new ModelPipeline();
+	p.runtime = {
+		getAvailable: async () => [], getProviders: () => [{ id: "demo" }],
+		getProviderAuthStatus: () => ({}), getModels: () => [], getError: () => null,
+	};
+	const baseUrl = "https://catalog.invalid/v1?key=private-marker";
+	await writeFile(join(dir, "models.json"), JSON.stringify({ providers: { demo: { baseUrl } } }));
+	assert.doesNotMatch(JSON.stringify(await p.describe()), /private-marker/);
+	await assert.rejects(p.upsertProvider({ id: "demo", baseUrl, api: "openai-completions", models: [{ id: "a" }] }), { status: 400 });
+});
+
+test("a damaged credential index keeps the host readable and disables model dispatch", async () => {
+	await writeFile(join(dir, "keys.json"), '{"private-marker":');
+	const p = new ModelPipeline({ piDir: join(dir, "pi") });
+	await p.init();
+	const description = await p.describe();
+	assert.match(description.error, /keys\.json/);
+	assert.doesNotMatch(JSON.stringify(description), /private-marker/);
+	assert.equal(await p.currentModel(), undefined);
+	await assert.rejects(p.test("demo"), /keys\.json/);
+});
+
+test("malformed provider metadata cannot crash host startup or activate fallback models", async () => {
+	await writeFile(join(dir, "models.json"), '{"providers":{"private-marker":');
+	const p = new ModelPipeline({ piDir: join(dir, "pi") });
+	await p.init();
+	const description = await p.describe();
+	assert.match(description.error, /models\.json/);
+	assert.doesNotMatch(JSON.stringify(description), /private-marker/);
+	assert.equal(await p.currentModel(), undefined);
+	await assert.rejects(p.test("sample"), /models\.json/);
+});
