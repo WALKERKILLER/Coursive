@@ -339,23 +339,38 @@ func writeFile(dst string, mod time.Time, fill func(f *os.File) error) error {
 		return err
 	}
 	tmp := f.Name()
-	if err := fill(f); err != nil {
-		f.Close()
-		os.Remove(tmp)
+	defer os.Remove(tmp)
+	info, err := f.Stat()
+	if err == nil {
+		err = fill(f)
+	}
+	checkStage := func() error {
+		current, e := os.Lstat(tmp)
+		if e != nil {
+			return e
+		}
+		if !current.Mode().IsRegular() || !os.SameFile(info, current) {
+			return errors.New("同步暂存文件已变化，已中止写入")
+		}
+		return nil
+	}
+	if err == nil && !mod.IsZero() {
+		if err = checkStage(); err == nil {
+			err = os.Chtimes(tmp, mod, mod)
+		}
+	}
+	if err == nil {
+		err = f.Sync()
+	}
+	if err = errors.Join(err, f.Close()); err != nil {
 		return err
 	}
-	if err := f.Close(); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	if !mod.IsZero() {
-		os.Chtimes(tmp, mod, mod)
-	}
-	if err := writableOperation(dst, func() error { return os.Rename(tmp, dst) }); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	return nil
+	return writableOperation(dst, func() error {
+		if err := checkStage(); err != nil {
+			return err
+		}
+		return os.Rename(tmp, dst)
+	})
 }
 
 // Retain directory identity across a sync round: an unmounted or replaced root
@@ -409,7 +424,7 @@ func writableOperation(dst string, commit func() error) error {
 		return err
 	}
 	if err = commit(); err != nil {
-		_ = os.Chmod(dst, info.Mode().Perm())
+		err = errors.Join(err, os.Chmod(dst, info.Mode().Perm()))
 	}
 	return err
 }
