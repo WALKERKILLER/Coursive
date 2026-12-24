@@ -71,8 +71,10 @@ func (g *RuntimeGeneration) folder(open datasync.FolderAccess) datasync.FolderAc
 func (g *RuntimeGeneration) close() {
 	g.mu.Lock()
 	g.closing = true
-	g.cancel()
 	g.mu.Unlock()
+	// Parent context hooks can run inline during cancellation. Admissions
+	// are already closed, so they can safely inspect this generation.
+	g.cancel()
 	g.active.Wait()
 	if s := g.server; s != nil {
 		s.StopTimers()
