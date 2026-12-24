@@ -130,7 +130,10 @@ func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string,
 	if err != nil {
 		return nil, fmt.Errorf("未知节次 %s", lectureID)
 	}
-	c, _ := m.St.Course(ctx, lec.CourseID)
+	c, err := m.St.Course(ctx, lec.CourseID)
+	if err != nil {
+		return nil, err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []store.Job
@@ -154,6 +157,9 @@ func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string,
 			return nil, err
 		}
 		j, lookupErr := m.St.Job(ctx, id)
+		if lookupErr != nil && !errors.Is(lookupErr, sql.ErrNoRows) {
+			return nil, lookupErr
+		}
 		if keepPaused && lookupErr == nil && j.State == "paused" {
 			out = append(out, j)
 			continue
@@ -175,7 +181,10 @@ func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string,
 		if err := m.St.PutJob(ctx, j); err != nil {
 			return nil, err
 		}
-		j, _ = m.St.Job(ctx, id)
+		j, err = m.St.Job(ctx, id)
+		if err != nil {
+			return nil, err
+		}
 		m.Bus.Publish("job", j)
 		out = append(out, j)
 	}
