@@ -26,7 +26,7 @@ import { CanvasSignalLearner } from "./canvas-signals.mjs";
 import { CanvasRunner, PERSONALIZATION_RULE } from "./canvas-agent.mjs";
 import { api, hostApi } from "./daemon.mjs";
 import { fmtStamp, TaskScheduler } from "./tasks.mjs";
-import { httpError, readJson, replyError } from "./http.mjs";
+import { httpError, readJson, replyError, withResponseSignal } from "./http.mjs";
 import { entryFrom, UsageLedger } from "./usage.mjs";
 import { Bot, CONSOLIDATE_CALLS, CONSOLIDATE_PROMPT, CONSOLIDATE_TIMEOUT_MS, Consolidator } from "./bot.mjs";
 import { turnsOf } from "./consolidation-input.mjs";
@@ -566,16 +566,12 @@ route("DELETE", "/transcript-review/([^/]+)", async (_req,[id]) => transcriptRev
 
 // POST /timeline generates and saves a lecture outline (the player's button);
 // detail is "concise" (the default) or "detailed".
-route("POST", "/timeline", async (req, _m, res) => {
+route("POST", "/timeline", (req, _m, res) => withResponseSignal(res, async signal => {
 	const { lecture_id, detail, base } = await body(req);
 	if (base !== undefined && !Array.isArray(base)) throw httpError(400, "大纲原版本必须是章节列表");
 	if (!lecture_id) throw httpError(400, "缺少 lecture_id");
-	const ac = new AbortController();
-	res.on("close", () => {
-		if (!res.writableFinished) ac.abort();
-	});
-	return { chapters: await generateTimeline(pipeline, lecture_id, ac.signal, detail === "detailed" ? "detailed" : "concise", base) };
-});
+	return { chapters: await generateTimeline(pipeline, lecture_id, signal, detail === "detailed" ? "detailed" : "concise", base) };
+}));
 
 function sessionKind(id, row) {
 	const owner = bot.kindOf(id);

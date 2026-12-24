@@ -10,6 +10,7 @@ export async function prepareFiles(files,model,{canvas,call=api,load=fetchBytes,
  let budget=120000,bytes=0;
  const vision=model.input?.includes("image");
  for(const ref of files){
+  signal?.throwIfAborted();
   const hash=ref?.source==="library"?ref.materialId:ref?.sha256;
   if(!/^[a-f0-9]{64}$/.test(hash)||typeof ref.name!=="string"||!ref.name||/[\\/\0]/.test(ref.name)||
     !Number.isSafeInteger(ref.size)||ref.size<1||
@@ -35,7 +36,8 @@ export async function prepareFiles(files,model,{canvas,call=api,load=fetchBytes,
   if(ext==="pdf"){
    let count=1;
    for(let page=1;page<=count;page++){
-    const v=await call("POST","/api/attachments/preview",{ref,page});
+    const v=await call("POST","/api/attachments/preview",{ref,page},{signal});
+    signal?.throwIfAborted();
     count=v.page.count;
     if(!Number.isInteger(count)||count<1||count>32)fail("请先在资料库中选择需要提问的 PDF 页面（最多 32 页）。");
     text("第 "+page+" 页\n"+v.page.text);
