@@ -17,7 +17,7 @@ const evidence = Type.Array(str(16), { maxItems: 16 });
 const operation = Type.Object(
   {
     op: Type.Union(
-      ["add", "update", "remove", "connect", "disconnect", "add_quiz_card", "upsert_term_card", "link_anchor"].map((v) => Type.Literal(v)),
+      ["add", "add_widget_card", "update", "remove", "connect", "disconnect", "add_quiz_card", "upsert_term_card", "link_anchor"].map((v) => Type.Literal(v)),
     ),
     id: str(),
     source: Type.Optional(Type.Unsafe(locator)),
@@ -25,7 +25,7 @@ const operation = Type.Object(
     relation: Type.Optional(Type.Union(["define","evidence","drill","expand","compare"].map(v=>Type.Literal(v)))),
     preview: Type.Optional(str(300)), scope: Type.Optional(str(100)), slug: Type.Optional(str(100)),
     title: Type.Optional(str(240)),
-    text: Type.Optional(str(12000)),
+    text: Type.Optional(str(262144)),
     layer: Type.Optional(str()),
     x: Type.Optional(Type.Number()),
     y: Type.Optional(Type.Number()),
@@ -91,7 +91,7 @@ const inkTool = tool("inspect_canvas_view", "学生明确问手写或圈画时�
 });
 const editTool = tool(
   "propose",
-  "一次提交本轮画布变更。以清单中的卡片标识为修改目标。新增卡片可用短标识，不指定位置时自动避让。引用填本轮读取的 evidence_ids。",
+  "一次提交本轮画布变更。add_widget_card 的 format 为 html 或 svg，text 为离线源码。以清单中的卡片标识为修改目标。新增卡片可用短标识，不指定位置时自动避让。引用填本轮读取的 evidence_ids。",
   { title: str(160), stage_only: Type.Optional(Type.Boolean()), operations: Type.Array(operation, { minItems: 1, maxItems: 60 }) },
 );
 const quizTool = tool(
@@ -169,6 +169,9 @@ export class CanvasWorkspace {
     this.hostCall = call;
     this.policy = workspaceIntent(request.question, request.drawer);
     this.skill=request.drawer.skill;
+    this.widgetOnly=request.drawer.intent==="widget";
+    const ambient=request.drawer.ambient_focus;
+    this.focusId=request.drawer.chips?.findLast(c=>c.object_id && c.id!==ambient?.id)?.object_id ?? ambient?.object_id;
     this.visuals = request.drawer.allow_visuals !== false;
     this.viewport = request.drawer.viewport;
     this.query = new URLSearchParams({
@@ -179,7 +182,8 @@ export class CanvasWorkspace {
       ink: this.policy.ink ? "1" : "0",
       edit: this.policy.edit ? "1" : "0",
       quiz: this.policy.quiz ? "1" : "0",
-      auto_apply: !this.skill && request.drawer.auto_apply === true ? "1" : "0",
+      widget: this.widgetOnly?"1":"0",
+      auto_apply: !this.widgetOnly && !this.skill && request.drawer.auto_apply === true ? "1" : "0",
     });
     this.tools = [
       ...reads,
@@ -348,23 +352,44 @@ export class CanvasWorkspace {
     if(!this.policy.edit)throw Error("本轮没有提案权限");
     if (this.view.canvas_receipt) return textResult(this.view.canvas_receipt);
     const map = await this.call("list_canvas_cards", {});
-    const obstacles = [...map.ink_bounds.map((b) => ({ ...b, w: b.width, h: b.height })), ...map.cards];
+    const cards = [...map.cards];
+    // The active citation may be beyond the first page. Never mix map
+    // positions from different document revisions in one proposal.
+    if (args.operations.some(op => op.op === "add_widget_card")) {
+      while (cards.length < map.total && cards.length < 2000) {
+        const page = await this.call("list_canvas_cards", {offset: cards.length});
+        if (page.base !== map.base || !page.cards.length) throw Error("画布已变化，请重新读取后提交");
+        cards.push(...page.cards);
+      }
+    }
+    const obstacles = [...map.ink_bounds.map((b) => ({ ...b, w: b.width, h: b.height })), ...cards];
     const operations = args.operations.map(({ evidence_ids, ...op }) => {
-      if (!["add", "update", "remove", "connect", "disconnect", "add_quiz_card", "upsert_term_card", "link_anchor"].includes(op.op))
+      if (!["add", "add_widget_card", "update", "remove", "connect", "disconnect", "add_quiz_card", "upsert_term_card", "link_anchor"].includes(op.op))
         throw new Error("不支持这种画布修改");
       if(op.sources && (!Array.isArray(op.sources) || op.sources.some(token=>![...this.tokens.values()].includes(token))))throw Error("引用须使用本轮证据编号");
       if(this.skill && !["add","connect"].includes(op.op))throw Error("学习技能只允许添加草稿");
       if(this.skill==="handout" && op.op==="add" && !evidence_ids?.length && !op.sources?.length)throw Error("请先核实每张卡片的来源");
-      if (op.text !== undefined) validateFabricNote(op.text, evidence_ids);
+      if (this.widgetOnly && (args.operations.length!==1 || op.op!=="add_widget_card"))
+        throw Error("本轮只能提交一张待审演示卡");
+      const widget=op.op==="add_widget_card";
+      if(widget || op.op==="update" && ["html","svg"].includes(op.format)) {
+        if(!["html","svg"].includes(op.format) || typeof op.text!=="string" || !op.text.trim() || Buffer.byteLength(op.text)>256*1024)
+          throw Error("图卡需要 HTML 或 SVG 源码，最多 256 KiB");
+      } else if (op.text !== undefined) validateFabricNote(op.text, evidence_ids);
       if (evidence_ids?.length) op.sources = evidence_ids.map((id) => this.token(id));
-      if (op.op === "add" || op.op === "add_quiz_card" || op.op === "upsert_term_card") {
+      if (widget || op.op === "add" || op.op === "add_quiz_card" || op.op === "upsert_term_card") {
+        const focus=widget && cards.find(c=>c.id===this.focusId);
+        if(focus){
+          op.x ??= focus.x+focus.w+24;
+          op.y ??= focus.y;
+        }
         op.x ??= this.viewport[0] + 48;
         op.y ??= this.viewport[1] + 48;
         op.layer ??= map.layers.find((l) => !l.locked)?.id;
         const longNote =
           op.format !== "text" &&
           ([...(op.text ?? "")].length > 300 || (op.text ?? "").split("\n").length > 5);
-        const [w, h] = op.op === "add_quiz_card" ? [540, 480] : longNote ? [600, 850] : [380, 260];
+        const [w, h] = widget ? [600,420] : op.op === "add_quiz_card" ? [540, 480] : longNote ? [600, 850] : [380, 260];
         for (const b of obstacles.toSorted((a, b) => a.y - b.y)) {
           if (op.x + w > b.x && op.x < b.x + b.w && op.y + h > b.y && op.y < b.y + b.h) op.y = b.y + b.h + 24;
         }
@@ -374,14 +399,14 @@ export class CanvasWorkspace {
     });
     const result = await this.call("propose", {
       base: map.base,
-      stage_only: !!this.skill || args.stage_only===true,
+      stage_only: operations.some(op=>op.op==="add_widget_card") || !!this.skill || args.stage_only===true,
       title: args.title,
       operations,
     });
     this.view.canvas_receipt = {
       title: args.title,
       added: operations.filter((o) => o.op.startsWith("add")).length,
-      card_id: operations.find((o) => ["add", "add_quiz_card", "update"].includes(o.op))?.id,
+      card_id: operations.find((o) => ["add", "add_widget_card", "add_quiz_card", "update"].includes(o.op))?.id,
       ...result,
     };
     return textResult(this.view.canvas_receipt);

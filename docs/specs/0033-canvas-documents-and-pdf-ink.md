@@ -59,6 +59,12 @@ A mouse drag or touch hold in the selection tool addresses the original displaye
 
 The [active selection](0042-learning-selections-and-plugin-services.md) can be copied locally. Before a question, annotation or linked excerpt, the host checks revision, object, page, UTF-16 offsets and exact quotation with the daemon. A question attaches the passage without an image. A text card with generation `pdf-annotation` stores the verified source in the existing aside model. Linked excerpts create the card and its edge in one undo entry. Returning to a source revalidates the passage against the target page.
 
+### Portable widget representation
+
+Markdown export and shared learning copies replace [widget cards](0019-lecture-study-canvas.md#native-widget-cards) with a readable format description. They exclude executable source and interaction state. Private and archive packages keep the native card and reopen it inactive.
+
+[Bundle tests](../../daemon/internal/library/canvas_bundle_test.go) cover both private modes. [Share tests](../../daemon/internal/canvas/widget_card_test.go) and [export tests](../../app/test/generative_cards_test.dart) check the inert representation.
+
 ## Plan
 
 Reuse the vector editor, rooted library boundary and existing settings for independent documents. Keep the native PDF working-copy model behind one Flutter adapter, retain upstream plugin rendering, and package desktop dependencies through the release build. Record independent identity and PDF storage alternatives in [ADR 0038](../decisions/0038-independent-canvas-documents.md) and [ADR 0039](../decisions/0039-docked-pdf-working-copy.md).

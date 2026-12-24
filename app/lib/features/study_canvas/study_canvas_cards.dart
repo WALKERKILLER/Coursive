@@ -456,6 +456,7 @@ mixin CanvasCards on SceneBase {
                             'conversation' => Icons.forum_outlined,
                             'text' => Icons.sticky_note_2_outlined,
                             'image' => Icons.image_outlined,
+                            'widget' => c.format == 'svg' ? Icons.polyline_outlined : Icons.widgets_outlined,
                             'note' || 'explanation' || 'knowledge' => Icons.lightbulb_outline_rounded,
                             'practice' => Icons.quiz_outlined,
                             _ => Icons.description_outlined,

@@ -133,6 +133,13 @@ func projectResponses(root *os.Root, key string, winner []byte, ids []string, in
 		if json.Unmarshal(raw, &r) != nil || r.Body != card.Body || !bytes.Equal(r.Value["blocks"], card.Value["blocks"]) {
 			return nil, nil
 		}
+		// The same SVG source can be rendered as HTML or a native diagram.
+		// State belongs to that renderer as well as to the source text.
+		if bytes.Equal(card.Value["type"], []byte(`"widget"`)) || bytes.Equal(r.Value["type"], []byte(`"widget"`)) {
+			if !bytes.Equal(r.Value["type"], card.Value["type"]) || !bytes.Equal(r.Value["format"], card.Value["format"]) {
+				return nil, nil
+			}
+		}
 		values := map[string]string{}
 		if v, ok := r.Value["responses"]; ok && json.Unmarshal(v, &values) != nil {
 			return nil, nil

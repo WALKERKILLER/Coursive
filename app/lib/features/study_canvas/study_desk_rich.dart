@@ -112,13 +112,13 @@ mixin CanvasRichDeskPreview on DeskBase {
                   title: Text('${op['preview']}'),
                   subtitle: Text('${op['source']['card']} → ${op['target']['card']} · ${op['relation']}'),
                 )
-              else if (const {'add', 'upsert_term_card', 'add_quiz_card', 'add_lecture_card', 'add_material_card'}.contains(op['op']))
+              else if (const {'add', 'add_widget_card', 'update', 'upsert_term_card', 'add_quiz_card', 'add_lecture_card', 'add_material_card'}.contains(op['op']))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${op['title']}', style: Theme.of(context).textTheme.titleMedium),
+                      Text('${op['title'] ?? document?.cardById(op['id'] as String)?.title ?? ''}', style: Theme.of(context).textTheme.titleMedium),
                       if (op['op'] == 'add_material_card')
                         _previewDeskFile(draft['id'], op)
                       else if (op['op'] == 'add_lecture_card')
@@ -150,7 +150,7 @@ mixin CanvasRichDeskPreview on DeskBase {
     final path = '$deskPath/drafts/$task/material/${Uri.encodeComponent(op['id'])}';
     final ext = file_path.extension(op['path'] as String).toLowerCase();
     final url = widget.api.uri(path, {'token': widget.api.token}).toString();
-    if (const {'.pdf', '.markdown', '.md'}.contains(ext)) {
+    if (const {'.pdf', '.markdown', '.md', '.html', '.svg'}.contains(ext)) {
       return FutureBuilder(
         future: widget.api.get(path),
         builder: (_, s) {
@@ -160,6 +160,7 @@ mixin CanvasRichDeskPreview on DeskBase {
           if (value['png'] is String) {
             return Image.memory(base64Decode(value['png'] as String), height: 240);
           }
+          if (ext == '.html' || ext == '.svg') return SelectableText('${value['text'] ?? ''}');
           return CoursiveMarkdown('${value['text'] ?? ''}', allowRemoteImages: false);
         },
       );

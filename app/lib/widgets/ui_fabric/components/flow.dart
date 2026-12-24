@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../theme/tokens.dart';
-import '../fabric_chrome.dart';
 import '../fabric_context.dart';
 import '../fabric_parser.dart';
 
@@ -130,10 +129,24 @@ class FabricFlow extends StatelessWidget {
     });
     final outer = positions.values.reduce((a, b) => a.expandToInclude(b));
     final bounds = Rect.fromLTRB(
-      outer.left - Space.xs,
-      outer.top - Space.xs,
-      outer.right + (loops && !horizontal ? Space.xxl : Space.xs),
-      outer.bottom + (loops && horizontal ? Space.xxl : Space.xs),
+      outer.left - (loops && horizontal ? Space.lg : Space.xs),
+      outer.top - (loops && !horizontal ? Space.lg : Space.xs),
+      outer.right +
+          (loops
+              ? (horizontal
+                    ? Space.lg
+                    : labelled
+                    ? 160
+                    : Space.xxl)
+              : Space.xs),
+      outer.bottom +
+          (loops
+              ? (horizontal
+                    ? labelled
+                          ? Space.huge
+                          : Space.xxl
+                    : Space.lg)
+              : Space.xs),
     );
     final shift = -bounds.topLeft;
     final placed = {
@@ -205,7 +218,7 @@ class FabricFlow extends StatelessWidget {
         LayoutBuilder(
           builder: (context, size) => bounds.width <= size.maxWidth
               ? Center(child: graph)
-              : FabricSideScroll(child: graph),
+              : FittedBox(fit: BoxFit.scaleDown, child: graph),
         ),
         for (final line in plain) view.markdown(line),
       ],
@@ -266,6 +279,7 @@ class _Edges extends CustomPainter {
       return horizontal ? Offset(0, at) : Offset(at, 0);
     }
 
+    final outer = nodes.values.reduce((a, b) => a.expandToInclude(b));
     for (final (i, (from, to, label)) in edges.indexed) {
       final a = nodes[from]!, b = nodes[to]!;
       final forward = _forward(edges[i]);
@@ -279,15 +293,19 @@ class _Edges extends CustomPainter {
         c1 = start + (horizontal ? Offset(pull, 0) : Offset(0, pull));
         c2 = end - (horizontal ? Offset(pull, 0) : Offset(0, pull));
       } else {
-        // A return edge leaves and re-enters on the outer side.
-        start = horizontal ? a.bottomCenter : a.centerRight;
-        end = horizontal ? b.bottomCenter : b.centerRight;
-        const out = Space.xl;
+        // Leave each layer through the gap beside it. The entire return
+        // segment, including its label, clears even the deepest sibling.
+        start = horizontal ? a.centerRight : a.bottomCenter;
+        end = horizontal ? b.centerLeft : b.topCenter;
         final far = horizontal
-            ? math.max(start.dy, end.dy) + out
-            : math.max(start.dx, end.dx) + out;
-        c1 = horizontal ? Offset(start.dx, far) : Offset(far, start.dy);
-        c2 = horizontal ? Offset(end.dx, far) : Offset(far, end.dy);
+            ? (outer.bottom + size.height) / 2
+            : (outer.right + size.width) / 2;
+        c1 = horizontal
+            ? Offset(a.right + Space.md, far)
+            : Offset(far, a.bottom + Space.md);
+        c2 = horizontal
+            ? Offset(b.left - Space.md, far)
+            : Offset(far, b.top - Space.md);
       }
       final lit = active.contains(from) && active.contains(to);
       final color = lit
@@ -301,15 +319,24 @@ class _Edges extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..color = color;
       // Stop the line at the arrow's base so the tip stays sharp.
-      final theta = (end - c2).direction;
+      final approach = horizontal
+          ? Offset(c2.dx, end.dy)
+          : Offset(end.dx, c2.dy);
+      final theta = (end - (forward ? c2 : approach)).direction;
       final tip = end - Offset.fromDirection(theta, 1);
       final base = tip - Offset.fromDirection(theta, 7);
-      canvas.drawPath(
-        Path()
-          ..moveTo(start.dx, start.dy)
-          ..cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, base.dx, base.dy),
-        paint,
-      );
+      final path = Path()..moveTo(start.dx, start.dy);
+      if (forward) {
+        path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, base.dx, base.dy);
+      } else {
+        path
+          ..lineTo(horizontal ? c1.dx : start.dx, horizontal ? start.dy : c1.dy)
+          ..lineTo(c1.dx, c1.dy)
+          ..lineTo(c2.dx, c2.dy)
+          ..lineTo(approach.dx, approach.dy)
+          ..lineTo(base.dx, base.dy);
+      }
+      canvas.drawPath(path, paint);
       canvas.drawPath(
         Path()
           ..moveTo(tip.dx, tip.dy)
@@ -325,8 +352,7 @@ class _Edges extends CustomPainter {
         Paint()..color = color,
       );
       if (label.isEmpty) continue;
-      final mid =
-          (start * 1 + c1 * 3 + c2 * 3 + end * 1) / 8; // cubic at t = .5
+      final mid = forward ? (start + c1 * 3 + c2 * 3 + end) / 8 : (c1 + c2) / 2;
       final text = TextPainter(
         text: TextSpan(
           text: label,

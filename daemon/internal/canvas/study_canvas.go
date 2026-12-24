@@ -252,7 +252,7 @@ func ValidateStudyMaterials(d StudyDocument, root *os.Root, dir string, standalo
 		return errors.Is(err, os.ErrNotExist) || err == nil && st.Mode().IsRegular()
 	}
 	for _, a := range d.Objects {
-		if a.Format != "" && (a.Type != "text" || (a.Format != "text" && a.Format != "markdown")) {
+		if a.Type != "widget" && a.Format != "" && (a.Type != "text" || (a.Format != "text" && a.Format != "markdown")) {
 			return invalid("卡片文字格式")
 		}
 		if a.PositionLocked && d.Version < StudyPositionLockFormat {
@@ -303,7 +303,7 @@ func ValidateStudyMaterials(d StudyDocument, root *os.Root, dir string, standalo
 			return invalid("折叠高度")
 		}
 		switch a.Type {
-		case "pdfdoc", "conversation", "lecture", "text", "image", "pdf", "video", "note", "explanation", "knowledge", "practice":
+		case "widget", "pdfdoc", "conversation", "lecture", "text", "image", "pdf", "video", "note", "explanation", "knowledge", "practice":
 		default:
 			return invalid("卡片类型")
 		}
@@ -551,7 +551,7 @@ func (l *Service) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 		}
 		if id == "" {
 			switch object.Type {
-			case "text", "pdf", "pdfdoc", "image", "video", "conversation":
+			case "widget", "text", "pdf", "pdfdoc", "image", "video", "conversation":
 			case "practice":
 				if object.Generation != "desk-quiz" || !ValidStudyID(object.DocumentID) {
 					return d, ErrStudyInvalid

@@ -35,6 +35,9 @@ func patchedDeskCard(before StudyObject, op DeskOperation) StudyObject {
 			}
 		}
 	}
+	if c.Type == "widget" && (c.Text != before.Text || c.Format != before.Format) {
+		c.Responses = nil
+	}
 	return c
 }
 
@@ -93,7 +96,11 @@ func planDeskEdit(d *StudyDocument, draft *DeskDraft, op DeskOperation, capture 
 					return ErrStudyInvalid
 				}
 			}
-			d.Objects[index] = patchedDeskCard(card, op)
+			patched := patchedDeskCard(card, op)
+			if patched.Type == "widget" && !validWidgetSource(patched.Format, patched.Text) || patched.Type != "widget" && widgetFormat(patched.Format) {
+				return ErrStudyInvalid
+			}
+			d.Objects[index] = patched
 		} else {
 			for index, e := range d.Connections {
 				if e.From == op.ID || e.To == op.ID {

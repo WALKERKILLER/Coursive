@@ -82,7 +82,7 @@ func (s *Server) drawerTool(w http.ResponseWriter, r *http.Request) (any, error)
 				return drawerReceipt(d), nil
 			}
 		}
-		g.Direct = opts.Get("auto_apply") == "1"
+		g.Direct = opts.Get("auto_apply") == "1" && opts.Get("widget") != "1"
 		out, e := s.stageDeskDraft(w, r, ctx, g)
 		return out, studyError(e)
 	case "create_canvas_quiz":

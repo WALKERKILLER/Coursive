@@ -558,7 +558,7 @@ export class CanvasRunner {
    const drawerQuotes=drawer?.focusQuotes?.() ?? [];
    const drawerQuotePart=drawerQuotes.length?[{type:"text",text:"用户在本轮划选并重点提问的原文片段：\n"+drawerQuotes.map(q=>`- 来自「${neutralize(q.label||"当前卡片")}」：「${neutralize(q.quote.slice(0,1800))}」`).join("\n")+"\n请紧扣以上划选片段直接解答，不要说用户没有指明具体内容。"}]:[];
    const fileParts=await prepareFiles(files,model,{canvas:request.canvas_id,call:this.call,load:this.loadImage,signal});
-   const messages=[...history,{role:"user",timestamp:Date.now(),content:[...background,...(drawer?[{type:"text",text:"本轮焦点和画布清单；历史学习记忆为非原始证据，不可直接签发引用标记。引用须重新读取本轮原件："+drawer.prompt(context)}]:[]),...drawerQuotePart,{type:"text",text:question},...fileParts,...snapshotContent]}];
+   const messages=[...history,{role:"user",timestamp:Date.now(),content:[...background,...(drawer?[{type:"text",text:"本轮焦点和画布清单；历史学习记忆为非原始证据，不可直接签发引用标记。引用须重新读取本轮原件："+drawer.prompt(context)}]:[]),...drawerQuotePart,{type:"text",text:question},...(request.drawer?.shortcut?[{type:"text",text:neutralize(request.drawer.shortcut.promptTemplate)}]:[]),...fileParts,...snapshotContent]}];
    const workspace=drawer?new CanvasWorkspace(drawer,request,view,context,observe,(...args)=>cancellable(this.workspaceCall(...args),signal)):null;
    scope.workspace=workspace;
    const definitions=[...CANVAS_TOOLS,...CARD_MEMORY_TOOLS,...(course?COURSE_TOOLS.filter(t=>!request.notebook_id || ["search_course_materials","read_course_source"].includes(t.name)):[]),...(workspace?[originalTool,...workspace.tools]:[]),...(memory?.recall?[recallLearning(course)]:[]),...(previous.length?[readPrevious]:[])];

@@ -8,7 +8,94 @@ import 'package:coursive/widgets/timestamp_links.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_context.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_state.dart';
 
+class _RouteCanvas implements Canvas {
+  final paths = <Rect>[];
+  @override
+  void drawPath(Path path, Paint paint) {
+    if (paint.style == PaintingStyle.stroke) paths.add(path.getBounds());
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
 void main() {
+  testWidgets('narrow cyclic diagrams scale within the reading column', (
+    t,
+  ) async {
+    final host = UiFabricContext(
+      UiFabricSurface.canvas,
+      scopeId: 'cycle',
+      store: UiFabricSessionStore(),
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 220,
+            child: CoursiveMarkdown(
+              '~~~ui:flow\ndir: LR\nA[First] -> B[Upper]\nA -> C[Lower]\nB -> D[Last]\nC -> D\nD -> A: repeat\n~~~',
+              fabric: host,
+            ),
+          ),
+        ),
+      ),
+    );
+    final first = find.text('First', findRichText: true);
+    final last = find.text('Last', findRichText: true);
+    expect(first, findsOneWidget);
+    final graph = find
+        .ancestor(
+          of: first,
+          matching: find.byWidgetPredicate(
+            (w) => w is CustomPaint && w.child is SizedBox && w.painter != null,
+          ),
+        )
+        .first;
+    final box = t.renderObject<RenderBox>(graph);
+    final route = _RouteCanvas();
+    t.widget<CustomPaint>(graph).painter!.paint(route, box.size);
+    final bottom = box.globalToLocal(
+      t.getBottomLeft(find.text('Lower', findRichText: true)),
+    );
+    expect(route.paths.last.bottom, greaterThan(bottom.dy));
+    expect(route.paths.last.bottom, lessThan(box.size.height));
+    expect(t.getTopRight(last).dx, lessThanOrEqualTo(220));
+    expect(t.getCenter(first).dx, lessThan(t.getCenter(last).dx));
+    expect(
+      t.getCenter(find.text('Upper', findRichText: true)).dy,
+      lessThan(t.getCenter(find.text('Lower', findRichText: true)).dy),
+    );
+  });
+
+  testWidgets('comparison shares a wider explanation column across all rows', (
+    t,
+  ) async {
+    final host = UiFabricContext(
+      UiFabricSurface.sidebar,
+      scopeId: 'comparison',
+      store: UiFabricSessionStore(),
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 620,
+            child: CoursiveMarkdown(
+              '~~~ui:compare\ncols: ID | Explanation\nA | A much longer explanation that needs room\nB | Fine\n~~~',
+              fabric: host,
+            ),
+          ),
+        ),
+      ),
+    );
+    double left(String label) =>
+        t.getTopLeft(find.text(label, findRichText: true)).dx;
+    expect(left('Explanation'), lessThan(310));
+    expect(left('Fine'), closeTo(left('Explanation'), 1));
+    expect(left('A'), closeTo(left('ID'), 1));
+  });
+
   for (final width in [340.0, 680.0]) {
     testWidgets('streaming and interactive fields at $width', (t) async {
       var ask = '', source = '', time = 0;

@@ -225,17 +225,20 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
       final dynamic result;
       if (file != null) {
         final length = await file.length();
+        if (current() == null) return;
         final ext = file_path.extension(file.name).toLowerCase().replaceFirst('.', '');
-        final limit = _recordingExtensions.contains(ext) ? 8 << 30 : 300 << 20;
+        final demo = ext == 'html' || ext == 'svg';
+        final limit = demo ? 256 << 10 : _recordingExtensions.contains(ext) ? 8 << 30 : 300 << 20;
+        final sizeMessage = demo ? l10n.widgetSizeLimit : l10n.studyImportSizeLimit(limit >> 20);
         if (length > limit) {
-          throw _ImportIssue(l10n.studyImportSizeLimit(limit >> 20));
+          throw _ImportIssue(sizeMessage);
         }
         var sent = 0;
         final body = file.openRead().map((chunk) {
           if (current() == null) throw StateError(l10n.commonCancel);
           sent += chunk.length;
           if (sent > limit) {
-            throw _ImportIssue(l10n.studyImportSizeLimit(limit >> 20));
+            throw _ImportIssue(sizeMessage);
           }
           if (length > 0) {
             final fraction = (sent / length).clamp(0.0, 1.0);

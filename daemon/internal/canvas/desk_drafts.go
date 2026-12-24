@@ -111,6 +111,9 @@ func DeskStatus(d StudyDocument, id string) DeskDecision {
 	return DeskDecision{ID: id, State: "pending"}
 }
 
+// Include the JSON-escaped source and the previous version for undo.
+const deskDraftLimit = 4 << 20
+
 func ReadDeskDraft(r *os.Root, dir, task string) (DeskDraft, error) {
 	var draft DeskDraft
 	if !NotebookID.MatchString(task) {
@@ -121,11 +124,11 @@ func ReadDeskDraft(r *os.Root, dir, task string) (DeskDraft, error) {
 		return draft, e
 	}
 	defer f.Close()
-	b, e := io.ReadAll(io.LimitReader(f, 512<<10+1))
+	b, e := io.ReadAll(io.LimitReader(f, deskDraftLimit+1))
 	if e != nil {
 		return draft, e
 	}
-	if len(b) > 512<<10 || json.Unmarshal(b, &draft) != nil || draft.ID != task || len(draft.Operations) == 0 || len(draft.Operations) > 80 {
+	if len(b) > deskDraftLimit || json.Unmarshal(b, &draft) != nil || draft.ID != task || len(draft.Operations) == 0 || len(draft.Operations) > 80 {
 		return draft, ErrStudyInvalid
 	}
 	return draft, nil
@@ -158,6 +161,9 @@ func DeskNote(op DeskOperation) StudyObject {
 		c = *op.Materialized
 	} else {
 		c = StudyObject{Type: "text", Title: op.Title, Text: op.Text, Format: op.Format, W: 360, H: 180}
+	}
+	if op.Op == "add_widget_card" {
+		c.Type = "widget"
 	}
 	if op.Op == "upsert_term_card" {
 		c.TermScope, c.TermSlug = op.Scope, op.Slug
@@ -204,7 +210,7 @@ func PlanDeskChanges(d *StudyDocument, draft *DeskDraft, capture bool) error {
 			if err := planDeskEdit(d, draft, op, capture); err != nil {
 				return err
 			}
-		case "move", "add", "add_material_card", "add_lecture_card", "add_quiz_card":
+		case "move", "add", "add_widget_card", "add_material_card", "add_lecture_card", "add_quiz_card":
 			if op.X == nil || op.Y == nil || !finite(*op.X) || !finite(*op.Y) || op.From != "" || op.To != "" || op.FromEdge != "" || op.ToEdge != "" {
 				return ErrStudyInvalid
 			}
@@ -212,7 +218,7 @@ func PlanDeskChanges(d *StudyDocument, draft *DeskDraft, capture bool) error {
 				if card != nil || !deskEditable(d, op.Layer) {
 					return DeskError("新增卡片标识或图层已改变")
 				}
-				if strings.TrimSpace(op.Title) == "" || len(op.Title) > 960 || len(op.Text) > 64000 {
+				if strings.TrimSpace(op.Title) == "" || len(op.Title) > 960 || op.Op != "add_widget_card" && len(op.Text) > 64000 {
 					return ErrStudyInvalid
 				}
 				d.Objects = append(d.Objects, DeskNote(op))
@@ -295,7 +301,7 @@ func UndoDeskChanges(d *StudyDocument, draft DeskDraft, memory ...CanvasMemory) 
 			}
 		case "update", "remove", "disconnect":
 			keep = !undoDeskEdit(d, draft.Edits[op.ID], op)
-		case "add", "add_material_card", "add_lecture_card", "add_quiz_card", "upsert_term_card":
+		case "add", "add_widget_card", "add_material_card", "add_lecture_card", "add_quiz_card", "upsert_term_card":
 			if op.Op == "upsert_term_card" && draft.Edits[op.ID].Card != nil {
 				keep = !undoDeskEdit(d, draft.Edits[op.ID], termUpdate(op))
 				break
@@ -492,7 +498,7 @@ func (l *Service) StageDeskDraft(ctx context.Context, id, task string, proposal 
 	if e != nil {
 		return DeskDraft{}, e
 	}
-	if len(b) > 512<<10 {
+	if len(b) > deskDraftLimit {
 		return DeskDraft{}, ErrStudyLimit
 	}
 	proposal.Decision = DeskStatus(d, task)
@@ -632,7 +638,7 @@ func (l *Service) DecideVerifiedDeskDraft(ctx context.Context, id, task, action 
 				if err != nil {
 					return state, err
 				}
-				if len(data) > 512<<10 {
+				if len(data) > deskDraftLimit {
 					return state, ErrStudyLimit
 				}
 				previous, err := r.ReadFile(file)
@@ -676,6 +682,14 @@ func (l *Service) DecideVerifiedDeskDraft(ctx context.Context, id, task, action 
 			}
 			if op.Op == "update" {
 				patch.Fields[op.ID] = append(patch.Fields[op.ID], op.Fields...)
+				// The host owns responses. Apply the same field mask in
+				// both directions when replacing the program resets state.
+				if prev := draft.Edits[op.ID].Card; prev != nil && prev.Type == "widget" {
+					changed := patchedDeskCard(*prev, op)
+					if changed.Text != prev.Text || changed.Format != prev.Format {
+						patch.Fields[op.ID] = append(patch.Fields[op.ID], "responses")
+					}
+				}
 			}
 			if op.Op == "upsert_term_card" && draft.Edits[op.ID].Card != nil {
 				patch.Fields[op.ID] = append(patch.Fields[op.ID], termUpdate(op).Fields...)

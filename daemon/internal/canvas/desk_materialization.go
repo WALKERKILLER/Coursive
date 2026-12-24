@@ -12,7 +12,7 @@ func NormalizeDeskOperations(d *DeskDraft, version int) error {
 	for i := range d.Operations {
 		op := &d.Operations[i]
 		if op.RequestedWidth != nil || op.RequestedHeight != nil {
-			if version < 2 || (op.Op != "add" && op.Op != "update" && op.Op != "upsert_term_card") || !validDeskDimension(op.RequestedWidth, 240, 1400) || !validDeskDimension(op.RequestedHeight, 120, 1800) {
+			if version < 2 || (op.Op != "add" && op.Op != "add_widget_card" && op.Op != "update" && op.Op != "upsert_term_card") || !validDeskDimension(op.RequestedWidth, 240, 1400) || !validDeskDimension(op.RequestedHeight, 120, 1800) {
 				return ErrStudyInvalid
 			}
 		}
@@ -47,8 +47,19 @@ func NormalizeDeskOperations(d *DeskDraft, version int) error {
 					op.Width, op.Height = 560, 420
 				}
 			}
+		case "add_widget_card":
+			if version < 2 || op.Path != "" || op.LectureID != "" || op.QuizID != "" || !validWidgetSource(op.Format, op.Text) {
+				return ErrStudyInvalid
+			}
+			op.Width, op.Height = 600, 420
+			if op.RequestedWidth != nil {
+				op.Width = *op.RequestedWidth
+			}
+			if op.RequestedHeight != nil {
+				op.Height = *op.RequestedHeight
+			}
 		case "update":
-			if op.Format != "" && op.Format != "text" && op.Format != "markdown" {
+			if op.Format != "" && op.Format != "text" && op.Format != "markdown" && !widgetFormat(op.Format) {
 				return ErrStudyInvalid
 			}
 		case "add_quiz_card":

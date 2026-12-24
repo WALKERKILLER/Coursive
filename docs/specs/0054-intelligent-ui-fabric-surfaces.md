@@ -55,6 +55,12 @@ Non-goals: introducing WebView as a default widget host; modifying `StudyCard.te
 - Each supported, closed teaching block in a completed sidebar turn, excluding `ui:actions`, offers a single-block "pin to canvas" action that creates one compact Markdown card carrying `# <title>`, the block's Markdown source, turn provenance `sources` anchors, idempotent `generation = studyPinGeneration(session, '$turnId#$blockHash')`, and migrated state in `card.responses`. Pinning pushes one undo entry via `d.checkpoint()`, reveals an already-pinned card instead of duplicating it, and emits the existing `answer_pasted` signal.
 - Because widget interaction writes only to `StudyCard.responses`, `_rebaseMarkdownNotes` UTF-16 passage anchors on `card.text` remain intact. Saving a card removes stale `_ui.*` keys from live and serialized responses, including obsolete source, expansion and filter toggles. Source view, compact expansion, sorting and filtering are local controls. Duplicate normalized blocks use their occurrence in document order to distinguish identities. The first keeps the original hash. Daemon validation in [study_context.go](../../daemon/internal/canvas/study_context.go) enforces bounded key count and string lengths on `StudyObject.Responses`.
 
+### Historical teaching blocks
+
+On a canvas, steps start expanded unless a saved choice overrides them. Comparison columns share space according to text length. Flow layouts reserve an outside lane for return edges and scale down to the reader width.
+
+[Component tests](../../app/test/ui_fabric_components_test.dart) cover narrow cyclic layouts and column alignment. [Canvas tests](../../app/test/ui_fabric_canvas_test.dart) cover step expansion, collapse and follow-up questions.
+
 ## Plan
 
 1. Build `app/lib/widgets/ui_fabric/` core parser, registry, surface policy, state store and Tier 0 upgrades ([UF-02 #175](https://github.com/WALKERKILLER/Coursive/issues/175)).

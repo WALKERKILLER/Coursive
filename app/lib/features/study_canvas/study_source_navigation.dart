@@ -68,6 +68,18 @@ mixin StudySourceNavigation on EvidenceBase {
   @override
   bool followCanvasReference(CoursiveRef ref, String lecture) {
     if (ref is CanvasRef && ref.canvasId == widget.canvasId) {
+      final card = document?.cardById(ref.cardId);
+      if (!ref.ink && card != null && card.onCanvas && document!.visible(card.layer)) {
+        final page = ref.page, seconds = ref.seconds;
+        if (page != null && page > 0 && page <= card.pageCount && (card.type == 'pdfdoc' || card.type == 'pdf')) {
+          unawaited(focusSource(StudyAnchor(id: studyId(), objectId: card.id, kind: 'pdf', page: page)));
+          return true;
+        }
+        if (seconds != null && seconds >= 0 && seconds <= 604800 && (card.type == 'lecture' || card.type == 'video')) {
+          showCanvasReference(card, time: seconds * 1000);
+          return true;
+        }
+      }
       return canvasScope.transfer.showExportTarget(ref.targetId);
     }
     if (ref is TimeRef && ref.quote == null) {

@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'study_document.dart';
+import 'drawer_shortcuts.dart';
 import 'study_attachment.dart';
 import 'study_ink_cluster.dart';
 import 'study_snapshot_capture.dart' show captureInk;
@@ -165,6 +166,63 @@ mixin CanvasDrawerWorkspace<W extends StatefulWidget> on CanvasDrawerBase<W> {
     await owner.mount.flush();
   }
 
+  Future<void> collectAnswer(StudyDocument doc, StudyCard? target, Map turn,
+      List<Map> archived, Object? ambient, Map<String, StudySnapshot?> images) async {
+    if (turn['result']?['recovery_action'] != null) return;
+    final appended = !owner.repository.persistence.remotePending && owner.edits.textCard == null &&
+        owner.edits.selectionTransform.transformSession == null &&
+        collectDrawerAnswer(doc, canvas, target, turn,
+          [...archived, if (ambient is Map) ambient], [
+            for (final chip in archived)
+              if (chip['attachment_id'] != null)
+                if (images[chip['id']] case final StudySnapshot shot)
+                  ...(shot.selection['sources'] as List? ?? const []).whereType<Map>(),
+          ]);
+    if (!appended) {
+      owner.toast(l10n.drawerShortcutUnavailable);
+      return;
+    }
+    final saved = await owner.mount.flush();
+    if (mounted) owner.toast(saved ? l10n.drawerShortcutSaved : l10n.studySaveFailed);
+  }
+
+  // Keep retries in this drawer only. Never put templates in saved turns.
+  final shortcutRetries = <String, ({String intent, DrawerShortcut? shortcut})>{};
+  void rememberShortcut(String id, String? intent, DrawerShortcut? shortcut) {
+    if (intent != 'widget' && intent != 'custom') return;
+    shortcutRetries.removeWhere((key, _) => !turns.any((t) => t['id'] == key));
+    shortcutRetries[id] = (intent: intent!, shortcut: shortcut);
+  }
+
+  List<DrawerShortcut> _shortcuts = [];
+  Future<void> loadShortcuts() async {
+    try {
+      final rows = await readShortcuts(canvas);
+      if (mounted && rows.isNotEmpty) setState(() => _shortcuts = rows);
+    } catch (_) {
+      // The drawer remains usable if preference storage is unavailable.
+    }
+  }
+
+  Future<void> _manageShortcuts(StudyDocument doc) async {
+    final rows = await showDialog<List<DrawerShortcut>>(
+      context: context,
+      builder: (_) => DrawerShortcutManager(rows: _shortcuts, doc: doc),
+    );
+    if (!mounted || rows == null || owner.document != doc) return;
+    try {
+      final saved = await writeShortcuts(canvas, rows);
+      if (!mounted) return;
+      if (saved) {
+        setState(() => _shortcuts = rows);
+        return;
+      }
+    } catch (_) {
+      // Keep the prior set when a local write fails.
+    }
+    if (mounted) owner.toast(l10n.drawerShortcutError);
+  }
+
   @override
   Widget suggestions() {
     final d = owner.document;
@@ -178,6 +236,8 @@ mixin CanvasDrawerWorkspace<W extends StatefulWidget> on CanvasDrawerBase<W> {
         final type = d.cardById(chip?['object_id'] as String? ?? '')?.type;
         final ink = chips.any((c) => c['kind'] == 'region');
         final video = type == 'lecture' || type == 'video' || chip?['kind'] == 'lesson';
+        final quote = chip?['kind'] == 'passage' || const {'text', 'pdf', 'pdfdoc'}.contains(type);
+        final scope = ink ? 'ink' : video ? 'video' : quote ? 'quote' : '';
         final actions = ink
             ? {
                 'hint': l10n.drawerHintIntent,
@@ -193,6 +253,7 @@ mixin CanvasDrawerWorkspace<W extends StatefulWidget> on CanvasDrawerBase<W> {
               }
             : chip != null
             ? {
+                if (quote) 'widget': l10n.drawerDemo,
                 'translate': l10n.drawerTranslateIntent,
                 'parse': l10n.drawerParseIntent,
                 'logic': l10n.drawerLogicIntent,
@@ -233,6 +294,20 @@ mixin CanvasDrawerWorkspace<W extends StatefulWidget> on CanvasDrawerBase<W> {
                     }
                     send(preset: action.value, intent: action.key);
                   }),
+                for (final row in _shortcuts)
+                  if (row['scope'] == 'all' || row['scope'] == scope)
+                    button(row['label'], () {
+                      if (ink && (!visuals || snapshots.keys.any((id) => !approvedImages.contains(id)))) {
+                        owner.toast(l10n.drawerApproveInk);
+                        return;
+                      }
+                      send(preset: row['label'], intent: 'custom', shortcut: row);
+                    }),
+                IconButton(
+                  tooltip: l10n.drawerManageShortcuts,
+                  icon: const Icon(Icons.add),
+                  onPressed: busy ? null : () => _manageShortcuts(d),
+                ),
               ],
             ],
           ),

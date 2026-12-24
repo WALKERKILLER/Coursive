@@ -581,6 +581,8 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
                             op['op'] == 'link_anchor' ||
                             op['op'] == 'upsert_term_card' ||
                             op['op'] == 'add_quiz_card' ||
+                            op['op'] == 'add_widget_card' ||
+                            op['op'] == 'update' ||
                             op['op'] == 'add_material_card' ||
                             op['op'] == 'add_lecture_card',
                       ))
@@ -747,7 +749,9 @@ class _DeskLayout {
     final rects = {for (final c in doc.cards) c.id: c.rect};
     final ops = (draft['operations'] as List).whereType<Map>();
     for (final op in ops.where((o) => o['op'] != 'connect')) {
-      final old = rects[op['id']], x = op['x'], y = op['y'];
+      final old = rects[op['id']];
+      final target = op['op'] == 'update' ? doc.cardById(op['id'] as String) : null;
+      final x = op['x'] ?? target?.rect.left, y = op['y'] ?? target?.rect.top;
       if (x is! num || y is! num) continue;
       final rect =
           Offset(x.toDouble(), y.toDouble()) &
@@ -757,9 +761,10 @@ class _DeskLayout {
                 (op['initial_height'] as num? ?? 180).toDouble(),
               ));
       final move = op['op'] == 'move';
-      final name = move ? doc.cards.where((c) => c.id == op['id']).firstOrNull?.title : op['title'];
+      final name = move ? doc.cards.where((c) => c.id == op['id']).firstOrNull?.title : op['title'] ?? target?.title;
       final title = move ? l10n.deskMoveCard('${name ?? l10n.coursesViewCards}') : '${name ?? ''}';
-      final body = move ? '' : (op['text'] as String? ?? '').trim();
+      final widgetCard = target?.type == 'widget' || op['op'] == 'add_widget_card';
+      final body = move || widgetCard ? '' : (op['text'] as String? ?? '').trim();
       cards.add((rect, title, body));
       rects[op['id'] as String] = rect;
       if (old != null) lines.add((old.center, rect.center));

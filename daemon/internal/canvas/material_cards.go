@@ -49,6 +49,8 @@ func (l *Service) materialCard(ctx context.Context, b spaces.Canvas, m spaces.Ma
 	card := StudyObject{ID: StudyID(), DocumentID: m.ID, Layer: "main", Title: Sanitize(name, "素材"), Path: m.Path, Source: m.Path, W: 600, H: 400}
 	ext := strings.ToLower(path.Ext(name))
 	switch ext {
+	case ".html", ".svg":
+		return importWidget(card, ext[1:], LocalUploadReader{ctx, f})
 	case ".mp4", ".mov", ".m4v", ".webm", ".mkv", ".m4a", ".wav", ".ogg", ".mp3":
 		card.Type = "video"
 	case ".png", ".jpg", ".jpeg", ".webp", ".gif":

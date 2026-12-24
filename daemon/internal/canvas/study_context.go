@@ -16,6 +16,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/walkerkiller/coursive/daemon/internal/office"
+	"github.com/walkerkiller/coursive/daemon/internal/portable"
 )
 
 type StudyAnchor struct {
@@ -121,6 +122,9 @@ type StudyContext struct {
 func StudyHash(s string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s))) }
 
 func StudyText(o StudyObject) string {
+	if o.Type == "widget" {
+		return portable.WidgetFallback(o.Format)
+	}
 	if len(o.Blocks) == 0 {
 		return o.Text
 	}
@@ -184,8 +188,17 @@ var fabricResponseKey = regexp.MustCompile(`^_ui\.[0-9a-f]{16}\.[a-z][a-z0-9_]{0
 
 func validateStudyContent(o StudyObject) error {
 	bad := func() error { return fmt.Errorf("%w：知识结构或来源无效", ErrStudyInvalid) }
+	if o.Type == "widget" && (!validWidgetSource(o.Format, o.Text) || len(o.Blocks) != 0 || o.Path != "" || o.Source != "" || o.Generation != "" || o.ConversationID != "") {
+		return bad()
+	}
 	exercises, widgets := 0, 0
 	for k, v := range o.Responses {
+		if o.Type == "widget" {
+			if k != "widget_state" || !validWidgetState(v) {
+				return bad()
+			}
+			continue
+		}
 		if strings.HasPrefix(k, "_ui.") {
 			widgets++
 			if widgets > 64 || len(k) > 53 || !fabricResponseKey.MatchString(k) || len(v) > 512 {
@@ -459,6 +472,9 @@ func (l *Service) StudyContext(ctx context.Context, id string, q StudyContextReq
 		text := StudyText(o)
 		anchor := StudyAnchor{ID: "object-" + o.ID, WorkspaceID: out.WorkspaceID, SpaceID: owner, ObjectID: o.ID, Kind: o.Type, DocumentID: o.DocumentID, Page: o.Page, SourceLectureID: o.SourceLectureID, OriginalPath: o.OriginalPath, Fingerprint: StudyHash(text)}
 		// Paged PDF cards still use the PDF source-anchor contract.
+		if anchor.Kind == "widget" {
+			anchor.Kind = "text"
+		}
 		if anchor.Kind == "pdfdoc" {
 			anchor.Kind = "pdf"
 		}

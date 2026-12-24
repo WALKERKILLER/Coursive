@@ -12,7 +12,10 @@ Widget fabricSteps(BuildContext context, FabricBinding view) {
   if (steps.isEmpty) return view.markdown(view.block.body);
   final theme = Theme.of(context);
   final cs = theme.colorScheme;
-  final open = (view.read('steps') ?? '').padRight(steps.length, '0').split('');
+  final initial = view.host.surface == UiFabricSurface.canvas ? '1' : '0';
+  final open = (view.read('steps') ?? '')
+      .padRight(steps.length, initial)
+      .split('');
   final count = open.take(steps.length).where((v) => v == '1').length;
   final all = count == steps.length;
   final ask = view.host.onAskFollowup;

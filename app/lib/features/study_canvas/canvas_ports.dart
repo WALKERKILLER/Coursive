@@ -681,7 +681,7 @@ abstract class CanvasDrawerBase<W extends StatefulWidget> extends State<W> {
   Future<void> continueFrom(StudyCard card, List history, String draft);
   void search(String value);
   void chooseFile(String path);
-  Future<void> send({String? preset, String? intent, Map<String, dynamic>? retryTurn});
+  Future<void> send({String? preset, String? intent, Map<String, dynamic>? shortcut, Map<String, dynamic>? retryTurn});
   Widget surface(BuildContext context);
   Map<String, dynamic>? get ambientFocus;
   Widget resourceMenu();

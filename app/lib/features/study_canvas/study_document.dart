@@ -17,6 +17,7 @@ import 'study_document_index.dart';
 import 'study_geometry.dart';
 import 'study_history.dart';
 import 'study_history_target.dart';
+import 'widget_sandbox.dart';
 import 'study_ink.dart';
 import 'study_plugin_objects.dart';
 export 'study_geometry.dart' show studyId;
@@ -285,8 +286,25 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     _plugins.boundsChanged = _edges.moved;
   }
 
+  // A save, recovery draft or exit between notifications must already see
+  // the newest state. Coalesce view and persistence notifications only.
+  Timer? _widgetChanges;
+  void saveWidgetState(StudyCard card, String state) {
+    if (cardById(card.id) != card || card.type != 'widget' || !editable(card.layer) ||
+        card.responses['widget_state'] == state || !validWidgetState(state)) {
+      return;
+    }
+    card.responses = {...card.responses, 'widget_state': state};
+    edit++;
+    _widgetChanges ??= Timer(const Duration(milliseconds: 250), () {
+      _widgetChanges = null;
+      notifyListeners();
+    });
+  }
+
   @override
   void dispose() {
+    _widgetChanges?.cancel();
     endNudge();
     _ink.pictures.dispose();
     _ink.retired = null;

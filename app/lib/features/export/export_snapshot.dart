@@ -84,10 +84,10 @@ class ExportSnapshot {
     for (final c in cards) {
       final sources = List.of(c.sources);
       final lines = [
-        if (c.text.isNotEmpty) portableFabricMarkdown(c.text),
+        if (c.type == 'widget') c.contentText else if (c.text.isNotEmpty) portableFabricMarkdown(c.text),
         for (final b in c.blocks) portableFabricMarkdown(blockMarkdown(b)),
         for (final entry in c.responses.entries)
-          if (!entry.key.startsWith('_ui.') && entry.value.isNotEmpty) '> ${entry.value}',
+          if (c.type != 'widget' && !entry.key.startsWith('_ui.') && entry.value.isNotEmpty) '> ${entry.value}',
       ];
       if (c.conversationId.isNotEmpty) {
         final tree = await conversation(c.conversationId);

@@ -48,6 +48,12 @@ Steps use numbered `name | detail` items. Cards use `front | back`. Comparisons 
 - Each supported kind converts deterministically with zero LLM calls: `ui:steps` to heading plus ordered list; `ui:formula` and `ui:plot` to display math plus parameter list; `ui:check` to question, choices and blockquote answer; `ui:cards` and `ui:compare` to GFM tables; `ui:flow` to ordered arrow list (or a Mermaid diagram for simple labels when the Obsidian export preference `obsidian.mermaid` is enabled, off by default); `ui:actions` stripped; `ui:ref` reduced to a concise label.
 - Converted body text passes through the existing `coursive://` and `[mm:ss]` link rewriter, honoring `NoDeepLinks` for Notion exports ([spec 0012](0012-obsidian-export.md), [spec 0013](0013-notion-sync.md)).
 
+### Authoring guidance
+
+Use GFM tables, numbered lists and Tier 0 callouts for ordinary structure, and `ui:check` for a short self-test. Flow, steps, compare and cards remain readable and exportable for existing documents. A diagram or simulation requested on the canvas uses a separate [widget proposal](0041-external-mcp-canvas-and-material-bridge.md#widget-proposals). Markdown never executes its source.
+
+[Prompt tests](../../agent/src/ui-fabric.test.mjs) check the authoring vocabulary and cost.
+
 ## Plan
 
 1. Align this spec with [0054-intelligent-ui-fabric-surfaces.md](0054-intelligent-ui-fabric-surfaces.md) and publish shared cross-platform fixtures under `docs/specs/fixtures/ui-fabric/cases.json` ([UF-01 #174](https://github.com/WALKERKILLER/Coursive/issues/174)).

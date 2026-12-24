@@ -43,7 +43,13 @@ func deskCtx(ctx context.Context, kind, id string) (context.Context, error) {
 	return ctx, badRequest("无效的画布类型")
 }
 func deskBody(w http.ResponseWriter, r *http.Request, out any) error {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 512<<10))
+	if r.PathValue("tool") == "propose" {
+		return deskBodyLimit(w, r, out, 2<<20)
+	}
+	return deskBodyLimit(w, r, out, 512<<10)
+}
+func deskBodyLimit(w http.ResponseWriter, r *http.Request, out any, limit int64) error {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(out); err != nil {
 		return badRequest("画布请求格式错误")
@@ -414,7 +420,7 @@ func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx cont
 		Base       string              `json:"base"`
 		Operations deskInputOperations `json:"operations"`
 	}
-	if e := deskBody(w, r, &q); e != nil {
+	if e := deskBodyLimit(w, r, &q, 2<<20); e != nil {
 		return nil, e
 	}
 	if !g.drawer && s.draftDeskTools == nil {
@@ -435,9 +441,14 @@ func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx cont
 			g.Task = digest([]byte(s.canvasForDesk(g.Kind, g.ID) + "|propose|" + q.RequestID))[:32]
 		}
 	}
-	if strings.HasPrefix(g.Session, "drawer-") {
+	if g.drawer {
+		if r.URL.Query().Get("widget") == "1" && (len(q.Operations) != 1 || q.Operations[0].Op != "add_widget_card") {
+			return nil, badRequest("不支持这种画布修改")
+		}
 		for _, op := range q.Operations {
 			switch op.Op {
+			case "add_widget_card":
+				q.StageOnly = true
 			case "add", "update", "remove", "connect", "disconnect", "add_quiz_card", "link_anchor", "upsert_term_card":
 			default:
 				return nil, badRequest("不支持这种画布修改")
@@ -456,6 +467,15 @@ func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx cont
 	})
 	if e != nil {
 		return nil, e
+	}
+	// A text-only update can replace executable content without naming a
+	// format. Use the captured card at the approved base, not caller fields.
+	if g.drawer {
+		for _, op := range draft.Operations {
+			if prior := draft.Edits[op.ID].Card; op.Op == "update" && prior != nil && prior.Type == "widget" {
+				q.StageOnly = true
+			}
+		}
 	}
 	out := map[string]any{"task": g.Task}
 	if g.Direct && !q.StageOnly {
