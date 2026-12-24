@@ -77,6 +77,8 @@ type Service struct {
 	running        bool
 	progress       *Progress
 	pendingSync    *pendingSync
+	idle           *folderBaseline
+	folderIO       *folderIO
 	lastResume     time.Time
 	saveGeneration uint64
 	lastPoll       time.Time

@@ -85,11 +85,14 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 		}
 		s.cfg = next
 	}
+	// A manual recovery must allow one subsequent automatic admission.
+	recovering := s.indexPausedLocked()
 	generation := s.saveGeneration
 	epoch := s.epoch
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	s.roundCancel = cancel
+	s.idle = nil
 	s.running = true
 	s.roundDone = make(chan struct{})
 	admitted = true
@@ -104,6 +107,10 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 		res.Rebind = errors.Is(err, errBridge)
 	}
 	s.mu.Lock()
+	if recovering || epoch != s.epoch || err != nil || ctx.Err() != nil || generation != s.saveGeneration ||
+		!res.converged() || s.pendingRefreshLocked() != (RefreshScope{}) {
+		s.idle = nil
+	}
 	if epoch != s.epoch {
 		s.cfg.PendingSave = true
 		if checkRoots() == nil {

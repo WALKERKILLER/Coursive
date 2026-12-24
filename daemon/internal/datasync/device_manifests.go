@@ -91,6 +91,13 @@ func (s *Service) mergeDeviceManifests(ctx context.Context, f *folderStorage, ma
 		}
 	}
 
+	if len(manifests) > 0 && manifests[0].Files == nil {
+		boot, _, err := s.bootstrapRecords(ctx, f, marker)
+		if err != nil {
+			return nil, nil, err
+		}
+		manifests[0] = boot[0]
+	}
 	combined := map[string]folderEntry{}
 	for _, m := range manifests {
 		for p, v := range m.Files {

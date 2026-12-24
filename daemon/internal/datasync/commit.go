@@ -74,7 +74,7 @@ func entity(p string) string {
 	return p
 }
 
-func (s *Service) prepareIncoming(ctx context.Context, i *installation, source, original string) error {
+func (s *Service) prepareIncoming(ctx context.Context, i *installation, source string, snap *roundSnapshot) error {
 	if i.name == "data/"+assistantPrefsRelative {
 		if err := s.Roots.preserveModelChoice(); err != nil {
 			return err
@@ -84,6 +84,10 @@ func (s *Service) prepareIncoming(ctx context.Context, i *installation, source, 
 	if i.oldHash != "" && (v.Deleted != 0 || len(v.Frontier) > 1) {
 		trash := filepath.Join(s.Roots.Library, TrashDir, "folder-"+hashPrefix(i.oldHash), filepath.FromSlash(i.name))
 		if err := safeWorkingPath(trash, s.Roots.Library); err != nil {
+			return err
+		}
+		original, err := snap.source(ctx, i.name)
+		if err != nil {
 			return err
 		}
 		if err := copyAside(original, trash); err != nil {
@@ -154,7 +158,7 @@ func (s *Service) commitEntities(ctx context.Context, snap *roundSnapshot, keys 
 				return err
 			}
 			i := installation{name: p, dest: abs, root: root, old: snap.files[p].revision, oldHash: snap.hashes[p], incoming: v}
-			if err = s.prepareIncoming(ctx, &i, staged[v.Hash], snap.files[p].Abs); err != nil {
+			if err = s.prepareIncoming(ctx, &i, staged[v.Hash], snap); err != nil {
 				if i.tmp != "" {
 					os.Remove(i.tmp)
 				}
@@ -182,6 +186,9 @@ func (s *Service) commitEntities(ctx context.Context, snap *roundSnapshot, keys 
 					}
 				}
 				continue
+			}
+			for _, i := range changes {
+				snap.cache.installed(ctx, i, snap.stats)
 			}
 		}
 		for _, p := range group {

@@ -20,6 +20,7 @@ type pendingSync struct {
 
 // Run polls the current connection after startup.
 func (s *Service) Run(ctx context.Context) {
+	s.cleanSnapshots()
 	s.cleanImports(24 * time.Hour)
 	s.mu.Lock()
 	s.loadLocked()
@@ -88,6 +89,7 @@ func (s *Service) cancelPendingSyncLocked() {
 
 func (s *Service) resetAutomaticSyncLocked() {
 	s.cancelPendingSyncLocked()
+	s.idle = nil
 	s.lastPoll = time.Time{}
 	s.lastResume = time.Time{}
 }
@@ -136,7 +138,7 @@ func (s *Service) runAutomaticSync(ctx context.Context, pending *pendingSync) bo
 	s.loadLocked()
 	due := s.automaticSyncDueLocked(pending)
 	s.mu.Unlock()
-	if !due {
+	if !due || pending == nil && s.folderUnchanged(ctx) {
 		return false
 	}
 	round, cancel := context.WithTimeout(ctx, 2*time.Hour)
@@ -160,6 +162,9 @@ func (s *Service) runAutomaticSync(ctx context.Context, pending *pendingSync) bo
 
 // Resume coalesces foreground refreshes.
 func (s *Service) Resume(ctx context.Context) (Result, error) {
+	if s.folderUnchanged(ctx) {
+		return Result{}, nil
+	}
 	return s.sync(ctx, func() bool {
 		if !s.cfg.FullLibrary || !s.cfg.Auto || !s.cfg.configured() || s.cfg.URL != "" && time.Since(s.lastResume) < 20*time.Second {
 			return false

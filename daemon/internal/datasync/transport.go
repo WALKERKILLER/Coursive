@@ -478,3 +478,29 @@ func (f *AndroidSAF) objects(ctx context.Context) (map[string]bool, error) {
 	}
 	return known, nil
 }
+
+// Keep the authorization lease alive while using the retained directory.
+// Other transports have no local filesystem metadata contract.
+func (f *folderStorage) localFolder() *LocalFolder {
+	t := f.Transport
+	if leased, ok := t.(*leasedFolder); ok {
+		t = leased.Transport
+	}
+	local, _ := t.(*LocalFolder)
+	return local
+}
+
+func (f *LocalFolder) version(name string) (fileVersion, error) {
+	if !validFolderPath(name) {
+		return fileVersion{}, os.ErrInvalid
+	}
+	name = filepath.FromSlash(name)
+	fi, err := f.root.Lstat(name)
+	if err != nil {
+		return fileVersion{}, err
+	}
+	if !fi.Mode().IsRegular() {
+		return fileVersion{}, fmt.Errorf("同步路径不是普通文件：%s", name)
+	}
+	return versionOf(f.root, name, fi), nil
+}

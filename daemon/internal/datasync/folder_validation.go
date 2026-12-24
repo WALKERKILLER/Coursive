@@ -160,15 +160,16 @@ func (e *indexConflict) Error() string { return fmt.Sprintf("%s：%s, %s", e.mes
 
 // Validate the projected library before installing its first file. The source
 // is either the verified staging object or the existing device file.
-func validateIndexes(library string, files map[string]folderEntry, source func(string) string) error {
+func validateIndexes(library string, files map[string]folderEntry, source func(string) (string, error), profile func() (dp.Profile, error), cache *folderCache) error {
+	checked := map[string]string{}
 	for p, e := range files {
 		if e.Deleted != 0 {
 			continue
 		}
-		abs := source(p)
+
 		switch {
 		case p == "data/profile/profile.json":
-			_, profile, err := dp.ReadLocal(abs, dp.Document)
+			profile, err := profile()
 			if err != nil {
 				return fmt.Errorf("%s: %w", p, err)
 			}
@@ -178,16 +179,28 @@ func validateIndexes(library string, files map[string]folderEntry, source func(s
 					return &indexConflict{p, image, "资料所引用的头像尚未到达"}
 				}
 			}
-		case p == "data/agent/sessions-meta.json":
-			if _, err := ReadFolderSessionMetadata(abs); err != nil {
-				return fmt.Errorf("%s: %w", p, err)
+		case p == "data/agent/sessions-meta.json" || strings.Contains(p, "/quizzes/") && strings.HasSuffix(p, ".json"):
+			checked[p] = e.Hash
+			if cache != nil && e.Hash != "" && cache.Indexes[p] == e.Hash {
+				continue
 			}
-		case strings.Contains(p, "/quizzes/") && strings.HasSuffix(p, ".json"):
-			var doc map[string]json.RawMessage
-			if err := ReadFolderIndex(abs, &doc); err != nil {
+			abs, err := source(p)
+			if err != nil {
+				return err
+			}
+			if p == "data/agent/sessions-meta.json" {
+				_, err = ReadFolderSessionMetadata(abs)
+			} else {
+				var doc map[string]json.RawMessage
+				err = ReadFolderIndex(abs, &doc)
+			}
+			if err != nil {
 				return fmt.Errorf("%s: %w", p, err)
 			}
 		}
 	}
-	return validateGraph(library, files, source)
+	if cache != nil {
+		cache.Indexes = checked
+	}
+	return validateGraph(library, files, source, cache)
 }
