@@ -46,3 +46,28 @@ func BenchmarkFanout(b *testing.B) {
 		<-fast
 	}
 }
+
+func BenchmarkNoSubscribers(b *testing.B) {
+	bus := New()
+	b.ReportAllocs()
+	for b.Loop() {
+		bus.Publish("progress", 42)
+	}
+}
+
+func TestUnsubscribeIsIdempotent(t *testing.T) {
+	bus := New()
+	first, removeFirst := bus.Subscribe()
+	second, removeSecond := bus.Subscribe()
+	removeFirst()
+	removeFirst()
+	bus.Publish("progress", 42)
+	if len(first) != 0 || len(second) != 1 {
+		t.Fatal("unsubscribed the wrong channel")
+	}
+	removeSecond()
+	bus.Publish("progress", 43)
+	if len(second) != 1 {
+		t.Fatal("last removed subscriber still received events")
+	}
+}
