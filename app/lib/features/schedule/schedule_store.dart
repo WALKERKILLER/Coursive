@@ -113,7 +113,7 @@ class ScheduleStore extends ChangeNotifier {
       final path = note ? '/api/lms/items' : '/api/schedule';
       final patch = {
         ...fields,
-        if (note) 'base': {'local_note': it.j['local_note'] ?? ''},
+        if (note) 'base': {'local_note': it.localNote},
       };
       _replace(
         ScheduleItem(
