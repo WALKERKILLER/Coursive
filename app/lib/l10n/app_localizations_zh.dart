@@ -7679,6 +7679,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyDefaultLayer => '学习笔记';
 
   @override
+  String get studyDamagedDocument => '无法读取画布数据，请保留原文件并检查备份。';
+
+  @override
   String get studyUnknownVersion => '画布版本不受支持';
 
   @override

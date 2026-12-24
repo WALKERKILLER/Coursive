@@ -13658,6 +13658,12 @@ abstract class AppLocalizations {
   /// **'学习笔记'**
   String get studyDefaultLayer;
 
+  /// No description provided for @studyDamagedDocument.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取画布数据，请保留原文件并检查备份。'**
+  String get studyDamagedDocument;
+
   /// No description provided for @studyUnknownVersion.
   ///
   /// In zh, this message translates to:

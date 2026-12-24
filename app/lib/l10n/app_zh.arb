@@ -4375,6 +4375,7 @@
     }
   },
   "studyDefaultLayer": "学习笔记",
+  "studyDamagedDocument": "无法读取画布数据，请保留原文件并检查备份。",
   "studyUnknownVersion": "画布版本不受支持",
   "studyLocalVideoError": "无法播放此视频。请检查本地文件后重新打开画布。",
   "localCourse": "本地课程",

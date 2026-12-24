@@ -232,28 +232,47 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     if (version is! int || version < 1 || version > currentFormatVersion) {
       throw FormatException(l10n.studyUnknownVersion);
     }
+    Never invalid() => throw FormatException(l10n.studyDamagedDocument);
+    List<Object?> items(String key, {bool optional = false}) {
+      final Object? value = m[key];
+      if (value == null && optional) return const [];
+      if (value is! List<Object?>) invalid();
+      return value;
+    }
+
+    Map row(Object? value) => value is Map ? value : invalid();
+    final Object? revision = m['revision'];
+    final Object? hash = m['base_hash'];
+    if (revision is! num || !revision.isFinite || revision != revision.truncate()) {
+      invalid();
+    }
+    if (hash != null && hash is! String) invalid();
+    final layers = items('layers');
+    if (layers.isEmpty) invalid();
     final d = DocumentModel();
     d.formatVersion = math.max(3, version);
-    d.revision = (m['revision'] as num).toInt();
-    d.baseHash = m['base_hash'] as String? ?? '';
-    d._legacyAppliedRuns = Set.unmodifiable((m['applied_runs'] as List? ?? []).cast<String>());
+    d.revision = revision.toInt();
+    d.baseHash = hash is String ? hash : '';
+    d._legacyAppliedRuns = Set.unmodifiable([
+      for (final id in items('applied_runs', optional: true)) id is String ? id : invalid(),
+    ]);
     if (m['camera'] case final Map c) {
       d.camera = Offset(studyNumber(c['x']), studyNumber(c['y']));
       d.zoom = studyNumber(c['z'], 1).clamp(.05, 8);
     }
     d.layers = [
-      for (final a in m['layers'] as List)
+      for (final a in layers.map(row))
         StudyLayer('${a['id']}', '${a['name']}', visible: a['visible'] == true, locked: a['locked'] == true),
     ];
     d.activeLayer = d.layers.first.id;
-    d.cards = [for (final a in m['objects'] as List) StudyCard.fromJson(a as Map)];
-    d.connections = [for (final a in m['connections'] as List? ?? []) StudyConnection.fromJson(a as Map)];
-    d.pluginObjects = [for (final a in m['plugin_objects'] as List? ?? []) StudyPluginObject.fromJson(a)];
+    d.cards = [for (final a in items('objects')) StudyCard.fromJson(row(a))];
+    d.connections = [for (final a in items('connections', optional: true)) StudyConnection.fromJson(row(a))];
+    d.pluginObjects = [for (final a in items('plugin_objects', optional: true)) StudyPluginObject.fromJson(a)];
     // Preserve the floor even after the last legacy link is removed.
     if (d.cards.any(_hasAnchorData)) {
       d.formatVersion = math.max(d.formatVersion, _anchorFormat);
     }
-    d.strokes = d._loadInk(m['strokes'] as List);
+    d.strokes = d._loadInk(items('strokes').map(row));
     // A candidate wrote position locks before assigning them a format.
     if (d.cards.any((card) => card.positionLocked)) {
       d.formatVersion = math.max(d.formatVersion, _positionLockFormat);
@@ -352,8 +371,8 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
 
   // Split legacy strokes only when the resulting document still fits. A
   // seam duplicates one sample and the generated IDs share the object namespace.
-  List<StudyStroke> _loadInk(List rows) {
-    final raw = [for (final row in rows) StudyStroke.fromJson(row as Map)];
+  List<StudyStroke> _loadInk(Iterable<Map> rows) {
+    final raw = [for (final row in rows) StudyStroke.fromJson(row)];
     bool longPen(StudyStroke s) => s.tool != 'highlighter' && s.points.length > 65;
     if (!raw.any(longPen)) return raw;
     final taken = {
