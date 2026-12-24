@@ -7,7 +7,7 @@ import 'package:coursive/features/settings/library_sync_page.dart';
 import 'package:coursive/features/settings/settings_common.dart';
 
 import '../test/support/study_canvas.dart' as fixture;
-import '../test/canvas_assistant_drawer_test.dart'
+import '../test/support/canvas_assistant_drawer.dart'
     show DrawerApi, board, show, query, byKey;
 
 // Run with flutter test --no-pub --concurrency=1 benchmark/ui_rebuilds_test.dart.

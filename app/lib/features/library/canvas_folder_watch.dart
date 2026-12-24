@@ -23,21 +23,31 @@ class CanvasFolderWatch {
       stop();
       return;
     }
-    final requested = path.joinAll([root, ...path.posix.split(libraryDir), ...path.posix.split(dir)]);
+    final requested = path.joinAll([
+      root,
+      ...path.posix.split(libraryDir),
+      ...path.posix.split(dir),
+    ]);
     if (_watched == requested) return;
     stop();
     final generation = _watchGeneration;
     _watched = requested;
     try {
       final base = await Directory(root).resolveSymbolicLinks();
-      final local = path.normalize(path.join(base, path.relative(requested, from: root)));
+      final local = path.normalize(
+        path.join(base, path.relative(requested, from: root)),
+      );
       final directory = Directory(local);
-      if (!path.isWithin(base, local) || !path.equals(await directory.resolveSymbolicLinks(), local)) {
+      if ((!path.equals(base, local) && !path.isWithin(base, local)) ||
+          !path.equals(await directory.resolveSymbolicLinks(), local)) {
+        if (generation == _watchGeneration) stop();
         return;
       }
       if (generation != _watchGeneration) return;
       _files = directory.watch().listen(
-        (_) => onChanged(),
+        (_) {
+          if (generation == _watchGeneration) onChanged();
+        },
         onError: (_) {
           if (generation == _watchGeneration) stop();
         },

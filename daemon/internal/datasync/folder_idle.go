@@ -7,19 +7,57 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
+	"sync/atomic"
 
 	"golang.org/x/text/unicode/norm"
 )
 
-// Published once, then immutable. The next round starts with a separate
-// cache so foreground probes can finish without owning the transfer gate.
+const idleObjectBatch = 128
+
+type idleReceipt struct {
+	Device          string
+	Video           bool
+	Avatar          string
+	Controls        map[string]fileVersion
+	Directory, Base fileVersion
+}
+
+// Only the cursor changes after publication. Probes can overlap without
+// retaining the service mutex during filesystem operations.
 type folderBaseline struct {
-	scope             folderScope
-	video             bool
-	avatar            string
-	files             map[string]cachedFile
-	controls, objects map[string]fileVersion
+	scope     folderScope
+	receipt   *idleReceipt
+	files     map[string]cachedFile
+	objects   map[string]fileVersion
+	bootstrap bootstrapReceipt
+	keys      []string
+	cursor    atomic.Uint64
+}
+
+func (cache *folderCache) baseline() *folderBaseline {
+	keys := slices.Collect(maps.Keys(cache.Objects))
+	slices.Sort(keys)
+	return &folderBaseline{scope: cache.Scope, receipt: cache.Idle, files: cache.Files, objects: cache.Objects, bootstrap: cache.Bootstrap, keys: keys}
+}
+
+func (l *LocalFolder) objectDirectory() fileVersion {
+	info, err := l.root.Lstat("objects")
+	if err != nil || !info.IsDir() {
+		return fileVersion{}
+	}
+	return versionOf(l.root, "objects", info)
+}
+
+func baseVersion(roots Roots, c config, library string) fileVersion {
+	name := filepath.Join(roots.Data, c.baseName(library))
+	info, err := os.Lstat(name)
+	if err != nil || !info.Mode().IsRegular() {
+		return fileVersion{}
+	}
+	return versionOf(nil, name, info)
 }
 
 func (r *Result) converged() bool {
@@ -29,7 +67,7 @@ func (r *Result) converged() bool {
 func (s *Service) canProbeLocked() bool {
 	c := s.cfg
 	last := c.Last
-	return s.idle != nil && !s.running && s.switchCancel == nil && s.seed == nil &&
+	return (s.idle != nil || s.restoreIdle) && !s.running && s.switchCancel == nil && s.seed == nil &&
 		c.localExchange() && c.Auto && c.FullLibrary && !c.PendingSave && s.pendingSync == nil &&
 		s.pendingRefreshLocked() == (RefreshScope{}) && last.converged()
 }
@@ -41,7 +79,7 @@ func (s *Service) folderUnchanged(ctx context.Context) bool {
 		s.mu.Unlock()
 		return false
 	}
-	baseline, c, generation := s.idle, s.cfg, s.saveGeneration
+	prior, c, generation, epoch := s.idle, s.cfg, s.saveGeneration, s.epoch
 	s.mu.Unlock()
 	if ctx.Err() != nil {
 		return false
@@ -50,24 +88,55 @@ func (s *Service) folderUnchanged(ctx context.Context) bool {
 	if err != nil {
 		return false
 	}
-	unchanged := baseline.matches(ctx, s.Roots, c, f.localFolder())
-	f.close()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return unchanged && ctx.Err() == nil && s.idle == baseline && generation == s.saveGeneration && s.canProbeLocked()
-}
-
-func (b *folderBaseline) matches(ctx context.Context, roots Roots, c config, local *LocalFolder) bool {
-	if local == nil || b.video != (c.Video != nil && *c.Video) {
+	defer f.close()
+	local := f.localFolder()
+	if local == nil {
 		return false
 	}
-	scope, ok := roots.folderScope(c, local)
-	scope.Library = b.scope.Library
-	if !ok || scope != b.scope {
+	scope, ok := s.folderScope(c, local)
+	if !ok {
+		return false
+	}
+	baseline := prior
+	if prior == nil {
+		marker, err := readMarker(ctx, f)
+		if err != nil || marker.Version != folderVersion || c.BoundTarget != scope.Target {
+			return false
+		}
+		scope.Library = marker.ID
+		cache := scope.load(s.Roots.Data)
+		if cache.Idle == nil || cache.Bootstrap.Marker != marker {
+			return false
+		}
+		baseline = cache.baseline()
+	} else {
+		scope.Library = prior.scope.Library
+	}
+	if scope != baseline.scope || !baseline.matches(ctx, s.Roots, c, local, prior == nil) {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if ctx.Err() != nil || s.idle != prior || generation != s.saveGeneration || epoch != s.epoch || c.Last != s.cfg.Last || !s.canProbeLocked() {
+		return false
+	}
+	s.idle = baseline
+	s.restoreIdle = false
+	return true
+}
+
+func (b *folderBaseline) matches(ctx context.Context, roots Roots, c config, local *LocalFolder, cold bool) bool {
+	r := b.receipt
+	if r.Device != c.DeviceID || r.Video != (c.Video != nil && *c.Video) || !r.Controls["devices/"+c.DeviceID+".json"].reliable() ||
+		r.Directory != local.objectDirectory() || r.Base != baseVersion(roots, c, b.scope.Library) {
+		return false
+	}
+	boot, ok := local.bootstrapVersions(b.bootstrap.Marker)
+	if !ok || boot.Mapping != b.bootstrap.Mapping || boot.Manifest != b.bootstrap.Manifest {
 		return false
 	}
 	controls := local.controlVersions(ctx)
-	if controls == nil || !maps.Equal(b.controls, controls) {
+	if controls == nil || !maps.Equal(r.Controls, controls) {
 		return false
 	}
 	library, err := roots.ScanLibrary(true)
@@ -79,13 +148,14 @@ func (b *folderBaseline) matches(ctx context.Context, roots Roots, c config, loc
 		return false
 	}
 	seen := make(map[string]bool, len(b.files))
+	var versions idleVersions
 	for _, f := range append(library, data...) {
 		p := norm.NFC.String(f.Path)
 		if !includeSyncFile(p, c.Video) {
 			continue
 		}
 		v, ok := b.files[p]
-		if ctx.Err() != nil || !ok || seen[p] || v.Version != versionOf(nil, f.Abs, f.revision) {
+		if ctx.Err() != nil || !ok || seen[p] || v.Version != versions.version(f.Abs, f.revision) {
 			return false
 		}
 		seen[p] = true
@@ -93,7 +163,20 @@ func (b *folderBaseline) matches(ctx context.Context, roots Roots, c config, loc
 	if len(seen) != len(b.files) {
 		return false
 	}
-	for h, want := range b.objects {
+	// A restarted process verifies every receipt once. Warm polls always
+	// cover directory edits and rotate through in-place object changes.
+	n := uint64(len(b.keys))
+	if n == 0 {
+		return true
+	}
+	count := min(n, idleObjectBatch)
+	if cold {
+		count = n
+	}
+	start := b.cursor.Add(count) - count
+	for i := range count {
+		h := b.keys[(start+i)%n]
+		want := b.objects[h]
 		if ctx.Err() != nil {
 			return false
 		}
@@ -176,7 +259,9 @@ func (s *Service) roundBootstrap(ctx context.Context, f *folderStorage, m folder
 
 // Only the publisher's own writes may amend the pre-read control set.
 // Pin their versions before checking the exact bytes the round produced.
-func (s *Service) finishFolder(ctx context.Context, f *folderStorage, c config, cache *folderCache, controls map[string]fileVersion, marker folderMarker, mapping MigrationMap, own string, out []byte, next map[string]folderEntry) {
+func (s *Service) finishFolder(ctx context.Context, f *folderStorage, c config, cache *folderCache, controls map[string]fileVersion, marker folderMarker, mapping MigrationMap, own string, out []byte, next map[string]folderEntry, enabled func(string) bool) {
+	cache.Idle = nil
+	defer cache.save(s.Roots.Data)
 	l := f.localFolder()
 	if marker.Version == 0 {
 		encoded, _ := json.Marshal(mapping)
@@ -192,11 +277,14 @@ func (s *Service) finishFolder(ctx context.Context, f *folderStorage, c config, 
 			return
 		}
 	}
-	b := &folderBaseline{scope: cache.Scope, video: c.Video != nil && *c.Video, files: cache.Files, controls: controls, objects: make(map[string]fileVersion, len(cache.Files)+2)}
-	complete := controls != nil && cache.Bootstrap.Marker.Version == folderVersion
+	receipt := &idleReceipt{Device: c.DeviceID, Video: c.Video != nil && *c.Video, Controls: controls, Directory: l.objectDirectory(), Base: baseVersion(s.Roots, c, cache.Scope.Library)}
+	objects := make(map[string]fileVersion, len(cache.Files))
+	boot := cache.Bootstrap
+	complete := controls != nil && boot.Marker.Version == folderVersion && receipt.Directory.reliable() && receipt.Base.reliable() &&
+		receipt.Directory.ID.Device == cache.Scope.Exchange.Device && boot.Mapping.ID.Device == cache.Scope.Exchange.Device && boot.Manifest.ID.Device == cache.Scope.Exchange.Device
 	matched := 0
 	for p, v := range next {
-		if !includeSyncFile(p, c.Video) || v.Deleted != 0 {
+		if !enabled(p) || v.Deleted != 0 {
 			continue
 		}
 		record, ok := cache.Files[p]
@@ -206,20 +294,16 @@ func (s *Service) finishFolder(ctx context.Context, f *folderStorage, c config, 
 			continue
 		}
 		matched++
-		b.objects[v.Hash] = object
+		objects[v.Hash] = object
 		if strings.HasPrefix(p, "data/profile/avatar-") {
-			b.avatar = strings.TrimPrefix(p, "data/")
+			receipt.Avatar = strings.TrimPrefix(p, "data/")
 		}
 	}
 	// Prune receipts for objects that are no longer represented locally.
-	cache.Objects = b.objects
-	cache.save(s.Roots.Data)
-	if !complete || matched != len(b.files) || ctx.Err() != nil {
+	cache.Objects = objects
+	if !complete || matched != len(cache.Files) || ctx.Err() != nil {
 		return
 	}
-	boot := cache.Bootstrap
-	b.objects[boot.Marker.MappingDigest] = boot.Mapping
-	b.objects[boot.Marker.BootstrapManifest] = boot.Manifest
 	v, err := l.version(own)
 	if err != nil || !v.reliable() {
 		return
@@ -229,6 +313,13 @@ func (s *Service) finishFolder(ctx context.Context, f *folderStorage, c config, 
 		return
 	}
 	controls[own] = v
+	for _, version := range controls {
+		if version.ID.Device != cache.Scope.Exchange.Device {
+			return
+		}
+	}
+	cache.Idle = receipt
+	b := cache.baseline()
 	s.mu.Lock()
 	s.idle = b
 	s.mu.Unlock()

@@ -93,6 +93,7 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 	defer cancel()
 	s.roundCancel = cancel
 	s.idle = nil
+	s.restoreIdle = false
 	s.running = true
 	s.roundDone = make(chan struct{})
 	admitted = true

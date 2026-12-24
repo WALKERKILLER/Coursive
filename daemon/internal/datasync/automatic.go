@@ -90,6 +90,7 @@ func (s *Service) cancelPendingSyncLocked() {
 func (s *Service) resetAutomaticSyncLocked() {
 	s.cancelPendingSyncLocked()
 	s.idle = nil
+	s.restoreIdle = false
 	s.lastPoll = time.Time{}
 	s.lastResume = time.Time{}
 }
@@ -166,7 +167,8 @@ func (s *Service) Resume(ctx context.Context) (Result, error) {
 		return Result{}, nil
 	}
 	return s.sync(ctx, func() bool {
-		if !s.cfg.FullLibrary || !s.cfg.Auto || !s.cfg.configured() || s.cfg.URL != "" && time.Since(s.lastResume) < 20*time.Second {
+		cooldown := s.cfg.URL != "" || (s.idle == nil && !s.cfg.PendingSave && s.pendingRefreshLocked() == (RefreshScope{}))
+		if !s.cfg.FullLibrary || !s.cfg.Auto || !s.cfg.configured() || cooldown && time.Since(s.lastResume) < 20*time.Second {
 			return false
 		}
 		s.lastResume = time.Now()

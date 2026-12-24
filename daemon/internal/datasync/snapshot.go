@@ -76,7 +76,7 @@ func (s *Service) snapshot(ctx context.Context, video *bool, cache *folderCache)
 		v := versionOf(nil, f.Abs, f.revision)
 		old := previous[f.Path]
 		digest := old.Hash
-		if v.reliable() && v == old.Version && digestOK(digest) {
+		if cache.accepts(f.Path, v) && v == old.Version && digestOK(digest) {
 			snap.lazy[f.Path] = v
 		} else {
 			digest, err = snap.capture(ctx, &f, v, !IsMedia(f.Path))
@@ -98,7 +98,7 @@ func (s *Service) snapshot(ctx context.Context, video *bool, cache *folderCache)
 				return nil, errProfileUnavailable
 			}
 		}
-		if cache != nil && v.reliable() {
+		if cache.accepts(f.Path, v) {
 			cache.Files[f.Path] = cachedFile{v, digest}
 		}
 		snap.files[f.Path] = f

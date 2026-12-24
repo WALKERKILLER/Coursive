@@ -233,7 +233,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	if c.localExchange() && s.seed == nil {
 		localFolder = f.localFolder()
 		if localFolder != nil {
-			scope, reusable = s.Roots.folderScope(c, localFolder)
+			scope, reusable = s.folderScope(c, localFolder)
 			if reusable {
 				controls = localFolder.controlVersions(ctx)
 			}
@@ -331,7 +331,15 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		}
 		listed = map[string]bool{}
 	}
-	inventory := &objectInventory{listed, snapshot, localFolder, cache}
+	// One lease protects downloads and temporary publication files, even
+	// when another process starts cleanup during a long transfer.
+	lease, e := newTransferLease(s.Roots.Data, stagePrefix)
+	if e != nil {
+		return result, e
+	}
+	defer lease.close()
+	stage := filepath.Join(s.Roots.Data, lease.name)
+	inventory := &objectInventory{listed: listed, snapshot: snapshot, local: localFolder, cache: cache, stage: stage}
 	checked := 0
 	for p := range paths {
 		if checked%50 == 0 {
@@ -412,11 +420,6 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		return result, err
 	}
 	// Stage and verify every incoming file before changing any working files.
-	stage, e := os.MkdirTemp(s.Roots.Data, "folder-stage-")
-	if e != nil {
-		return result, e
-	}
-	defer os.RemoveAll(stage)
 	staged := map[string]string{}
 	stageObject := func(entry Entry) error {
 		if staged[entry.Hash] != "" {
@@ -716,6 +719,12 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	}
 	s.mu.Unlock()
 	if profileErr != nil {
+		// A suspended profile is not a deletion. Keep the verified working
+		// subset for repair, but never acknowledge a partial round as idle.
+		if cache != nil {
+			cache.Idle = nil
+			cache.save(s.Roots.Data)
+		}
 		result.Errors = append(result.Errors, profileErr.Error())
 		result.Partial = true
 	}
@@ -728,7 +737,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		}
 	}
 	if cache != nil && !result.Partial && result.Waiting == 0 && failed == (RefreshScope{}) {
-		s.finishFolder(ctx, f, c, cache, controls, marker, mapping, own, out, next)
+		s.finishFolder(ctx, f, c, cache, controls, marker, mapping, own, out, next, enabled)
 	}
 	return result, nil
 }

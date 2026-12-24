@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded by [0135](0135-folder-idle-receipts.md)
 
 Class: architecture
 

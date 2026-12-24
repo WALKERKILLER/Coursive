@@ -78,6 +78,8 @@ type Service struct {
 	progress       *Progress
 	pendingSync    *pendingSync
 	idle           *folderBaseline
+	restoreIdle    bool
+	volumes        volumeCapabilities
 	folderIO       *folderIO
 	lastResume     time.Time
 	saveGeneration uint64
@@ -322,6 +324,7 @@ func (s *Service) loadLocked() {
 		var stored config
 		if err = json.Unmarshal(b, &stored); err == nil {
 			s.cfg = stored
+			s.restoreIdle = stored.Last.converged() && !stored.PendingSave && s.pendingRefreshLocked() == (RefreshScope{})
 		}
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {

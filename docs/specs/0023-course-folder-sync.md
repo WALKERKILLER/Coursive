@@ -18,6 +18,14 @@ One personal library is the replication unit across desktop and mobile. The [dat
 - Keep device identity, connection address, directory grant, sealed credentials and automatic settings through upgrade. Use the saved explicit video flag before a legacy media flag. Old course selections do not restrict the upgraded library. Import existing content as a union. A missing path outside the former selection conveys no deletion. Snapshot a single-manifest WebDAV inventory when initializing the exchange and import its live files with verified bytes. Legacy automatic connections wait for manual sync or explicit confirmation of the full scope. The exchange stores course files, canvases, notebooks, assistant sessions and learning memory unencrypted.
 - Backup restore retains its own preview and recovery contract. Removing an exchange connection leaves both local and remote files available.
 
+### Local directory discovery
+
+Automatic checks may skip a transfer only after a complete round with no pending save or reader refresh. A private checksummed receipt binds the device, destination, directory identities, format, selected media, local baseline, working files including the selected avatar, and observed control files including this device’s verified manifest. A restart checks every expected object version before resuming idle discovery. Unsupported identities, coarse change timestamps, incomplete rounds and invalid receipts fall back to synchronization. A foreground request without an idle baseline has a 20-second cooldown unless local work is pending.
+
+Each warm check compares local files, control files, bootstrap objects and the object directory, then rotates through at most 128 content objects. Directory changes trigger a round immediately. In-place damage can take one sweep to detect. Every transfer checks all locally required objects and repairs damage from verified bytes. A cached digest never authorizes replacing a working file.
+
+Snapshot and transfer directories hold exclusive leases during use. Cleanup skips links and active leases, and retains unleased legacy snapshots, staging directories and publication files for at least 24 hours.
+
 ## Plan
 
 Upgrade saved connections, enumerate portable files, verify peer objects, apply changes, then refresh open readers.
@@ -27,6 +35,8 @@ Upgrade saved connections, enumerate portable files, verify peer objects, apply 
 Use three isolated replicas on directory and WebDAV exchanges and exercise the Android bridge. Verify clock skew, reordered delivery, missing objects, record and canvas convergence, opt-out, path portability and legacy upgrade. Track native Windows, macOS and Android evidence separately from simulation.
 
 ## Evidence
+
+[Discovery and recovery tests](../../daemon/internal/datasync/folder_recovery_test.go) exercise timestamp precision, cold admission, profile recovery, rolling repair, foreground cooldown and temporary ownership. [Transfer tests](../../daemon/internal/datasync/folder_cache_test.go) verify repair and digest reuse across restarts.
 
 On 2026-12-09, `TestThreePlatformLibraryExchange` passed all six replica orders on both the shared directory (including the SAF HTTP client) and WebDAV in temporary macOS libraries. `TestLegacyExchangeUpgradeUnion` also passed for both transports. The platform workflow repeats these fixtures on native Windows and macOS and on an Android tablet emulator, and exercises the Android system picker and restart against its document provider.
 

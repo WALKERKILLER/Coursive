@@ -308,8 +308,8 @@ func (r Roots) scanData(idle *folderBaseline, document *[]byte) ([]File, error) 
 				if err := add("profile/" + dp.Document); err != nil {
 					return nil, err
 				}
-				if idle.avatar != "" {
-					if err := add(idle.avatar); err != nil {
+				if idle.receipt.Avatar != "" {
+					if err := add(idle.receipt.Avatar); err != nil {
 						return nil, err
 					}
 				}

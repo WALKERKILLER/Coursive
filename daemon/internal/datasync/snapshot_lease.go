@@ -9,7 +9,11 @@ import (
 	"time"
 )
 
-const snapshotPrefix = ".snapshot-"
+const (
+	snapshotPrefix = ".snapshot-"
+	stagePrefix    = "folder-stage-"
+	publishPrefix  = "folder-publish-"
+)
 
 // Lock a sibling before making the directory visible. Kernel locks survive
 // concurrent Run calls and are released automatically on process exit.
@@ -21,18 +25,26 @@ type snapshotLease struct {
 }
 
 func newSnapshotLease(data string) (*snapshotLease, error) {
+	return newTransferLease(data, snapshotPrefix)
+}
+
+func leaseOwner(prefix, id string) string {
+	return "." + strings.TrimPrefix(prefix, ".") + "owner." + id
+}
+
+func newTransferLease(data, prefix string) (*snapshotLease, error) {
 	root, err := os.OpenRoot(data)
 	if err != nil {
 		return nil, err
 	}
 	id := rand.Text()
-	owner := ".snapshot-owner." + id
+	owner := leaseOwner(prefix, id)
 	f, err := root.OpenFile(owner, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
 	if err != nil {
 		root.Close()
 		return nil, err
 	}
-	name := snapshotPrefix + id
+	name := prefix + id
 	if err = lockSnapshot(f); err == nil {
 		err = root.Mkdir(name, 0700)
 	}
@@ -69,11 +81,22 @@ func (s *Service) cleanSnapshots() {
 	}
 	for _, entry := range entries {
 		name := entry.Name()
-		id, ok := strings.CutPrefix(name, snapshotPrefix)
-		if !ok || id == "" || !entry.IsDir() {
+		var prefix string
+		switch {
+		case strings.HasPrefix(name, snapshotPrefix) && entry.IsDir():
+			prefix = snapshotPrefix
+		case strings.HasPrefix(name, stagePrefix) && entry.IsDir():
+			prefix = stagePrefix
+		case strings.HasPrefix(name, publishPrefix) && (entry.Type().IsRegular() || entry.IsDir()):
+			prefix = publishPrefix
+		default:
 			continue
 		}
-		owner := ".snapshot-owner." + id
+		id := strings.TrimPrefix(name, prefix)
+		if id == "" || strings.HasPrefix(id, "owner.") {
+			continue
+		}
+		owner := leaseOwner(prefix, id)
 		info, err := root.Lstat(owner)
 		if err == nil {
 			if !info.Mode().IsRegular() {
@@ -94,7 +117,7 @@ func (s *Service) cleanSnapshots() {
 		} else if errors.Is(err, os.ErrNotExist) {
 			// Older daemons did not take leases. Leave recent unmarked trees
 			// alone so an overlapping upgrade cannot reap a live transfer.
-			if info, err := root.Lstat(name); err == nil && info.IsDir() && time.Since(info.ModTime()) >= 24*time.Hour {
+			if info, err := root.Lstat(name); err == nil && (info.IsDir() || prefix == publishPrefix && info.Mode().IsRegular()) && time.Since(info.ModTime()) >= 24*time.Hour {
 				root.RemoveAll(name)
 			}
 		}

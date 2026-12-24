@@ -39,6 +39,7 @@ type objectInventory struct {
 	snapshot *roundSnapshot
 	local    *LocalFolder
 	cache    *folderCache
+	stage    string
 }
 
 type countedReader struct {
@@ -70,7 +71,7 @@ func (o *objectInventory) verify(ctx context.Context, f *folderStorage, dst io.W
 			return err
 		}
 		if o.cache != nil {
-			if probe && before.reliable() && before.Size == size && before == o.cache.Objects[h] {
+			if probe && before.ID.Device == o.cache.Scope.Exchange.Device && before.reliable() && before.Size == size && before == o.cache.Objects[h] {
 				return nil
 			}
 			delete(o.cache.Objects, h)
@@ -106,14 +107,21 @@ func (o *objectInventory) verify(ctx context.Context, f *folderStorage, dst io.W
 		if before != after || after.Size != size {
 			return errObjectMismatch
 		}
-		o.cache.Objects[h] = after
+		if after.ID.Device == o.cache.Scope.Exchange.Device {
+			o.cache.Objects[h] = after
+		}
 	}
 	return nil
 }
 
 func (s *Service) ensureObject(ctx context.Context, f *folderStorage, file File, h string, o *objectInventory) (bool, error) {
 	if o == nil {
-		o = &objectInventory{}
+		lease, err := newTransferLease(s.Roots.Data, stagePrefix)
+		if err != nil {
+			return false, err
+		}
+		defer lease.close()
+		o = &objectInventory{stage: filepath.Join(s.Roots.Data, lease.name)}
 	}
 	if o.listed == nil || o.listed[h] {
 		err := o.verify(uploadProbe(ctx), f, io.Discard, file.Size, h, true)
@@ -124,7 +132,7 @@ func (s *Service) ensureObject(ctx context.Context, f *folderStorage, file File,
 			return false, err
 		}
 	}
-	if err := s.publishVerified(ctx, f, file, h, o.snapshot); err != nil {
+	if err := o.publishVerified(ctx, f, file, h); err != nil {
 		return false, err
 	}
 	// The atomic publisher closes before rename. Re-read just this new object
@@ -139,7 +147,8 @@ func (s *Service) ensureObject(ctx context.Context, f *folderStorage, file File,
 
 // Stage and verify before publication, including for media and uncopied
 // cache hits. A late editor can invalidate the source but cannot change tmp.
-func (s *Service) publishVerified(ctx context.Context, f *folderStorage, file File, h string, snap *roundSnapshot) error {
+func (o *objectInventory) publishVerified(ctx context.Context, f *folderStorage, file File, h string) error {
+	snap := o.snapshot
 	var v fileVersion
 	var lazy bool
 	if snap != nil {
@@ -159,7 +168,7 @@ func (s *Service) publishVerified(ctx context.Context, f *folderStorage, file Fi
 			return errObjectMismatch
 		}
 	}
-	tmp, err := os.CreateTemp(s.Roots.Data, "folder-publish-")
+	tmp, err := os.CreateTemp(o.stage, publishPrefix)
 	if err != nil {
 		return err
 	}

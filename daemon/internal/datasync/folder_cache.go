@@ -8,6 +8,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
@@ -20,8 +22,7 @@ type fileVersion struct {
 }
 
 func (v fileVersion) reliable() bool {
-	// Do not infer stability on filesystems exposing only whole seconds.
-	return v.ID.Inode != 0 && v.Ctime%changeTimeTicks != 0
+	return v.ID.Inode != 0 && v.Ctime != 0
 }
 
 type cachedFile struct {
@@ -35,13 +36,56 @@ type folderScope struct {
 	Format                     fileVersion
 }
 
+// Cache positive evidence per mounted volume for this service. An individual
+// file can legitimately have a whole-second change time. Never write probes
+// into an exchange or reuse versions from unprobed nested mounts.
+type volumeCapabilities struct {
+	mu      sync.Mutex
+	precise map[uint64]bool
+}
+
+func (v *volumeCapabilities) supports(roots ...fileVersion) bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.precise == nil {
+		v.precise = make(map[uint64]bool)
+	}
+	for _, root := range roots {
+		if !root.reliable() {
+			return false
+		}
+		if root.Ctime%changeTimeTicks != 0 {
+			v.precise[root.ID.Device] = true
+		}
+	}
+	for _, root := range roots {
+		if !v.precise[root.ID.Device] {
+			return false
+		}
+	}
+	return true
+}
+
+func (c *folderCache) accepts(p string, version fileVersion) bool {
+	if c == nil || !version.reliable() {
+		return false
+	}
+	root := c.Scope.Working
+	if strings.HasPrefix(p, "data/") {
+		root = c.Scope.Private
+	}
+	return root.Device == version.ID.Device
+}
+
 func (c config) localExchange() bool {
 	return c.Kind == "folder" && c.LocalFolder != "" && c.BridgeURL == "" && c.URL == "" && !c.BackupOnly
 }
 
 // Capture the roots and local lineage before reading the exchange marker.
 // A remounted grant can resolve the same bookmark to a different directory.
-func (r Roots) folderScope(c config, local *LocalFolder) (folderScope, bool) {
+func (s *Service) folderScope(c config, local *LocalFolder) (folderScope, bool) {
+	r := s.Roots
+	var probes []fileVersion
 	var scope folderScope
 	scope.Target = c.targetID()
 	for _, dir := range []struct {
@@ -59,7 +103,9 @@ func (r Roots) folderScope(c config, local *LocalFolder) (folderScope, bool) {
 		if err != nil || !info.IsDir() {
 			return scope, false
 		}
-		*dir.id = versionOf(dir.root, dir.name, info).ID
+		v := versionOf(dir.root, dir.name, info)
+		probes = append(probes, v)
+		*dir.id = v.ID
 		if dir.id.Inode == 0 {
 			return scope, false
 		}
@@ -70,12 +116,12 @@ func (r Roots) folderScope(c config, local *LocalFolder) (folderScope, bool) {
 		return scope, false
 	}
 	scope.Format = versionOf(nil, name, info)
-	return scope, scope.Format.reliable()
+	return scope, scope.Format.ID.Device == scope.Working.Device && s.volumes.supports(append(probes, scope.Format)...)
 }
 
 // Disposable private receipts. Bump the version when validation rules change.
 // No entry is authoritative for deletion, lineage or a destination CAS.
-const folderCacheVersion = 1
+const folderCacheVersion = 2
 const maxCacheSize = 128 << 20
 
 type folderCache struct {
@@ -86,6 +132,7 @@ type folderCache struct {
 	Graph     graphReceipt
 	Indexes   map[string]string
 	Bootstrap bootstrapReceipt
+	Idle      *idleReceipt
 }
 
 func (scope folderScope) cacheName() string {
@@ -159,7 +206,7 @@ func (c *folderCache) installed(ctx context.Context, i installation, stats *fold
 		return
 	}
 	v := versionOf(nil, i.dest, info)
-	if !v.reliable() {
+	if !c.accepts(i.name, v) {
 		return
 	}
 	f, err := os.Open(i.dest)

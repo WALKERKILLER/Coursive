@@ -27,3 +27,9 @@ func versionOf(_ *os.Root, _ string, info os.FileInfo) fileVersion {
 	}
 	return fileVersion{fileID{uint64(st.Dev), uint64(st.Ino)}, info.Size(), info.ModTime().UnixNano(), statChangeTime(st)}
 }
+
+type idleVersions struct{}
+
+func (idleVersions) version(name string, info os.FileInfo) fileVersion {
+	return versionOf(nil, name, info)
+}
