@@ -901,7 +901,7 @@ route("PUT", "/bot/memory/file", async (req) => {
 });
 route("DELETE", "/bot/memory/file", async (req) => memory.remove(new URL(req.url, "http://x").searchParams.get("path")));
 route("POST", "/bot/memory/consolidate", async () => {
-	consolidator.now().catch((e) => console.error(`consolidate: ${e.message}`));
+	consolidator.now().catch(() => console.error("记忆整理任务未完成，请检查本地历史记录能否保存"));
 	return botView();
 });
 route("GET", "/bot/memory/runs", async () => bot.runs());
