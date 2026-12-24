@@ -155,6 +155,7 @@ func (s *Server) EnableAppBridge(file string) (func(), error) {
 		// A new daemon may already have published its own descriptor.
 		var d struct{ Pair string }
 		if data, err := os.ReadFile(file); err == nil && json.Unmarshal(data, &d) == nil && d.Pair == key {
+			// The in-memory grant was revoked before this best-effort cleanup.
 			_ = os.Remove(file)
 		}
 	}, nil

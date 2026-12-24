@@ -217,6 +217,7 @@ func (s *Server) slideHeader(ctx context.Context, lecture, u string) http.Header
 		if l, err := s.St.Lecture(ctx, lecture); err == nil {
 			s.remoteSlides(ctx, l.CourseID, lecture)
 		}
+		// Public slides need no headers. A cache miss maps to a nil header map.
 		v, _ = s.slideHeaders.Load(lecture)
 	}
 	hs, _ := v.(map[string]map[string]string)

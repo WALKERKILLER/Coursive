@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"slices"
@@ -460,7 +461,10 @@ func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx cont
 	if g.Direct && !q.StageOnly {
 		result, err := s.decideDesk(ctx, g.Kind, g.ID, g.Task, "accepted")
 		if err != nil {
-			_, _ = s.decideDesk(ctx, g.Kind, g.ID, g.Task, "discarded")
+			if _, cleanupErr := s.decideDesk(ctx, g.Kind, g.ID, g.Task, "discarded"); cleanupErr != nil {
+				// Preserve the original rejection and omit the draft or credentials.
+				slog.Warn("could not discard rejected desk draft")
+			}
 			return nil, err
 		}
 		draft.Decision = result

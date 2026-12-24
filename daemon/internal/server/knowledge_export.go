@@ -59,6 +59,7 @@ func (s *Server) exportObsidian(_ http.ResponseWriter, r *http.Request) (any, er
 		return nil, err
 	}
 	if in.Vault == "" {
+		// A manual export is independent of the automatic export toggle.
 		in.Vault, in.Folder, _ = s.obsidianTarget(r.Context())
 	}
 	if _, err := s.Lib.Exports.ObsidianRoot(in.Vault, in.Folder); err != nil {

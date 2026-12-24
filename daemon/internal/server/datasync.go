@@ -293,7 +293,10 @@ func (s *Server) flushSync(st datasync.Status) (any, error) {
 	s.spawn(func() {
 		ctx, cancel := context.WithTimeout(s.Ctx, 2*time.Hour)
 		defer cancel()
-		_, _ = s.Data.Flush(ctx)
+		if _, err := s.Data.Flush(ctx); err != nil && !errors.Is(err, datasync.ErrBusy) && !errors.Is(err, context.Canceled) {
+			// MarkPending retained the intent. Do not log a remote URL or credential.
+			slog.Warn("could not flush pending library sync")
+		}
 	})
 	return st, nil
 }
