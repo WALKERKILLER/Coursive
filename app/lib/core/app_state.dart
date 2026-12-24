@@ -501,11 +501,13 @@ class AppState extends ChangeNotifier
 
   /// Reads daemon's health again, e.g. after installing ffmpeg.
   Future<void> refreshHealth() async {
-    if (!connected) return;
+    if (_disposed || !connected) return;
     final client = api;
     try {
       final Object? next = await client.get('/api/health');
-      if (_disposed || client != _api || next is! Map<String, Object?>) return;
+      // Embeddings may supply their own connected client through the getter.
+      if (_disposed || !connected || !identical(client, api)) return;
+      if (next is! Map<String, Object?>) return;
       health = next;
       notifyListeners();
     } catch (_) {
