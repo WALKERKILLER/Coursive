@@ -17,6 +17,7 @@ export async function replaceFile(path, contents, mode = 0o600) {
 			try {
 				await file.writeFile(bytes);
 				await file.chmod(mode);
+				await file.sync();
 			} finally {
 				await file.close();
 			}

@@ -3,7 +3,8 @@
 // docs/specs/0000-usage-ledger-and-cost-stats.md
 import { createSerialQueue } from "./serial-queue.mjs";
 import { replaceFile } from "./atomic-file.mjs";
-import { appendFile, open, readFile, stat } from "node:fs/promises";
+import { readStoredBytes } from "./stored-json.mjs";
+import { open, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 export const PURPOSES = ["chat", "timeline", "vision", "title", "test", "task", "quiz", "memory", "transcript-review", "canvas", "lesson"];
@@ -86,15 +87,36 @@ export class UsageLedger {
 		await Promise.allSettled([...this.pending]);
 	}
 
+	// Keep a torn final record for inspection without joining a new call to it.
+	async appendLines(lines) {
+		const file = await open(this.path, "a+", 0o600);
+		try {
+			const { size } = await file.stat();
+			let prefix = "";
+			if (size) {
+				const last = Buffer.alloc(1);
+				const { bytesRead } = await file.read(last, 0, 1, size - 1);
+				if (!bytesRead) throw new Error("无法读取用量记录的末尾");
+				if (last[0] !== 10) prefix = "\n";
+			}
+			const text = prefix + lines;
+			await file.appendFile(text);
+			return { size, appended: Buffer.byteLength(text) };
+		} finally {
+			await file.close();
+		}
+	}
+
 	async append(entry) {
 		try {
-			await appendFile(this.path, `${JSON.stringify(entry)}\n`);
-			if (this.lines) {
+			const { size, appended } = await this.appendLines(JSON.stringify(entry) + "\n");
+			if (this.lines && size === this.size) {
 				this.lines.push(entry);
-				this.size = (await stat(this.path)).size;
+				this.size += appended;
 			}
-		} catch (e) {
-			console.error(`usage ledger: ${e.message}`);
+		} catch (error) {
+			// Recording is asynchronous and must not turn a completed model response into a failed turn.
+			console.error("无法写入用量记录", error.code ?? "write");
 		}
 	}
 
@@ -110,7 +132,10 @@ export class UsageLedger {
 		let size = 0;
 		try {
 			size = (await stat(this.path)).size;
-		} catch {
+		} catch (error) {
+			if (error.code !== "ENOENT") throw error;
+			this.lines = null;
+			this.size = -1;
 			return [];
 		}
 		if (this.lines && size === this.size) return this.lines;
@@ -118,7 +143,11 @@ export class UsageLedger {
 			const fh = await open(this.path, "r");
 			try {
 				const buf = Buffer.alloc(size - this.size);
-				await fh.read(buf, 0, buf.length, this.size);
+				for (let offset = 0; offset < buf.length;) {
+					const { bytesRead } = await fh.read(buf, offset, buf.length - offset, this.size + offset);
+					if (!bytesRead) throw new Error("无法读取完整的用量记录");
+					offset += bytesRead;
+				}
 				this.lines.push(...parseLines(buf.toString("utf8")));
 			} finally {
 				await fh.close();
@@ -136,20 +165,18 @@ export class UsageLedger {
 	 */
 	prune(now = Date.now()) {
 		return this.serial(async () => {
-			let text;
-			try {
-				text = await readFile(this.path, "utf8");
-			} catch {
-				return 0;
-			}
+			const bytes = await readStoredBytes(this.path);
+			if (!bytes) return 0;
+			const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 			const cutoff = now - KEEP_DAYS * 86_400_000;
 			const lines = text.split("\n").filter(Boolean);
 			const kept = lines.filter((l) => {
 				try {
 					const e = JSON.parse(l);
-					return e.backfill === true || (typeof e.ts === "number" && e.ts >= cutoff);
+					return e.backfill === true || typeof e.ts !== "number" || e.ts >= cutoff;
 				} catch {
-					return false;
+					// Only a known timestamp can prove a record has expired.
+					return true;
 				}
 			});
 			if (kept.length === lines.length) return 0;
@@ -166,10 +193,7 @@ export class UsageLedger {
 	 * session and timestamp) are skipped.
 	 */
 	async backfill(sessions) {
-		let text = "";
-		try {
-			text = await readFile(this.path, "utf8");
-		} catch {}
+		const text = (await readStoredBytes(this.path))?.toString("utf8") ?? "";
 		if (text.includes('"backfill":true')) return 0;
 		const seen = new Set(
 			text
@@ -205,7 +229,7 @@ export class UsageLedger {
 		found.sort((a, b) => a.ts - b.ts);
 		const out = [...found, { backfill: true, ts: Date.now(), count: found.length }];
 		await this.serial(async () => {
-			await appendFile(this.path, out.map((e) => JSON.stringify(e)).join("\n") + "\n");
+			await this.appendLines(out.map((e) => JSON.stringify(e)).join("\n") + "\n");
 			this.lines = null;
 			this.size = -1;
 		});

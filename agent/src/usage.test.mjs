@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFile, mkdtemp, readFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -180,4 +180,28 @@ test("backfill imports every assistant message once", async () => {
 	assert.ok(all.every((e) => e.session_id === "s1"));
 	assert.match(await readFile(l.path, "utf8"), /"backfill":true/);
 	assert.equal(localDay(all[0].ts), "2026-10-05");
+});
+
+test("a torn ledger tail survives pruning and cannot consume the next complete call", async (t) => {
+	const dir = await mkdtemp(join(tmpdir(), "usage-tail-"));
+	t.after(() => rm(dir, { recursive: true, force: true }));
+	const ledger = new UsageLedger(dir);
+	const now = Date.now();
+	const broken = '{"ts":123,"input":';
+	await appendFile(ledger.path, JSON.stringify(entryFrom(msg(1))) + "\n" + broken);
+	assert.equal(await ledger.prune(now), 1);
+	await ledger.record(entryFrom(msg(now)));
+	assert.match(await readFile(ledger.path, "utf8"), /^\{"ts":123,"input":\n/);
+	assert.deepEqual((await new UsageLedger(dir).entries()).map(e => e.ts), [now]);
+});
+
+test("unreadable usage cannot masquerade as an empty ledger or start backfill", async (t) => {
+	const dir = await mkdtemp(join(tmpdir(), "usage-denied-"));
+	t.after(() => rm(dir, { recursive: true, force: true }));
+	const ledger = new UsageLedger(dir);
+	await mkdir(ledger.path);
+	let opened = false;
+	await assert.rejects(ledger.backfill({ async *logs() { opened = true; } }));
+	assert.equal(opened, false);
+	await assert.rejects(ledger.prune());
 });

@@ -960,3 +960,16 @@ test("an interrupted action leaves the next host able to revoke the plugin and l
 	await assert.rejects(restarted.runAction("broken", "interrupt", {}));
 	assert.equal((await restarted.runAction("demo", "hello", {name:"again"})).toast, "hi again");
 });
+
+test("an unreadable plugin snapshot stays intact after failed initialization and saves", async t => {
+	const { root, bundled } = await fixture(t);
+	const dataDir = join(root, "data");
+	const snapshot = join(dataDir, "plugins.json");
+	for (const raw of ['{"private-marker":', 'null', '{"plugins":[]}', '{"allow_third_party":"yes"}']) {
+		await writeFile(snapshot, raw);
+		const next = new PluginHost({ dataDir, libraryRoot: join(root, "lib"), bundledDir: bundled, daemon: async () => ({}) });
+		await assert.rejects(next.init(), { message: /plugins\.json/ });
+		await assert.rejects(next.save(), { message: /plugins\.json/ });
+		assert.equal(await readFile(snapshot, "utf8"), raw);
+	}
+});
