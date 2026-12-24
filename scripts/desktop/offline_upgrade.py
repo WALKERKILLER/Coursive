@@ -125,8 +125,12 @@ def unpack(archive, sha, folder):
 def update(action, target, vault, archive, sha):
     verify(target)
     require_idle(target)
-    with tempfile.TemporaryDirectory(dir=target.parent, prefix=".coursive-stage-") as folder:
-        stage = Path(folder) / "Coursive.app"
+    # A failed reverse exchange leaves the only intact original in this directory.
+    # TemporaryDirectory would remove it on exception or garbage collection.
+    folder = Path(tempfile.mkdtemp(dir=target.parent, prefix=".coursive-stage-"))
+    cleanup = True
+    try:
+        stage = folder / "Coursive.app"
         rollback = vault / "rollback.zip"
         pending = vault / "pending.zip"
         before = inventory(target)
@@ -143,7 +147,7 @@ def update(action, target, vault, archive, sha):
             verify(stage)
             after = inventory(stage)
         else:
-            unpack(archive, sha, Path(folder))
+            unpack(archive, sha, folder)
             after = inventory(stage)
             require(before != after, "This version is already installed")
             with tempfile.TemporaryDirectory(dir=vault) as scratch:
@@ -151,7 +155,7 @@ def update(action, target, vault, archive, sha):
                 backup(target, before, after, new_backup)
                 new_backup.replace(pending)
             # Prove this backup works before the old bundle can be retired.
-            check = Path(folder) / "previous.bundle"
+            check = folder / "previous.bundle"
             try:
                 restore(stage, pending, check)
                 verify(check)
@@ -159,20 +163,40 @@ def update(action, target, vault, archive, sha):
                 pending.unlink(missing_ok=True)
                 raise
             shutil.rmtree(check)
+        # After the swap the previous installation must not register as another app.
+        stage = stage.rename(folder / "recovery.bundle")
         require(inventory(target) == before, "Application changed during staging")
         require_idle(target)
-        exchange(target, stage)
+        cleanup = False
+        try:
+            exchange(target, stage)
+        except OSError:
+            # Darwin's atomic exchange leaves both names untouched on failure.
+            cleanup = True
+            raise
         try:
             verify(target)
             require(inventory(target) == after, "Post-install verification failed")
         except BaseException:
-            exchange(target, stage)
+            try:
+                require_idle(target)
+                exchange(target, stage)
+            except BaseException as failure:
+                raise RuntimeError(
+                    "Automatic recovery failed. Do not launch Coursive. "
+                    f"Previous installation preserved at {stage}"
+                ) from failure
+            cleanup = True
             raise
+        cleanup = True
         if action == "install":
             pending.replace(rollback)
             print("Verified rollback archive", rollback)
         else:
             print("Restored the previous verified application")
+    finally:
+        if cleanup:
+            shutil.rmtree(folder)
 
 
 def main():
