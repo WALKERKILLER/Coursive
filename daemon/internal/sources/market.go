@@ -303,6 +303,7 @@ func (m *Market) fetchIndex(ctx context.Context) (ix *Index, body, sig []byte, f
 	for _, r := range routes {
 		a, b := m.IndexURL, m.IndexURL+".sig"
 		if perr == nil && githubKind(ixURL) == KindRaw {
+			// routes only selects raw-capable mirrors. Both URLs share the same raw path.
 			a, _ = r.rewrite(ixURL)
 			b, _ = r.rewrite(sigURL)
 		}
@@ -741,6 +742,8 @@ func compareVersions(a, b string) int {
 }
 
 func versionParts(v string) [3]int {
+	// Prerelease order is handled separately. The numeric core treats
+	// non-numeric components as zero for legacy version strings.
 	v, _, _ = strings.Cut(strings.TrimPrefix(v, "v"), "-")
 	var out [3]int
 	for i, p := range strings.SplitN(v, ".", 3) {
