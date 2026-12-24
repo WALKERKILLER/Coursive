@@ -96,6 +96,7 @@ type Server struct {
 	desk                     deskSessions
 	bridge                   appBridge
 	syncMu                   sync.Mutex
+	courseDone               chan struct{}
 	lastCourse               time.Time
 	relayed                  relayCache
 	slideHeaders             sync.Map // lecture id -> map[slide url]headers

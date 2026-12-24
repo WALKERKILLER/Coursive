@@ -30,12 +30,11 @@ func (s *Server) courses(_ http.ResponseWriter, r *http.Request) (any, error) {
 		cs, err = s.St.Courses(ctx)
 		return s.markRefreshable(cs), err
 	}
-	if s.syncMu.TryLock() {
-		stale := time.Since(s.lastCourse) > 10*time.Minute
-		s.syncMu.Unlock()
-		if stale {
-			s.spawn(func() { s.syncCourses(s.Ctx) })
-		}
+	s.syncMu.Lock()
+	stale := s.courseDone == nil && time.Since(s.lastCourse) > 10*time.Minute
+	s.syncMu.Unlock()
+	if stale {
+		s.spawn(func() { s.refreshCourses(s.lifetime(), true) })
 	}
 	return s.markRefreshable(cs), nil
 }
