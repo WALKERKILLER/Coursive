@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFile, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { appendFile, chmod, mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -204,4 +204,29 @@ test("unreadable usage cannot masquerade as an empty ledger or start backfill", 
 	await assert.rejects(ledger.backfill({ async *logs() { opened = true; } }));
 	assert.equal(opened, false);
 	await assert.rejects(ledger.prune());
+});
+
+test("an interrupted backfill marker cannot suppress retry or duplicate a call", async t => {
+	const dir = await mkdtemp(join(tmpdir(), "usage-retry-"));
+	t.after(() => rm(dir, { recursive: true, force: true }));
+	const ledger = new UsageLedger(dir);
+	await appendFile(ledger.path, '{"backfill":true,"ts":');
+	const sessions = { async *logs() {
+		yield JSON.stringify({ type: "message", message: msg(Date.now()) });
+	} };
+	assert.equal(await ledger.backfill(sessions), 1);
+	assert.equal(await ledger.backfill(sessions), 0);
+	assert.equal((await ledger.entries()).length, 1);
+});
+
+test("appending and pruning both preserve private usage records", { skip: process.platform === "win32" }, async t => {
+	const dir = await mkdtemp(join(tmpdir(), "usage-mode-"));
+	t.after(() => rm(dir, { recursive: true, force: true }));
+	const ledger = new UsageLedger(dir);
+	await ledger.record(entryFrom(msg(1)));
+	await chmod(ledger.path, 0o644);
+	await ledger.record(entryFrom(msg(Date.now())));
+	assert.equal((await stat(ledger.path)).mode & 0o777, 0o600);
+	assert.equal(await ledger.prune(), 1);
+	assert.equal((await stat(ledger.path)).mode & 0o777, 0o600);
 });

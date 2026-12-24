@@ -91,7 +91,8 @@ export class UsageLedger {
 	async appendLines(lines) {
 		const file = await open(this.path, "a+", 0o600);
 		try {
-			const { size } = await file.stat();
+			const { size, mode } = await file.stat();
+			if ((mode & 0o777) !== 0o600) await file.chmod(0o600);
 			let prefix = "";
 			if (size) {
 				const last = Buffer.alloc(1);
@@ -101,6 +102,7 @@ export class UsageLedger {
 			}
 			const text = prefix + lines;
 			await file.appendFile(text);
+			await file.sync();
 			return { size, appended: Buffer.byteLength(text) };
 		} finally {
 			await file.close();
@@ -180,7 +182,7 @@ export class UsageLedger {
 				}
 			});
 			if (kept.length === lines.length) return 0;
-			await replaceFile(this.path, kept.length ? `${kept.join("\n")}\n` : "", 0o666 & ~process.umask());
+			await replaceFile(this.path, kept.length ? `${kept.join("\n")}\n` : "");
 			this.lines = null;
 			this.size = -1;
 			return lines.length - kept.length;
@@ -194,20 +196,17 @@ export class UsageLedger {
 	 */
 	async backfill(sessions) {
 		const text = (await readStoredBytes(this.path))?.toString("utf8") ?? "";
-		if (text.includes('"backfill":true')) return 0;
-		const seen = new Set(
-			text
-				.split("\n")
-				.filter(Boolean)
-				.map((l) => {
-					try {
-						const e = JSON.parse(l);
-						return `${e.session_id}@${e.ts}`;
-					} catch {
-						return "";
-					}
-				}),
-		);
+		const seen = new Set();
+		for (const line of text.split("\n")) {
+			if (!line) continue;
+			try {
+				const record = JSON.parse(line);
+				if (record?.backfill === true) return 0;
+				if (record) seen.add(`${record.session_id}@${record.ts}`);
+			} catch {
+				// An interrupted record cannot prove this import completed.
+			}
+		}
 		const found = [];
 		for await (const log of sessions.logs()) {
 			let sessionId = "";
