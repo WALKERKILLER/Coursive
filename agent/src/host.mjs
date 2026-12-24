@@ -86,6 +86,7 @@ const canvasRunner = new CanvasRunner(pipeline, { drawerMemory:async(canvas,cour
 }) });
 /** The app's preferences (registry keys only), pushed with PUT /app-state. */
 let appState = null;
+// Events are transient UI notifications. A reconnect reads authoritative bot state.
 const botEvent = (data) => api("POST", "/api/agent/event", { type: "bot_event", data }).catch(() => {});
 
 const SYSTEM = `你是 Coursive 的常驻助手，帮助学生学习录播课程。
@@ -174,6 +175,7 @@ const plugins = new PluginHost({
 	daemon: api,
 	hostDaemon: hostApi,
 	inkInterest: active => process.stdout.write(`AGENT_INK ${active ? 1 : 0}\n`),
+	// Losing an event during reconnect cannot undo a committed plugin operation.
 	notify: (data) => api("POST", "/api/agent/event", { type: "plugin_event", data }).catch(() => {}),
 	convOf: (id) => live.get(id),
 	guard,
@@ -706,6 +708,7 @@ async function runTask(task, signal) {
 	let cost = 0;
 	let over = false;
 	let timedOut = false;
+	// Budget, timeout and cancellation status are checked again after prompt settles.
 	const stop = () => s.abort().catch(() => {});
 	const unsub = s.subscribe((ev) => {
 		if (ev.type !== "message_end" || ev.message?.role !== "assistant") return;
@@ -750,6 +753,7 @@ async function runTask(task, signal) {
 }
 
 const tasks = new TaskScheduler(DATA_DIR, runTask, {
+	// Task history remains readable independently of transient UI notifications.
 	notify: (data) => api("POST", "/api/agent/event", { type: "agent_task", data }).catch(() => {}),
 });
 await tasks.load();
@@ -843,6 +847,7 @@ async function consolidate(transcript, allowedCoursePath, evidenceSince) {
 			usage.record(entryFrom(ev.message, { purpose: "memory" }));
 		}
 	});
+	// The prompt owns completion and reports aborted turns. Disposal runs in finally.
 	const timer = setTimeout(() => session.abort().catch(() => {}), CONSOLIDATE_TIMEOUT_MS);
 	try {
 		const current = allowedCoursePath ? await memory.current(allowedCoursePath) : await memory.prompt();

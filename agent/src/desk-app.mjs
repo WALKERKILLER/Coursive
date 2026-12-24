@@ -143,6 +143,7 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
    if(error.status===401)current=undefined;
    throw error;
   });
+  // Return the rejecting promise to the caller and let the next request proceed.
   queue=pending.catch(()=>{});return pending;
  };
  execute.foreground=()=>current && !current.expired && current.expires_at*1000>Date.now()?current.binding?.canvas_id??null:null;

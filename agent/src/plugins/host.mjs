@@ -198,6 +198,7 @@ export class PluginHost {
 			const view = await this.view(id);
 			if (view.state !== "enabled") throw bad(view.error || "插件启动失败");
 			await this.save();
+			// Publication already committed. Leftover backups are handled by recoverPackages.
 			if (saved) await rm(backup, { recursive: true, force: true }).catch(() => {});
 			return view;
 		} catch (e) {
@@ -211,6 +212,7 @@ export class PluginHost {
 			throw e;
 		} finally {
 			this.installing = false;
+			// A staging cleanup error cannot replace the installation or rollback result.
 			await rm(dir, { recursive: true, force: true }).catch(() => {});
 		}
 	}
