@@ -6,7 +6,6 @@ package datasync
 import (
 	"bytes"
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,41 +19,6 @@ import (
 	dp "github.com/walkerkiller/coursive/daemon/internal/displayprofile"
 )
 
-const folderFormat = "coursive-folder"
-const folderVersion = 5
-const profilePath = "data/profile/profile.json"
-
-type folderMarker struct {
-	MigrationEpoch    uint64 `json:"migrationEpoch"`
-	MappingDigest     string `json:"mappingDigest"`
-	BootstrapManifest string `json:"bootstrapManifest"`
-	Format            string `json:"format"`
-	Version           int    `json:"version"`
-	ID                string `json:"id"`
-}
-type folderEntry struct {
-	Entry
-	Clock    map[string]uint64 `json:"clock"`
-	Frontier []operation       `json:"frontier,omitempty"`
-}
-type folderManifest struct {
-	Proposal *folderMarker `json:"proposal,omitempty"`
-	Format   string        `json:"format"`
-	Version  int           `json:"version"`
-	Library  string        `json:"library"`
-	Device   string        `json:"device"`
-
-	Files map[string]folderEntry `json:"files"`
-	State json.RawMessage        `json:"state,omitempty"`
-}
-type folderBase struct {
-	Version int                    `json:"version"`
-	Library string                 `json:"library"`
-	Files   map[string]folderEntry `json:"files"`
-}
-
-// New connections omit video. An existing connection keeps its
-// saved video choice, including the legacy media flag on older configurations.
 func (s *Service) folderVideo(requested *bool) *bool {
 	if requested != nil {
 		return requested
@@ -186,36 +150,6 @@ func (s *Service) configureFolder(ctx context.Context, in Settings, epoch uint64
 	}
 	return s.Status(), nil
 }
-func decodeMarker(b []byte) (folderMarker, error) {
-	var m folderMarker
-	if json.Unmarshal(b, &m) != nil || m.Format != folderFormat || (m.Version < 4 || m.Version > folderVersion) || (len(m.ID) != 32 && len(m.ID) != 64) {
-		return m, errors.New("同步资料库格式不兼容，请升级应用或选择新的专用目录")
-	}
-	if _, err := hex.DecodeString(m.ID); err != nil {
-		return m, errors.New("同步资料库标识无效")
-	}
-	return m, nil
-}
-func dominates(a, b map[string]uint64) bool {
-	for k, n := range b {
-		if a[k] < n {
-			return false
-		}
-	}
-	return true
-}
-func joinClock(a, b map[string]uint64) map[string]uint64 {
-	out := map[string]uint64{}
-	for k, n := range a {
-		out[k] = n
-	}
-	for k, n := range b {
-		if n > out[k] {
-			out[k] = n
-		}
-	}
-	return out
-}
 
 // Only files actually installed or removed can invalidate a local reader.
 func (scope *RefreshScope) recordFile(p string) {
@@ -324,52 +258,9 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	if e = s.translate(&base, mapping, hashes); e != nil {
 		return result, e
 	}
-	names, e := f.devices(ctx)
+	combined, e := s.mergeDeviceManifests(ctx, f, marker, manifests, len(mapping.Paths) > 0, enabled)
 	if e != nil {
 		return result, e
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		if !strings.HasSuffix(name, ".json") || strings.Contains(name, "sync-conflict") || !validFolderPath(name) {
-			continue
-		}
-		b, e := f.get(ctx, "devices/"+name)
-		if e != nil {
-			return result, e
-		}
-		var m folderManifest
-		if json.Unmarshal(b, &m) != nil || m.Format != folderFormat || (m.Version < 4 || m.Version > folderVersion) || m.Library != marker.ID {
-			return result, errors.New("设备清单格式不兼容或传输尚未完成，请稍后重试")
-		}
-		if m.Files == nil || m.Device == "" || m.Device+".json" != name {
-			return result, errors.New("设备清单标识无效")
-		}
-		if m.Version != folderVersion {
-			if len(mapping.Paths) == 0 {
-				return result, errLineage
-			}
-			continue // A v4 peer must join from the verified bootstrap first.
-		}
-		if len(manifests) > 0 && manifests[0].Device == m.Device {
-			manifests[0] = m
-		} else {
-			manifests = append(manifests, m)
-		}
-	}
-
-	combined := map[string]folderEntry{}
-	for _, m := range manifests {
-		for p, v := range m.Files {
-			if _, ok := s.Roots.Abs(p); !ok || !portablePath(p) {
-				return result, fmt.Errorf("无效的同步路径：%s", p)
-			}
-			if err := validateClocks(v); err != nil {
-				return result, fmt.Errorf("%s: %w", p, err)
-			}
-			if enabled(p) {
-				combined[p] = combine(combined[p], v)
-			}
-		}
 	}
 	if err := s.Roots.checkLibraryBaseline(base.Files, local); err != nil {
 		return result, err
@@ -766,7 +657,10 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		result.Partial = result.Partial || changed
 		return result, err
 	}
-	b, _ := json.Marshal(base)
+	b, e := json.Marshal(base)
+	if e != nil {
+		return result, e
+	}
 	if e = writeFile(basePath, time.Time{}, func(w *os.File) error { _, e := w.Write(b); return e }); e != nil {
 		return result, e
 	}

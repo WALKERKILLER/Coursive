@@ -48,10 +48,11 @@ func libraryFile(rel string, withMedia bool) bool {
 	if rel == "migration-aliases.json" {
 		return true
 	}
-	if !portablePath(norm.NFC.String(rel)) || !withMedia && IsMedia(rel) {
+	rel = norm.NFC.String(rel)
+	if !portablePath(rel) || !withMedia && IsMedia(rel) {
 		return false
 	}
-	parts := strings.Split(norm.NFC.String(rel), "/")
+	parts := strings.Split(rel, "/")
 	if len(parts) < 3 || parts[0] != "spaces" || !spaces.IsDirectoryKey(parts[1]) {
 		return false
 	}
@@ -217,8 +218,24 @@ func (r Roots) ScanLibrary(withMedia bool) ([]File, error) {
 		}
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
-			if rel != "." && (strings.HasPrefix(d.Name(), ".") || (!strings.HasPrefix(rel, "spaces/") && rel != "spaces")) {
+			if rel == "." || rel == "spaces" {
+				return nil
+			}
+			if strings.HasPrefix(d.Name(), ".") || !strings.HasPrefix(rel, "spaces/") {
 				return filepath.SkipDir
+			}
+			// No descendant of a private space cache can pass libraryFile.
+			switch strings.Count(rel, "/") {
+			case 1:
+				if !spaces.IsDirectoryKey(norm.NFC.String(d.Name())) {
+					return filepath.SkipDir
+				}
+			case 2:
+				switch d.Name() {
+				case "materials", "canvases", "conversations", "activity", "quizzes":
+				default:
+					return filepath.SkipDir
+				}
 			}
 			return nil
 		}
