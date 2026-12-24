@@ -50,3 +50,36 @@ func BenchmarkLocalVideoRetry(b *testing.B) {
 		}
 	}
 }
+
+type countingDuration struct {
+	fixtureVideoDuration
+	calls int
+}
+
+func (d *countingDuration) Duration(context.Context, string, bool) (float64, error) {
+	d.calls++
+	return 60, nil
+}
+func TestVideoRetryUsesPublishedIdentityBeforeProbing(t *testing.T) {
+	lib, ctx := newTestLibrary(t)
+	d := &countingDuration{}
+	lib.Boards.Media = d
+	course, err := lib.CreateLocalCourse(ctx, "topics", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(input string) store.Lecture {
+		lesson, err := lib.ImportLocalVideo(ctx, course.ID, "clip.mp4", strings.NewReader(input))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return lesson
+	}
+	first := send("abcd")
+	if retry := send("abcd"); retry.ID != first.ID || d.calls != 1 {
+		t.Errorf("repeat issued %d probes", d.calls)
+	}
+	if another := send("efgh"); another.ID == first.ID || d.calls != 2 {
+		t.Fatalf("different upload did not get an independent probe and lesson: %d", d.calls)
+	}
+}
