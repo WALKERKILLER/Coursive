@@ -157,11 +157,13 @@ type Market struct {
 	mu     sync.Mutex
 	staged map[string]staged
 
-	ixMu   sync.Mutex
-	ix     *Index
-	notice string
-	ixErr  error
-	ixAt   time.Time
+	ixMu       sync.Mutex
+	refreshing *indexFetch
+	generation uint64
+	ix         *Index
+	notice     string
+	ixErr      error
+	ixAt       time.Time
 }
 
 // Configured reports whether the market has an index to read.
@@ -191,20 +193,62 @@ func (m *Market) read(ctx context.Context) (*Index, string, error) {
 	case m.IndexURL == "":
 		return &Index{SchemaVersion: 1}, "", nil
 	}
-	m.ixMu.Lock()
-	defer m.ixMu.Unlock()
-	ttl := indexFresh
-	if m.notice != "" || m.ixErr != nil {
-		ttl = indexRetry
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, "", err
+		}
+		m.ixMu.Lock()
+		ttl := indexFresh
+		if m.notice != "" || m.ixErr != nil {
+			ttl = indexRetry
+		}
+		if time.Since(m.ixAt) < ttl {
+			index, notice, err := m.ix, m.notice, m.ixErr
+			m.ixMu.Unlock()
+			return index, notice, err
+		}
+		pending := m.refreshing
+		generation := m.generation
+		if pending == nil {
+			pending = &indexFetch{done: make(chan struct{}), generation: generation}
+			m.refreshing = pending
+			go m.fetchShared(context.WithoutCancel(ctx), pending)
+		}
+		m.ixMu.Unlock()
+		select {
+		case <-ctx.Done():
+			return nil, "", ctx.Err()
+		case <-pending.done:
+			if pending.generation == generation {
+				return pending.index, pending.notice, pending.err
+			}
+			// This request started after Forget. Retry along the new routes.
+		}
 	}
-	if m.ixAt.IsZero() || time.Since(m.ixAt) >= ttl {
-		// A caller that goes away does not cut the shared fetch short.
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), indexTimeout)
-		m.ix, m.notice, m.ixErr = m.refresh(ctx)
-		cancel()
+}
+
+// Only one worker may publish the signed cache. A waiting caller can leave
+// without interrupting other readers or holding up a route change.
+type indexFetch struct {
+	done       chan struct{}
+	generation uint64
+	index      *Index
+	notice     string
+	err        error
+}
+
+func (m *Market) fetchShared(parent context.Context, pending *indexFetch) {
+	ctx, cancel := context.WithTimeout(parent, indexTimeout)
+	defer cancel()
+	pending.index, pending.notice, pending.err = m.refresh(ctx)
+	m.ixMu.Lock()
+	if m.generation == pending.generation {
+		m.ix, m.notice, m.ixErr = pending.index, pending.notice, pending.err
 		m.ixAt = time.Now()
 	}
-	return m.ix, m.notice, m.ixErr
+	m.refreshing = nil
+	close(pending.done)
+	m.ixMu.Unlock()
 }
 
 func parseIndex(b []byte) (*Index, error) {
@@ -510,12 +554,18 @@ func (m *Market) Install(token string) (PluginInfo, error) {
 
 // sweep removes staged artifacts nobody installed.
 func (m *Market) sweep() {
+	var expired []string
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	for k, s := range m.staged {
 		if time.Since(s.at) > stagedTTL {
-			os.RemoveAll(s.dir)
+			expired = append(expired, s.dir)
 			delete(m.staged, k)
+		}
+	}
+	m.mu.Unlock()
+	for _, dir := range expired {
+		if err := os.RemoveAll(dir); err != nil {
+			slog.Warn("could not clean expired plugin staging directory")
 		}
 	}
 }
