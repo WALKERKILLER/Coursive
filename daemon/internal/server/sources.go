@@ -141,10 +141,14 @@ func (s *Server) sourceRoutes(h func(string, func(http.ResponseWriter, *http.Req
 		}
 		// The registry must drop these providers before the LMS invalidates
 		// refreshes that captured the old provider list.
+		var cleanup error
 		for _, src := range forget {
-			s.LMS.Forget(src)
+			cleanup = errors.Join(cleanup, s.LMS.Forget(src))
 		}
 		s.relayed.reset()
+		if cleanup != nil {
+			return nil, fmt.Errorf("插件已卸载，清理缓存失败：%w", cleanup)
+		}
 		return ok(), nil
 	})
 	h("POST /api/sources/{plugin}/{source}/sign-in", func(_ http.ResponseWriter, r *http.Request) (any, error) {
