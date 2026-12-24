@@ -112,7 +112,8 @@ class AssistantController extends ChangeNotifier {
   bool compacting = false;
   Map<String, dynamic>? models;
   Object? modelsError;
-  StreamSubscription? _stream;
+  StreamSubscription<Map<String, dynamic>>? _stream;
+  Completer<void>? _streamDone;
   StreamSubscription? _events;
   bool _wasReady = false;
   bool _disposed = false;
@@ -416,7 +417,9 @@ class AssistantController extends ChangeNotifier {
           sessionId == null) {
         await openSession(id);
       }
-    } catch (_) {}
+    } catch (_) {
+      // Keep the last bot identity until the next agent-ready event.
+    }
   }
 
   Future<void> updateBot(Map<String, dynamic> patch) async {
@@ -470,7 +473,9 @@ class AssistantController extends ChangeNotifier {
     if (!ready) return;
     try {
       await app.api.put('/agent/app-state', prefs);
-    } catch (_) {}
+    } catch (_) {
+      // The next connection resends _appState from memory.
+    }
   }
 
   /// Returns to the bot's thread.
@@ -580,7 +585,9 @@ class AssistantController extends ChangeNotifier {
           .map((e) => ChatSession((e as Map).cast<String, dynamic>()))
           .toList();
       notifyListeners();
-    } catch (_) {}
+    } catch (_) {
+      // Retain the last session list until refresh or reconnect.
+    }
   }
 
   void newChat() {
@@ -707,7 +714,7 @@ class AssistantController extends ChangeNotifier {
     final msg = text.trim();
     final activity = ActivityTracker.instance;
     await _preferenceWrite;
-    if (msg.isEmpty || selection != _selection || busy || loadingSession || !ready) {
+    if (_disposed || msg.isEmpty || selection != _selection || busy || loadingSession || !ready) {
       return;
     }
     if (_preferenceError != null) {
@@ -729,7 +736,7 @@ class AssistantController extends ChangeNotifier {
     messages = [...messages.take(i), user, reply];
     notifyListeners();
 
-    final done = Completer<void>();
+    final done = _streamDone = Completer<void>();
     _stream = app.api
         .sse(
           '/agent/chat',
@@ -755,16 +762,13 @@ class AssistantController extends ChangeNotifier {
           (e) => _onEvent(reply, e),
           onError: (Object e) {
             reply.error = errorText(e);
-            _finish(reply);
-            if (!done.isCompleted) done.complete();
+            _finish(reply, done);
           },
-          onDone: () {
-            _finish(reply);
-            if (!done.isCompleted) done.complete();
-          },
+          onDone: () => _finish(reply, done),
+          cancelOnError: true,
         );
     await done.future;
-    unawaited(refreshSessions());
+    if (!_disposed) unawaited(refreshSessions());
   }
 
   void _onEvent(ChatMessage r, Map<String, dynamic> e) {
@@ -845,7 +849,10 @@ class AssistantController extends ChangeNotifier {
     return null;
   }
 
-  void _finish(ChatMessage r) {
+  void _finish(ChatMessage r, Completer<void> done) {
+    if (_streamDone != done) return;
+    _streamDone = null;
+    done.complete();
     if (r.streaming) {
       r.error == null ? _flash(happy: true) : _flash(confused: true);
     }
@@ -860,13 +867,25 @@ class AssistantController extends ChangeNotifier {
 
   Future<void> stop() async {
     final id = sessionId;
-    if (id != null) {
-      try {
+    final stream = _stream;
+    final done = _streamDone;
+    final reply = messages.lastOrNull;
+    if (stream == null || done == null || reply == null) return;
+    try {
+      if (id != null) {
         await app.api.post('/agent/sessions/${Uri.encodeComponent(id)}/abort');
-      } catch (_) {}
+      }
+    } catch (error) {
+      if (_streamDone == done) reply.error = errorText(error);
+    } finally {
+      // The abort response can arrive after the next turn has started.
+      // Cancelling a subscription suppresses onDone, so settle it here.
+      try {
+        await stream.cancel();
+      } finally {
+        _finish(reply, done);
+      }
     }
-    await _stream?.cancel();
-    if (messages.isNotEmpty) _finish(messages.last);
   }
 
   /// Summarises older turns so the conversation fits the context window again.
@@ -897,6 +916,9 @@ class AssistantController extends ChangeNotifier {
     app.removeListener(_onApp);
     screen.removeListener(_followScreen);
     _stream?.cancel();
+    _stream = null;
+    _streamDone?.complete();
+    _streamDone = null;
     _events?.cancel();
     _moodTimer?.cancel();
     _appOps.close();

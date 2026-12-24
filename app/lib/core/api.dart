@@ -4,7 +4,6 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
 
 import '../l10n/l10n.dart';
@@ -30,7 +29,7 @@ class UserFacingError implements Exception {
 
 /// The text to show for a failed request or action. Daemon answers and
 /// [UserFacingError] carry their own message, a timeout or lost connection
-/// gets its own sentence, and anything else is logged and shown as [fallback]
+/// gets its own sentence, and anything else is shown as [fallback]
 /// so raw exceptions and local paths stay out of the interface.
 String errorText(Object error, {String? fallback}) {
   if (error is ApiError) return error.message;
@@ -39,7 +38,6 @@ String errorText(Object error, {String? fallback}) {
   if (error is http.ClientException || error is SocketException) {
     return l10n.commonConnectionFailed;
   }
-  debugPrint('action failed: $error');
   return fallback ?? l10n.commonTryAgain;
 }
 
@@ -233,7 +231,7 @@ class Api {
         .timeout(timeout ?? const Duration(seconds: 90));
     final res = await http.Response.fromStream(streamed);
     final text = utf8.decode(res.bodyBytes);
-    dynamic data;
+    Object? data;
     try {
       data = text.isEmpty ? null : jsonDecode(text);
     } catch (_) {
@@ -621,7 +619,7 @@ class Api {
       await _client.send(req).timeout(const Duration(minutes: 10)),
     );
     final text = utf8.decode(res.bodyBytes);
-    dynamic out;
+    Object? out;
     try {
       out = text.isEmpty ? null : jsonDecode(text);
     } catch (_) {
@@ -638,6 +636,18 @@ class Api {
     return out;
   }
 
+  static ApiError _responseError(int status, String body) {
+    try {
+      final Object? data = jsonDecode(body);
+      if (data case {'error': final String message}) {
+        return ApiError(status, message);
+      }
+    } on FormatException {
+      // Do not expose a raw response body from a non-JSON error page.
+    }
+    return ApiError(status, 'HTTP $status');
+  }
+
   /// Streams a response into [dest] through a temporary file, reporting the
   /// bytes written so far (backup export).
   Future<int> download(
@@ -651,12 +661,7 @@ class Api {
     final res = await _client.send(req).timeout(const Duration(minutes: 2));
     if (res.statusCode >= 400) {
       final text = await res.stream.bytesToString();
-      String msg = 'HTTP ${res.statusCode}';
-      try {
-        final m = jsonDecode(text);
-        if (m is Map && m['error'] != null) msg = '${m['error']}';
-      } catch (_) {}
-      throw ApiError(res.statusCode, msg);
+      throw _responseError(res.statusCode, text);
     }
     var n = 0;
     await publishFile(dest, (tmp) async {
@@ -708,11 +713,7 @@ class Api {
           final res = await client!.send(req);
           if (res.statusCode >= 400) {
             final text = await res.stream.bytesToString();
-            String msg = 'HTTP ${res.statusCode}';
-            try {
-              msg = (jsonDecode(text) as Map)['error']?.toString() ?? msg;
-            } catch (_) {}
-            ctrl.addError(ApiError(res.statusCode, msg));
+            ctrl.addError(_responseError(res.statusCode, text));
             await ctrl.close();
             return;
           }
@@ -727,7 +728,7 @@ class Api {
               final data = fields.join('\n');
               fields.clear();
               try {
-                final event = jsonDecode(data);
+                final Object? event = jsonDecode(data);
                 if (event is Map<String, dynamic>) ctrl.add(event);
               } on FormatException {
                 // A broken frame must not hide later events on this stream.
@@ -749,7 +750,7 @@ class Api {
 }
 
 /// Go encodes empty slices as null; treat that as an empty list.
-List jsonList(dynamic v) => v is List ? v : const [];
+List jsonList(Object? v) => v is List ? v : const [];
 
 /// Let the HTTP client own the source subscription, including cancellation and
 /// errors. Picker byte streams can have a narrower element type at runtime.

@@ -342,7 +342,9 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       slides = sl.map((e) => Slide((e as Map).cast<String, dynamic>())).toList()
         ..sort((a, b) => a.tSec - b.tSec);
       notifyListeners();
-    } catch (_) {}
+    } catch (_) {
+      // Slides are optional. Continue loading the transcript and courseware independently.
+    }
     await reloadTranscript();
     await reloadCourseware();
   }
@@ -354,7 +356,9 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
           .map((e) => Chapter((e as Map).cast<String, dynamic>()))
           .toList();
       notifyListeners();
-    } catch (_) {}
+    } catch (_) {
+      // Keep the last timeline when a background update fails.
+    }
   }
 
   Future<void> reloadCourseware() async {
@@ -364,7 +368,9 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
           .map((e) => CoursewareFile((e as Map).cast<String, dynamic>()))
           .toList();
       notifyListeners();
-    } catch (_) {}
+    } catch (_) {
+      // Preserve the last file list until the next refresh.
+    }
   }
 
   Future<List<Chapter>?> generateOutline({bool detailed = false}) async {
@@ -429,7 +435,9 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
           .map((e) => Segment((e as Map).cast<String, dynamic>()))
           .toList();
       notifyListeners();
-    } catch (_) {}
+    } catch (_) {
+      // Do not erase the current transcript on a failed read.
+    }
   }
 
   Future<void> reloadNotes() async {
@@ -439,7 +447,9 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       );
       notes = ns.map((e) => Note((e as Map).cast<String, dynamic>())).toList();
       notifyListeners();
-    } catch (_) {}
+    } catch (_) {
+      // Preserve loaded notes until the next note event.
+    }
   }
 
   Timer? _codecCheck;
@@ -816,7 +826,9 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
         reloadTranscript(),
         reloadCourseware(),
       ]);
-    } catch (_) {}
+    } catch (_) {
+      // Keep the prior snapshot on a failed sync refresh. No local writes depend on it.
+    }
   }
 
   static Future<Bookmark> bookmarkAt(Api api, String lectureId, int positionMs, [String label = '']) async {
@@ -838,11 +850,10 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   }
 
   Future<void> deleteBookmark(Bookmark b) async {
+    await api.delete('/api/bookmarks/${b.id}');
+    if (_disposed) return;
     bookmarks = bookmarks.where((x) => x.id != b.id).toList();
     notifyListeners();
-    try {
-      await api.delete('/api/bookmarks/${b.id}');
-    } catch (_) {}
   }
 
   @override
