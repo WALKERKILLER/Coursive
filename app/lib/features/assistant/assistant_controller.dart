@@ -581,9 +581,9 @@ class AssistantController extends ChangeNotifier {
 
   Future<void> refreshSessions() async {
     try {
-      sessions = jsonList(await app.api.get('/agent/sessions'))
-          .map((e) => ChatSession((e as Map).cast<String, dynamic>()))
-          .toList();
+      final Object? rows = await app.api.get('/agent/sessions');
+      if (_disposed || rows is! List<Object?>) return;
+      sessions = rows.whereType<Map<String, Object?>>().map(ChatSession.new).toList();
       notifyListeners();
     } catch (_) {
       // Retain the last session list until refresh or reconnect.
@@ -774,7 +774,9 @@ class AssistantController extends ChangeNotifier {
   void _onEvent(ChatMessage r, Map<String, dynamic> e) {
     switch (e['type']) {
       case 'start':
-        sessionId = '${e['session_id']}';
+        final Object? id = e['session_id'];
+        if (id is! String || id.isEmpty) return;
+        sessionId = id;
         r.model = e['model']?.toString();
         if (e['kind'] == 'bot') bot = {...bot, 'session_id': sessionId};
         if (pendingCourse != null) {
@@ -786,15 +788,19 @@ class AssistantController extends ChangeNotifier {
         r.blocks.add(e['kind'] == 'thinking' ? ChatBlock.thinking() : ChatBlock.text());
         r.status = null;
       case 'text':
+        final Object? delta = e['delta'];
+        if (delta is! String) return;
         final b = r.lastBlock;
         if (b == null || b.kind != 'text') r.blocks.add(ChatBlock.text());
-        r.lastBlock!.text += '${e['delta']}';
+        r.lastBlock!.text += delta;
       case 'thinking':
+        final Object? delta = e['delta'];
+        if (delta is! String) return;
         final b = r.lastBlock;
         if (b == null || b.kind != 'thinking') {
           r.blocks.add(ChatBlock.thinking());
         }
-        r.lastBlock!.text += '${e['delta']}';
+        r.lastBlock!.text += delta;
       case 'tool_call':
         r.blocks.add(ChatBlock.tool(id: '${e['id']}', name: '${e['name']}', args: e['args']));
       case 'tool_start':
@@ -808,24 +814,24 @@ class AssistantController extends ChangeNotifier {
           b.running = false;
           b.error = e['error'] == true;
           b.result = '${e['text'] ?? ''}';
-          b.ms = (e['ms'] as num?)?.toInt() ?? 0;
-          if (e['details'] is Map) {
-            b.details = (e['details'] as Map).cast<String, dynamic>();
+          final Object? ms = e['ms'];
+          b.ms = ms is num && ms.isFinite && ms >= 0 ? ms.toInt() : 0;
+          if (e['details'] case final Map<String, Object?> details) {
+            b.details = details;
           }
           final op = b.appOp;
           if (op != null && !b.error) _appOps.add(op);
         }
       case 'message_end':
-        if (e['usage'] is Map) {
-          final u = (e['usage'] as Map).cast<String, dynamic>();
-          final prev = r.usage;
-          r.usage = prev == null
-              ? u
-              : {
-                  'input': ((prev['input'] as num?) ?? 0) + ((u['input'] as num?) ?? 0),
-                  'output': ((prev['output'] as num?) ?? 0) + ((u['output'] as num?) ?? 0),
-                  'cost': ((prev['cost'] as num?) ?? 0) + ((u['cost'] as num?) ?? 0),
-                };
+        if (e['usage'] case final Map<String, Object?> usage) {
+          num amount(Object? value) => value is num && value.isFinite && value >= 0 ? value : 0;
+          final previous = r.usage;
+          r.usage = {
+            ...?previous,
+            ...usage,
+            for (final key in ['input', 'output', 'cost'])
+              key: amount(previous?[key]) + amount(usage[key]),
+          };
         }
         r.error = e['error']?.toString();
       case 'status':
@@ -835,8 +841,8 @@ class AssistantController extends ChangeNotifier {
         r.error = '${e['message']}';
       case 'done':
         if (e['path'] != null) core.store.restore(e);
-        if (e['stats'] is Map) {
-          stats = (e['stats'] as Map).cast<String, dynamic>();
+        if (e['stats'] case final Map<String, Object?> next) {
+          stats = next;
         }
     }
     notifyListeners();
