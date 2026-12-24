@@ -19,7 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
+
 	"sync"
 	"sync/atomic"
 	"time"
@@ -258,7 +258,7 @@ func (e *Engine) Fetch(ctx context.Context, req Request, onProgress func(Progres
 		b, err := os.ReadFile(part + ".json")
 		var old state
 		if err == nil && json.Unmarshal(b, &old) == nil && old.Total == total &&
-			old.Validator == validator && len(old.Segments) > 0 {
+			old.Validator == validator && old.validCoverage() {
 			j.st = old
 		}
 	}
@@ -315,7 +315,7 @@ func (e *Engine) Fetch(ctx context.Context, req Request, onProgress func(Progres
 	wg.Wait()
 	cancel()
 	<-tickDone
-	j.checkpoint()
+	checkpointErr := j.checkpoint()
 	close(errc)
 	ferr := <-errc
 	syncErr := errors.Join(f.Sync(), f.Close())
@@ -323,7 +323,10 @@ func (e *Engine) Fetch(ctx context.Context, req Request, onProgress func(Progres
 		ferr = context.Canceled
 	}
 	if ferr != nil {
-		return ferr
+		return errors.Join(ferr, checkpointErr, syncErr)
+	}
+	if checkpointErr != nil {
+		return checkpointErr
 	}
 	if j.remaining() > 0 {
 		return fmt.Errorf("incomplete download: %d bytes missing", j.remaining())
@@ -535,6 +538,14 @@ func (j *job) stream(ctx context.Context, hc *http.Client, seg *segment, pos, en
 	if resp.StatusCode != http.StatusPartialContent {
 		return statusErr{resp.StatusCode}
 	}
+	first, last, size, ok := responseRange(resp.Header.Get("Content-Range"))
+	if !ok || first != pos || size != j.st.Total || last < end || resp.ContentLength >= 0 && resp.ContentLength != last-first+1 {
+		return errInvalidRange
+	}
+	// Compare the full value. A quoted ETag may itself contain a pipe.
+	if j.st.Validator != "|" && j.st.Validator != resp.Header.Get("ETag")+"|"+resp.Header.Get("Last-Modified") {
+		return errInvalidRange
+	}
 	bp := j.e.bufs.Get().(*[]byte)
 	defer j.e.bufs.Put(bp)
 	buf := *bp
@@ -596,11 +607,11 @@ func (j *job) probe(ctx context.Context) (total int64, validator string, ranged 
 		validator = resp.Header.Get("ETag") + "|" + resp.Header.Get("Last-Modified")
 		switch resp.StatusCode {
 		case http.StatusPartialContent:
-			cr := resp.Header.Get("Content-Range") // bytes 0-0/12345
-			if i := strings.LastIndexByte(cr, '/'); i >= 0 {
-				total, _ = strconv.ParseInt(cr[i+1:], 10, 64)
+			first, last, size, ok := responseRange(resp.Header.Get("Content-Range"))
+			if !ok || first != 0 || last != 0 {
+				return 0, validator, false, nil
 			}
-			return total, validator, total > 0, nil
+			return size, validator, true, nil
 		case http.StatusOK:
 			return resp.ContentLength, validator, false, nil
 		case 401, 403, 410:
@@ -661,7 +672,7 @@ func (j *job) single(ctx context.Context, onProgress func(Progress)) error {
 	j.e.bufs.Put(bp)
 	cancel()
 	<-tickDone
-	if err == nil && j.req.Publish != nil {
+	if err == nil {
 		err = f.Sync()
 	}
 	if cerr := f.Close(); err == nil {
@@ -684,19 +695,6 @@ func discardCheckpoint(part string) error {
 		return nil
 	}
 	return err
-}
-
-func (j *job) checkpoint() {
-	if j.st.Segments == nil {
-		return
-	}
-	j.mu.Lock()
-	b, _ := json.Marshal(j.st)
-	j.mu.Unlock()
-	p := j.req.Dest + ".part.json"
-	if os.WriteFile(p+".tmp", b, 0o644) == nil {
-		os.Rename(p+".tmp", p)
-	}
 }
 
 func (j *job) ticker(ctx context.Context, onProgress func(Progress), done chan struct{}) {
@@ -723,6 +721,8 @@ func (j *job) ticker(ctx context.Context, onProgress func(Progress), done chan s
 				onProgress(Progress{Done: cur, Total: j.st.Total, Speed: int64(speed), Conns: int(j.active.Load())})
 			}
 			if ticks++; ticks%4 == 0 {
+				// The previous durable checkpoint remains usable on a transient
+				// failure. The next tick retries and Fetch checks the final write.
 				j.checkpoint()
 			}
 		}
