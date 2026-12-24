@@ -355,15 +355,20 @@ func (f *LocalFolder) create(ctx context.Context, p string, b []byte) error {
 	return filecommit.Create(f.root, filepath.FromSlash(p), bytes.NewReader(b), 0600)
 }
 func (f *WebDAV) create(ctx context.Context, p string, b []byte) error {
+	if !validFolderPath(p) {
+		return errors.New("无效的同步路径")
+	}
 	if parent(p) != "" {
 		if e := f.dav.MkdirAll(ctx, parent(p)); e != nil {
 			return e
 		}
 	}
-	if p == "library.json" || strings.HasPrefix(p, "devices/") {
-		return f.createBootstrap(ctx, p, b)
+	// Mapping and manifest objects are shared across upgrade proposals.
+	// An unconditional in-place rewrite could truncate a peer's active GET.
+	if digest, object := strings.CutPrefix(p, "objects/"); object && sum(b) != digest {
+		return errObjectMismatch
 	}
-	return f.putIfAbsent(ctx, p, b)
+	return f.createBootstrap(ctx, p, b)
 }
 
 func (f *WebDAV) putIfAbsent(ctx context.Context, p string, b []byte) error {
@@ -375,11 +380,11 @@ func (f *WebDAV) putIfAbsent(ctx context.Context, p string, b []byte) error {
 }
 
 // Some DAV servers ignore If-None-Match on PUT. Publish a complete
-// proposal or marker with a non-overwriting MOVE so a late writer cannot
-// replace the elected record. Temporary names are never device manifests.
+// immutable record with a non-overwriting MOVE so a late writer cannot
+// truncate it. Temporary names are neither device manifests nor digests.
 func (f *WebDAV) createBootstrap(ctx context.Context, p string, b []byte) error {
 	tmp := p + "." + rand.Text() + ".tmp"
-	if err := f.put(ctx, tmp, bytes.NewReader(b)); err != nil {
+	if err := f.putIfAbsent(ctx, tmp, b); err != nil {
 		return err
 	}
 	moved := false
