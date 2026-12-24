@@ -97,6 +97,9 @@ var coursewareStageID = regexp.MustCompile(`^[0-9]{8}-[0-9a-f]{12}$`)
 // beginCoursewareStage reserves scratch before any payload is written. The
 // caller holds commits and keeps the returned lease through settlement.
 func (l *Service) BeginCoursewareStage(ctx context.Context, root *os.Root, parent string, kind coursewareStageKind) (*MirrorTx, *os.File, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
 	mirror := l.BeginMirror()
 	mirror.J.CoursewareStage = kind.StagePath(parent, mirror.Token())
 	if _, err := coursewareStageFor(mirror.J); err != nil {
@@ -109,7 +112,9 @@ func (l *Service) BeginCoursewareStage(ctx context.Context, root *os.Root, paren
 	if lease == nil {
 		return nil, nil, fmt.Errorf("%w：另一项资料操作正在进行，请稍后重试", canvas.ErrStudyConflict)
 	}
-	err = vacantCoursePath(root, mirror.J.CoursewareStage)
+	if err = ctx.Err(); err == nil {
+		err = vacantCoursePath(root, mirror.J.CoursewareStage)
+	}
 	if err == nil {
 		err = mirror.Save()
 	}
