@@ -11,6 +11,18 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
+// Only a strong ETag can identify bytes across requests. Last-Modified
+// alone has second precision. Locate the closing quote before the saved
+// separator because an opaque ETag may itself contain pipes.
+func (s *state) resumable() bool {
+	tag, ok := strings.CutPrefix(s.Validator, `"`)
+	if !ok {
+		return false
+	}
+	_, tail, closed := strings.Cut(tag, `"`)
+	return closed && strings.HasPrefix(tail, "|")
+}
+
 // Work stealing appends tails out of order. After sorting, the segments must
 // partition the complete object and each cursor must belong to its segment.
 func (s *state) validCoverage() bool {
