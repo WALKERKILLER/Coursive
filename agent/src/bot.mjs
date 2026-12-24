@@ -109,7 +109,7 @@ export class Bot {
 
 	async load() {
 		await mkdir(this.dir, { recursive: true, mode: 0o700 });
-		await chmod(this.dir, 0o700).catch(() => {});
+		await chmod(this.dir, 0o700);
 		await this.read();
 	}
 
