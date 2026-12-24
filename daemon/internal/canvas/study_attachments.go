@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"image/png"
 	"io"
 	"os"
 
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
@@ -75,9 +77,9 @@ func ValidateStudyAttachments(root *os.Root, dir string, attachments []StudyAtta
 		if e != nil {
 			return e
 		}
-		left, _ := json.Marshal(actual)
-		right, _ := json.Marshal(a)
-		if seen[a.ID] || !bytes.Equal(left, right) {
+		left, leftErr := json.Marshal(actual)
+		right, rightErr := json.Marshal(a)
+		if leftErr != nil || rightErr != nil || seen[a.ID] || !bytes.Equal(left, right) {
 			return ErrStudyInvalid
 		}
 		seen[a.ID] = true
@@ -131,7 +133,10 @@ func (l *Service) SaveStudyAttachment(ctx context.Context, lecture string, r io.
 			return a, ErrStudyInvalid
 		}
 	}
-	meta, _ := json.Marshal(selection)
+	meta, e := json.Marshal(selection)
+	if e != nil {
+		return a, ErrStudyInvalid
+	}
 	if len(meta) > StudySelectionMetadataLimit {
 		return a, ErrStudyLimit
 	}
@@ -148,10 +153,15 @@ func (l *Service) SaveStudyAttachment(ctx context.Context, lecture string, r io.
 	}
 	a = StudyAttachment{ID: StudyID(), SHA256: StudyHash(string(b)), MimeType: "image/png", Width: config.Width, Height: config.Height, Selection: selection}
 	a.Resource = dir + "/" + a.ID + ".png"
-	if e = filecommit.PrivateBytes(root, a.Resource, b); e != nil {
-		return a, e
+	meta, e = json.Marshal(a)
+	if e != nil {
+		return StudyAttachment{}, ErrStudyInvalid
 	}
-	meta, _ = json.Marshal(a)
-	e = filecommit.PrivateBytes(root, dir+"/"+a.ID+".json", meta)
-	return a, e
+	if e = filecommit.Create(root, a.Resource, bytes.NewReader(b), 0600); e != nil {
+		return StudyAttachment{}, e
+	}
+	if e = filecommit.Create(root, dir+"/"+a.ID+".json", bytes.NewReader(meta), 0600); e != nil {
+		return StudyAttachment{}, errors.Join(e, vault.At(root).Remove(a.Resource))
+	}
+	return a, nil
 }
