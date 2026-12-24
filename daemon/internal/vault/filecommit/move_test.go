@@ -117,3 +117,40 @@ func TestMoveNewCannotFollowParentOutsideRoot(t *testing.T) {
 		t.Fatalf("source = %q, %v", data, err)
 	}
 }
+
+func TestMoveNewBetweenRetainsBothRoots(t *testing.T) {
+	from, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer from.Close()
+	to, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer to.Close()
+	if err := from.WriteFile("source", []byte("weights"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := to.WriteFile("other", []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := MoveNewBetween(from, "source", to, "../escape"); !errors.Is(err, os.ErrInvalid) {
+		t.Fatalf("outside root: %v", err)
+	}
+	if err := MoveNewBetween(from, "source", to, "other"); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("collision: %v", err)
+	}
+	if b, e := to.ReadFile("other"); e != nil || string(b) != "keep" {
+		t.Fatal("replaced existing data", e)
+	}
+	if err := MoveNewBetween(from, "source", to, "moved"); err != nil {
+		t.Fatal(err)
+	}
+	if b, e := to.ReadFile("moved"); e != nil || string(b) != "weights" {
+		t.Fatal("incorrect bytes", e)
+	}
+	if _, e := from.Lstat("source"); !os.IsNotExist(e) {
+		t.Fatal("source still present", e)
+	}
+}
