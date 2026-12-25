@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -60,20 +61,22 @@ func (o *objectInventory) verify(ctx context.Context, f *folderStorage, dst io.W
 		return err
 	}
 	name := "objects/" + h
-	var before fileVersion
 	if o.local != nil {
-		var err error
-		before, err = o.local.version(name)
-		if err != nil {
-			if o.cache != nil {
+		if probe && o.cache != nil {
+			before, err := o.local.version(name)
+			if err != nil {
 				delete(o.cache.Objects, h)
+				return err
 			}
-			return err
-		}
-		if o.cache != nil {
-			if probe && before.ID.Device == o.cache.Scope.Exchange.Device && before.reliable() && before.Size == size && before == o.cache.Objects[h] {
+			if before.ID.Device == o.cache.Scope.Exchange.Device && before.reliable() && before.Size == size && before == o.cache.Objects[h] {
 				return nil
 			}
+		} else if probe {
+			if _, err := o.local.version(name); err != nil {
+				return err
+			}
+		}
+		if o.cache != nil {
 			delete(o.cache.Objects, h)
 		}
 	}
@@ -82,14 +85,18 @@ func (o *objectInventory) verify(ctx context.Context, f *folderStorage, dst io.W
 		return err
 	}
 	defer r.Close()
-	// A parent directory could have been exchanged between Lstat and Open.
-	if o.cache != nil && before.reliable() {
-		opened, err := r.(*os.File).Stat()
+	var opened os.FileInfo
+	var openedVer fileVersion
+	if o.local != nil {
+		opened, err = r.(*os.File).Stat()
 		if err != nil {
 			return err
 		}
-		if !opened.Mode().IsRegular() || versionOf(o.local.root, filepath.FromSlash(name), opened) != before {
-			return errObjectMismatch
+		if !opened.Mode().IsRegular() {
+			return fmt.Errorf("同步路径不是普通文件：%s", filepath.FromSlash(name))
+		}
+		if o.cache != nil {
+			openedVer = versionOf(o.local.root, filepath.FromSlash(name), opened)
 		}
 	}
 	var src io.Reader = r
@@ -99,16 +106,22 @@ func (o *objectInventory) verify(ctx context.Context, f *folderStorage, dst io.W
 	if err = copyVerified(ctx, dst, src, size, h); err != nil {
 		return err
 	}
-	if o.cache != nil && before.reliable() {
-		after, err := o.local.version(name)
+	// Another peer may atomically replace objects/<h> with an identical file
+	// during verification. Reject in-place mutation of the opened handle, and
+	// record a cache receipt only when the directory entry still matches it.
+	if o.local != nil && opened != nil {
+		ended, err := r.(*os.File).Stat()
 		if err != nil {
 			return err
 		}
-		if before != after || after.Size != size {
+		if !sameRevision(opened, ended) {
 			return errObjectMismatch
 		}
-		if after.ID.Device == o.cache.Scope.Exchange.Device {
-			o.cache.Objects[h] = after
+		if o.cache != nil && openedVer.reliable() {
+			after, err := o.local.version(name)
+			if err == nil && after == openedVer && after.Size == size && after.ID.Device == o.cache.Scope.Exchange.Device {
+				o.cache.Objects[h] = after
+			}
 		}
 	}
 	return nil
