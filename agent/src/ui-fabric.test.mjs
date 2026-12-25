@@ -9,7 +9,8 @@ test("six base lines, two example limit, plain preference and no task prompt", (
   assert.equal(uiFabricPrompt("hello"), "\n"+UI_FABRIC);
   assert.equal(uiFabricPrompt("自测", {}, "task"), "");
   assert.doesNotMatch(uiFabricPrompt("绘图", {plainReplies:true}), /expr:/);
-  for (const question of ["推导","比较","绘图","调参","闪卡","考考我"]) assert.equal(uiFabricHint(question).split("\n").length, 3);
+  assert.doesNotMatch(uiFabricPrompt("推导 比较 闪卡"),/ui:(steps|flow|compare|cards)/);
+  for (const question of ["绘图","调参","考考我"]) assert.equal(uiFabricHint(question).split("\n").length, 3);
   assert.equal(uiFabricHint("推导公式并画图").split("\n\n").length,2);
 });
 
@@ -76,7 +77,7 @@ test("numbered source actions require a current proof and retain it in answer or
 test("base guidance matches its measured cl100k_base budget", () => {
   // Reproduce with python3 scripts/measure-ui-prompt.py. Pin the exact text
   // so offline CI cannot reuse the measurement after a wording change.
-  const measurement = {sha256:"2720aba4a3ea231d16420193f30f18215fb146e582386f75cdde067fda7549c8", tokens:269};
+  const measurement = {sha256:"ac72ea98395c617fcb4255c4a7447cf83d8b854191c8f41be3cdfc98935d941f", tokens:252};
   assert.equal(createHash("sha256").update(UI_FABRIC).digest("hex"),measurement.sha256);
   assert.ok(measurement.tokens<=280);
 });

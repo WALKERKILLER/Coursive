@@ -11172,4 +11172,85 @@ class AppLocalizationsZh extends AppLocalizations {
   String upgradeRepairVerbatim(int count) {
     return '$count 个文件无法转换，已原样保留';
   }
+
+  @override
+  String get widgetSizeLimit => 'HTML 和 SVG 文件不能超过 256 KiB。';
+
+  @override
+  String get widgetRun => '运行演示';
+
+  @override
+  String get widgetFocus => '放大交互';
+
+  @override
+  String get widgetStop => '停止演示';
+
+  @override
+  String get widgetInvalid => '无法安全显示此图卡';
+
+  @override
+  String get widgetUnsupported => '此设备无法启动交互演示';
+
+  @override
+  String get widgetSvgSummary => 'SVG 矢量图卡，请在 Coursive 中查看原图。';
+
+  @override
+  String get widgetHtmlSummary => 'HTML 交互演示，请在 Coursive 中打开并运行。';
+
+  @override
+  String get drawerDemo => '生成交互演示';
+
+  @override
+  String get drawerManageShortcuts => '管理快捷指令';
+
+  @override
+  String get drawerNewShortcut => '添加快捷指令';
+
+  @override
+  String get drawerShortcutLabel => '短名称';
+
+  @override
+  String get drawerShortcutTemplate => '提问模板';
+
+  @override
+  String get drawerShortcutScope => '适用范围';
+
+  @override
+  String get drawerShortcutQuote => '文字或 PDF 引用';
+
+  @override
+  String get drawerShortcutVideo => '视频片段';
+
+  @override
+  String get drawerShortcutInk => '手写选区';
+
+  @override
+  String get drawerShortcutAll => '全部场景';
+
+  @override
+  String get drawerShortcutMode => '输出方式';
+
+  @override
+  String get drawerShortcutReply => '仅对话回复';
+
+  @override
+  String get drawerShortcutCollect => '追加到收集卡';
+
+  @override
+  String get drawerShortcutTarget => '收集卡';
+
+  @override
+  String get drawerShortcutUnavailable => '请先选择可编辑的文字卡和引用来源，回答已保留在对话中。';
+
+  @override
+  String get drawerShortcutSaved => '已追加到收集卡，可撤销';
+
+  @override
+  String get drawerShortcutError => '未能保存快捷指令';
+
+  @override
+  String get drawerShortcutSource => '来源';
+
+  @override
+  String get drawerShortcutEdit => '编辑快捷指令';
 }

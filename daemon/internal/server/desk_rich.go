@@ -109,7 +109,7 @@ func (s *Server) describeRichOperations(ctx context.Context, g deskGrant, ops []
 	canvas := s.canvasForDesk(g.Kind, g.ID)
 	for i := range ops {
 		op := &ops[i]
-		if len(op.SourceTokens) > 16 || (len(op.SourceTokens) > 0 && op.Op != "add" && op.Op != "update" && op.Op != "upsert_term_card") {
+		if len(op.SourceTokens) > 16 || (len(op.SourceTokens) > 0 && op.Op != "add" && op.Op != "add_widget_card" && op.Op != "update" && op.Op != "upsert_term_card") {
 			return canvasdoc.ErrStudyInvalid
 		}
 		for _, token := range op.SourceTokens {
@@ -165,7 +165,7 @@ func (s *Server) describeRichOperations(ctx context.Context, g deskGrant, ops []
 			if e != nil {
 				return e
 			}
-			sum, e := deskFileHash(f)
+			sum, e := deskMaterialHash(op.Path, f)
 			f.Close()
 			if e != nil {
 				return e
@@ -180,10 +180,22 @@ func (s *Server) describeRichOperations(ctx context.Context, g deskGrant, ops []
 }
 func nativeDeskMaterial(p string) bool {
 	switch strings.ToLower(path.Ext(p)) {
-	case ".pdf", ".md", ".markdown", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".mkv", ".webm", ".mov", ".m4v":
+	case ".svg", ".html", ".pdf", ".md", ".markdown", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".mkv", ".webm", ".mov", ".m4v":
 		return true
 	}
 	return false
+}
+func deskMaterialHash(name string, r io.Reader) (string, error) {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".html", ".svg":
+		limited := &io.LimitedReader{R: r, N: canvasdoc.StudyUploadLimit(name) + 1}
+		sum, err := deskFileHash(limited)
+		if limited.N == 0 {
+			return "", canvasdoc.ErrStudyLimit
+		}
+		return sum, err
+	}
+	return deskFileHash(r)
 }
 func deskFileHash(r io.Reader) (string, error) {
 	h := sha256.New()
@@ -317,7 +329,7 @@ func (s *Server) previewDeskMaterial(w http.ResponseWriter, r *http.Request) (an
 				return nil, materialError(e)
 			}
 			defer f.Close()
-			sum, e := deskFileHash(f)
+			sum, e := deskMaterialHash(op.Path, f)
 			if e != nil {
 				return nil, e
 			}
@@ -331,6 +343,13 @@ func (s *Server) previewDeskMaterial(w http.ResponseWriter, r *http.Request) (an
 			case ".pdf":
 				v, e := s.Lib.Boards.PreviewPDF(ctx, f, 1)
 				return v, studyError(e)
+			case ".svg", ".html":
+				limit := canvasdoc.StudyUploadLimit(op.Path)
+				b, e := io.ReadAll(io.LimitReader(f, limit+1))
+				if int64(len(b)) > limit {
+					return nil, studyError(canvasdoc.ErrStudyLimit)
+				}
+				return map[string]any{"text": string(b)}, e
 			case ".md", ".markdown":
 				b, e := io.ReadAll(io.LimitReader(f, 64001))
 				if len(b) > 64000 {

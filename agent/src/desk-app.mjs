@@ -44,6 +44,13 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
   return result;
  }
  async function invoke(name,args,signal){
+  if(name==="propose" && Array.isArray(args.operations)){
+   for(const op of args.operations){
+    if((op?.op==="add_widget_card" || op?.op==="update" && ["html","svg"].includes(op.format) && op.text!==undefined) && (!["html","svg"].includes(op.format) || typeof op.text!=="string" || !op.text.trim() || Buffer.byteLength(op.text)>256*1024)){
+     throw Error("图卡需要 HTML 或 SVG 源码，最多 256 KiB");
+    }
+   }
+  }
   const old=deskTools.some(t=>t.name===name);
   if(!old&&!appTools.some(t=>t.name===name))throw Error("未知的本机工具");
   let descriptor;

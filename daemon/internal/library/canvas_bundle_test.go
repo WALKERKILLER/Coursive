@@ -46,7 +46,9 @@ func TestCanvasBundleRoundTripsALectureCanvasAsANotebook(t *testing.T) {
 	image.Path, video.Path, note.Text = assets+"figure.png", assets+"clip.mp4", "要点"
 	linked.Generation, linked.DocumentID = "linked-note", "n1"
 	chat.ConversationID = "c1"
-	d.Objects = append(d.Objects, image, video, note, linked, chat)
+	widget := card("demo", "widget")
+	widget.Text, widget.Format, widget.Responses = "<button>offline</button>", "html", map[string]string{"widget_state": `{"n":2}`}
+	d.Objects = append(d.Objects, image, video, note, linked, chat, widget)
 	d.Strokes = []canvas.StudyStroke{{ID: "ink", Layer: "main", Anchor: "figure", Tool: "pen", Color: 0xff333333, Width: 2, Points: [][3]float64{{3, 4, .5}}}}
 	if _, err = l.SaveStudyCanvas(ctx, "one", d); err != nil {
 		t.Fatal(err)
@@ -103,6 +105,9 @@ func TestCanvasBundleRoundTripsALectureCanvasAsANotebook(t *testing.T) {
 		}
 		if c := byID["lecture"]; c.Type != "video" || c.MediaRef == nil || !c.MediaRef.Valid() {
 			t.Fatal("lecture without a recording file", c)
+		}
+		if c := byID["demo"]; c.Type != "widget" || c.Text != widget.Text || c.Format != "html" || c.Responses["widget_state"] != widget.Responses["widget_state"] {
+			t.Fatal("private demo was altered", c)
 		}
 		if c := byID["summary"]; c.Type != "text" || c.Text != "要点" {
 			t.Fatal(c)

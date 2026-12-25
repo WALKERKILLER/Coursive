@@ -167,7 +167,11 @@ func (s *Server) deskCanvasMap(d board.StudyDocument, g deskGrant, offset int, q
 		if title == "" {
 			title = c.Title
 		}
-		excerpt := []rune(strings.TrimSpace(c.Text))
+		summary := c.Text
+		if c.Type == "widget" {
+			summary = board.StudyText(c)
+		}
+		excerpt := []rune(strings.TrimSpace(summary))
 		if len(excerpt) > 100 {
 			excerpt = excerpt[:100]
 		}

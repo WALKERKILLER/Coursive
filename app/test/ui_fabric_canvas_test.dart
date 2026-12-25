@@ -182,6 +182,10 @@ void main() {
           await t.pumpAndSettle();
           await t.tap(find.text('问 AI').last);
         } else {
+          expect(find.text('此步不懂'), findsOneWidget);
+          await t.tap(focus);
+          await t.pumpAndSettle();
+          expect(find.text('此步不懂'), findsNothing);
           await t.tap(focus);
           await t.pumpAndSettle();
           await t.tap(find.text('此步不懂'));

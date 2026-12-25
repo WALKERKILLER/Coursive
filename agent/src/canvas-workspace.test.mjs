@@ -300,3 +300,33 @@ test("vision inference respects known model families and explicit edit requests 
   assert(workspaceIntent("看看我的手写真值表对不对").ink);
   assert(!workspaceIntent("不要检查手写，只读题目").ink);
 });
+
+test("a drawer demo uses an adjacent reviewed widget without widening the edit grant", async () => {
+ const focus = {id:card,layer:"main",x:10,y:20,w:420,h:500};
+ const ambient={id:"other",kind:"card",object_id:"other",label:"Other"};
+ let staged,changed=false;
+ const workspace=new CanvasWorkspace({manifest}, {conversation_id:session,turn_id:"turn",question:"演示",
+  drawer:{intent:"widget",chips:[chip,ambient],ambient_focus:ambient,proposal_grant:true,auto_apply:true,viewport:[0,0,1200,800]}},
+  {id:"run"},{revision:1},null,async()=>assert.fail("unexpected host call"));
+ workspace.call=async (name,args)=>{
+  if(name==="list_canvas_cards"){
+   if(args.offset===1)return {base:changed?"new":"base",cards:[focus],total:2};
+   return {base:"base",cards:[{id:"other",x:2000,y:1600,w:600,h:300}],total:2,layers:[{id:"main"}],ink_bounds:[]};
+  }
+  assert.equal(name,"propose"); staged=args;
+  return {state:"pending"};
+ };
+ const op={op:"add_widget_card",id:"demo",title:"示意",format:"html",text:"<p>demo</p>"};
+ for(const bad of [{op:"remove",id:"other"},{...op,format:"markdown"},{...op,text:"三".repeat(90000)}]){
+  await assert.rejects(workspace.propose({operations:[bad]}));
+ }
+ changed=true;
+ await assert.rejects(workspace.propose({title:"retry",operations:[op]}), /画布已变化/);
+ changed=false;
+ await workspace.propose({title:"demo",operations:[op]});
+ assert.equal(staged.stage_only,true);
+ assert.equal(staged.operations[0].layer,"main");
+ assert.equal(staged.operations[0].x,focus.x+focus.w+24);
+ assert.equal(staged.operations[0].y,focus.y);
+ assert.equal(staged.operations[0].text,op.text);
+});

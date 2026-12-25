@@ -93,6 +93,8 @@ func (l *Service) shareResults(ctx context.Context, root *os.Root, ref canvasRef
 		}
 		clean := StudyObject{ID: c.ID, Layer: c.Layer, X: c.X, Y: c.Y, W: c.W, H: c.H, Rotation: c.Rotation, QuarterTurns: c.QuarterTurns, ContentScale: c.ContentScale}
 		switch {
+		case c.Type == "widget":
+			clean.Type, clean.Title, clean.Text = "text", c.Title, portable.WidgetFallback(c.Format)
 		case c.Type == "video" || c.Type == "lecture" || c.Generation == "transcript" && c.MediaRef != nil:
 			clean.Type, clean.MediaRef = "video", c.MediaRef
 		case c.Type == "note" || c.Type == "text" && c.Path == "" && c.Source == "" && (c.Generation == "" || c.Generation == "linked-note" || c.Generation == "lesson-note"):

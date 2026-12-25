@@ -80,12 +80,25 @@ Widget fabricCompare(BuildContext context, FabricBinding view) {
           ],
         );
       } else {
+        // Share the same weights across rows. Bound the influence of a long
+        // explanation so a short heading still has room for its padding.
+        final weights = [
+          for (var c = 0; c < cols.length; c++)
+            8 +
+                ([cols, ...rows].fold<int>(
+                          0,
+                          (n, r) => n + cell(r, c).characters.length,
+                        ) ~/
+                        (rows.length + 1))
+                    .clamp(0, 24),
+        ];
         Widget line(List<String> values, int? index) {
           final cells = Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (var c = 0; c < cols.length; c++)
                 Expanded(
+                  flex: weights[c],
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: Space.md,

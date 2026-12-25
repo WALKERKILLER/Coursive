@@ -40,6 +40,7 @@ import 'study_video_reader.dart';
 import 'study_drawer_view.dart';
 import 'study_image_reader.dart';
 import 'study_pdf_ui.dart';
+import 'study_widget_card.dart';
 
 class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEditing, CanvasPaperSelection, StudyPaperFocus, CanvasDocumentParse, StudyVideoReader {
   MaterialReaderController(super.canvasScope);
@@ -108,6 +109,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
     _ when canvasScope.edits.textCard == c && focusedMaterial != c => canvasScope.edits.textEditor(c),
     'lecture' || 'video' || 'pdfdoc' => _cardMaterial(c),
     _ when readerHostsAside(c) => const SizedBox.shrink(),
+    'widget' => StudyWidgetCard(key: ObjectKey(c), owner: canvasScope, card: c),
     'conversation' => _passageConversation(c),
     'text' when c.generation == 'audio-recording' => canvasScope.media.recordingBody(c),
     'text' when c.generation == 'import-pending' => canvasScope.transfer.importBody(c),

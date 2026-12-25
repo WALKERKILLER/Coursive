@@ -247,3 +247,28 @@ func TestCanvasCausalResponsesOmittedByMovingPeer(t *testing.T) {
 	}
 	equalDocument(t, got.Document, doc(7, answer))
 }
+
+func TestWidgetFormatChangeDoesNotAdoptConcurrentState(t *testing.T) {
+	a, b := openTestStore(t), openTestStore(t)
+	doc := func(format, responses string) []byte {
+		return fmt.Appendf(nil, `{"version":9,"layers":[],"objects":[{"id":"diagram","type":"widget","format":"%s","text":"<svg/>","responses":%s}]}`, format, responses)
+	}
+	base, err := SaveRevision(a, View{}, doc("html", "{}"), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	transfer(t, a, b, "")
+	if _, err = SaveRevision(a, base, doc("html", `{"widget_state":"{}"}`), 2); err != nil {
+		t.Fatal(err)
+	}
+	svg := doc("svg", "{}")
+	if _, err = SaveRevision(b, base, svg, 3); err != nil {
+		t.Fatal(err)
+	}
+	transfer(t, a, b, "")
+	got, err := ReadAt(b, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	equalDocument(t, got.Document, svg)
+}

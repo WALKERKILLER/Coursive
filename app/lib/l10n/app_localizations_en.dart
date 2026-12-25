@@ -11369,4 +11369,88 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0 kept as-is';
   }
+
+  @override
+  String get widgetSizeLimit => 'HTML and SVG files are limited to 256 KiB.';
+
+  @override
+  String get widgetRun => 'Run demo';
+
+  @override
+  String get widgetFocus => 'Open in focus view';
+
+  @override
+  String get widgetStop => 'Stop demo';
+
+  @override
+  String get widgetInvalid => 'This card could not be displayed safely';
+
+  @override
+  String get widgetUnsupported =>
+      'Interactive demos are unavailable on this device';
+
+  @override
+  String get widgetSvgSummary => 'Open the SVG diagram in Coursive.';
+
+  @override
+  String get widgetHtmlSummary => 'Open this HTML demo in Coursive to run it.';
+
+  @override
+  String get drawerDemo => 'Create interactive demo';
+
+  @override
+  String get drawerManageShortcuts => 'Manage shortcuts';
+
+  @override
+  String get drawerNewShortcut => 'Add shortcut';
+
+  @override
+  String get drawerShortcutLabel => 'Short label';
+
+  @override
+  String get drawerShortcutTemplate => 'Prompt template';
+
+  @override
+  String get drawerShortcutScope => 'Show for';
+
+  @override
+  String get drawerShortcutQuote => 'Text or PDF quotes';
+
+  @override
+  String get drawerShortcutVideo => 'Video clips';
+
+  @override
+  String get drawerShortcutInk => 'Handwriting';
+
+  @override
+  String get drawerShortcutAll => 'All contexts';
+
+  @override
+  String get drawerShortcutMode => 'Output';
+
+  @override
+  String get drawerShortcutReply => 'Chat reply only';
+
+  @override
+  String get drawerShortcutCollect => 'Append to a collection card';
+
+  @override
+  String get drawerShortcutTarget => 'Collection card';
+
+  @override
+  String get drawerShortcutUnavailable =>
+      'Choose an editable text card and a source. The answer is still in the chat.';
+
+  @override
+  String get drawerShortcutSaved =>
+      'Added to collection. You can undo this change.';
+
+  @override
+  String get drawerShortcutError => 'Could not save shortcuts';
+
+  @override
+  String get drawerShortcutSource => 'Source';
+
+  @override
+  String get drawerShortcutEdit => 'Edit shortcut';
 }

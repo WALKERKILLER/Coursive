@@ -798,6 +798,8 @@ const _studyImportable = {
   'txt',
   'md',
   'markdown',
+  'svg',
+  'html',
   'mp4',
   'mov',
   'm4v',

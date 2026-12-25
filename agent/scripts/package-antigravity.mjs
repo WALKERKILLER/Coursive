@@ -20,6 +20,7 @@ export async function packageAntigravity(destination) {
     await copy(join(source, path), path);
   }
   await copy(join(root, "../LICENSE"), "LICENSE");
+  await copy(join(root, "src/tool-registry/propose.json"), "scripts/tool-registry/propose.json");
   const logo = "assets/logo.png";
   await copy(join(root, "../assets/brand/logo/coursive-rounded-128.png"), logo);
   const manifest = JSON.parse(await readFile(join(source, "plugin.json"), "utf8"));

@@ -3,6 +3,7 @@ import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import 'canvas_tool_widgets.dart';
 import 'study_canvas_cards.dart';
+import 'study_widget_card.dart';
 import 'study_plugin_ui.dart';
 import '../../core/platform_drop_target.dart';
 import '../../core/ui_slots.dart';
@@ -243,7 +244,20 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
               borderRadius: BorderRadius.circular(Corners.lg),
               border: Border.all(color: selected ? chrome.accent : chrome.line),
             ),
-            child: title.isEmpty
+            child: card.type == 'widget' && card.format == 'html'
+                ? Center(child: FittedBox(fit: BoxFit.scaleDown, child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapUp: (details) {
+                      if (details.kind != PointerDeviceKind.stylus && details.kind != PointerDeviceKind.invertedStylus) {
+                        openWidgetFocus(context, canvasScope, card);
+                      }
+                    },
+                    child: Tooltip(message: l10n.widgetRun, child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.play_circle_outline, size: labelSize * 2, color: chrome.accent),
+                      Text(title, maxLines: 1, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: labelSize)),
+                    ])),
+                  )))
+                : title.isEmpty
                 ? null
                 : Center(
                     child: Text(

@@ -71,6 +71,8 @@ sealed class CoursiveRef {
         seg[1],
         notebook: host == 'notebook',
         ink: query['ink'] == '1',
+        page: int.tryParse(query['page'] ?? ''),
+        seconds: seconds,
       );
     }
     if (host == 'material' && seg.length == 1 && query['file']?.isNotEmpty == true &&
@@ -155,15 +157,18 @@ class CanvasRef extends CoursiveRef {
     this.cardId, {
     this.notebook = false,
     this.ink = false,
+    this.page,
+    this.seconds,
   });
   final String canvasId, cardId;
   final bool notebook, ink;
+  final int? page, seconds;
   String get targetId => ink ? 'ink/$cardId' : cardId;
   Uri get external => Uri(
     scheme: 'coursive-app',
     host: notebook ? 'notebook' : 'canvas',
     pathSegments: [canvasId, cardId],
-    queryParameters: ink ? {'ink': '1'} : null,
+    queryParameters: ink ? {'ink': '1'} : page != null ? {'page': '$page'} : seconds != null ? {'t': '$seconds'} : null,
   );
 }
 

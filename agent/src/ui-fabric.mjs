@@ -3,19 +3,16 @@ import {createHash} from "node:crypto";
 // Six lines kept in the system prompt. Only append examples for this turn.
 export const UI_FABRIC = [
   "普通问答只用 Markdown，禁用 ui:*。教学时每轮至多两个围栏，首行 ui:类型，逐行写，可加 title: 标题。",
-  "ui:steps 推导至少三步，1. 名 | 解释；ui:flow 用 A[名] -> B[名]；ui:actions 仅 - ask: 提问、- seek: 01:20、- open_source: e1",
-  "ui:compare 用 cols: 项 | 甲 | 乙 后接数据行；ui:cards 正面 | 背面",
+  "普通结构用 GFM 表格、列表和 Tier 0 提示框。流程图、状态机、算法演示用画布 svg/html 图卡，须有 propose 权限。",
+  "ui:actions 仅 - ask: 提问、- seek: 01:20、- open_source: e1",
   "ui:formula 用 tex:、expr:；ui:plot 用 expr:、x: -5..5；调参 param a: 1 (0..2, 0.1)",
   "ui:check 用 q:、多行 a:（正确项前加 *）、why:；调用 create_quiz 或 create_canvas_quiz 后禁写 ui:check",
   "ui:ref 仅用本轮结果，kind: quiz id: 编号（或 timeline/plugin）。勿复述时间轴，保留证据标记。",
 ].join("\n");
 
 const examples = [
-  [/推导|推演|分步证明|derive\b|derivation\b/iu, "steps\n1. 设元 | 令 $t=x^2$\n2. 代入 | 得 $t+1$（继续写完后续步骤）"],
-  [/对比|比较|辨析|compare\b|contrast\b/iu, "compare\ncols: 项 | 甲 | 乙\n空间 | 大 | 小"],
   [/画图|绘图|画.{0,5}曲线|函数图[像象]|plot\b|graph the/iu, "plot\nexpr: sin(x)\nx: -5..5"],
   [/公式|调参|参数.{0,6}变化|formula\b/iu, "formula\nexpr: a^2\nparam a: 1 (0..3, 0.1)"],
-  [/翻卡|闪卡|记忆卡|flash\s*cards?\b/iu, "cards\nπ | 圆周率\ne | 自然常数"],
   [/自测|快测|考考我|quiz me\b|self[- ]test/iu, "check\nq: $2+2$ 等于几？\na: 3 | *4"],
 ];
 

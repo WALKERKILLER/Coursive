@@ -43,9 +43,9 @@ func (l *Service) importStudyAsset(ctx context.Context, id, name string, reader 
 		return StudyImport{}, e
 	}
 	defer r.Close()
-	// Direct PDF uploads are private canvas attachments. Only a deliberate
-	// placement from the Space shelf grants access to a shared original.
-	if strings.EqualFold(path.Ext(name), ".pdf") {
+	// PDF uploads stay private. HTML and SVG travel inline on the card.
+	// Only a deliberate placement from the shelf uses a shared original.
+	if ext := strings.ToLower(path.Ext(name)); ext == ".pdf" || ext == ".html" || ext == ".svg" {
 		return l.importStudyAssetAt(ctx, r, dir, name, reader, paged, nil)
 	}
 	return l.importMaterial(ctx, r, dir, name, reader)
@@ -57,6 +57,9 @@ func (l *Service) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name 
 	ext := strings.ToLower(filepath.Ext(name))
 	kind := ""
 	switch ext {
+	case ".html", ".svg":
+		card := StudyObject{ID: StudyID(), Layer: "main", Title: Sanitize(name, "素材"), W: 600, H: 420}
+		return importWidget(card, ext[1:], LocalUploadReader{ctx, reader})
 	case ".png", ".jpg", ".jpeg", ".webp", ".gif":
 		kind = "image"
 	case ".pdf":

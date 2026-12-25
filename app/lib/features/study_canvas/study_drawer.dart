@@ -332,6 +332,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     api = owner.widget.api;
     workspace = owner.widget.apiWorkspace;
     canvas = owner.edits.canvasId;
+    unawaited(loadShortcuts());
     input.addListener(_draftChanged);
     scroll.addListener(_updateScrollDown);
   }
@@ -638,7 +639,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     });
   }
 
-  @override Future<void> send({String? preset, String? intent, Map<String, dynamic>? retryTurn}) async {
+  @override Future<void> send({String? preset, String? intent, Map<String, dynamic>? shortcut, Map<String, dynamic>? retryTurn}) async {
     if (core.pendingFiles > 0) {
       owner.toast(l10n.attUpload);
       return;
@@ -655,6 +656,12 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     // Opening the saved session can resume a job while a new question is typed.
     if (!mounted || busy || binding > 0) return;
     if (retryTurn != null && !turns.contains(retryTurn)) return;
+    if (retryTurn != null && question == retryTurn['question'] &&
+        (retryTurn['state'] == 'error' || retryTurn['result']?['recovery_action'] != null)) {
+      final retry = shortcutRetries[retryTurn['id']];
+      intent ??= retry?.intent;
+      shortcut ??= retry?.shortcut;
+    }
     final draft = input.text;
     final focus = retryTurn == null
         ? List.of(chips)
@@ -692,6 +699,8 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
         throw FormatException(l10n.drawerFull);
       }
       final doc = owner.document;
+      final collecting = shortcut?['outputMode'] == 'collect';
+      final target = collecting ? doc?.cardById(shortcut!['target'] as String) : null;
       final flushed = await owner.mount.flush();
       if (!mounted || cancelling) return;
       if (!identical(doc, owner.document)) {
@@ -780,6 +789,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       if (retryTurn == null) core.sentFiles(api, session);
       pending = next;
       turns = updated;
+      rememberShortcut(id, intent, shortcut);
       copied.removeWhere(inheriting.contains);
       if (cancelling) {
         next['state'] = 'cancelled';
@@ -804,13 +814,13 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
           'turn_id': id,
           'viewport': [viewport.left, viewport.top, viewport.width, viewport.height],
           'chips': archived,
-          if (files.isNotEmpty) 'files': files,
           'ambient_focus': ?ambient,
           'allow_visuals': useVisuals,
           'auto_apply': apply,
           'intent': ?intent,
+          'shortcut': ?shortcut,
           if (mode == 'handout' || mode == 'socratic') 'skill': mode,
-          if (mode == 'propose') 'proposal_grant': true,
+          if (mode == 'propose' || intent == 'widget' || shortcut?['outputMode'] == 'widget') 'proposal_grant': true,
           if (mode == 'quiz') 'quiz_grant': true,
         },
       }) as Map;
@@ -842,7 +852,12 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       });
       _scrollToTurn(id);
       await _save(turns);
+      if (!mounted) return;
       await _poll(next, response);
+      if (!mounted || cancelling || doc != owner.document) return;
+      if (collecting && next['state'] == 'done' && doc != null) {
+        await collectAnswer(doc, target, next, archived, ambient, images);
+      }
       if (mounted && intent == 'transcribe' && next['state'] == 'done' && doc != null &&
           images.length == 1 && images.values.single != null) {
         placeFairCopy(doc, images.values.single!, next['answer'] as String);

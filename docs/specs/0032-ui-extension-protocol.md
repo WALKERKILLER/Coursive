@@ -85,6 +85,14 @@ A review passes on a real device of the platform, with the app build and the Web
 - Input method composition, stylus input, window layering over the canvas and the system back gesture work on the page, and closing it ends its session.
 - The reviewer is not the author of the renderer change, and the record links the review notes.
 
+### Offline canvas host
+
+A [native widget card](0019-lecture-study-canvas.md#native-widget-cards) has no plugin session, credentials, daemon address, network or navigation grant. The host loads a sandboxed document with a fresh script nonce, inline styles, data fonts and data or blob images. It rejects external scripts, active embeds and raw element escapes. It denies external navigation and device permissions. Only the current activation can submit messages.
+
+The host supplies transparent background, card, border, foreground, accent, status and six chart colors. A theme change updates CSS variables and emits `themechange`. The isolated `window.coursive` surface reads a state copy, merges bounded object patches and requests a jump to a host-validated recording time, PDF page or canvas card. The host coalesces writes and bounds height reports. Native view teardown invalidates the bridge.
+
+The HTML host follows the [plugin page construction rules](../../daemon/internal/pluginfabric/webui_page.go) and uses an opaque frame with scripts as its only sandbox permission. It accepts inline script elements and event listeners, discards inline event attributes and injects a fresh nonce. Styles can reference `--bg`, `--card`, `--card-border`, `--border`, `--fg`, `--muted`, `--primary`, `--primary-fg`, `--secondary`, `--accent`, `--success`, `--warning`, `--error` and `--chart-1` through `--chart-6`. The bridge exposes `getState()`, `saveState(patch)` and `jump(uri)`. State must be an object with at most 32 levels of containers. The host updates memory immediately and batches save notifications over 250 ms. A [second enforced policy](https://www.w3.org/TR/CSP3/#multiple-policies) blocks external scripts even when they carry the active nonce. [Boundary tests](../../app/test/widget_sandbox_test.dart) cover markup, state and jump destinations.
+
 ## Plan
 
 - PF-03 adds navigation and page registration. PF-04 adds the slot registry and lifecycle. PF-05 adds the declarative renderer. PF-06 adds the action bridge. PF-10 adds canvas objects and fallback rendering. PF-11 prototypes the isolated Web UI. PF-12 adds the SDK, templates and QA.

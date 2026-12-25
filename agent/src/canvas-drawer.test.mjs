@@ -248,9 +248,53 @@ test("block pins verify the originating turn, deduplicate by block and compact m
 
 test("drawer intents are bounded and do not grant tools",()=>{
  assert.match(drawerIntent("transcribe"),/存疑.*严禁改错/);
- assert.match(drawerIntent("hint"),/ui:steps/);
+ assert.doesNotMatch(drawerIntent("hint"),/ui:steps/);
  assert.match(drawerIntent("check"),/先逐行复述/);
  const use=intent=>drawerRequest({...request,drawer:{...request.drawer,intent}});
  assert.throws(()=>use("__proto__"));
  assert.equal(use("quiz").drawer.quiz_grant,undefined);
+});
+
+test("custom shortcut templates remain bounded user input and never grant unattended writes", () => {
+ const send = shortcut => drawerRequest({...request,question:shortcut.label,drawer:{
+  ...request.drawer, intent:"custom",shortcut,
+  proposal_grant:true,quiz_grant:true,auto_apply:true
+ }});
+ const shortcut={label:"演示",scope:"all",promptTemplate:"演".repeat(2000),outputMode:"reply"};
+ const reply=send(shortcut);
+ assert.equal(reply.question,shortcut.label);
+ assert.equal(reply.drawer.proposal_grant,false);
+ assert.equal(reply.drawer.quiz_grant,false);
+ assert.equal(reply.drawer.auto_apply,false);
+ assert.equal(send({...shortcut,outputMode:"widget"}).drawer.proposal_grant,true);
+ assert.equal(send({...shortcut,outputMode:"collect",target:"note"}).drawer.proposal_grant,false);
+ for(const bad of [{promptTemplate:shortcut.promptTemplate+"!"},{outputMode:"delete"},{scope:"unknown"},{label:""},{outputMode:"collect"}]){
+  assert.throws(()=>send({...shortcut,...bad}));
+ }
+ assert.throws(()=>drawerRequest({...request,drawer:{...request.drawer,intent:"custom"}}));
+});
+
+test("the shortcut template reaches only the current user message and a reply has no proposal tool", async () => {
+ const shortcut={label:"要点",scope:"all",outputMode:"reply",promptTemplate:"列出三个重要概念。"};
+ const runner=new CanvasRunner({currentModel:async()=>({id:"fixture"}),runtime:{completeSimple:async(_m,input)=>{
+  const current=input.messages.at(-1);
+  assert.equal(current.role,"user");
+  assert.ok(current.content.some(part=>part.text===shortcut.promptTemplate));
+  assert.ok(!input.systemPrompt.includes(shortcut.promptTemplate));
+  assert.ok(!input.tools.some(t=>t.name==="propose"));
+  return {role:"assistant",stopReason:"stop",usage:{},content:[{type:"text",text:"三点如下。"}]};
+ }}},{
+  bindSession:async()=>{}, drawerMemory:async()=>"",
+  call:async(_method,path)=>{
+   if(path.includes("/manifest?"))return {canvas_id:canvas,title:"canvas",course_id:"",cards:[],edges:[],files:[],truncated:false};
+   if(path.endsWith("/context"))return {revision:2,object_ids:[],sources:[]};
+   if(path.includes("/conversations/"))return {turns:[{id:"t",question:shortcut.label,state:"running"}]};
+   assert.fail(path);
+  },
+ });
+ const started=await runner.start({...request,question:shortcut.label,drawer:{...request.drawer,intent:"custom",shortcut}});
+ await runner.jobs.get(started.id).done;
+ const result=runner.status(started.id);
+ assert.equal(result.state,"done",result.error);
+ assert.equal(result.answer,"三点如下。");
 });

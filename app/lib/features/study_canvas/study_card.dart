@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'study_content.dart';
+import '../../l10n/l10n.dart';
+import 'widget_sandbox.dart';
 import '../../core/models.dart' show MediaRef;
 import '../../widgets/ui_fabric/fabric_state.dart';
 import '../plugins/srs.dart';
@@ -274,6 +276,7 @@ class StudyCard {
   bool get generated =>
       const {'note', 'explanation', 'knowledge', 'practice'}.contains(type);
   String get contentText {
+    if (type == 'widget') return format == 'svg' ? l10n.widgetSvgSummary : l10n.widgetHtmlSummary;
     final value = generated ? blocks.map((b) => b.plainText).join('\n') : text;
     final keys = responses.keys.where((k) => !k.startsWith('_ui.')).toList()..sort();
     return keys.isEmpty
@@ -333,6 +336,10 @@ class StudyCard {
           StudyAnchor.fromJson(a as Map),
       ],
     );
+    if (card.type == 'widget') {
+      if (!validWidgetSource(card.format, card.text)) throw FormatException(l10n.widgetInvalid);
+      card.pruneFabricState();
+    }
     if (card.textPinnedAnswer &&
         !card.collapsed &&
         card.expandedH == 0 &&
@@ -390,6 +397,13 @@ class StudyCard {
         ..unfoldedLayoutWidth = unfoldedLayoutWidth
         ..settledPlacement = settledPlacement;
   void pruneFabricState() {
+    if (type == 'widget') {
+      final state = responses['widget_state'];
+      if (responses.isNotEmpty && (responses.length != 1 || state == null || !validWidgetState(state))) {
+        responses = {if (state != null && validWidgetState(state)) 'widget_state': state};
+      }
+      return;
+    }
     if (linkedNote && text.isEmpty) return;
     final active = savedFabricResponses(responses, [text, for (final b in blocks) b.text]);
     if (active.length != responses.length) responses = active;

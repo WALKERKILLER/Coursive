@@ -129,6 +129,8 @@ The host owns the canvas toolbar and command panel; plugins contribute to them w
 
 ## Invariants
 
+[Native widget cards](decisions/0136-native-widget-cards.md) live in canvas records. The daemon validates source, responses, edits and undo. The assistant host proposes artwork and interactive examples. The drawer keeps these changes pending for review. Flutter draws sanitized SVG directly. It activates at most one offline HTML view, isolated from the daemon and plugin sessions. The [host contract](specs/0032-ui-extension-protocol.md#offline-canvas-host) limits messages to local state, layout and validated study destinations.
+
 - Credentials never leave the daemon unsealed, and nothing logs or returns them.
 - The core contains no knowledge of a specific institution or course platform.
 - [Model access](specs/0044-provider-access.md) is device-specific. Subscription failures cannot fall through to a paid key.

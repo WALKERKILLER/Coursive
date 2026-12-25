@@ -129,7 +129,7 @@ func preserveDeskParts(next snapshot, prior View, raw []byte, decisionID string,
 			case "text":
 				copyField(original, projected, "body")
 				continue
-			case "format", "sources", "layer", "x", "y", "anchor_links":
+			case "format", "sources", "layer", "x", "y", "anchor_links", "responses":
 			default:
 				return ErrInvalid
 			}

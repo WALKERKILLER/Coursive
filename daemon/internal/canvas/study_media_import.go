@@ -24,6 +24,8 @@ import (
 // Documents that need rendering retain their smaller parser budget.
 func StudyUploadLimit(name string) int64 {
 	switch strings.ToLower(filepath.Ext(name)) {
+	case ".html", ".svg":
+		return widgetSourceLimit
 	case ".mp4", ".mov", ".m4v", ".webm", ".mkv", ".m4a", ".wav", ".ogg", ".mp3":
 		return 8 << 30
 	default:

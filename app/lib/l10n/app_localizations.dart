@@ -20004,6 +20004,168 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{count} 个文件无法转换，已原样保留'**
   String upgradeRepairVerbatim(int count);
+
+  /// No description provided for @widgetSizeLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'HTML 和 SVG 文件不能超过 256 KiB。'**
+  String get widgetSizeLimit;
+
+  /// No description provided for @widgetRun.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行演示'**
+  String get widgetRun;
+
+  /// No description provided for @widgetFocus.
+  ///
+  /// In zh, this message translates to:
+  /// **'放大交互'**
+  String get widgetFocus;
+
+  /// No description provided for @widgetStop.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止演示'**
+  String get widgetStop;
+
+  /// No description provided for @widgetInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法安全显示此图卡'**
+  String get widgetInvalid;
+
+  /// No description provided for @widgetUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'此设备无法启动交互演示'**
+  String get widgetUnsupported;
+
+  /// No description provided for @widgetSvgSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'SVG 矢量图卡，请在 Coursive 中查看原图。'**
+  String get widgetSvgSummary;
+
+  /// No description provided for @widgetHtmlSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'HTML 交互演示，请在 Coursive 中打开并运行。'**
+  String get widgetHtmlSummary;
+
+  /// No description provided for @drawerDemo.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成交互演示'**
+  String get drawerDemo;
+
+  /// No description provided for @drawerManageShortcuts.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理快捷指令'**
+  String get drawerManageShortcuts;
+
+  /// No description provided for @drawerNewShortcut.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加快捷指令'**
+  String get drawerNewShortcut;
+
+  /// No description provided for @drawerShortcutLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'短名称'**
+  String get drawerShortcutLabel;
+
+  /// No description provided for @drawerShortcutTemplate.
+  ///
+  /// In zh, this message translates to:
+  /// **'提问模板'**
+  String get drawerShortcutTemplate;
+
+  /// No description provided for @drawerShortcutScope.
+  ///
+  /// In zh, this message translates to:
+  /// **'适用范围'**
+  String get drawerShortcutScope;
+
+  /// No description provided for @drawerShortcutQuote.
+  ///
+  /// In zh, this message translates to:
+  /// **'文字或 PDF 引用'**
+  String get drawerShortcutQuote;
+
+  /// No description provided for @drawerShortcutVideo.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频片段'**
+  String get drawerShortcutVideo;
+
+  /// No description provided for @drawerShortcutInk.
+  ///
+  /// In zh, this message translates to:
+  /// **'手写选区'**
+  String get drawerShortcutInk;
+
+  /// No description provided for @drawerShortcutAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部场景'**
+  String get drawerShortcutAll;
+
+  /// No description provided for @drawerShortcutMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'输出方式'**
+  String get drawerShortcutMode;
+
+  /// No description provided for @drawerShortcutReply.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅对话回复'**
+  String get drawerShortcutReply;
+
+  /// No description provided for @drawerShortcutCollect.
+  ///
+  /// In zh, this message translates to:
+  /// **'追加到收集卡'**
+  String get drawerShortcutCollect;
+
+  /// No description provided for @drawerShortcutTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'收集卡'**
+  String get drawerShortcutTarget;
+
+  /// No description provided for @drawerShortcutUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先选择可编辑的文字卡和引用来源，回答已保留在对话中。'**
+  String get drawerShortcutUnavailable;
+
+  /// No description provided for @drawerShortcutSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'已追加到收集卡，可撤销'**
+  String get drawerShortcutSaved;
+
+  /// No description provided for @drawerShortcutError.
+  ///
+  /// In zh, this message translates to:
+  /// **'未能保存快捷指令'**
+  String get drawerShortcutError;
+
+  /// No description provided for @drawerShortcutSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'来源'**
+  String get drawerShortcutSource;
+
+  /// No description provided for @drawerShortcutEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑快捷指令'**
+  String get drawerShortcutEdit;
 }
 
 class _AppLocalizationsDelegate
