@@ -15,16 +15,21 @@ class ChatBlock {
   Map<String, dynamic>? details;
   int ms = 0;
 
-  List<Map<String, dynamic>> get actions => ((details?['actions'] as List?) ?? const [])
-      .whereType<Map>()
-      .map((e) => e.cast<String, dynamic>())
-      .toList();
+  List<Map<String, Object?>> get actions {
+    final Object? items = details?['actions'];
+    return items is List<Object?> ? items.whereType<Map<String, Object?>>().toList() : [];
+  }
+
+  Map<String, Object?>? _entry(String key) {
+    final Object? value = details?[key];
+    return value is Map<String, Object?> ? value : null;
+  }
 
   /// An app operation the bot ran (`details.app`): open, player, prefs or done.
-  Map<String, dynamic>? get appOp => (details?['app'] as Map?)?.cast<String, dynamic>();
+  Map<String, Object?>? get appOp => _entry('app');
 
   /// A change waiting on a card (`details.proposal`), with its current state.
-  Map<String, dynamic>? get proposal => (details?['proposal'] as Map?)?.cast<String, dynamic>();
+  Map<String, Object?>? get proposal => _entry('proposal');
 }
 
 class ChatMessage {

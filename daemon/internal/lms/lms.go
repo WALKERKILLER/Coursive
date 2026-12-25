@@ -264,7 +264,11 @@ func (s *Service) syncOne(ctx context.Context, src Source, before uint64) error 
 			s.mu.Unlock()
 			return nil
 		}
-		ps := s.platformLocked(src.ID)
+		previous := s.st.Sources[src.ID]
+		ps := &platformState{}
+		if previous != nil {
+			*ps = *previous
+		}
 		_, cs = reviewSource(src.ID, ps, append([]sources.LMSCourse(nil), cs...), as)
 		changed := assignmentsChanged(ps.Assignments, as)
 		ps.Title, ps.Courses, ps.Assignments = src.Title, cs, as
@@ -273,7 +277,16 @@ func (s *Service) syncOne(ctx context.Context, src Source, before uint64) error 
 		}
 		ps.SyncedAt = time.Now().UnixMilli()
 		items := s.newsLocked(src.ID, ps, first)
-		_ = s.saveLocked()
+		s.st.Sources[src.ID] = ps
+		if saveErr := s.saveLocked(); saveErr != nil {
+			if previous == nil {
+				delete(s.st.Sources, src.ID)
+			} else {
+				s.st.Sources[src.ID] = previous
+			}
+			s.mu.Unlock()
+			return saveErr
+		}
 		s.mu.Unlock()
 		for _, it := range items {
 			if s.Notify != nil {
@@ -626,26 +639,35 @@ func (s *Service) AutoLink(refs []Ref) bool {
 	if s.loadLocked() != nil {
 		return false
 	}
-	changed := false
+	prior := map[*platformState]map[string]Link{}
 	for _, ps := range s.st.Sources {
-		if ps.Links == nil {
-			ps.Links = map[string]Link{}
-		}
 		for _, co := range ps.Courses {
 			if ps.Links[co.ID].Manual {
 				continue
 			}
 			want := match(co.Title, refs)
 			if ps.Links[co.ID].Course != want {
+				if _, saved := prior[ps]; !saved {
+					prior[ps] = ps.Links
+					ps.Links = maps.Clone(ps.Links)
+					if ps.Links == nil {
+						ps.Links = map[string]Link{}
+					}
+				}
 				ps.Links[co.ID] = Link{Course: want}
-				changed = true
 			}
 		}
 	}
-	if changed {
-		_ = s.saveLocked()
+	if len(prior) == 0 {
+		return false
 	}
-	return changed
+	if s.saveLocked() != nil {
+		for ps, links := range prior {
+			ps.Links = links
+		}
+		return false
+	}
+	return true
 }
 
 // match picks the one library course whose name equals or contains the
@@ -855,7 +877,7 @@ func (s *Service) LinkedCourse(source, course string) string {
 }
 
 // Forget drops a removed source's cache and state.
-func (s *Service) Forget(source string) {
+func (s *Service) Forget(source string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.forgottenAt == nil {
@@ -865,11 +887,14 @@ func (s *Service) Forget(source string) {
 	s.forgottenAt[source] = s.forgetCount
 	delete(s.syncing, source)
 	delete(s.errs, source)
-	if s.loadLocked() != nil {
-		return
+	if err := s.loadLocked(); err != nil {
+		return err
 	}
 	if _, ok := s.st.Sources[source]; ok {
 		delete(s.st.Sources, source)
-		_ = s.saveLocked()
+		// Uninstallation has already revoked access. A stale disk cache must
+		// not reactivate this source in the running process.
+		return s.saveLocked()
 	}
+	return nil
 }

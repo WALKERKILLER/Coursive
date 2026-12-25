@@ -60,7 +60,9 @@ func (s *Server) notionConnect(_ http.ResponseWriter, r *http.Request) (any, err
 }
 
 func (s *Server) notionDisconnect(http.ResponseWriter, *http.Request) (any, error) {
-	s.Notion.Disconnect()
+	if err := s.Notion.Disconnect(); err != nil {
+		return nil, notionErr(err)
+	}
 	return s.Notion.Status(), nil
 }
 

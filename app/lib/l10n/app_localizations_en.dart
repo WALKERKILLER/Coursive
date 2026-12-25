@@ -7780,6 +7780,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyDefaultLayer => '学习笔记';
 
   @override
+  String get studyDamagedDocument =>
+      'Unable to read the canvas. Keep the original file and check your backup.';
+
+  @override
   String get studyUnknownVersion => '画布版本不受支持';
 
   @override

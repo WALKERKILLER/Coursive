@@ -131,6 +131,19 @@ func (l *Service) ImportLocalVideo(ctx context.Context, courseID, name string, i
 	}
 	digest := sha256.New()
 	n, copyErr := io.Copy(io.MultiWriter(f, digest), io.LimitReader(canvas.LocalUploadReader{Ctx: ctx, Input: input}, canvas.LocalVideoLimit+1))
+	checksum := hex.EncodeToString(digest.Sum(nil))
+	var existing store.Lecture
+	checked := make(map[string]videoCheck)
+	if copyErr == nil && n > 0 && n <= canvas.LocalVideoLimit && ctx.Err() == nil {
+		// A lost response need not cause a second probe or sync of disposable
+		// bytes. New media is still synced and closed before any publication.
+		l.Commits.Lock()
+		existing, copyErr = l.importedVideo(ctx, root, courseID, name, checksum, n, checked)
+		l.Commits.Unlock()
+		if copyErr == nil && existing.ID == "" {
+			copyErr = f.Sync()
+		}
+	}
 	closeErr := f.Close()
 	if copyErr != nil {
 		return store.Lecture{}, copyErr
@@ -146,6 +159,9 @@ func (l *Service) ImportLocalVideo(ctx context.Context, courseID, name string, i
 	}
 	if n == 0 {
 		return store.Lecture{}, fmt.Errorf("%w：视频文件为空", ErrLocalInvalid)
+	}
+	if existing.ID != "" {
+		return existing, nil
 	}
 	duration, err := l.videoDuration(ctx, l.Abs(tmp+"/video"+ext))
 	if err != nil {
@@ -165,7 +181,7 @@ func (l *Service) ImportLocalVideo(ctx context.Context, courseID, name string, i
 	board.Created = time.Now().Unix()
 	board.Updated = board.Created
 	lec.Dir = board.SourceDir(owner)
-	checksum := hex.EncodeToString(digest.Sum(nil))
+
 	meta, _ := json.Marshal(map[string]any{"name": name, "uploaded": true, "sha256": checksum})
 	a := store.Asset{LectureID: id, Kind: "video", Path: lec.Dir + "/video" + ext, Bytes: n, Meta: meta}
 	manifest := newLectureManifest(c, lec, []store.Asset{a})
@@ -175,27 +191,9 @@ func (l *Service) ImportLocalVideo(ctx context.Context, courseID, name string, i
 	}
 	l.Commits.Lock()
 	defer l.Commits.Unlock()
-	// Retrying an upload after a lost response reuses the published lesson.
-	previous, err := l.Store.Lectures(ctx, courseID)
-	if err != nil {
-		return store.Lecture{}, err
-	}
-	for _, existing := range previous {
-		assets, err := l.Store.Assets(ctx, existing.ID)
-		if err != nil {
-			return store.Lecture{}, err
-		}
-		for _, asset := range assets {
-			var m struct {
-				Name   string `json:"name"`
-				SHA256 string `json:"sha256"`
-			}
-			if asset.Kind == "video" && json.Unmarshal(asset.Meta, &m) == nil && m.Name == name && m.SHA256 == checksum {
-				if fi, err := root.Stat(asset.Path); err == nil && fi.Mode().IsRegular() {
-					return existing, nil
-				}
-			}
-		}
+	// Another upload may have won during media probing.
+	if existing, err := l.importedVideo(ctx, root, courseID, name, checksum, n, checked); err != nil || existing.ID != "" {
+		return existing, err
 	}
 	if err := ctx.Err(); err != nil {
 		return store.Lecture{}, err
@@ -226,6 +224,79 @@ func (l *Service) ImportLocalVideo(ctx context.Context, courseID, name string, i
 		return lec, err
 	}
 	return l.Store.Lecture(ctx, id)
+}
+
+// A manifest is an index, not proof of the bytes still on disk. Keep checks
+// local to this upload so a later import cannot reuse a stale verification.
+type videoCheck struct {
+	info    os.FileInfo
+	matches bool
+}
+
+func checkVideo(ctx context.Context, root *os.Root, path, checksum string, size int64) (videoCheck, error) {
+	f, err := vault.OpenFile(root, path)
+	if err != nil {
+		return videoCheck{}, err
+	}
+	info, err := f.Stat()
+	if err != nil {
+		return videoCheck{}, errors.Join(err, f.Close())
+	}
+	digest := sha256.New()
+	n, readErr := io.Copy(digest, io.LimitReader(canvas.LocalUploadReader{Ctx: ctx, Input: f}, size+1))
+	if err := errors.Join(readErr, f.Close()); err != nil {
+		return videoCheck{}, err
+	}
+	return videoCheck{info: info, matches: n == size && hex.EncodeToString(digest.Sum(nil)) == checksum}, nil
+}
+
+// Enter and return with Commits held. Drop it for the bulk read, then look
+// again under the lock in case another importer published or removed a lesson.
+func (l *Service) importedVideo(ctx context.Context, root *os.Root, courseID, name, checksum string, size int64, checked map[string]videoCheck) (store.Lecture, error) {
+retry:
+	for {
+		videos, err := l.Store.CourseVideos(ctx, courseID)
+		if err != nil {
+			return store.Lecture{}, err
+		}
+		for _, asset := range videos {
+			var m struct {
+				Name   string `json:"name"`
+				SHA256 string `json:"sha256"`
+			}
+			if json.Unmarshal(asset.Meta, &m) != nil || m.Name != name || m.SHA256 != checksum {
+				continue
+			}
+			fi, err := root.Lstat(asset.Path)
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return store.Lecture{}, err
+			}
+			if !fi.Mode().IsRegular() || fi.Size() != size {
+				continue
+			}
+			check, ok := checked[asset.Path]
+			if !ok {
+				l.Commits.Unlock()
+				check, err = checkVideo(ctx, root, asset.Path, checksum, size)
+				l.Commits.Lock()
+				if err != nil {
+					return store.Lecture{}, err
+				}
+				checked[asset.Path] = check
+				continue retry
+			}
+			if !os.SameFile(check.info, fi) || check.info.Size() != fi.Size() || !check.info.ModTime().Equal(fi.ModTime()) {
+				return store.Lecture{}, canvas.ErrStudyConflict
+			}
+			if check.matches {
+				return l.Store.Lecture(ctx, asset.LectureID)
+			}
+		}
+		return store.Lecture{}, nil
+	}
 }
 
 func (l *Service) videoDuration(ctx context.Context, filename string) (int64, error) {

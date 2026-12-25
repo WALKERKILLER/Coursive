@@ -145,7 +145,13 @@ class LibrarySyncPage extends StatefulWidget {
 }
 
 class _LibrarySyncPageState extends State<LibrarySyncPage> {
-  Map<String, dynamic>? _st;
+  Map<String, dynamic>? _status;
+  final _progress = ValueNotifier<Map<String, Object?>>(const {});
+  Map<String, dynamic>? get _st => _status;
+  set _st(Map<String, dynamic>? status) {
+    _status = status;
+    _progress.value = _map(status?['progress']);
+  }
   Object? _error;
   String? _formError;
   bool _busy = false, _editing = false, _auto = true, _media = false;
@@ -236,7 +242,11 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
       if (!mounted) return;
       switch (e['type']) {
         case 'sync_progress':
-          setState(() => _st = {...?_st, 'running': true, 'progress': e['data']});
+          if (_st?['running'] != true) {
+            setState(() => _st = {...?_st, 'running': true, 'progress': e['data']});
+          } else {
+            _progress.value = _map(e['data']);
+          }
         case 'sync_done' || 'sync_changed':
           _load();
       }
@@ -246,6 +256,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
   @override
   void dispose() {
     _sub?.cancel();
+    _progress.dispose();
     for (final c in [_url, _user, _pass, _folder]) {
       c.dispose();
     }
@@ -585,11 +596,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
 
   List<Widget> _connected(BuildContext context, Map<String, dynamic> st) {
     final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
     final running = st['running'] == true;
-    final prog = _map(st['progress']);
-    final done = (prog['done'] as num?)?.toInt() ?? 0,
-        total = (prog['total'] as num?)?.toInt() ?? 0;
     final last = _map(st['last']);
     final errors = jsonList(last['errors']).map((e) => '$e').toList();
     final at = (last['at'] as num?)?.toInt() ?? 0;
@@ -615,31 +622,9 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
             curve: Motion.emphasized,
             alignment: Alignment.topCenter,
             child: running
-                ? Padding(
-                    padding: const EdgeInsets.only(bottom: Space.lg),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        LinearProgressIndicator(
-                          value: total > 0 ? done / total : null,
-                          borderRadius: BorderRadius.circular(Corners.full),
-                        ),
-                        const SizedBox(height: Space.sm),
-                        Text(
-                          [
-                            switch (prog['phase']) {
-                              'installed' => l10n.syncInstallingVerified,
-                              'indexing' => l10n.syncIndexingChanges,
-                              'waiting' => l10n.syncWaitingObjects,
-                              _ => '${prog['step'] ?? l10n.webdavSyncing}',
-                            },
-                            if (total > 0) '$done / $total',
-                            if ((prog['bytes'] as num? ?? 0) > 0) fmtBytes(prog['bytes'] as num),
-                          ].join(' · '),
-                          style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
+                ? ValueListenableBuilder<Map<String, Object?>>(
+                    valueListenable: _progress,
+                    builder: (_, progress, _) => _SyncProgress(progress),
                   )
                 : at == 0
                 ? const SizedBox(width: double.infinity)
@@ -763,6 +748,48 @@ class _LastSync extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SyncProgress extends StatelessWidget {
+  const _SyncProgress(this.progress);
+
+  final Map<String, Object?> progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    int count(Object? value) => value is num && value.isFinite ? value.toInt() : 0;
+    final done = count(progress['done']);
+    final total = count(progress['total']);
+    final phase = switch (progress['phase']) {
+      'installed' => l10n.syncInstallingVerified,
+      'indexing' => l10n.syncIndexingChanges,
+      'waiting' => l10n.syncWaitingObjects,
+      _ => '${progress['step'] ?? l10n.webdavSyncing}',
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LinearProgressIndicator(
+            value: total > 0 ? (done / total).clamp(0, 1) : null,
+            borderRadius: BorderRadius.circular(Corners.full),
+          ),
+          const SizedBox(height: Space.sm),
+          Text(
+            [
+              phase,
+              if (total > 0) '$done / $total',
+              if (progress['bytes'] case final num bytes when bytes.isFinite && bytes > 0)
+                fmtBytes(bytes),
+            ].join(' · '),
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ],
+      ),
     );
   }
 }

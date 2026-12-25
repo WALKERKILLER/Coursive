@@ -1,10 +1,12 @@
 package courses
 
 import (
+	"errors"
+	"log"
 	"os"
-	"path/filepath"
+	"strings"
 
-	"github.com/walkerkiller/coursive/daemon/internal/vault"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 // The generated guide documents the portable records, not machine paths.
@@ -44,14 +46,20 @@ Obsidian 导出按空间和课次组织 Markdown，保留字幕、画布文字�
 `
 
 func (l *Service) writeReadme() {
-	p := filepath.Join(l.Root, "README.md")
-	if b, err := os.ReadFile(p); err == nil && string(b) == readme {
-		return
-	}
-	root, e := os.OpenRoot(l.Root)
-	if e != nil {
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		log.Print("library: cannot open root for optional guide")
 		return
 	}
 	defer root.Close()
-	_ = vault.Publish(root, "README.md", []byte(readme))
+	// A guide is optional. Even an older generated copy may contain user edits.
+	if _, err := root.Lstat("README.md"); err == nil {
+		return
+	} else if !errors.Is(err, os.ErrNotExist) {
+		log.Print("library: cannot check optional guide")
+		return
+	}
+	if err := filecommit.Create(root, "README.md", strings.NewReader(readme), 0644); err != nil && !errors.Is(err, os.ErrExist) {
+		log.Print("library: cannot create optional guide")
+	}
 }

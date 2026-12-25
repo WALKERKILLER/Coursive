@@ -60,7 +60,9 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
       }
     } on PlatformException catch (_) {
       // Window chrome is optional; canvas navigation remains in the toolbar.
-    } on MissingPluginException catch (_) {}
+    } on MissingPluginException catch (_) {
+      // The embedded shell has no desktop title bar.
+    }
   }
 
   @override

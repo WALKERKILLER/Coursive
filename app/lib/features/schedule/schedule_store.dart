@@ -20,6 +20,7 @@ class ScheduleStore extends ChangeNotifier {
   final AppState app;
   List<ScheduleItem> items = [];
   bool loaded = false;
+  int _request = 0;
   StreamSubscription? _sub;
   Timer? _debounce;
 
@@ -36,14 +37,18 @@ class ScheduleStore extends ChangeNotifier {
 
   Future<void> load() async {
     if (!app.connected) return;
+    final ticket = ++_request;
     try {
       final r = jsonList(await app.api.get('/api/schedule'));
+      if (ticket != _request) return;
       items = r
           .map((e) => ScheduleItem((e as Map).cast<String, dynamic>()))
           .toList();
       loaded = true;
       notifyListeners();
-    } catch (_) {}
+    } catch (_) {
+      // Preserve current rows until a schedule change or reconnect triggers a refresh.
+    }
   }
 
   ScheduleItem? byId(String id) {
@@ -113,7 +118,7 @@ class ScheduleStore extends ChangeNotifier {
       final path = note ? '/api/lms/items' : '/api/schedule';
       final patch = {
         ...fields,
-        if (note) 'base': {'local_note': it.j['local_note'] ?? ''},
+        if (note) 'base': {'local_note': it.localNote},
       };
       _replace(
         ScheduleItem(
@@ -155,6 +160,7 @@ class ScheduleStore extends ChangeNotifier {
 
   @override
   void dispose() {
+    _request++;
     app.removeListener(_onApp);
     _sub?.cancel();
     _debounce?.cancel();

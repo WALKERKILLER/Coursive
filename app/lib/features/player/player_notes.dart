@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/api.dart';
+import '../../widgets/states.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../theme/tokens.dart';
@@ -147,7 +149,13 @@ class _NotesTabState extends State<PlayerNotesTab>
               style: tt.bodyMedium,
             ),
             trailing: IconButton(
-              onPressed: () => ctl.deleteBookmark(b),
+              onPressed: () async {
+                try {
+                  await ctl.deleteBookmark(b);
+                } catch (error) {
+                  if (context.mounted) showToast(context, errorText(error), kind: ToastKind.error);
+                }
+              },
               icon: const Icon(Icons.close_rounded, size: 18),
             ),
             onTap: () => ctl.seekTo(b.tMs),

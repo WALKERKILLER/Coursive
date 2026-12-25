@@ -169,6 +169,7 @@ export class CatalogService {
 				try {
 					await cp(staged.dir, dir, { recursive: true });
 				} finally {
+					// Staging cleanup must preserve the original copy result, including any failure.
 					await this.host.hostDaemon("DELETE", `/api/plugins/index/staged/${encodeURIComponent(staged.token)}`).catch(() => {});
 				}
 			} else if (source.startsWith("path:")) {

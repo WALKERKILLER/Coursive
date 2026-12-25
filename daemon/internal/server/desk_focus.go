@@ -58,6 +58,7 @@ func (s *Server) deskFocus(w http.ResponseWriter, r *http.Request) (any, error) 
 		}
 
 		*f = deskFocus{}
+		// The cleared focus revokes the descriptor even when cleanup fails.
 		_ = os.Remove(s.DeskPairFile)
 	case "renew":
 		if !matches || !time.Now().Before(f.until) {

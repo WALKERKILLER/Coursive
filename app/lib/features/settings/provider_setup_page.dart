@@ -14,6 +14,7 @@ import '../../widgets/states.dart';
 import '../assistant/assistant_controller.dart';
 import 'provider_presets.dart';
 import '../../l10n/l10n.dart';
+import 'provider_test_result.dart';
 
 final _apiLabels = {
   'openai-completions': l10n.apiOpenaiCompatible,
@@ -485,7 +486,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true || !mounted) return;
     if (_builtin) {
       await _a.setKey(_id.text.trim(), '');
     } else {
@@ -651,7 +652,16 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                   hint: l10n.providerTestsOnSave,
                   state: state(2),
                   last: true,
-                  child: _testResult(context),
+                  child: ProviderTestResult(
+                    message: _test,
+                    passed: _testOk,
+                    testing: _testing,
+                    isNew: _isNew,
+                    configured: _configured,
+                    onRetest: !_isNew && _configured && !_saving && !_testing && !_loggingIn
+                        ? _retest
+                        : null,
+                  ),
                 ),
               ],
             ),
@@ -880,79 +890,6 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
   }
 
   /// Step 3: the last connection test, or what will happen on save.
-  Widget _testResult(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final (icon, color, surface) = _test == null
-        ? (Icons.speed_rounded, cs.onSurfaceVariant, cs.surfaceContainerHigh)
-        : switch (_testOk) {
-            true => (
-              Icons.check_circle_rounded,
-              cs.primary,
-              cs.primaryContainer,
-            ),
-            false => (Icons.error_outline_rounded, cs.error, cs.errorContainer),
-            null => (
-              Icons.info_outline_rounded,
-              cs.onSurfaceVariant,
-              cs.surfaceContainerHighest,
-            ),
-          };
-    final canRetest =
-        !_isNew && _configured && !_saving && !_testing && !_loggingIn;
-    return AnimatedSwitcher(
-      duration: Motion.durationOf(context, Motion.medium1),
-      child: Container(
-        key: ValueKey('$_testing$_test'),
-        padding: const EdgeInsets.fromLTRB(
-          Space.md,
-          Space.md,
-          Space.sm,
-          Space.md,
-        ),
-        decoration: ShapeDecoration(
-          color: surface.withValues(alpha: .6),
-          shape: RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.circular(Corners.lg),
-          ),
-        ),
-        child: Row(
-          children: [
-            _testing
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(icon, color: color, size: 20),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: Text(
-                _testing
-                    ? l10n.providerTesting
-                    : _test ??
-                          (_configured && !_isNew
-                              ? l10n.providerTestIdleSaved
-                              : l10n.providerTestIdle),
-                style: tt.bodyMedium?.copyWith(
-                  color: _testOk == false && _test != null
-                      ? cs.error
-                      : cs.onSurface,
-                ),
-              ),
-            ),
-            if (canRetest)
-              TextButton.icon(
-                onPressed: _retest,
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: Text(l10n.providerRetest),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
   /// A floating glass bar: what saving will do, and the one primary action.
   Widget _bottomBar(BuildContext context) {
     final cs = Theme.of(context).colorScheme;

@@ -135,33 +135,50 @@ func (s *Service) bootstrapRecords(ctx context.Context, f *folderStorage, m fold
 		}
 		return nil, mapping, nil
 	}
-	if err := fetchRecord(ctx, f, m.MappingDigest, &mapping); err != nil {
+	// Older DAV peers rewrite a shared digest in place, even after an
+	// election. Retry only the immutable GET on incomplete bytes and
+	// verify the full digest again. Other transports keep fail-fast reads.
+	readRecord := func(h string, out any) error {
+		read := func() error { return fetchRecord(ctx, f, h, out) }
+		if _, dav := f.Transport.(*WebDAV); dav && digestOK(h) {
+			return verifyPublication(ctx, read)
+		}
+		return read()
+	}
+	if err := readRecord(m.MappingDigest, &mapping); err != nil {
 		return nil, mapping, err
 	}
-	if mapping.Library != m.ID || mapping.Paths == nil {
-		return nil, mapping, errLineage
-	}
-	for p, route := range mapping.Paths {
-		if !validFolderPath(p) || !digestOK(route.Before) || !digestOK(route.After) || route.Size < 0 {
-			return nil, mapping, errLineage
-		}
-		if _, ok := s.Roots.Abs(route.Target); !ok {
-			return nil, mapping, errLineage
-		}
-		if s.Mapping != nil {
-			if local, ok := s.Mapping.Paths[p]; ok && local != route {
-				return nil, mapping, errLineage
-			}
-		}
+	if err := s.validateMapping(m, mapping); err != nil {
+		return nil, mapping, err
 	}
 	var boot folderManifest
-	if e := fetchRecord(ctx, f, m.BootstrapManifest, &boot); e != nil {
+	if e := readRecord(m.BootstrapManifest, &boot); e != nil {
 		return nil, mapping, e
 	}
 	if boot.Version != folderVersion || boot.Format != folderFormat || boot.Library != m.ID || boot.Files == nil {
 		return nil, mapping, errLineage
 	}
 	return []folderManifest{boot}, mapping, nil
+}
+
+func (s *Service) validateMapping(m folderMarker, mapping MigrationMap) error {
+	if mapping.Library != m.ID || mapping.Paths == nil {
+		return errLineage
+	}
+	for p, route := range mapping.Paths {
+		if !validFolderPath(p) || !digestOK(route.Before) || !digestOK(route.After) || route.Size < 0 {
+			return errLineage
+		}
+		if _, ok := s.Roots.Abs(route.Target); !ok {
+			return errLineage
+		}
+		if s.Mapping != nil {
+			if local, ok := s.Mapping.Paths[p]; ok && local != route {
+				return errLineage
+			}
+		}
+	}
+	return nil
 }
 
 func (s *Service) publishRecord(ctx context.Context, f *folderStorage, v any) (string, error) {

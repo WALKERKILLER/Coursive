@@ -38,7 +38,9 @@ mixin StudyStylus on InkInputBase {
           .invokeMethod('configure', {'prediction': predictionEnabled, 'buttons': penButtons});
     } on MissingPluginException catch (_) {
       // Older desktop/test shells still support ordinary pressure input.
-    } on PlatformException catch (_) {}
+    } on PlatformException catch (_) {
+      // Pressure events still work without optional prediction and button support.
+    }
   }
 
   @override
@@ -127,7 +129,10 @@ mixin StudyStylus on InkInputBase {
       try {
         status = await const MethodChannel('coursive/stylus').invokeMapMethod('status') ?? {};
       } on MissingPluginException catch (_) {
-      } on PlatformException catch (_) {}
+        // The settings panel supports older shells without a status channel.
+      } on PlatformException catch (_) {
+        // The panel uses local settings when hardware status is unavailable.
+      }
     }
     if (!context.mounted) return;
     await showDialog<void>(

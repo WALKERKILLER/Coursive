@@ -48,10 +48,11 @@ func libraryFile(rel string, withMedia bool) bool {
 	if rel == "migration-aliases.json" {
 		return true
 	}
-	if !portablePath(norm.NFC.String(rel)) || !withMedia && IsMedia(rel) {
+	rel = norm.NFC.String(rel)
+	if !portablePath(rel) || !withMedia && IsMedia(rel) {
 		return false
 	}
-	parts := strings.Split(norm.NFC.String(rel), "/")
+	parts := strings.Split(rel, "/")
 	if len(parts) < 3 || parts[0] != "spaces" || !spaces.IsDirectoryKey(parts[1]) {
 		return false
 	}
@@ -217,8 +218,24 @@ func (r Roots) ScanLibrary(withMedia bool) ([]File, error) {
 		}
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
-			if rel != "." && (strings.HasPrefix(d.Name(), ".") || (!strings.HasPrefix(rel, "spaces/") && rel != "spaces")) {
+			if rel == "." || rel == "spaces" {
+				return nil
+			}
+			if strings.HasPrefix(d.Name(), ".") || !strings.HasPrefix(rel, "spaces/") {
 				return filepath.SkipDir
+			}
+			// No descendant of a private space cache can pass libraryFile.
+			switch strings.Count(rel, "/") {
+			case 1:
+				if !spaces.IsDirectoryKey(norm.NFC.String(d.Name())) {
+					return filepath.SkipDir
+				}
+			case 2:
+				switch d.Name() {
+				case "materials", "canvases", "conversations", "activity", "quizzes":
+				default:
+					return filepath.SkipDir
+				}
 			}
 			return nil
 		}
@@ -243,6 +260,12 @@ var errProfileUnavailable = errors.New("个人资料或头像不可用，本轮�
 
 // ScanData lists portable files; an unreadable subtree is not a deletion.
 func (r Roots) ScanData() ([]File, error) {
+	return r.scanData(nil, nil)
+}
+
+// With an idle baseline, a matching profile document selects the same
+// avatar as the last validated scan. Never parse user data on the idle path.
+func (r Roots) scanData(idle *folderBaseline, document *[]byte) ([]File, error) {
 	if err := checkScanRoot(r.Data); err != nil {
 		return nil, err
 	}
@@ -274,7 +297,25 @@ func (r Roots) ScanData() ([]File, error) {
 		}
 		if d == "profile" {
 			doc := filepath.Join(root, dp.Document)
-			_, profile, err := dp.ReadLocal(doc, dp.Document)
+			if idle != nil {
+				info, err := os.Lstat(doc)
+				if os.IsNotExist(err) {
+					continue
+				}
+				if err != nil || !info.Mode().IsRegular() || versionOf(nil, doc, info) != idle.files[profilePath].Version {
+					return nil, errProfileUnavailable
+				}
+				if err := add("profile/" + dp.Document); err != nil {
+					return nil, err
+				}
+				if idle.receipt.Avatar != "" {
+					if err := add(idle.receipt.Avatar); err != nil {
+						return nil, err
+					}
+				}
+				continue
+			}
+			b, profile, err := dp.ReadLocal(doc, dp.Document)
 			if os.IsNotExist(err) {
 				continue
 			}
@@ -284,6 +325,9 @@ func (r Roots) ScanData() ([]File, error) {
 			if err != nil {
 				profileErr = fmt.Errorf("%w: %v", errProfileUnavailable, err)
 				continue
+			}
+			if document != nil {
+				*document = b
 			}
 			if err := add("profile/" + dp.Document); err != nil {
 				return nil, err
@@ -339,23 +383,38 @@ func writeFile(dst string, mod time.Time, fill func(f *os.File) error) error {
 		return err
 	}
 	tmp := f.Name()
-	if err := fill(f); err != nil {
-		f.Close()
-		os.Remove(tmp)
+	defer os.Remove(tmp)
+	info, err := f.Stat()
+	if err == nil {
+		err = fill(f)
+	}
+	checkStage := func() error {
+		current, e := os.Lstat(tmp)
+		if e != nil {
+			return e
+		}
+		if !current.Mode().IsRegular() || !os.SameFile(info, current) {
+			return errors.New("同步暂存文件已变化，已中止写入")
+		}
+		return nil
+	}
+	if err == nil && !mod.IsZero() {
+		if err = checkStage(); err == nil {
+			err = os.Chtimes(tmp, mod, mod)
+		}
+	}
+	if err == nil {
+		err = f.Sync()
+	}
+	if err = errors.Join(err, f.Close()); err != nil {
 		return err
 	}
-	if err := f.Close(); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	if !mod.IsZero() {
-		os.Chtimes(tmp, mod, mod)
-	}
-	if err := writableOperation(dst, func() error { return os.Rename(tmp, dst) }); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	return nil
+	return writableOperation(dst, func() error {
+		if err := checkStage(); err != nil {
+			return err
+		}
+		return os.Rename(tmp, dst)
+	})
 }
 
 // Retain directory identity across a sync round: an unmounted or replaced root
@@ -409,7 +468,7 @@ func writableOperation(dst string, commit func() error) error {
 		return err
 	}
 	if err = commit(); err != nil {
-		_ = os.Chmod(dst, info.Mode().Perm())
+		err = errors.Join(err, os.Chmod(dst, info.Mode().Perm()))
 	}
 	return err
 }

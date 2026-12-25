@@ -34,6 +34,8 @@ import 'study_citations.dart';
 import 'study_document.dart';
 
 mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
+  final liveReply = ValueNotifier<int>(0);
+
   Widget _dropZone(Widget child) => DragTarget<StudySelectionDrop>(
     onAcceptWithDetails: (drop) => owner.transfer.acceptSnapshot(drop.data),
     builder: (_, _, _) => Focus(
@@ -719,22 +721,25 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
                                                   ),
                                                 ),
                                                 child: SelectionArea(
-                                                  child: SharedChatSurface<Map>(
-                                                    session: _adapter(
-                                                      tail: anchoredTail,
-                                                      height: minResponseHeight,
+                                                  child: ValueListenableBuilder<int>(
+                                                    valueListenable: liveReply,
+                                                    builder: (context, _, _) => SharedChatSurface<Map>(
+                                                      session: _adapter(
+                                                        tail: anchoredTail,
+                                                        height: minResponseHeight,
+                                                      ),
+                                                      controller: scroll,
+                                                      anchored: true,
+                                                      padding: const EdgeInsets.fromLTRB(
+                                                        Space.md,
+                                                        Space.xs,
+                                                        Space.md,
+                                                        Space.md,
+                                                      ),
+                                                      empty: loaded && turns.isEmpty && copied.isEmpty
+                                                          ? _welcome(context, assistant)
+                                                          : null,
                                                     ),
-                                                    controller: scroll,
-                                                    anchored: true,
-                                                    padding: const EdgeInsets.fromLTRB(
-                                                      Space.md,
-                                                      Space.xs,
-                                                      Space.md,
-                                                      Space.md,
-                                                    ),
-                                                    empty: loaded && turns.isEmpty && copied.isEmpty
-                                                        ? _welcome(context, assistant)
-                                                        : null,
                                                   ),
                                                 ),
                                               ),

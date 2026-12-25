@@ -53,7 +53,9 @@ class _AsrSettingsState extends State<AsrSettings> {
         _chans = jsonList(r['channels']).map((e) => (e as Map).cast<String, dynamic>()).toList();
         _events = jsonList(r['events']).map((e) => (e as Map).cast<String, dynamic>()).toList();
       });
-    } catch (_) {}
+    } catch (_) {
+      // Keep the last complete snapshot. The periodic poll retries in four seconds.
+    }
   }
 
   List<String> get _disabled => [for (final d in (widget.server['asr.disabled'] as List?) ?? const []) '$d'];

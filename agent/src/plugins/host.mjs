@@ -1,3 +1,4 @@
+import { readStoredJSON } from "../stored-json.mjs";
 import { replaceFile, settleFileWrites } from "../atomic-file.mjs";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -16,6 +17,8 @@ import { runEffects, stubPi, RuntimeAPI } from "./runtime.mjs";
  * loaded runtime (one Pi resource loader per generation of enabled plugins).
  */
 export class PluginHost {
+	#stateReady = false;
+
 	/**
 	 * @param {object} o
 	 * @param {string} o.dataDir agent data directory
@@ -57,15 +60,25 @@ export class PluginHost {
 		await mkdir(join(this.root, "pkgs"), { recursive: true });
 		await mkdir(join(this.root, "data"), { recursive: true });
 		await rm(join(this.root, "staging"), { recursive: true, force: true });
-		try {
-			this.state = { ...this.state, ...JSON.parse(await readFile(this.stateFile, "utf8")) };
-		} catch {}
-		await chmod(this.stateFile, PRIVATE).catch(() => {});
+		this.#stateReady = false;
+		const snapshot = await readStoredJSON(this.stateFile, {});
+		const state = { allow_third_party: false, plugins: {}, catalogs: [], ...snapshot };
+		if (!state.plugins || typeof state.plugins !== "object" || Array.isArray(state.plugins)
+			|| !Array.isArray(state.catalogs) || typeof state.allow_third_party !== "boolean") {
+			throw bad("助手状态文件格式无效：plugins.json");
+		}
+		await chmod(this.stateFile, PRIVATE).catch(error => {
+			if (error.code !== "ENOENT") throw error;
+		});
+		this.state = state;
+		this.#stateReady = true;
 		await this.recoverPackages();
 		await this.reload();
 	}
 
 	async save() {
+		// Startup can continue without plugins. A failed load never authorizes replacing the snapshot.
+		if (!this.#stateReady) throw bad("无法读取 plugins.json，请修复文件并重启助手。", 409);
 		await replaceFile(this.stateFile, JSON.stringify({ schema: "coursive/plugins@1", ...this.state }, null, 1));
 	}
 
@@ -185,6 +198,7 @@ export class PluginHost {
 			const view = await this.view(id);
 			if (view.state !== "enabled") throw bad(view.error || "插件启动失败");
 			await this.save();
+			// Publication already committed. Leftover backups are handled by recoverPackages.
 			if (saved) await rm(backup, { recursive: true, force: true }).catch(() => {});
 			return view;
 		} catch (e) {
@@ -198,6 +212,7 @@ export class PluginHost {
 			throw e;
 		} finally {
 			this.installing = false;
+			// A staging cleanup error cannot replace the installation or rollback result.
 			await rm(dir, { recursive: true, force: true }).catch(() => {});
 		}
 	}

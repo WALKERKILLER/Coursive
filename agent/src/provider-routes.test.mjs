@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -10,12 +10,18 @@ import test from 'node:test';
 async function startHost(t) {
   const dir = await mkdtemp(join(tmpdir(), 'coursive-provider-'));
   const token = 'provider-route-test';
+  await writeFile(join(dir, 'models-dev.json'), JSON.stringify({ fixture: { id: 'fixture', models: {} } }));
   const child = spawn(process.execPath, [new URL('./host.mjs', import.meta.url).pathname], {
-    env: { ...process.env, DATA_DIR: dir, COURSIVE_TOKEN: token },
+    env: {
+      ...process.env, HOME: dir, USERPROFILE: dir, AGENT_DATA_DIR: dir, LIBRARY_ROOT: dir,
+      AGENT_DISABLE_AGY_CLI: '1', COURSIVE_TOKEN: token,
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  const exited = new Promise(resolve => child.once('close', resolve));
   t.after(async () => {
     child.kill();
+    await exited;
     await rm(dir, { recursive: true, force: true });
   });
   const port = await new Promise((resolve, reject) => {
@@ -33,7 +39,7 @@ async function startHost(t) {
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-  return { call };
+  return { call, dir };
 }
 
 test('an empty provider id reports the rule instead of not found', async (t) => {
@@ -51,7 +57,7 @@ test('a provider id with a slash is refused by the same rule', async (t) => {
 });
 
 test('a named provider still saves', async (t) => {
-  const { call } = await startHost(t);
+  const { call, dir } = await startHost(t);
   const res = await call('PUT', '/providers/demo', {
     base_url: 'https://example.test/v1',
     api: 'openai-completions',
@@ -61,4 +67,6 @@ test('a named provider still saves', async (t) => {
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.ok(body.providers.some((p) => p.id === 'demo' && p.custom === true));
+  const saved = JSON.parse(await readFile(join(dir, 'models.json'), 'utf8'));
+  assert.equal(saved.providers.demo.baseUrl, 'https://example.test/v1');
 });

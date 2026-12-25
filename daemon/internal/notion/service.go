@@ -4,11 +4,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"log/slog"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -49,6 +46,7 @@ type Result struct {
 }
 
 type state struct {
+	version uint64           // Process-local connection generation.
 	Token   string           `json:"token_sealed,omitempty"`
 	Bot     Bot              `json:"bot"`
 	Parent  *Page            `json:"parent,omitempty"`
@@ -88,37 +86,16 @@ type Service struct {
 	mu       sync.Mutex
 	st       state
 	token    string
-	loaded   bool
+	once     sync.Once
+	writer   chan struct{}
+	damaged  bool
 	running  bool
 	progress *Progress
-	syncMu   sync.Mutex
+	cancel   context.CancelFunc
 }
 
 var ErrNotConnected = errors.New("尚未连接 Notion")
 var ErrNoParent = errors.New("请先选择同步到哪个 Notion 页面")
-
-func (s *Service) loadLocked() {
-	if s.loaded {
-		return
-	}
-	s.loaded = true
-	if b, err := os.ReadFile(s.Path); err == nil {
-		json.Unmarshal(b, &s.st)
-	}
-	if s.st.Token != "" {
-		s.token, _ = vault.Unseal(s.st.Token)
-	}
-}
-
-func (s *Service) saveLocked() {
-	b, _ := json.MarshalIndent(s.st, "", "  ")
-	tmp := s.Path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		slog.Warn("notion: save failed", "err", err)
-		return
-	}
-	os.Rename(tmp, s.Path)
-}
 
 func (s *Service) publish(kind string, data any) {
 	if s.Publish != nil {
@@ -131,9 +108,9 @@ func (s *Service) client(token string) *Client {
 }
 
 func (s *Service) Status() Status {
+	s.load()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
 	st := Status{Connected: s.token != "", Bot: s.st.Bot, Parent: s.st.Parent, RootURL: s.st.RootURL, Auto: s.st.Auto,
 		Pages: len(s.st.Pages), Running: s.running, Progress: s.progress, Last: s.st.Last}
 	if len(s.token) >= 4 {
@@ -144,9 +121,9 @@ func (s *Service) Status() Status {
 
 // AutoOn reports whether notes changes should trigger a sync.
 func (s *Service) AutoOn() bool {
+	s.load()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
 	return s.token != "" && s.st.Parent != nil && s.st.Auto
 }
 
@@ -156,6 +133,10 @@ func (s *Service) Connect(ctx context.Context, token string) (Status, error) {
 	if token == "" {
 		return Status{}, errors.New("请粘贴 Notion 集成的内部令牌")
 	}
+	s.load()
+	s.mu.Lock()
+	version := s.st.version
+	s.mu.Unlock()
 	bot, err := s.client(token).Me(ctx)
 	if err != nil {
 		return Status{}, err
@@ -164,33 +145,40 @@ func (s *Service) Connect(ctx context.Context, token string) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	s.mu.Lock()
-	s.loadLocked()
-	if s.st.Bot.Workspace != bot.Workspace {
-		// Another workspace: nothing we created is reachable from it.
-		s.st = state{Auto: s.st.Auto}
+	err = s.commit(ctx, func(next *state, plain *string) error {
+		if next.version != version {
+			return context.Canceled
+		}
+		if next.Bot.Workspace != bot.Workspace {
+			*next = state{Auto: next.Auto}
+		}
+		next.Token, next.Bot, *plain = sealed, bot, token
+		return nil
+	})
+	if err != nil {
+		return Status{}, err
 	}
-	s.st.Token, s.st.Bot, s.token = sealed, bot, token
-	s.saveLocked()
-	s.mu.Unlock()
 	s.publish("notion_changed", map[string]string{"what": "connect"})
 	return s.Status(), nil
 }
 
 // Disconnect forgets the token and what was synced; pages stay in Notion.
-func (s *Service) Disconnect() {
-	s.mu.Lock()
-	s.loadLocked()
-	s.st, s.token = state{}, ""
-	os.Remove(s.Path)
-	s.mu.Unlock()
+func (s *Service) Disconnect() error {
+	err := s.commit(context.Background(), func(next *state, plain *string) error {
+		*next, *plain = state{}, ""
+		return nil
+	})
+	if err != nil {
+		return err
+	}
 	s.publish("notion_changed", map[string]string{"what": "disconnect"})
+	return nil
 }
 
 // Search lists pages the integration can write into.
 func (s *Service) Search(ctx context.Context, q string) ([]Page, error) {
+	s.load()
 	s.mu.Lock()
-	s.loadLocked()
 	tok := s.token
 	s.mu.Unlock()
 	if tok == "" {
@@ -202,9 +190,9 @@ func (s *Service) Search(ctx context.Context, q string) ([]Page, error) {
 // Configure sets the parent page (a new parent starts a new tree; the old
 // one stays) and automatic sync.
 func (s *Service) Configure(ctx context.Context, parentID *string, auto *bool) (Status, error) {
+	s.load()
 	s.mu.Lock()
-	s.loadLocked()
-	tok := s.token
+	tok, version := s.token, s.st.version
 	s.mu.Unlock()
 	if tok == "" {
 		return Status{}, ErrNotConnected
@@ -220,15 +208,21 @@ func (s *Service) Configure(ctx context.Context, parentID *string, auto *bool) (
 		}
 		parent = &p
 	}
-	s.mu.Lock()
-	if parent != nil && (s.st.Parent == nil || s.st.Parent.ID != parent.ID) {
-		s.st.Parent, s.st.RootID, s.st.RootURL, s.st.Pages = parent, "", "", nil
+	err := s.commit(ctx, func(next *state, _ *string) error {
+		if next.version != version {
+			return context.Canceled
+		}
+		if parent != nil && (next.Parent == nil || next.Parent.ID != parent.ID) {
+			next.Parent, next.RootID, next.RootURL, next.Pages = parent, "", "", nil
+		}
+		if auto != nil {
+			next.Auto = *auto
+		}
+		return nil
+	})
+	if err != nil {
+		return Status{}, err
 	}
-	if auto != nil {
-		s.st.Auto = *auto
-	}
-	s.saveLocked()
-	s.mu.Unlock()
 	s.publish("notion_changed", map[string]string{"what": "config"})
 	return s.Status(), nil
 }
@@ -261,20 +255,24 @@ func hash(parts ...string) string {
 // recreates deleted ones. One runs at a time; a second call while one runs
 // returns at once.
 func (s *Service) Sync(ctx context.Context, full bool) (Result, error) {
-	if !s.syncMu.TryLock() {
+	s.load()
+	s.mu.Lock()
+	if s.running {
+		s.mu.Unlock()
 		return Result{}, nil
 	}
-	defer s.syncMu.Unlock()
-	s.mu.Lock()
-	s.loadLocked()
 	tok, parent := s.token, s.st.Parent
-	s.mu.Unlock()
 	if tok == "" {
+		s.mu.Unlock()
 		return Result{}, ErrNotConnected
 	}
 	if parent == nil {
+		s.mu.Unlock()
 		return Result{}, ErrNoParent
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	s.running, s.cancel = true, cancel
+	s.mu.Unlock()
 	s.setProgress(&Progress{})
 	res := Result{At: time.Now().UnixMilli(), Conflicts: []string{}, Errors: []string{}}
 	err := s.sync(ctx, s.client(tok), parent.ID, full, &res)
@@ -284,36 +282,25 @@ func (s *Service) Sync(ctx context.Context, full bool) (Result, error) {
 			res.Error = ErrAuth.Error() + "，请重新连接"
 		}
 	}
+	if saveErr := s.commit(ctx, func(next *state, _ *string) error { next.Last = &res; return nil }); saveErr != nil {
+		if err == nil {
+			err = saveErr
+		}
+		res.Error = err.Error()
+	}
+	cancel()
 	s.mu.Lock()
-	s.st.Last = &res
-	s.saveLocked()
+	s.running, s.progress, s.cancel = false, nil, nil
 	s.mu.Unlock()
-	s.setProgress(nil)
 	s.publish("notion_synced", res)
 	return res, err
 }
 
 func (s *Service) setProgress(p *Progress) {
 	s.mu.Lock()
-	s.running, s.progress = p != nil, p
+	s.progress = p
 	s.mu.Unlock()
-	if p != nil {
-		s.publish("notion_progress", *p)
-	}
-}
-
-func (s *Service) put(key string, e *entry) {
-	s.mu.Lock()
-	if s.st.Pages == nil {
-		s.st.Pages = map[string]entry{}
-	}
-	if e == nil {
-		delete(s.st.Pages, key)
-	} else {
-		s.st.Pages[key] = *e
-	}
-	s.saveLocked()
-	s.mu.Unlock()
+	s.publish("notion_progress", *p)
 }
 
 func (s *Service) sync(ctx context.Context, c *Client, parentID string, full bool, res *Result) error {
@@ -341,10 +328,12 @@ func (s *Service) sync(ctx context.Context, c *Client, parentID string, full boo
 			return err
 		}
 		rootID = p.ID
-		s.mu.Lock()
-		s.st.RootID, s.st.RootURL, s.st.Pages = p.ID, p.URL, nil // a new tree
-		s.saveLocked()
-		s.mu.Unlock()
+		if err := s.commit(ctx, func(next *state, _ *string) error {
+			next.RootID, next.RootURL, next.Pages = p.ID, p.URL, nil
+			return nil
+		}); err != nil {
+			return err
+		}
 	}
 
 	s.mu.Lock()
@@ -373,7 +362,7 @@ func (s *Service) sync(ctx context.Context, c *Client, parentID string, full boo
 			parent = pe.ID
 		}
 		if err := s.syncDoc(ctx, c, d, parent, full, pages, res); err != nil {
-			if errors.Is(err, ErrAuth) || ctx.Err() != nil {
+			if errors.Is(err, ErrAuth) || errors.Is(err, errPersistence) || ctx.Err() != nil {
 				return err
 			}
 			res.Errors = append(res.Errors, d.Title+"："+err.Error())
@@ -382,6 +371,9 @@ func (s *Service) sync(ctx context.Context, c *Client, parentID string, full boo
 	// Pages no longer produced: leaves go to the trash when untouched since
 	// our last write; containers may hold the user's own pages and stay.
 	for key, e := range pages {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		if want[key] {
 			continue
 		}
@@ -403,13 +395,15 @@ func (s *Service) sync(ctx context.Context, c *Client, parentID string, full boo
 			}
 		}
 		delete(pages, key)
-		s.put(key, nil)
+		if err := s.checkpoint(ctx, pages); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
 // drop forgets key and every page below it, so they are created again.
-func (s *Service) drop(pages map[string]entry, key string) {
+func (s *Service) drop(ctx context.Context, pages map[string]entry, key string) error {
 	gone := map[string]bool{key: true}
 	for changed := true; changed; {
 		changed = false
@@ -421,8 +415,8 @@ func (s *Service) drop(pages map[string]entry, key string) {
 	}
 	for k := range gone {
 		delete(pages, k)
-		s.put(k, nil)
 	}
+	return s.checkpoint(ctx, pages)
 }
 
 func (s *Service) syncDoc(ctx context.Context, c *Client, d Doc, parent string, full bool, pages map[string]entry, res *Result) error {
@@ -430,7 +424,9 @@ func (s *Service) syncDoc(ctx context.Context, c *Client, d Doc, parent string, 
 	e, ok := pages[d.Key]
 	if ok && full {
 		if p, err := c.Page(ctx, e.ID); gone(err) || (err == nil && p.InTrash) {
-			s.drop(pages, d.Key)
+			if err := s.drop(ctx, pages, d.Key); err != nil {
+				return err
+			}
 			ok = false
 		} else if err != nil {
 			return err
@@ -465,7 +461,9 @@ func (s *Service) syncDoc(ctx context.Context, c *Client, d Doc, parent string, 
 			}
 			e.Title, e.Hash, e.Seen = d.Title, h, hash(seen)
 			pages[d.Key] = e
-			s.put(d.Key, &e)
+			if err := s.checkpoint(ctx, pages); err != nil {
+				return err
+			}
 			res.Updated++
 			return nil
 		}
@@ -475,7 +473,9 @@ func (s *Service) syncDoc(ctx context.Context, c *Client, d Doc, parent string, 
 		if gone(err) && d.Parent != "" {
 			// The parent page was deleted in Notion: forget it and what is
 			// below it, so the next sync creates them again.
-			s.drop(pages, d.Parent)
+			if err := s.drop(ctx, pages, d.Parent); err != nil {
+				return err
+			}
 			return errors.New("上级页面已在 Notion 中删除，下次同步会重建")
 		}
 		return err
@@ -490,7 +490,9 @@ func (s *Service) syncDoc(ctx context.Context, c *Client, d Doc, parent string, 
 	}
 	e = entry{ID: p.ID, Parent: d.Parent, URL: p.URL, Title: d.Title, Hash: h, Seen: seen}
 	pages[d.Key] = e
-	s.put(d.Key, &e)
+	if err := s.checkpoint(ctx, pages); err != nil {
+		return err
+	}
 	res.Created++
 	return nil
 }

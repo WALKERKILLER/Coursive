@@ -176,7 +176,9 @@ class AppState extends ChangeNotifier
         await Future<void>.delayed(const Duration(seconds: 1));
         try {
           if (await AndroidBridge.releaseLegacyLibrary(path)) return;
-        } catch (_) {}
+        } catch (_) {
+          // The import sweep below retries any lease the bridge still owns.
+        }
       }
     }
     _recoveredImports = false;
@@ -298,7 +300,7 @@ class AppState extends ChangeNotifier
       if (_api != client || _disposed) return;
       unreadNotifications = (notes['unread'] as num?)?.toInt() ?? 0;
     } catch (e) {
-      debugPrint('init failed: $e');
+      debugPrint('init failed: ${e.runtimeType}');
     }
     if (_api != client || _disposed) return;
     notifyListeners();
@@ -365,7 +367,7 @@ class AppState extends ChangeNotifier
     try {
       await client.quiesce();
     } catch (e) {
-      debugPrint('Unable to save changes before switch: $e');
+      debugPrint('Unable to save changes before switch: ${e.runtimeType}');
       ready = false;
     }
     if (_disposed || _api != client || _acknowledging != id) return;
@@ -432,26 +434,27 @@ class AppState extends ChangeNotifier
   }
 
   void _onEvent(Map<String, dynamic> e) {
-    final data = e['data'];
+    final Object? data = e['data'];
     switch (e['type']) {
       case 'upgrade':
       case 'quiescing':
       case 'library_switched':
-        if (data is Map) _receiveStatus(data.cast<String, dynamic>());
+        if (data is Map<String, Object?>) _receiveStatus(data);
         return;
       case 'hello':
-        final m = (data as Map).cast<String, dynamic>();
-        if (m['upgrade'] is Map) {
-          _receiveStatus((m['upgrade'] as Map).cast<String, dynamic>());
+        if (data is! Map<String, Object?>) return;
+        if (data['upgrade'] case final Map<String, Object?> status) {
+          _receiveStatus(status);
         }
-        if (m['agent'] is Map) {
-          agent = (m['agent'] as Map).cast<String, dynamic>();
+        if (data['agent'] case final Map<String, Object?> description) {
+          agent = description;
         }
         notifyListeners();
       case 'sources':
         unawaited(loadSources());
       case 'agent':
-        agent = (data as Map).cast<String, dynamic>();
+        if (data is! Map<String, Object?>) return;
+        agent = data;
         notifyListeners();
       case 'sync_progress':
       case 'sync_done':
@@ -465,17 +468,20 @@ class AppState extends ChangeNotifier
           notifyListeners();
         }
       case 'material_parse':
+        if (data is! Map<String, Object?> || data['running'] is! bool) return;
         parsing = (parsing + (data['running'] == true ? 1 : -1)).clamp(
           0,
           1 << 30,
         );
         notifyListeners();
       case 'job':
-        final j = Job((data as Map).cast<String, dynamic>());
+        if (data is! Map<String, Object?> || data['id'] is! String) return;
+        final j = Job(data);
         jobs[j.id] = j;
         notifyListeners();
       case 'job_removed':
-        jobs.remove((data as Map)['id']);
+        if (data is! Map<String, Object?>) return;
+        jobs.remove(data['id']);
         notifyListeners();
       case 'library_changed':
       case 'courses_changed':
@@ -484,7 +490,10 @@ class AppState extends ChangeNotifier
         unreadNotifications++;
         notifyListeners();
       case 'notifications_read':
-        unreadNotifications = ((data as Map)['unread'] as num?)?.toInt() ?? 0;
+        if (data is! Map<String, Object?>) return;
+        final unread = data['unread'];
+        if (unread is! num || !unread.isFinite || unread < 0) return;
+        unreadNotifications = unread.toInt();
         notifyListeners();
     }
     _events.add(e);
@@ -492,11 +501,18 @@ class AppState extends ChangeNotifier
 
   /// Reads daemon's health again, e.g. after installing ffmpeg.
   Future<void> refreshHealth() async {
-    if (!connected) return;
+    if (_disposed || !connected) return;
+    final client = api;
     try {
-      health = (await api.get('/api/health') as Map).cast<String, dynamic>();
+      final Object? next = await client.get('/api/health');
+      // Embeddings may supply their own connected client through the getter.
+      if (_disposed || !connected || !identical(client, api)) return;
+      if (next is! Map<String, Object?>) return;
+      health = next;
       notifyListeners();
-    } catch (_) {}
+    } catch (_) {
+      // Keep the last successful probe until the next reconnect or refresh.
+    }
   }
 
   int _courseRequest = 0;
@@ -548,7 +564,7 @@ class AppState extends ChangeNotifier
           .toList();
       if (notify) notifyListeners();
     } catch (e) {
-      debugPrint('sources: $e');
+      debugPrint('sources: ${e.runtimeType}');
     }
   }
 

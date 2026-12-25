@@ -213,7 +213,9 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
       if (_body.text != note.body) _body.text = note.body;
       setState(() {});
       widget.onReloaded?.call(note);
-    } catch (_) {}
+    } catch (_) {
+      // The next change event retries the read. Keep the draft and its save base intact.
+    }
   }
 
   bool get _hasEdits =>

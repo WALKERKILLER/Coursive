@@ -304,3 +304,26 @@ func TestObsidianTeachingDiagramOptIn(t *testing.T) {
 		}
 	}
 }
+
+func TestExportObsidianCannotPruneOnSlideIndexFailure(t *testing.T) {
+	lib, ctx := newTestLibrary(t)
+	_, err := lib.SaveNote(ctx, store.Note{Title: "check", Body: "![PPT](coursive://slide/L1/12)"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if _, err = lib.ExportObsidian(ctx, dir, "", export.KnowledgeScope{}); err != nil {
+		t.Fatal(err)
+	}
+	manifest := filepath.Join(dir, export.ObsidianFolder, ".coursive-export.json")
+	before := readFile(t, manifest)
+	if _, err = lib.Store.DB.Exec("DROP TABLE slides"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = lib.ExportObsidian(ctx, dir, "", export.KnowledgeScope{}); err == nil {
+		t.Fatal("broken slide index was exported as an empty result")
+	}
+	if readFile(t, manifest) != before {
+		t.Fatal("failed conversion replaced the previous manifest")
+	}
+}

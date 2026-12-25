@@ -197,7 +197,7 @@ func (s *Server) trackedDeskTool(w http.ResponseWriter, r *http.Request, g appGr
 		return nil, e
 	}
 	delete(body, "task_id")
-	body["request_id"], _ = json.Marshal(nonce)
+	body["request_id"], _ = json.Marshal(nonce) // A string nonce always encodes as JSON.
 	raw, e := json.Marshal(body)
 	if e != nil {
 		return nil, e

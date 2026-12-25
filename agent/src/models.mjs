@@ -11,7 +11,7 @@ import { bindAccess } from "./provider-access.mjs";
 import { editProviderFiles, providerEntries } from "./provider-files.mjs";
 import { createSerialQueue } from "./serial-queue.mjs";
 import { readStoredJSON } from "./stored-json.mjs";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { InMemoryCredentialStore } from "@earendil-works/pi-ai";
@@ -38,13 +38,35 @@ const PI_DIR = join(homedir(), ".pi", "agent");
 
 const APIS = ["openai-completions", "openai-responses", "anthropic-messages", "google-generative-ai"];
 
-async function readJSON(path, fallback) {
+async function providerKeys() {
+	const keys = await readStoredJSON(KEYS, {});
+	if (!Object.values(keys).every(key => typeof key === "string")) throw new Error("keys.json 格式无效");
+	return keys;
+}
+
+async function canImport(path) {
 	try {
-		return JSON.parse(await readFile(path, "utf8"));
+		return !!(await readStoredJSON(path, null));
 	} catch {
-		return fallback;
+		// The external CLI is optional. An explicit import rechecks all files.
+		return false;
 	}
 }
+
+// Match the origin rule applied by the embedded daemon's provider grants.
+// Queries and URL credentials must never enter a provider description.
+function endpointOrigin(raw) {
+	if (typeof raw !== "string" || !/^https?:\/\//.test(raw)) return null;
+	try {
+		const url = new URL(raw);
+		return url.username || url.password || url.search || url.hash ? null : url.origin;
+	} catch {
+		return null;
+	}
+}
+
+const invalidEndpoint = () => httpError(400, "请填写 http(s) 服务地址，去掉登录信息、查询参数和片段。");
+const changedEndpoint = () => httpError(400, "模型服务地址已改变，请重新填写对应的密钥和请求头。");
 
 function keyHint(key) {
 	if (typeof key !== "string" || !key) return "";
@@ -97,6 +119,7 @@ export class ModelPipeline {
 	#queuePrefs = createSerialQueue();
 	#prefsError = null;
 	#accessError = null;
+	#providerError = null;
 	listeners = new Set();
 	catalog = new Catalog(DATA_DIR);
 
@@ -130,11 +153,10 @@ export class ModelPipeline {
 			allowModelNetwork: true,
 			refreshOnCreate: false,
 		});
-		const keys = await readJSON(KEYS, {});
 		// refreshOnCreate is false. The new runtime has no auth snapshot yet.
 		const previous = readStoredCredential("openai", AUTH);
 		let method;
-		this.#accessError = null;
+		let accessError = null;
 		try {
 			const access = await readStoredJSON(ACCESS, {});
 			if (Object.hasOwn(access, "openai") && !methods.has(access.openai)) throw new Error("invalid method");
@@ -142,24 +164,40 @@ export class ModelPipeline {
 		} catch {
 			// Never guess a paid billing method when the saved choice is unreadable.
 			method = "signed_out";
-			this.#accessError = "无法读取 provider-access.json，已暂停 OpenAI 连接。请修复本机的认证方式文件后重试。";
-			console.warn(this.#accessError);
+			accessError = "无法读取 provider-access.json，已暂停 OpenAI 连接。请修复本机的认证方式文件后重试。";
+			console.warn(accessError);
 		}
-		for (const [provider, key] of Object.entries(keys)) {
-			if (provider === "openai" && method !== "api_key") continue;
-			if (key) await runtime.setRuntimeApiKey(provider, key).catch(() => {});
+		let providerError = null;
+		try {
+			for (const [provider, key] of Object.entries(await providerKeys())) {
+				if (provider === "openai" && method !== "api_key") continue;
+				if (key) await runtime.setRuntimeApiKey(provider, key);
+			}
+		} catch {
+			// Never fall through to a different saved credential after partial setup.
+			providerError = "无法载入 keys.json，已暂停模型调用。请检查本机密钥文件后重试。";
 		}
 		void registerAntigravityCliProvider(runtime, {
 			dataDir: DATA_DIR,
 			onRefresh: () => {
 				if (this.runtime === runtime) for (const fn of this.listeners) fn();
 			},
-		}).then(reg => reg?.refreshed).catch(() => {});
-		const custom = (await readJSON(MODELS, {})).providers ?? {};
-		this.#customModels = new Map(Object.entries(custom).flatMap(([id, p]) =>
-			(p.models ?? []).map(m => [id + "/" + m.id, m])));
+		}).then(reg => reg?.refreshed).catch(() => {
+			// Optional CLI registration cannot change the selected paid provider.
+		});
+		let customModels = new Map();
+		try {
+			const custom = providerEntries(await readStoredJSON(MODELS, {}));
+			customModels = new Map(Object.entries(custom).flatMap(([id, p]) =>
+				(p.models ?? []).map(m => [id + "/" + m.id, m])));
+		} catch {
+			providerError = "无法读取 models.json，已暂停模型调用。请检查本机模型配置后重试。";
+		}
 		if (method === "oauth") await runtime.refresh({ allowNetwork: false, providers: ["openai"] });
 		bindAccess(runtime, method);
+		this.#providerError = providerError;
+		this.#accessError = accessError;
+		this.#customModels = customModels;
 		this.openaiMethod = method;
 		this.runtime = runtime;
 		for (const fn of this.listeners) fn();
@@ -171,6 +209,7 @@ export class ModelPipeline {
 
 	/** An explicit preference stays authoritative even while its model is unavailable. */
 	async currentModel() {
+		if (this.#providerError) return undefined;
 		const rt = this.runtime;
 		const { provider, model } = this.prefs;
 		const available = await rt.getAvailable();
@@ -182,6 +221,7 @@ export class ModelPipeline {
 
 	/** The configured vision model, when it is usable and accepts images. */
 	async visionModel() {
+		if (this.#providerError) return undefined;
 		const v = this.prefs.vision ?? "";
 		const at = v.indexOf("/");
 		if (at <= 0) return undefined;
@@ -191,13 +231,14 @@ export class ModelPipeline {
 
 	async describe() {
 		const rt = this.runtime;
-		const keys = await readJSON(KEYS, {});
-		const custom = (await readJSON(MODELS, { providers: {} })).providers ?? {};
-		const links = await readJSON(LINKS, {});
-		const available = new Set((await rt.getAvailable()).map((m) => `${m.provider}/${m.id}`));
+		const keys = this.#providerError ? {} : await providerKeys();
+		const custom = this.#providerError ? {} : providerEntries(await readStoredJSON(MODELS, {}));
+		const links = await readStoredJSON(LINKS, {});
+		const available = new Set((this.#providerError ? [] : await rt.getAvailable()).map((m) => `${m.provider}/${m.id}`));
 		const providers = rt.getProviders().map((p) => {
 			const status = rt.getProviderAuthStatus(p.id);
 			const c = custom[p.id];
+			const baseUrl = c?.baseUrl ?? p.baseUrl;
 			const configured = new Map((c?.models ?? []).map(m => [m.id, m]));
 			const models = rt.getModels(p.id).map((m) => ({
 				id: m.id,
@@ -214,11 +255,11 @@ export class ModelPipeline {
 				test_model: probeModel(models)?.id ?? null,
 				id: p.id,
 				name: p.name ?? p.id,
-				base_url: c?.baseUrl ?? p.baseUrl ?? "",
+				base_url: endpointOrigin(baseUrl) ? baseUrl : "",
 				api: c?.api ?? models[0]?.api ?? "",
 				custom: !!c,
 				catalog_id: links[p.id]?.catalogId ?? "",
-				configured: !!status?.configured && (p.id !== "openai" || this.openaiMethod !== "signed_out" &&
+				configured: !this.#providerError && !!status?.configured && (p.id !== "openai" || this.openaiMethod !== "signed_out" &&
 					(this.openaiMethod === "oauth") === rt.isUsingOAuth("openai")),
 				access_method: p.id === "openai" ? this.openaiMethod : status?.source ?? "",
 				auth_source: status?.source ?? "",
@@ -235,8 +276,8 @@ export class ModelPipeline {
 			vision_ready: !!(await this.visionModel()),
 			prefs: this.prefs,
 			catalog_updated: this.catalog.fetchedAt || null,
-			pi_cli_available: !!(await readJSON(join(this.#piDir, "models.json"), null)),
-			error: this.#prefsError ?? this.#accessError ?? rt.getError() ?? null,
+			pi_cli_available: await canImport(join(this.#piDir, "models.json")),
+			error: this.#prefsError ?? this.#accessError ?? this.#providerError ?? (rt.getError() ? "无法读取模型配置，请检查 models.json。" : null),
 		};
 	}
 
@@ -338,16 +379,21 @@ export class ModelPipeline {
 		// this message, so it must arrive as 400 rather than an opaque 500.
 		if (!/^[a-z0-9][a-z0-9._-]{0,40}$/i.test(id ?? "")) throw httpError(400, "提供商 ID 只能包含字母、数字、点、下划线和短横线");
 		if (!APIS.includes(api)) throw httpError(400, `不支持的 API 类型: ${api}`);
-		if (!/^https?:\/\//.test(baseUrl ?? "")) throw httpError(400, "Base URL 需以 http(s):// 开头");
+		const origin = endpointOrigin(baseUrl);
+		if (!origin) throw invalidEndpoint();
 		const list = (models ?? []).filter((m) => m?.id);
 		if (!list.length) throw httpError(400, "至少填写一个模型 ID");
-		const files = { models: MODELS, links: LINKS };
-		if (process.platform === "ios") files.keys = KEYS;
+		const files = { models: MODELS, links: LINKS, keys: KEYS };
 		await this.#updateProviders(files, async ({ models: file, links, keys }) => {
 			// The embedded daemon supplies one scoped reference in the model record.
 			// A legacy key override must not shadow that reference on the next call.
-			if (keys) delete keys[id];
+			if (process.platform === "ios") delete keys[id];
 			const prev = Object.hasOwn(file.providers, id) ? file.providers[id] : {};
+			const previous = prev.baseUrl ?? this.runtime?.getProviders().find(p => p.id === id)?.baseUrl;
+			if (endpointOrigin(previous) !== origin && (
+				keys[id] || (apiKey === undefined && prev.apiKey && prev.apiKey !== "none") ||
+				(!headers && Object.keys(prev.headers ?? {}).length)
+			)) throw changedEndpoint();
 			if (catalogId) links[id] = { ...links[id], catalogId };
 			const hint = catalogId ?? links[id]?.catalogId;
 			file.providers[id] = {
@@ -427,14 +473,21 @@ export class ModelPipeline {
 	/** List model IDs an endpoint offers (OpenAI / Anthropic / Gemini model APIs). */
 	async discover({ baseUrl, api, apiKey, provider, catalogId }) {
 		if (provider) {
-			// Fill whatever the form left blank from the stored provider.
-			const custom = (await readJSON(MODELS, { providers: {} })).providers?.[provider];
-			const keys = await readJSON(KEYS, {});
-			baseUrl ||= custom?.baseUrl;
+			const custom = providerEntries(await readStoredJSON(MODELS, {}))[provider];
+			const saved = custom?.baseUrl ?? this.runtime?.getProviders().find(p => p.id === provider)?.baseUrl;
+			baseUrl ||= saved;
 			api ||= custom?.api;
-			apiKey ||= keys[provider] || (typeof custom?.apiKey === "string" && !custom.apiKey.startsWith("$") ? custom.apiKey : "");
+			if (!apiKey && (provider !== "openai" || this.openaiMethod === "api_key")) {
+				const keys = await providerKeys();
+				const key = (Object.hasOwn(keys, provider) && keys[provider]) ||
+					(typeof custom?.apiKey === "string" && !custom.apiKey.startsWith("$") ? custom.apiKey : "");
+				if (key && key !== "none") {
+					if (!endpointOrigin(saved) || endpointOrigin(saved) !== endpointOrigin(baseUrl)) throw changedEndpoint();
+					apiKey = key;
+				}
+			}
 		}
-		if (!/^https?:\/\//.test(baseUrl ?? "")) throw new Error("Base URL 需以 http(s):// 开头");
+		if (!endpointOrigin(baseUrl)) throw invalidEndpoint();
 		const base = baseUrl.replace(/\/+$/, "");
 		let url = `${base}/models`;
 		const headers = { Accept: "application/json" };
@@ -447,9 +500,14 @@ export class ModelPipeline {
 		} else if (apiKey && apiKey !== "none") {
 			headers.Authorization = `Bearer ${apiKey}`;
 		}
-		const res = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) });
+		const res = await fetch(url, { headers, redirect: "error", signal: AbortSignal.timeout(20_000) })
+			.catch(() => { throw httpError(502, "无法获取模型列表，请检查服务地址和网络连接。"); });
+		if (!res.ok) {
+			// Error bodies may echo credentials or request headers.
+			await res.body?.cancel();
+			throw httpError(502, `无法获取模型列表（HTTP ${res.status}）`);
+		}
 		const text = await res.text();
-		if (!res.ok) throw new Error(`获取模型列表失败（HTTP ${res.status}）：${text.slice(0, 160)}`);
 		let data;
 		try {
 			data = JSON.parse(text);
@@ -460,7 +518,7 @@ export class ModelPipeline {
 		const ids = list
 			.map((m) => (typeof m === "string" ? m : (m.id ?? m.name ?? "")).replace(/^models\//, ""))
 			.filter(Boolean);
-		const hint = catalogId ?? (provider ? (await readJSON(LINKS, {}))[provider]?.catalogId : undefined) ?? provider;
+		const hint = catalogId ?? (provider ? (await readStoredJSON(LINKS, {}))[provider]?.catalogId : undefined) ?? provider;
 		return Promise.all(
 			[...new Set(ids)].sort().map(async (id) => ({ id, ...((await this.catalog.lookup(id, hint)) ?? { name: id, known: false }) })),
 		);
@@ -468,6 +526,7 @@ export class ModelPipeline {
 
 	/** Round-trip a tiny request to verify credentials and endpoint. */
 	async test(provider, model) {
+		if (this.#providerError) throw httpError(409, this.#providerError);
 		const rt = this.runtime;
 		let m;
 		if (model !== undefined) {

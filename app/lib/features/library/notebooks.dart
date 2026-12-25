@@ -139,7 +139,9 @@ Future<void> openNotebook(
   if (discardIfEmpty && settled == true) {
     try {
       await api.deleteCanvas(raw, onlyEmpty: true);
-    } catch (_) {}
+    } catch (_) {
+      // Keeping a blank notebook is safe if the daemon cannot prove it is empty.
+    }
   }
 }
 

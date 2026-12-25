@@ -434,6 +434,7 @@ export class CanvasRunner {
       await cancellable(new Promise(resolve=>setTimeout(resolve,700)),toolSignal);
      }
     }catch(e){toolSignal.throwIfAborted();source.availability="unavailable: 视频片段读取失败，请下载本地视频并检查 ffmpeg / 转录设置";}
+    // A failed cleanup, including an already retired clip, must preserve the original abort.
     finally{if(toolSignal.aborted&&task?.id)await this.call("DELETE",`${media}/${encodeURIComponent(task.id)}`).catch(()=>{});}
    };
    const memory=drawer?null:await cancellable(this.learningContext(request.lecture_id,request.context_scope==="course"),signal);

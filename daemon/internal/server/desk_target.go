@@ -46,15 +46,23 @@ func (s *Server) resolveDeskTarget(w http.ResponseWriter, r *http.Request, g app
 					if q, e := s.St.Quiz(r.Context(), id); e == nil {
 						target = q.CanvasID
 						if target == "" && q.LectureID != "" {
-							target, _ = s.Lib.Boards.CanvasForLecture(r.Context(), q.LectureID)
+							var err error
+							target, err = s.Lib.Boards.CanvasForLecture(r.Context(), q.LectureID)
+							if err != nil {
+								return g, err
+							}
 						}
 					}
 				}
 			}
 			if target == "" && s.bridge.trust.Mode != "ask" {
 				var course, lesson string
-				_ = json.Unmarshal(body["course_id"], &course)
-				_ = json.Unmarshal(body["lecture_id"], &lesson)
+				if raw, ok := body["course_id"]; ok && json.Unmarshal(raw, &course) != nil {
+					return g, board.ErrStudyInvalid
+				}
+				if raw, ok := body["lecture_id"]; ok && json.Unmarshal(raw, &lesson) != nil {
+					return g, board.ErrStudyInvalid
+				}
 				if lesson != "" {
 					var err error
 					target, err = s.Lib.Boards.CanvasForLecture(r.Context(), lesson)

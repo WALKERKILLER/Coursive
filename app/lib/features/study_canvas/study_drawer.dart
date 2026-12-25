@@ -908,7 +908,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
         await _save(turns);
         return;
       }
-      setState(() {});
+      liveReply.value++;
       _scheduleScrollCheck();
       await Future<void>.delayed(const Duration(milliseconds: 120));
       if (!mounted) return;
@@ -922,6 +922,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     input.removeListener(_draftChanged);
     scroll.removeListener(_updateScrollDown);
     persistDraft();
+    liveReply.dispose();
     input.dispose();
     scroll.dispose();
     super.dispose();

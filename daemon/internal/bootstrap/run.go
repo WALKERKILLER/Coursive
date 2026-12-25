@@ -4,7 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
+
 	"fmt"
 	"log/slog"
 	"net"
@@ -74,25 +74,15 @@ type Ready struct {
 func Run(ctx context.Context, opts Options, ready func(Ready)) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	dataDir, libRoot, addr := opts.DataDir, opts.Library, opts.Addr
+	dataDir, addr := opts.DataDir, opts.Addr
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return err
 	}
-	cfgPath := filepath.Join(dataDir, "config.json")
-	var cfg config
-	if b, err := os.ReadFile(cfgPath); err == nil {
-		json.Unmarshal(b, &cfg)
+	selected, err := selectLibrary(ctx, opts)
+	if err != nil {
+		return fmt.Errorf("load or publish config.json: %w", err)
 	}
-	if libRoot != "" {
-		cfg.LibraryRoot = libRoot
-	}
-	if cfg.LibraryRoot == "" {
-		cfg.LibraryRoot = opts.DefaultLibrary
-	}
-	b, _ := json.MarshalIndent(cfg, "", "  ")
-	if err := os.WriteFile(cfgPath, b, 0o600); err != nil {
-		return err
-	}
+	cfg := config{LibraryRoot: selected}
 
 	token := opts.Token
 	if token == "" {

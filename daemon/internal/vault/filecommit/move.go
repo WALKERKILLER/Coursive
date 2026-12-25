@@ -11,10 +11,7 @@ import (
 // names pointing to the same file if unlink fails.
 func MoveNew(root *os.Root, from, to string) error {
 	from, to = filepath.FromSlash(from), filepath.FromSlash(to)
-	if !validRelativeName(from) || !validRelativeName(to) {
-		return &os.LinkError{Op: "move", Old: from, New: to, Err: os.ErrInvalid}
-	}
-	err := atParents(root, from, root, to, renameExclusiveAt)
+	err := MoveNewBetween(root, from, root, to)
 	if errors.Is(err, errors.ErrUnsupported) {
 		info, statErr := root.Lstat(from)
 		if statErr != nil {
@@ -28,6 +25,17 @@ func MoveNew(root *os.Root, from, to string) error {
 		}
 		return root.Remove(from)
 	}
+	return err
+}
+
+// MoveNewBetween renames an entry between retained roots without replacing
+// a competing destination. Cross-device callers own their copy fallback.
+func MoveNewBetween(source *os.Root, from string, destination *os.Root, to string) error {
+	from, to = filepath.FromSlash(from), filepath.FromSlash(to)
+	if !validRelativeName(from) || !validRelativeName(to) {
+		return &os.LinkError{Op: "move", Old: from, New: to, Err: os.ErrInvalid}
+	}
+	err := atParents(source, from, destination, to, renameExclusiveAt)
 	if err != nil {
 		return &os.LinkError{Op: "move", Old: from, New: to, Err: err}
 	}

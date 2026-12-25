@@ -68,12 +68,17 @@ export async function selectBranch(session,leaf,expected) {
 
 export async function beginTurn(session,{fork,runId,expected,files}) {
  const manager=session.sessionManager;
- const tree=conversationTree(manager);
- if(runId && (!/^[a-zA-Z0-9_-]{1,96}$/.test(runId)||tree.runs.has(runId)))throw conflict();
+ // Ordinary turns only need duplicate detection. Building every branch and
+ // file projection here would delay the first stream event for long chats.
+ if(runId && !/^[a-zA-Z0-9_-]{1,96}$/.test(runId))throw conflict();
  if(fork) {
+  const tree=conversationTree(manager);
+  if(tree.runs.has(runId))throw conflict();
   if(!runId||expected!==tree.activeLeafId||!tree.path.some(t=>t.id===fork))throw conflict();
   if((await session.navigateTree(fork)).cancelled)throw conflict();
  }
+ else if(runId && manager.getEntries().some(e => e.type === "custom" &&
+  e.customType === "coursive.run" && e.data.runId === runId))throw conflict();
  if(runId)manager.appendCustomEntry("coursive.run",{runId,fork,files});
 }
 

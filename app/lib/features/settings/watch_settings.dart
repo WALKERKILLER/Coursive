@@ -32,7 +32,9 @@ class _WatchSettingsState extends State<WatchSettings> {
     try {
       final r = await context.read<AppState>().api.get('/api/watch') as Map;
       if (mounted) setState(() => _st = r.cast<String, dynamic>());
-    } catch (_) {}
+    } catch (_) {
+      // Status is optional. Manual checks report their own failures.
+    }
   }
 
   Future<void> _runNow() async {
@@ -44,7 +46,7 @@ class _WatchSettingsState extends State<WatchSettings> {
       if (mounted) showToast(context, '$e', kind: ToastKind.error);
     } finally {
       await Future.delayed(const Duration(seconds: 2));
-      await _load();
+      if (mounted) await _load();
       if (mounted) setState(() => _running = false);
     }
   }

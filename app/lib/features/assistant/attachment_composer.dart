@@ -173,7 +173,9 @@ class _Composer extends State<AttachmentComposer> {
         }
         return;
       }
-    } catch (_) {}
+    } catch (_) {
+      // Some clipboards expose images without any file URLs. Try the bitmap next.
+    }
     try {
       final bytes = await readClipboardBitmap();
       if (bytes != null && bytes.isNotEmpty && current()) {
@@ -182,7 +184,9 @@ class _Composer extends State<AttachmentComposer> {
         );
         return;
       }
-    } catch (_) {}
+    } catch (_) {
+      // A text-only clipboard may not have a supported bitmap representation.
+    }
     final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
     if (!current() || text == null) return;
     final v = widget.input.value;

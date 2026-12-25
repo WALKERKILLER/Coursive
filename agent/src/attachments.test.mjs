@@ -28,3 +28,16 @@ test("PDF text is sent in page order and a scanned page requires vision",async()
  assert.match(JSON.stringify(parts),/page-1.*page-2/);
  await assert.rejects(prepareFiles([file],{},{call:async()=>({page:{count:1,text:""}})}),/模型/);
 });
+
+test("cancellation during a PDF preview prevents another daemon page request", async () => {
+ const controller = new AbortController();
+ const pages = [];
+ const call = async (_method, _path, {page}, options) => {
+  pages.push(page);
+  assert.equal(options?.signal, controller.signal);
+  controller.abort();
+  return {page:{count:2,text:"one"}};
+ };
+ await assert.rejects(prepareFiles([{...ref,name:"sample.pdf"}],{}, {signal:controller.signal,call}), {name:"AbortError"});
+ assert.deepEqual(pages,[1]);
+});

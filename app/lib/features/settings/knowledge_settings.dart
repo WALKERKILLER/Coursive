@@ -58,10 +58,13 @@ class _KnowledgeSettingsState extends State<KnowledgeSettings> {
   }
 
   Future<void> _loadNotion() async {
+    if (!mounted) return;
     try {
       final r = await context.read<AppState>().api.get('/api/notion') as Map;
       if (mounted) setState(() => _notion = r.cast<String, dynamic>());
-    } catch (_) {}
+    } catch (_) {
+      // The detail page performs its own read and reports connection failures.
+    }
   }
 
   void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)).then((_) => _loadNotion());

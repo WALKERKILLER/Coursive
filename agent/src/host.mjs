@@ -12,8 +12,10 @@ import {
 	SessionManager,
 	SettingsManager,
 } from "@earendil-works/pi-coding-agent";
-import { prepareFiles,withFileParts } from "./attachments.mjs";
-import { conversationTree, beginTurn, selectBranch, historyMessages, detachFile } from "./conversation-tree.mjs";
+import { withFileParts } from "./attachments.mjs";
+import { branchState, contextBlock, messageView, sessionStats } from "./session-view.mjs";
+import { chatRoute } from "./chat-stream.mjs";
+import { selectBranch, historyMessages, detachFile } from "./conversation-tree.mjs";
 import { chatGPTLogin } from "./chatgpt-login.mjs";
 import { DATA_DIR, ModelPipeline } from "./models.mjs";
 import { createTools, guard, TURN_TOOL_BUDGET } from "./tools.mjs";
@@ -26,7 +28,7 @@ import { CanvasSignalLearner } from "./canvas-signals.mjs";
 import { CanvasRunner, PERSONALIZATION_RULE } from "./canvas-agent.mjs";
 import { api, hostApi } from "./daemon.mjs";
 import { fmtStamp, TaskScheduler } from "./tasks.mjs";
-import { httpError, readJson, replyError } from "./http.mjs";
+import { httpError, readJson, replyError, withResponseSignal } from "./http.mjs";
 import { entryFrom, UsageLedger } from "./usage.mjs";
 import { Bot, CONSOLIDATE_CALLS, CONSOLIDATE_PROMPT, CONSOLIDATE_TIMEOUT_MS, Consolidator } from "./bot.mjs";
 import { turnsOf } from "./consolidation-input.mjs";
@@ -84,6 +86,7 @@ const canvasRunner = new CanvasRunner(pipeline, { drawerMemory:async(canvas,cour
 }) });
 /** The app's preferences (registry keys only), pushed with PUT /app-state. */
 let appState = null;
+// Events are transient UI notifications. A reconnect reads authoritative bot state.
 const botEvent = (data) => api("POST", "/api/agent/event", { type: "bot_event", data }).catch(() => {});
 
 const SYSTEM = `你是 Coursive 的常驻助手，帮助学生学习录播课程。
@@ -172,6 +175,7 @@ const plugins = new PluginHost({
 	daemon: api,
 	hostDaemon: hostApi,
 	inkInterest: active => process.stdout.write(`AGENT_INK ${active ? 1 : 0}\n`),
+	// Losing an event during reconnect cannot undo a committed plugin operation.
 	notify: (data) => api("POST", "/api/agent/event", { type: "plugin_event", data }).catch(() => {}),
 	convOf: (id) => live.get(id),
 	guard,
@@ -411,67 +415,6 @@ function closeIdle() {
 }
 pipeline.onChange(closeIdle);
 
-const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
-
-function contextBlock(ctx) {
-	const now = new Date();
-	const today = `${now.toLocaleDateString("sv-SE")} 周${WEEK[now.getDay()]}`;
-	const parts = Object.entries({ today, ...(ctx && typeof ctx === "object" ? ctx : {}) })
-		.filter(([, v]) => v !== undefined && v !== null && v !== "")
-		.map(([k, v]) => `${k}: ${v}`);
-	return parts.length ? `<context>\n${parts.join("\n")}\n</context>\n\n` : "";
-}
-
-function sessionStats(s) {
-	try {
-		const st = s.getSessionStats();
-		const u = s.getContextUsage?.() ?? st.contextUsage;
-		return {
-			tokens: st.tokens,
-			cost: st.cost,
-			context: u ? { tokens: u.tokens, window: u.contextWindow, percent: u.percent } : null,
-		};
-	} catch {
-		return null;
-	}
-}
-
-function messageView(m) {
-	if (m.role === "user") {
-		const t = (Array.isArray(m.content) ? m.content : [{ type: "text", text: m.content }])
-			.filter((c) => c.type === "text")
-			.map((c) => c.text)
-			.join("");
-		return { role: "user", text: t.replace(/^<context>[\s\S]*?<\/context>\n\n/, "") };
-	}
-	if (m.role === "assistant") {
-		return {
-			role: "assistant",
-			blocks: (Array.isArray(m.content) ? m.content : [{ type: "text", text: m.content ?? "" }]).map((c) =>
-				c.type === "text"
-					? { type: "text", text: c.text }
-					: c.type === "thinking"
-						? { type: "thinking", text: c.thinking ?? "" }
-						: { type: "tool", id: c.id, name: c.name, args: c.arguments },
-			),
-			model: m.model,
-			usage: m.usage ? { input: m.usage.input, output: m.usage.output, cost: m.usage.cost?.total ?? 0 } : undefined,
-			error: m.stopReason === "error" ? m.errorMessage : undefined,
-		};
-	}
-	if (m.role === "toolResult") {
-		return {
-			role: "tool",
-			id: m.toolCallId,
-			name: m.toolName,
-			error: !!m.isError,
-			text: (m.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join("").slice(0, 4000),
-			details: m.details,
-		};
-	}
-	return null;
-}
-
 // ---- HTTP ----
 
 const body = (req) => readJson(req);
@@ -566,16 +509,12 @@ route("DELETE", "/transcript-review/([^/]+)", async (_req,[id]) => transcriptRev
 
 // POST /timeline generates and saves a lecture outline (the player's button);
 // detail is "concise" (the default) or "detailed".
-route("POST", "/timeline", async (req, _m, res) => {
+route("POST", "/timeline", (req, _m, res) => withResponseSignal(res, async signal => {
 	const { lecture_id, detail, base } = await body(req);
 	if (base !== undefined && !Array.isArray(base)) throw httpError(400, "大纲原版本必须是章节列表");
 	if (!lecture_id) throw httpError(400, "缺少 lecture_id");
-	const ac = new AbortController();
-	res.on("close", () => {
-		if (!res.writableFinished) ac.abort();
-	});
-	return { chapters: await generateTimeline(pipeline, lecture_id, ac.signal, detail === "detailed" ? "detailed" : "concise", base) };
-});
+	return { chapters: await generateTimeline(pipeline, lecture_id, signal, detail === "detailed" ? "detailed" : "concise", base) };
+}));
 
 function sessionKind(id, row) {
 	const owner = bot.kindOf(id);
@@ -637,10 +576,6 @@ function withProposalState(view) {
 	}
 }
 
-function branchState(session){
- const {path,activeLeafId}=conversationTree(session.sessionManager);
- return {path,activeLeafId};
-}
 route("POST", "/sessions/([^/]+)/detach",async(req,[id])=>{
  const input=await body(req);
  const conv=await openConversation(id);
@@ -721,112 +656,10 @@ route("POST", "/sessions/([^/]+)/abort", async (_req, [id]) => {
 	return { ok: true };
 });
 
-// POST /chat streams Server-Sent Events for one prompt.
-route("POST", "/chat", async (req, _m, res) => {
-	const { session_id, message, context, agent, course_id, model_choice, fork, expected, runId, files=[] } = await body(req);
-	if (!message?.trim()) throw httpError(400, "消息为空");
-	let conv;
-	if (session_id) conv = await openConversation(session_id);
-	else if (agent === "bot") {
-		const sid = bot.state.session_id;
-		conv = sid && (live.has(sid) || (await sessions.find(sid))) ? await openConversation(sid) : await openConversation(undefined, { kind: "bot" });
-	} else if (course_id) conv = await openConversation(undefined, { kind: "course", course_id: String(course_id) });
-	else conv = await openConversation(undefined, { kind: "chat" });
-	const s = conv.session;
-	if (conv.busy) throw httpError(409, "这个对话正在回复中");
-	conv.busy = true;
-	conv.context = context ?? null;
-	conv.calls = 0;
-	conv.lastUser = message;
-	try {
-		const selected = await pipeline.currentModel();
-		if (!selected) throw httpError(409, "所选模型当前不可用，请检查对应服务的登录或重新选择模型。");
-		if (model_choice && (model_choice.provider !== selected.provider || model_choice.model !== selected.id))
-			throw httpError(409, "模型选择已改变，请重新确认后发送。");
-		if (s.model?.provider !== selected.provider || s.model?.id !== selected.id)
-			await s.setModel(selected);
-		if(files.length&&!runId)throw httpError(400,"请重新发送附件。");
-  conv.fileParts=await prepareFiles(files,selected);
-  await beginTurn(s,{fork,expected,runId,files});
-		conv.replaying=!!fork;
-		await refreshPrompt(conv);
-	} catch (error) {
-  conv.fileParts=[];conv.replaying=false;
-		conv.busy = false;
-		throw error;
-	}
-
-	res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", "X-Accel-Buffering": "no" });
-	const emit = (type, data = {}) => res.write(`data: ${JSON.stringify({ type, ...data })}\n\n`);
-	emit("start", { session_id: s.sessionId, kind: conv.kind, course_id: conv.course_id ?? null, model: s.model ? `${s.model.provider}/${s.model.id}` : null });
-
-	const unsub = s.subscribe((ev) => {
-		switch (ev.type) {
-			case "message_update": {
-				const e = ev.assistantMessageEvent;
-				if (e.type === "text_delta") emit("text", { delta: e.delta });
-				else if (e.type === "thinking_delta") emit("thinking", { delta: e.delta });
-				else if (e.type === "text_start") emit("block", { kind: "text" });
-				else if (e.type === "thinking_start") emit("block", { kind: "thinking" });
-				else if (e.type === "toolcall_end") emit("tool_call", { id: e.toolCall.id, name: e.toolCall.name, args: e.toolCall.arguments });
-				break;
-			}
-			case "tool_execution_start":
-				emit("tool_start", { id: ev.toolCallId, name: ev.toolName, args: ev.args });
-				break;
-			case "tool_execution_end": {
-				const r = ev.result ?? {};
-				const t = (r.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join("");
-				emit("tool_end", { id: ev.toolCallId, name: ev.toolName, error: ev.isError, text: t.slice(0, 2000), details: r.details, ms: ev.durationMs });
-				break;
-			}
-			case "message_end":
-				if (ev.message.role === "assistant") {
-					const m = ev.message;
-					emit("message_end", {
-						usage: m.usage ? { input: m.usage.input, output: m.usage.output, cost: m.usage.cost?.total ?? 0 } : null,
-						error: m.stopReason === "error" ? m.errorMessage : null,
-					});
-				}
-				break;
-			case "auto_retry_start":
-				emit("status", { retrying: true, text: `连接暂时失败，正在重试（${ev.attempt}/${ev.maxAttempts}）…` });
-				break;
-			case "compaction_start":
-				emit("status", { text: "正在压缩上下文…" });
-				break;
-		}
-	});
-	const onClose = () => {
-		if (!res.writableFinished) s.abort().catch(() => {});
-	};
-	res.on("close", onClose);
-	try {
-		try {
-			await s.prompt(contextBlock(context) + message.trim());
-		} catch (error) {
-			await sessions.save(s.sessionManager);
-			throw error;
-		}
-		if (pipeline.prefs.autoTitle && !s.sessionManager?.getSessionName?.() && s.messages.length <= 4) {
-			s.setSessionName(message.trim().replace(/\s+/g, " ").slice(0, 40));
-		}
-		await sessions.save(s.sessionManager);
-		emit("done", { stats: sessionStats(s),...branchState(s) });
-		if (conv.kind === "bot" || bot.state.memory.learn_from_courses) consolidator.touch().catch(() => {});
-	} catch (e) {
-		emit("error", { message: String(e?.message ?? e) });
-	} finally {
-		unsub();
-		conv.fileParts=[];
-  conv.replaying=false;
-		res.off("close", onClose);
-		conv.busy = false;
-		res.end();
-	}
-	return undefined;
-});
-
+route("POST", "/chat", chatRoute({
+	body, openConversation, bot, live, sessions, pipeline, refreshPrompt,
+	consolidate: () => consolidator.touch(),
+}));
 
 // ---- plugin routes ----
 
@@ -875,6 +708,7 @@ async function runTask(task, signal) {
 	let cost = 0;
 	let over = false;
 	let timedOut = false;
+	// Budget, timeout and cancellation status are checked again after prompt settles.
 	const stop = () => s.abort().catch(() => {});
 	const unsub = s.subscribe((ev) => {
 		if (ev.type !== "message_end" || ev.message?.role !== "assistant") return;
@@ -919,6 +753,7 @@ async function runTask(task, signal) {
 }
 
 const tasks = new TaskScheduler(DATA_DIR, runTask, {
+	// Task history remains readable independently of transient UI notifications.
 	notify: (data) => api("POST", "/api/agent/event", { type: "agent_task", data }).catch(() => {}),
 });
 await tasks.load();
@@ -1012,6 +847,7 @@ async function consolidate(transcript, allowedCoursePath, evidenceSince) {
 			usage.record(entryFrom(ev.message, { purpose: "memory" }));
 		}
 	});
+	// The prompt owns completion and reports aborted turns. Disposal runs in finally.
 	const timer = setTimeout(() => session.abort().catch(() => {}), CONSOLIDATE_TIMEOUT_MS);
 	try {
 		const current = allowedCoursePath ? await memory.current(allowedCoursePath) : await memory.prompt();
@@ -1070,7 +906,7 @@ route("PUT", "/bot/memory/file", async (req) => {
 });
 route("DELETE", "/bot/memory/file", async (req) => memory.remove(new URL(req.url, "http://x").searchParams.get("path")));
 route("POST", "/bot/memory/consolidate", async () => {
-	consolidator.now().catch((e) => console.error(`consolidate: ${e.message}`));
+	consolidator.now().catch(() => console.error("记忆整理任务未完成，请检查本地历史记录能否保存"));
 	return botView();
 });
 route("GET", "/bot/memory/runs", async () => bot.runs());

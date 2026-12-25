@@ -64,7 +64,9 @@ class _QuizCardState extends State<QuizCard> {
       if (mounted) setState(() => _quiz = Quiz((r as Map).cast<String, dynamic>()));
     } on ApiError catch (e) {
       if (mounted && e.status == 404) setState(() => _gone = true);
-    } catch (_) {}
+    } catch (_) {
+      // The cached attempt stays visible until the next quiz event.
+    }
   }
 
   @override
@@ -159,7 +161,9 @@ class _QuizListState extends State<QuizList> {
     try {
       final r = jsonList(await context.read<AppState>().api.get('/api/quizzes', {if (widget.lectureId.isNotEmpty) 'lecture_id': widget.lectureId}));
       if (mounted) setState(() => _quizzes = [for (final q in r) Quiz((q as Map).cast<String, dynamic>())]);
-    } catch (_) {}
+    } catch (_) {
+      // This optional lecture section stays hidden until the next quiz event.
+    }
   }
 
   @override

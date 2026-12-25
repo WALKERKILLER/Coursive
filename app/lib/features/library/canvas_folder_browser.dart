@@ -14,12 +14,16 @@ import '../../core/models.dart';
 import '../courseware/courseware_reader.dart';
 import '../../core/reference_navigation.dart';
 import '../../l10n/l10n.dart';
-import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
+import '../../theme/glass.dart';
 import '../../widgets/states.dart';
 import '../../widgets/wavy_progress.dart';
 import 'folder_previews.dart';
 import 'material_entry.dart';
+import 'material_folder_panel.dart';
+import 'canvas_folder_watch.dart';
+
+export 'material_folder_panel.dart' show MaterialFolderPanel;
 
 /// The drawer and the library page browse the same daemon-owned directory.
 class CanvasFolderBrowser extends StatefulWidget {
@@ -66,9 +70,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
   bool _choosingCanvas = false, _dragging = false, _opening = false;
   int _request = 0;
   StreamSubscription? _events;
-  StreamSubscription<FileSystemEvent>? _files;
-  String? _watched;
-  int _watchGeneration = 0;
+  late final _watch = CanvasFolderWatch(_schedule);
   Timer? _refresh, _typing;
 
   @override
@@ -98,9 +100,10 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
         old.api != widget.api ||
         old.initialQuery != widget.initialQuery) {
       _request++;
-      _stopWatching();
+      _watch.stop();
       _events?.cancel();
       _selected.clear();
+      _tiles.clear();
       _dir = '';
       _search.text = _query = widget.initialQuery;
       _items = null;
@@ -109,7 +112,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
       _listen();
     } else if (old.active && !widget.active) {
       _request++;
-      _stopWatching();
+      _watch.stop();
     } else if (!old.active && widget.active ||
         old.libraryRoot != widget.libraryRoot) {
       unawaited(_load());
@@ -139,62 +142,23 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
       if (!mounted || ticket != _request) return;
       setState(() {
         _libraryDir = result['library_dir'] as String;
-        _items = (result['items'] as List).cast<Map>();
+        final items = (result['items'] as List).cast<Map>();
+        _items = items;
+        if (_tiles.isNotEmpty) {
+          final visible = {for (final entry in items) entry['path']};
+          _tiles.removeWhere((path, _) => !visible.contains(path));
+        }
         _truncated = result['truncated'] == true;
         _error = null;
       });
-      unawaited(_watchDirectory());
+      unawaited(_watch.watch(widget.libraryRoot, _libraryDir, _dir));
     } catch (e) {
       if (mounted && ticket == _request) setState(() => _error = e);
     }
   }
 
-  void _stopWatching() {
-    _watchGeneration++;
-    _watched = null;
-    _files?.cancel();
-    _files = null;
-  }
-
-  Future<void> _watchDirectory() async {
-    final root = widget.libraryRoot;
-    if (root == null || _libraryDir.isEmpty) return;
-    final requested = path.joinAll([
-      root,
-      ...path.posix.split(_libraryDir),
-      ...path.posix.split(_dir),
-    ]);
-    if (_watched == requested) return;
-    _stopWatching();
-    final generation = _watchGeneration;
-    _watched = requested;
-    try {
-      final base = await Directory(root).resolveSymbolicLinks();
-      final local = path.normalize(
-        path.join(base, path.relative(requested, from: root)),
-      );
-      final directory = Directory(local);
-      if (!path.isWithin(base, local) ||
-          !path.equals(await directory.resolveSymbolicLinks(), local)) {
-        return;
-      }
-      if (!mounted || generation != _watchGeneration) return;
-      _files = directory.watch().listen(
-        (_) => _schedule(),
-        onError: (_) {
-          if (generation == _watchGeneration) _stopWatching();
-        },
-        cancelOnError: true,
-      );
-    } on FileSystemException {
-      if (generation == _watchGeneration) _stopWatching();
-    } on UnsupportedError {
-      if (generation == _watchGeneration) _stopWatching();
-    }
-  }
-
   void _navigate(String dir) {
-    _stopWatching();
+    _watch.stop();
     _request++;
     setState(() {
       _query = '';
@@ -605,60 +569,11 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
     );
   }
 
-  Widget _searchField() {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.sm),
-      child: TextField(
-        key: const ValueKey('material-folder-search'),
-        controller: _search,
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          isDense: true,
-          filled: true,
-          fillColor: cs.surfaceContainerHigh,
-          prefixIcon: const Icon(Icons.search_rounded),
-          suffixIcon: _query.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: l10n.commonClear,
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () {
-                    _search.clear();
-                    _searchChanged('');
-                  },
-                ),
-          hintText: l10n.folderSearch,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(Corners.full),
-            borderSide: BorderSide.none,
-          ),
-        ),
-        onChanged: _searchChanged,
-      ),
-    );
-  }
-
   void _searchChanged(String value) {
     _request++;
     setState(() => _query = value.trim());
     _typing?.cancel();
     _typing = Timer(const Duration(milliseconds: 200), _load);
-  }
-
-  Widget _section(String label, int count) {
-    final theme = Theme.of(context);
-    return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.sm),
-      sliver: SliverToBoxAdapter(
-        child: Text(
-          '$label · $count',
-          style: theme.textTheme.labelLarge?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _folderCard(Map item) {
@@ -856,7 +771,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
       child: CustomScrollView(
         slivers: [
           if (!searching && folders.isNotEmpty) ...[
-            if (sections > 1) _section(l10n.folderFolders, folders.length),
+            if (sections > 1) MaterialFolderSection(l10n.folderFolders, folders.length),
             SliverPadding(
               padding: pad.copyWith(top: sections > 1 ? 0 : Space.sm),
               sliver: SliverGrid.builder(
@@ -872,7 +787,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
             ),
           ],
           if (gallery) ...[
-            _section(l10n.folderImages, images.length),
+            MaterialFolderSection(l10n.folderImages, images.length),
             SliverPadding(
               padding: pad,
               sliver: SliverGrid.builder(
@@ -888,7 +803,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
             ),
           ],
           if (listed.isNotEmpty) ...[
-            if (sections > 1) _section(l10n.folderFiles, listed.length),
+            if (sections > 1) MaterialFolderSection(l10n.folderFiles, listed.length),
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: Space.xs),
               sliver: SliverList.builder(
@@ -983,7 +898,8 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
             Column(
               children: [
                 _header(),
-                if (!widget.externalSearch) _searchField(),
+                if (!widget.externalSearch)
+                  MaterialFolderSearch(controller: _search, onChanged: _searchChanged),
                 SizedBox(
                   height: 6,
                   child: _busy ? const WavyProgress(strokeWidth: 3, amplitude: 2) : null,
@@ -1068,64 +984,8 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
     _refresh?.cancel();
     _typing?.cancel();
     _events?.cancel();
-    _stopWatching();
+    _watch.stop();
     _search.dispose();
     super.dispose();
-  }
-}
-
-/// The canvas folder floating beside a canvas: a glass sheet that says what
-/// tapping does, since placing is what the canvas came here for.
-class MaterialFolderPanel extends StatelessWidget {
-  const MaterialFolderPanel({super.key, required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SizedBox(
-      width: double.infinity,
-      height: double.infinity,
-      child: GlassSurface(
-        depth: GlassDepth.panel,
-        radius: Corners.xl,
-        child: Material(
-          type: MaterialType.transparency,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(Space.lg, Space.lg, Space.sm, Space.xs),
-                child: Row(
-                  children: [
-                    const MaterialBadge(kind: MaterialKind.folder, size: 40),
-                    const SizedBox(width: Space.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(l10n.folderRoot, style: theme.textTheme.titleLarge),
-                          Text(
-                            l10n.folderCanvasHint,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: l10n.commonClose,
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(child: child),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }

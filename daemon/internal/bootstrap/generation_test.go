@@ -262,3 +262,38 @@ func TestCancelledSwitchKeepsGenerationAndRejectsLateAck(t *testing.T) {
 		t.Fatal("late acknowledgement accepted", w.Code)
 	}
 }
+
+// A parent with an AfterFunc hook can tear down its registration inline
+// when the generation cancels its child context.
+type hookParent struct {
+	context.Context
+	done    chan struct{}
+	stopped func()
+}
+
+func (p *hookParent) Done() <-chan struct{}        { return p.done }
+func (p *hookParent) AfterFunc(func()) func() bool { return func() bool { p.stopped(); return true } }
+
+func TestGenerationCancellationCanReenter(t *testing.T) {
+	parent := &hookParent{Context: context.Background(), done: make(chan struct{})}
+	g := newGeneration(parent, 1)
+	detached, drained := make(chan struct{}), make(chan struct{})
+	parent.stopped = func() {
+		if g.acquire() {
+			g.active.Done()
+			t.Error("worker admitted after close")
+		}
+		close(detached)
+	}
+	go func() { g.close(); close(drained) }()
+	select {
+	case <-drained:
+		select {
+		case <-detached:
+		default:
+			t.Error("registration retained")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("generation shutdown blocked in cancellation hook")
+	}
+}

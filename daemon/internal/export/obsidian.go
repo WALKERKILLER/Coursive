@@ -157,7 +157,10 @@ type obsidianExport struct {
 	files  map[string]string // manifest of this export
 	copies map[string]bool   // library files the documents link to
 	slides map[string][]store.Slide
-	res    ObsidianResult
+	// The portable converter uses a string-only callback. Preserve the first
+	// failed lookup until put can stop publication and stale-file removal.
+	lookupErr error
+	res       ObsidianResult
 }
 
 // Export folder names; course and lecture folders are named as in the library.
@@ -173,7 +176,13 @@ const (
 func (e *obsidianExport) SlidePath(lectureID string, idx int) string {
 	sl, ok := e.slides[lectureID]
 	if !ok {
-		sl, _ = e.lib.Store.Slides(e.ctx, lectureID)
+		if e.lookupErr != nil {
+			return ""
+		}
+		sl, e.lookupErr = e.lib.Store.Slides(e.ctx, lectureID)
+		if e.lookupErr != nil {
+			return ""
+		}
 		e.slides[lectureID] = sl
 	}
 	for _, s := range sl {
@@ -336,7 +345,10 @@ func (e *obsidianExport) course(index *strings.Builder, c store.Course, notesIn 
 	if err != nil {
 		return err
 	}
-	sched, _ := st.Schedule(e.ctx, store.ScheduleQuery{CourseID: c.ID})
+	sched, err := st.Schedule(e.ctx, store.ScheduleQuery{CourseID: c.ID})
+	if err != nil {
+		return err
+	}
 
 	fmt.Fprintf(index, "\n## %s\n\n", courseName(c))
 	if meta := joinNonEmpty(" · ", c.Teacher, c.College, c.Term); meta != "" {
@@ -412,7 +424,11 @@ func (e *obsidianExport) transcript(c store.Course, lec store.Lecture, notes []s
 	}, "coursive/transcript"))
 	fmt.Fprintf(&b, "# %s\n\n%s · [在 Coursive 中打开](%s)\n", lec.Title, link("课程库", page, indexPage), portable.LectureLink(lec.ID, -1))
 
-	if chs, _ := e.lib.Store.Timeline(e.ctx, lec.ID); len(chs) > 0 {
+	chs, err := e.lib.Store.Timeline(e.ctx, lec.ID)
+	if err != nil {
+		return "", err
+	}
+	if len(chs) > 0 {
 		b.WriteString("\n## 大纲\n\n")
 		for _, ch := range chs {
 			fmt.Fprintf(&b, "- [%s](%s) %s\n", portable.Clock(ch.StartMs), portable.LectureLink(lec.ID, ch.StartMs/1000), ch.Title)
@@ -436,7 +452,10 @@ func (e *obsidianExport) transcript(c store.Course, lec store.Lecture, notes []s
 	// Courseware files are copied only when a note cites them; the rest are
 	// listed by name, so automatic exports stay cheap.
 	var files []string
-	cw, _ := e.lib.Courseware(e.ctx, lec.ID)
+	cw, err := e.lib.Courseware(e.ctx, lec.ID)
+	if err != nil {
+		return "", err
+	}
 	for _, a := range cw {
 		if e.copies[a.Path] {
 			files = append(files, "- "+link(path.Base(a.Path), page, e.names.place(a.Path)))
@@ -623,6 +642,9 @@ func (e *obsidianExport) write(rel string, r io.Reader) error {
 // since the last export (or was never ours); then the new version goes
 // beside it as "<name> (Coursive).md", under the same rule.
 func (e *obsidianExport) put(rel, content string) error {
+	if e.lookupErr != nil {
+		return e.lookupErr
+	}
 	want := hashOf([]byte(content))
 	for i := 0; i < 20; i++ {
 		cand := rel

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"os"
 	"path"
 	"slices"
@@ -255,8 +256,8 @@ func (l *Service) updateLectureNotePaths(ctx context.Context, root *os.Root, lec
 		if err != nil {
 			return
 		}
-		if _, err := root.Lstat(rel); errors.Is(err, os.ErrNotExist) {
-			_ = filecommit.Replace(root, rel, bytes.NewReader(data), 0644)
+		if err := filecommit.Create(root, rel, bytes.NewReader(data), 0644); err != nil {
+			log.Print("library: note saved, could not create portable lecture index")
 		}
 		return
 	}
@@ -284,8 +285,12 @@ func (l *Service) updateLectureNotePaths(ctx context.Context, root *os.Root, lec
 		return
 	}
 	fields["notes"], _ = json.Marshal(paths)
-	if data, err := encodeLectureManifest(fields); err == nil {
-		_ = filecommit.Replace(root, rel, bytes.NewReader(data), 0644)
+	data, err := encodeLectureManifest(fields)
+	if err == nil {
+		err = filecommit.Replace(root, rel, bytes.NewReader(data), 0644)
+	}
+	if err != nil {
+		log.Print("library: note saved, could not update portable lecture index")
 	}
 }
 

@@ -344,8 +344,8 @@ class ScheduleTile extends StatelessWidget {
                           ],
                         ),
                         if (item.isLms &&
-                            (item.j['local_note'] ?? '').isNotEmpty)
-                          Text(item.j['local_note'], style: tt.bodySmall),
+                            item.localNote.isNotEmpty)
+                          Text(item.localNote, style: tt.bodySmall),
                         if (item.quote.isNotEmpty) ...[
                           const SizedBox(height: Space.sm),
                           _Mention(item: item),
@@ -372,7 +372,7 @@ class ScheduleTile extends StatelessWidget {
                     ),
                     onSelected: (v) async {
                       if (v == 'note') {
-                        String value = item.j['local_note'] ?? '';
+                        String value = item.localNote;
                         final result = await showDialog<String>(
                           context: context,
                           builder: (c) => AlertDialog(

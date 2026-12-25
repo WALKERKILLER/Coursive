@@ -46,12 +46,14 @@ async function requireSuccess(response, fallback = `HTTP ${response.status}`) {
 	throw Object.assign(new Error(message), { status: response.status });
 }
 
-async function request(method, path, body, headers) {
+async function request(method, path, body, headers, signal) {
+	signal?.throwIfAborted();
+	const deadline = AbortSignal.timeout(60_000);
 	const res = await fetch(BASE + path, {
 		method,
 		headers: { Authorization: `Bearer ${requestToken()}`, "Content-Type": "application/json", ...sessionHeaders, ...headers },
 		body,
-		signal: AbortSignal.timeout(60_000),
+		signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
 	});
 	const text = await res.text();
 	let data;
@@ -70,9 +72,9 @@ async function request(method, path, body, headers) {
 	return data;
 }
 
-export const api = async (method, path, body) => request(method, path, JSON.stringify(body));
+export const api = async (method, path, body, { signal } = {}) => request(method, path, JSON.stringify(body), undefined, signal);
 
-export const get = (path) => api("GET", path);
+export const get = (path, options) => api("GET", path, undefined, options);
 
 /** A request to a route only the assistant host may call. */
 export const hostApi = async (method, path, body) => request(method, path, body === undefined ? undefined : JSON.stringify(body), HOST);

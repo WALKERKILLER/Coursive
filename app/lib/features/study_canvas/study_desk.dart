@@ -201,7 +201,9 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
     }
     try {
       await api.delete('$path/sessions/$task');
-    } catch (_) {}
+    } catch (_) {
+      // Retiring the remote session is best effort. The local draft is preserved.
+    }
     if (mounted && deskRun == task) {
       update(() {
         deskRun = null;
@@ -257,7 +259,9 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
         }
         try {
           await api.delete('$path/sessions/$task');
-        } catch (_) {}
+        } catch (_) {
+          // Preserve the original failure after restoring the draft.
+        }
       }
       rethrow;
     } finally {

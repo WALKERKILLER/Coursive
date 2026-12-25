@@ -1,6 +1,7 @@
 package canvas
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -115,7 +116,7 @@ func ReadDeskDraft(r *os.Root, dir, task string) (DeskDraft, error) {
 	if !NotebookID.MatchString(task) {
 		return draft, ErrStudyInvalid
 	}
-	f, e := r.Open(dir + "/study-drafts/" + task + ".json")
+	f, e := OpenRootedRegularFile(r, dir+"/study-drafts/"+task+".json")
 	if e != nil {
 		return draft, e
 	}
@@ -495,7 +496,16 @@ func (l *Service) StageDeskDraft(ctx context.Context, id, task string, proposal 
 		return DeskDraft{}, ErrStudyLimit
 	}
 	proposal.Decision = DeskStatus(d, task)
-	return proposal, filecommit.PrivateBytes(r, dir+"/study-drafts/"+task+".json", b)
+	// A second process can publish this task after ReadDeskDraft. Never
+	// replace its pending approval with different operations.
+	if err := ctx.Err(); err != nil {
+		return DeskDraft{}, err
+	}
+	e = filecommit.Create(r, dir+"/study-drafts/"+task+".json", bytes.NewReader(b), 0600)
+	if errors.Is(e, os.ErrExist) {
+		return DeskDraft{}, ErrStudyConflict
+	}
+	return proposal, e
 }
 
 func (l *Service) DecideDeskDraft(ctx context.Context, id, task, action string) (DeskDecision, error) {
