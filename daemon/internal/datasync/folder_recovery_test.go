@@ -163,3 +163,34 @@ func TestFolderCleanupPreservesActiveStageAndLinks(t *testing.T) {
 		}
 	}
 }
+
+func TestConcurrentFolderObjectPublishWithCache(t *testing.T) {
+	for round := range 20 {
+		peers, _ := platformExchange(t, "folder")
+		peers[0].sync(t)
+		start := make(chan struct{})
+		errs := make(chan error, len(peers))
+		payload := fmt.Sprintf("shared-identical-content-%d", round)
+		for i, peer := range peers {
+			name := fmt.Sprintf("%speer-%d.md", testContent, i)
+			writeFolderTest(t, peer.Roots.Library, name, payload)
+			go func() {
+				<-start
+				_, err := peer.Sync(t.Context())
+				errs <- err
+			}()
+		}
+		close(start)
+		for range peers {
+			if err := <-errs; err != nil {
+				t.Fatalf("round %d: %v", round, err)
+			}
+		}
+		for _, peer := range peers {
+			peer.sync(t)
+			for i := range peers {
+				assertFolderBytes(t, peer.Roots.Library, fmt.Sprintf("%speer-%d.md", testContent, i), payload)
+			}
+		}
+	}
+}
