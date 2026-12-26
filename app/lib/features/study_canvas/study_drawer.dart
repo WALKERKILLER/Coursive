@@ -631,7 +631,9 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       owner.toast(l10n.attUpload);
       return;
     }
-    final files = List.of(retryTurn == null ? core.files : (retryTurn['files'] as List? ?? []));
+    final digest = intent == 'digest' || retryTurn?['digest'] == true && retryTurn?['question'] == preset;
+    if (digest) intent = 'digest';
+    final files = digest ? const [] : List.of(retryTurn == null ? core.files : (retryTurn['files'] as List? ?? []));
     final question = (preset ?? input.text).trim();
     if (question.isEmpty || busy || binding > 0) return;
     try {
@@ -650,18 +652,18 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       shortcut ??= retry?.shortcut;
     }
     final draft = input.text;
-    final focus = retryTurn == null
+    final focus = digest ? <Map<String, dynamic>>[] : retryTurn == null
         ? List.of(chips)
         : [
             for (final c in (retryTurn['chips'] as List? ?? []).whereType<Map>())
               Map<String, dynamic>.from(c),
           ];
-    final ambient = retryTurn == null ? ambientFocus : retryTurn['ambient_focus'];
-    final useVisuals = visuals;
+    final ambient = digest ? null : retryTurn == null ? ambientFocus : retryTurn['ambient_focus'];
+    final useVisuals = !digest && visuals;
     final mode = studyMode=='handout' && (intent=='widget'||shortcut?['outputMode']=='widget') ? 'handout' : intent == 'hint' ? 'socratic' : intent == 'quiz' ? 'quiz' : intent != null || retryTurn != null ? 'chat' : studyMode;
     final apply = autoApply && mode == 'propose';
     if ((studyMode=='chat'||studyMode=='socratic') && (intent=='widget'||shortcut?['outputMode']=='widget')) return;
-    final inheriting = retryTurn == null ? List.of(copied) : <Map<String, dynamic>>[];
+    final inheriting = retryTurn == null && !digest ? List.of(copied) : <Map<String, dynamic>>[];
     final receiptTurn = retryTurn ?? turns.lastOrNull;
     final receipts = {
       for (final a in (receiptTurn?['attachments'] as List? ?? []).whereType<Map>())
@@ -776,7 +778,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
         rethrow;
       }
       if (!mounted) return;
-      if (retryTurn == null) core.sentFiles(api, session);
+      if (retryTurn == null && !digest) core.sentFiles(api, session);
       pending = next;
       turns = updated;
       rememberShortcut(id, intent, shortcut);

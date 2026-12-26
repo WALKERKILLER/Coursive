@@ -27,6 +27,10 @@ export function drawerRequest(request) {
   const widget=ctx.intent==="widget" || shortcut?.outputMode==="widget";
   ctx={...ctx, intent:widget?"widget":"custom", skill:widget && ctx.skill==="handout" ? "handout" : undefined, proposal_grant:widget,quiz_grant:false,auto_apply:false};
  }
+ if(ctx.intent==="digest"){
+  // Summary generation is read-only and cannot consume a pending upload.
+  ctx={...ctx,chips:[],ambient_focus:undefined,skill:undefined,proposal_grant:false,quiz_grant:false,auto_apply:false,allow_visuals:false};
+ }
  const canvas=request.canvas_id;
  if(typeof canvas!=="string" || !canvas || canvas.length>1024)fail("画布无效");
  if(ctx.canvas_id!==canvas || !id(ctx.session_id) || !id(ctx.turn_id) || ctx.turn_id!==request.turn_id ||

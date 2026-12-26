@@ -205,9 +205,9 @@ mixin CanvasDrawerWorkspace<W extends StatefulWidget> on CanvasDrawerBase<W> {
   // Keep retries in this drawer only. Never put templates in saved turns.
   final shortcutRetries = <String, ({String intent, DrawerShortcut? shortcut})>{};
   void rememberShortcut(String id, String? intent, DrawerShortcut? shortcut) {
-    if (intent != 'widget' && intent != 'custom') return;
+    if (intent == null || intent == 'digest') return;
     shortcutRetries.removeWhere((key, _) => !turns.any((t) => t['id'] == key));
-    shortcutRetries[id] = (intent: intent!, shortcut: shortcut);
+    shortcutRetries[id] = (intent: intent, shortcut: shortcut);
   }
 
   @override
@@ -304,7 +304,10 @@ mixin CanvasDrawerWorkspace<W extends StatefulWidget> on CanvasDrawerBase<W> {
               if((row['scope']=='all'||row['scope']==scope) && (row['outputMode']!='widget'||studyMode=='propose'||studyMode=='handout'))
               button(row['label'],(){
                 if(ink&&(!visuals||snapshots.keys.any((id)=>!approvedImages.contains(id)))){owner.toast(l10n.drawerApproveInk);return;}
-                if(row['outputMode']=='transcribe'){
+                final intent=row['intent'];
+                if(const {'translate','parse','logic','hint','check','solve','explain','example','quiz'}.contains(intent)){
+                  send(preset:row['label'],intent:intent as String);
+                }else if(row['outputMode']=='transcribe'){
                   send(preset:row['label'],intent:'transcribe');
                 }else{
                   send(preset:row['label'],intent:'custom',shortcut:row);

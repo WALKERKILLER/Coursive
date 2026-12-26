@@ -7,9 +7,30 @@ import 'canvas_ports.dart';
 import 'study_citations.dart';
 import 'study_document.dart';
 
+// Compare stable source coordinates. The same selection may acquire a new
+// temporary chip ID or a different field order after a save and reload.
 String _focus(Iterable items) => jsonEncode([
   for (final c in items.whereType<Map>())
-    [c['kind'], c['object_id'], c['path'], c['quote'], c['anchor'], if (c['kind'] == 'region') c['id']],
+    [
+      c['kind'],
+      c['object_id'],
+      c['path'],
+      c['quote'],
+      if (c['anchor'] case final Map anchor)
+        for (final key in [
+          'objectId',
+          'document_id',
+          'quote',
+          'page',
+          'start',
+          'end',
+          'region',
+          'time_start_ms',
+          'time_end_ms',
+        ])
+          anchor[key],
+      if (c['kind'] == 'region') c['id'],
+    ],
 ]);
 
 String topicFor(List<Map<String, dynamic>> history, List selection, Object? ambient, String question, String id) {
@@ -79,7 +100,9 @@ mixin DrawerTopics<W extends StatefulWidget> on CanvasDrawerBase<W> {
 
   Future<void> _extract(List<Map<String, dynamic>> group, String action) async {
     final doc = owner.document;
-    if (doc == null || busy || !doc.editable(doc.activeLayer)) return;
+    if (doc == null || busy || !doc.editable(doc.activeLayer) || group.first['topicId'] != turns.lastOrNull?['topicId']) {
+      return;
+    }
     final selected = group.toSet();
     String body;
     final sources = <Map>[...group];
@@ -153,15 +176,43 @@ mixin DrawerTopics<W extends StatefulWidget> on CanvasDrawerBase<W> {
       owner.toast(l10n.studyEvidenceMissing);
       return;
     }
+    // The active drawer ID is reused by New chat. Record just the selected
+    // questions and answers under a stable ID, excluding drafts and uploads.
+    final archive = 'topic-${studyId()}';
+    final history = sources.where((t) => t['digest'] != true).toList();
     final back = Uri(
       scheme: 'coursive',
       host: 'discussion',
-      pathSegments: [canvas, session, group.first['topicId']],
-      queryParameters: {'turn': sources.where((t) => t['digest'] != true).map((t) => t['id'] as String).toList()},
+      pathSegments: [canvas, archive, group.first['topicId']],
+      queryParameters: {'turn': history.map((t) => t['id'] as String).toList()},
     );
     body += '\n\n[${l10n.drawerReturnTopic}]($back)';
     if (utf8.encode(body).length > 800000) {
       owner.toast(l10n.studyCardLimit);
+      return;
+    }
+    try {
+      await api.saveStudyConversation(workspace, archive, {
+        'id': archive,
+        'version': 2,
+        'revision': 0,
+        'context_scope': 'selected',
+        'turns': [
+          for (final t in history)
+            {
+              for (final key in ['id', 'topicId', 'question', 'answer', 'state']) key: t[key],
+            },
+        ],
+      });
+    } catch (error) {
+      if (mounted) owner.toast(l10n.studyConversationSaveFailed('$error'));
+      return;
+    }
+    if (!mounted ||
+        doc != owner.document ||
+        !doc.editable(doc.activeLayer) ||
+        owner.repository.persistence.remotePending ||
+        !doc.canAddObjects()) {
       return;
     }
     final title = (sources.first['question'] as String).characters.take(60).toString();
