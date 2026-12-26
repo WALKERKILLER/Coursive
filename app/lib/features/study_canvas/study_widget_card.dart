@@ -322,6 +322,7 @@ class _LiveDemoState extends State<_LiveDemo> {
   Timer? _throttle;
   double? _height;
   final _jumps = Stopwatch();
+  String? _diagnostic;
   late final _doc = widget.owner.document!;
   late final _card = widget.card;
   late final _source = widget.source;
@@ -440,6 +441,13 @@ class _LiveDemoState extends State<_LiveDemo> {
     try {
       final packet = jsonDecode(raw);
       if (packet is! Map || packet.length != 1) return;
+      if (packet['diagnostic'] case String code) {
+        if (_diagnostic != 'script' && const {'script','overflow','fit'}.contains(code)) {
+          final next = code == 'fit' ? null : code;
+          if (next != _diagnostic) setState(() => _diagnostic = next);
+        }
+        return;
+      }
       if (packet['jump'] case String link) {
         if (link.length <= 256 && (!_jumps.isRunning || _jumps.elapsedMilliseconds >= 500)) {
           _jump(link);
@@ -560,6 +568,16 @@ class _LiveDemoState extends State<_LiveDemo> {
         unsupported: !Platform.isAndroid && !Platform.isMacOS && !Platform.isIOS,
       );
     }
-    return WebViewWidget(controller: controller);
+    return Stack(fit: StackFit.expand, children: [
+      WebViewWidget(controller: controller),
+      if (_diagnostic case final issue?)
+        PositionedDirectional(
+          top: Space.xs, end: Space.xs,
+          child: Tooltip(
+            message: issue == 'script' ? l10n.widgetScriptError : l10n.widgetOverflow,
+            child: Icon(Icons.warning_amber_rounded, color: Theme.of(context).colorScheme.error),
+          ),
+        ),
+    ]);
   }
 }

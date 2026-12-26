@@ -640,6 +640,8 @@
   "widgetRun": "Run demo",
   "widgetFocus": "Open in focus view",
   "widgetStop": "Stop demo",
+  "widgetScriptError": "The demo script failed. Check the source.",
+  "widgetOverflow": "Content extends beyond the card. Widen the card to see it.",
   "widgetInvalid": "This card could not be displayed safely",
   "widgetUnsupported": "Interactive demos are unavailable on this device",
   "widgetSvgSummary": "Open the SVG diagram in Coursive.",

@@ -20095,6 +20095,18 @@ abstract class AppLocalizations {
   /// **'停止演示'**
   String get widgetStop;
 
+  /// No description provided for @widgetScriptError.
+  ///
+  /// In zh, this message translates to:
+  /// **'演示脚本出错。可打开源码检查。'**
+  String get widgetScriptError;
+
+  /// No description provided for @widgetOverflow.
+  ///
+  /// In zh, this message translates to:
+  /// **'内容超出卡片宽度。请拉宽卡片。'**
+  String get widgetOverflow;
+
   /// No description provided for @widgetInvalid.
   ///
   /// In zh, this message translates to:

@@ -5937,6 +5937,8 @@
   "widgetRun": "运行演示",
   "widgetFocus": "右侧分屏实验台",
   "widgetStop": "停止演示",
+  "widgetScriptError": "演示脚本出错。可打开源码检查。",
+  "widgetOverflow": "内容超出卡片宽度。请拉宽卡片。",
   "widgetInvalid": "无法安全显示此图卡",
   "widgetUnsupported": "此设备无法启动交互演示",
   "widgetSvgSummary": "SVG 矢量图卡，请在 Coursive 中查看原图。",

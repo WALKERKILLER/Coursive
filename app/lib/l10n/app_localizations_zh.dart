@@ -11219,6 +11219,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get widgetStop => '停止演示';
 
   @override
+  String get widgetScriptError => '演示脚本出错。可打开源码检查。';
+
+  @override
+  String get widgetOverflow => '内容超出卡片宽度。请拉宽卡片。';
+
+  @override
   String get widgetInvalid => '无法安全显示此图卡';
 
   @override

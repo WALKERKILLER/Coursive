@@ -11418,6 +11418,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get widgetStop => 'Stop demo';
 
   @override
+  String get widgetScriptError => 'The demo script failed. Check the source.';
+
+  @override
+  String get widgetOverflow =>
+      'Content extends beyond the card. Widen the card to see it.';
+
+  @override
   String get widgetInvalid => 'This card could not be displayed safely';
 
   @override
