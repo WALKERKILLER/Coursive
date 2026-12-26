@@ -25,7 +25,7 @@ export function drawerRequest(request) {
  }
  if(shortcut || ctx.intent==="widget"){
   const widget=ctx.intent==="widget" || shortcut?.outputMode==="widget";
-  ctx={...ctx, intent:widget?"widget":"custom", skill:undefined, proposal_grant:widget,quiz_grant:false,auto_apply:false};
+  ctx={...ctx, intent:widget?"widget":"custom", skill:widget && ctx.skill==="handout" ? "handout" : undefined, proposal_grant:widget,quiz_grant:false,auto_apply:false};
  }
  const canvas=request.canvas_id;
  if(typeof canvas!=="string" || !canvas || canvas.length>1024)fail("画布无效");
