@@ -1,3 +1,5 @@
+import '../../widgets/markdown_editing.dart';
+import 'reference_picker.dart';
 import 'anchor_hotspot.dart';
 import 'canvas_action_menu.dart';
 import 'canvas_actions.dart';
@@ -405,6 +407,11 @@ mixin CanvasCards on SceneBase {
                             key: cardHeaderActions.putIfAbsent(c.id, () => GlobalKey()),
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              if(!c.derivedAsideCard&&(canvasScope.edits.selection.contains(c.id)||canvasScope.edits.textCard!=null))
+                                Draggable<MarkdownLink>(
+                                  data:cardLink(widget.canvasId,c,region:canvasScope.edits.regionSelection,ms:canvasScope.media.localVideoTimes[c.id]??widget.playheadMs),
+                                  feedback:Material(elevation:3,borderRadius:BorderRadius.circular(12),child:Padding(padding:const EdgeInsets.all(8),child:Text(cardHeader(c).characters.take(36).toString()))),
+                                  child:Tooltip(message:l10n.mdDrag,child:const Padding(padding:EdgeInsets.all(6),child:Icon(Icons.add_link,size:18)))),
                               if (c.derivedAsideCard)
                                 for (final item in _asideActions(c))
                                   switch (item) {
