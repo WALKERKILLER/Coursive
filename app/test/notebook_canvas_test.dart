@@ -758,6 +758,8 @@ void main() {
 
     final state = await open();
     expect(state.document!.cards, isEmpty);
+    await t.tap(find.byKey(const ValueKey('study-tool-pen')));
+    await t.pumpAndSettle();
     final pen = await t.startGesture(
       const Offset(500, 360),
       kind: PointerDeviceKind.stylus,

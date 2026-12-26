@@ -222,10 +222,6 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
           onTapUp: canvasScope.tools.activeTool != StudyTool.select
               ? null
               : (details) {
-                  if (details.kind == PointerDeviceKind.stylus ||
-                      details.kind == PointerDeviceKind.invertedStylus) {
-                    return;
-                  }
                   update(() {
                     canvasScope.edits.selection
                       ..clear()
@@ -578,7 +574,6 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
           canvasScope.bars.dropOutline(),
           if (canvasScope.desk.activeDeskDraft case final draft?) canvasScope.desk.deskOverlay(draft, d),
           if (canvasScope.desk.deskReading.isNotEmpty) canvasScope.desk.deskReadingOverlay(d),
-          CanvasHoldCue(at: canvasScope.input.contacts.holdCue),
           _isolateUpdates(_editingControls(d)),
           if (!canvasScope.transfer.snapshotting) _isolateUpdates(WidgetScreenLayer(canvasScope)),
           if (!canvasScope.edits.selectionToolbarDocked) canvasScope.edits.selectionToolbar(),

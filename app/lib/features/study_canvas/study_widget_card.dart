@@ -9,12 +9,11 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../../core/study_reference.dart';
-import '../../core/stylus_contact.dart';
+import 'canvas_pointer_policy.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import 'widget_cover.dart';
 
-import 'dart:ui' show PointerDeviceKind;
 
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
@@ -234,9 +233,6 @@ class WidgetScreenLayer extends StatelessWidget {
               child: Listener(
                 behavior: HitTestBehavior.opaque,
                 onPointerSignal: owner.viewport.scroll,
-                onPointerDown: (event) {
-                  if (isPen(event)) session.value = null;
-                },
                 child: ClipRRect(
                   borderRadius: BorderRadius.vertical(bottom: Radius.circular(10 * scale)),
                   child: ColoredBox(
@@ -289,7 +285,7 @@ class StudyWidgetCard extends StatelessWidget {
       builder: (_, lease, _) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapUp: (details) {
-          if (details.kind != PointerDeviceKind.stylus && details.kind != PointerDeviceKind.invertedStylus) {
+          if (CanvasPointerPolicy(owner.tools.activeTool).activates(details.kind)) {
             _run(owner, card);
           }
         },

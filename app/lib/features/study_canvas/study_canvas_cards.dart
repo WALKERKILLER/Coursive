@@ -1,5 +1,6 @@
 import 'anchor_hotspot.dart';
 import 'canvas_config.dart';
+import 'canvas_pointer_policy.dart';
 import 'canvas_ports.dart';
 import 'canvas_tool_widgets.dart';
 import '../../l10n/l10n.dart';
@@ -664,11 +665,8 @@ mixin CanvasCards on SceneBase {
                     : null,
                 child: Offstage(
                   offstage: c.collapsed,
-                  child: IgnorePointer(
-                    ignoring:
-                        (canvasScope.tools.activeTool == StudyTool.region &&
-                            !(c.canvasAside && canvasScope.edits.draggingSnapshot)) ||
-                        (canvasScope.tools.activeTool == StudyTool.pan && c.readingSurface),
+                  child: CanvasReaderSurface(
+                    onDown: canvasScope.input.contacts.readerAxes,
                     child: canvasScope.reader.focusedMaterial == c && !c.markdownReader
                         ? const SizedBox.shrink()
                         : canvasScope.reader.cardBody(d, c),
