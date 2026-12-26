@@ -511,6 +511,15 @@ func (l *Service) StageDeskDraft(ctx context.Context, id, task string, proposal 
 	if errors.Is(e, os.ErrExist) {
 		return DeskDraft{}, ErrStudyConflict
 	}
+	if e == nil {
+		board := id
+		if !IsStandalone(ctx, id) {
+			if b, ok := l.Native.Snapshot().Lecture(id); ok {
+				board = b.ID
+			}
+		}
+		l.published(r, board, nil)
+	}
 	return proposal, e
 }
 

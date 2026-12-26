@@ -208,7 +208,7 @@ export const saveNotebookCanvas = (id, document) => api('PUT', canvasPath(id) + 
 export const notebookPDFPage = (id, source, page) => get(`${canvasPath(id)}/pdf-page?${new URLSearchParams({source, page:String(page)})}`);
 // Encode the complete opaque identifier as a single segment.
 const searchParams = (q) => new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString();
-export const listCanvases = ({ packId, q, limit } = {}) => get('/api/canvases?' + searchParams({ pack_id: packId, q, limit }));
+export const listCanvases = ({ packId, q, limit, offset } = {}) => get('/api/canvases?' + searchParams({ pack_id: packId, q, limit, offset }));
 export const createCanvas = (title = '', pack_ids = []) => api('POST', '/api/canvases', { title, pack_ids });
 export const patchCanvas = (id, changes) => api('PATCH', canvasPath(id), changes);
 export const deleteCanvas = (id, { onlyEmpty = false } = {}) => api('DELETE', canvasPath(id) + (onlyEmpty ? '?only_empty=1' : ''));

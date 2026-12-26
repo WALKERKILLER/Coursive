@@ -38,7 +38,14 @@ func (s *Server) listCanvases(w http.ResponseWriter, r *http.Request) (any, erro
 		return nil, err
 	}
 	q := r.URL.Query()
-	v, err := s.Lib.Boards.ListCanvases(r.Context(), q.Get("pack_id"), q.Get("q"), limit)
+	offset := 0
+	if q.Has("offset") {
+		offset, err = strconv.Atoi(q.Get("offset"))
+		if err != nil || offset < 0 {
+			return nil, badRequest("无效的结果偏移量")
+		}
+	}
+	v, err := s.Lib.Boards.CanvasPage(r.Context(), q.Get("pack_id"), q.Get("q"), limit, offset)
 	return v, studyError(err)
 }
 

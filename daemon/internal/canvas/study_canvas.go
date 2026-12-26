@@ -628,6 +628,7 @@ func (l *Service) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 		return d, e
 	}
 	d.BaseHash = v.Token
+	l.published(r, boardMeta.ID, &d)
 	if l.PublishInk != nil {
 		scope := boardMeta.ID
 		if delta := InkChanges(old, d); len(delta) > 0 {

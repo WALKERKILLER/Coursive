@@ -123,6 +123,7 @@ class ShellFixtureApi extends FixtureApi {
 
   @override
   Future<dynamic> listCanvases({
+    int? offset,
     String? packId,
     String? query,
     int? limit,

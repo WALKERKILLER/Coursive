@@ -335,11 +335,12 @@ class Api {
     'files': files,
   }, const Duration(minutes: 10)) as Map;
 
-  Future<dynamic> listCanvases({String? packId, String? query, int? limit}) =>
+  Future<dynamic> listCanvases({String? packId, String? query, int? limit, int? offset}) =>
       get('/api/canvases', {
         'pack_id': ?packId,
         'q': ?query,
         if (limit != null) 'limit': '$limit',
+        if (offset != null) 'offset': '$offset',
       });
   Future<dynamic> createCanvas({String? title, List<String>? packIds}) =>
       post('/api/canvases', {'title': ?title, 'pack_ids': ?packIds});
