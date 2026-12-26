@@ -260,7 +260,11 @@ func (l *Service) patchCanvasMeta(ctx context.Context, id string, p CanvasPatch)
 	if err != nil {
 		return err
 	}
-	return l.writeCanvasMeta(ctx, root, ref, p, title, course)
+	err = l.writeCanvasMeta(ctx, root, ref, p, title, course)
+	if err == nil {
+		l.published(root, ref.id, nil)
+	}
+	return err
 }
 
 func (l *Service) writeCanvasMeta(ctx context.Context, root *os.Root, ref canvasRef, p CanvasPatch, title, course string) error {
@@ -273,7 +277,7 @@ func (l *Service) writeCanvasMeta(ctx context.Context, root *os.Root, ref canvas
 		}
 		links = slices.DeleteFunc(links, func(id string) bool { return id == ref.space })
 	}
-	err := l.Native.UpdateCanvas(root, ref.id, func(c *spaces.Canvas) error {
+	return l.Native.UpdateCanvas(root, ref.id, func(c *spaces.Canvas) error {
 		if p.Title != nil {
 			c.Title = title
 		}
@@ -288,10 +292,6 @@ func (l *Service) writeCanvasMeta(ctx context.Context, root *os.Root, ref canvas
 		c.Updated = time.Now().Unix()
 		return nil
 	})
-	if err == nil {
-		l.published(root, ref.id, nil)
-	}
-	return err
 }
 
 // DeleteCanvas removes a notebook with its files, or a lecture canvas's
@@ -408,5 +408,9 @@ func (l *Service) CompareCanvasCourses(ctx context.Context, id string, before, a
 	if ref.kind == "lecture" || !slices.Equal(ref.packs, before) {
 		return ErrStudyConflict
 	}
-	return l.writeCanvasMeta(ctx, root, ref, CanvasPatch{PackIDs: &after}, "", "")
+	err = l.writeCanvasMeta(ctx, root, ref, CanvasPatch{PackIDs: &after}, "", "")
+	if err == nil {
+		l.published(root, ref.id, nil)
+	}
+	return err
 }
