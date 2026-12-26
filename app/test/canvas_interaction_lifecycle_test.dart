@@ -114,7 +114,7 @@ void main() {
           arena.sweep(id);
         }
         expect(
-          a.active || a.holding || a.pinching.value || a.panning.value,
+          a.active || a.holding || a.pinching.value,
           false,
         );
         expect(a.role, CanvasGesture.idle);
@@ -145,7 +145,6 @@ void main() {
       ),
       true,
     );
-    expect(a.panning.value, false);
     a.dispose();
     GestureBinding.instance.gestureArena.sweep(101);
     await t.pump(const Duration(seconds: 1));

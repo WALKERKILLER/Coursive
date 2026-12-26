@@ -39,7 +39,6 @@ class CanvasGestureArbiter implements GestureArenaMember {
   Offset? positionOf(int id) => _pointers[id];
   final pinching = ValueNotifier(false);
   final holdCue = ValueNotifier<Offset?>(null);
-  final panning = ValueNotifier(false);
   final _arenas = <int, GestureArenaEntry>{};
 
   CanvasGesture _role = CanvasGesture.idle;
@@ -85,7 +84,6 @@ class CanvasGestureArbiter implements GestureArenaMember {
   }
 
   ({Offset world, double zoom, double span})? _pinch;
-  double? get pinchZoom => _pinch?.zoom;
   (Offset, double)? initialView;
   VoidCallback? restoreSelection;
   (ScrollableState, double)? _scroll;
@@ -244,7 +242,6 @@ class CanvasGestureArbiter implements GestureArenaMember {
 
   void claim(CanvasGesture role) {
     _role = role;
-    if (role != CanvasGesture.cameraPan) panning.value = false;
     pinching.value = role == CanvasGesture.cameraPinch;
   }
 
@@ -277,7 +274,6 @@ class CanvasGestureArbiter implements GestureArenaMember {
       if ((e.localPosition - _holdOrigin!).distance <= 8) return false;
       cancelCardHold();
     }
-    panning.value = role == CanvasGesture.cameraPan;
     return true;
   }
 
@@ -366,6 +362,5 @@ class CanvasGestureArbiter implements GestureArenaMember {
     _guard?.cancel();
     holdCue.dispose();
     pinching.dispose();
-    panning.dispose();
   }
 }
