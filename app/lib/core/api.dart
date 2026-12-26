@@ -290,6 +290,8 @@ class Api {
   Future<Map> resolveLibraryLink(Uri uri) async =>
     await get('/api/links/resolve', {'uri':uri.toString()}) as Map;
   String materialUrl(String id)=>uri('/api/materials/${Uri.encodeComponent(id)}/file', {'token':token}).toString();
+  Future<Map> layoutCanvas(String id, Map<String, dynamic> body) async =>
+      await post('${canvasPath(id)}/layout', body) as Map;
   Future<Map> canvasSummary(String id) async => await get(canvasPath(id)) as Map;
   Future<dynamic> canvasDrafts(String id) => get('${canvasPath(id)}/drafts');
   String canvasPath(String id) => '/api/canvases/${Uri.encodeComponent(id)}';

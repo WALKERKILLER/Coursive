@@ -213,6 +213,7 @@ export const createCanvas = (title = '', pack_ids = []) => api('POST', '/api/can
 export const patchCanvas = (id, changes) => api('PATCH', canvasPath(id), changes);
 export const deleteCanvas = (id, { onlyEmpty = false } = {}) => api('DELETE', canvasPath(id) + (onlyEmpty ? '?only_empty=1' : ''));
 // Copies a card of another canvas into id's files; the caller places and saves it.
+export const layoutCanvas = (id, layout) => api('POST', canvasPath(id) + '/layout', layout);
 export const forkCard = (id, sourceCanvasId, sourceCardId) => api('POST', canvasPath(id) + '/fork-card', { source_canvas_id: sourceCanvasId, source_card_id: sourceCardId });
 // Short card, connection and file inventory for an optional viewport.
 export function canvasManifest(id, viewport, maxBytes) {

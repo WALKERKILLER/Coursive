@@ -78,6 +78,11 @@ bool arrangeSelection(
       group.map((s) => s.bounds).reduce((a, b) => a.expandToInclude(b)),
   ];
   final frames = arrangeBounds(source, action);
+  return _place(d, cards, groups, source, frames, action);
+}
+
+bool _place(StudyDocument d, List<StudyCard> cards, List<List<StudyStroke>> groups,
+    List<Rect> source, List<Rect> frames, Arrangement action) {
   final changes = <StudyCard, Rect>{};
   for (final (i, card) in cards.indexed) {
     final r = _frame(card, frames[i], action);
@@ -139,7 +144,52 @@ bool arrangeSelection(
   return true;
 }
 
-void _apply(EditingBase owner, StudyDocument d, Arrangement action) {
+/// Geometry includes pending edits. Ignore responses after a reload, local
+/// mutation or selection change. The daemon never saves this preview.
+Future<void> tidySelection(EditingBase owner, String mode) async {
+  final d = owner.document!;
+  final selected = {...owner.selection};
+  final revision = d.revision, edit = d.edit, canvas = owner.canvasId;
+  final sections = {for (final c in d.cardsById(selected)) if (c.isSection) c.id};
+  final cards = [
+    for (final c in d.cards)
+      if (!c.isSection && (selected.contains(c.id) || sections.contains(c.sectionId)) &&
+          _movable(d,c)) c,
+  ];
+  if (cards.isEmpty) return;
+  final moving = {for (final c in cards) c.id};
+  final parents = {for (final c in cards) c.sectionId};
+  final frames = [for (final c in cards) c.visualBounds];
+  final origin = frames.reduce((a,b) => a.expandToInclude(b)).topLeft;
+  Map<String,dynamic> box(Rect r) => {'x':r.left, 'y':r.top, 'w':r.width, 'h':r.height};
+  final result = await owner.widget.api.layoutCanvas(canvas, {
+    'mode': mode,
+    'origin': {'x': origin.dx, 'y': origin.dy},
+    'items': [for (final c in cards) {'id':c.id, ...box(c.visualBounds)}],
+    'obstacles': [
+      for (final c in d.cards)
+        if (c.onCanvas && d.visible(c.layer) && !moving.contains(c.id) && !parents.contains(c.id))
+          box(c.visualBounds),
+      for (final o in d.pluginObjects) box(o.rect),
+      for (final s in d.strokes)
+        if (s.anchor.isEmpty && d.strokeVisible(s) && !s.bounds.isEmpty) box(s.bounds),
+    ],
+  });
+  if (!owner.mounted || d != owner.document || owner.canvasId != canvas ||
+      d.edit != edit || d.revision != revision || owner.selection.length != selected.length ||
+      !owner.selection.containsAll(selected)) return;
+  Rect resolve(StudyCard c) {
+    final item = result[c.id] as Map;
+    final p = Offset((item['x'] as num).toDouble(), (item['y'] as num).toDouble());
+    if (!p.isFinite) throw FormatException(l10n.studySelectionChanged);
+    return p & c.visualBounds.size;
+  }
+  if (_place(d, cards, const [], frames, cards.map(resolve).toList(), Arrangement.left)) {
+    _refresh(owner);
+  }
+}
+
+void applyArrangement(EditingBase owner, StudyDocument d, Arrangement action) {
   if (!owner.mounted ||
       d != owner.document ||
       owner.selectionBusy ||
@@ -151,6 +201,10 @@ void _apply(EditingBase owner, StudyDocument d, Arrangement action) {
       )) {
     return;
   }
+  _refresh(owner);
+}
+
+void _refresh(EditingBase owner) {
   owner.selectionBounds = owner.boundsOfSelection();
   if (owner.selectionReady && owner.selectionBounds != null) {
     owner.setSelectionCrop(
@@ -205,7 +259,7 @@ Widget arrangementMenu(EditingBase owner) {
           ),
         ),
     ],
-    onSelected: (action) => _apply(owner, d, action),
+    onSelected: (action) => applyArrangement(owner, d, action),
   );
 }
 
@@ -256,7 +310,7 @@ class ArrangementBar extends StatelessWidget {
                 iconSize: 17,
                 visualDensity: VisualDensity.compact,
                 icon: Icon(_button(action).$2),
-                onPressed: enabled ? () => _apply(owner, d, action) : null,
+                onPressed: enabled ? () => applyArrangement(owner, d, action) : null,
               ),
             ],
           ],

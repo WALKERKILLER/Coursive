@@ -35,6 +35,7 @@ type DeskPoint struct {
 }
 
 type DeskOperation struct {
+	Layout          *LayoutHint   `json:"layout,omitempty"`
 	TeachingPlan    *TeachingPlan `json:"teaching_plan,omitempty"`
 	Source          *Locator      `json:"source,omitempty"`
 	Target          *Locator      `json:"target,omitempty"`
@@ -172,6 +173,9 @@ func DeskNote(op DeskOperation) StudyObject {
 	if op.Materialized == nil && op.Op == "add_quiz_card" {
 		c.Generation = "desk-quiz"
 		c.DocumentID = op.QuizID
+	}
+	if op.Layout != nil {
+		c.SectionID = op.Layout.Section
 	}
 	c.ID, c.Layer, c.X, c.Y = op.ID, op.Layer, *op.X, *op.Y
 	if op.Width > 0 && op.Height > 0 {
@@ -433,6 +437,9 @@ func (l *Service) StageDeskDraft(ctx context.Context, id, task string, proposal 
 		same := slices.Clone(old.Operations)
 		for i := range same {
 			same[i].Materialized = nil
+			if same[i].Layout != nil {
+				same[i].X, same[i].Y = nil, nil
+			}
 		}
 		if old.Title != proposal.Title || old.Base != proposal.Base || !reflect.DeepEqual(same, proposal.Operations) {
 			return old, DeskError("这个任务已提交其他草稿")
@@ -453,6 +460,9 @@ func (l *Service) StageDeskDraft(ctx context.Context, id, task string, proposal 
 		}
 	}
 	if err := NormalizeDeskOperations(&proposal, 2); err != nil {
+		return DeskDraft{}, err
+	}
+	if err := layoutDraft(d, proposal.Operations); err != nil {
 		return DeskDraft{}, err
 	}
 	proposal.ID = task

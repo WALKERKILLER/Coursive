@@ -270,6 +270,14 @@ func (s *Server) Handler() http.Handler {
 		v, e := s.Lib.Boards.CanvasSummaryOf(r.Context(), r.PathValue("id"))
 		return v, studyError(e)
 	})
+	h("POST /api/canvases/{id}/layout", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		var req canvaspkg.LayoutRequest
+		if e := decode(r, &req); e != nil {
+			return nil, e
+		}
+		result, e := canvaspkg.SolveLayout(req)
+		return result, studyError(e)
+	})
 	h("GET /api/canvases/{id}/drafts", s.canvasRequest(false, s.deskDraftList))
 	h("GET /api/canvases/{id}/folder", s.canvasFolder)
 	h("POST /api/canvases/{id}/folder", s.canvasFolder)

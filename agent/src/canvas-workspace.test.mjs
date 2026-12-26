@@ -329,8 +329,8 @@ test("a drawer demo uses an adjacent reviewed widget without widening the edit g
  await workspace.propose({title:"demo",operations:[op]});
  assert.equal(staged.stage_only,true);
  assert.equal(staged.operations[0].layer,"main");
- assert.equal(staged.operations[0].x,focus.x+focus.w+24);
- assert.equal(staged.operations[0].y,focus.y);
+ assert.deepEqual(staged.operations[0].layout,{anchor:focus.id,side:"right",origin:{x:0,y:0}});
+ assert.ok(!("x" in staged.operations[0]) && !("y" in staged.operations[0]));
  assert.equal(staged.operations[0].text,op.text);
 });
 

@@ -14,7 +14,7 @@ func TestPublicToolSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fmt.Sprintf("%x", sha256.Sum256(raw)) != "150cd335b9291ba13a765a5316fa9f47c27e51a09b9f847be3397d76957d49b9" {
+	if fmt.Sprintf("%x", sha256.Sum256(raw)) != "dfb7ab8fbe0f1badeec845b4474e421afae1cf5cc805d520a64944a842013a1e" {
 		t.Fatal("public MCP contract changed")
 	}
 }
