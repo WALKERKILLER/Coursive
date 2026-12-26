@@ -7,7 +7,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:path/path.dart' as path;
 
 import '../../l10n/l10n.dart';
@@ -37,47 +36,115 @@ class DockPDF {
   late bool canExpand;
   late int baseMargin, margin;
   String get snapshot => path.join(cache.path, 'opening.pdf');
-  final _standalone=PageStrokeIndex();
+  final _standalone = PageStrokeIndex();
   StudyDocument? _canvas;
-  String _paper='';
-  List<StudyStroke> get strokes => _canvas==null?_standalone:_canvas!.inkOnCard(_paper).where((s)=>s.space==InkSpace.pdf).toList();
-  void bindCanvas(StudyDocument doc,String paper){
-    if(identical(doc,_canvas)&&paper==_paper)return;
-    _canvas=doc;
-    _paper=paper;
-    // Existing managed annotations in a working PDF enter the same store
-    // exactly once. The canvas owns edits, layer state and undo from here on.
-    if(_standalone.isNotEmpty && strokes.isEmpty && doc.editable(doc.activeLayer)){
-      final imported=[for(final s in _standalone)if(doc.strokeById(s.id)==null)s.withPoints(s.points,layer:doc.activeLayer,anchor:paper)];
-      if(imported.isNotEmpty){
-        doc.strokes.addAll(imported);
-        _saved=List.of(strokes);
-        scheduleMicrotask((){if(doc.hasListenersForInk)doc.changed();});
-      }
+  Listenable? get canvasChanges => _canvas;
+  String _paper = '';
+  List<StudyStroke> get strokes {
+    final d = _canvas;
+    if (d == null) return _standalone;
+    return [
+      for (final s in d.inkOnCard(_paper))
+        if (s.space == InkSpace.pdf) s,
+      // While every layer is locked the existing PDF is read-only. Never
+      // treat its managed annotations as deletions on a later flush.
+      ..._standalone,
+    ];
+  }
+
+  void bindCanvas(StudyDocument doc, String paper) {
+    if (identical(doc, _canvas) && paper == _paper && _standalone.isEmpty) return;
+    if (doc.cardById(paper) == null) return;
+    _canvas = doc;
+    _paper = paper;
+    if (_standalone.isEmpty) return;
+    final present = {
+      for (final s in doc.inkOnCard(paper))
+        if (s.space == InkSpace.pdf) s.id,
+    };
+    final pending = _standalone.where((s) => !present.contains(s.id)).toList();
+    _standalone
+      ..clear()
+      ..addAll(pending);
+    if (pending.isEmpty || !doc.editable(doc.activeLayer)) return;
+
+    // Hydrate only previously unseen working-copy annotations. Imported
+    // IDs must not overwrite a stroke or card owned by another document.
+    final imported = <StudyStroke>[];
+    final ids = <String>{};
+    for (final s in pending) {
+      final conflict =
+          doc.strokeById(s.id) != null ||
+          doc.cardById(s.id) != null ||
+          doc.connectionById(s.id) != null ||
+          doc.pluginById(s.id) != null ||
+          !ids.add(s.id);
+      final id = conflict ? studyId() : s.id;
+      imported.add(
+        s.withPoints(
+          s.points,
+          id: id,
+          gesture: conflict ? id : s.gesture,
+          layer: doc.activeLayer,
+          anchor: paper,
+        ),
+      );
+    }
+    doc.strokes.addAll(imported);
+    if (present.isEmpty &&
+        listEquals(_saved.map((s) => s.id).toList(), imported.map((s) => s.id).toList())) {
+      _saved = List.of(imported);
     }
     _standalone.clear();
+    scheduleMicrotask(() {
+      if (doc.hasListenersForInk) doc.changed();
+    });
   }
-  bool canEraseStroke(StudyStroke s)=>_canvas?.editable(s.layer)??true;
-  List<StudyStroke> visiblePage(int page)=>strokes.onPage(page).where((s)=>_canvas?.visible(s.layer)??true).toList();
-  void record(StudyStroke stroke){
-    final d=_canvas;
-    if(d==null){_standalone.add(stroke);return;}
-    if(!d.editable(d.activeLayer)||d.cardById(_paper)==null)return;
-    d.addStroke(stroke.withPoints(stroke.points,anchor:_paper,layer:d.activeLayer));
+
+  bool canEraseStroke(StudyStroke s) {
+    final d = _canvas;
+    return d == null || d.editable(s.layer) && d.strokeById(s.id) == s;
   }
-  void replace(DockPageErase cut){
-    if(cut.replacements.isEmpty)return;
-    final d=_canvas;
-    if(d==null){cut.commit(_standalone);return;}
-    if(!cut.replacements.keys.every((s)=>canEraseStroke(s)&&d.strokeById(s.id)==s))return;
+
+  List<StudyStroke> visiblePage(int page) =>
+      strokes.onPage(page).where((s) => _canvas?.visible(s.layer) ?? true).toList();
+
+  // A pen crossing a page boundary remains one physical gesture. Commit
+  // all page-local fragments under a single reversible append checkpoint.
+  void record(List<StudyStroke> gesture) {
+    if (gesture.isEmpty) return;
+    final d = _canvas;
+    if (d == null) {
+      _standalone.addAll(gesture);
+      return;
+    }
+    if (!d.editable(d.activeLayer) || d.cardById(_paper) == null) return;
+    d.checkpointInkTail(d.strokes.length);
+    d.strokes.addAll([
+      for (final s in gesture) s.withPoints(s.points, anchor: _paper, layer: d.activeLayer),
+    ]);
+    d.changed();
+  }
+
+  void replace(DockPageErase cut) {
+    if (cut.replacements.isEmpty) return;
+    final d = _canvas;
+    if (d == null) {
+      cut.commit(_standalone);
+      return;
+    }
+    if (!cut.replacements.keys.every((s) => canEraseStroke(s) && d.strokeById(s.id) == s)) return;
     d.checkpoint();
     cut.commit(d.strokes);
     d.changed();
   }
+
   int savedCount = 0, savedMargin = 0;
   List<StudyStroke> _saved = [];
   final _hidden = <int, Set<int>>{};
-  bool get dirty => !listEquals(_saved, strokes) || margin != savedMargin;
+  bool get dirty =>
+      (_canvas == null || _canvas!.cardById(_paper) != null) &&
+      (!listEquals(_saved, strokes) || margin != savedMargin);
 
   static Future<DockPDF> open(
     String source,

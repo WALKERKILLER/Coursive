@@ -1,6 +1,8 @@
 import 'dart:convert';
+
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/features/player/dock_document.dart' show DockPageErase;
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -12,9 +14,7 @@ class TestPDF extends Fake implements DockPDF {
   @override
   final bool canExpand = true;
   @override
-  final Directory cache = Directory.systemTemp.createTempSync(
-    "coursive-test-reader-",
-  );
+  final Directory cache = Directory.systemTemp.createTempSync("coursive-test-reader-");
   @override
   Future<void> close() => cache.delete(recursive: true);
   @override
@@ -29,11 +29,18 @@ class TestPDF extends Fake implements DockPDF {
   int margin = 0, savedMargin = 0, savedCount = 0;
   @override
   final strokes = <StudyStroke>[];
-  @override void bindCanvas(StudyDocument doc,String paper){}
-  @override bool canEraseStroke(StudyStroke stroke)=>true;
-  @override List<StudyStroke> visiblePage(int page)=>strokes.where((s)=>s.page==page).toList();
-  @override void record(StudyStroke s)=>strokes.add(s);
-  @override void replace(DockPageErase cut)=>cut.commit(strokes);
+  @override
+  Listenable? get canvasChanges => null;
+  @override
+  void bindCanvas(StudyDocument doc, String paper) {}
+  @override
+  bool canEraseStroke(StudyStroke stroke) => true;
+  @override
+  List<StudyStroke> visiblePage(int page) => strokes.where((s) => s.page == page).toList();
+  @override
+  void record(List<StudyStroke> gesture) => strokes.addAll(gesture);
+  @override
+  void replace(DockPageErase cut) => cut.commit(strokes);
   @override
   bool get dirty => savedCount != strokes.length;
   @override

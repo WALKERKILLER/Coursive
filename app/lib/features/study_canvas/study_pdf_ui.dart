@@ -201,6 +201,10 @@ class CanvasPdfState extends CanvasPdfBase<CanvasPdf> {
   void didUpdateWidget(CanvasPdf oldWidget) {
     super.didUpdateWidget(oldWidget);
     _bind();
+    final document = widget.owner.document;
+    if (document != null) {
+      _doc?.bindCanvas(document, (widget.root ?? widget.card).id);
+    }
   }
 
   @override
@@ -283,6 +287,7 @@ class CanvasPdfState extends CanvasPdfBase<CanvasPdf> {
           onPage: (page) {
             if (widget.root != null || widget.card.page == page) return;
             widget.card.page = page;
+            widget.card.pageAspect = s.data!.sizes[page - 1].aspectRatio;
             widget.owner.document!.changed();
           },
         ),
