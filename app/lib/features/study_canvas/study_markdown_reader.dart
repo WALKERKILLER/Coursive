@@ -142,6 +142,7 @@ mixin StudyMarkdownEditing on MaterialReaderBase {
                   doc: document,
                   canvas: widget.canvasId,
                   playheadMs: widget.playheadMs,
+                  player: widget.player, videoTimes: canvasScope.media.localVideoTimes,draggable:false,
                 ),
               );
               if (mounted && next != null) await _patchReference(card, block, original, at, at + raw.length, next);

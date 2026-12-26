@@ -504,7 +504,8 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
       children: [
         Expanded(
           child: MarkdownEditing(controller:textInput,readOnly:textSaving,
-            pick:()=>pickReference(context,widget.api,doc:document,canvas:widget.canvasId,playheadMs:widget.playheadMs),
+            pick:()=>pickReference(context,widget.api,doc:document,canvas:widget.canvasId,playheadMs:widget.playheadMs,
+              player:widget.player,videoTimes:canvasScope.media.localVideoTimes),
             builder:(menu,changed)=>TextField(
             contextMenuBuilder:menu,onChanged:changed,
             key: const ValueKey('study-inline-text'),

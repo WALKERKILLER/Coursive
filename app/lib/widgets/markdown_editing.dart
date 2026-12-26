@@ -125,15 +125,15 @@ class _MarkdownEditingState extends State<MarkdownEditing> {
         link =
             dropped ??
             (op == MarkdownOp.paste
-                ? MarkdownLink.clipboard(pasted=(await Clipboard.getData(Clipboard.kTextPlain))?.text)
+                ? MarkdownLink.clipboard(pasted = (await Clipboard.getData(Clipboard.kTextPlain))?.text)
                 : await widget.pick());
       } finally {
         pending = false;
       }
       if (!mounted || widget.readOnly || c.text != value.text || !c.value.composing.isCollapsed) return;
       if (link == null) {
-        if(pasted!=null&&pasted.isNotEmpty){
-          apply(value.replaced(value.selection,pasted));
+        if (pasted != null && pasted.isNotEmpty) {
+          apply(value.replaced(value.selection, pasted));
         }
         return;
       }
@@ -228,7 +228,20 @@ class _MarkdownEditingState extends State<MarkdownEditing> {
     canRequestFocus: false,
     onKeyEvent: key,
     child: DragTarget<MarkdownLink>(
-      onAcceptWithDetails: (d) => run(MarkdownOp.link, dropped: d.data),
+      onWillAcceptWithDetails: (_) => !widget.readOnly && c.value.composing.isCollapsed,
+      onAcceptWithDetails: (d) {
+        final selected = c.selection;
+        final prefix = selected.isValid && selected.isCollapsed ? selected.textBefore(c.text) : '';
+        run(
+          MarkdownOp.link,
+          dropped: d.data,
+          trigger: prefix.endsWith('[[')
+              ? 2
+              : prefix.endsWith('@')
+              ? 1
+              : 0,
+        );
+      },
       builder: (_, _, _) => widget.builder(menu, changed),
     ),
   );

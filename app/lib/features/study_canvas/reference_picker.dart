@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/api.dart';
+import '../../core/format.dart';
+import '../player/lecture_player.dart';
 import '../../core/study_reference.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/markdown_editing.dart';
@@ -17,9 +19,12 @@ MarkdownLink cardLink(String canvas, StudyCard c, {Rect? region, int? page, int?
     c.text.split('\n').first,
     c.type,
   ].firstWhere((s) => s.trim().isNotEmpty, orElse: () => c.id);
+  if (CoursiveRef.parse(c.portal) case final CanvasRef destination) {
+    return MarkdownLink(title.characters.take(72).toString(), destination.external.toString());
+  }
   final pdf = c.type == 'pdf' || c.type == 'pdfdoc';
   final media = ['video', 'lecture', 'audio'].contains(c.type);
-  final crop = region?.intersect(c.contentRect);
+  final crop = region?.intersect(c.visualBounds);
   Rect? rect;
   if (crop != null && !crop.isEmpty && (pdf || c.type == 'image')) {
     final surface = pdf ? InkSurface.pdf(c, c.pageAspect) : null;
@@ -29,10 +34,9 @@ MarkdownLink cardLink(String canvas, StudyCard c, {Rect? region, int? page, int?
       return Offset(local.dx / t.layoutSize.width, (local.dy - 36) / (t.layoutSize.height - 36));
     }
 
-    final box = Rect.fromPoints(
-      convert(crop.topLeft),
-      convert(crop.bottomRight),
-    ).intersect(const Rect.fromLTWH(0, 0, 1, 1));
+    final box = Rect.fromPoints(convert(crop.topLeft), convert(crop.bottomRight))
+        .expandToInclude(Rect.fromPoints(convert(crop.topRight), convert(crop.bottomLeft)))
+        .intersect(const Rect.fromLTWH(0, 0, 1, 1));
     if (!box.isEmpty && box.isFinite) rect = box;
   }
   final point =
@@ -59,14 +63,99 @@ Future<MarkdownLink?> pickReference(
   StudyDocument? doc,
   String canvas = '',
   int playheadMs = 0,
-}) => showDialog<MarkdownLink>(context: context, builder: (_) => _Picker(api, doc, canvas, playheadMs));
+  LecturePlayer? player,
+  Map<String, int> videoTimes = const {},
+  bool draggable = true,
+}) {
+  // Popping a dialog route cancels every active pointer, including a drag
+  // that needs to continue into the editor. Use a dismissible overlay instead.
+  final result = Completer<MarkdownLink?>();
+  final route = ModalRoute.of(context);
+  late final OverlayEntry entry;
+  late final LocalHistoryEntry history;
+  MarkdownLink? selected;
+  void remove() {
+    if (result.isCompleted) return;
+    entry.remove();
+    entry.dispose();
+    result.complete(selected);
+  }
+
+  void choose(MarkdownLink? link) {
+    if (result.isCompleted) return;
+    selected = link;
+    if (route == null) {
+      remove();
+    } else {
+      history.remove();
+    }
+  }
+
+  history = LocalHistoryEntry(onRemove: remove, impliesAppBarDismissal: false);
+  entry = OverlayEntry(
+    builder: (_) => Stack(
+      children: [
+        ModalBarrier(color: Colors.black54, dismissible: true, onDismiss: () => choose(null)),
+        SafeArea(
+          child: FocusScope(
+            autofocus: true,
+            child: CallbackShortcuts(
+              bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => choose(null)},
+              child: _Picker(api, doc, canvas, playheadMs, player, videoTimes, draggable, choose),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+  Overlay.of(context).insert(entry);
+  route?.addLocalHistoryEntry(history);
+  return result.future;
+}
+
+/// Dragging the handle preserves the original destination, including a portal's
+/// remote canvas, and never copies any media URL into the Markdown document.
+class ReferenceHandle extends StatelessWidget {
+  const ReferenceHandle(this.link, {super.key, this.onStart});
+  final MarkdownLink link;
+  final VoidCallback? onStart;
+  @override
+  Widget build(BuildContext context) => Draggable<MarkdownLink>(
+    data: link,
+    rootOverlay: true,
+    dragAnchorStrategy: pointerDragAnchorStrategy,
+    onDragStarted: onStart,
+    feedback: Material(
+      elevation: 3,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(padding: const EdgeInsets.all(8), child: Text(link.label.characters.take(36).toString())),
+    ),
+    child: Tooltip(
+      message: l10n.mdDrag,
+      child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.add_link, size: 18)),
+    ),
+  );
+}
 
 class _Picker extends StatefulWidget {
-  const _Picker(this.api, this.doc, this.canvas, this.playheadMs);
+  const _Picker(
+    this.api,
+    this.doc,
+    this.canvas,
+    this.playheadMs,
+    this.player,
+    this.videoTimes,
+    this.draggable,
+    this.close,
+  );
   final Api api;
   final StudyDocument? doc;
   final String canvas;
   final int playheadMs;
+  final LecturePlayer? player;
+  final Map<String, int> videoTimes;
+  final bool draggable;
+  final ValueChanged<MarkdownLink?> close;
   @override
   State<_Picker> createState() => _PickerState();
 }
@@ -141,20 +230,58 @@ class _PickerState extends State<_Picker> {
     super.dispose();
   }
 
-  void choose(MarkdownLink link) => Navigator.pop(context, link);
+  void choose(MarkdownLink link) => widget.close(link);
+  Widget? drag(MarkdownLink link) => widget.draggable ? ReferenceHandle(link, onStart: () => widget.close(null)) : null;
+  MarkdownLink forCard(String canvas, StudyCard c) => cardLink(
+    canvas,
+    c,
+    ms: canvas != widget.canvas ? 0 : widget.videoTimes[c.id] ?? (c.type == 'lecture' ? widget.playheadMs : 0),
+  );
+
+  Widget thumbnail(String url) => Image.network(
+    url,
+    width: 54,
+    height: 40,
+    cacheWidth: 108,
+    fit: BoxFit.cover,
+    errorBuilder: (_, _, _) => const Icon(Icons.image_not_supported_outlined),
+  );
+
+  // Use the lecture player's existing cache and authorized image loader.
+  // Keep image loading lazy, even for lectures with thousands of slides.
+  Iterable<({MarkdownLink link, String Function()? thumbnail})> lectureItems() sync* {
+    final player = widget.player;
+    if (player == null || player.lectureId.isEmpty) return;
+    final id = player.lectureId;
+    for (final b in player.bookmarks) {
+      final clock = fmtClock(b.tMs);
+      final label = b.label.trim().isEmpty ? '${l10n.commonBookmarks} · $clock' : '${b.label} · $clock';
+      final link = MarkdownLink(
+        label,
+        Uri(
+          scheme: 'coursive',
+          host: 'lecture',
+          pathSegments: [id],
+          queryParameters: {'t': '${b.tMs ~/ 1000}', 'start_ms': '${b.tMs}'},
+        ).toString(),
+      );
+      yield (link: link, thumbnail: null);
+    }
+    for (final slide in player.slides) {
+      final link = MarkdownLink(
+        l10n.noteSlideRef(slide.idx, fmtClock(slide.tSec * 1000)),
+        Uri(scheme: 'coursive', host: 'slide', pathSegments: [id, '${slide.idx}']).toString(),
+      );
+      yield (link: link, thumbnail: () => player.slideUrl(slide));
+    }
+  }
+
   Widget tile(StudyCard c, String canvas) {
-    final link = cardLink(canvas, c, ms: canvas == widget.canvas ? widget.playheadMs : 0);
+    final link = forCard(canvas, c);
     final pdf = ['pdf', 'pdfdoc'].contains(c.type), media = ['video', 'lecture', 'audio'].contains(c.type);
     return ListTile(
       leading: c.type == 'image' && c.path.isNotEmpty
-          ? Image.network(
-              widget.api.fileUrl(c.path),
-              width: 54,
-              height: 40,
-              cacheWidth: 108,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const Icon(Icons.image_not_supported_outlined),
-            )
+          ? thumbnail(widget.api.fileUrl(c.path))
           : Icon(
               pdf
                   ? Icons.picture_as_pdf
@@ -165,26 +292,42 @@ class _PickerState extends State<_Picker> {
       title: Text(link.label, maxLines: 1, overflow: TextOverflow.ellipsis),
       onTap: () => choose(link),
       trailing: pdf || media
-          ? SizedBox(
-              width: 86,
-              child: TextField(
-                key: ValueKey('$canvas/${c.id}'),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(hintText: pdf ? l10n.mdPage : l10n.mdSecond, isDense: true),
-                onSubmitted: (value) {
-                  final n = int.tryParse(value);
-                  if (n == null || n < 0 || (pdf && (n == 0 || c.pageCount > 0 && n > c.pageCount))) return;
-                  choose(cardLink(canvas, c, page: n, ms: n * 1000));
-                },
-              ),
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 86,
+                  child: TextField(
+                    key: ValueKey('$canvas/${c.id}'),
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: InputDecoration(hintText: pdf ? l10n.mdPage : l10n.mdSecond, isDense: true),
+                    onSubmitted: (value) {
+                      final n = int.tryParse(value);
+                      if (n == null ||
+                          n < 0 ||
+                          (media && n > 604800) ||
+                          (pdf &&
+                              (n == 0 ||
+                                  n > 5000 ||
+                                  c.pageCount > 0 && n > c.pageCount ||
+                                  c.type == 'pdf' && n != c.page))) {
+                        return;
+                      }
+                      choose(cardLink(canvas, c, page: n, ms: n * 1000));
+                    },
+                  ),
+                ),
+                ?drag(link),
+              ],
             )
-          : null,
+          : drag(link),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final lessons = lectureItems().where((e) => e.link.label.toLowerCase().contains(query.toLowerCase())).toList();
     final local =
         widget.doc?.cards
             .where(
@@ -215,7 +358,11 @@ class _PickerState extends State<_Picker> {
               },
               onSubmitted: (_) {
                 if (local.isNotEmpty) {
-                  choose(cardLink(widget.canvas, local.first, ms: widget.playheadMs));
+                  choose(forCard(widget.canvas, local.first));
+                  return;
+                }
+                if (lessons.isNotEmpty) {
+                  choose(lessons.first.link);
                   return;
                 }
                 if (hits.isNotEmpty) {
@@ -240,15 +387,28 @@ class _PickerState extends State<_Picker> {
               ),
             Expanded(
               child: ListView.builder(
-                itemCount: local.length + rows.length + hits.length + 1,
+                itemCount: local.length + rows.length + hits.length + lessons.length + 1,
                 itemBuilder: (_, i) {
                   if (i < local.length) return tile(local[i], widget.canvas);
+                  if (i < local.length + lessons.length) {
+                    final entry = lessons[i - local.length];
+                    return ListTile(
+                      leading: entry.thumbnail == null
+                          ? const Icon(Icons.bookmark_border)
+                          : thumbnail(entry.thumbnail!()),
+                      title: Text(entry.link.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      trailing: drag(entry.link),
+                      onTap: () => choose(entry.link),
+                    );
+                  }
+                  i -= lessons.length;
                   if (i < local.length + hits.length) {
                     final h = hits[i - local.length];
                     return ListTile(
                       leading: const Icon(Icons.dashboard_outlined),
                       title: Text(hitLink(h).label),
                       subtitle: Text(h['canvas_title'] ?? ''),
+                      trailing: drag(hitLink(h)),
                       onTap: () => choose(hitLink(h)),
                     );
                   }
