@@ -60,7 +60,7 @@ void main() {
       expect(position.pixels, 0);
       final mark = pdf.strokes.single;
       expect(mark.page, 1);
-      expect((mark.points.first - const Offset(.5, .5)).distance, lessThan(1e-6));
+      expect((mark.points.first.p - const Offset(.5, .5)).distance, lessThan(1e-6));
       await t.pumpWidget(const SizedBox());
     });
   }
@@ -89,20 +89,20 @@ fi
       addTearDown(pdf.close);
       Map payload() =>
           jsonDecode(File('${pdf.output}.request').readAsStringSync()) as Map;
-      final a = DockStroke(1, [const Offset(.1, .2)]);
-      final b = DockStroke(1, [const Offset(.3, .4)]);
+      final a = StudyStroke.pdf(1, [const Offset(.1, .2)]);
+      final b = StudyStroke.pdf(1, [const Offset(.3, .4)]);
       pdf.strokes.addAll([a, b]);
       await pdf.save();
-      expect(payload()['strokes'], [a.json(), b.json()]);
-      final c = DockStroke(1, [const Offset(.5, .6)]);
+      expect(payload()['strokes'], [a.pdfAnnotation(), b.pdfAnnotation()]);
+      final c = StudyStroke.pdf(1, [const Offset(.5, .6)]);
       pdf.strokes.add(c);
       await pdf.save();
       expect(payload()['replaceInk'], false);
-      expect(payload()['strokes'], [c.json()]);
+      expect(payload()['strokes'], [c.pdfAnnotation()]);
       pdf.strokes.replaceRange(0, 2, [b, a]);
       await pdf.save();
       expect(payload()['replaceInk'], true);
-      expect(payload()['strokes'], [b.json(), a.json(), c.json()]);
+      expect(payload()['strokes'], [b.pdfAnnotation(), a.pdfAnnotation(), c.pdfAnnotation()]);
       pdf.strokes.clear();
       await pdf.save();
       expect(payload()['replaceInk'], true);
@@ -276,7 +276,7 @@ fi
     (t) async {
       final pdf = TestPDF();
       addTearDown(() => pdf.cache.delete(recursive: true));
-      final stroke = DockStroke(
+      final stroke = StudyStroke.pdf(
         1,
         [const Offset(.1, .5), const Offset(.9, .5)],
         marker: true,
@@ -340,7 +340,7 @@ fi
       expect(cursor(), isNull);
       expect(pdf.strokes, hasLength(2));
       expect(
-        pdf.strokes.every((s) => s.marker && s.square && s.argb == stroke.argb),
+        pdf.strokes.every((s) => s.marker && s.square && s.color == stroke.color),
         isTrue,
       );
       expect(pdf.savedCount, 1);
@@ -355,7 +355,7 @@ fi
       final pdf = TestPDF();
       addTearDown(() => pdf.cache.delete(recursive: true));
       pdf.strokes.add(
-        DockStroke(2, [const Offset(.2, .5), const Offset(.8, .5)]),
+        StudyStroke.pdf(2, [const Offset(.2, .5), const Offset(.8, .5)]),
       );
       pdf.savedCount = 1;
       await t.pumpWidget(
@@ -381,7 +381,7 @@ fi
       await t.pump(const Duration(milliseconds: 250));
       expect(pdf.savedCount, 0);
       pdf.strokes.add(
-        DockStroke(2, [const Offset(.2, .5), const Offset(.8, .5)]),
+        StudyStroke.pdf(2, [const Offset(.2, .5), const Offset(.8, .5)]),
       );
       await t.tap(find.byTooltip('橡皮擦'));
       await t.pump();

@@ -1,3 +1,4 @@
+import '../study_canvas/study_document.dart' show StudyStroke;
 import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
@@ -13,7 +14,8 @@ import '../study_canvas/study_brush.dart';
 import 'dock_document.dart';
 import 'dock_sheet.dart';
 export 'dock_document.dart'
-    show DockPDF, DockStrokeList, DockStroke, PDFEraseGesture;
+    show DockPDF, PageStrokeIndex;
+export '../study_canvas/study_document.dart' show StudyStroke, InkPoint;
 
 class PDFDock extends StatefulWidget {
   const PDFDock({
@@ -21,8 +23,6 @@ class PDFDock extends StatefulWidget {
     required this.pdf,
     this.onClose,
     this.textLayer,
-    this.legacyInk,
-    this.onEraseLegacy,
     this.allowMouseInk = true,
     this.embedded = false,
     this.freezeScroll = false,
@@ -33,7 +33,7 @@ class PDFDock extends StatefulWidget {
     this.onPenDown,
     this.canvasZoom = 1,
     this.erasing = false,
-    this.inkColor = const Color(DockStroke.defaultColor),
+    this.inkColor = const Color(StudyStroke.defaultColor),
     this.penWidth,
     this.squareTip = false,
     this.marker = false,
@@ -62,9 +62,7 @@ class PDFDock extends StatefulWidget {
   final int? singlePage;
   final ValueChanged<int>? onPage;
   final ValueChanged<bool>? onTool;
-  final PDFEraseGesture? onEraseLegacy;
   final Widget Function(int page)? textLayer;
-  final CustomPainter? Function(int page, Size original)? legacyInk;
   @override
   State<PDFDock> createState() => PDFDockState();
 }
@@ -132,6 +130,25 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
     }
   }
 
+  void _move(PointerMoveEvent e){
+    final current=_writer;
+    if(current==null||current.pointer!=e.pointer)return;
+    final stroke=current.active;
+    if(stroke!=null){
+      for(final page in _sheets){
+        if(page==current)continue;
+        final box=page.context.findRenderObject() as RenderBox?;
+        if(box==null||!box.attached||!box.hasSize)continue;
+        final transform=_screenToSheet(box);
+        if(transform==null||!box.size.contains(MatrixUtils.transformPoint(transform,e.position)))continue;
+        current.commitPointer(PointerUpEvent(pointer:e.pointer,kind:e.kind,position:e.position));
+        page.startPointer(PointerDownEvent(pointer:e.pointer,kind:e.kind,position:e.position,pressure:e.pressure,buttons:e.buttons),box.size,transform,gesture:stroke.gesture);
+        return;
+      }
+    }
+    current.movePointer(e);
+  }
+
   Widget _inkSurface(Widget child) {
     final devices = CanvasPointerPolicy.inkDevices(_mouseInk);
     if (devices.isEmpty) return child;
@@ -147,7 +164,7 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
       child: Listener(
         behavior: HitTestBehavior.opaque,
         onPointerDown: _down,
-        onPointerMove: (e) => _writer?.movePointer(e),
+        onPointerMove: _move,
         onPointerUp: (e) => _writer?.commitPointer(e),
         onPointerCancel: (e) => cancelInk(e.pointer),
         child: child,
@@ -266,8 +283,6 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
     textLayer: widget.freezeScroll || _mouseInk
         ? null
         : widget.textLayer?.call(i + 1),
-    legacyInk: widget.legacyInk?.call(i + 1, pdf.sizes[i]),
-    onEraseLegacy: widget.onEraseLegacy,
     onChanged: _changed,
   );
 
