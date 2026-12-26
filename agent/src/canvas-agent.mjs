@@ -473,6 +473,16 @@ export class CanvasRunner {
      question=typed;
     }
     priorTurns=at<0?turns:turns.slice(0,at);
+    if(drawer && request.drawer.intent==="digest"){
+     const topic=turns[at]?.topicId;
+     const group=priorTurns.filter(t=>topic && t.topicId===topic && !t.digest && t.state==="done" && !t.result?.recovery_action);
+     if(group.length<2)throw Error("话题不足两轮，请重新选择");
+     const material=group.map(t=>({question:stripMarkers(t.question),answer:stripMarkers(t.answer),sources:historyCoordinates(t)}));
+     const raw=JSON.stringify(material);
+     if(Buffer.byteLength(raw)>65536)throw Error("本话题超过提炼上限，请勾选原文归档");
+     question+="\n"+raw;
+     priorTurns=[];
+    }
     // A deliberate scope change is a boundary, even inside one conversation.
     // Selected scope replays only turns over the same bound material.
     const key=canvasContextKey(context,request);

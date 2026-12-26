@@ -24,6 +24,7 @@ Map<String, String> get _scopes => {
 };
 Map<String, String> get _modes => {
   'reply': l10n.drawerShortcutReply,
+  'transcribe': l10n.inkFairCopy,
   'widget': l10n.drawerDemo,
   'collect': l10n.drawerShortcutCollect,
 };
@@ -38,9 +39,30 @@ bool validShortcut(DrawerShortcut row) {
       (row['outputMode'] != 'collect' || short(row['target'], 100));
 }
 
+List<DrawerShortcut> defaultShortcuts() => [
+  for(final (label,scope,mode) in [
+    (l10n.drawerDemo,'all','widget'),
+    (l10n.drawerTranslateIntent,'quote','reply'),
+    (l10n.drawerParseIntent,'quote','reply'),
+    (l10n.drawerLogicIntent,'quote','reply'),
+    (l10n.drawerHintIntent,'ink','reply'),
+    (l10n.drawerCheckIntent,'ink','reply'),
+    (l10n.drawerSolveIntent,'ink','reply'),
+    (l10n.inkFairCopy,'ink','transcribe'),
+    (l10n.drawerExplainIntent,'video','reply'),
+    (l10n.drawerExampleIntent,'video','reply'),
+    (l10n.drawerQuizIntent,'video','reply'),
+  ]) {'label':label,'scope':scope,'promptTemplate':label,'outputMode':mode},
+];
+
 Future<List<DrawerShortcut>> readShortcuts(String canvas) async {
   final p = await SharedPreferences.getInstance();
-  final list = p.getStringList('canvas.shortcuts.$canvas') ?? [];
+  final list = p.getStringList('canvas.shortcuts.$canvas');
+  if(list==null){
+    final defaults=defaultShortcuts();
+    await writeShortcuts(canvas,defaults);
+    return defaults;
+  }
   final result = <DrawerShortcut>[];
   for (final entry in list) {
     try {
