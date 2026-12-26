@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/study_reference.dart';
+import '../../core/clipboard_files.dart';
 import '../../l10n/l10n.dart';
 import 'canvas_action_registry.dart';
 import 'canvas_arrangement.dart';
@@ -18,8 +19,8 @@ import 'study_document.dart';
 import 'study_transform.dart';
 import 'canvas_plugin_actions.dart';
 
-CanvasActionRegistry canvasActions(CanvasScope scope) {
-  final r = CanvasActionRegistry(scope);
+CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
+  final r = CanvasActionRegistry(scope, clipboard: clipboard);
   final s = r.selection, d = r.document, e = scope.edits;
   final view = CanvasViewActions(scope);
   final card = s.single ? d.cardById(s.ids.single) : null;
@@ -166,6 +167,63 @@ CanvasActionRegistry canvasActions(CanvasScope scope) {
     );
   }
   add(
+    'pages',
+    '页面与材料',
+    Icons.view_sidebar_outlined,
+    scope.bars.pageIndex,
+    menu: false,
+  );
+  add(
+    'folder',
+    l10n.folderRoot,
+    Icons.folder_open_outlined,
+    scope.bars.openMaterialFolder,
+    menu: false,
+  );
+  add(
+    'paper',
+    '纸张背景',
+    Icons.wallpaper_outlined,
+    scope.bars.paperSettings,
+    menu: false,
+  );
+  add('layers', l10n.studyLayers, Icons.layers_outlined, e.layers, menu: false);
+  add(
+    'media',
+    l10n.studyInsertMedia,
+    Icons.add,
+    scope.transfer.chooseImport,
+    menu: false,
+    reason: write,
+  );
+  if (!standalone) {
+    add(
+      'shelf',
+      l10n.studyShelf,
+      Icons.inventory_2_outlined,
+      scope.bars.toggleShelf,
+      menu: false,
+    );
+  }
+  add(
+    'conversation',
+    l10n.studyOpenAIConversation,
+    Icons.forum_outlined,
+    () async {
+      final archive = scope.drawer.threads
+          .where(
+            (c) => !c.canvasAside && c.id == scope.drawer.activeConversation,
+          )
+          .firstOrNull;
+      if (archive != null && s.empty) {
+        scope.drawer.activateThread(archive.id);
+      } else {
+        await e.ask();
+      }
+    },
+    menu: false,
+  );
+  add(
     'ask',
     l10n.studyAskHint,
     Icons.auto_awesome_outlined,
@@ -185,6 +243,22 @@ CanvasActionRegistry canvasActions(CanvasScope scope) {
   );
   if (card != null) {
     final c = card;
+    if (!c.isSection) {
+      add(
+        'center',
+        l10n.studyCenterCard,
+        Icons.center_focus_strong_rounded,
+        () => scope.viewport.centerCard(c),
+        menu: false,
+      );
+      add(
+        'read',
+        l10n.studyOpenMaterial,
+        Icons.open_in_full_rounded,
+        () => scope.reader.openMaterialReader(c),
+        menu: false,
+      );
+    }
     final writable = d.editable(c.layer) ? busy : l10n.studyLocked;
     if (c.type == 'text' &&
         !c.passageNote &&
@@ -406,6 +480,7 @@ CanvasActionRegistry canvasActions(CanvasScope scope) {
             : null,
       );
       await Clipboard.setData(ClipboardData(text: ref.link.toString()));
+      ClipboardAvailability.copied();
       if (scope.mounted) scope.toast(l10n.canvasCopyDone);
     }, group: learn);
   }

@@ -193,22 +193,7 @@ mixin StudyPlugins on SceneBase {
                   child: PopupMenuButton<String>(
                     tooltip: l10n.commonMore,
                     icon: const Icon(Icons.more_horiz, size: 16),
-                    onSelected: (value) async {
-                      final d = document!;
-                      if (value == 'delete') {
-                        d.removePluginObject(o.id);
-                        return;
-                      }
-                      final title = await askCardTitle(o.title);
-                      if (mounted && document == d && title != null) {
-                        d.renamePluginObject(o, title);
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      ...pluginObjectMenu(canvasScope,o),
-                      if (o.mode == 'edit') PopupMenuItem(value: 'rename', child: Text(l10n.commonRename)),
-                      PopupMenuItem(value: 'delete', child: Text(l10n.studyCardDelete)),
-                    ],
+                    itemBuilder: (_) => pluginObjectMenu(canvasScope,o),
                   ),
                 ),
               ],
@@ -234,6 +219,9 @@ mixin StudyPlugins on SceneBase {
       return _StudyPluginCard(object: object, plugin: _pluginTitle(object.pluginId));
     }
     if (matches.length != 1) return fallback;
+    final d=document!, edit=d.edit, rev=d.revision;
+    bool current()=>mounted && document==d && edit==d.edit && rev==d.revision &&
+        registry!.current(matches.single) && d.pluginById(object.id)==object;
     return Material(
       color: Theme.of(context).colorScheme.surface,
       child: PluginRenderFallback(
@@ -241,6 +229,8 @@ mixin StudyPlugins on SceneBase {
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(Space.md, _pluginActionExtent, Space.md, Space.md),
           child: PluginViewPatchScope(
+            current: current,
+            onFailure: () { if (current()) registry!.fail(object.pluginId); },
             inkPreview: () => inkPreview(object.rect),
             onPatch: (id, patch) async {
               if (id != object.pluginId || document?.pluginById(object.id) != object) {
@@ -249,7 +239,7 @@ mixin StudyPlugins on SceneBase {
               if (patch.patch['canvas'] != null && object.mode != 'edit') {
                 return;
               }
-              await pluginPatch(id, patch);
+              if(current()) await d.runAction(()=>pluginPatch(id, patch,current:current));
             },
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -340,11 +330,10 @@ mixin StudyPlugins on SceneBase {
   /// Commits a tool's `canvas` batch: checked whole against the current plugin
   /// objects, shown for approval when it overwrites or deletes, and refused
   /// whole when the canvas changed in between.
-  Future<void> pluginPatch(String pluginId, PluginViewPatch patch) async {
+  Future<void> pluginPatch(String pluginId, PluginViewPatch patch, {bool Function()? current}) async {
     final d = document, raw = patch.patch['canvas'];
     final edit=d?.edit,revision=d?.revision;
-    final slots=context.read<UiSlotRegistry?>();
-    final generation=slots?.contributions('canvas.toolbar.tools').where((c)=>c.pluginId==pluginId).firstOrNull;
+    if (current?.call()==false) return;
     if (!mounted || d == null || !enabledPlugins.contains(pluginId)) return;
     try {
       if (patch.patch['jump'] case final Map jump) {
@@ -388,7 +377,7 @@ mixin StudyPlugins on SceneBase {
       if (batch == null || !mounted || document != d) return;
       if (batch.needsApproval && !await _approvePluginBatch(batch)) return;
       if (!mounted || d != document || !enabledPlugins.contains(pluginId) ||
-          d.edit!=edit || d.revision!=revision || generation!=null&&!slots!.current(generation)) {
+          d.edit!=edit || d.revision!=revision || current?.call()==false) {
         return;
       }
       d.commitPluginBatch(batch);
@@ -593,6 +582,7 @@ class CanvasSlot extends StatelessWidget {
         child: slot.builder(context, Map.unmodifiable(data)),
       );
     } catch (_) {
+      context.read<UiSlotRegistry?>()?.builderFailed(slot);
       return fallback;
     }
   }

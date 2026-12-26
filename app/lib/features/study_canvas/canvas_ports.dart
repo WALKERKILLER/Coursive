@@ -340,7 +340,7 @@ abstract class SceneBase extends CanvasComponent {
   Future<Uint8List?> inkPreview(Rect rect);
   Future<void> exportPluginObject(StudyPluginObject o);
   Widget pluginObject(StudyPluginObject o, Rect stage, bool active);
-  Future<void> pluginPatch(String pluginId, PluginViewPatch patch);
+  Future<void> pluginPatch(String pluginId, PluginViewPatch patch, {bool Function()? current});
 }
 
 abstract class DrawingToolsBase extends CanvasComponent {
@@ -483,6 +483,8 @@ abstract class MediaBase extends CanvasComponent {
 abstract class CanvasChromeBase extends CanvasComponent {
   static const topBarHeight = CanvasToolbarLayout.height;
   CanvasChromeBase(super.canvasScope);
+  Future<void> paperSettings();
+  Future<void> pageIndex();
   Future<void> openMaterialFolder();
   void toggleShelf();
   Widget shelf();

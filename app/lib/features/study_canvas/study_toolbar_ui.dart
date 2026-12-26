@@ -351,30 +351,18 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
     );
   }
 
+  VoidCallback _run(String name) => () {
+    unawaited(canvasActions(canvasScope).execute('canvas/$name'));
+  };
+
   List<Widget> _navigationActions() => [
     _topAction('返回', Icons.arrow_back, widget.onBack),
-    _topAction('页面与材料', Icons.view_sidebar_outlined, _pageIndex),
-    _topAction(l10n.folderRoot, Icons.folder_open_outlined, openMaterialFolder),
-    _topAction(l10n.studyOpenAIConversation, Icons.forum_outlined, () {
-      final archive = canvasScope.drawer.threads
-          .where((c) => !c.canvasAside && c.id == canvasScope.drawer.activeConversation)
-          .firstOrNull;
-      if (archive != null &&
-          canvasScope.edits.selection.isEmpty &&
-          canvasScope.edits.regionSelection == null) {
-        canvasScope.drawer.activateThread(archive.id);
-      } else {
-        unawaited(canvasScope.edits.ask());
-      }
-    }, key: const ValueKey('study-ai-tab')),
+    _topAction('页面与材料', Icons.view_sidebar_outlined, _run('pages')),
+    _topAction(l10n.folderRoot, Icons.folder_open_outlined, _run('folder')),
+    _topAction(l10n.studyOpenAIConversation, Icons.forum_outlined, _run('conversation'), key: const ValueKey('study-ai-tab')),
     if (!widget.standalone)
-      _topAction(
-        l10n.studyShelf,
-        Icons.inventory_2_outlined,
-        () => toggleShelf(),
-        key: const ValueKey('study-open-shelf'),
-        selected: shelfTab != null,
-      ),
+      _topAction(l10n.studyShelf, Icons.inventory_2_outlined, _run('shelf'),
+        key: const ValueKey('study-open-shelf'), selected: shelfTab != null),
   ];
 
   // During a gesture only the history and mode buttons can change. Keep
@@ -393,11 +381,11 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
     return [
       toolbarChoice(
         () => d.canUndo,
-        (enabled) => _topAction(l10n.commonUndo, Icons.undo, enabled ? canvasScope.edits.undo : null),
+        (enabled) => _topAction(l10n.commonUndo, Icons.undo, enabled ? _run('undo') : null),
       ),
       toolbarChoice(
         () => d.canRedo,
-        (enabled) => _topAction(l10n.studyRedo, Icons.redo, enabled ? canvasScope.edits.redo : null),
+        (enabled) => _topAction(l10n.studyRedo, Icons.redo, enabled ? _run('redo') : null),
       ),
       divider(false, compact: true),
       toolbarChoice(
@@ -405,7 +393,7 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
         (selected) => _topAction(
           l10n.studyPanTool,
           Icons.pan_tool_outlined,
-          () => canvasScope.tools.chooseTool(StudyTool.pan),
+          _run('pan'),
           key: const ValueKey('study-tool-pan'),
           selected: selected,
         ),
@@ -415,22 +403,22 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
         (selected) => _topAction(
           l10n.studyReadTool,
           Icons.near_me_outlined,
-          () => canvasScope.tools.chooseTool(StudyTool.select),
+          _run('select'),
           key: const ValueKey('study-tool-select'),
           selected: selected,
         ),
       ),
       divider(false, compact: true),
-      _topAction(l10n.studyInsertTextNote, Icons.text_fields, () => canvasScope.edits.text()),
+      _topAction(l10n.studyInsertTextNote, Icons.text_fields, _run('new-text')),
       _topAction(
         l10n.studyInsertMedia,
         Icons.add,
-        canvasScope.transfer.chooseImport,
+        _run('media'),
         key: const ValueKey('study-insert'),
       ),
       divider(false, compact: true),
-      _topAction(l10n.studyLayers, Icons.layers_outlined, canvasScope.edits.layers),
-      _topAction('纸张背景', Icons.wallpaper_outlined, _paperSettings),
+      _topAction(l10n.studyLayers, Icons.layers_outlined, _run('layers')),
+      _topAction('纸张背景', Icons.wallpaper_outlined, _run('paper')),
       if (canvasScope.repository.remotePending) ...[
         TextButton(onPressed: () => canvasScope.repository.resolveRemote(true), child: const Text('保留本机')),
         TextButton(onPressed: () => canvasScope.repository.resolveRemote(false), child: const Text('采用另一端')),
@@ -464,7 +452,8 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
     ],
   );
 
-  Future<void> _paperSettings() async {
+  @override
+  Future<void> paperSettings() async {
     await showDialog<void>(
       context: context,
       builder: (c) => StatefulBuilder(
@@ -557,7 +546,8 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
     );
   }
 
-  Future<void> _pageIndex() async {
+  @override
+  Future<void> pageIndex() async {
     final selected = await showDialog<VoidCallback>(
       context: context,
       builder: (c) => Dialog(

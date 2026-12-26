@@ -175,6 +175,7 @@ class StudyCanvasState extends State<StudyCanvas>
     );
     _canvasScope.input.pinching.addListener(_canvasScope.viewport.releaseOverviewReaders);
     WidgetsBinding.instance.addObserver(this);
+    unawaited(ClipboardAvailability.refresh());
     widget.player?.position.addListener(_canvasScope.media.lessonPosition);
     if (widget.player?.playing == true || widget.playheadMs > 0) {
       _canvasScope.media.lessonPosition();
@@ -281,6 +282,7 @@ class StudyCanvasState extends State<StudyCanvas>
       _canvasScope.drawer.panelKey.currentState?.persistDraft();
     }
     if (state == AppLifecycleState.resumed) {
+      unawaited(ClipboardAvailability.refresh());
       if (_canvasScope.repository.hasUnsavedEdits &&
           !_canvasScope.repository.persistence.remotePending &&
           _canvasScope.repository.persistence.saving == null) {

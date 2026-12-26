@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/study_reference.dart';
+import '../../core/clipboard_files.dart';
 import '../../l10n/l10n.dart';
 import 'canvas_action_registry.dart';
 import 'canvas_ports.dart';
@@ -214,6 +215,7 @@ Future<void> _copy(CanvasActionRegistry r, bool cut) async {
   final data = await _selection(r);
   final text = _prefix + jsonEncode({...data, 'token': studyId()});
   await Clipboard.setData(ClipboardData(text: text));
+  ClipboardAvailability.copied();
   _liveCut = cut ? text : null;
   if (r.scope.mounted) {
     r.scope.toast(cut ? l10n.canvasPendingCut : l10n.canvasCopyDone);

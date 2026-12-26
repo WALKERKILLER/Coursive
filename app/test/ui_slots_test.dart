@@ -54,6 +54,19 @@ void main() {
     expect(registry.contributions('course.detail.sections').single.id, 'keep');
   });
 
+  testWidgets('broken builder quarantines its owner without hiding other slots', (t) async {
+    final registry=UiSlotRegistry();
+    final good=_slot('same',plugin:'good');
+    registry.replaceAll([_slot('same',builder:(_,_)=>throw StateError('broken')),good]);
+    await t.pumpWidget(ChangeNotifierProvider.value(value:registry,child: const MaterialApp(home:UiSlotOutlet(target:'course.detail.sections'))));
+    await t.pump();
+    expect(registry.failures,{'demo'});
+    expect(find.text('good:same'),findsOneWidget);
+    registry.removePlugin('demo');
+    expect(registry.current(good),isTrue);
+    expect(registry.failures,isEmpty);
+  });
+
   test('scope filters contributions and removePlugin is scoped', () {
     final registry = UiSlotRegistry();
     registry.register(_slot('global'));

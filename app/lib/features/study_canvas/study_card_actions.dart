@@ -1,4 +1,5 @@
 import 'canvas_config.dart';
+import 'canvas_actions.dart';
 import 'canvas_ports.dart';
 import '../../l10n/l10n.dart';
 
@@ -17,12 +18,12 @@ import 'study_transform.dart';
 
 mixin StudyCardActions on EditingBase {
   static const _overviewTarget = 44.0;
-  static const _overviewSize = Size(_overviewTarget * 2 + 1, _overviewTarget);
+  static const _overviewSize = Size(_overviewTarget * 2, _overviewTarget);
 
   @override
   Rect? overviewActionRect(StudyDocument d, StudyCard card) {
     final bounds = card.visualBounds;
-    if (canvasScope.viewport.visibility.showsDetail(card) ||
+    if (card.isSection || canvasScope.viewport.visibility.showsDetail(card) ||
         canvasScope.scene.runningAside(card) ||
         card == textCard ||
         !card.onCanvas ||
@@ -50,15 +51,9 @@ mixin StudyCardActions on EditingBase {
 
   @override
   Widget overviewActions(StudyDocument d, StudyCard card) {
-    Widget action(IconData icon, String label, VoidCallback run) => SizedBox.square(
-      dimension: _overviewTarget,
-      child: IconButton(
-        tooltip: label,
-        padding: EdgeInsets.zero,
-        icon: Icon(icon, size: 19, color: chrome.paperInk),
-        onPressed: run,
-      ),
-    );
+    final r=canvasActions(canvasScope);
+    final controls=[for(final a in r.actions) if(a.id=='canvas/center'||a.id=='canvas/read') a];
+    if(controls.isEmpty)return const SizedBox.shrink();
     return AnimatedBuilder(
       animation: canvasScope.viewport.cameraRevision,
       builder: (_, child) {
@@ -77,17 +72,11 @@ mixin StudyCardActions on EditingBase {
           shadowColor: chrome.shadow,
           child: Row(
             children: [
-              action(
-                Icons.center_focus_strong_rounded,
-                l10n.studyCenterCard,
-                () => canvasScope.viewport.centerCard(card),
-              ),
-              SizedBox(width: 1, height: 18, child: ColoredBox(color: chrome.line)),
-              action(
-                Icons.open_in_full_rounded,
-                l10n.studyOpenMaterial,
-                () => canvasScope.reader.openMaterialReader(card),
-              ),
+              for(final a in controls)
+                SizedBox.square(dimension:_overviewTarget,child:IconButton(
+                  tooltip:a.label,padding:EdgeInsets.zero,icon:Icon(a.icon,size:19,color:chrome.paperInk),
+                  onPressed:()=>unawaited(r.execute(a.id)),
+                )),
             ],
           ),
         ),

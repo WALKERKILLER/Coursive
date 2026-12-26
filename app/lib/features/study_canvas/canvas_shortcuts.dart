@@ -106,7 +106,8 @@ bool canvasShortcut(
     id = 'zoom-out';
   }
   if (id == null) return false;
-  final r = canvasActions(scope);
+  // A direct paste may be newer than the most recent focus event.
+  final r = canvasActions(scope, clipboard: id == 'paste' ? true : null);
   if (r['canvas/$id']?.enabled != true) return false;
   scope.document!.endNudge();
   unawaited(r.execute('canvas/$id'));

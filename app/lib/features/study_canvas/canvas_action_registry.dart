@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/clipboard_files.dart';
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import 'study_document.dart';
@@ -94,12 +95,12 @@ class CanvasAction {
 }
 
 class CanvasActionRegistry {
-  CanvasActionRegistry(this.scope, {bool clipboard = true})
+  CanvasActionRegistry(this.scope, {bool? clipboard})
     : document = scope.document!,
       selection = SelectionContext(
         scope,
         scope.document!,
-        clipboard: clipboard,
+        clipboard: clipboard ?? ClipboardAvailability.available,
       );
   final CanvasScope scope;
   final StudyDocument document;

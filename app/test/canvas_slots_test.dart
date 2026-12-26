@@ -110,6 +110,8 @@ void main() {
           ),
       ]);
       await t.pumpAndSettle();
+      expect(slots.failures, isEmpty);
+      expect(slots.contributions('canvas.toolbar.tools'), hasLength(100));
       expect(bars(), before);
       for (final k in ['study-plugins', 'study-paste-link']) {
         expect(find.byKey(ValueKey(k)), findsNothing);

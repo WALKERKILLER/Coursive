@@ -192,10 +192,12 @@ Future<(ShellFixtureApi, AssistantController)> pump(
         ..canvases = canvases
         ..searchHits = searchHits;
   final app = _FixtureApp(api, home);
-  if (home == null) app.courses = [
+  if (home == null) {
+    app.courses = [
     Course({'id': 'new','spaceId':'course:new', 'title': 'Current Pack', 'term': '2026'}),
     Course({'id': 'old', 'title': 'History Pack', 'term': '2025'}),
   ];
+  }
   final agent = _Agent(app);
   final profile = await UserProfile.load()
     ..showQuote = false;

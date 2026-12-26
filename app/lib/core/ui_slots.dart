@@ -83,6 +83,12 @@ class UiSlotRegistry extends ChangeNotifier {
   bool current(UiSlotContribution c) =>
       !_failures.contains(c.pluginId) && identical(_byTarget[c.target]?[c.registrationKey], c);
 
+  void builderFailed(UiSlotContribution slot) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (current(slot)) fail(slot.pluginId);
+    });
+  }
+
   void fail(String id) {
     if (_failures.add(id)) notifyListeners();
   }
@@ -103,8 +109,9 @@ class UiSlotRegistry extends ChangeNotifier {
     _failures..clear()..addAll(invalid);
     for (final entry in plugins.entries) {
       final keys = <String>{};
-      final valid = entry.key.isNotEmpty && !entry.key.contains('/') && entry.value.every((c) =>
-          c.id.isNotEmpty && keys.add('id/${c.target}/${c.id}') &&
+      final valid = entry.key.isNotEmpty && entry.key != 'canvas' && !RegExp(r'[/\s]').hasMatch(entry.key) && entry.value.every((c) =>
+          c.id.isNotEmpty && !RegExp(r'[/\s]').hasMatch(c.id) &&
+          keys.add('id/${c.target.startsWith("canvas.") ? "canvas" : c.target}/${c.registrationKey}') &&
           (c.mode != UiSlotMode.keyed || keys.add('key/${c.target}/${c.slotKey}')));
       if (!valid || keys.any(claimed.contains) || _failures.contains(entry.key)) {
         _failures.add(entry.key);
@@ -230,6 +237,7 @@ class _SlotHost extends StatelessWidget {
         Map<String, dynamic>.unmodifiable(context_),
       );
     } catch (_) {
+      _maybeRegistry(context)?.builderFailed(contribution);
       return fallback ?? const SizedBox.shrink();
     }
   }
@@ -252,6 +260,7 @@ class _ChainSlot extends StatelessWidget {
       try {
         return c.builder(context, Map<String, dynamic>.unmodifiable(context_));
       } catch (_) {
+        _maybeRegistry(context)?.builderFailed(c);
         continue;
       }
     }

@@ -68,8 +68,7 @@ void registerPluginActions(
       );
     }
   }
-  if (object != null) return;
-  for (final o in d.pluginObjects) {
+  for (final o in object == null ? d.pluginObjects : [object]) {
     void entry(
       String verb,
       String label,
@@ -79,10 +78,10 @@ void registerPluginActions(
       r.register(
         CanvasAction(
           'canvas/$verb-${Uri.encodeComponent(o.id)}',
-          '$label · ${o.title}',
+          object == null ? '$label · ${o.title}' : label,
           icon,
           run,
-          menu: false,
+          menu: object != null,
           group: CanvasGroup.extra,
         ),
       );
@@ -103,9 +102,24 @@ void registerPluginActions(
       Icons.download,
       () => scope.scene.exportPluginObject(o),
     );
-    entry('remove', l10n.studyPluginObjectRemove, Icons.delete_outline, () {
-      d.removePluginObject(o.id);
-    });
+    if (o.mode == 'edit') {
+      entry('rename', l10n.commonRename, Icons.edit_outlined, () async {
+        final title = await scope.scene.askCardTitle(o.title);
+        if (title != null &&
+            r.selection.matches(scope, d) &&
+            d.pluginById(o.id) == o) {
+          d.renamePluginObject(o, title);
+        }
+      });
+    }
+    entry(
+      'remove',
+      object == null ? l10n.studyPluginObjectRemove : l10n.studyCardDelete,
+      Icons.delete_outline,
+      () {
+        d.removePluginObject(o.id);
+      },
+    );
   }
 }
 
@@ -116,7 +130,9 @@ List<PopupMenuEntry<String>> pluginObjectMenu(
   final r = CanvasActionRegistry(scope);
   registerPluginActions(r, null, object: o);
   return [
-    for (final a in r.actions.take(4))
+    for (final a in CanvasActionRegistry.menu(
+      r.actions,
+    ).values.expand((g) => g))
       PopupMenuItem<String>(
         onTap: () => unawaited(r.execute(a.id)),
         child: Text(a.label),
@@ -220,7 +236,9 @@ Future<void> _open(
                   : () => scene.inkPreview(bounds),
               onPatch: (owner, patch) async {
                 if (!ctx.mounted || owner != id || !current()) return;
-                await d.runAction(() => scene.pluginPatch(owner, patch));
+                await d.runAction(
+                  () => scene.pluginPatch(owner, patch, current: current),
+                );
                 if (ctx.mounted &&
                     d.edit != edit &&
                     ModalRoute.isCurrentOf(ctx) == true) {
