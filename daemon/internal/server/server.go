@@ -295,6 +295,11 @@ func (s *Server) Handler() http.Handler {
 	h("DELETE /api/canvases/{id}", s.deleteCanvas)
 	mux.HandleFunc("GET /api/canvases/{id}/bundle", s.canvasBundle)
 	h("POST /api/canvases/import-bundle", s.importCanvasBundle)
+	h("GET /api/canvases/{id}/reference", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		p, e := s.Lib.Boards.PreviewPortal(r.Context(), r.URL.Query().Get("link"))
+		return p, studyError(e)
+	})
+	h("POST /api/canvases/{id}/transfer", s.transferSelection)
 	h("POST /api/canvases/{id}/fork-card", s.forkCard)
 	mux.Handle("POST /api/canvases/{id}/signals", s.Agent)
 	mux.Handle("GET /api/canvases/{id}/signals/{receipt}", s.Agent)

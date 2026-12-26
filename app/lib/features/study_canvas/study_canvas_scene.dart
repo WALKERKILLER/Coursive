@@ -283,8 +283,9 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
       Stack(
         clipBehavior: Clip.none,
         children: [
+          for (final c in mounted) if(c.isSection) _placedCard(c,stage,overviewCard,richCard),
           ..._worldLinks(d, stage),
-          for (final c in mounted) _placedCard(c, stage, overviewCard, richCard),
+          for (final c in mounted) if(!c.isSection) _placedCard(c, stage, overviewCard, richCard),
           for (final o in d.pluginsIn(stage)) pluginObject(o, stage, enabledPlugins.contains(o.pluginId)),
           for (final preview in [false, true]) _worldInk(d, stage, budget, preview: preview),
         ],

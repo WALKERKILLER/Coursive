@@ -7,6 +7,7 @@ import '../player/pdf_dock.dart';
 import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;
 import 'canvas_config.dart';
 import 'canvas_workspace.dart';
+import 'canvas_portal.dart';
 export 'canvas_config.dart';
 
 import 'dart:async';
@@ -223,6 +224,13 @@ class StudyCanvasState extends State<StudyCanvas>
     persistence.syncSubscription = widget.api.sse('/api/events').listen((e) {
       _retryDelayMs = 500;
       final data = e['data'] as Map?;
+      if(e['type']=='canvas_changed'||e['type']=='sync_done'||e['type']=='desk_changed'){
+        portalChanges(_canvasScope).value++;
+      }
+      if(e['type']=='canvas_transfer' && (data?['source']==widget.canvasId||data?['target']==widget.canvasId) &&
+          !_canvasScope.edits.selectionBusy){
+        unawaited(_canvasScope.repository.refreshFromSync(targeted:true));
+      }
       if (e['type'] == 'desk_folder_receipt' && data?['canvas_id'] == (widget.canvasId)) {
         _canvasScope.desk.folderReceipt(data!);
       }
@@ -356,6 +364,7 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     _eventRetry?.cancel();
     _canvasScope.repository.persistence.syncSubscription?.cancel();
+    _canvasScope.edits.highlightTimer?.cancel();
     _canvasScope.input.shapeTimer?.cancel();
     _canvasScope.input.predictionExpiry?.cancel();
     unawaited(_canvasScope.input.stylusEvents?.cancel());

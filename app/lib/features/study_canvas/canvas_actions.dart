@@ -10,6 +10,7 @@ import 'canvas_arrangement.dart';
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import 'canvas_commands.dart';
+import 'canvas_graph_actions.dart';
 import 'canvas_tool_widgets.dart';
 import 'canvas_view_commands.dart';
 import 'study_arrangement.dart';
@@ -97,7 +98,9 @@ CanvasActionRegistry canvasActions(CanvasScope scope) {
       view.visit(false);
     },
     shortcut: '[',
-    reason: scope.viewport.motion.canVisit(d,false) ? null : l10n.commonDisabled,
+    reason: scope.viewport.motion.canVisit(d, false)
+        ? null
+        : l10n.commonDisabled,
     menu: false,
   );
   add(
@@ -108,7 +111,9 @@ CanvasActionRegistry canvasActions(CanvasScope scope) {
       view.visit(true);
     },
     shortcut: ']',
-    reason: scope.viewport.motion.canVisit(d,true) ? null : l10n.commonDisabled,
+    reason: scope.viewport.motion.canVisit(d, true)
+        ? null
+        : l10n.commonDisabled,
     menu: false,
   );
   add(
@@ -394,6 +399,11 @@ CanvasActionRegistry canvasActions(CanvasScope scope) {
         card?.id ?? s.strokes.single,
         ink: card == null,
         page: (card?.page ?? 0) > 0 ? card?.page : null,
+        seconds: card?.type == 'lecture'
+            ? scope.widget.playheadMs ~/ 1000
+            : card?.type == 'video'
+            ? (scope.media.localVideoTimes[card?.id] ?? 0) ~/ 1000
+            : null,
       );
       await Clipboard.setData(ClipboardData(text: ref.link.toString()));
       if (scope.mounted) scope.toast(l10n.canvasCopyDone);
@@ -749,6 +759,7 @@ CanvasActionRegistry canvasActions(CanvasScope scope) {
       menu: false,
     );
   }
+  registerGraphActions(r, card);
   registerPluginActions(r, card);
   return r;
 }

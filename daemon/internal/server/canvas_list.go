@@ -108,6 +108,22 @@ func (s *Server) unifiedSearch(w http.ResponseWriter, r *http.Request) (any, err
 
 // forkCard copies a card from another canvas into this one's files. The app
 // places the copy and saves it.
+func (s *Server) transferSelection(_ http.ResponseWriter, r *http.Request) (any, error) {
+	var q board.TransferRequest
+	if err := decode(r, &q); err != nil {
+		return nil, err
+	}
+	result, err := s.Lib.Boards.Transfer(r.Context(), r.PathValue("id"), q)
+	if err == nil {
+		s.Bus.Publish("canvas_transfer", result)
+		s.canvasChanged(result.Target)
+		if q.Move || q.Undo != "" {
+			s.canvasChanged(result.Source)
+		}
+	}
+	return result, studyError(err)
+}
+
 func (s *Server) forkCard(w http.ResponseWriter, r *http.Request) (any, error) {
 	var p struct {
 		SourceCanvasID string `json:"source_canvas_id"`

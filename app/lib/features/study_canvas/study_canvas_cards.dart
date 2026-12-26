@@ -1,5 +1,6 @@
 import 'anchor_hotspot.dart';
 import 'canvas_action_menu.dart';
+import 'canvas_actions.dart';
 import 'canvas_config.dart';
 import 'canvas_pointer_policy.dart';
 import 'canvas_ports.dart';
@@ -274,6 +275,23 @@ mixin CanvasCards on SceneBase {
       return c.derivedAsideCard ? SizedBox(width: passageActionWidth, child: button) : button;
     }
 
+    if(c.isSection) {
+      final tone=Color(c.sectionColor!);
+      return DecoratedBox(
+        decoration: BoxDecoration(color:tone.withValues(alpha:.08),border:Border.all(color:tone.withValues(alpha:.45),width:1.5),borderRadius:BorderRadius.circular(18)),
+        child:Align(alignment:Alignment.topLeft,child:Container(
+          height:40, padding:const EdgeInsets.symmetric(horizontal:12),
+          child:Row(children:[
+            Icon(Icons.dashboard_outlined,color:tone,size:18),const SizedBox(width:10),
+            Expanded(child:Text(cardHeader(c),maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.titleMedium)),
+            SizedBox(key:cardHeaderActions.putIfAbsent(c.id,()=>GlobalKey()),child:Row(mainAxisSize:MainAxisSize.min,children:[
+              action(c.collapsed?l10n.canvasSectionOpen:l10n.canvasSectionClose,c.collapsed?Icons.unfold_more:Icons.unfold_less,
+              (){selectCanvasCard(canvasScope,c);canvasActions(canvasScope).execute('canvas/toggle-section');}),
+              Builder(builder:(ctx)=>action(l10n.studyCardMore,Icons.more_horiz,()=>openCanvasMenu(canvasScope,anchor:ctx,card:c))),
+            ])),
+          ]),
+        )));
+    }
     final pdfColumn = c.type == 'pdfdoc' && c.pdfColumn.isNotEmpty;
     final aside = c.canvasAside;
     final fitAside = !c.collapsed && c.fitsAsideHeight;

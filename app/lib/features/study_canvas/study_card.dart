@@ -224,7 +224,9 @@ class StudyCard {
         );
   Offset contentPoint(Offset p) =>
       mapWorld(p, -rotation - quarterTurns * math.pi / 2);
-  bool containsWorld(Offset p) => rect.contains(mapWorld(p, -rotation));
+  bool containsWorld(Offset p) => isSection
+      ? (rect.topLeft & Size(rect.width, 42)).contains(p)
+      : rect.contains(mapWorld(p, -rotation));
   List<Map> textBoxes;
   List<StudyBlock> blocks;
   List<StudyAnchor> sources;
@@ -268,7 +270,8 @@ class StudyCard {
   bool get passageLinked => canvasAside || passageNote;
   bool get textPinnedAnswer => type == 'text' && pinnedAnswer;
   bool get derivedAsideCard => passageLinked || textPinnedAnswer;
-  bool get onCanvas => type != 'conversation' || canvasAside;
+  bool hiddenBySection = false;
+  bool get onCanvas => !hiddenBySection && (type != 'conversation' || canvasAside);
   bool get duplicable => type != 'lecture' && type != 'conversation';
   bool get readerCard => generated || markdownReader;
   bool get readingSurface =>

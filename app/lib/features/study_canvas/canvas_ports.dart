@@ -102,7 +102,7 @@ abstract class DocumentRepositoryBase extends CanvasComponent {
   bool get externalAttached; set externalAttached(bool value);
   Map<String, Object>? get externalViewport;
   Future<void> touchExternalDesk();
-  Future<void> loadDocument({Map? synced, bool targeted = false, int? replacingSeed, bool adoptingRemote = false});
+  Future<void> loadDocument({Map? synced, bool targeted = false, int? replacingSeed, bool adoptingRemote = false, bool preserveHistory = false});
   Future<void> refreshFromSync({bool refreshNotes = false, bool targeted = false});
   Future<void> resolveRemote(bool keepLocal);
   Future<bool> checkpointRecoveryDraft(StudyDocument d);
@@ -236,6 +236,7 @@ abstract class EditingBase extends CanvasComponent {
   Set<String> get selection;
   StudySelection get detail;
   Rect? get regionSelection; set regionSelection(Rect? value);
+  Timer? get highlightTimer; set highlightTimer(Timer? value);
   Rect? get sourceHighlight; set sourceHighlight(Rect? value);
   bool get editingCanvas;
   bool get wholeCardSelected;

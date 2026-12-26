@@ -383,7 +383,7 @@ mixin StudyTransforms on EditingBase {
     final bounds = selectionReady ? selectionBounds : boundsOfSelection();
     if (bounds == null) return const SizedBox.shrink();
     final single = singleFrameCard;
-    final showGrips = regionCanTransform && !(selectionReady && cropOnly);
+    final showGrips = single?.isSection != true && regionCanTransform && !(selectionReady && cropOnly);
     if (actions == null && !selectionReady && !showGrips && single?.positionLocked != true) {
       return const SizedBox.shrink();
     }

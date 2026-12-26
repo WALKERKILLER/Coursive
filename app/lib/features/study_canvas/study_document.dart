@@ -74,6 +74,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   List<StudyCard> get cards => _cards;
   @override
   set cards(List<StudyCard> values) => _cards.replaceRange(0, _cards.length, values);
+  bool get hasSections => _cards.sections.isNotEmpty;
   Iterable<StudyCard> get derivedCards => _cards.ordered(_cards.derived);
   @override
   StudyCard? cardById(String id) => _cards.byId(id);
@@ -163,7 +164,8 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   StudyConnection? connectionById(String id) => _edges.byId(id);
   Iterable<StudyConnection> connectionsFor(Iterable<String> ids) =>
       _edges.ordered({for (final id in ids) ...?_edges.adjacent[id]});
-  Iterable<StudyConnection> connectionsIn(Rect area) => _edges.within(area.inflate(math.max(120 / zoom, 60)));
+  Iterable<StudyConnection> connectionsIn(Rect area) => _edges.within(area.inflate(math.max(120 / zoom, 60)))
+      .where((c) => !hasSections || cardById(c.from)?.hiddenBySection!=true && cardById(c.to)?.hiddenBySection!=true);
 
   /// Persistent plugin output (`pluginfabric.CanvasObject`), saved as
   /// `plugin_objects` in format 5. The canvas draws them and never hit-tests
@@ -219,7 +221,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     if (!visible(s.layer)) return false;
     if (s.anchor.isEmpty) return true;
     final card = cardById(s.anchor);
-    return card == null || (!card.collapsed && (s.page == 0 || card.page == s.page));
+    return card == null || (!card.hiddenBySection && !card.collapsed && (s.page == 0 || card.page == s.page));
   }
 
   bool editable(String id) => layers.any((a) => a.id == id && a.visible && !a.locked);
@@ -285,6 +287,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     if (d.cards.any((card) => card.positionLocked)) {
       d.formatVersion = math.max(d.formatVersion, _positionLockFormat);
     }
+    d._cards.syncSections();
     return d;
   }
   DocumentModel() {
@@ -545,6 +548,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
 
   @override
   void changed() {
+    _cards.syncSections();
     edit++;
     notifyListeners();
   }

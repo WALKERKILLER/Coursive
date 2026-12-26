@@ -50,6 +50,13 @@ List<Widget> primaryCanvasActions(CanvasScope scope, {StudyCard? directCard}) {
   ];
 }
 
+void selectCanvasCard(CanvasScope scope, StudyCard card) {
+  final e=scope.edits;
+  e.clearSelection();
+  e.selection.add(card.id);
+  e.refreshSelection();
+}
+
 Future<void> openCanvasMenu(
   CanvasScope scope, {
   BuildContext? anchor,
@@ -58,9 +65,7 @@ Future<void> openCanvasMenu(
 }) async {
   final e = scope.edits;
   if (card != null && !e.selection.contains(card.id)) {
-    e.clearSelection();
-    e.selection.add(card.id);
-    e.refreshSelection();
+    selectCanvasCard(scope,card);
   }
   final registry = canvasActions(scope);
   final groups = CanvasActionRegistry.menu(registry.actions);

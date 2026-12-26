@@ -116,6 +116,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
   @override
   final detail = StudySelection();
   @override
+  Timer? highlightTimer;
   Rect? regionSelection, sourceHighlight;
   @override
   bool get editingCanvas =>
