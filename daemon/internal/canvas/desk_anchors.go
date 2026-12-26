@@ -119,7 +119,16 @@ func undoAnchor(d *StudyDocument, op DeskOperation) bool {
 			continue
 		}
 		expected := StudyConnection{ID: a.ID, From: a.Source.Card, To: a.Target.Card, Label: a.Preview, AnchorLink: &a}
-		if !reflect.DeepEqual(edge, expected) || !verifyEndpoint(d, &a.Source, false) || !verifyEndpoint(d, &a.Target, false) {
+		// Undo owns the unchanged edge, not the current text at either end.
+		// A later learner edit may have made the original quote stale.
+		editable := func(l Locator) bool {
+			if l.Kind == "ink" {
+				return verifyEndpoint(d, &l, false)
+			}
+			c := deskCard(d, l.Card)
+			return c != nil && !c.PositionLocked && deskEditable(d, c.Layer)
+		}
+		if !reflect.DeepEqual(edge, expected) || !editable(a.Source) || !editable(a.Target) {
 			return false
 		}
 		d.Connections = slices.Delete(slices.Clone(d.Connections), i, i+1)
