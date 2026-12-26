@@ -30,6 +30,11 @@ export 'study_plugin_objects.dart';
 
 typedef StudyDocument = DocumentModel;
 
+class _ActionHistory {
+  HistorySnapshot? first;
+  bool active = true;
+}
+
 class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   static const currentFormatVersion = 9;
   static const _positionLockFormat = 8;
@@ -40,6 +45,8 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   bool canAddObjects([int delta = 1]) => cards.length + pluginObjects.length + delta <= _maxObjects;
   static const _anchorFormat = 9;
   int revision = 0, edit = 0, formatVersion = 3;
+  (int,int)? localSave;
+
 
   /// The plugin-object revision a plugin batch is checked against. It moves on
   /// every change to [pluginObjects], undo and redo included, and is not saved.
@@ -502,7 +509,34 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
 
   void checkpointInkTail(int start) => _record(AppendUndo(start, strokes.sublist(start)));
 
+  // Only checkpoints made by this action share its undo. An unrelated input
+  // event while awaiting a picker remains in its own zone and history entry.
+  final _actionKey = Object();
+  Future<bool> runAction(FutureOr<void> Function() run) async {
+    final transaction = _ActionHistory();
+    try {
+      await runZoned(() async { await run(); }, zoneValues: {_actionKey: transaction});
+      return transaction.first != null;
+    } catch (_) {
+      if (transaction.first != null && _undo.lastOrNull == transaction.first) {
+        _undo.removeLast();
+        transaction.first!.restore(this);
+      }
+      rethrow;
+    } finally {
+      transaction.active = false;
+    }
+  }
+
   void _record(DocumentUndo step) {
+    final action = Zone.current[_actionKey] as _ActionHistory?;
+    if (action != null && action.active) {
+      if (action.first != null) {
+        if (action.first != _undo.lastOrNull) throw StateError(l10n.studySelectionChanged);
+        return;
+      }
+      step = action.first = step is HistorySnapshot ? step : HistorySnapshot(this);
+    }
     endNudge();
     _undo.add(step);
     if (_undo.length > 40) _undo.removeAt(0);

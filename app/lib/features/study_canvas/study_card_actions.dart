@@ -12,7 +12,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'study_document.dart';
-import 'study_interaction_widgets.dart';
 import 'study_selection_geometry.dart';
 import 'study_transform.dart';
 
@@ -96,67 +95,10 @@ mixin StudyCardActions on EditingBase {
     );
   }
 
-  @override
-  List<Widget> cardSelectionActions(StudyCard card) {
-    final d = document!;
-    final busy = selectionBusy || canvasScope.repository.importing;
-    final destination = !busy && d.editable(d.activeLayer);
-    final editable = !busy && d.canTransformCard(card);
-    final recordingId = (card.type == 'video' || card.type == 'lecture')
-        ? canvasScope.media.lectureLinks.recordingId(card)
-        : '';
-    final handouts = recordingId.isEmpty
-        ? const <StudyCard>[]
-        : canvasScope.media.lectureLinks.relatedDocuments(recordingId);
-    final removable = !busy && d.canRemoveCard(card);
-    return [
-      if (handouts.isNotEmpty)
-        CanvasBarAction(
-          icon: Icons.menu_book_outlined,
-          tooltip: l10n.handoutRelated,
-          onPressed: () => canvasScope.media.locateDocument(handouts),
-        ),
-      if (editable && destination && card.type == 'image' && card.path.isNotEmpty)
-        CanvasBarAction(
-          icon: Icons.crop_rounded,
-          tooltip: l10n.studyCropRectangle,
-          onPressed: () => selectionJob(() => _cropCardImage(card, free: false)),
-        ),
-      if (editable && destination && card.type == 'image' && card.path.isNotEmpty)
-        CanvasBarAction(
-          icon: Icons.gesture_rounded,
-          tooltip: l10n.studyCropFreehand,
-          onPressed: () => selectionJob(() => _cropCardImage(card, free: true)),
-        ),
-      if (!busy && d.editable(card.layer))
-        CanvasBarAction(
-          icon: card.positionLocked ? Icons.lock_open_outlined : Icons.lock_outline,
-          tooltip: card.positionLocked ? l10n.studyUnlockPosition : l10n.studyLockPosition,
-          onPressed: () {
-            d.checkpoint();
-            card.positionLocked = !card.positionLocked;
-            d.changed();
-          },
-        ),
-      if (removable)
-        CanvasBarAction(
-          icon: Icons.delete_outline_rounded,
-          tooltip: l10n.commonDelete,
-          color: chrome.danger,
-          onPressed: deleteSelection,
-        ),
-    ];
-  }
-
-  @override
-  Widget cardSelectionBar(StudyCard card) => KeyedSubtree(
-    key: cardActionsKey,
-    child: selectionBar(directCard: card),
-  );
-
   // Crop original image pixels independently of the card's canvas transform.
   // A new asset preserves the source image and ink that references its frame.
-  Future<void> _cropCardImage(StudyCard card, {required bool free}) async {
+  @override
+  Future<void> cropCardImage(StudyCard card, {required bool free}) async {
     final d = document!, edit = d.edit;
     checkSelectionEdit(d, edit);
     final bytes = await widget.api.studyImageBytes(card.path);

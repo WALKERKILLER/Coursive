@@ -43,16 +43,14 @@ void main() {
     ]);
   });
 
-  test('duplicate keyed keys reject the whole replaceAll batch', () {
+  test('duplicate keyed slots quarantine their owner and keep other providers live', () {
     final registry = UiSlotRegistry();
-    registry.register(_slot('keep'));
-    expect(
-      () => registry.replaceAll([
-        _slot('a', mode: UiSlotMode.keyed, key: 'card'),
-        _slot('b', mode: UiSlotMode.keyed, key: 'card'),
-      ]),
-      throwsArgumentError,
-    );
+    registry.replaceAll([
+      _slot('a', mode: UiSlotMode.keyed, key: 'card'),
+      _slot('b', mode: UiSlotMode.keyed, key: 'card'),
+      _slot('keep',plugin:'good'),
+    ]);
+    expect(registry.failures,{'demo'});
     expect(registry.contributions('course.detail.sections').single.id, 'keep');
   });
 

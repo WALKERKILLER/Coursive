@@ -33,6 +33,8 @@ class _Lease {
 final _sessions = Expando<ValueNotifier<_Lease?>>();
 ValueNotifier<_Lease?> _session(CanvasScope owner) => _sessions[owner] ??= ValueNotifier<_Lease?>(null);
 
+bool widgetSessionActive(CanvasScope scope) => _sessions[scope]?.value != null;
+
 void openWidgetFocus(BuildContext context, CanvasScope owner, StudyCard card) {
   if (!canvasFabricEnabled(owner) || owner.document?.editable(card.layer) != true) return;
   owner.drawer.panelKey.currentState?.dismiss();

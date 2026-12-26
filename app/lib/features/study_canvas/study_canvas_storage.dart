@@ -459,6 +459,7 @@ class DocumentRepository extends DocumentRepositoryBase {
     if (!_isOpenDocument(d)) return;
     d.formatVersion = math.max(d.formatVersion, payload['version'] as int);
     d.revision = (out['revision'] as num).toInt();
+    d.localSave = (d.revision,edit);
     d.baseHash = out['base_hash'] as String? ?? '';
     persistence.savedEdit = edit;
   }

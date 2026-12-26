@@ -609,7 +609,15 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
           actions = null;
         }
         if (card != null && canvasScope.edits.transformSession == null) {
-          actions ??= canvasScope.edits.cardSelectionBar(card);
+          actions ??= KeyedSubtree(key:canvasScope.edits.cardActionsKey,
+            child:canvasScope.edits.selectionBar(directCard:card));
+        }
+        if (card == null && direct && !canvasScope.edits.selectionReady &&
+            canvasScope.edits.transformSession == null &&
+            (canvasScope.edits.selection.isNotEmpty || canvasScope.edits.detail.strokeIds.isNotEmpty)) {
+          actions = KeyedSubtree(key:canvasScope.edits.cardActionsKey,child:canvasScope.edits.selectionBar());
+        } else if (card == null) {
+          actions = null;
         }
         return Stack(
           fit: StackFit.expand,

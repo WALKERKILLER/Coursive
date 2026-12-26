@@ -1,4 +1,5 @@
 import 'canvas_ports.dart';
+import 'canvas_action_menu.dart';
 import 'study_stylus.dart';
 import 'study_shape_interaction.dart';
 import '../../core/stylus_contact.dart';
@@ -276,6 +277,10 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
     final point = canvasScope.viewport.toWorld(e.localPosition);
     final card = canvasScope.viewport.visibility.cardAt(d, point);
     if (canvasScope.edits.textCard?.containsWorld(point) == true) return;
+    if (e.kind == PointerDeviceKind.mouse && e.buttons == kSecondaryMouseButton && !contacts.active) {
+      unawaited(openCanvasMenu(canvasScope,at:e.position,card:card));
+      return;
+    }
     final actions = card == null
         ? null
         : canvasScope.scene.cardHeaderActions[card.id]?.currentContext?.findRenderObject() as RenderBox?;
