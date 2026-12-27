@@ -266,6 +266,76 @@ void main() {
     expect(selected, isEmpty);
   });
 
+  test('pressure grazes still distinguish a hit from a miss far from the origin', () {
+    final d = sheet();
+    addTearDown(d.dispose);
+    // At this offset the native intersection can reject the two adjoining
+    // pressure-dependent outlines. None of the centers lies inside the box.
+    const origin = Offset(1000000, -1000000);
+    d.strokes.add(
+      StudyStroke(
+        id: 'brush',
+        layer: 'main',
+        width: 39.8,
+        brush: const StudyBrush(family: 'brush', pressure: 1),
+        color: 0xff112233,
+        points: [
+          InkPoint(origin + const Offset(166, 255.4), .8),
+          InkPoint(origin + const Offset(204, 241.6), 0),
+          InkPoint(origin + const Offset(242, 242.9), .7),
+        ],
+      ),
+    );
+    List<Offset> box(double height) => [
+      origin,
+      origin + const Offset(300, 0),
+      origin + Offset(300, height),
+      origin + Offset(0, height),
+    ];
+    expect(d.strokesInPolygon(box(240)), {'brush'});
+    expect(d.strokesInPolygon(box(232)), isEmpty);
+  });
+
+  test('a narrow lasso between samples keeps pressure, taper and cap geometry at release', () {
+    final d = sheet();
+    addTearDown(d.dispose);
+    for (final (id, brush) in [
+      ('round', const StudyBrush(pressure: 1)),
+      ('taper', const StudyBrush(taperStart: 1, taperEnd: 1)),
+      ('square', const StudyBrush(squareTip: true)),
+      ('marker', const StudyBrush(family: 'highlighter')),
+    ]) {
+      d.strokes.add(
+        StudyStroke(
+          id: id,
+          layer: 'main',
+          width: 6,
+          tool: id == 'marker' ? 'highlighter' : 'pen',
+          brush: brush,
+          color: 0xff345678,
+          points: [
+            for (var i = 0; i <= 20; i++) InkPoint(Offset(i * 12.0, 50), i >= 10 && i <= 12 ? 1 : .05),
+          ],
+        ),
+      );
+    }
+    // None of these narrow cuts contains a sample center. Compare the
+    // result to full, untrimmed brush outlines at the ends and middle.
+    for (final x in [-2.0, 5.0, 41.0, 125.0, 139.0, 233.0, 241.0]) {
+      final box = Rect.fromLTWH(x, 52, 2, 3);
+      final full = <String>{
+        for (final s in d.strokes)
+          if (!Path.combine(
+            PathOperation.intersect,
+            Path()..addRect(box),
+            studyStrokeOutline(s),
+          ).getBounds().isEmpty)
+            s.id,
+      };
+      expect(d.strokesInPolygon([box.topLeft, box.topRight, box.bottomRight, box.bottomLeft]), full);
+    }
+  });
+
   test('the square end of a single highlighter dab is part of the lasso outline', () {
     final d = sheet();
     addTearDown(d.dispose);
