@@ -153,7 +153,6 @@ abstract class InkInputBase extends CanvasComponent {
   double get pressureThreshold; set pressureThreshold(double value);
   bool get pressureEraser; set pressureEraser(bool value);
   bool get usingTemporaryEraser;
-  Timer? get shapeTimer; set shapeTimer(Timer? value);
   GlobalKey get inputSurface;
   StreamSubscription? get stylusEvents; set stylusEvents(StreamSubscription? value);
   Timer? get predictionExpiry; set predictionExpiry(Timer? value);
@@ -163,10 +162,10 @@ abstract class InkInputBase extends CanvasComponent {
   int get acceptedPredictions; set acceptedPredictions(int value);
   int? get lastRealStylusTime; set lastRealStylusTime(int? value);
   Offset get lastRealStylusPosition; set lastRealStylusPosition(Offset value);
-  Offset? get shapeHoldOrigin; set shapeHoldOrigin(Offset? value);
-  Offset? get shapeHandle; set shapeHandle(Offset? value);
-  StudyShape? get pendingShape; set pendingShape(StudyShape? value);
-  List<InkPoint>? get shapePreview; set shapePreview(List<InkPoint>? value);
+  StudyShape? get pendingShape;
+  StudyShape? get handleShape;
+  bool get movingShapeHandle;
+  List<InkPoint>? get shapePreview;
   ValueNotifier<bool> get pinching;
   bool get pdfPinching;
   Rect? get marquee; set marquee(Rect? value);
@@ -186,7 +185,7 @@ abstract class InkInputBase extends CanvasComponent {
   void up(PointerEvent e);
   void resetShape();
   void watchShape(PointerEvent event);
-  void adjustShape(Offset point);
+  bool cancelShapePreview();
   Future<void> startStylus();
   Future<void> configureStylus();
   void clearPrediction();

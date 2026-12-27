@@ -12,7 +12,7 @@ import '../../core/ui_slots.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
-import 'canvas_ink_pictures.dart';
+import 'retained_ink.dart';
 import 'canvas_snap.dart';
 
 import 'dart:async';
@@ -470,11 +470,11 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
                 final session = canvasScope.edits.transformSession;
                 final raw = preview
                     ? canvasScope.input.inkGesture.prefix.where((s) => s.bounds.overlaps(stage))
-                    : d.inkIn(stage, include: session?.strokeIds ?? const []);
+                    : d.inkIn(stage, include: session?.strokeIds ?? const [], markdown: false);
                 final inline = canvasScope.reader.inlinePDF;
                 final dark = canvasScope.bars.dark;
                 final ink = CanvasInkScene.visible(d, raw, inline, dark);
-                if (ink.isEmpty) return const SizedBox.shrink();
+                if (preview && ink.isEmpty) return const SizedBox.shrink();
                 if (!preview && session != null && session.originalInk.isNotEmpty) {
                   return CanvasInkScene.dragging(
                     ink,
@@ -483,7 +483,19 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
                     canvasScope.viewport.visibility.pictures,
                   );
                 }
-                return _inkLayers(d, stage, ink, budget, preview: preview);
+                final history = _inkLayers(d, stage, ink, budget, preview: preview);
+                if (preview) return history;
+                return RetainedInk(
+                  stage: stage,
+                  pictures: canvasScope.viewport.visibility.pictures,
+                  changes: d.inkChanges.world,
+                  history: RepaintBoundary(child: history),
+                  project: (added) => [
+                    for (final (mark, tone) in CanvasInkScene.visible(d, added, inline, dark))
+                      if (d.worldStroke(mark) case final world when world.bounds.overlaps(stage))
+                        (world, tone),
+                  ],
+                );
               },
             ),
           ),
@@ -497,36 +509,24 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     CanvasRasterBudget budget, {
     required bool preview,
   }) {
-    const stride = CanvasInkPictures.batchSize;
-    final tail = ink.length ~/ stride * stride;
-    final history = ink.take(tail).toList();
-    Rect? historyBounds;
-    for (final (stroke, _) in history) {
-      historyBounds = historyBounds?.expandToInclude(stroke.bounds) ?? stroke.bounds;
-    }
-    final area = historyBounds?.inflate(1).intersect(stage);
+    final pictures = canvasScope.viewport.visibility.pictures;
+    final prefix = inkRasterPrefix(ink, budget, preview: preview);
+    if (prefix == null) return CustomPaint(painter: CanvasInkScene(ink, stage, pictures));
+    final (area: area, count: count) = prefix;
+    final zoom = math.max(1.0, d.zoom);
+    final ratio = budget.fullResolutionInk(area.size, zoom, preview: preview) ? zoom : 1.0;
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (area != null && !area.isEmpty)
-          Positioned.fromRect(
-            rect: area.shift(-stage.topLeft),
-            child: CanvasStoredInkLayer(
-              painter: CanvasInkScene(history, area, canvasScope.viewport.visibility.pictures),
-              cache:
-                  !canvasScope.viewport.visibility.overview &&
-                  budget.fullResolutionInk(area.size, d.zoom, preview: preview) &&
-                  (preview ? history.length >= stride : d.inkPointCount >= 50000),
-              pixelRatio: budget.pixelRatio * d.zoom,
-            ),
-          ),
-        CustomPaint(
-          painter: CanvasInkScene(
-            tail == 0 ? ink : ink.sublist(tail),
-            stage,
-            canvasScope.viewport.visibility.pictures,
+        Positioned.fromRect(
+          rect: area.shift(-stage.topLeft),
+          child: CanvasStoredInkLayer(
+            painter: CanvasInkScene(ink.sublist(0, count), area, pictures),
+            pixelRatio: budget.pixelRatio * ratio,
           ),
         ),
+        if (count < ink.length)
+          CustomPaint(painter: CanvasInkScene(ink.sublist(count), stage, pictures)),
       ],
     );
   }

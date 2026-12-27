@@ -22,7 +22,6 @@ import 'study_document.dart';
 import 'study_geometry.dart' show distanceToInkSegment;
 import 'canvas_pointer_policy.dart';
 import 'study_selection_geometry.dart';
-import 'study_shape.dart';
 import 'study_transform.dart';
 
 class InkInputController extends InkInputBase with StudyStylus, StudyShapeInteraction {
@@ -50,8 +49,6 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
   @override
   bool get usingTemporaryEraser => erasing && canvasScope.tools.activeTool != StudyTool.eraser;
   @override
-  Timer? shapeTimer;
-  @override
   final inputSurface = GlobalKey();
   @override
   StreamSubscription? stylusEvents;
@@ -67,12 +64,6 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
   int? lastRealStylusTime;
   @override
   Offset lastRealStylusPosition = Offset.zero;
-  @override
-  Offset? shapeHoldOrigin, shapeHandle;
-  @override
-  StudyShape? pendingShape;
-  @override
-  List<InkPoint>? shapePreview;
   @override
   ValueNotifier<bool> get pinching => contacts.pinching;
   @override
@@ -361,6 +352,11 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       panOverride: pan,
     );
     contacts.worldStart = contacts.last = point;
+    if (pickShapeHandle(point, enabled: owner == StudyContactOwner.ink &&
+        canvasScope.tools.activeTool != StudyTool.eraser && !temporaryEraser(e, buttons: penButtons))) {
+      contacts.claimInk(e, CanvasGesture.inkDrawing);
+      return;
+    }
     switch (owner) {
       case StudyContactOwner.card:
       case StudyContactOwner.selection when card != null && card == canvasScope.edits.singleFrameCard:
@@ -593,25 +589,25 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
 
   void _moveInk(PointerMoveEvent e, Offset p) {
     final d = document!;
-    if (pendingShape != null) {
-      adjustShape(p);
-      return;
-    }
+    if (updateShape(e, p)) return;
     watchPressure(e);
+    final suppressed = inkGesture.hold.suppress(e.localPosition);
+    if (!suppressed) {
+      inkGesture.append(d, p, penPressure(e, pencil: inkGesture.brush.family == 'pencil'), time: e.timeStamp);
+      canvasScope.scene.repaintInk();
+    }
     watchShape(e);
-    inkGesture.append(d, p, penPressure(e, pencil: inkGesture.brush.family == 'pencil'), time: e.timeStamp);
-    canvasScope.scene.repaintInk();
   }
 
   void _moveEraser(PointerMoveEvent e, Offset p) {
     final d = document!;
-    canvasScope.edits.updateEraserCursor(e.localPosition);
     if (canvasScope.tools.eraserMode == 'lasso') {
       if (eraserLasso.length < 1024 && (eraserLasso.last - p).distance > 3 / d.zoom) {
         eraserLasso.add(p);
+        canvasScope.edits.selectionTransform.scheduleLasso(() => cursor.value++);
       }
-      cursor.value++;
     } else {
+      canvasScope.edits.updateEraserCursor(e.localPosition);
       canvasScope.edits.eraseAt(contacts.last!, p);
     }
     contacts.last = p;
@@ -645,22 +641,29 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
     }
   }
 
-  void _moveMarquee(Offset p) {
-    final d = document!, base = _boxBase;
-    if (base != null) {
-      final r = marquee = Rect.fromPoints(contacts.worldStart!, p);
-      final cards = Set.of(base.cards), ink = Set.of(base.ink);
-      if (r.width * d.zoom >= 3 && r.height * d.zoom >= 3) {
-        final polygon = canvasScope.edits.rectCorners(r);
-        for (final c in d.cardsInLasso(polygon, r)) {
-          if (!cards.add(c.id)) cards.remove(c.id);
-        }
-        for (final id in d.strokesInPolygon(polygon, freeOnly: true)) {
-          if (!ink.add(id)) ink.remove(id);
-        }
+  void _resolveBox({required bool preview}) {
+    final d = document!, base = _boxBase!, r = marquee!;
+    final cards = Set.of(base.cards), ink = Set.of(base.ink);
+    if (r.width * d.zoom >= 3 && r.height * d.zoom >= 3) {
+      final polygon = canvasScope.edits.rectCorners(r);
+      for (final c in d.cardsInLasso(polygon, r)) {
+        if (!cards.add(c.id)) cards.remove(c.id);
       }
-      canvasScope.edits.selectionTransform.boxPreview = (cards: cards, ink: ink);
-      cursor.value++;
+      for (final id in d.strokesInPolygon(polygon, freeOnly: true, preview: preview)) {
+        if (!ink.add(id)) ink.remove(id);
+      }
+    }
+    canvasScope.edits.selectionTransform.boxPreview = (cards: cards, ink: ink);
+  }
+
+  void _moveMarquee(Offset p) {
+    final d = document!;
+    if (_boxBase != null) {
+      marquee = Rect.fromPoints(contacts.worldStart!, p);
+      canvasScope.edits.selectionTransform.scheduleLasso(() {
+        _resolveBox(preview: true);
+        cursor.value++;
+      });
       return;
     }
     if (marquee != null) {
@@ -676,7 +679,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
         }
         lasso.add(p);
       }
-      cursor.value++;
+      canvasScope.edits.selectionTransform.scheduleLasso(() => cursor.value++);
     }
   }
 
@@ -720,6 +723,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
   }
 
   void _discardPreview() {
+    canvasScope.edits.selectionTransform.cancelLasso();
     _mousePress = null;
     _toggleCard = null;
     _boxBase = null;
@@ -762,18 +766,6 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       canvasScope.scene.invalidateScene();
       update(() {});
     }
-  }
-
-  void _commitInk(PointerEvent e, StudyDocument d) {
-    if (pendingShape == null && inkGesture.points.isNotEmpty) {
-      inkGesture.append(
-        d,
-        canvasScope.viewport.toWorld(e.localPosition),
-        inkGesture.points.last.pressure,
-        lift: true,
-      );
-    }
-    canvasScope.edits.commitStroke(inkGesture.stroke(d), shapePreview);
   }
 
   // Erase is a press-and-hold at touchdown. Once the pen has travelled,
@@ -827,8 +819,10 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       canvasScope.drawer.panelKey.currentState?.dismiss();
     }
     final edits = canvasScope.edits;
+    edits.selectionTransform.cancelLasso();
     if (_boxBase != null) {
-      _moveMarquee(canvasScope.viewport.toWorld(e.localPosition));
+      marquee = Rect.fromPoints(contacts.worldStart!, canvasScope.viewport.toWorld(e.localPosition));
+      _resolveBox(preview: false);
       final preview = edits.selectionTransform.boxPreview!;
       edits.selection
         ..clear()
@@ -865,7 +859,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       canvasScope.viewport.motion.endPan(d, e, reduceMotion: MediaQuery.disableAnimationsOf(context));
     }
     final writing = drawingPointer == e.pointer;
-    if (writing) _commitInk(e, d);
+    if (writing) finishInk(e, d);
     if (erasing) {
       if (canvasScope.tools.eraserMode == 'lasso') d.eraseLasso(eraserLasso);
       canvasScope.edits.finishErase(cancel: false);

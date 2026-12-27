@@ -675,8 +675,8 @@ class _CardLinkPreviewPainter extends CustomPainter {
     final fixedCenter = screen(drag.card!.rect.center);
     final movingCenter = target == null ? null : screen(target.card.rect.center);
     final path = drag.reconnect?.fromEnd == true
-        ? cardLinkPath(tip, fixed, movingCenter, fixedCenter, 1)
-        : cardLinkPath(fixed, tip, fixedCenter, movingCenter, 1);
+        ? cardLinkPath(tip, fixed, movingCenter, fixedCenter)
+        : cardLinkPath(fixed, tip, fixedCenter, movingCenter);
     final link = drag.reconnect?.link;
     final color = link == null || link.color == 0 ? accent : Color(link.color);
     canvas.drawPath(

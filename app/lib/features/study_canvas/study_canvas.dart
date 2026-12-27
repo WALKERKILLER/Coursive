@@ -367,7 +367,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _eventRetry?.cancel();
     _canvasScope.repository.persistence.syncSubscription?.cancel();
     _canvasScope.edits.highlightTimer?.cancel();
-    _canvasScope.input.shapeTimer?.cancel();
+    _canvasScope.input.resetShape();
     _canvasScope.input.predictionExpiry?.cancel();
     unawaited(_canvasScope.input.stylusEvents?.cancel());
     _canvasScope.edits.selectionTransform.dispose();

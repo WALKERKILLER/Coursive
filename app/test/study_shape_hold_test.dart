@@ -1,13 +1,48 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:coursive/features/study_canvas/canvas_ink_gesture.dart';
+import 'package:coursive/features/study_canvas/study_canvas_paint.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_interaction_widgets.dart';
 import 'package:coursive/features/study_canvas/study_shape.dart';
 import 'package:coursive/features/study_canvas/study_shape_hold.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/shape_traces.dart';
+import 'support/study_canvas.dart' as fixture;
+
+Future<CanvasInteractionFeedback> _open(
+  WidgetTester t, {
+  List<StudyCard> cards = const [],
+}) async {
+  final doc = StudyDocument()
+    ..zoom = 1
+    ..camera = Offset.zero
+    ..cards.addAll(cards);
+  addTearDown(doc.dispose);
+  await fixture.open(t, fixture.FixtureApi(doc.json()));
+  await t.tap(find.byKey(const ValueKey('study-tool-pen')));
+  await t.pumpAndSettle();
+  return t
+          .widget<CustomPaint>(find.byKey(const ValueKey('study-feedback')))
+          .painter!
+      as CanvasInteractionFeedback;
+}
+
+Future<TestGesture> _drawLine(WidgetTester t) async {
+  final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+  final pen = await t.startGesture(
+    origin + const Offset(240, 330),
+    kind: ui.PointerDeviceKind.stylus,
+  );
+  for (var i = 1; i <= 40; i++) {
+    await pen.moveTo(origin + Offset(240 + 5.0 * i, 330 + math.sin(i)));
+  }
+  return pen;
+}
 
 void main() {
   test('robust line, arc, small arrow, thin box and rotated flat ellipse', () {
@@ -180,4 +215,171 @@ void main() {
     },
   );
 
+  testWidgets(
+    'preview takes 90 ms, committing in flight saves exact geometry; handles coalesce with fit',
+    (t) async {
+      final scope = (await _open(t)).state;
+      final d = scope.document!, input = scope.input;
+      final first = await _drawLine(t);
+      await t.pump(const Duration(milliseconds: 405));
+      expect(input.pendingShape?.kind, 'line');
+      expect(input.shapePreview!.length, greaterThan(2));
+      await t.pump(const Duration(milliseconds: 91));
+      expect(input.shapePreview!.length, 2);
+      await first.up();
+      await t.pump();
+      final handles = input.handleShape!.handles;
+      final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+      final pen = await t.startGesture(
+        origin + handles.last,
+        kind: ui.PointerDeviceKind.stylus,
+      );
+      final target = handles.last + const Offset(45, 35);
+      await pen.moveTo(origin + target);
+      await pen.up();
+      await t.pump();
+      expect(d.strokes.single.points.last.p, target);
+      await d.undo();
+      expect(d.strokes.first.points.length, greaterThan(2));
+      expect(input.handleShape, isNull);
+      await d.undo();
+      expect(d.strokes, isEmpty);
+      final next = await _drawLine(t);
+      await t.pump(const Duration(milliseconds: 405));
+      await next.up();
+      await t.pump();
+      expect(d.strokes.single.points.length, 2);
+      final other = await t.startGesture(
+        origin + const Offset(310, 270),
+        kind: ui.PointerDeviceKind.stylus,
+      );
+      expect(input.handleShape, isNull);
+      await other.up();
+      await fixture.close(t);
+    },
+  );
+
+  testWidgets('moving a fitted handle replaces only its Markdown annotation', (
+    t,
+  ) async {
+    final scope = (await _open(
+      t,
+      cards: [
+        for (final (id, x) in [('a', 200.0), ('b', 640.0)])
+          StudyCard(
+            id: id,
+            type: 'text',
+            format: 'markdown',
+            layer: 'main',
+            rect: Rect.fromLTWH(x, 200, 350, 360),
+            text: List.filled(15, 'Lecture $id').join('\n\n'),
+          ),
+      ],
+    )).state;
+    final d = scope.document!;
+    final line = await _drawLine(t);
+    await t.pump(const Duration(milliseconds: 410));
+    await line.up();
+    await t.pump();
+    final old = d.strokes.single;
+    expect(old.space, InkSpace.markdown);
+    final tip = scope.input.handleShape!.handles.last;
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    final pen = await t.startGesture(
+      origin + tip,
+      kind: ui.PointerDeviceKind.stylus,
+    );
+    await pen.moveBy(const Offset(40, 30));
+    await t.pump();
+    final painted = <String>[];
+    CanvasInkScene.onPaperPaint = painted.add;
+    addTearDown(() => CanvasInkScene.onPaperPaint = null);
+    final passage = d.passageRevision(d.cardById('a')!);
+    final previous = passage.value;
+    final edit = d.edit;
+    var fullRefreshes = 0;
+    d.addListener(() => fullRefreshes++);
+    await pen.up();
+    await t.pump();
+    expect(d.edit, edit + 1);
+    expect(fullRefreshes, 0);
+    expect(d.strokes.single.id, old.id);
+    expect(d.strokes.single.points.last.p, isNot(old.points.last.p));
+    expect(passage.value, greaterThan(previous));
+    expect(painted, contains('a'));
+    expect(painted, isNot(contains('b')));
+    final marks = t
+        .widgetList<CustomPaint>(
+          find.descendant(
+            of: find.byKey(const ValueKey('study-paper-ink/a')),
+            matching: find.byType(CustomPaint),
+          ),
+        )
+        .map((widget) => widget.painter)
+        .whereType<CanvasInkScene>()
+        .expand((scene) => scene.ink);
+    expect(marks.single.$1, same(d.strokes.single));
+    await d.undo();
+    expect(d.strokes.single.points.length, greaterThan(2));
+    await d.undo();
+    expect(d.strokes, isEmpty);
+    await fixture.close(t);
+  });
+
+  testWidgets('switching documents permanently discards the fitted handles', (
+    t,
+  ) async {
+    final scope = (await _open(t)).state;
+    final current = scope.document!, other = StudyDocument();
+    addTearDown(other.dispose);
+    final pen = await _drawLine(t);
+    await t.pump(const Duration(milliseconds: 410));
+    await pen.up();
+    await t.pump();
+    expect(scope.input.handleShape, isNotNull);
+    scope.edits.attach(other);
+    expect(scope.input.handleShape, isNull);
+    scope.edits.attach(current);
+    expect(scope.input.handleShape, isNull);
+    await fixture.close(t);
+  });
+
+  for (final action in ['wiggle', 'escape', 'undo']) {
+    testWidgets(
+      '$action restores exactly the freehand stroke with no cancellation tail',
+      (t) async {
+        final scope = (await _open(t)).state;
+        final pen = await _drawLine(t);
+        await t.pump(const Duration(milliseconds: 425));
+        expect(scope.input.pendingShape?.kind, 'line');
+        final raw = scope.input.inkGesture.points.map((p) => p.json()).toList();
+        if (action == 'wiggle') {
+          for (final x in [16.0, -30.0, 30.0, -30.0]) {
+            await pen.moveBy(Offset(x, 0));
+            await t.pump(const Duration(milliseconds: 40));
+          }
+        } else if (action == 'escape') {
+          await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        } else {
+          await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+          await t.sendKeyEvent(LogicalKeyboardKey.keyZ);
+          await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        }
+        expect(scope.input.pendingShape, isNull);
+        await pen.moveBy(const Offset(18, 19));
+        await pen.up();
+        await t.pumpAndSettle();
+        final d = scope.document!;
+        final restored = [
+          for (final (i, stroke) in d.strokes.indexed)
+            for (final point in stroke.points.skip(i == 0 ? 0 : 1))
+              point.json(),
+        ];
+        expect(restored, raw);
+        await d.undo();
+        expect(d.strokes, isEmpty);
+        await fixture.close(t);
+      },
+    );
+  }
 }
