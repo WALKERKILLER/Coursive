@@ -751,7 +751,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
           final d=document;
           if(canvas && d!=null && event.depth==0 && card.markdownReader){
             d.paperScroll[card.id]=event.metrics.pixels;
-            d.passageRevision.value++;
+            d.passageMoved(card);
           }
           return false;
         },

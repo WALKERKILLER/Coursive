@@ -15,9 +15,13 @@ class CameraController {
   final VoidCallback publish;
   final revision = ValueNotifier(0);
   final zoomPercent = ValueNotifier(100);
+  final paintZoom = ValueNotifier(1.0);
 
   // This display projection also needs seeding when a saved view is restored.
-  void syncZoom(StudyDocument d) => zoomPercent.value = (d.zoom * 100).round();
+  void syncZoom(StudyDocument d) {
+    paintZoom.value = d.zoom;
+    zoomPercent.value = (d.zoom * 100).round();
+  }
 
   Size viewport = const Size(1000, 700);
   int? _frame;
@@ -339,6 +343,7 @@ class CameraController {
     if (_frame case final frame?) {
       WidgetsBinding.instance.cancelFrameCallbackWithId(frame);
     }
+    paintZoom.dispose();
     zoomPercent.dispose();
     revision.dispose();
   }

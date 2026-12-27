@@ -154,14 +154,27 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
   }
   Iterable<StudyStroke> inkOnCard(String id) => _ink.anchored(id);
   final linkGeometry = LinkGeometryCache();
-  final passageRevision=ValueNotifier<int>(0);
+  final _passages = Expando<ValueNotifier<int>>();
+  ValueNotifier<int> passageRevision(StudyCard card) => _passages[card] ??= ValueNotifier(0);
+  void passageMoved(StudyCard card) {
+    final revision = _passages[card];
+    if (revision != null) revision.value++;
+  }
   final passageViews=<String, PassageView>{};
   Rect? endpointBounds(String id){
     final s=strokeById(id);
     if(s!=null)return strokeVisible(s)?worldStroke(s).bounds:null;
     return cardById(id)?.visualBounds??_plugins.byId(id)?.rect;
   }
-  late final _edges = ConnectionIndex(endpointBounds);
+  // A paper stroke moves within its owner as the reader scrolls. Index its
+  // whole paper once, then use the exact projected endpoint for path and hit.
+  Rect? _indexedEndpoint(String id) {
+    final stroke = strokeById(id);
+    if (stroke?.space == InkSpace.markdown) return inkCard(stroke!)?.visualBounds;
+    return endpointBounds(id);
+  }
+
+  late final _edges = ConnectionIndex(_indexedEndpoint);
   @override
   List<StudyConnection> get connections => _edges;
   @override
@@ -172,7 +185,7 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
   StudyConnection? connectionById(String id) => _edges.byId(id);
   Iterable<StudyConnection> connectionsFor(Iterable<String> ids) =>
       _edges.ordered({for (final id in ids) ...?_edges.adjacent[id]});
-  Iterable<StudyConnection> connectionsIn(Rect area) => _edges.within(area.inflate(math.max(120 / zoom, 60)))
+  Iterable<StudyConnection> connectionsIn(Rect area) => _edges.within(area.inflate(math.max(120, 12 / zoom)))
       .where((c) => !hasSections || cardById(c.from)?.hiddenBySection!=true && cardById(c.to)?.hiddenBySection!=true);
 
   /// Persistent plugin output (`pluginfabric.CanvasObject`), saved as
@@ -308,7 +321,7 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
   }
   DocumentModel() {
     _edges.boundsChanged = linkGeometry.remove;
-    _cards.boundsChanged = _edges.moved;
+    _cards.boundsChanged = (id) => _edges.ownerMoved(id, _ink.anchors[id]);
     _plugins.boundsChanged = _edges.moved;
   }
 
@@ -337,7 +350,6 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
     _ink.retired = null;
     _releaseInk(null);
     _retire.clear();
-    passageRevision.dispose();
     passageViews.clear();
     linkGeometry.clear();
     _edges.boundsChanged = null;
