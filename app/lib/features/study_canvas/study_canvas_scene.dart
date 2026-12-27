@@ -504,7 +504,13 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          _paperInput(d, _paperLayers(d)),
+          // Bound camera semantics at viewport size. The unscaled stage can
+          // be smaller than the hit area of a magnified reader.
+          Semantics(
+            container: true,
+            explicitChildNodes: true,
+            child: _paperInput(d, _paperLayers(d)),
+          ),
           if (!canvasScope.transfer.snapshotting)
             if (canvasScope.bars.openOverlay case final overlay?) overlayPanel(d, overlay),
           if (widget.standalone)
@@ -662,6 +668,13 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     ),
   );
 
+  String _thumbnailLabel(StudyCard card) {
+    final title = cardHeader(card).trim();
+    if (title.isNotEmpty) return title;
+    final excerpt = card.text.trimLeft().characters.take(80).toString().split('\n').first.trim();
+    return excerpt.isEmpty ? l10n.studyTextCard : excerpt;
+  }
+
   Widget _retainedWorld(StudyDocument d) {
     // A workspace rebuild invalidates content, selection controls and theme.
     // Camera movement only changes the set of resident cards. In particular
@@ -741,7 +754,20 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
           child: face,
         );
       }
-      final child = _cardLayer(d, card, face);
+      final child = Semantics(
+        container: true,
+        explicitChildNodes: !frozen,
+        excludeSemantics: frozen,
+        button: frozen ? true : null,
+        label: frozen ? _thumbnailLabel(card) : null,
+        hint: frozen ? l10n.studyCenterCard : null,
+        onTap: frozen ? () {
+          _textures.activate(card);
+          canvasScope.viewport.visibility.revision.value++;
+          canvasScope.viewport.centerCard(card);
+        } : null,
+        child: _cardLayer(d, card, face),
+      );
       layers[card] = (geometry, child);
       return child;
     }

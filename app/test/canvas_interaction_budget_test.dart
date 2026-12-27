@@ -97,9 +97,21 @@ void main() {
     expect(textures.allocation(d.cards[1]), same(native));
     expect(textures.allocation(d.cards[14]), same(middle));
     expect(d.cards.skip(16).every(textures.frozen), isTrue);
-    admit(8, 1);
-    expect(d.cards.take(8).any(textures.frozen), isFalse);
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder).drawColor(Colors.indigo, BlendMode.src);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(160, 120);
+    addTearDown(image.dispose);
+    addTearDown(picture.dispose);
+    for (final card in d.cards.skip(16)) {
+      textures.store(card, image);
+    }
+    final dormant = textures.image(d.cards.last);
+    expect(dormant, isNotNull);
+    admit(12, 1);
+    expect(d.cards.take(12).any(textures.frozen), isFalse);
     expect(textures.allocation(d.cards[1]), same(native));
+    expect(textures.image(d.cards.last), same(dormant));
   });
 
   testWidgets('a crowded stage reuses actual card textures on re-entry', (t) async {
@@ -189,6 +201,31 @@ void main() {
     await t.dragFrom(t.getCenter(card), const Offset(0, -92));
     await t.pumpAndSettle();
     expect(d.paperScroll[last.id], greaterThan(0));
+    await fixture.close(t);
+  });
+
+  testWidgets('screen readers can focus a distant card and access its live text', (t) async {
+    final source = _notes(6)
+      ..zoom = .11
+      ..camera = const Offset(510, 425);
+    addTearDown(source.dispose);
+    for (final card in source.cards) {
+      card.rect = const Rect.fromLTWH(0, 0, 1000, 850);
+    }
+    source.cards.last
+      ..title = 'Process scheduling'
+      ..text = 'Waiting for input is a blocked state.';
+    final key = await fixture.open(t, fixture.FixtureApi(source.json()));
+    final doc = key.currentState!.document!;
+    final card = doc.cards.last;
+    final tile = find.semantics.byLabel(card.title);
+    final prose = find.semantics.byLabel(RegExp('Waiting for input'));
+    expect(tile, findsOne);
+    expect(prose, findsNothing);
+    t.semantics.tap(tile);
+    await t.pumpAndSettle();
+    expect(doc.zoom, greaterThan(source.zoom));
+    expect(prose, findsAtLeast(1));
     await fixture.close(t);
   });
 

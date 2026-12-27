@@ -43,22 +43,17 @@ class CanvasCardTextures {
       activate(card);
       if (resident) refresh();
     }
+
     changes.addListener(changed);
     _unbind[card] = () => changes.removeListener(changed);
   }
 
   /// Sample at admission, never on each camera tick. A retained layer can
   /// grow when magnified, but cannot shrink until it leaves the stage.
-  void layout(
-    Iterable<StudyCard> cards,
-    Set<String> active, {
-    double pixelRatio = 1,
-    double zoom = 1,
-  }) {
+  void layout(Iterable<StudyCard> cards, Set<String> active, {double pixelRatio = 1, double zoom = 1}) {
     final candidates = {
       for (final c in cards)
-        if (!c.isSection && !c.collapsed && !c.importControl &&
-            (c.type == 'text' || c.generated)) c,
+        if (!c.isSection && !c.collapsed && !c.importControl && (c.type == 'text' || c.generated)) c,
     };
     _live.retainAll(candidates);
     final dormant = <StudyCard>[];
@@ -144,8 +139,7 @@ class CanvasCardTextures {
 
   void store(StudyCard card, ui.Image image) {
     final slot = _slots[card];
-    if (slot == null || slot.image != null || !frozen(card) ||
-        image.width * image.height * 4 > slot.bytes) {
+    if (slot == null || slot.image != null || !frozen(card) || image.width * image.height * 4 > slot.bytes) {
       return;
     }
     slot.image = image.clone();
@@ -165,7 +159,11 @@ class _CardTexture {
 /// without reopening and laying out the reader.
 class CanvasCardSnapshot extends StatefulWidget {
   const CanvasCardSnapshot({
-    super.key, required this.pool, required this.card, required this.frozen, required this.child,
+    super.key,
+    required this.pool,
+    required this.card,
+    required this.frozen,
+    required this.child,
   });
   final CanvasCardTextures pool;
   final StudyCard card;
@@ -228,11 +226,19 @@ class _CardPainter extends SnapshotPainter {
 
   @override
   void paintSnapshot(
-    PaintingContext context, Offset offset, Size size, ui.Image image, Size sourceSize, double ratio,
+    PaintingContext context,
+    Offset offset,
+    Size size,
+    ui.Image image,
+    Size sourceSize,
+    double ratio,
   ) {
     pool.store(card, image);
     context.canvas.drawImageRect(
-      image, Offset.zero & sourceSize, offset & size, Paint()..filterQuality = FilterQuality.low,
+      image,
+      Offset.zero & sourceSize,
+      offset & size,
+      Paint()..filterQuality = FilterQuality.low,
     );
   }
 
