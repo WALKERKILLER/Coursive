@@ -124,18 +124,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
         final previousReader = canvasScope.reader.returnToMaterial;
         final canvas = Column(
           children: [
-            Expanded(
-              child: ValueListenableBuilder<bool>(
-                valueListenable: canvasScope.input.pinching,
-                child: _canvas(d),
-                builder: (context, pinching, canvas) => GlassBackdropScope(
-                  enabled:
-                      defaultTargetPlatform != TargetPlatform.android ||
-                      (!canvasScope.viewport.writing && !pinching && !dense),
-                  child: canvas!,
-                ),
-              ),
-            ),
+            Expanded(child: _canvas(d)),
             if (canvasScope.edits.selectionToolbarDocked)
               SizedBox(height: 56, child: canvasScope.edits.selectionToolbar(docked: true)),
           ],
@@ -145,7 +134,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
             : reader != null
             ? canvasScope.reader.materialReader(reader)
             : null;
-        return Stack(
+        final workspace = Stack(
           fit: StackFit.expand,
           children: [
             TickerMode(
@@ -206,6 +195,18 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
               ),
             if (!widget.fullscreen) canvasScope.evidence.anchorOverlay(),
           ],
+        );
+        // One backdrop outside the canvas (including the drawer capsule)
+        // still requires a readback of the underlying scene on every frame.
+        return ValueListenableBuilder<bool>(
+          valueListenable: canvasScope.input.pinching,
+          child: workspace,
+          builder: (context, pinching, child) => GlassBackdropScope(
+            enabled: defaultTargetPlatform != TargetPlatform.android ||
+                overlay != null ||
+                (!canvasScope.viewport.writing && !pinching && !dense),
+            child: child!,
+          ),
         );
       },
     ));
