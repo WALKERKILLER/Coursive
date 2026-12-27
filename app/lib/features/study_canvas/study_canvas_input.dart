@@ -156,7 +156,12 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
     final d = document!;
     d.endNudge();
     final decision = contacts.begin(e, d.camera, d.zoom);
-    if (decision == ContactDecision.blocked) return false;
+    if (decision == ContactDecision.blocked) {
+      if (contacts.owns(e.pointer) && contacts.role == CanvasGesture.guardedTouch) {
+        canvasScope.viewport.motion.beginPan(e, defaultTargetPlatform);
+      }
+      return false;
+    }
     canvasScope.viewport.motion.interrupt();
     if (decision == ContactDecision.pinch) {
       _discardPreview();
@@ -261,7 +266,14 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
 
   @override
   void preemptTouch() {
-    if (contacts.touching) cancelInteraction();
+    final motion = canvasScope.viewport.motion;
+    motion.interrupt();
+    if (!contacts.touching) return;
+    if (contacts.role == CanvasGesture.cameraPan || contacts.role == CanvasGesture.cameraPinch) {
+      contacts.reset();
+      return;
+    }
+    cancelInteraction();
   }
 
   @override
@@ -861,7 +873,11 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       eraserCursor = null;
     }
     if (drawingPointer != null || erasing) _clearInkInput();
-    if (contacts.lift(e, d.camera)) return;
+    if (contacts.lift(e, d.camera)) {
+      final remaining = contacts.positionOf(contacts.pointerIds.single)!;
+      canvasScope.viewport.motion.startTracking(e.kind, defaultTargetPlatform, remaining, e.timeStamp);
+      return;
+    }
     _finishRegion(e);
     contacts.reset();
     cursor.value++;
