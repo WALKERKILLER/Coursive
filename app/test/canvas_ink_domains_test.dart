@@ -182,8 +182,8 @@ void main() {
   test('raster reuse preserves marker backdrop and rejects oversized texture allocations', () {
     final budget = CanvasRasterBudget(TargetPlatform.android, 2);
     final rows = [for (int i = 0; i < 192; i++) (stroke('s$i'), false)];
-    final prefix = inkRasterPrefix(rows, budget, preview: false)!;
-    expect(prefix.count, rows.length);
+    final prefix = inkRasterTiles(rows, budget, preview: false).single;
+    expect(prefix.end, rows.length);
     expect(budget.fullResolutionInk(prefix.area.size, 1, preview: false), isTrue);
     final marker = StudyStroke(
       id: 'marker',
@@ -194,11 +194,39 @@ void main() {
       layer: 'main',
     );
     rows[76] = (marker, false);
-    expect(inkRasterPrefix(rows, budget, preview: false)!.count, lessThanOrEqualTo(76));
+    expect(inkRasterTiles(rows, budget, preview: false).last.end, lessThanOrEqualTo(76));
     rows[0] = (stroke('far', y: 8000), false);
-    expect(inkRasterPrefix(rows, budget, preview: false), isNull);
+    expect(inkRasterTiles(rows, budget, preview: false), isEmpty);
     rows[0] = (marker, false);
-    expect(inkRasterPrefix(rows, budget, preview: false), isNull);
+    expect(inkRasterTiles(rows, budget, preview: false), isEmpty);
+  });
+
+  test('wide ink reuses full-resolution runs within a shared allocation and in document order', () {
+    final budget = CanvasRasterBudget(TargetPlatform.android, 2.5);
+    final rows = [
+      for (int i = 0; i < 350; i++)
+        (stroke('s$i', y: (i ~/ 35) * 75.0).withPoints([
+          InkPoint(Offset(i % 35 * 55.0, i ~/ 35 * 75.0), .5),
+          InkPoint(Offset(i % 35 * 55.0 + 23, i ~/ 35 * 75.0 + 6), .5),
+        ]), false),
+    ];
+    for (final preview in [false, true]) {
+      final tiles = inkRasterTiles(rows, budget, preview: preview);
+      expect(tiles.length, greaterThan(1));
+      var next = 0;
+      var pixels = 0;
+      for (final tile in tiles) {
+        expect(tile.start, next);
+        for (; next < tile.end; next++) {
+          final mark = rows[next].$1;
+          expect(tile.area.contains(mark.bounds.topLeft), isTrue);
+          expect(tile.area.contains(mark.bounds.bottomRight), isTrue);
+        }
+        pixels += budget.inkPixels(tile.area.size, 1)!;
+      }
+      expect(next, rows.length);
+      expect(pixels, lessThanOrEqualTo(budget.inkLimit(preview: preview)));
+    }
   });
 
   testWidgets('camera scale changes retain the sampled raster until its ink changes', (t) async {
