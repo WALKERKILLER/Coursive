@@ -91,10 +91,8 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
     );
   }
 
-  Iterable<GlobalKey<CanvasPdfBase>> get _visiblePdfs => canvasScope.reader.pdfBodies.values.where((key) {
-    final card = key.currentState?.card;
-    return card != null && canvasScope.viewport.visibility.showsDetail(card);
-  });
+  Iterable<GlobalKey<CanvasPdfBase>> get _visiblePdfs =>
+      canvasScope.reader.pdfBodies.values.where((key) => key.currentState != null);
 
   bool _hit(GlobalKey key, Offset global) {
     final box = key.currentContext?.findRenderObject() as RenderBox?;
@@ -126,7 +124,7 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       canvasScope.bars.draftBarKey,
       canvasScope.edits.selectionMenuKey,
       if (canvasScope.edits.transformSession == null) canvasScope.edits.cardActionsKey,
-      canvasScope.edits.overviewActionsKey,
+      canvasScope.edits.compactActionsKey,
       canvasScope.bars.moduleKey,
       canvasScope.bars.toolbarKey,
       canvasScope.bars.topBarKey,

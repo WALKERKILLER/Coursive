@@ -67,7 +67,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
   @override
   final cardActionsKey = GlobalKey();
   @override
-  final overviewActionsKey = GlobalKey();
+  final compactActionsKey = GlobalKey();
   @override
   Rect? selectionBounds;
   @override

@@ -121,7 +121,6 @@ abstract class ViewportBase extends CanvasComponent {
   AnimationController get fly;
   StudyViewportCulling get visibility;
   Timer? get viewportTimer; set viewportTimer(Timer? value);
-  void releaseOverviewReaders();
   ViewportTransform get transform;
   Offset toWorld(Offset p);
   Offset toScreen(Offset p);
@@ -210,7 +209,7 @@ abstract class EditingBase extends CanvasComponent {
   String? get passageEditCheckpoint; set passageEditCheckpoint(String? value);
   GlobalKey get selectionMenuKey;
   GlobalKey get cardActionsKey;
-  GlobalKey get overviewActionsKey;
+  GlobalKey get compactActionsKey;
   Rect? get selectionBounds; set selectionBounds(Rect? value);
   bool get draggingSnapshot; set draggingSnapshot(bool value);
   bool get selectionReady; set selectionReady(bool value);
@@ -255,8 +254,8 @@ abstract class EditingBase extends CanvasComponent {
   void redo();
   void finishErase({required bool cancel});
   void commitStroke(StudyStroke stroke, List<InkPoint>? shape);
-  Rect? overviewActionRect(StudyDocument d, StudyCard card);
-  Widget overviewActions(StudyDocument d, StudyCard card);
+  Rect? compactActionRect(StudyDocument d, StudyCard card);
+  Widget compactActions(StudyDocument d, StudyCard card);
   Future<void> cropCardImage(StudyCard card, {required bool free});
   Future<void> setSelectionWidth();
   Future<void> rotateSelected();

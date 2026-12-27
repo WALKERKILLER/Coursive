@@ -173,7 +173,6 @@ class StudyCanvasState extends State<StudyCanvas>
       },
       release: _canvasScope.reader.papers.releaseForLibrarySwitch,
     );
-    _canvasScope.input.pinching.addListener(_canvasScope.viewport.releaseOverviewReaders);
     WidgetsBinding.instance.addObserver(this);
     unawaited(ClipboardAvailability.refresh());
     widget.player?.position.addListener(_canvasScope.media.lessonPosition);
@@ -371,7 +370,6 @@ class StudyCanvasState extends State<StudyCanvas>
     _canvasScope.input.predictionExpiry?.cancel();
     unawaited(_canvasScope.input.stylusEvents?.cancel());
     _canvasScope.edits.selectionTransform.dispose();
-    _canvasScope.input.pinching.removeListener(_canvasScope.viewport.releaseOverviewReaders);
     _canvasScope.viewport.visibility.dispose();
     _canvasScope.viewport.motion.dispose();
     _canvasScope.input.contacts.dispose();

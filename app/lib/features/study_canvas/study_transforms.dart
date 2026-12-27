@@ -563,7 +563,7 @@ mixin StudyTransforms on EditingBase {
         for (var i = 0; i < links.length; i++)
           _targetAt(studyLinkTarget(points, i, resize.isEmpty ? 0 : _hitRadius), links[i]),
         if (rotation != null) _targetAt(target(grip), rotation),
-        if (bar != null && (card == null || overviewActionRect(d,card)==null))
+        if (bar != null && (card == null || compactActionRect(d,card)==null))
           SizedBox.expand(
             child: CustomSingleChildLayout(
               delegate: CanvasFloatingLayout(screenBounds, canvasScope.bars.topBarsBottom, [
