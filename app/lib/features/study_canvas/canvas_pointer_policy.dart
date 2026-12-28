@@ -3,13 +3,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../core/stylus_contact.dart';
+import 'study_card_transform.dart' show cardHeaderHeight;
 
 /// The header is 36 layout pixels tall. Preserve a usable strip when zoomed
 /// out, without stealing the body of a thumbnail or a magnified reader.
 bool studyHeaderHit(double localY, double height, double scale) =>
     localY >= 0 &&
     localY * scale <
-        (36 * scale).clamp(24.0, 48.0).clamp(0.0, height * scale * .48);
+        (cardHeaderHeight * scale).clamp(24.0, 48.0).clamp(0.0, height * scale * .48);
 
 enum StudyContactOwner { paper, ink, reading, card, camera, selection }
 

@@ -4,12 +4,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 
-import 'canvas_card_textures.dart';
-
 typedef _Window = ({double height, double ratio});
 
-/// Keeps the original reader, scroll controller, and paper ink. Only dormant
-/// readers opening at the top defer the layout of offscreen Markdown.
+/// Readers opening at the top can defer offscreen Markdown layout without
+/// replacing the scroll controller or paper ink.
 class MarkdownPaperWindow extends InheritedWidget {
   const MarkdownPaperWindow({super.key, required this.sheet, required super.child});
   final ({double height, double ratio}) sheet;
@@ -44,10 +42,7 @@ class _PaperSegments extends StatefulWidget {
 class _PaperSegmentsState extends State<_PaperSegments> {
   // Decide only on initial admission. A camera zoom must not swap renderer
   // or make dozens of resident readers finish laying out their whole paper.
-  late final bool lazy =
-      widget.position.hasPixels &&
-      widget.position.pixels == 0 &&
-      context.findAncestorWidgetOfExactType<CanvasCardSnapshot>() != null;
+  late final bool lazy = widget.position.hasPixels && widget.position.pixels == 0;
   final _offset = ViewportOffset.zero();
 
   @override

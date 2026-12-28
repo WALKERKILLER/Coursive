@@ -36,7 +36,7 @@ List<InkTile> inkRasterTiles(InkRows rows, CanvasRasterBudget budget, {required 
       // transparent pixels. Keep those strokes as pictures. Compare against
       // the whole prefix so a new line after a tile split is still adjacent.
       if (extent != null && end >= 4 && !extent.inflate(extent.longestSide).overlaps(bounds)) {
-        return const [];
+        break;
       }
       final next = area?.expandToInclude(bounds) ?? bounds;
       final pixels = budget.inkPixels(next.size, 1);

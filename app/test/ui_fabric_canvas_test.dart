@@ -7,6 +7,7 @@ import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/features/study_canvas/study_ui_fabric_bridge.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_context.dart';
+import 'package:coursive/widgets/ui_fabric/fabric_gate.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_parser.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_state.dart';
 
@@ -23,6 +24,27 @@ StudyCard card() => StudyCard(
 );
 
 void main() {
+  testWidgets('replacing a block during pen erasure tolerates late up and cancel', (t) async {
+    for (final cancel in [true, false]) {
+      await t.pumpWidget(MaterialApp(
+        home: FabricGate(
+          host: UiFabricContext(UiFabricSurface.canvas, scopeId: 'paper', store: UiFabricSessionStore()),
+          child: const ColoredBox(color: Colors.white),
+        ),
+      ));
+      final pen = await t.startGesture(const Offset(240, 250), kind: PointerDeviceKind.stylus);
+      await t.pump();
+      await t.pumpWidget(const SizedBox());
+      if (cancel) {
+        await pen.cancel();
+      } else {
+        await pen.up();
+      }
+      await t.pump();
+      expect(t.takeException(), isNull);
+    }
+  });
+
   test(
     'v9 response storage filters saved and projected state independently',
     () {

@@ -1,8 +1,6 @@
-import 'dart:ui' as ui;
-
-import 'package:coursive/features/study_canvas/canvas_card_textures.dart';
 import 'package:coursive/features/study_canvas/canvas_ink_pictures.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/widget_cover.dart';
 import 'package:flutter/foundation.dart' show describeIdentity;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/gestures.dart';
@@ -30,120 +28,27 @@ StudyDocument _notes(int count) {
 }
 
 void main() {
-  test('the texture pool bounds allocations and protects active readers', () {
-    final doc = _notes(450);
-    final textures = CanvasCardTextures();
-    addTearDown(doc.dispose);
-    addTearDown(textures.clear);
-    final recorder = ui.PictureRecorder();
-    Canvas(recorder).drawColor(Colors.indigo, BlendMode.src);
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync(CanvasCardTextures.edge, 120);
-    addTearDown(image.dispose);
-    addTearDown(picture.dispose);
-    for (final count in [20, 150, 320]) {
-      final cards = doc.cards.take(count);
-      textures.layout(cards, {cards.last.id}, zoom: .11);
-      expect(textures.frozen(cards.last), isFalse);
-      expect(cards.take(20).any(textures.frozen), isFalse);
-      final frozen = cards.where(textures.frozen);
-      if (count == 20) expect(frozen, isEmpty);
-      if (count == 150) expect(frozen, isNotEmpty);
-      for (final card in frozen) {
-        textures.store(card, image);
-      }
-      expect(textures.bytes, lessThanOrEqualTo(CanvasCardTextures.byteLimit));
-    }
-    expect(textures.bytes, inInclusiveRange(1, CanvasCardTextures.byteLimit));
-    textures.layout(doc.cards.skip(320), {}, zoom: .11);
-    for (final card in doc.cards.skip(320).where(textures.frozen)) {
-      textures.store(card, image);
-    }
-    expect(textures.bytes, lessThanOrEqualTo(CanvasCardTextures.byteLimit));
-    final active = doc.cards.last;
-    expect(textures.image(active), isNotNull);
-    textures.activate(active);
-    expect(textures.image(active), isNull);
-    textures.clear();
-    expect(textures.bytes, 0);
-    final tablet = doc.cards.take(20);
-    textures.layout(tablet, {}, pixelRatio: 2.5, zoom: .11);
-    expect(tablet.where(textures.frozen), isNotEmpty);
-    textures.layout(tablet, {}, pixelRatio: 2.5);
-    expect(tablet.any(textures.frozen), isFalse);
-  });
-
-  test('high-density arrivals share one budget and retain their samples while shrinking', () {
-    final d = _notes(150);
-    addTearDown(d.dispose);
-    for (final card in d.cards) {
-      card.rect = card.rect.topLeft & const Size(440, 320);
-    }
-    final textures = CanvasCardTextures()..begin(d.cards.length);
-    addTearDown(textures.clear);
-    void admit(int count, double zoom) {
-      textures.layout(d.cards.take(count), {d.cards.first.id}, pixelRatio: 2.5, zoom: zoom);
-      expect(textures.bytes, inInclusiveRange(1, CanvasCardTextures.byteLimit));
-      expect(textures.cached(d.cards.first), isFalse);
-    }
-    admit(8, 1);
-    final native = textures.allocation(d.cards[1]);
-    expect(native, isNotNull);
-    admit(16, .55);
-    final middle = textures.allocation(d.cards[14]);
-    expect(middle, isNotNull);
-    expect(textures.frozen(d.cards[14]), isTrue);
-    admit(150, .11);
-    expect(textures.allocation(d.cards[1]), same(native));
-    expect(textures.allocation(d.cards[14]), same(middle));
-    expect(d.cards.skip(16).every(textures.frozen), isTrue);
-    final recorder = ui.PictureRecorder();
-    Canvas(recorder).drawColor(Colors.indigo, BlendMode.src);
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync(160, 120);
-    addTearDown(image.dispose);
-    addTearDown(picture.dispose);
-    for (final card in d.cards.skip(16)) {
-      textures.store(card, image);
-    }
-    final dormant = textures.image(d.cards.last);
-    expect(dormant, isNotNull);
-    admit(12, 1);
-    expect(d.cards.take(12).any(textures.frozen), isFalse);
-    expect(textures.allocation(d.cards[1]), same(native));
-    expect(textures.image(d.cards.last), same(dormant));
-  });
-
-  testWidgets('a crowded stage reuses actual card textures on re-entry', (t) async {
+  testWidgets('offscreen readers return with their controls and first scroll intact', (t) async {
     final source = _notes(27)..zoom = .11;
     addTearDown(source.dispose);
     final key = await fixture.open(t, fixture.FixtureApi(source.json()));
     final doc = key.currentState!.document!;
     final last = doc.cards.last;
-    final snapshot = find.byWidgetPredicate((w) => w is CanvasCardSnapshot && w.card == last);
-    final pool = t.widget<CanvasCardSnapshot>(snapshot).pool;
-    final image = pool.image(last);
-    expect(image, isNotNull);
-    expect(pool.bytes, inInclusiveRange(1, CanvasCardTextures.byteLimit));
     final card = find.byKey(ValueKey('study-card/${last.id}'));
     final reader = find.byKey(PageStorageKey('study-reader/${last.id}'));
-    expect(reader, findsOneWidget);
+    final original = t.element(reader);
     final pad = await t.createGesture(kind: PointerDeviceKind.trackpad);
     const center = Offset(850, 640);
     await pad.panZoomStart(center);
-    await pad.panZoomUpdate(center, pan: const Offset(-2800, 0));
-    await t.pump();
-    expect(card, findsNothing);
-    await pad.panZoomUpdate(center, pan: Offset.zero);
-    await t.pump();
-    expect(card, findsOneWidget);
-    expect(reader, findsNothing);
-    final face = find.descendant(of: card, matching: find.byType(RawImage));
-    expect(t.widget<RawImage>(face).image, same(image));
+    for (final dx in [-2800.0, 0.0]) {
+      await pad.panZoomUpdate(center, pan: Offset(dx, 0));
+      await t.pump();
+      expect(t.element(reader), same(original));
+      expect(find.descendant(of: card, matching: find.byType(SnapshotWidget)), findsNothing);
+    }
     await pad.panZoomEnd();
     await t.pumpAndSettle();
     final neighbor = doc.cards[doc.cards.length - 2];
-    expect(pool.image(neighbor), isNotNull);
     final neighborCard = find.byKey(ValueKey('study-card/${neighbor.id}'));
     final drag = await t.startGesture(t.getCenter(neighborCard) + const Offset(0, 7));
     await drag.moveBy(const Offset(0, -21));
@@ -151,21 +56,18 @@ void main() {
     await drag.moveBy(const Offset(0, -16));
     await drag.up();
     await t.pumpAndSettle();
-    expect(pool.cached(neighbor), isFalse);
     final body = find.byKey(PageStorageKey('study-reader/${neighbor.id}'));
     final readerScroll = t.widget<SingleChildScrollView>(body).controller!;
     expect(readerScroll.offset, isPositive);
     expect(doc.camera, Offset.zero);
     final pen = await t.startGesture(t.getCenter(card), kind: PointerDeviceKind.stylus);
     await t.pump();
-    expect(pool.image(last), isNull);
-    expect(reader, findsOneWidget);
+    expect(t.element(reader), same(original));
     await pen.cancel();
     await fixture.close(t);
-    expect(pool.bytes, 0);
   });
 
-  testWidgets('overlapping readers promote their true faces without a viewport departure', (t) async {
+  testWidgets('overlapping readers retain live text while a neighbor changes', (t) async {
     final source = _notes(30)..zoom = .11;
     addTearDown(source.dispose);
     for (final card in source.cards) {
@@ -178,16 +80,9 @@ void main() {
     final card = find.byKey(ValueKey('study-card/${last.id}'));
     final reader = find.byKey(PageStorageKey('study-reader/${last.id}'));
     final element = t.element(reader);
-    final face = find.descendant(of: card, matching: find.byType(CanvasCardSnapshot));
-    final pool = t.widget<CanvasCardSnapshot>(face).pool;
-    final neighbor = d.cards[d.cards.length - 2];
-    expect(pool.image(neighbor), isNotNull);
-    final image = pool.image(last);
-    expect(image, isNotNull);
-    d.inkChanges.invalidatePaper(neighbor.id);
+    d.inkChanges.invalidatePaper(d.cards[d.cards.length - 2].id);
     await t.pump();
-    expect(pool.image(last), same(image));
-    expect(pool.cached(neighbor), isFalse);
+    expect(t.element(reader), same(element));
     final at = t.getCenter(card);
     final pad = await t.createGesture(kind: PointerDeviceKind.trackpad);
     await pad.panZoomStart(at);
@@ -196,7 +91,6 @@ void main() {
     await pad.panZoomEnd();
     await t.pumpAndSettle();
     expect(d.zoom, closeTo(1, .001));
-    expect(pool.frozen(last), isFalse);
     expect(t.element(reader), same(element));
     await t.dragFrom(t.getCenter(card), const Offset(0, -92));
     await t.pumpAndSettle();
@@ -218,23 +112,59 @@ void main() {
     final key = await fixture.open(t, fixture.FixtureApi(source.json()));
     final doc = key.currentState!.document!;
     final card = doc.cards.last;
-    final tile = find.semantics.byLabel(card.title);
+    final center = find.descendant(
+      of: find.byKey(ValueKey('study-card/${card.id}')),
+      matching: find.byIcon(Icons.center_focus_strong_rounded),
+    );
     final prose = find.semantics.byLabel(RegExp('Waiting for input'));
-    expect(tile, findsOne);
-    expect(prose, findsNothing);
-    t.semantics.tap(tile);
+    expect(prose, findsAtLeast(1));
+    final action = t.getSemantics(center);
+    t.semantics.tap(find.semantics.byPredicate((node) => node.id == action.id));
     await t.pumpAndSettle();
     expect(doc.zoom, greaterThan(source.zoom));
     expect(prose, findsAtLeast(1));
     await fixture.close(t);
   });
 
-  testWidgets('resident Markdown neither rebuilds nor repaints at 100% to 11% and back', (t) async {
-    final doc = _notes(20);
+  testWidgets('a lesson retains its readers, interactive covers and card controls through pinch and pan', (t) async {
+    final doc = _notes(14);
+    doc.cards.addAll([
+      for (var i = 0; i < 9; i++)
+        StudyCard(
+          id: 'demo$i',
+          type: 'widget',
+          layer: 'main',
+          format: 'html',
+          title: 'Demo $i',
+          text: '<p>Demo $i</p>',
+          rect: Rect.fromLTWH(2800, 180 + i * 680.0, 600, 440),
+        ),
+      StudyCard(
+        id: 'page',
+        type: 'pdf',
+        layer: 'main',
+        rect: const Rect.fromLTWH(3700, 180, 580, 820),
+      ),
+    ]);
     addTearDown(doc.dispose);
     await fixture.open(t, fixture.FixtureApi(doc.json()));
     await t.tap(find.byKey(const ValueKey('study-tool-pan')));
     await t.pumpAndSettle();
+    final faces = {
+      for (final card in doc.cards)
+        card.id: t.element(find.byKey(ValueKey('study-face/${card.id}'))),
+    };
+    final covers = find.byType(WidgetCover);
+    expect(covers, findsNWidgets(9));
+    final coverElements = covers.evaluate().toList();
+    void retained() {
+      expect(find.byType(SnapshotWidget), findsNothing);
+      expect(covers.evaluate(), orderedEquals(coverElements));
+      for (final entry in faces.entries) {
+        expect(t.element(find.byKey(ValueKey('study-face/${entry.key}'))), same(entry.value));
+      }
+    }
+
     const readerKey = PageStorageKey('study-reader/md0');
     final reader = find.byKey(readerKey);
     final element = t.element(reader);
@@ -269,6 +199,7 @@ void main() {
         await t.pump(const Duration(milliseconds: 8));
         expect(t.element(reader), same(element));
       }
+      retained();
       await t.pump(const Duration(milliseconds: 410));
       await pad.panZoomEnd();
       await t.pumpAndSettle();
@@ -282,9 +213,11 @@ void main() {
         await t.pump(const Duration(milliseconds: 8));
         expect(t.element(reader), same(element));
       }
+      retained();
       await left.up();
       await right.up();
       await t.pumpAndSettle();
+      retained();
     } finally {
       debugOnProfilePaint = paintHook;
       debugOnRebuildDirtyWidget = previous;

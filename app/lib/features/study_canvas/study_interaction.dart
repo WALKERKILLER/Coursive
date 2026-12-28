@@ -26,12 +26,13 @@ mixin StudyInteraction on EditingBase {
         ? d.eraseWhole(a, b, canvasScope.tools.eraserSize / d.zoom)
         : d.erase(a, b, canvasScope.tools.eraserSize / d.zoom);
     if (!warned && d.cutLimited) toast(l10n.studyCanvasEraseLimit, kind: ToastKind.warning);
-    if (hit) canvasScope.viewport.visibility.pictures.scheduleErase();
+    if (hit) canvasScope.viewport.visibility.pictures.scheduleErase(d.inkChanges.flushErase);
   }
 
   @override
   void startErase(Offset local, Offset p, {StudyStroke? prefix}) {
-    document!.beginErase(prefix: prefix);
+    final d = document!..beginErase(prefix: prefix);
+    if (prefix != null) canvasScope.viewport.visibility.pictures.scheduleErase(d.inkChanges.flushErase);
     if (selectionReady || selection.isNotEmpty) {
       update(() {
         selectionReady = false;

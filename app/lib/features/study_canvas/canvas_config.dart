@@ -11,10 +11,12 @@ import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../player/lecture_player.dart';
 import '../player/pdf_dock.dart';
+import 'study_card_transform.dart' show cardHeaderHeight;
 import 'study_content.dart';
 import 'study_recovery_draft.dart';
 export 'canvas_pointer_policy.dart' show StudyTool;
 export 'material_shelf.dart' show StudyAsset;
+export 'study_card_transform.dart' show cardHeaderHeight;
 export 'study_citations.dart';
 export 'study_canvas_local_video.dart' show CanvasVideoPlayerBuilder;
 export 'study_canvas_paint.dart' show studyPaperTone;
@@ -31,8 +33,6 @@ enum RecoveryBaseRead { reopenedDraft, rejectedSave }
 enum CanvasEdgePanel { label, color, direction }
 
 typedef CanvasMarkdownMark = ({StudyAnchor anchor, bool highlight, String? term,String? style});
-
-const double cardHeaderHeight = 36;
 
 // At less than half a touch target, offer the selected card's actions at
 // screen scale as well. This affects only input and floating controls.

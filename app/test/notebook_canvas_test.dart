@@ -472,6 +472,17 @@ void main() {
     final pdf = TestPDF();
     final doc = StudyDocument()..zoom = 1;
     if (dense) {
+      // Keep the PDF isolated while exercising the large-document spatial query.
+      for (var i = 0; i < 40; i++) {
+        doc.cards.add(
+          StudyCard(
+            id: 'distant$i',
+            type: 'text',
+            layer: 'main',
+            rect: Rect.fromLTWH(60000 + i * 500.0, 200, 420, 320),
+          ),
+        );
+      }
       for (var i = 0; i < 512; i++) {
         doc.strokes.add(
           StudyStroke(
@@ -610,7 +621,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(PageView), findsOneWidget);
     expect(
-      canvasKey.currentState!.document!.cards.single.json()['pdf_paged'],
+      canvasKey.currentState!.document!.cardById('slides')!.json()['pdf_paged'],
       true,
     );
     await t.tap(find.byTooltip('PDF 视图'));
@@ -713,14 +724,26 @@ void main() {
     await t.pumpAndSettle();
     expect(t.state(reader), same(readerState));
     expect(activeScroll.pixels, closeTo(savedOffset, 1));
-    // Offscreen eviction remains enabled even when a small paper is retained.
     const empty = Offset(180, 600);
     await finish.panZoomStart(empty);
     await finish.panZoomUpdate(empty, pan: const Offset(-3600, 0));
     await finish.panZoomEnd();
     await t.pumpAndSettle();
-    expect(find.byType(PDFDock, skipOffstage: false), findsNothing);
+    if (dense) {
+      expect(find.byType(PDFDock, skipOffstage: false), findsNothing);
+    } else {
+      expect(t.state(reader), same(readerState));
+      expect(activeScroll.pixels, closeTo(savedOffset, 1));
+      await finish.panZoomStart(empty);
+      await finish.panZoomUpdate(empty, pan: const Offset(3600, 0));
+      await finish.panZoomEnd();
+      await t.pumpAndSettle();
+      expect(t.state(reader), same(readerState));
+      expect(activeScroll.pixels, closeTo(savedOffset, 1));
+      expect(pdf.strokes, hasLength(3));
+    }
     await t.pumpWidget(const SizedBox());
+    expect(readerState.mounted, isFalse);
   }
 
   testWidgets(

@@ -482,7 +482,10 @@ class DockPageErase {
     var changed = false;
     for (final stroke in visible) {
       final hit = eraser.forStroke(stroke.width);
-      if (canEraseStroke?.call(stroke) == false || !hit.touchesBounds(stroke.bounds)) {
+      // Preview fragments have fresh IDs and do not exist in the document
+      // until lift. Check editability against their still-committed parent.
+      final original = _original[stroke] ?? stroke;
+      if (!hit.touchesBounds(stroke.bounds) || canEraseStroke?.call(original) == false) {
         next.add(stroke);
         continue;
       }
@@ -497,7 +500,7 @@ class DockPageErase {
         continue;
       }
       changed = true;
-      final original = _original.remove(stroke) ?? stroke;
+      _original.remove(stroke);
       final pieces = [
         for (final points in fragments) stroke.withPoints(points,id:studyId()),
       ];
@@ -508,6 +511,16 @@ class DockPageErase {
         _original[piece] = original;
       }
       next.addAll(pieces);
+    }
+    if (changed && eraser.mode == 'stroke') {
+      // Previous partial cuts keep the physical gesture ID. Erase its
+      // remaining pieces on this page together, honoring each layer lock.
+      final gestures = replacements.keys.map((s) => s.gesture).toSet();
+      next.removeWhere((s) {
+        if (!gestures.contains(s.gesture) || canEraseStroke?.call(s) == false) return false;
+        replacements[s] = [];
+        return true;
+      });
     }
     if (changed) visible = next;
     return changed;

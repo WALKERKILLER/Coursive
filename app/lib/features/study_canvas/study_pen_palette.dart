@@ -196,17 +196,16 @@ mixin StudyPenPalette on DrawingToolsBase {
             selected: canvasScope.edits.lassoRectangle && !canvasScope.edits.captureLasso,
             compact: true,
           ),
-          if (!widget.standalone)
-            canvasScope.bars.buildAction(
-              l10n.studyCaptureLasso,
-              Icons.screenshot,
-              () => update(() {
-                canvasScope.edits.lassoRectangle = true;
-                canvasScope.edits.captureLasso = true;
-              }),
-              selected: canvasScope.edits.captureLasso,
-              compact: true,
-            ),
+          canvasScope.bars.buildAction(
+            l10n.studyCaptureLasso,
+            Icons.screenshot,
+            () => update(() {
+              canvasScope.edits.lassoRectangle = true;
+              canvasScope.edits.captureLasso = true;
+            }),
+            selected: canvasScope.edits.captureLasso,
+            compact: true,
+          ),
           canvasScope.bars.buildAction(
             l10n.studySelectionFilters,
             Icons.filter_alt_outlined,

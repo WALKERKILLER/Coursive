@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'study_document.dart';
+import 'study_theme.dart';
 import 'study_transform.dart';
 import 'transient_transform_layer.dart';
 
@@ -15,6 +16,21 @@ import 'transient_transform_layer.dart';
 Color studyPaperTone(int color, ColorScheme cs) => cs.brightness == Brightness.dark
     ? Color.alphaBlend(Color(color).withValues(alpha: color == 0xffffffff ? 0 : .06), cs.surfaceContainerLow)
     : Color(color);
+
+/// Resolve the displayed surfaces once per build, never per sample. Printed
+/// pages retain their white backing even in a dark workspace.
+typedef InkPaperTone = ({bool canvas, bool card});
+
+InkPaperTone inkPaperTone(BuildContext context, int paperColor) {
+  bool dark(Color surface) => ThemeData.estimateBrightnessForColor(surface) == Brightness.dark;
+  return (
+    canvas: dark(studyPaperTone(paperColor, Theme.of(context).colorScheme)),
+    card: dark(StudyChrome.of(context).paper),
+  );
+}
+
+bool _darkFor(InkPaperTone tone, StudyCard? card) =>
+    card == null || card.isSection ? tone.canvas : tone.card && !studyOnPrintedPage(card.type);
 
 class CanvasPaper extends CustomPainter {
   CanvasPaper({this.document, super.repaint, this.style = 'ruled', this.color = 0xffffffff, this.scheme});
@@ -138,7 +154,7 @@ class CanvasInkScene extends CustomPainter {
     StudyDocument d,
     Iterable<StudyStroke> strokes,
     bool inlinePDF,
-    bool dark,
+    InkPaperTone tone,
   ) {
     final visible = <(StudyStroke, bool)>[];
     for (final stroke in strokes) {
@@ -152,7 +168,7 @@ class CanvasInkScene extends CustomPainter {
                   d.cardById(card.pdfColumn)?.type == 'pdfdoc'))) {
         continue;
       }
-      visible.add((stroke, dark && !studyOnPrintedPage(card?.type)));
+      visible.add((stroke, _darkFor(tone, card)));
     }
     return visible;
   }
@@ -205,28 +221,28 @@ class CanvasInkTail extends CustomPainter {
     required this.gesture,
     required this.prediction,
     required this.shape,
-    required this.dark,
+    required this.tone,
     required Listenable repaint,
   }) : super(repaint: repaint);
   final StudyDocument document;
   final CanvasInkGesture gesture;
   final List<InkPoint> Function() prediction;
   final List<InkPoint>? Function() shape;
-  final bool dark;
+  final InkPaperTone tone;
 
   @override
   void paint(Canvas c, Size s) {
     final fitted = shape(), forecast = prediction();
     final p = fitted ?? gesture.tail(forecast);
     if (p.isEmpty) return;
-    final darkPaper = dark && !studyOnPrintedPage(document.cardById(gesture.anchor)?.type);
+    final darkPaper = _darkFor(tone, document.cardById(gesture.anchor));
     c.save();
     c.translate(document.camera.dx, document.camera.dy);
     c.scale(document.zoom);
     paintInk(
       c,
       p,
-      darkPaper ? inkOnDark(gesture.color, gesture.tool) : gesture.color,
+      gesture.color,
       gesture.width,
       gesture.tool,
       brush: fitted == null ? gesture.tailBrush : gesture.brush,
@@ -237,7 +253,7 @@ class CanvasInkTail extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(CanvasInkTail old) => old.document != document || old.dark != dark;
+  bool shouldRepaint(CanvasInkTail old) => old.document != document || old.tone != tone;
   @override
   bool shouldRebuildSemantics(CanvasInkTail oldDelegate) => false;
 }

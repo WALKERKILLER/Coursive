@@ -193,7 +193,7 @@ void main() {
     });
   }
 
-  testWidgets('zoom retains the actual card and its typography until it leaves the buffer', (t) async {
+  testWidgets('a lesson retains the card and its typography through a trip outside the viewport', (t) async {
     final d = sheet()..cards.add(StudyCard(
       id: 'page', type: 'text', title: 'Title', text: 'Visible text contents',
       layer: 'main', rect: const Rect.fromLTWH(120, 160, 480, 340),
@@ -223,10 +223,13 @@ void main() {
     expect(actual.cards.single.rect, initial);
     await gesture.panZoomUpdate(focus, pan: const Offset(-2400, 0));
     await t.pump();
-    expect(page, findsNothing);
+    expect(t.getRect(page).right, lessThan(0));
+    expect(page.hitTestable(), findsNothing);
+    final retainedBody = t.element(body.first);
     await gesture.panZoomUpdate(focus, pan: Offset.zero);
     await t.pump();
-    expect(body, findsWidgets);
+    expect(t.element(body.first), same(retainedBody));
+    expect(page.hitTestable(), findsOneWidget);
     await gesture.panZoomEnd();
     expect(actual.canUndo, isFalse);
     await fixture.close(t);

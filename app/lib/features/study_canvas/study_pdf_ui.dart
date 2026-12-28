@@ -114,7 +114,7 @@ class _PDFBodyState extends State<CanvasPDFBody> {
           ),
         ),
         SizedBox(
-          height: 36,
+          height: InkSurface.previewFooterHeight,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

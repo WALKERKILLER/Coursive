@@ -176,7 +176,7 @@ class StudyStroke {
     paintInk(
       canvas,
       points,
-      dark ? inkOnDark(color, tool) : color,
+      color,
       width,
       tool,
       brush: brush,
@@ -283,7 +283,7 @@ void paintInk(
 }) {
   if (points.isEmpty) return;
   final paint = Paint()
-    ..color = Color(color)
+    ..color = Color(darkPaper ? inkOnDark(color, tool) : color)
         .withValues(alpha: brush?.opacity ?? (tool == 'highlighter' ? .3 : 1))
     ..blendMode = tool == 'highlighter' && !darkPaper
         ? BlendMode.darken

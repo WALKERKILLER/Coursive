@@ -101,7 +101,7 @@ void main() {
       final initialBody = t.widget(body);
       final snapshots = find.ancestor(of: card, matching: find.byType(SnapshotWidget));
       expect(snapshots, findsNothing);
-      expect(find.byKey(const ValueKey('study-card/card-11')), findsNothing);
+      expect(find.byKey(const ValueKey('study-card/card-11')), findsOneWidget);
       const origin = Offset(1150, 740);
       final pan = await t.startGesture(origin);
       await pan.moveBy(const Offset(-225, 0));

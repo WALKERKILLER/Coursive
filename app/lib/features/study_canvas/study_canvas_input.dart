@@ -404,8 +404,13 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
     update(() {});
   }
 
+  void _syncPaper(StudyDocument d, StudyCard? card) {
+    if (card != null && card.markdownReader) canvasScope.reader.markdownScroll[card.id]?.syncPaper(d, card);
+  }
+
   void _beginInk(PointerDownEvent e, Offset point, StudyCard? card) {
     final d = document!;
+    _syncPaper(d, card);
     if (canvasScope.tools.activeTool == StudyTool.eraser || temporaryEraser(e, buttons: penButtons)) {
       contacts.claimInk(e, CanvasGesture.inkErasing);
       canvasScope.edits.startErase(e.localPosition, point);
@@ -857,7 +862,10 @@ class InkInputController extends InkInputBase with StudyStylus, StudyShapeIntera
       canvasScope.viewport.motion.endPan(d, e, reduceMotion: MediaQuery.disableAnimationsOf(context));
     }
     final writing = drawingPointer == e.pointer;
-    if (writing) finishInk(e, d);
+    if (writing) {
+      _syncPaper(d, d.cardById(inkGesture.anchor));
+      finishInk(e, d);
+    }
     if (erasing) {
       if (canvasScope.tools.eraserMode == 'lasso') d.eraseLasso(eraserLasso);
       canvasScope.edits.finishErase(cancel: false);

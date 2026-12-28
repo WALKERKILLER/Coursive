@@ -1,4 +1,3 @@
-import 'package:coursive/features/study_canvas/canvas_card_textures.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -9,11 +8,11 @@ import 'support/study_ink.dart' show sheet;
 
 void main() {
   testWidgets(
-    'a projected reader can use its card header on the first tap after re-entry',
+    'a culled reader can use its card header on the first tap after re-entry',
     (t) async {
       final source = sheet();
       addTearDown(source.dispose);
-      for (var i = 0; i < 20; i++) {
+      for (var i = 0; i < 64; i++) {
         source.cards.add(
           StudyCard(
             id: 'md$i',
@@ -30,27 +29,19 @@ void main() {
       final doc = key.currentState!.document!;
       final target = doc.cards[11];
       final reader = find.byKey(PageStorageKey('study-reader/${target.id}'));
-      final snapshot = find.byWidgetPredicate(
-        (w) => w is CanvasCardSnapshot && w.card == target,
-      );
-      final pool = t.widget<CanvasCardSnapshot>(snapshot).pool;
-      expect(pool.cached(target), isFalse);
-      expect(pool.allocation(target), isNotNull);
+      expect(reader, findsOneWidget);
       const center = Offset(800, 550);
       final pad = await t.createGesture(kind: PointerDeviceKind.trackpad);
       await pad.panZoomStart(center);
       await pad.panZoomUpdate(center, scale: .75, pan: const Offset(-140, 0));
       await t.pump();
       expect(doc.zoom, closeTo(.75, .001));
-      final kept = pool.image(target);
-      expect(kept, isNotNull);
       expect(reader, findsOneWidget);
       await pad.panZoomUpdate(center, scale: .75, pan: const Offset(-3000, 0));
       await t.pump();
       expect(reader, findsNothing);
       await pad.panZoomUpdate(center, scale: .75, pan: const Offset(-140, 0));
       await t.pump();
-      expect(pool.image(target), same(kept));
       await pad.panZoomEnd();
       await t.pumpAndSettle();
       expect(reader, findsOneWidget);
@@ -115,28 +106,21 @@ void main() {
           matching: find.byIcon(Icons.more_horiz_rounded),
         );
         final point = t.getCenter(more);
-        final snapshot = find.descendant(
-          of: card,
-          matching: find.byType(CanvasCardSnapshot),
-        );
-        final pool = t.widget<CanvasCardSnapshot>(snapshot).pool;
-        final kept = pool.image(target);
-        expect(kept, isNotNull);
+        final reader = find.byKey(PageStorageKey('study-reader/${target.id}'));
+        final original = t.element(reader);
+        final button = t.element(more);
         final pad = await t.createGesture(kind: PointerDeviceKind.trackpad);
         await pad.panZoomStart(point);
         await pad.panZoomUpdate(point, pan: const Offset(-3000, 0));
         await t.pump();
-        expect(card, findsNothing);
+        expect(t.element(reader), same(original));
         await pad.panZoomUpdate(point, pan: Offset.zero);
         await t.pump();
         expect(card, findsOneWidget);
-        final reader = find.byKey(PageStorageKey('study-reader/${target.id}'));
-        expect(reader, findsNothing);
-        if (spread) expect(more, findsNothing);
+        expect(t.element(more), same(button));
         if (zoom < .75) {
           await pad.panZoomUpdate(point, scale: .75 / zoom);
           await t.pump();
-          final button = t.element(more);
           for (final z in [zoom, .75]) {
             await pad.panZoomUpdate(point, scale: z / zoom);
             await t.pump();
@@ -146,8 +130,7 @@ void main() {
         await pad.panZoomEnd();
         await t.pumpAndSettle();
         expect(doc.zoom, closeTo(.75, .001));
-        expect(pool.image(target), same(kept));
-        expect(reader, findsNothing);
+        expect(t.element(reader), same(original));
         await t.tapAt(point);
         await t.pumpAndSettle();
         expect(

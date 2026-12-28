@@ -71,6 +71,26 @@ class InkChanges {
 
   void invalidatePaper(String id) => _publish(id, const []);
 
+  // Several cuts can arrive before one frame. A deleted last stroke no
+  // longer has a spatial entry, so remember its owner before detaching it.
+  final _erasedPapers = <String>{};
+  bool _erasedWorld = false;
+
+  void noteErase(StudyStroke stroke) {
+    if (stroke.space != InkSpace.world) _erasedPapers.add(stroke.anchor);
+    if (stroke.space != InkSpace.markdown) _erasedWorld = true;
+  }
+
+  bool flushErase() {
+    final world = _erasedWorld;
+    _erasedWorld = false;
+    for (final id in _erasedPapers) {
+      invalidatePaper(id);
+    }
+    _erasedPapers.clear();
+    return world;
+  }
+
   void append(List<StudyStroke> rows) {
     onCommit?.call();
     final stroke = rows.first;

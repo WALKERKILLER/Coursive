@@ -102,6 +102,33 @@ void main() {
     expect(changes.activePapers, 0);
   });
 
+  testWidgets('erase previews batch only affected paper IDs and roll back without saving', (t) async {
+    final d = sheet()..cards.addAll([_paper('a', 200), _paper('b', 640)]);
+    addTearDown(d.dispose);
+    final pictures = CanvasInkPictures();
+    addTearDown(pictures.dispose);
+    final line = stroke('line');
+    d.addStroke(line.withPoints(line.points, anchor: 'a'));
+    final events = <String>[];
+    d.inkChanges.onCommit = () => events.add('save');
+    for (final id in ['a', 'b']) {
+      d.inkChanges.paper(id).addListener(() => events.add(id));
+    }
+    d.beginErase();
+    for (final x in [340.0, 400.0]) {
+      expect(d.erase(Offset(x, 350), Offset(x + 8, 350), 4), isTrue);
+      pictures.scheduleErase(d.inkChanges.flushErase);
+    }
+    expect(events, isEmpty);
+    await t.pump();
+    expect(events, ['a']);
+    expect(pictures.eraseRevision.value, 0);
+    expect(d.inkOnCard('a'), hasLength(3));
+    d.finishErase(cancel: true);
+    expect(d.inkOnCard('a'), hasLength(1));
+    expect(events, ['a', 'a']);
+  });
+
   testWidgets('deleting visible paper releases its listener even when undo retains the card', (t) async {
     final seed = sheet()..cards.addAll([_paper('a', 200), _paper('b', 640)]);
     final key = await fixture.open(t, fixture.FixtureApi(seed.json()));
@@ -203,7 +230,7 @@ void main() {
     expect(inkRasterTiles(rows, budget, preview: false), isEmpty);
   });
 
-  test('sparse islands use their vector batches without sampling transparent gutters', () {
+  test('a gap keeps the dense prefix and leaves the distant island in vector batches', () {
     final budget = CanvasRasterBudget(TargetPlatform.android, 1);
     final rows = [
       for (final offset in [Offset.zero, const Offset(2400, 0)])
@@ -213,8 +240,11 @@ void main() {
             InkPoint(offset + Offset(i % 8 * 40.0 + 16, i ~/ 8 * 12.0 + 2), .5),
           ]), false),
     ];
-    expect(inkRasterTiles(rows.sublist(0, 84), budget, preview: false).single.end, 84);
-    expect(inkRasterTiles(rows, budget, preview: false), isEmpty);
+    for (final preview in [false, true]) {
+      final dense = inkRasterTiles(rows.sublist(0, 84), budget, preview: preview).single;
+      expect(dense.end, 84);
+      expect(inkRasterTiles(rows, budget, preview: preview), [dense]);
+    }
     final pictures = CanvasInkPictures();
     addTearDown(pictures.dispose);
     var recorded = 0;

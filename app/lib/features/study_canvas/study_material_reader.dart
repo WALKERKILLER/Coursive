@@ -36,6 +36,7 @@ import 'package:gpt_markdown/gpt_markdown.dart' show GptMarkdownTheme, TableOver
 import 'package:url_launcher/url_launcher.dart';
 
 import 'study_canvas_papers.dart';
+import 'study_canvas_paint.dart' show inkPaperTone;
 import 'study_conversation_ui.dart';
 import 'study_desk_rich.dart';
 import 'study_document.dart';
@@ -749,28 +750,20 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
     final child = canvas && !card.collapsed && card.fitsAsideHeight
         ? CanvasAnnotationMeasure(onHeight: (h) => canvasScope.scene.fitAsideHeight(card, h), child: body)
         : body;
+    final scroll = canvas && (card.markdownReader || card.anchorLinks.isNotEmpty)
+        ? markdownScroll.putIfAbsent(card.id, MarkdownScroll.new)
+        : null;
     return KeyedSubtree(
       key: ObjectKey(document),
       child: NotificationListener<ViewportNotificationMixin>(
         onNotification: (event) {
           final d = document;
-          // A newly measured end can clamp the position during layout.
-          final pixels = switch (event) {
-            ScrollNotification(:final metrics) || ScrollMetricsNotification(:final metrics) => metrics.pixels,
-            _ => null,
-          };
-          if (canvas && d != null && event.depth == 0 && card.markdownReader &&
-              pixels != null && pixels != (d.paperScroll[card.id] ?? 0)) {
-            d.paperScroll[card.id] = pixels;
-            d.passageMoved(card);
-          }
+          if (d != null && event.depth == 0 && card.markdownReader) scroll?.syncPaper(d, card);
           return false;
         },
         child: SingleChildScrollView(
           key: PageStorageKey('study-reader/${card.id}'),
-          controller: canvas && (card.markdownReader || card.anchorLinks.isNotEmpty)
-              ? markdownScroll.putIfAbsent(card.id, MarkdownScroll.new)
-              : null,
+          controller: scroll,
           primary: false,
           child: !card.markdownReader || document == null
               ? child
@@ -782,9 +775,10 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
 
   Widget _annotatedPaper(StudyDocument d, StudyCard card, Widget child) {
     final pictures = canvasScope.viewport.visibility.pictures;
+    final dark = inkPaperTone(context, canvasScope.tools.paperColor).card;
     InkRows visible(Iterable<StudyStroke> strokes) => [
       for (final s in strokes)
-        if (s.space == InkSpace.markdown && d.visible(s.layer)) (s, false),
+        if (s.space == InkSpace.markdown && d.visible(s.layer)) (s, dark),
     ];
     return FittedBox(
       fit: BoxFit.fitWidth,

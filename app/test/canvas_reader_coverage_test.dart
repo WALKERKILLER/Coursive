@@ -45,6 +45,9 @@ void main() {
   ) async {
     final doc = sheet()
       ..cards.add(_card('next', const Rect.fromLTWH(1952, 200, 400, 300)));
+    doc.cards.addAll([
+      for (var i = 0; i < 48; i++) _card('far$i', Rect.fromLTWH(8000 + 500.0 * i, 200, 400, 300)),
+    ]);
     addTearDown(doc.dispose);
     final key = await fixture.open(t, fixture.FixtureApi(doc.json()));
     final next = find.byKey(const ValueKey('study-card/next'));
@@ -147,36 +150,6 @@ void main() {
       expect(culling.coverage, view.inflate(288));
     },
   );
-
-  for (final zoom in [.5, 1.0, 2.5]) {
-    test('a column arrives progressively and stays until it clears the buffer at $zoom', () {
-      final doc = sheet()..zoom = zoom;
-      final culling = StudyViewportCulling();
-      addTearDown(doc.dispose);
-      addTearDown(culling.dispose);
-      final view = Rect.fromLTWH(0, 0, 1200 / zoom, 900 / zoom);
-      Rect at(double x) => view.shift(Offset(x / zoom, 0));
-      StudyCard edge(String id, double y) =>
-          _card(id, Rect.fromLTWH(1720 / zoom, y / zoom, 160 / zoom, 120 / zoom));
-      final upper = edge('upper', 0);
-      final middle = edge('middle', 390);
-      final lower = edge('lower', 780);
-      doc.cards.addAll([upper, middle, lower]);
-
-      expect(culling.layout(view, doc), isEmpty);
-      final mounted = culling.layout(at(320), doc);
-      expect(mounted, isNotEmpty);
-      expect(mounted.length, lessThan(doc.cards.length));
-      final revision = culling.revision.value;
-      culling.cameraMoved(at(425), zoom);
-      expect(culling.revision.value, greaterThan(revision));
-      expect(culling.layout(at(425), doc), doc.cards);
-      // Reversing before the first visible pixel must keep every new reader.
-      expect(culling.layout(at(240), doc), doc.cards);
-      culling.cameraMoved(at(220), zoom);
-      expect(culling.layout(at(220), doc, retain: {lower.id}), [lower]);
-    });
-  }
 
   test('diagonal motion and jumps never expose an unmounted card', () {
     final doc = sheet();

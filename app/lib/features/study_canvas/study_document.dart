@@ -126,6 +126,7 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
   }
 
   void _releaseInk(StudyStroke? stroke) {
+    if (_erase != null && stroke != null) inkChanges.noteErase(stroke);
     for (final release in _retire) {
       release(stroke);
     }
@@ -792,7 +793,9 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
     _cutLimited = false;
     _erase = EraseUndo([],true,review.saved);
     if (prefix != null) {
-      _replaceInk(strokes.length, 0, chunks(prefix));
+      final stored = storeStroke(prefix);
+      _replaceInk(strokes.length, 0, chunks(stored));
+      inkChanges.noteErase(stored);
     }
   }
 
@@ -813,10 +816,12 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
     if (step == null || step.changes.isEmpty) return;
     if (cancel) {
       step.apply(strokes);
+      step.changes.expand((cut) => cut.$2).forEach(inkChanges.noteErase);
     } else {
       _record(step);
       changed();
     }
+    inkChanges.flushErase();
   }
 
   bool erase(Offset a, Offset b, double radius) {

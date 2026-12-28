@@ -19,12 +19,17 @@ class InkSurface {
   double get scale => frame.width * card.contentScale;
   factory InkSurface.markdown(StudyCard card, double scroll) {
     final width = StudyCardTransform(card).layoutSize.width / card.paperWidth;
-    return InkSurface(card, InkSpace.markdown, Rect.fromLTWH(0, 36, width, width), scroll: scroll);
+    return InkSurface(card, InkSpace.markdown, Rect.fromLTWH(0, cardHeaderHeight, width, width), scroll: scroll);
   }
+
+  // CanvasPDFBody puts the page controls below its preview. Embedded PDFDock
+  // pages use their own sheet transform, including the live toolbar and scroll.
+  static const double previewFooterHeight = 36;
   factory InkSurface.pdf(StudyCard card, double aspect) {
     final size = StudyCardTransform(card).layoutSize;
-    final height = (card.collapsed ? card.expandedLayoutHeight : size.height) - (card.type == 'pdfdoc' ? 72 : 36);
-    final bounds = Rect.fromLTWH(0, 36, size.width, height.clamp(1, double.infinity));
+    final footer = card.type == 'pdfdoc' ? previewFooterHeight : 0;
+    final height = (card.collapsed ? card.expandedLayoutHeight : size.height) - cardHeaderHeight - footer;
+    final bounds = Rect.fromLTWH(0, cardHeaderHeight, size.width, height.clamp(1, double.infinity));
     final w = (bounds.height * aspect).clamp(.001, bounds.width);
     return InkSurface(card, InkSpace.pdf, Rect.fromCenter(center: bounds.center, width: w, height: w / aspect));
   }

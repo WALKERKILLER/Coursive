@@ -98,7 +98,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('重新绑定'));
     await t.pumpAndSettle();
-    await t.tap(find.text('new destination'));
+    await t.tap(find.text('new destination').hitTestable());
     await t.pumpAndSettle();
     final d = key.currentState!.document!;
     expect(d.cardById('paper')!.text, contains('[term](coursive://canvas/fixture/new'));

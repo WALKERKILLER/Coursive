@@ -6,6 +6,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:coursive/core/ink_erase.dart';
+import 'package:coursive/features/player/dock_document.dart' show DockPageErase;
 import 'package:coursive/features/player/pdf_dock.dart';
 
 import 'package:coursive/features/study_canvas/study_document.dart' show StudyDocument, StudyCard;
@@ -208,6 +210,37 @@ fi
     expect(tail.replace([fitted]), isFalse);
     await doc.undo();
     expect(doc.strokes, hasLength(3));
+
+    // A second move hits the first cut's provisional fragment. Check its
+    // original ID for permission and keep both cuts in one undo checkpoint.
+    pdf.record([StudyStroke.pdf(2, const [Offset(.1, .9), Offset(.9, .9)])]);
+    final before = doc.strokes.map((s) => s.json()).toList();
+    final erase = DockPageErase(pdf.visiblePage(2), pdf.canEraseStroke);
+    bool cut(double x) => erase.apply(InkEraser([Offset(x, .9)], const Size(200, 100), 5, 'partial'));
+    expect(cut(.3), isTrue);
+    doc.layers.single.locked = true;
+    expect(cut(.7), isFalse);
+    doc.layers.single.locked = false;
+    expect(cut(.7), isTrue);
+    expect(erase.replacements.values.single, hasLength(3));
+    expect(doc.strokes.map((s) => s.json()), before);
+    pdf.replace(erase);
+    final after = doc.strokes.map((s) => s.json()).toList();
+    expect(after, hasLength(before.length + 2));
+    await doc.undo();
+    expect(doc.strokes.map((s) => s.json()), before);
+    doc.redo();
+    expect(doc.strokes.map((s) => s.json()), after);
+    final whole = DockPageErase(pdf.visiblePage(2), pdf.canEraseStroke);
+    expect(whole.apply(InkEraser(const [Offset(.15, .9)], const Size(200, 100), 5, 'stroke')), isTrue);
+    expect(whole.visible.single.gesture, 'joined');
+    expect(whole.replacements, hasLength(3));
+    pdf.replace(whole);
+    expect(pdf.visiblePage(2).single.gesture, 'joined');
+    await doc.undo();
+    expect(doc.strokes.map((s) => s.json()), after);
+    doc.redo();
+    expect(pdf.visiblePage(2).single.gesture, 'joined');
     doc.cards.clear();
     doc.strokes.clear();
     expect(pdf.dirty, isFalse, reason: 'Removing a card must never empty its annotated PDF');

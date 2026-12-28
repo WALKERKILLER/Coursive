@@ -211,37 +211,53 @@ void main() {
     expect((root + d.camera + mapped.center * d.zoom - Offset.lerp(start, end, .5)!).distance, lessThan(.01));
     await fixture.close(t);
   });
-  testWidgets('an external citation opens the unmounted last paragraph without a prior link', (t) async {
-    final source = _scene();
-    addTearDown(source.dispose);
-    source.connections.clear();
-    source.cards.last.rect = const Rect.fromLTWH(18000, 500, 440, 320);
-    final key = await fixture.open(t, fixture.FixtureApi(source.json()), notebook: true);
-    final d = key.currentState!.document!;
-    final card = d.cards.last;
-    await _tool(t, 'pan');
-    expect(_main, findsNothing);
-    final owner = t.widget<SelectableMarkdownPassage>(find.byType(SelectableMarkdownPassage).first).owner;
-    const quote = 'Unique final lesson';
-    final start = card.text.indexOf(quote);
-    final anchor = StudyAnchor(
-      id: 'external',
-      objectId: card.id,
-      kind: 'text',
-      start: start,
-      end: start + quote.length,
-      quote: quote,
-    );
-    await owner.followEvidence({'kind': 'exact_text', 'anchor': anchor.json()});
-    await t.pumpAndSettle();
-    expect(_tail, findsOneWidget);
-    expect(_under(_main, SliverGptMarkdown), findsNothing);
-    final c = t.widget<SingleChildScrollView>(_main).controller!;
-    expect(c.offset, closeTo(c.position.maxScrollExtent, 1e-6));
-    expect(d.paperScroll[card.id], closeTo(c.offset, 1e-6));
-    expect(_visible(t).last.$1, quote);
-    await fixture.close(t);
-  });
+
+  for (final culled in [false, true]) {
+    testWidgets('external citation finds the last paragraph without a prior link (culled: $culled)', (t) async {
+      final source = _scene();
+      addTearDown(source.dispose);
+      source.connections.clear();
+      if (culled) {
+        source.cards.insertAll(0, [
+          for (var i = 0; i < 12; i++)
+            StudyCard(
+              id: 'far$i',
+              type: 'text',
+              text: 'Notes',
+              layer: 'main',
+              rect: Rect.fromLTWH(24000 + 500.0 * i, 500, 440, 320),
+            ),
+        ]);
+      }
+      source.cards.last.rect = const Rect.fromLTWH(18000, 500, 440, 320);
+      final key = await fixture.open(t, fixture.FixtureApi(source.json()), notebook: true);
+      final d = key.currentState!.document!;
+      final card = d.cards.last;
+      await _tool(t, 'pan');
+      expect(_main, culled ? findsNothing : findsOneWidget);
+      expect(_tail, findsNothing);
+      final owner = t.widget<SelectableMarkdownPassage>(find.byType(SelectableMarkdownPassage).first).owner;
+      const quote = 'Unique final lesson';
+      final start = card.text.indexOf(quote);
+      final anchor = StudyAnchor(
+        id: 'external',
+        objectId: card.id,
+        kind: 'text',
+        start: start,
+        end: start + quote.length,
+        quote: quote,
+      );
+      await owner.followEvidence({'kind': 'exact_text', 'anchor': anchor.json()});
+      await t.pumpAndSettle();
+      expect(_tail, findsOneWidget);
+      expect(_under(_main, SliverGptMarkdown), findsNothing);
+      final c = t.widget<SingleChildScrollView>(_main).controller!;
+      expect(c.offset, closeTo(c.position.maxScrollExtent, 1e-6));
+      expect(d.paperScroll[card.id], closeTo(c.offset, 1e-6));
+      expect(_visible(t).last.$1, quote);
+      await fixture.close(t);
+    });
+  }
 
   testWidgets('switching from pan to pen retains dormant pages and the paper ink transform', (t) async {
     final source = _scene();

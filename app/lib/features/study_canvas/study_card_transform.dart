@@ -4,6 +4,8 @@ import 'dart:ui';
 import 'study_card.dart';
 import 'study_content.dart';
 
+const double cardHeaderHeight = 36;
+
 /// Shared geometry for rendering, title hit testing and rotated corner grips.
 class StudyCardTransform {
   StudyCardTransform(this.card);

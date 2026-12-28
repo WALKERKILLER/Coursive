@@ -17,7 +17,6 @@ import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import 'widget_cover.dart';
 
-import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import 'study_document.dart';
 import 'study_transform.dart';

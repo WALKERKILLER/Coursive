@@ -172,6 +172,20 @@ void main() {
     await fixture.close(t);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
+  testWidgets('standalone notebook offers capture in the lasso tools', (t) async {
+    await fixture.open(t, fixture.FixtureApi(sheet().json()), notebook: true);
+    await t.tap(byKey('study-tool-region'));
+    await t.pumpAndSettle();
+    final capture = find.byTooltip(l10n.studyCaptureLasso);
+    await t.ensureVisible(capture);
+    await t.pumpAndSettle();
+    await t.tap(capture);
+    await t.pumpAndSettle();
+    expect(find.byIcon(Icons.screenshot), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await fixture.close(t);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   for (final singlePage in [true, false]) {
     testWidgets('PDF save failure keeps working ink and offers a safe retry (single page: $singlePage)', (
       t,

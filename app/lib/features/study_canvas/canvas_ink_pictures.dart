@@ -28,10 +28,10 @@ class CanvasInkPictures {
   final eraseRevision = ValueNotifier(0);
   int? _frame;
 
-  void scheduleErase() {
+  void scheduleErase([bool Function()? flushErase]) {
     _frame ??= SchedulerBinding.instance.scheduleFrameCallback((_) {
       _frame = null;
-      eraseRevision.value++;
+      if (flushErase?.call() ?? true) eraseRevision.value++;
     });
   }
 
