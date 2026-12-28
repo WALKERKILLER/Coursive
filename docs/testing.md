@@ -32,10 +32,10 @@ Follow the ecosystem's discoverable convention rather than forcing a universal t
 
 ## CI tiers
 
-- **Fast**, [ci.yml](../.github/workflows/ci.yml): runs on every pull request and on pushes to `dev` and `main`, and only for the parts a change touches. It holds deterministic checks. The app suite is split by file into four parallel jobs with [list-app-tests.sh](../scripts/list-app-tests.sh). `daemon (Go)` and `app (Flutter)` are the required checks that sum up their part's jobs.
-- **Slow**, [ci-slow.yml](../.github/workflows/ci-slow.yml): runs nightly on `dev` and on demand with `gh workflow run ci-slow.yml --ref <branch>`. It holds what is random, repeated or timed: daemon tests shuffled three times with ffmpeg and Poppler installed, app tests in random order, and the performance budgets. It is not a required check. Run it before cutting a pre-release and on changes to concurrency, media or canvas rendering.
+- **Fast**, [ci.yml](../.github/workflows/ci.yml): runs on pull requests into `dev` and `main` and on pushes to them, for the parts a change touches or whose fixtures it changes. It holds deterministic checks. The app suite is split by file into four parallel jobs with [list-app-tests.sh](../scripts/list-app-tests.sh). `daemon (Go)` and `app (Flutter)` are the required checks that sum up their part's jobs.
+- **Slow**, [ci-slow.yml](../.github/workflows/ci-slow.yml): runs nightly on `dev` and on demand with `gh workflow run ci-slow.yml --ref <branch>`. It runs the daemon tests in three random orders with ffmpeg and Poppler installed, the app tests in random order, and the performance budgets. It is not a required check. Run it before cutting a pre-release and on changes to concurrency, media or canvas rendering.
 
-A check belongs in the slow tier when its result depends on machine load, test order or luck; everything else that protects a contract belongs in the fast tier. Performance budgets pass on the best of three runs, because load on a shared runner only adds time. Any other test that fails intermittently is fixed, not retried.
+A check belongs in the slow tier when its result depends on machine load, test order or luck, or when it needs media tools that the fast jobs do not install; everything else that protects a contract belongs in the fast tier. Performance budgets pass on the best of three runs, because load on a shared runner only adds time. Any other test that fails intermittently is fixed, not retried.
 
 ## Evidence rules
 
