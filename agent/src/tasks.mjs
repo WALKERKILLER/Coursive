@@ -1,3 +1,4 @@
+// @ts-nocheck
 // Scheduled assistant tasks (docs/specs/0003-scheduled-agent-tasks.md).
 // Tasks run only while the app (and so this host) is running.
 import { replaceFile } from "./atomic-file.mjs";

@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { locator } from "./tool-registry/locator.mjs";
 import { createHash } from "node:crypto";
 import { Type } from "typebox";

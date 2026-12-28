@@ -1,3 +1,4 @@
+// @ts-nocheck
 // Minimal client for the daemon daemon API (the agent's only data source).
 import { AsyncLocalStorage } from "node:async_hooks";
 

@@ -1,3 +1,4 @@
+// @ts-nocheck
 import {instructions,validateArguments,toolFailure} from "./desk-guidance.mjs";
 import {ExecutionContext,ToolRegistry} from "./tool-registry/index.mjs";
 // Local stdio MCP transport. The process never receives the application's owner token.

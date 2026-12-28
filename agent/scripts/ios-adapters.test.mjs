@@ -60,7 +60,7 @@ test("iPad usage appends through the private file bridge without replacing exist
 	const { open } = await import("../ios/fs-promises.mjs");
 	globalThis.location = { origin: "http://127.0.0.1:1" };
 	t.after(() => { delete globalThis.location; });
-	configure({ origin: location.origin, hostKey: "fixture" });
+	configure({ origin: globalThis.location.origin, hostKey: "fixture" });
 	let text = "first\n";
 	t.mock.method(globalThis, "fetch", async (_url, init) => {
 		const request = JSON.parse(init.body);

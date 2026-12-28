@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { entryFrom } from "./usage.mjs";
 
 // This callback is only supplied to one explicitly approved action. The

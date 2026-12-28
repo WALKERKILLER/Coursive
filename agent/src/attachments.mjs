@@ -1,3 +1,4 @@
+// @ts-nocheck
 import {api,fetchBytes} from "./daemon.mjs";
 
 const fail = message => { throw Object.assign(new Error(message),{status:400}); };

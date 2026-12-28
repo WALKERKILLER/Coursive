@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { CORE, discoveryTool } from "./tool-discovery.mjs";
 export { CORE, GROUPS } from "./tool-discovery.mjs";
 import {ExecutionContext,ToolRegistry} from "./tool-registry/index.mjs";

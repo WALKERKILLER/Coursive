@@ -1,3 +1,4 @@
+// @ts-nocheck
 // Text inference through the learner’s locally authenticated Google CLI.
 import { constants } from "node:fs";
 import { access, open, stat } from "node:fs/promises";

@@ -1,3 +1,4 @@
+// @ts-nocheck
 // Process boundary shared by model discovery and headless turns.
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";

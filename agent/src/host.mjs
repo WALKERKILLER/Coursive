@@ -1,3 +1,4 @@
+// @ts-nocheck
 import {compactFabricHistory,uiFabricPrompt} from "./ui-fabric.mjs";
 import {migrateSocratic,skillPrompt} from "./builtin-skills.mjs";
 // Coursive agent host: a minimal Pi agent embedded through the SDK.

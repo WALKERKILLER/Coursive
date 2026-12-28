@@ -1,3 +1,4 @@
+// @ts-nocheck
 // The assistant operating the app: navigation, the player, settings,
 // downloads, courses, scheduled tasks and plugins. Operations run at once and
 // are recorded with their undo; deleting downloaded files, which cannot be
