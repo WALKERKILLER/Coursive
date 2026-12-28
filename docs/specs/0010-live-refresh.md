@@ -1,7 +1,7 @@
 # Live refresh and notifications
 
 Artifact-Version: 1
-Status: Approved
+Status: Implemented
 
 ## Intent
 Course pages only refreshed on a manual sync, so users missed replays that appeared after class and had no single place for new lectures and learning-platform items. Outcome: coursive-daemon notices new lectures and replays by itself (and new assignments and announcements from sources that provide learning-platform data), the course page updates in place, a toast appears, and a bell keeps an inbox. Design choice: [decision 0008](../decisions/0008-adaptive-polling-with-local-sse.md).

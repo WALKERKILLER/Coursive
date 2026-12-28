@@ -131,7 +131,7 @@ The host owns the canvas toolbar and command panel; plugins contribute to them w
 
 [Native widget cards](decisions/0136-native-widget-cards.md) live in canvas records. The daemon validates source, responses, edits and undo. The assistant host proposes artwork and interactive examples. The drawer keeps these changes pending for review. Flutter draws sanitized SVG directly. It activates at most one offline HTML view, isolated from the daemon and plugin sessions. The [host contract](specs/0032-ui-extension-protocol.md#offline-canvas-host) limits messages to local state, layout and validated study destinations.
 
-- Credentials never leave the daemon unsealed, and nothing logs or returns them.
+- Credentials never leave the daemon unsealed, and nothing logs or returns them. Desktop model credentials are the exception: the assistant host keeps provider keys and account tokens in its own data directory (`keys.json`, `models.json` and `auth.json`), unsealed and readable only by the user. The [desktop vault draft](specs/draft-desktop-provider-vault.md) proposes moving them into the daemon.
 - The core contains no knowledge of a specific institution or course platform.
 - [Model access](specs/0044-provider-access.md) is device-specific. Subscription failures cannot fall through to a paid key.
 - [Branch changes](specs/0045-chat-branches.md) do not run tools. [Attachment collection](specs/0046-chat-attachments.md) excludes published originals and waits for a complete exchange.
