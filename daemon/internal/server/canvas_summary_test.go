@@ -1,11 +1,15 @@
 package server
 
 import (
+	"encoding/json"
 	"fmt"
-
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/datasync"
 )
 
 func TestCanvasSummaryPage(t *testing.T) {
@@ -77,7 +81,26 @@ func TestCanvasReadOnlyPreviewScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	layout := map[string]any{"mode": "flow", "items": []map[string]any{{"id": "one", "w": 540, "h": 480}}}
+	data := t.TempDir()
+	f.server.Data = &datasync.Service{Roots: datasync.Roots{Data: data, Library: f.server.Lib.Boards.Root}}
+	f.server.Data.DeviceID() // Persist a clean sync configuration before the preview.
+	checkPending := func(want bool) {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(data, "sync.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var config struct {
+			Pending bool `json:"pending_save"`
+		}
+		if err = json.Unmarshal(b, &config); err != nil || config.Pending != want {
+			t.Fatalf("pending_save = %v, want %v, err = %v", config.Pending, want, err)
+		}
+	}
 	f.call("POST", "/api/canvases/not-present/layout", f.server.Token, layout, 404)
 	f.call("GET", "/api/canvases/not-present/reference", f.server.Token, nil, 404)
 	f.call("POST", "/api/canvases/"+v.ID+"/layout", f.server.Token, layout, 200)
+	checkPending(false)
+	f.call("POST", "/api/canvases", f.server.Token, map[string]any{"title": "Actual write"}, 200)
+	checkPending(true)
 }

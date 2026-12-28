@@ -51,3 +51,21 @@ func TestLayoutDraftUsesMaterializedSize(t *testing.T) {
 		t.Fatal("unknown anchor accepted")
 	}
 }
+
+func TestQuizLayoutBeforeMaterialization(t *testing.T) {
+	hint := &LayoutHint{Mode: "flow"}
+	draft := DeskDraft{Operations: []DeskOperation{
+		{Op: "add_quiz_card", ID: "practice", QuizID: "quiz", Layout: hint},
+		{Op: "add", ID: "next", Layout: hint},
+	}}
+	if err := NormalizeDeskOperations(&draft, 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := layoutDraft(EmptyStudy(), draft.Operations); err != nil {
+		t.Fatal(err)
+	}
+	quiz, next := draft.Operations[0], draft.Operations[1]
+	if quiz.Width != 540 || quiz.Height != 480 || quiz.X == nil || quiz.Y == nil || next.X == nil || *next.X != *quiz.X+540+gutter {
+		t.Fatal("layout must reserve the full native practice card", quiz, next)
+	}
+}

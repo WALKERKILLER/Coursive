@@ -425,6 +425,11 @@ func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx cont
 	}
 	for i := range q.Operations {
 		op := &q.Operations[i]
+		// The public propose schema is frozen. Only a session-authorized
+		// drawer or the test-only draft registry can submit these operations.
+		if !g.drawer && s.draftDeskTools == nil && (op.Op == "link_anchor" || op.Op == "upsert_term_card") {
+			return nil, canvas.ErrStudyInvalid
+		}
 		if op.Op != "link_anchor" {
 			continue
 		}

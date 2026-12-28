@@ -2,7 +2,9 @@ package canvas
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"maps"
 	"net/url"
@@ -322,7 +324,7 @@ func removeTransfer(src *transferBoard, s transferSelection, child, target, firs
 	}
 }
 
-func (l *Service) Transfer(ctx context.Context, active string, q TransferRequest) (TransferResult, error) {
+func (l *Service) Transfer(ctx context.Context, active string, q TransferRequest) (result TransferResult, err error) {
 	var receipt transferReceipt
 	if q.Undo != "" {
 		return l.undoTransfer(ctx, active, q.Undo)
@@ -335,29 +337,43 @@ func (l *Service) Transfer(ctx context.Context, active string, q TransferRequest
 		return TransferResult{}, e
 	}
 	defer r.Close()
-	unlock := l.Entities.Acquire(l.boardKey(q.Source))
-	src, e := l.transferBoard(ctx, r, q.Source)
-	unlock()
-	if e != nil {
-		return TransferResult{}, e
-	}
 	if q.Child != "" {
 		if !q.Move || q.Target != "" || active != q.Source {
 			return TransferResult{}, ErrStudyInvalid
 		}
+		// Hold the structural lease through publication or rollback so a
+		// failed split cannot discard an intervening edit to its child.
+		l.Entities.Lock()
+		defer l.Entities.Unlock()
+	} else {
+		defer l.Entities.Acquire(l.boardKey(q.Source), l.boardKey(q.Target))()
+	}
+	src, e := l.transferBoard(ctx, r, q.Source)
+	if e != nil {
+		return TransferResult{}, e
 	}
 	sel, e := selectTransfer(src.StudyDocument, q)
 	if e != nil {
 		return TransferResult{}, e
 	}
 	if q.Child != "" {
-		child, e := l.CreateCanvas(ctx, q.Child, src.packs)
+		if strings.TrimSpace(q.Child) == "" {
+			q.Child = UntitledCanvas
+		}
+		child, e := l.createNotebookLocked(ctx, StudyID(), q.Child, src.packs, true)
+		if errors.Is(e, sql.ErrNoRows) {
+			return TransferResult{}, ErrStudyInvalid
+		}
 		if e != nil {
 			return TransferResult{}, e
 		}
 		q.Target, receipt.child = child.ID, child.Title
+		defer func() {
+			if err != nil {
+				err = errors.Join(err, l.Native.RemoveBoard(r, child.ID))
+			}
+		}()
 	}
-	defer l.Entities.Acquire(l.boardKey(q.Source), l.boardKey(q.Target))()
 	dst, e := l.transferBoard(ctx, r, q.Target)
 	if e != nil {
 		return TransferResult{}, e

@@ -68,6 +68,12 @@ func (l *Service) createNotebook(ctx context.Context, title string, packs []stri
 func (l *Service) createNotebookID(ctx context.Context, id, title string, packs []string) (Notebook, error) {
 	l.Entities.Lock()
 	defer l.Entities.Unlock()
+	return l.createNotebookLocked(ctx, id, title, packs, false)
+}
+
+// A split owns a fresh child until its first populated document is saved.
+// Never reuse an existing notebook or index an empty child in that interval.
+func (l *Service) createNotebookLocked(ctx context.Context, id, title string, packs []string, split bool) (Notebook, error) {
 	title = strings.TrimSpace(title)
 	n := Notebook{ID: id, Title: title, PackIDs: packs}
 	if len(packs) > 0 {
@@ -85,7 +91,7 @@ func (l *Service) createNotebookID(ctx context.Context, id, title string, packs 
 	}
 	defer r.Close()
 	if old, e := l.ReadNotebook(r, id); e == nil {
-		if old.Title != n.Title || !slices.Equal(old.PackIDs, packs) {
+		if split || old.Title != n.Title || !slices.Equal(old.PackIDs, packs) {
 			return n, ErrStudyConflict
 		}
 		return old, nil
@@ -132,7 +138,7 @@ func (l *Service) createNotebookID(ctx context.Context, id, title string, packs 
 	}
 	n.SchemaVersion = canvasfiles.SchemaVersion
 	err = l.Native.PublishCanvas(r, c, dir)
-	if err == nil {
+	if err == nil && !split {
 		l.published(r, c.ID, &d)
 	}
 	return n, err

@@ -25,7 +25,7 @@ func newAnchorFixture(t *testing.T) *appFixture {
 	return f
 }
 
-func TestPublicDeskExposesLinksWithoutDraftTools(t *testing.T) {
+func TestFrozenDeskRejectsDraftToolsAndOperations(t *testing.T) {
 	f := newAppFixture(t)
 	_, key := f.createBound(f.grant()["key"].(string))
 	for _, name := range []string{"bind_canvas_course", "request_lecture_transcribe", "read_material_pages_batch"} {
@@ -36,13 +36,54 @@ func TestPublicDeskExposesLinksWithoutDraftTools(t *testing.T) {
 	}
 	term := add("term")
 	term["op"], term["scope"], term["slug"] = "upsert_term_card", "course", "sample"
+	boundDraft(f, key, []map[string]any{term}, 400)
 	link := map[string]any{"op": "link_anchor", "id": "link", "source": map[string]any{"kind": "card", "card": "a"},
 		"target": map[string]any{"kind": "card", "card": "b"}, "relation": "define", "preview": "See definition"}
-	boundDraft(f, key, []map[string]any{term, add("a"), add("b"), link}, 200)
+	boundDraft(f, key, []map[string]any{add("a"), add("b"), link}, 400)
+}
+
+func TestDrawerAnchorProposalRequiresEditGrantAndReview(t *testing.T) {
+	s := folderIntegratedServer(t, t.TempDir())
+	s.HostKey = "fixture-host"
+	canvas, err := s.Lib.CreateCanvas(s.Ctx, "Study", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := s.Lib.NotebookCanvas(s.Ctx, canvas.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "/api/canvases/" + canvas.ID
+	call := drawerTestClient(t, s)
+	call("PUT", base+"/sessions/chat", nil, 200)
+	route := base + "/workspace/propose?session=chat&turn=first&run=run1"
+	source := map[string]any{"kind": "card", "card": "a", "canvas_id": canvas.ID}
+	proposal := map[string]any{"base": before.BaseHash, "title": "Link term", "operations": []any{
+		map[string]any{"op": "add", "id": "a", "layer": "main", "title": "Notes", "text": "Study", "x": 10, "y": 20},
+		map[string]any{"op": "upsert_term_card", "id": "term", "layer": "main", "title": "Seed", "text": "Definition", "scope": "course", "slug": "seed", "x": 450, "y": 20},
+		map[string]any{"op": "link_anchor", "id": "link", "source": source, "target": map[string]any{"kind": "card", "card": "term", "canvas_id": canvas.ID}, "relation": "define", "preview": "Seed"},
+	}}
+	call("POST", route, proposal, 403)
+	source["canvas_id"] = "another-canvas"
+	call("POST", route+"&edit=1", proposal, 400)
+	source["canvas_id"] = canvas.ID
+	receipt := call("POST", route+"&edit=1", proposal, 200)
+	if d, err := s.Lib.NotebookCanvas(s.Ctx, canvas.ID, nil); err != nil || receipt["state"] != "pending" || d.BaseHash != before.BaseHash {
+		t.Fatal("expected an unapplied draft", err, receipt)
+	}
+	draft := "/api/desk/notebook/" + canvas.ID + "/drafts/" + receipt["task"].(string)
+	call("POST", draft+"/accepted", nil, 200)
+	if d, err := s.Lib.NotebookCanvas(s.Ctx, canvas.ID, nil); err != nil || len(d.Objects) != 2 || len(d.Connections) != 1 || d.Connections[0].AnchorLink == nil {
+		t.Fatal("missing reviewed anchor", err)
+	}
+	call("POST", draft+"/undone", nil, 200)
+	if d, err := s.Lib.NotebookCanvas(s.Ctx, canvas.ID, nil); err != nil || len(d.Objects) != 0 || len(d.Connections) != 0 {
+		t.Fatal("undo left anchor edits", err)
+	}
 }
 
 func TestDeskAnchorProposalAndUndo(t *testing.T) {
-	f := newAppFixture(t)
+	f := newAnchorFixture(t)
 	canvas, key := f.createBound(f.grant()["key"].(string))
 	accept := func(ops ...map[string]any) string {
 		task := boundDraft(f, key, ops, 200)["task"].(string)

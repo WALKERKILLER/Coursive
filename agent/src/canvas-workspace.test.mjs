@@ -301,6 +301,21 @@ test("vision inference respects known model families and explicit edit requests 
   assert(!workspaceIntent("不要检查手写，只读题目").ink);
 });
 
+test("quiz placement sends a layout hint and leaves the native dimensions to the daemon", async () => {
+ const workspace=new CanvasWorkspace({manifest},{question:"添加练习卡",drawer:{proposal_grant:true,viewport:[30,40,1200,800]}},
+  {id:"run"},{revision:1},null,async()=>assert.fail("unexpected host call"));
+ let staged;
+ workspace.call=async (name,args)=>{
+  if(name==="list_canvas_cards")return {base:"base",cards:[],layers:[{id:"main"}]};
+  assert.equal(name,"propose");
+  staged=args;
+  return {state:"pending"};
+ };
+ const op={op:"add_quiz_card",id:"practice",quiz_id:"quiz"};
+ await workspace.propose({title:"Practice",operations:[op]});
+ assert.deepEqual(staged.operations,[{...op,layer:"main",layout:{origin:{x:30,y:40}}}]);
+});
+
 test("a drawer demo uses an adjacent reviewed widget without widening the edit grant", async () => {
  const focus = {id:card,layer:"main",x:10,y:20,w:420,h:500};
  const ambient={id:"other",kind:"card",object_id:"other",label:"Other"};

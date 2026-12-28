@@ -2,12 +2,68 @@ package server
 
 import (
 	"errors"
-	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
-	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
 	"os"
 	"path/filepath"
 	"testing"
+
+	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
 )
+
+func TestRejectedSplitLeavesNoChild(t *testing.T) {
+	l := newAppFixture(t).server.Lib.Boards
+	ctx := t.Context()
+	src, err := l.CreateCanvas(ctx, "Source", []string{"math"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := l.NotebookCanvas(ctx, src.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Objects = []board.StudyObject{
+		{ID: "a", Type: "text", Layer: "main", W: 300, H: 160, Text: "Keep this"},
+		{ID: "b", Type: "text", Layer: "main", W: 300, H: 160, Generation: "lesson-note"},
+	}
+	d, err = l.NotebookCanvas(ctx, src.ID, &d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := l.Native.Snapshot()
+	b := g.Canvases[src.ID]
+	dir := filepath.Dir(l.Abs(b.Dir(g.Spaces[b.SpaceID])))
+	before, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name  string
+		cards []string
+		at    *board.DeskPoint
+	}{
+		{"lossy move", []string{"a", "b"}, nil},
+		{"invalid destination on save", []string{"a"}, &board.DeskPoint{X: 2e9}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			q := board.TransferRequest{Source: src.ID, SourceBase: d.BaseHash, Child: "Rejected", Move: true, Cards: test.cards, At: test.at}
+			if _, err := l.Transfer(ctx, src.ID, q); !errors.Is(err, board.ErrStudyInvalid) {
+				t.Fatal("expected rejected split", err)
+			}
+			if current, err := l.NotebookCanvas(ctx, src.ID, nil); err != nil || current.BaseHash != d.BaseHash {
+				t.Fatal("source changed", err)
+			}
+			if len(l.Native.Snapshot().Canvases) != len(g.Canvases) {
+				t.Fatal("child leaked into catalog")
+			}
+			if after, err := os.ReadDir(dir); err != nil || len(after) != len(before) {
+				t.Fatal("child left in sync tree", err)
+			}
+			if listed, err := l.ListCanvases(ctx, "math", "Rejected", 10); err != nil || len(listed) != 0 {
+				t.Fatal("child leaked into search index", err)
+			}
+		})
+	}
+}
 
 func TestMoveGraphAndSplitUndo(t *testing.T) {
 	f := newAppFixture(t)
