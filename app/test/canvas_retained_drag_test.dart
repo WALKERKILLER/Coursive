@@ -230,7 +230,8 @@ void main() {
     const offscreen = Rect.fromLTWH(2000, 2000, 250, 250);
     expect(d.inkIn(offscreen), isEmpty);
     expect(d.inkIn(offscreen, include: {'ink'}).single, same(d.strokes.single));
-    expect(b, findsNothing);
+    expect(t.getTopLeft(b), start + shift);
+    expect(b.hitTestable(), findsNothing);
     final drag = await t.startGesture(
       t.getTopLeft(a) + grip,
       kind: PointerDeviceKind.mouse,
@@ -238,13 +239,14 @@ void main() {
     await t.pump();
     await drag.moveBy(-shift);
     await t.pump();
-    expect(b, findsOneWidget);
+    expect(b.hitTestable(), findsOneWidget);
     expect(t.getTopLeft(b), start);
     expect(d.cards.last.rect.left, 1230);
     await drag.cancel();
     await t.pump();
     expect(d.canUndo, isFalse);
-    expect(b, findsNothing);
+    expect(t.getTopLeft(b), start + shift);
+    expect(b.hitTestable(), findsNothing);
     await fixture.close(t);
   });
   test('combined transforms project geometry without reading any historical samples', () {
