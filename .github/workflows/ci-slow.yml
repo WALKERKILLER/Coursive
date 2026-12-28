@@ -50,7 +50,7 @@ jobs:
         run: |
           set -o pipefail
           go test -race -shuffle=on -count=3 -timeout=30m -json ./... > "$RUNNER_TEMP/daemon.json" || status=$?
-          jq -rj 'select(.Action == "output" and (.Output | test("^\\s*--- FAIL|^FAIL|^panic:|^-test.shuffle|DATA RACE"))) | .Output' "$RUNNER_TEMP/daemon.json"
+          jq -rj 'select(.Action == "build-output" or .Action == "output" and (.Output | test("^\\s*--- FAIL|^FAIL|^panic:|^-test.shuffle|DATA RACE"))) | .Output' "$RUNNER_TEMP/daemon.json"
           {
             echo "### Skipped daemon tests"
             jq -r 'select(.Action == "skip" and .Test) | "- `\(.Package | sub(".*/daemon/"; "")) \(.Test)`"' "$RUNNER_TEMP/daemon.json" | sort -u
