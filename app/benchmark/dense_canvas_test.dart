@@ -9,6 +9,9 @@ import '../test/support/study_canvas.dart' as fixture;
 
 // Run with flutter test benchmark/dense_canvas_test.dart --reporter expanded.
 // The widget driver measures input and framework work, not display latency.
+// COURSIVE_PERF_REPORT_ONLY prints the samples without enforcing the budgets.
+const _reportOnly = bool.fromEnvironment('COURSIVE_PERF_REPORT_ONLY');
+
 void expectWithinBudget(String name, List<int> samples, Duration budget) {
   samples.sort();
   final p50 = samples[samples.length ~/ 2];
@@ -17,6 +20,7 @@ void expectWithinBudget(String name, List<int> samples, Duration budget) {
     'PERF $name p50_us=$p50 p95_us=$p95 max_us=${samples.last} '
     'budget_us=${budget.inMicroseconds} n=${samples.length}',
   );
+  if (_reportOnly) return;
   expect(
     p95,
     lessThanOrEqualTo(budget.inMicroseconds),

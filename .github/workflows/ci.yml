@@ -1,5 +1,11 @@
 name: CI
 
+# The fast tier: what a pull request must pass (docs/testing.md#ci-tiers).
+# Randomized, repeated and timed checks run in ci-slow.yml.
+# The dev and main rulesets require the checks "governance (gates)",
+# "daemon (Go)", "agent (Node)", "app (Flutter)" and "app (Linux build)" by
+# name; "daemon (Go)" and "app (Flutter)" sum up the jobs they need.
+
 on:
   push:
     branches: ["dev", "main", "import/**"]
@@ -27,6 +33,7 @@ jobs:
   changes:
     name: changes
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       daemon: ${{ steps.filter.outputs.daemon }}
       agent: ${{ steps.filter.outputs.agent }}
@@ -51,7 +58,7 @@ jobs:
           for part in daemon agent app; do
             pattern="^(${part}/|\.github/workflows/ci\.yml$)"
             if [ "$part" = daemon ]; then pattern="$pattern|^agent/"; fi
-            if [ "$part" = app ]; then pattern="$pattern|^scripts/flutter-architecture/"; fi
+            if [ "$part" = app ]; then pattern="$pattern|^scripts/(flutter-architecture/|desktop/|list-app-tests\.sh$|test-canvas-interaction\.sh$)"; fi
             if [ "$all" = true ] || printf '%s\n' "$code" | grep -Eq "$pattern"; then
               echo "$part=true" >> "$GITHUB_OUTPUT"
             else
@@ -70,6 +77,7 @@ jobs:
   governance:
     name: governance (gates)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -85,12 +93,13 @@ jobs:
       - name: Brand exports match the master
         run: node scripts/check-brand-assets.mjs
 
-  daemon:
-    name: daemon (Go)
+  daemon-static:
+    name: daemon / static and builds
     needs: changes
     # Fail safe: if change detection itself fails, run the job anyway.
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.daemon == 'true') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: daemon
@@ -105,15 +114,6 @@ jobs:
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
       - run: go vet ./...
-      # The folder sync integration test launches the Node assistant.
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: agent/package-lock.json
-      - run: npm ci
-        working-directory: agent
-      - run: go test -count=1 -race ./...
       - run: go build -trimpath -ldflags='-s -w' -o bin/coursive-daemon ./cmd/coursive-daemon
       # MoeJS is an optional experiment (decision 0036); the shipped daemon never links it.
       - name: The daemon does not link MoeJS
@@ -126,12 +126,57 @@ jobs:
             CGO_ENABLED=0 GOOS=${t%/*} GOARCH=${t#*/} go build -o /dev/null ./cmd/coursive-daemon
           done
 
+  daemon-tests:
+    name: daemon / tests
+    needs: changes
+    # Fail safe: if change detection itself fails, run the job anyway.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.daemon == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: daemon
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: daemon/go.mod
+          cache-dependency-path: daemon/go.sum
+      # The folder sync integration test launches the Node assistant.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: agent/package-lock.json
+      - run: npm ci
+        working-directory: agent
+      - run: go test -count=1 -race ./...
+
+  daemon:
+    name: daemon (Go)
+    needs: [changes, daemon-static, daemon-tests]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Skipped jobs count only when change detection says the part is
+      # untouched. A run cancelled early also skips them.
+      - name: Every daemon job passed, or the part is untouched
+        env:
+          UNTOUCHED: ${{ needs.changes.result == 'success' && needs.changes.outputs.daemon == 'false' }}
+          STATIC: ${{ needs.daemon-static.result }}
+          TESTS: ${{ needs.daemon-tests.result }}
+        run: |
+          echo "untouched=$UNTOUCHED static=$STATIC tests=$TESTS"
+          [ "$UNTOUCHED" = true ] || [ "$STATIC $TESTS" = "success success" ]
+
   agent:
     name: agent (Node)
     needs: changes
     # Fail safe: if change detection itself fails, run the job anyway.
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.agent == 'true') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: agent
@@ -158,6 +203,7 @@ jobs:
     # Fail safe: if change detection itself fails, run the job anyway.
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.daemon == 'true' || needs.changes.outputs.agent == 'true') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -191,12 +237,13 @@ jobs:
       # A hostile Web UI page in the runner's Chrome (WEB-01/02).
       - run: node agent/scripts/web-ui-e2e.mjs --daemon "$RUNNER_TEMP/coursive-daemon" --browser "$(command -v google-chrome)"
 
-  app:
-    name: app (Flutter)
+  app-static:
+    name: app / static and contracts
     needs: changes
     # Fail safe: if change detection itself fails, run the job anyway.
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: app
@@ -219,7 +266,6 @@ jobs:
           dart pub get --enforce-lockfile
           dart run check.dart
       - run: flutter analyze --no-fatal-infos
-      - run: flutter test
       - uses: actions/setup-go@v7
         with:
           go-version-file: daemon/go.mod
@@ -227,16 +273,72 @@ jobs:
       - name: Validate Flutter interaction snapshots with the daemon
         working-directory: .
         run: bash scripts/test-canvas-interaction.sh
-      - name: Dense canvas regression
-        run: flutter test benchmark/dense_canvas_test.dart
-      - name: Canvas save parity and timings
-        run: flutter test --reporter expanded benchmark/canvas_save_test.dart
+      # Behavior only: shared runners are too noisy for frame-time budgets,
+      # which ci-slow.yml enforces.
+      - name: Dense canvas behavior and save parity
+        run: |
+          flutter test --reporter expanded --dart-define=COURSIVE_PERF_REPORT_ONLY=true \
+            benchmark/dense_canvas_test.dart benchmark/canvas_save_test.dart
       - name: PDF working-copy and package regression
         working-directory: .
         run: |
           python3 -m venv "$RUNNER_TEMP/pdf-notes-tests"
           "$RUNNER_TEMP/pdf-notes-tests/bin/python" -m pip install -r scripts/desktop/pdf-windows-requirements.txt
           "$RUNNER_TEMP/pdf-notes-tests/bin/python" -m unittest discover -s scripts/desktop -p 'test_*.py'
+
+  app-tests:
+    name: app / tests (${{ matrix.shard }} of 4)
+    needs: changes
+    # Fail safe: if change detection itself fails, run the job anyway.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - name: PDF text extraction dependency
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          command -v pdftotext
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # Each shard compiles only its own files. `flutter test --total-shards`
+      # would load every file in every shard.
+      - name: Tests
+        run: |
+          list="$(../scripts/list-app-tests.sh "${{ matrix.shard }}" 4)"
+          [ -n "$list" ]
+          mapfile -t files <<< "$list"
+          flutter test "${files[@]}"
+
+  app:
+    name: app (Flutter)
+    needs: [changes, app-static, app-tests]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Skipped jobs count only when change detection says the part is
+      # untouched. A run cancelled early also skips them.
+      - name: Every app job passed, or the part is untouched
+        env:
+          UNTOUCHED: ${{ needs.changes.result == 'success' && needs.changes.outputs.app == 'false' }}
+          STATIC: ${{ needs.app-static.result }}
+          TESTS: ${{ needs.app-tests.result }}
+        run: |
+          echo "untouched=$UNTOUCHED static=$STATIC tests=$TESTS"
+          [ "$UNTOUCHED" = true ] || [ "$STATIC $TESTS" = "success success" ]
 
   app-linux:
     name: app (Linux build)

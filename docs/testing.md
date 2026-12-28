@@ -23,12 +23,19 @@ Name the behavior or invariant at risk before writing a test. Choose the lowest 
 - **Canvas search**. Run `cd app && flutter test --no-pub benchmark/canvas_find_test.dart`. The [search benchmark](../app/benchmark/canvas_find_test.dart) checks how many generated answers are read for previews, title matches and full-text searches across 1,000 cards.
 - **Canvas rendering**. In `app`, run `flutter test --no-pub benchmark/canvas_lod_test.dart benchmark/card_geometry_test.dart` to measure [Markdown detail transitions during pinch reversals](../app/benchmark/canvas_lod_test.dart) and [rotated card bounds](../app/benchmark/card_geometry_test.dart). Compare samples on the same machine.
 - **Video sharing**. The [reconnection test](../daemon/internal/library/media_share_test.go) exercises 100 anchors on a small file by default. In `daemon`, run `COURSIVE_TEST_4GIB=1 go test -count=1 -run TestShareFourGiBAndReconnectAllAnchors ./internal/library` on a volume with 4 GiB available. Set `COURSIVE_TEST_FFMPEG` to an FFmpeg executable for frame-level verification. Short mode skips the large case.
-- **Dense canvas**: [the widget benchmark](../app/benchmark/dense_canvas_test.dart) checks that erasing, writing, panning and zooming work in a mixed-media document. Its warm p95 budgets measure widget-driver elapsed time. The [save benchmark](../app/benchmark/canvas_save_test.dart) requires byte-for-byte parity with synchronous export and reports dispatch and completion times. Device input latency and frame timing use profiling on the device.
+- **Dense canvas**: [the widget benchmark](../app/benchmark/dense_canvas_test.dart) checks that erasing, writing, panning and zooming work in a mixed-media document. Its warm p95 budgets measure widget-driver elapsed time; `--dart-define=COURSIVE_PERF_REPORT_ONLY=true` prints the samples without enforcing them. The [save benchmark](../app/benchmark/canvas_save_test.dart) requires byte-for-byte parity with synchronous export and reports dispatch and completion times. Device input latency and frame timing use profiling on the device.
 - **Agent host**: colocated `src/*.test.mjs` files run by `node --test`, with fixtures in `os.tmpdir()`.
 - **Brand assets**: [check-brand-assets.mjs](../scripts/check-brand-assets.mjs) proves the exports were generated from the current master.
 - **Absent tiers**: there is no app–daemon process integration test and no end-to-end test against live external services; live checks are manual. Each migrated module records its own absent tiers here.
 
 Follow the ecosystem's discoverable convention rather than forcing a universal tree. Colocated unit tests are valid where idiomatic; cross-module and system tests belong in clearly named repository-level roots. Keep a fixture beside the test that owns it and promote it to shared infrastructure only when multiple contracts genuinely share it.
+
+## CI tiers
+
+- **Fast**, [ci.yml](../.github/workflows/ci.yml): runs on every pull request and on pushes to `dev` and `main`, and only for the parts a change touches. It holds deterministic checks. The app suite is split by file into four parallel jobs with [list-app-tests.sh](../scripts/list-app-tests.sh). `daemon (Go)` and `app (Flutter)` are the required checks that sum up their part's jobs.
+- **Slow**, [ci-slow.yml](../.github/workflows/ci-slow.yml): runs nightly on `dev` and on demand with `gh workflow run ci-slow.yml --ref <branch>`. It holds what is random, repeated or timed: daemon tests shuffled three times with ffmpeg and Poppler installed, app tests in random order, and the performance budgets. It is not a required check. Run it before cutting a pre-release and on changes to concurrency, media or canvas rendering.
+
+A check belongs in the slow tier when its result depends on machine load, test order or luck; everything else that protects a contract belongs in the fast tier. Performance budgets pass on the best of three runs, because load on a shared runner only adds time. Any other test that fails intermittently is fixed, not retried.
 
 ## Evidence rules
 
