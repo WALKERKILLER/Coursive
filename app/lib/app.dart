@@ -121,7 +121,10 @@ class RootGate extends StatelessWidget {
       final offline = !app.connected || daemon.state == DaemonState.failed;
       child = Stack(key: ValueKey(app.shellGeneration), fit: StackFit.expand, children: [
         if (app.connected || app.home?.valid == true)
-          const AppShell()
+          ExcludeFocus(
+            excluding: offline,
+            child: IgnorePointer(ignoring: offline, child: const AppShell()),
+          )
         else
           const Scaffold(),
         if (offline)

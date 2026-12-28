@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/features/study_canvas/ink_centerlines.dart';
@@ -32,6 +33,25 @@ void main() {
   setUpAll(() async {
     data = await InkCenterlines.load();
   });
+  test('redistributed centerlines keep the independent notices and credits', () async {
+    for (final (file, notice, source) in [
+      ('han.bin', 'ARPHICPL.TXT', 'APL/english/ARPHICPL.TXT'),
+      ('simplex.bin', 'hershey-fonts.notes', 'hershey-fonts.notes'),
+    ]) {
+      final terms = await rootBundle.loadString('assets/handwriting/$notice');
+      expect(terms, await File('../third_party/centerlines/$source').readAsString());
+      final data = await rootBundle.load('assets/handwriting/$file');
+      final header = utf8.decode(
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes).takeWhile((b) => b != 0).toList(),
+      );
+      expect(header, contains(notice));
+      if (file == 'han.bin') {
+        expect(header, contains('2026-12-27'));
+        expect(header, contains('8-bit medians'));
+      }
+    }
+  });
+
   test('native medians keep a Chinese term on one baseline with no reflow, recover original and erase one stroke', () async {
     final d = StudyDocument();
     final glyphs = <Map>[];

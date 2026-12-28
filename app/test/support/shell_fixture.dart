@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:coursive/core/api.dart' show ApiError;
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/core/models.dart';
@@ -53,6 +54,7 @@ class ShellFixtureApi extends FixtureApi {
 
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
+    if (path == '/api/spaces') throw ApiError(404, 'No space catalog');
     if(path==canvasPath(fixtureNotebook))return {'id':fixtureNotebook,'kind':'notebook','title':'Exam map'};
     if (path == '/api/canvases/$fixtureNotebook/document') {
       return studyCanvas(fixtureNotebook);
@@ -156,7 +158,7 @@ class ShellFixtureApi extends FixtureApi {
 class _FixtureApp extends AppState {
   _FixtureApp(this.api, HomeSnapshot? home) : super(DaemonService(), home: home);
   @override
-  bool get connected => home != null && daemon.state == DaemonState.ready;
+  bool get connected => home == null || daemon.state == DaemonState.ready;
   void connect() {
     daemon.state = DaemonState.ready;
     notifyListeners();

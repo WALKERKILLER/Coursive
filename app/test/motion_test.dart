@@ -1,4 +1,7 @@
 import 'package:coursive/app.dart';
+import 'package:coursive/features/study_canvas/study_canvas.dart';
+import 'package:coursive/features/library/canvas_navigation.dart';
+import 'package:coursive/features/library/notebooks.dart';
 import 'package:coursive/core/home_snapshot.dart';
 import 'package:coursive/shell.dart';
 
@@ -45,7 +48,17 @@ void main() {
     );
     final before = tester.element(find.byType(AppShell));
     expect(find.text('Saved title'), findsOneWidget);
-    expect(find.byType(ModalBarrier), findsWidgets);
+    await tester.tapAt(tester.getCenter(find.text('Saved title')));
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byType(StudyCanvas), findsNothing);
+    expect(tester.takeException(), isNull);
+    // A notification or a stale callback can also bypass the visible shell.
+    await openCanvasSummary(before, {'id': 'a', 'title': 'Saved title'});
+    await openCanvasSummary(before, {'id': 'b', 'lectureId': 'lecture'});
+    await openNotebook(before, 'a', 'Saved title');
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.byType(StudyCanvas), findsNothing);
+    expect(tester.takeException(), isNull);
     connectFixture(before);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
