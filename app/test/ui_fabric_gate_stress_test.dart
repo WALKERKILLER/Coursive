@@ -67,6 +67,50 @@ void main() {
     },
   );
   testWidgets(
+    'camera changes keep ordinary lesson blocks and update the input gate',
+    (t) async {
+      final camera = ValueNotifier<double>(1);
+      addTearDown(camera.dispose);
+      var interactive = true;
+      final host = UiFabricContext(
+        UiFabricSurface.canvas,
+        scopeId: 'lesson',
+        store: UiFabricSessionStore(),
+        viewport: camera,
+        scale: () => camera.value,
+        canInteract: () => interactive,
+      );
+      final block = fabricBlocks('~~~ui:steps\n1. Focus | Formula\n~~~').single;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: FabricRegistry(
+              host,
+              block,
+              (s, {style, selectable = true}) => Text(s),
+            ),
+          ),
+        ),
+      );
+      final gate = find.byType(FabricGate);
+      final body = t.widget<FabricGate>(gate).child;
+      final blocker = find
+          .ancestor(
+            of: find.byWidget(body),
+            matching: find.byType(IgnorePointer),
+          )
+          .first;
+      for (final zoom in [.3, .8, .4, 1.0]) {
+        interactive = zoom != .4;
+        camera.value = zoom;
+        await t.pump();
+        expect(t.widget<FabricGate>(gate).child, same(body));
+        expect(t.widget<IgnorePointer>(blocker).ignoring, !interactive);
+      }
+    },
+  );
+
+  testWidgets(
     'zoom jitter, pinch cancellation and focus loss preserve plot state',
     (t) async {
       final scale = ValueNotifier<double>(.45);
