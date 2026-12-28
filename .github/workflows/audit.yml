@@ -1,0 +1,109 @@
+name: Audit
+
+# Dependency, workflow and code security checks (SECURITY.md#automated-checks).
+# Pull requests run the checks for the files they touch. The weekly run finds
+# advisories published since a dependency was last changed.
+
+on:
+  pull_request:
+    branches: ["dev", "main"]
+    paths:
+      - ".github/**"
+      - "**/go.mod"
+      - "**/go.sum"
+      - "**/package-lock.json"
+      - "**/pubspec.lock"
+      - "scripts/desktop/*requirements.txt"
+      - "osv-scanner.toml"
+  schedule:
+    - cron: "43 20 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependencies:
+    name: dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: daemon/go.mod
+          cache-dependency-path: daemon/go.sum
+      # Fails only on vulnerable code the daemon can reach.
+      - name: Go
+        working-directory: daemon
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      # Accepted advisories and their expiry dates are in osv-scanner.toml.
+      - name: npm, pub and PyPI
+        if: ${{ !cancelled() }}
+        run: |
+          go run github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.1 scan source --config osv-scanner.toml \
+            -L agent/package-lock.json -L site/package-lock.json \
+            -L app/pubspec.lock -L scripts/flutter-architecture/pubspec.lock \
+            -L requirements.txt:scripts/desktop/pdf-notes-requirements.txt \
+            -L requirements.txt:scripts/desktop/pdf-windows-requirements.txt
+
+  workflows:
+    name: workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: daemon/go.mod
+          cache: false
+      - name: actionlint
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: zizmor
+        if: ${{ !cancelled() }}
+        run: pipx run zizmor==1.33.1 --offline --min-severity medium .github/workflows
+
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { language: go, build: autobuild }
+          - { language: javascript-typescript, build: none }
+          - { language: python, build: none }
+          - { language: actions, build: none }
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.language == 'go'
+        with:
+          go-version-file: daemon/go.mod
+          cache-dependency-path: daemon/go.sum
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build }}
+      - if: matrix.build == 'autobuild'
+        uses: github/codeql-action/autobuild@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          working-directory: daemon
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}

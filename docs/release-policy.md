@@ -44,7 +44,7 @@ The pre-release `latest` holds copies of the current packages under names withou
 
 ## Recovery
 
-- A failed build leaves its release a draft and creates no tag. Re-run the failed jobs of the same run: packages are re-attached with `--clobber` and the draft is published when they all succeed.
+- A failed build leaves its release a draft and creates no tag. Re-run the failed jobs of the same run: when every build has succeeded, the `attach` job uploads all packages with `--clobber` and the draft is published.
 - **Release / Publish** can be run on `main` from Actions to retry the newest promotion; it reuses that promotion's draft.
 - A published release is never rebuilt, re-tagged or edited to different packages; `latest` is the exception. A broken release is followed by a new version. A failed channel refresh leaves the previous files in place; run **Release / Latest** again.
 - Without the Android signing secrets the APKs carry a debug signature; see the Android job in [build.yml](../.github/workflows/build.yml).

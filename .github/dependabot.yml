@@ -1,4 +1,6 @@
 version: 2
+# Monthly version updates, one grouped pull request per part. Security updates
+# are opened separately as soon as an advisory has a fix.
 updates:
   - package-ecosystem: github-actions
     directory: /
@@ -6,3 +8,51 @@ updates:
       interval: monthly
     commit-message:
       prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: gomod
+    directory: /daemon
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore(daemon)"
+    groups:
+      minor:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /agent
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore(agent)"
+    groups:
+      minor:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /site
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore(site)"
+    groups:
+      minor:
+        update-types: [minor, patch]
+  - package-ecosystem: pub
+    directory: /app
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore(app)"
+    groups:
+      minor:
+        update-types: [minor, patch]
+  - package-ecosystem: pip
+    directory: /scripts/desktop
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore(app)"
+    groups:
+      minor:
+        update-types: [minor, patch]
