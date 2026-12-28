@@ -478,7 +478,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     required bool preview,
   }) {
     final pictures = canvasScope.viewport.visibility.pictures;
-    final tiles = inkRasterTiles(ink, budget, preview: preview);
+    final tiles = inkRasterTiles(ink, budget, preview: preview, zoom: d.zoom);
     if (tiles.isEmpty) return CustomPaint(painter: CanvasInkScene(ink, stage, pictures));
     final zoom = math.max(1.0, d.zoom);
     final single = tiles.length == 1;
