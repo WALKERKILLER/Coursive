@@ -7,7 +7,7 @@ English is the working language of this repository. This document covers contrib
 - Git
 - Node.js 22 or newer (CI uses 24) for the governance gates.
 - ImageMagick 7 and the Inter font, only to regenerate brand assets.
-- As modules migrate: Go 1.27, Flutter 3.47.7 stable and ffmpeg; Linux desktop builds also need clang, cmake, ninja, pkg-config and the GTK 3 and libmpv headers. Each module pins its toolchain in its own manifest and lists its CI packages in [ci.yml](../.github/workflows/ci.yml).
+- As modules migrate: Go 1.27, Flutter 3.47.7 stable and ffmpeg; Linux desktop builds also need clang, cmake, ninja, pkg-config and the GTK 3 and libmpv headers. Each module pins its toolchain in its own manifest and lists its CI packages in [ci.yml](../.github/workflows/ci.yml). In `daemon/go.mod`, `go` is the oldest language version that builds the daemon and `toolchain` is the release that CI and the packages use; raise `toolchain` with each Go security release.
 
 ## Daily workflow
 
