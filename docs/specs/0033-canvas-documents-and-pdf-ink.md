@@ -1,7 +1,7 @@
 # Independent canvas documents and PDF ink
 
 Artifact-Version: 1
-Status: Approved
+Status: Implemented
 Approved-By: local deployment owner, explicit notebook and PDF editing requests; upstream maintainer review pending
 
 ## Intent

@@ -1,7 +1,7 @@
 # Local canvas files
 
 Artifact-Version: 1
-Status: Approved
+Status: Implemented
 Approved-By: local deployment owner, explicit implementation request of 2026-11-28; upstream maintainer review pending
 
 ## Intent

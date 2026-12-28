@@ -1,7 +1,7 @@
 # Course material folders and preparation
 
 Artifact-Version: 1
-Status: Approved
+Status: Implemented
 Approved-By: deployment owner, explicit request for shared course folders and on-demand preparation
 
 ## Intent

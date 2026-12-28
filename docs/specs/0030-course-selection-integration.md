@@ -1,7 +1,7 @@
 # Course selection integrated with grounded answers
 
 Artifact-Version: 1
-Status: Approved
+Status: Implemented
 Approved-By: maintainer, explicit request on 2026-11-08 to merge pull request 32 and release it
 
 ## Intent
