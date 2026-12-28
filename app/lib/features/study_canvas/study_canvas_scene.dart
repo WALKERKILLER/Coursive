@@ -206,7 +206,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
         // still requires a readback of the underlying scene on every frame.
         return GlassBackdropScope(
           enabled: overlay != null ||
-              (d.cards.isEmpty && d.strokes.isEmpty && d.pluginObjects.isEmpty && !canvasScope.viewport.writing) ||
+              (d.cards.isEmpty && !denseScene && !canvasScope.viewport.writing) ||
               (defaultTargetPlatform != TargetPlatform.android && defaultTargetPlatform != TargetPlatform.iOS),
           child: workspace,
         );
