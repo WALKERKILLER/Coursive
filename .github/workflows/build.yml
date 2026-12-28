@@ -437,4 +437,12 @@ jobs:
           rm -rf packages/coursive-android-symbols
           mapfile -t files < <(find packages -type f | sort)
           printf '%s\n' "${files[@]}"
-          gh release upload "$TAG" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+          # One dropped connection must not fail the release.
+          for file in "${files[@]}"; do
+            for try in 1 2 3; do
+              gh release upload "$TAG" "$file" --clobber --repo "$GITHUB_REPOSITORY" && continue 2
+              sleep $((try * 10))
+            done
+            echo "::error::Could not upload $file"
+            exit 1
+          done
