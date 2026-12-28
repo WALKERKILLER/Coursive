@@ -850,7 +850,7 @@ class _HistoricalAsideState extends State<CanvasHistoricalAside> {
                     reader: inReader,
                     viewport: inReader
                         ? null
-                        : Listenable.merge([owner.viewport.cameraRevision, owner.input.pinching]),
+                        : owner.scene.settledScale,
                     enabled: inReader ? null : () => canvasFabricEnabled(owner),
                     scale: inReader ? null : () => canvasFabricScale(owner, widget.card),
                   ),

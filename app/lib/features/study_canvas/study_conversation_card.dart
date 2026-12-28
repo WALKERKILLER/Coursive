@@ -202,7 +202,7 @@ class CanvasConversationCardViewState extends State<CanvasConversationCardView> 
         history: widget.turns,
         aside: !inReader,
         reader: inReader,
-        viewport: inReader ? null : Listenable.merge([owner.viewport.cameraRevision, owner.input.pinching]),
+        viewport: inReader ? null : owner.scene.settledScale,
         enabled: inReader ? null : () => canvasFabricEnabled(owner),
         scale: inReader ? null : () => canvasFabricScale(owner, card),
         pinConversation: card.selectionAside ? null : card.conversationId,

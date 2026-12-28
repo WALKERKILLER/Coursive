@@ -31,9 +31,10 @@ class FabricRegistry extends StatelessWidget {
     host.store.bind(host.scopeId, block);
     final changes = host.viewport;
     if (changes == null) return _build(context);
-    // Only plots and flows change their contents at the overview threshold.
-    // Pinching disables input without rebuilding any lesson text.
+    // Canvas gestures are gated above the cards. Only plots and flows
+    // depend on the settled scale. Other hosts may change input policy.
     final canCollapse = _hasOverview(block.kind);
+    if (!canCollapse && changes is SettledCanvasScale) return _build(context);
     var overview = canCollapse && host.overview;
     var interactive = host.interactive;
     var child = _build(context);
@@ -265,8 +266,8 @@ class _ShellState extends State<_Shell> {
       decoration: fabricSurface(context),
       child: Material(
         type: MaterialType.transparency,
-        shape: RoundedSuperellipseBorder(borderRadius: Corners.all(Corners.lg)),
-        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: Corners.all(Corners.lg)),
+        clipBehavior: Clip.hardEdge,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

@@ -71,11 +71,10 @@ mixin CanvasPaperSelection on MaterialReaderBase {
   @override
   Widget pdfTextLayer(StudyCard card, int page, {StudyCard? root, DockPDF? pdf}) {
     final source = root ?? card;
-    return ValueListenableBuilder<bool>(
-      valueListenable: canvasScope.input.pinching,
-      builder: (context, pinching, _) {
-        if (pinching ||
-            canvasScope.tools.activeTool != StudyTool.select ||
+    // Resolve extension actions inside the card's plugin scope.
+    return Builder(
+      builder: (context) {
+        if (canvasScope.tools.activeTool != StudyTool.select ||
             canvasScope.transfer.snapshotting) {
           return const SizedBox.shrink();
         }

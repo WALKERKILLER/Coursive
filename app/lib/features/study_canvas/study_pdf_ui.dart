@@ -270,40 +270,36 @@ class CanvasPdfState extends CanvasPdfBase<CanvasPdf> {
       _doc = s.data!;
       _scheduleFollow();
       final reading = widget.owner.reader.focusedMaterial?.id == widget.card.id;
-      return ValueListenableBuilder<bool>(
-        valueListenable: widget.owner.input.pinching,
-        builder: (_, pinching, _) => PDFDock(
-          key: reader,
-          freezeScroll: pinching,
-          textLayer: widget.owner.tools.activeTool == StudyTool.select && !widget.owner.transfer.snapshotting
-              ? (page) => widget.owner.reader.pdfTextLayer(widget.card, page, root: widget.root, pdf: s.data)
-              : null,
-          brush: widget.owner.tools.brush,
-          penButtons: widget.owner.input.penButtons,
-          onPenDown: reading ? null : widget.owner.input.preemptTouch,
-          embedded: !reading,
-          shapeAssist: widget.owner.tools.presets[widget.owner.tools.presetIndex].shapeAssist,
-          pressureThreshold: widget.owner.input.pressureEraser ? widget.owner.input.pressureThreshold : null,
-          pdf: s.data!,
-          horizontal: widget.card.pdfPaged || (reading && widget.root != null),
-          firstPage: widget.card.page,
-          singlePage: reading || widget.root == null ? null : widget.card.page,
-          allowMouseInk: CanvasPointerPolicy(widget.owner.tools.activeTool).draws,
-          erasing: widget.owner.tools.activeTool == StudyTool.eraser,
-          inkColor: Color(widget.owner.tools.penColor).withValues(alpha: widget.owner.tools.brush.opacity),
-          penWidth: widget.owner.tools.penWidth / (reading ? 1.0 : widget.card.contentScale),
-          squareTip: widget.owner.tools.brush.squareTip,
-          marker: widget.owner.tools.brush.family == 'highlighter',
-          eraseMode: widget.owner.tools.eraserMode,
-          eraseRadius: widget.owner.tools.eraserSize,
-          onTool: (eraser) => widget.owner.tools.chooseTool(eraser ? StudyTool.eraser : StudyTool.pen),
-          onPage: (page) {
-            if (widget.root != null || widget.card.page == page) return;
-            widget.card.page = page;
-            widget.card.pageAspect = s.data!.sizes[page - 1].aspectRatio;
-            widget.owner.document!.changed();
-          },
-        ),
+      return PDFDock(
+        key: reader,
+        textLayer: widget.owner.tools.activeTool == StudyTool.select && !widget.owner.transfer.snapshotting
+            ? (page) => widget.owner.reader.pdfTextLayer(widget.card, page, root: widget.root, pdf: s.data)
+            : null,
+        brush: widget.owner.tools.brush,
+        penButtons: widget.owner.input.penButtons,
+        onPenDown: reading ? null : widget.owner.input.preemptTouch,
+        embedded: !reading,
+        shapeAssist: widget.owner.tools.presets[widget.owner.tools.presetIndex].shapeAssist,
+        pressureThreshold: widget.owner.input.pressureEraser ? widget.owner.input.pressureThreshold : null,
+        pdf: s.data!,
+        horizontal: widget.card.pdfPaged || (reading && widget.root != null),
+        firstPage: widget.card.page,
+        singlePage: reading || widget.root == null ? null : widget.card.page,
+        allowMouseInk: CanvasPointerPolicy(widget.owner.tools.activeTool).draws,
+        erasing: widget.owner.tools.activeTool == StudyTool.eraser,
+        inkColor: Color(widget.owner.tools.penColor).withValues(alpha: widget.owner.tools.brush.opacity),
+        penWidth: widget.owner.tools.penWidth / (reading ? 1.0 : widget.card.contentScale),
+        squareTip: widget.owner.tools.brush.squareTip,
+        marker: widget.owner.tools.brush.family == 'highlighter',
+        eraseMode: widget.owner.tools.eraserMode,
+        eraseRadius: widget.owner.tools.eraserSize,
+        onTool: (eraser) => widget.owner.tools.chooseTool(eraser ? StudyTool.eraser : StudyTool.pen),
+        onPage: (page) {
+          if (widget.root != null || widget.card.page == page) return;
+          widget.card.page = page;
+          widget.card.pageAspect = s.data!.sizes[page - 1].aspectRatio;
+          widget.owner.document!.changed();
+        },
       );
     },
   );

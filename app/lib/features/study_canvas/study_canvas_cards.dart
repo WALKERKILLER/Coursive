@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import '../../widgets/ui_fabric/fabric_chrome.dart';
 import 'reference_picker.dart';
 import 'anchor_hotspot.dart';
@@ -452,7 +453,12 @@ mixin CanvasCards on SceneBase {
           // The paper transform spans the card's full width. A decoration
           // border adds implicit padding to Container, so even a one-pixel
           // stroke shifts ink further away as the reader scrolls.
-          final outline = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(Corners.lg));
+          final flat = defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS || denseScene;
+          final radius = BorderRadius.circular(Corners.lg);
+          final OutlinedBorder outline = flat
+              ? RoundedRectangleBorder(borderRadius: radius)
+              : RoundedSuperellipseBorder(borderRadius: radius);
           return Container(
             foregroundDecoration: ShapeDecoration(
               shape: outline.copyWith(
@@ -467,7 +473,7 @@ mixin CanvasCards on SceneBase {
             decoration: ShapeDecoration(
               color: chrome.paper,
               shape: outline,
-              shadows: canvasScope.bars.dark
+              shadows: flat || canvasScope.bars.dark
                   ? null
                   : [
                       BoxShadow(
@@ -477,7 +483,7 @@ mixin CanvasCards on SceneBase {
                       ),
                     ],
             ),
-            clipBehavior: Clip.antiAlias,
+            clipBehavior: flat ? Clip.hardEdge : Clip.antiAlias,
             child: body,
           );
         },

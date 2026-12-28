@@ -285,9 +285,9 @@ void paintInk(
   final paint = Paint()
     ..color = Color(darkPaper ? inkOnDark(color, tool) : color)
         .withValues(alpha: brush?.opacity ?? (tool == 'highlighter' ? .3 : 1))
-    ..blendMode = tool == 'highlighter' && !darkPaper
-        ? BlendMode.darken
-        : BlendMode.srcOver
+    // Use the same premultiplied alpha for the transparent live layer,
+    // committed stroke and cached tiles. No destination readback.
+    ..blendMode = BlendMode.srcOver
     ..strokeCap = brush?.squareTip == true ? StrokeCap.square : StrokeCap.round
     ..strokeJoin = StrokeJoin.round;
   if (points.length == 1) {

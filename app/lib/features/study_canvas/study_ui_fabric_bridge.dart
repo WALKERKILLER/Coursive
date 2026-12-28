@@ -123,12 +123,7 @@ UiFabricContext cardFabric(
       editable: () => owner.document?.editable(card.layer) == true,
     ),
     canInteract: reader ? null : () => canvasFabricEnabled(owner),
-    viewport: reader
-        ? null
-        : Listenable.merge([
-            owner.viewport.cameraRevision,
-            owner.input.pinching,
-          ]),
+    viewport: reader ? null : owner.scene.settledScale,
     scale: reader ? null : () => canvasFabricScale(owner, card),
     blockKey: reader || blockIndex >= 0
         ? null

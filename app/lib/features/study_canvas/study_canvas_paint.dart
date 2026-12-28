@@ -232,7 +232,12 @@ class CanvasInkTail extends CustomPainter {
 
   @override
   void paint(Canvas c, Size s) {
-    final fitted = shape(), forecast = prediction();
+    final fitted = shape();
+    // An extrapolated marker would copy the entire translucent path on
+    // every sample. Keep the continuous measured stroke on long drags.
+    final forecast = gesture.tool == 'highlighter' && gesture.points.length > 128
+        ? const <InkPoint>[]
+        : prediction();
     final p = fitted ?? gesture.tail(forecast);
     if (p.isEmpty) return;
     final darkPaper = _darkFor(tone, document.cardById(gesture.anchor));

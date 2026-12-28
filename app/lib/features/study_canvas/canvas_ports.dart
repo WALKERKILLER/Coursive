@@ -311,6 +311,9 @@ abstract class EditingBase extends CanvasComponent {
 
 abstract class SceneBase extends CanvasComponent {
   SceneBase(super.canvasScope);
+  Listenable get settledScale;
+  bool get denseScene;
+  void cameraMoved();
   String cardHeader(StudyCard card);
   Future<void> renameCard(StudyCard card);
   Future<String?> askCardTitle(String initial);

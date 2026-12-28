@@ -40,6 +40,8 @@ class StudyViewportCulling {
   StudyDocument? _document;
   VoidCallback? _unbind;
   final revision = ValueNotifier(0);
+  final inkRevision = ValueNotifier(0);
+  Rect _inkArea = Rect.zero;
   Rect _stage = Rect.zero, _coverage = Rect.zero;
   // Extremes of the resident edges let us detect the first departure in
   // constant time, independent of the number of cards under the transform.
@@ -51,6 +53,7 @@ class StudyViewportCulling {
     _east = _south = double.negativeInfinity;
   }
 
+  bool _wholeLesson = false;
   Rect? capture;
   String? _searchHit;
 
@@ -97,22 +100,35 @@ class StudyViewportCulling {
     _searchHit = null;
     pictures.clear();
     _resetEdges();
-    _coverage = _stage = Rect.zero;
+    _wholeLesson = false;
+    _inkArea = _coverage = _stage = Rect.zero;
     capture = null;
   }
 
   void dispose() {
     reset();
     pictures.dispose();
+    inkRevision.dispose();
     revision.dispose();
   }
 
   Rect get stage => _stage;
   Rect get coverage => _coverage;
 
+  // New freehand marks may be placed in empty space outside the original
+  // lesson. Include that paper without moving any positioned reader.
+  Rect get inkArea => _inkArea;
+
   // Movement within the buffered stage needs no layout. Also release outgoing
   // cards on zoom-in, when the new viewport can fit entirely inside the old one.
   void cameraMoved(Rect view, double zoom) {
+    if (_wholeLesson && capture == null) {
+      if (!_inkArea.contains(view.topLeft) || !_inkArea.contains(view.bottomRight)) {
+        _inkArea = view.inflate(_cardMargin / zoom);
+        inkRevision.value++;
+      }
+      return;
+    }
     if (_coverage.contains(view.topLeft) && _coverage.contains(view.bottomRight)) {
       final buffer = view.inflate(_cardMargin / zoom);
       if (buffer.left < _west && buffer.top < _north &&
@@ -134,7 +150,23 @@ class StudyViewportCulling {
       _unbind = document.listenForRetiredInk(pictures.retire);
     }
     _resetEdges();
-    final area = _stage = view.inflate(_cardMargin / document.zoom);
+    _wholeLesson = capture == null && retain.isNotEmpty &&
+        document.cards.length < studyDenseCardCount &&
+        document.cards.every((card) => retain.contains(card.id));
+    final area = view.inflate(_cardMargin / document.zoom);
+    var extent = area;
+    if (_wholeLesson) {
+      for (final card in document.cards) {
+        extent = extent.expandToInclude(card.visualBounds);
+      }
+      for (final plugin in document.pluginObjects) {
+        extent = extent.expandToInclude(plugin.rect);
+      }
+    }
+    _stage = extent;
+    // A dense ink history can span many screens even on a one-card board.
+    // Only the ink layers need a new spatial query when the view leaves it.
+    _inkArea = _wholeLesson && document.strokes.length < 512 ? extent : area;
     // Inspect the next strip in the same spatial query. Approaching readers
     // arrive before they become visible, empty margins cost no extra builds.
     final lead = 96 / document.zoom;
@@ -173,7 +205,7 @@ class StudyViewportCulling {
   }
 }
 
-/// Only stored ink can use a bounded, full-resolution raster cache.
+/// Stored ink has its own full-resolution budget, separate from card faces.
 class CanvasRasterBudget {
   CanvasRasterBudget(TargetPlatform platform, this.pixelRatio)
     : enabled = const {

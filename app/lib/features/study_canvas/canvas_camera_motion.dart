@@ -29,6 +29,7 @@ class CameraController {
     ..addListener(() => _flyStep?.call());
   void Function()? _flyStep;
   CameraFlight? _flight;
+  bool get animating => _flight != null || _glide != null || _edge != null;
   final _trails = Expando<ViewTrail>();
   final _clock = Stopwatch()..start();
   ViewTrail _trail(StudyDocument d) => _trails[d] ??= ViewTrail();

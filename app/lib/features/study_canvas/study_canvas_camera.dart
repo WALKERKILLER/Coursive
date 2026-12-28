@@ -57,6 +57,7 @@ class ViewportController extends ViewportBase with StudyViewport {
     final d = document;
     if (!mounted || d == null) return;
     motion.syncZoom(d);
+    canvasScope.scene.cameraMoved();
     cameraRevision.value++;
     scheduleViewportSave();
     visibility.cameraMoved(visibleWorld, d.zoom);

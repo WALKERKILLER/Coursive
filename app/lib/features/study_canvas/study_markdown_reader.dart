@@ -252,11 +252,7 @@ mixin StudyMarkdownEditing on MaterialReaderBase {
         decoration: BoxDecoration(
           color: pending.isEmpty ? null : Theme.of(context).colorScheme.primary.withValues(alpha: .08),
         ),
-        child: ValueListenableBuilder<bool>(
-          valueListenable: canvasScope.input.pinching,
-          child: content,
-          builder: (_, pinching, bodyWidget) => passage(!pinching, bodyWidget!),
-        ),
+        child: passage(true, content),
       ),
     );
   }

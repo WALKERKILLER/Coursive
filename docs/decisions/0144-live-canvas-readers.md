@@ -17,17 +17,19 @@ Keep the same text, controls, scroll position and accessibility tree through a c
 
 - Cache rendered images of distant cards and restore their controls as needed.
 - Keep all readers mounted regardless of document size.
-- Retain live card widgets within a bounded working set and move them together with the camera.
+- Retain a working set of live readers and let their paint layer reuse idle captures.
 
 ## Decision Outcome
 
-The proposal revises card residency in [0143](0143-retained-canvas-projections.md). A lesson-sized canvas mounts all visible-layer cards when the workspace opens. Large documents use the spatial index and a buffered viewport, with explicit retention for active content. Each mounted card has one real header and body under a repaint boundary. The camera transforms the world. A change in camera scale alone never replaces a resident reader with an image.
+This proposal refines the working set in [0143](0143-retained-canvas-projections.md). A lesson with fewer than 32 cards keeps each visible-layer reader mounted. Larger documents use a buffered spatial query with explicit retention for active content. The camera transforms the world. Each card keeps its own controls, layout, focus, semantics and scroll position.
 
-Markdown readers can defer offscreen layout when selection and passage anchors do not require all glyphs. Widget cards retain their covers and start live content on demand. Ink and connection invalidation, page transforms and gesture ownership remain independent of card residency.
+On Android, iOS and macOS, an idle queue captures at most one eligible face per frame. The canvas gives visible readers priority within a 96 MiB image budget. The paint layer can use that image during camera motion and in overview. Editing, resizing, scrolling or changing ink invalidates the affected face. A missing or stale image falls back to the live reader. After 120 ms of camera rest, visible readers at reading scale resume vector painting. Input stays with the mounted controls throughout.
+
+Markdown readers can defer offscreen layout when selection and passage anchors allow it. Widget cards start live content on demand. Ink and connection invalidation, page transforms and gesture ownership remain independent of card residency.
 
 ## Pros and Cons of the Options
 
-A texture pool reduces repeated drawing of distant text but adds capture work, memory accounting and a second path for controls. Mounting every reader simplifies input but makes opening a large board depend on all its content. Retaining the live working set pays the opening cost for a whole lesson and can still incur layout when a large board crosses its buffer. It preserves the same input targets and avoids maintaining duplicate card representations.
+Replacing readers with images would require a second path for the first tap and accessibility. Keeping every reader mounted makes opening a large board depend on its entire contents. A bounded working set limits that cost, although crossing its margin still requires layout. Reusing a rendered face trades memory and idle capture work for less raster work during motion. The first gesture on a cold board may still need live painting.
 
 ## Links
 
