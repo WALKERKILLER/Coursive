@@ -51,14 +51,17 @@ jobs:
           # branches, force-pushes.
           all=false
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ] \
-            || ! files="$(git diff --name-only "$BASE"...HEAD)"; then
+            || ! files="$(git -c core.quotePath=false diff --name-only --no-renames "$BASE"...HEAD)"; then
             all=true
           fi
           code="$(printf '%s\n' "${files:-}" | grep -Ev '\.md$' || true)"
           for part in daemon agent app; do
             pattern="^(${part}/|\.github/workflows/ci\.yml$)"
+            # Files outside a part that its tests read or run.
+            pattern="$pattern|^docs/(specs/fixtures|schemas)/|^scripts/preview/|^daemon/internal/(testfixture|pluginfabric/testdata)/"
             if [ "$part" = daemon ]; then pattern="$pattern|^agent/"; fi
-            if [ "$part" = app ]; then pattern="$pattern|^scripts/(flutter-architecture/|desktop/|list-app-tests\.sh$|test-canvas-interaction\.sh$)"; fi
+            if [ "$part" = agent ]; then pattern="$pattern|^daemon/internal/(server|moejsexec/testdata)/|^app/android/workspace/"; fi
+            if [ "$part" = app ]; then pattern="$pattern|^daemon/internal/canvas/|^scripts/(flutter-architecture/|desktop/|list-app-tests\.sh$|test-canvas-interaction\.sh$)"; fi
             if [ "$all" = true ] || printf '%s\n' "$code" | grep -Eq "$pattern"; then
               echo "$part=true" >> "$GITHUB_OUTPUT"
             else
@@ -287,7 +290,7 @@ jobs:
           "$RUNNER_TEMP/pdf-notes-tests/bin/python" -m unittest discover -s scripts/desktop -p 'test_*.py'
 
   app-tests:
-    name: app / tests (${{ matrix.shard }} of 4)
+    name: app / tests (${{ matrix.shard }} of ${{ strategy.job-total }})
     needs: changes
     # Fail safe: if change detection itself fails, run the job anyway.
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
@@ -317,7 +320,7 @@ jobs:
       # would load every file in every shard.
       - name: Tests
         run: |
-          list="$(../scripts/list-app-tests.sh "${{ matrix.shard }}" 4)"
+          list="$(../scripts/list-app-tests.sh "${{ matrix.shard }}" "${{ strategy.job-total }}")"
           [ -n "$list" ]
           mapfile -t files <<< "$list"
           flutter test "${files[@]}"

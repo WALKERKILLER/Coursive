@@ -22,7 +22,7 @@ env:
 
 jobs:
   daemon:
-    name: daemon / shuffled, repeated, with media tools
+    name: daemon / three random orders, with media tools
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -46,11 +46,18 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y --no-install-recommends ffmpeg poppler-utils
+      # One process repeats a single shuffled order, so each round is its own run.
       - name: Tests
+        env:
+          COURSIVE_REQUIRE_PDF_TESTS: "1"
         run: |
-          set -o pipefail
-          go test -race -shuffle=on -count=3 -timeout=30m -json ./... > "$RUNNER_TEMP/daemon.json" || status=$?
-          jq -rj 'select(.Action == "build-output" or .Action == "output" and (.Output | test("^\\s*--- FAIL|^FAIL|^panic:|^-test.shuffle|DATA RACE"))) | .Output' "$RUNNER_TEMP/daemon.json"
+          for round in 1 2 3; do
+            go test -race -shuffle=on -count=1 -timeout=20m -json ./... >> "$RUNNER_TEMP/daemon.json" || status=$?
+          done
+          # Print build errors and everything the failed tests and packages wrote.
+          jq -rsj '[.[] | select(.Action == "fail") | [.Package, .Test]] as $failed
+            | .[] | select(.Action == "build-output" or (.Action == "output" and ([.Package, .Test] | IN($failed[])))) | .Output' \
+            "$RUNNER_TEMP/daemon.json"
           {
             echo "### Skipped daemon tests"
             jq -r 'select(.Action == "skip" and .Test) | "- `\(.Package | sub(".*/daemon/"; "")) \(.Test)`"' "$RUNNER_TEMP/daemon.json" | sort -u
@@ -99,6 +106,9 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      # Behavior gets one attempt; only the budgets below are measured again.
+      - name: Dense canvas behavior
+        run: flutter test --reporter expanded --dart-define=COURSIVE_PERF_REPORT_ONLY=true benchmark/dense_canvas_test.dart
       # A busy runner only ever adds time, so the best of three runs is the
       # closest to the cost of the code. A real regression misses all three.
       - name: Dense canvas budgets, best of three
