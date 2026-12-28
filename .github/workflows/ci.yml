@@ -154,17 +154,21 @@ jobs:
 
   daemon:
     name: daemon (Go)
-    needs: [daemon-static, daemon-tests]
+    needs: [changes, daemon-static, daemon-tests]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every daemon job passed or was skipped
+      # Skipped jobs count only when change detection says the part is
+      # untouched. A run cancelled early also skips them.
+      - name: Every daemon job passed, or the part is untouched
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          UNTOUCHED: ${{ needs.changes.result == 'success' && needs.changes.outputs.daemon == 'false' }}
+          STATIC: ${{ needs.daemon-static.result }}
+          TESTS: ${{ needs.daemon-tests.result }}
         run: |
-          echo "$RESULTS"
-          for r in $RESULTS; do case $r in success|skipped) ;; *) exit 1 ;; esac; done
+          echo "untouched=$UNTOUCHED static=$STATIC tests=$TESTS"
+          [ "$UNTOUCHED" = true ] || [ "$STATIC $TESTS" = "success success" ]
 
   agent:
     name: agent (Node)
@@ -313,23 +317,28 @@ jobs:
       # would load every file in every shard.
       - name: Tests
         run: |
-          mapfile -t files < <(../scripts/list-app-tests.sh "${{ matrix.shard }}" 4)
-          [ "${#files[@]}" -gt 0 ]
+          list="$(../scripts/list-app-tests.sh "${{ matrix.shard }}" 4)"
+          [ -n "$list" ]
+          mapfile -t files <<< "$list"
           flutter test "${files[@]}"
 
   app:
     name: app (Flutter)
-    needs: [app-static, app-tests]
+    needs: [changes, app-static, app-tests]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every app job passed or was skipped
+      # Skipped jobs count only when change detection says the part is
+      # untouched. A run cancelled early also skips them.
+      - name: Every app job passed, or the part is untouched
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          UNTOUCHED: ${{ needs.changes.result == 'success' && needs.changes.outputs.app == 'false' }}
+          STATIC: ${{ needs.app-static.result }}
+          TESTS: ${{ needs.app-tests.result }}
         run: |
-          echo "$RESULTS"
-          for r in $RESULTS; do case $r in success|skipped) ;; *) exit 1 ;; esac; done
+          echo "untouched=$UNTOUCHED static=$STATIC tests=$TESTS"
+          [ "$UNTOUCHED" = true ] || [ "$STATIC $TESTS" = "success success" ]
 
   app-linux:
     name: app (Linux build)
