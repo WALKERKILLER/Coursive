@@ -21,7 +21,7 @@ on:
         type: boolean
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release
@@ -30,6 +30,8 @@ concurrency:
 jobs:
   prepare:
     name: Prepare
+    permissions:
+      contents: write
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     outputs:
@@ -37,10 +39,11 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       build: ${{ steps.version.outputs.build }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - id: version
@@ -71,6 +74,8 @@ jobs:
 
   build:
     name: Build
+    permissions:
+      contents: write
     needs: prepare
     uses: ./.github/workflows/build.yml
     with:
@@ -78,10 +83,16 @@ jobs:
       version: ${{ needs.prepare.outputs.version }}
       ref: ${{ github.sha }}
       build: ${{ needs.prepare.outputs.build }}
-    secrets: inherit
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
   publish:
     name: Publish
+    permissions:
+      contents: write
     needs: [prepare, build]
     if: inputs.publish
     runs-on: ubuntu-latest
