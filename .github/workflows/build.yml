@@ -436,6 +436,7 @@ jobs:
         run: |
           rm -rf packages/coursive-android-symbols
           mapfile -t files < <(find packages -type f | sort)
+          [ ${#files[@]} -gt 0 ] || { echo "::error::No packages to attach"; exit 1; }
           printf '%s\n' "${files[@]}"
           # One dropped connection must not fail the release.
           for file in "${files[@]}"; do
