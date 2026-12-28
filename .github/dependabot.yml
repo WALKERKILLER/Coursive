@@ -26,6 +26,14 @@ updates:
       interval: monthly
     commit-message:
       prefix: "chore(agent)"
+    ignore:
+      # The assistant is built on Pi: upgrading it is its own change.
+      # Naming the update types keeps security updates on.
+      - dependency-name: "@earendil-works/pi-coding-agent"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      # Follows the Node.js major that CI runs.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       minor:
         update-types: [minor, patch]
@@ -35,6 +43,10 @@ updates:
       interval: monthly
     commit-message:
       prefix: "chore(site)"
+    ignore:
+      # @astrojs/check does not accept TypeScript 7 yet.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
       minor:
         update-types: [minor, patch]
@@ -53,6 +65,10 @@ updates:
       interval: monthly
     commit-message:
       prefix: "chore(app)"
+    ignore:
+      # pypdf 7 needs Python 3.10; the macOS helper runs on the system's 3.9.
+      - dependency-name: pypdf
+        update-types: ["version-update:semver-major"]
     groups:
       minor:
         update-types: [minor, patch]
