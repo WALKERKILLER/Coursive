@@ -201,6 +201,7 @@ test("unreadable usage cannot masquerade as an empty ledger or start backfill", 
 	const ledger = new UsageLedger(dir);
 	await mkdir(ledger.path);
 	let opened = false;
+	// eslint-disable-next-line require-yield -- the ledger must fail before it reads any log
 	await assert.rejects(ledger.backfill({ async *logs() { opened = true; } }));
 	assert.equal(opened, false);
 	await assert.rejects(ledger.prune());

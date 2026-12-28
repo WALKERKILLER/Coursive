@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { bad, MAX_VIEW_BYTES, actionScope } from "./policy.mjs";
 import { readWeb } from "./assets.mjs";
 

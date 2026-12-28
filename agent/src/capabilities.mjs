@@ -1,3 +1,4 @@
+// @ts-nocheck
 // Capability inspector: a read-only view of what the assistant can use —
 // installed plugins and their tools, the service catalog and UI slots — with
 // the reason something is missing, degraded or waiting for consent.

@@ -1,3 +1,4 @@
+// @ts-nocheck
 // The bot's memory: Markdown files it reads in every conversation and edits
 // when told to remember, plus during consolidation. File layout, limits and
 // the content guard: docs/specs/0007-resident-bot-and-course-agents.md

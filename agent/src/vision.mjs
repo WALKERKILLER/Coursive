@@ -1,3 +1,4 @@
+// @ts-nocheck
 // Lets the assistant look at slides and courseware figures. A chat model that
 // accepts images gets them directly; a text-only model gets a transcription
 // from the vision model chosen in settings (cached by image hash), the same

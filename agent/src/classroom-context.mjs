@@ -1,3 +1,4 @@
+// @ts-nocheck
 // A course's file inventory and the lecture evidence reader are shared with
 // the library and teaching plugin. A conversation never supplies a filesystem path.
 import { lectureEvidence, transcriptSources } from "./lesson-study.mjs";

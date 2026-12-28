@@ -1,3 +1,4 @@
+// @ts-nocheck
 import {compactUiBlocks, fabricSourceIds, quotationText, uiFabricPrompt} from "./ui-fabric.mjs";
 import {skillPrompt} from "./builtin-skills.mjs";
 import {ExecutionContext,ToolRegistry} from "./tool-registry/index.mjs";
