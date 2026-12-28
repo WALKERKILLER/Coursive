@@ -93,5 +93,5 @@ class FabricBinding {
 
 /// Scale-only notifications have no effect on ordinary input gates.
 class SettledCanvasScale extends ValueNotifier<double> {
-  SettledCanvasScale() : super(1);
+  SettledCanvasScale([super.value = 1]);
 }

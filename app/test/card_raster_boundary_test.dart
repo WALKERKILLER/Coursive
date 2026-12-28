@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:coursive/features/study_canvas/card_raster_boundary.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/features/study_canvas/study_viewport_culling.dart';
@@ -104,7 +106,7 @@ void main() {
       } finally {
         debugOnRebuildDirtyWidget = previous;
       }
-      await t.pump(const Duration(milliseconds: 119));
+      await t.pump(const Duration(milliseconds: 239));
       expect(pool.paintedImages, 1);
       await t.pump(const Duration(milliseconds: 2));
       expect(pool.paintedImages, 0);
@@ -113,6 +115,71 @@ void main() {
       expect(pool.bytes, 0);
     },
   );
+
+  testWidgets('a second gesture keeps the previous capture during refresh', (
+    t,
+  ) async {
+    final doc = sheet()
+      ..cards.add(
+        StudyCard(
+          id: 'page',
+          type: 'text',
+          layer: 'main',
+          rect: const Rect.fromLTWH(100, 100, 450, 450),
+          text: 'Page',
+        ),
+      );
+    addTearDown(doc.dispose);
+    await fixture.open(t, fixture.FixtureApi(doc.json()));
+    final pool = t
+        .widget<CardRasterBoundary>(find.byType(CardRasterBoundary))
+        .pool;
+    for (var i = 0; i < 60 && pool.bytes == 0; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await t.pump(const Duration(milliseconds: 20));
+    }
+    final bytes = pool.bytes;
+    expect(bytes, greaterThan(0));
+    final release = Completer<void>();
+    var captures = 0;
+    pool.debugCapture = (boundary, ratio) async {
+      captures++;
+      final image = await boundary.toImage(pixelRatio: ratio);
+      await release.future;
+      return image;
+    };
+    pool.pixelRatio = bytes > 6 * 1024 * 1024 ? .25 : 8;
+    pool.cameraChanged();
+    await t.pump();
+    expect(pool.paintedImages, 1);
+    await t.pump(const Duration(milliseconds: 241));
+    expect(pool.paintedImages, 0);
+    expect(captures, 1);
+    expect(pool.bytes, bytes);
+
+    final finger = await t.startGesture(const Offset(740, 400));
+    final other = await t.startGesture(const Offset(940, 400));
+    await other.moveBy(const Offset(-30, 0));
+    await t.pump();
+    release.complete();
+    await t.pump();
+    expect(pool.bytes, bytes);
+    expect(pool.paintedImages, 1);
+    await other.up();
+    await finger.up();
+    await t.pump(const Duration(milliseconds: 150));
+    final hold = await t.startGesture(const Offset(740, 400));
+    await t.pump(const Duration(milliseconds: 360));
+    expect(pool.paintedImages, 1);
+    expect(pool.bytes, bytes);
+    expect(captures, 1);
+    await hold.up();
+    await t.pump(const Duration(milliseconds: 241));
+    expect(pool.paintedImages, 0);
+    await fixture.close(t);
+  });
 
   testWidgets('a paper edit during motion drops only its own image', (t) async {
     final sheetData = sheet();

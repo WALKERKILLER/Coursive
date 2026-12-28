@@ -252,6 +252,7 @@ class CanvasInkTail extends CustomPainter {
       gesture.tool,
       brush: fitted == null ? gesture.tailBrush : gesture.brush,
       darkPaper: darkPaper,
+      live: true,
       markerPath: fitted == null ? gesture.markerPath(forecast) : null,
     );
     c.restore();

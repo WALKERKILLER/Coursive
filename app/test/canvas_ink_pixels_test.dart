@@ -252,6 +252,27 @@ void main() {
     await fixture.close(t);
   });
 
+  testWidgets('committing a marker preserves dark pen ink on light paper', (t) async {
+    final owner = await _open(t, Brightness.light);
+    for (final name in ['world', 'top']) {
+      final at = _screen(owner, _points[name]!);
+      _tool(owner, StudyTool.pen);
+      await t.pumpAndSettle();
+      await (await _draw(t, at)).up();
+      await t.pump();
+      final ink = _sample(await _pixels(t, owner, at), 0, 0);
+      _tool(owner, StudyTool.highlighter);
+      await t.pumpAndSettle();
+      final marker = await _draw(t, at);
+      final preview = _sample(await _pixels(t, owner, at), 0, 0);
+      expect(preview, isNot(ink), reason: name);
+      await marker.up();
+      await t.pump();
+      expect(_sample(await _pixels(t, owner, at), 0, 0), ink, reason: name);
+    }
+    await fixture.close(t);
+  });
+
   testWidgets('a marker over existing pen ink uses the actual backing color', (t) async {
     final owner = await _open(t, Brightness.dark);
     for (final name in ['top', 'world', 'pdf']) {

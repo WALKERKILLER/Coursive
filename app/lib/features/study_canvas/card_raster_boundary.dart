@@ -16,8 +16,8 @@ class CardRasterPool {
 
   final CanvasScope scope;
   static const maxBytes = 96 * 1024 * 1024;
-  static const _quiet = Duration(milliseconds: 120);
-  final settled = SettledCanvasScale();
+  static const _quiet = Duration(milliseconds: 240);
+  late final settled = SettledCanvasScale(scope.document?.zoom ?? 1);
   double pixelRatio = 1;
   final _faces = <_RenderCardRaster>{};
   Timer? _timer;
@@ -26,17 +26,31 @@ class CardRasterPool {
   int get bytes => _bytes;
 
   @visibleForTesting
+  Future<ui.Image> Function(RenderRepaintBoundary, double)? debugCapture;
+
+  @visibleForTesting
   int get paintedImages => _faces.where((face) => face._showing).length;
 
   bool get moving => _timer != null || scope.input.pinching.value;
   bool get _busy =>
-      moving ||
+      _timer != null ||
+      scope.input.pinching.value ||
       scope.input.contacts.active ||
       scope.input.drawingPointer != null ||
       scope.viewport.motion.animating ||
       scope.transfer.snapshotting;
 
   void cameraChanged() {
+    if (_disposed) return;
+    // Pinch ownership may already have changed before the first camera
+    // frame. Use the timer to detect the first published transform.
+    if (_timer == null) {
+      for (final face in _faces) {
+        if (face._image != null && !face._showing && face._eligible) {
+          face.markNeedsPaint();
+        }
+      }
+    }
     _timer?.cancel();
     _timer = Timer(_quiet, _sharpen);
   }
@@ -44,8 +58,8 @@ class CardRasterPool {
   void _sharpen() {
     _timer = null;
     if (_disposed || !scope.mounted || scope.document == null) return;
-    if (scope.input.pinching.value || scope.viewport.motion.animating) {
-      cameraChanged();
+    if (_busy) {
+      _timer = Timer(_quiet, _sharpen);
       return;
     }
     settled.value = scope.document!.zoom;
@@ -100,7 +114,8 @@ class CardRasterPool {
     final zoom = scope.document!.zoom;
     final candidates = _faces.where((f) => f._ready).toList()
       ..sort((a, b) => a._priority(view).compareTo(b._priority(view)));
-    var available = maxBytes;
+    // Fill holes before upgrading resolution. Reserve enough space for
+    // both the fallback and the in-flight image, even on a full board.
     _RenderCardRaster? next;
     var scale = 1.0;
     for (final f in candidates) {
@@ -110,17 +125,15 @@ class CardRasterPool {
           ? (size.longestSide * dpr * zoom).clamp(1024.0, 1536.0)
           : 1024.0;
       final ratio = edge / size.longestSide;
-      final refresh = !f._showing && (f._scale / ratio - 1).abs() > .28;
-      final image = f._image;
-      final cost = image != null && !refresh
-          ? image.width * image.height * 4
-          : (size.width * ratio).ceil() * (size.height * ratio).ceil() * 4;
-      if (cost > available) {
-        f._discard();
-        continue;
+      if (f._image == null) {
+        next = f;
+        scale = ratio;
+        break;
       }
-      available -= cost;
-      if (next == null && (image == null || refresh)) {
+      if (next == null &&
+          onScreen &&
+          !f._showing &&
+          (f._scale / ratio - 1).abs() > .28) {
         next = f;
         scale = ratio;
       }
@@ -128,16 +141,29 @@ class CardRasterPool {
     if (next == null) return;
     final size = next.size;
     final cost = (size.width * scale).ceil() * (size.height * scale).ceil() * 4;
-    next._discard();
-    for (final f in candidates.reversed) {
-      if (_bytes + cost <= maxBytes) break;
-      f._discard();
+    if (_bytes + cost > maxBytes) {
+      final victims = <_RenderCardRaster>[];
+      var free = maxBytes - _bytes;
+      for (final f in candidates.reversed) {
+        if (f == next) break;
+        if (f._image == null) continue;
+        // A sharper image must never displace another visible reader.
+        if (next._image != null && view.overlaps(f.card.visualBounds)) break;
+        victims.add(f);
+        free += f._cost;
+        if (free >= cost) break;
+      }
+      if (free < cost) return;
+      for (final victim in victims) {
+        victim._discard();
+      }
     }
-    if (_bytes + cost > maxBytes) return;
     final generation = next._generation;
     _pending = true;
     try {
-      final image = await next._boundary.toImage(pixelRatio: scale);
+      final boundary = next._boundary;
+      final image = await (debugCapture?.call(boundary, scale) ??
+          boundary.toImage(pixelRatio: scale));
       if (_disposed ||
           !next.attached ||
           generation != next._generation ||
@@ -147,13 +173,17 @@ class CardRasterPool {
         image.dispose();
         return;
       }
+      // No await between validation and replacement. A cancelled or
+      // superseded capture leaves the previous image and its charge intact.
+      final old = next._image;
+      _bytes += image.width * image.height * 4 - next._cost;
       next._image = image;
       next._scale = scale;
-      _bytes += image.width * image.height * 4;
+      old?.dispose();
       if (next._useImage) next.markNeedsPaint();
     } catch (error) {
       // A platform view or a lost graphics context must leave a usable reader.
-      next._failed = true;
+      if (generation == next._generation) next._failed = true;
     } finally {
       _pending = false;
       _schedule();
@@ -319,11 +349,13 @@ class _RenderCardRaster extends RenderProxyBox {
     super.detach();
   }
 
+  int get _cost => _image == null ? 0 : _image!.width * _image!.height * 4;
+
   void _discard() {
     _generation++;
     final image = _image;
     if (image == null) return;
-    pool._bytes -= image.width * image.height * 4;
+    pool._bytes -= _cost;
     _image = null;
     image.dispose();
     if (_showing && attached) markNeedsPaint();
@@ -388,6 +420,5 @@ class _Gate extends RenderProxyBox {
   CanvasGestureArbiter contacts;
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) =>
-      !(contacts.touching && contacts.pinching.value) &&
-      super.hitTest(result, position: position);
+      !contacts.pinching.value && super.hitTest(result, position: position);
 }

@@ -1018,6 +1018,14 @@ void main() {
         matching: filters,
       );
       expect(drawer, findsOneWidget);
+      final left = await t.startGesture(const Offset(740, 400));
+      final right = await t.startGesture(const Offset(940, 400));
+      await t.pump();
+      expect(filters, findsNothing);
+      await left.up();
+      await right.up();
+      await t.pumpAndSettle();
+      expect(drawer, findsOneWidget);
       expect(filters, findsWidgets);
       await t.tap(find.byKey(const ValueKey('study-tool-pen')));
       await t.pumpAndSettle();

@@ -1,7 +1,30 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
+
+/// Scope density to the transformed canvas. The surrounding chat drawer
+/// and the assistant keep their own desktop frame style.
+class FabricFrameScope extends InheritedWidget {
+  const FabricFrameScope({
+    required this.dense,
+    required super.child,
+    super.key,
+  });
+
+  final bool dense;
+
+  static bool flat(BuildContext context) =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS ||
+      context.dependOnInheritedWidgetOfExactType<FabricFrameScope>()?.dense ==
+          true;
+
+  @override
+  bool updateShouldNotify(FabricFrameScope oldWidget) =>
+      dense != oldWidget.dense;
+}
 
 /// A component sits on paper, a glass pane or a page. A translucent tint and
 /// hairline separate it from any of them; an opaque tone would vanish on one.
@@ -9,19 +32,23 @@ ShapeDecoration fabricSurface(
   BuildContext context, {
   double radius = Corners.lg,
   double tint = 1,
+  bool flat = false,
 }) {
   final cs = Theme.of(context).colorScheme;
   final dark = Theme.of(context).brightness == Brightness.dark;
   return ShapeDecoration(
     color: cs.onSurface.withValues(alpha: (dark ? .055 : .03) * tint),
-    shape: RoundedSuperellipseBorder(
-      borderRadius: Corners.all(radius),
+    shape: fabricFrame(flat, radius).copyWith(
       side: BorderSide(
         color: cs.outlineVariant.withValues(alpha: dark ? .55 : .8),
       ),
     ),
   );
 }
+
+OutlinedBorder fabricFrame(bool flat, double radius) => flat
+    ? RoundedRectangleBorder(borderRadius: Corners.all(radius))
+    : RoundedSuperellipseBorder(borderRadius: Corners.all(radius));
 
 /// Inset tone for a region inside a component, such as a plot or raw source.
 ShapeDecoration fabricInset(BuildContext context, {Color? color}) =>

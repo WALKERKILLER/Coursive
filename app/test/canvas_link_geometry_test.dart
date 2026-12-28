@@ -102,6 +102,29 @@ void main() {
   });
 
 
+  testWidgets('static links repaint once after zoom settles', (t) async {
+    final doc = scene();
+    addTearDown(doc.dispose);
+    final key = await fixture.open(t, fixture.FixtureApi(doc.json()));
+    final painted = <String>[];
+    CanvasConnectionPainter.debugOnPaintLink = painted.add;
+    addTearDown(() => CanvasConnectionPainter.debugOnPaintLink = null);
+    const focus = Offset(640, 360);
+    final trackpad = await t.createGesture(kind: PointerDeviceKind.trackpad);
+    await trackpad.panZoomStart(focus);
+    for (final scale in [.95, .9, .85]) {
+      await trackpad.panZoomUpdate(focus, scale: scale);
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    expect(key.currentState!.document!.zoom, closeTo(.85, .01));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(painted, isEmpty);
+    await trackpad.panZoomEnd();
+    await t.pump(const Duration(milliseconds: 241));
+    expect(painted, ['ab']);
+    await fixture.close(t);
+  });
+
   testWidgets(
     'a relationship label respects byte limits without losing the edit',
     (t) async {

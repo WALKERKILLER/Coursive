@@ -278,6 +278,7 @@ void paintInk(
   double width,
   String tool, {
   bool darkPaper = false,
+  bool live = false,
   Path? markerPath,
   StudyBrush? brush,
 }) {
@@ -285,9 +286,11 @@ void paintInk(
   final paint = Paint()
     ..color = Color(darkPaper ? inkOnDark(color, tool) : color)
         .withValues(alpha: brush?.opacity ?? (tool == 'highlighter' ? .3 : 1))
-    // Use the same premultiplied alpha for the transparent live layer,
-    // committed stroke and cached tiles. No destination readback.
-    ..blendMode = BlendMode.srcOver
+    // The live tail is a transparent overlay. Only the retained light
+    // paper has a backing color against which to darken a marker.
+    ..blendMode = tool == 'highlighter' && !darkPaper && !live
+        ? BlendMode.darken
+        : BlendMode.srcOver
     ..strokeCap = brush?.squareTip == true ? StrokeCap.square : StrokeCap.round
     ..strokeJoin = StrokeJoin.round;
   if (points.length == 1) {

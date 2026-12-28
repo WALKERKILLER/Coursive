@@ -262,12 +262,13 @@ class _ShellState extends State<_Shell> {
         _ => Text(block.body),
       };
     }
+    final flat = FabricFrameScope.flat(context);
     return DecoratedBox(
-      decoration: fabricSurface(context),
+      decoration: fabricSurface(context, flat: flat),
       child: Material(
         type: MaterialType.transparency,
-        shape: RoundedRectangleBorder(borderRadius: Corners.all(Corners.lg)),
-        clipBehavior: Clip.hardEdge,
+        shape: fabricFrame(flat, Corners.lg),
+        clipBehavior: flat ? Clip.hardEdge : Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

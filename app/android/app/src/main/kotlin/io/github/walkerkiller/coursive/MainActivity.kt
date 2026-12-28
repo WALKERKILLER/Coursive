@@ -41,6 +41,35 @@ class MainActivity : FlutterActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         stylus?.key(event) == true || super.dispatchKeyEvent(event)
 
+    override fun onResume() {
+        super.onResume()
+        preferFastDisplayMode()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) preferFastDisplayMode()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun preferFastDisplayMode() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        val screen = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display ?: return
+        } else {
+            windowManager.defaultDisplay
+        }
+        val current = screen.mode
+        val fastest = screen.supportedModes
+            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        val params = window.attributes
+        if (params.preferredDisplayModeId != fastest.modeId) {
+            params.preferredDisplayModeId = fastest.modeId
+            window.attributes = params
+        }
+    }
+
     override fun onPause() { stylus?.reset(); super.onPause() }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {

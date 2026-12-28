@@ -12,6 +12,7 @@ import '../../core/ui_slots.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui_fabric/fabric_chrome.dart' show FabricFrameScope;
 import 'retained_ink.dart';
 import 'canvas_snap.dart';
 
@@ -202,13 +203,19 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
             if (!widget.fullscreen) canvasScope.evidence.anchorOverlay(),
           ],
         );
-        // One backdrop outside the canvas (including the drawer capsule)
-        // still requires a readback of the underlying scene on every frame.
-        return GlassBackdropScope(
-          enabled: overlay != null ||
-              (d.cards.isEmpty && !denseScene && !canvasScope.viewport.writing) ||
-              (defaultTargetPlatform != TargetPlatform.android && defaultTargetPlatform != TargetPlatform.iOS),
+        // A drawer backdrop samples the entire moving workspace. Only an
+        // empty mobile notebook needs to observe pinch changes here.
+        final mobile = defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS;
+        final emptyGlass = mobile && overlay == null && d.cards.isEmpty &&
+            !denseScene && !canvasScope.viewport.writing;
+        return ValueListenableBuilder<bool>(
+          valueListenable: emptyGlass ? canvasScope.input.pinching : const AlwaysStoppedAnimation(false),
           child: workspace,
+          builder: (_, pinching, child) => GlassBackdropScope(
+            enabled: overlay != null || !mobile || (emptyGlass && !pinching),
+            child: child!,
+          ),
         );
       },
     ));
@@ -256,7 +263,10 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
         camera: canvasScope.viewport.cameraRevision,
         document: d,
         origin: stage.topLeft,
-        child: CameraInputGate(contacts: canvasScope.input.contacts, child: world),
+        child: CameraInputGate(
+          contacts: canvasScope.input.contacts,
+          child: FabricFrameScope(dense: denseScene, child: world),
+        ),
       ),
     );
   }
@@ -405,7 +415,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
               d,
               stage,
               d.derivedCards.isEmpty ? null : revision,
-              canvasScope.viewport.motion.paintZoom,
+              settledScale,
               chrome,
               canvasScope.edits.editingConnectionId,
               canvasScope.edits.edgePanel == CanvasEdgePanel.label,

@@ -229,8 +229,10 @@ void main() {
     await gesture.panZoomUpdate(focus, pan: Offset.zero);
     await t.pump();
     expect(t.element(body.first), same(retainedBody));
-    expect(page.hitTestable(), findsOneWidget);
+    // Returning to the original scale does not end a trackpad pinch.
+    expect(page.hitTestable(), findsNothing);
     await gesture.panZoomEnd();
+    expect(page.hitTestable(), findsOneWidget);
     expect(actual.canUndo, isFalse);
     await fixture.close(t);
   });
