@@ -8,8 +8,10 @@ import 'package:flutter/services.dart' show rootBundle;
 class InkCenterlines {
   InkCenterlines._(this._han, this._simplex);
   final ByteData _han, _simplex;
-  static Future<InkCenterlines>? _loading;
-  static Future<InkCenterlines> load() => _loading ??= _read();
+  static InkCenterlines? _loaded;
+
+  /// Keeps the data, not the future, so a failed read is tried again.
+  static Future<InkCenterlines> load() async => _loaded ??= await _read();
 
   static Future<InkCenterlines> _read() async {
     final han = await rootBundle.load('assets/handwriting/han.bin');
