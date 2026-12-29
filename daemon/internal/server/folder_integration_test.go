@@ -410,6 +410,32 @@ func TestFolderPlaybackOnlyUpdatesReadersWithoutReindex(t *testing.T) {
 	}
 }
 
+func TestRestoreRefreshesEveryOpenCanvas(t *testing.T) {
+	s := folderIntegratedServer(t, t.TempDir())
+	stream, unsubscribe := s.Bus.Subscribe()
+	defer unsubscribe()
+	// A restore reports no entity list.
+	if failed := s.DataArrived(s.Ctx, datasync.RefreshScope{Library: true}); failed != (datasync.RefreshScope{}) {
+		t.Fatal(failed)
+	}
+	for len(stream) > 0 {
+		var event struct {
+			Type string
+			Data struct {
+				Reason string
+				All    bool
+			}
+		}
+		if err := json.Unmarshal(<-stream, &event); err != nil {
+			t.Fatal(err)
+		}
+		if event.Type == "canvas_changed" && event.Data.Reason == "sync" && event.Data.All {
+			return
+		}
+	}
+	t.Fatal("open canvases were not told to refresh")
+}
+
 func syncEventTypes(t *testing.T, stream <-chan []byte) map[string]bool {
 	t.Helper()
 	seen := map[string]bool{}

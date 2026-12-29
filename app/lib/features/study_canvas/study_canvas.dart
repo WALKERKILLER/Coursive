@@ -252,7 +252,7 @@ class StudyCanvasState extends State<StudyCanvas>
       }
       if (e['type'] == 'canvas_changed' &&
           data?['reason'] == 'sync' &&
-          (data?['canvasIds'] as List?)?.contains(widget.canvasId) == true) {
+          (data?['all'] == true || (data?['canvasIds'] as List?)?.contains(widget.canvasId) == true)) {
         unawaited(_canvasScope.repository.refreshFromSync(refreshNotes: true, targeted: true));
       } else if (e['type'] == 'sync_done' && data?['targeted'] != true && (data?['downloaded'] as num? ?? 0) > 0) {
         unawaited(_canvasScope.repository.refreshFromSync(refreshNotes: true));

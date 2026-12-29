@@ -43,7 +43,7 @@ var (
 type FolderAccess func(bookmark string) (path string, release func(), err error)
 
 type Service struct {
-	pairRetry    *Settings
+	joinRetry    *Settings
 	hostMu       sync.Mutex
 	host         *replicaHost
 	Adopt        func(Candidate) error

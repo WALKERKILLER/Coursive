@@ -300,6 +300,13 @@ void main() {
       expect(updated.baseHash, 'updated');
       expect(updated.camera, camera);
       expect(updated.zoom, zoom);
+      api.doc = (StudyDocument.fromJson(api.doc)..baseHash = 'restored').json();
+      api.syncEvents.add({
+        'type': 'canvas_changed',
+        'data': {'reason': 'sync', 'all': true},
+      });
+      await t.pumpAndSettle();
+      expect(key.currentState!.document!.baseHash, 'restored');
       await fixture.close(t);
     },
   );

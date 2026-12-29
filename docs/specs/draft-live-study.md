@@ -17,9 +17,9 @@ Video recovery uses the configured provider or an explicitly selected file. Publ
 
 ### Connection and events
 
-`POST /api/sync/host` takes `usb` and returns `invites` for the desktop listener. A cloud switch accepts `pair` or a manual `tls_pin` with the existing account fields. A nonempty foreign library yields `confirm_join`. Retry with `adopt` and `confirm_generation`. The client acknowledges the existing quiescence request only after flushing edits. Foreign backup previews set `foreign` and accept mode `adopt`. Keep device settings local.
+`POST /api/sync/host` takes `usb` and returns `invites` for the desktop listener. A cloud switch accepts `pair` or a manual `tls_pin` with the existing account fields. A nonempty foreign library yields `confirm_join`. Retry with `adopt` and the `confirm_generation` it reported. The retry continues with the probed settings, and a missing or stale generation is refused for every kind of connection. A device with another connection cannot start hosting until the learner disconnects it. The client acknowledges the existing quiescence request only after flushing edits. Foreign backup previews set `foreign` and accept mode `adopt`. Keep device settings local.
 
-A cloud save schedules a round after 250 ms. A pending wait on the change cursor can wake the reader sooner than its next poll. After indexing, `canvas_changed` carries `reason` equal to `sync`, `spaceIds` and `canvasIds`. A targeted completion suppresses duplicate reloads from `sync_done`.
+A cloud save schedules a round after 250 ms. A pending wait on the change cursor can wake the reader sooner than its next poll. After indexing, `canvas_changed` carries `reason` equal to `sync`, `spaceIds` and `canvasIds`, or `all` when a restore or an older receipt has no entity list. A targeted completion suppresses duplicate reloads from `sync_done`.
 
 A pinned waiter may request `inline=1`. The optional response can carry a single bounded append to one known canvas. Verify the prior receipt, recomputed full head digest, library identity, owner, generation, immutable paths, lengths and object hashes. Create only absent files and place change records last. Always reconcile the full round before acknowledging the cursor. If anything differs, use the normal round.
 

@@ -3,6 +3,7 @@ package datasync
 import (
 	"bytes"
 	"context"
+	"errors"
 	"github.com/walkerkiller/coursive/daemon/internal/cloudsync"
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"net/http/httptest"
@@ -131,5 +132,67 @@ func TestBurstRescansWholeDirtyCanvasAndExpires(t *testing.T) {
 	d.burst.at = time.Now().Add(-time.Minute)
 	if _, err = d.scanWorking(ctx, c); err != nil || d.burst.at.Before(prior) {
 		t.Fatal(err)
+	}
+}
+
+func TestAdoptionNeedsTheConfirmationItWasShown(t *testing.T) {
+	remote := newDevice(t)
+	target := t.TempDir()
+	configureTest(t, remote.Service, target)
+	writeTestBoard(t, remote.Roots.Library)
+	remote.sync(t)
+
+	d := newDevice(t)
+	d.Roots.Library = t.TempDir()
+	root, err := os.OpenRoot(d.Roots.Library)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	c, err := spaces.Initialize(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFolderTest(t, d.Roots.Library, c.Snapshot().Personal().Dir()+"/materials/notes/keep.md", "local")
+	adopted := 0
+	d.Adopt = func(staged Candidate) error { adopted++; return os.RemoveAll(staged.Root) }
+	// Run the switch inline so its outcome is known when BeginSwitch returns.
+	d.Launch = func(work func()) { work() }
+
+	in := Settings{Kind: "folder", LocalFolder: target, Auto: true, Switch: true}
+	blind := in
+	blind.Adopt = true
+	if _, err = d.BeginSwitch(t.Context(), blind); !errors.Is(err, ErrConfirmJoin) || adopted != 0 {
+		t.Fatal("adopted without a confirmation", err)
+	}
+	st, err := d.BeginSwitch(t.Context(), in)
+	if err != nil || st.Switching.State != "confirm_join" {
+		t.Fatal(st.Switching, err)
+	}
+	stale := blind
+	stale.ConfirmGeneration = st.Switching.Generation + 1
+	if _, err = d.BeginSwitch(t.Context(), stale); !errors.Is(err, ErrConfirmJoin) || adopted != 0 {
+		t.Fatal("adopted with another generation", err)
+	}
+	// The confirmation cannot be redirected to a library that was never shown.
+	other := blind
+	other.ConfirmGeneration, other.LocalFolder = st.Switching.Generation, t.TempDir()
+	if st, err = d.BeginSwitch(t.Context(), other); err != nil || st.Switching.State != "connected" || adopted != 1 {
+		t.Fatal(st.Switching, err, adopted)
+	}
+	if rows, err := os.ReadDir(other.LocalFolder); err != nil || len(rows) != 0 {
+		t.Fatal("used an unconfirmed destination", rows, err)
+	}
+}
+
+func TestHostingKeepsAnotherConnection(t *testing.T) {
+	d := newDevice(t)
+	target := t.TempDir()
+	configureTest(t, d.Service, target)
+	if _, err := d.Host(t.Context(), false); !errors.Is(err, errOtherConnection) {
+		t.Fatal(err)
+	}
+	if st := d.Status(); !st.Configured || st.Embedded || st.LocalFolder != target {
+		t.Fatal("hosting replaced the connection", st)
 	}
 }

@@ -178,10 +178,16 @@ func (s *Service) ResumeHost() error {
 	return nil
 }
 
+var errOtherConnection = errors.New("此设备已连接其他同步方式。请先断开当前连接，再开启实时主机。")
+
 // Only expiring, single-use invites reach the settings surface.
 func (s *Service) Host(ctx context.Context, usb bool) ([]string, error) {
 	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" && runtime.GOOS != "linux" {
 		return nil, errors.New("请在桌面端开启同步主机")
+	}
+	// Hosting replaces the connection. Only the learner may drop another one.
+	if st := s.Status(); st.Configured && !st.Embedded {
+		return nil, errOtherConnection
 	}
 	s.hostMu.Lock()
 	defer s.hostMu.Unlock()

@@ -113,7 +113,10 @@ func (s *Server) DataArrived(ctx context.Context, scope datasync.RefreshScope) d
 	}
 	if (scope.Canvases || scope.Library) && !failed.Library && !failed.Canvases {
 		if before == nil {
-			s.canvasChanged("")
+			// Without an entity list every open canvas may be stale.
+			event := map[string]any{"reason": "sync", "all": true}
+			s.Bus.Publish("canvas_changed", event)
+			s.Bus.Publish("notes_changed", event)
 		} else {
 			after := s.Lib.Native.Snapshot()
 			for _, g := range []*spaces.Graph{before, after} {

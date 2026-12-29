@@ -22,7 +22,7 @@ Preserve local writes and deletion history, support offline archives and bound t
 
 ## Decision Outcome
 
-Use a sibling. Stage immutable objects and verify the resulting graph before requesting a client flush. Recheck automatic admission after the old generation drains. Move the original to a sibling and activate the staged library with its own baseline. Keep the original on disk. Recover the original on startup if the second move never completed.
+Use a sibling. Stage immutable objects and verify the resulting graph before requesting a client flush. Recheck automatic admission after the old generation drains. Move the original to a sibling and activate the staged library with its own baseline. Keep the original on disk. Set the replaced connection aside in a journal before the first move and retire it once the new connection is stored. If the journal still exists at startup, restore the original library and its connection together. Without it, keep the joined library. Remove the staged copy after a failed join.
 
 Use the same causal manifests over each transport. An invitation contains a short-lived code and a pinned certificate digest. The receiving daemon exchanges the code over pinned TLS and seals the credential. Keep file versions local. Use short-lived directory hints for consecutive canvas saves and verify destination revisions at install. After index refresh, publish affected identities so the reader can retain the current view.
 

@@ -26,17 +26,19 @@ func (s *Service) BeginSwitch(parent context.Context, in Settings) (Status, erro
 	ctx, cancel := context.WithTimeout(parent, 2*time.Hour)
 	s.mu.Lock()
 	s.loadLocked()
-	if in.Adopt && in.Pair != "" {
-		if in.ConfirmGeneration != s.epoch || s.pairRetry == nil || s.pairRetry.Pair != in.Pair {
+	if in.Adopt {
+		// A confirmation covers only the library the learner was shown, so
+		// continue with the probed settings instead of the repeated ones.
+		if in.ConfirmGeneration != s.epoch || s.joinRetry == nil || s.joinRetry.Pair != in.Pair {
 			s.mu.Unlock()
 			cancel()
 			return Status{}, ErrConfirmJoin
 		}
-		in = *s.pairRetry
+		in = *s.joinRetry
 		in.Pair = ""
 		in.Adopt = true
 	}
-	s.pairRetry = nil
+	s.joinRetry = nil
 	s.cancelWatchLocked()
 	if s.switchCancel != nil {
 		s.switchCancel()

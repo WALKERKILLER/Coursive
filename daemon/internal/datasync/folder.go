@@ -126,10 +126,10 @@ func (s *Service) configureFolder(ctx context.Context, in Settings, epoch uint64
 		}
 	} else if e = s.preflight(ctx, f, c); e != nil {
 		if s.Adopt != nil && errors.Is(e, errLineage) && in.Switch {
-			if e = s.stageJoin(ctx, f, c, in, epoch); errors.Is(e, ErrConfirmJoin) && in.Pair != "" {
+			if e = s.stageJoin(ctx, f, c, in, epoch); errors.Is(e, ErrConfirmJoin) {
 				s.mu.Lock()
 				if epoch == s.epoch {
-					s.pairRetry = &in
+					s.joinRetry = &in
 				}
 				s.mu.Unlock()
 			} else if e == nil {
