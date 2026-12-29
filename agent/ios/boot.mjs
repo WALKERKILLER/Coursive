@@ -1,3 +1,4 @@
+import "./polyfills.mjs";
 import "zone.js";
 import { Buffer } from "buffer";
 import { configure } from "./connection.mjs";
