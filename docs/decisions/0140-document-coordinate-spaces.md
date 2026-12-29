@@ -1,7 +1,7 @@
 # Bind study annotations to source coordinates
 
 ## Status
-Proposed
+Accepted
 Class: architecture
 
 ## Context and Problem Statement
@@ -27,4 +27,4 @@ World coordinates make one canvas inexpensive to paint but lose the relationship
 
 ## Links
 
-[Document contract](../specs/draft-canvas-document-surfaces.md) and [canvas transfer](0139-canvas-transfer-publication.md).
+[Document contract](../specs/0058-canvas-document-surfaces.md) and [canvas transfer](0139-canvas-transfer-publication.md).

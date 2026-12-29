@@ -1,7 +1,8 @@
 # Unified study anchors and canvas clients
 
 Artifact-Version: 1
-Status: Draft
+Status: Approved
+Approved-By: maintainer, explicit approval of 2026-12-29
 
 ## Intent
 
@@ -17,7 +18,7 @@ A learner can follow a quoted passage to a definition, source or exercise and re
 
 ## Approval boundary
 
-[Spec 0052](0052-tool-registry.md) governs the [public proposal schema](../../agent/src/tool-registry/propose.json). The frozen desk and portable MCP client cannot propose `link_anchor` or `upsert_term_card`. The [server](../../daemon/internal/server/desk_sessions.go) checks that boundary even when a caller bypasses schema validation. The local drawer requires an editing grant and keeps the source, approval and undo checks. Public exposure requires maintainer approval of the contract and a corresponding registry snapshot and digest update. The [policy tests](../../daemon/internal/server/desk_policy_test.go) cover the distinction.
+[Spec 0052](0052-tool-registry.md) governs the [public proposal schema](../../agent/src/tool-registry/propose.json). The frozen desk and portable MCP client cannot propose `link_anchor` or `upsert_term_card`. The [server](../../daemon/internal/server/desk_sessions.go) checks that boundary even when a caller bypasses schema validation. The local drawer requires an editing grant and keeps the source, approval and undo checks. The approval of this contract does not cover public exposure, which needs its own maintainer approval with a registry snapshot and digest update. The [policy tests](../../daemon/internal/server/desk_policy_test.go) cover the distinction.
 
 Anchor links and scoped terms require document version 9. The app upgrades older draft payloads on export. The daemon rejects new writes with those fields below v9. Some v9 clients predate anchors, so ordinary saves retain omitted metadata on surviving cards of the same type. A reviewed undo can still remove the link.
 

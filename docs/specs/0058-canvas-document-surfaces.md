@@ -1,7 +1,8 @@
 # Addressed study content and document ink
 
 Artifact-Version: 1
-Status: Draft
+Status: Approved
+Approved-By: maintainer, explicit approval of 2026-12-29
 
 ## Intent
 

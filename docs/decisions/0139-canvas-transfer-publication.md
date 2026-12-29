@@ -1,7 +1,7 @@
 # Publish transferred graphs in destination order
 
 ## Status
-Proposed
+Accepted
 
 Class: architecture
 
@@ -31,4 +31,4 @@ Removing objects on cut makes clipboard replacement destructive. A distributed l
 
 ## Links
 
-[Contract](../specs/draft-canvas-v2.md) and [publication and interruption tests](../../daemon/internal/server/canvas_transfer_test.go)
+[Contract](../specs/0057-canvas-v2.md) and [publication and interruption tests](../../daemon/internal/server/canvas_transfer_test.go)

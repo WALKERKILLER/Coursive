@@ -1,7 +1,7 @@
 # Project canvas summaries at publication
 
 ## Status
-Proposed
+Accepted
 
 Class: architecture
 
@@ -29,4 +29,4 @@ SQLite adds publication work and requires recovery after interruption. It can fi
 
 ## Links
 
-[Canvas contract](../specs/draft-canvas-v2.md)
+[Canvas contract](../specs/0057-canvas-v2.md)

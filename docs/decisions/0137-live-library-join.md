@@ -37,4 +37,4 @@ An in-place change requires less disk space but loses the original ancestry. Cle
 - [Replication contract](../specs/0051-replication-v5.md)
 - [Cloud replica](0131-cloud-replica.md)
 - [Local verification](0134-local-folder-verification.md)
-- [Live study](../specs/draft-live-study.md)
+- [Live study](../specs/0056-live-study.md)
