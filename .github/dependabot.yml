@@ -31,6 +31,11 @@ updates:
       # Naming the update types keeps security updates on.
       - dependency-name: "@earendil-works/pi-coding-agent"
         update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      # Pi pins exact versions of these; matching them keeps one copy of each.
+      - dependency-name: typebox
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: yaml
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
       # Follows the Node.js major that CI runs.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
@@ -56,6 +61,10 @@ updates:
       interval: monthly
     commit-message:
       prefix: "chore(app)"
+    ignore:
+      # window_manager 0.7 needs Dart 3.14; Flutter 3.47.7 has 3.13.
+      - dependency-name: window_manager
+        versions: [">=0.7.0"]
     groups:
       minor:
         update-types: [minor, patch]
