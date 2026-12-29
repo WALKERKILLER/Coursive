@@ -104,7 +104,10 @@ class _Probe {
     }
     if (name == 'S1.link' || name == 'S1.drag') expect(pictures, 0);
     if (name == 'S1.repeat') expect(d.debugUndoDepth, before + 1);
-    if (name.startsWith('S6.')) expect(world, lessThanOrEqualTo(2));
+    // The camera moves without rebuilding the world. Only cards entering or
+    // leaving the buffered viewport do, and S6.extremes jumps past it each time.
+    if (name == 'S6.threshold') expect(world, lessThanOrEqualTo(4));
+    if (name == 'S6.extremes') expect(world, lessThanOrEqualTo(n + 5));
     samples.sort();
     int p(double q) => samples[(n * q).ceil() - 1];
     debugPrint(
@@ -305,6 +308,9 @@ void main() {
       ..camera = const Offset(420, 220);
     final key = await fixture.open(t, fixture.FixtureApi(source.json()));
     final d = key.currentState!.document!;
+    // The selected tool decides what a pen does, including its eraser end.
+    await t.tap(find.byKey(const ValueKey('study-tool-pen')));
+    await t.pumpAndSettle();
     final origin =
         t.getTopLeft(find.byKey(const ValueKey('study-input'))) + d.camera;
     final pen = await t.startGesture(
