@@ -102,8 +102,8 @@ abstract class DocumentRepositoryBase extends CanvasComponent {
   bool get externalAttached; set externalAttached(bool value);
   Map<String, Object>? get externalViewport;
   Future<void> touchExternalDesk();
-  Future<void> loadDocument({Map? synced, int? replacingSeed, bool adoptingRemote = false});
-  Future<void> refreshFromSync({bool refreshNotes = false});
+  Future<void> loadDocument({Map? synced, bool targeted = false, int? replacingSeed, bool adoptingRemote = false, bool preserveHistory = false});
+  Future<void> refreshFromSync({bool refreshNotes = false, bool targeted = false});
   Future<void> resolveRemote(bool keepLocal);
   Future<bool> checkpointRecoveryDraft(StudyDocument d);
   void showSaveError(Object error);
@@ -121,7 +121,6 @@ abstract class ViewportBase extends CanvasComponent {
   AnimationController get fly;
   StudyViewportCulling get visibility;
   Timer? get viewportTimer; set viewportTimer(Timer? value);
-  void releaseOverviewReaders();
   ViewportTransform get transform;
   Offset toWorld(Offset p);
   Offset toScreen(Offset p);
@@ -153,7 +152,6 @@ abstract class InkInputBase extends CanvasComponent {
   double get pressureThreshold; set pressureThreshold(double value);
   bool get pressureEraser; set pressureEraser(bool value);
   bool get usingTemporaryEraser;
-  Timer? get shapeTimer; set shapeTimer(Timer? value);
   GlobalKey get inputSurface;
   StreamSubscription? get stylusEvents; set stylusEvents(StreamSubscription? value);
   Timer? get predictionExpiry; set predictionExpiry(Timer? value);
@@ -163,10 +161,10 @@ abstract class InkInputBase extends CanvasComponent {
   int get acceptedPredictions; set acceptedPredictions(int value);
   int? get lastRealStylusTime; set lastRealStylusTime(int? value);
   Offset get lastRealStylusPosition; set lastRealStylusPosition(Offset value);
-  Offset? get shapeHoldOrigin; set shapeHoldOrigin(Offset? value);
-  Offset? get shapeHandle; set shapeHandle(Offset? value);
-  StudyShape? get pendingShape; set pendingShape(StudyShape? value);
-  List<InkPoint>? get shapePreview; set shapePreview(List<InkPoint>? value);
+  StudyShape? get pendingShape;
+  StudyShape? get handleShape;
+  bool get movingShapeHandle;
+  List<InkPoint>? get shapePreview;
   ValueNotifier<bool> get pinching;
   bool get pdfPinching;
   Rect? get marquee; set marquee(Rect? value);
@@ -186,7 +184,7 @@ abstract class InkInputBase extends CanvasComponent {
   void up(PointerEvent e);
   void resetShape();
   void watchShape(PointerEvent event);
-  void adjustShape(Offset point);
+  bool cancelShapePreview();
   Future<void> startStylus();
   Future<void> configureStylus();
   void clearPrediction();
@@ -211,7 +209,7 @@ abstract class EditingBase extends CanvasComponent {
   String? get passageEditCheckpoint; set passageEditCheckpoint(String? value);
   GlobalKey get selectionMenuKey;
   GlobalKey get cardActionsKey;
-  GlobalKey get overviewActionsKey;
+  GlobalKey get compactActionsKey;
   Rect? get selectionBounds; set selectionBounds(Rect? value);
   bool get draggingSnapshot; set draggingSnapshot(bool value);
   bool get selectionReady; set selectionReady(bool value);
@@ -228,7 +226,6 @@ abstract class EditingBase extends CanvasComponent {
   Set<StudySelectionKind> get selectionKinds;
   bool get selectionBusy; set selectionBusy(bool value);
   List<StudyAnchor>? get linkStart; set linkStart(List<StudyAnchor>? value);
-  Rect? get linkStartBounds; set linkStartBounds(Rect? value);
   ConnectionGesture get links;
   String? get editingConnectionId; set editingConnectionId(String? value);
   CanvasEdgePanel? get edgePanel; set edgePanel(CanvasEdgePanel? value);
@@ -236,6 +233,7 @@ abstract class EditingBase extends CanvasComponent {
   Set<String> get selection;
   StudySelection get detail;
   Rect? get regionSelection; set regionSelection(Rect? value);
+  Timer? get highlightTimer; set highlightTimer(Timer? value);
   Rect? get sourceHighlight; set sourceHighlight(Rect? value);
   bool get editingCanvas;
   bool get wholeCardSelected;
@@ -256,10 +254,14 @@ abstract class EditingBase extends CanvasComponent {
   void redo();
   void finishErase({required bool cancel});
   void commitStroke(StudyStroke stroke, List<InkPoint>? shape);
-  Rect? overviewActionRect(StudyDocument d, StudyCard card);
-  Widget overviewActions(StudyDocument d, StudyCard card);
-  List<Widget> cardSelectionActions(StudyCard card);
-  Widget cardSelectionBar(StudyCard card);
+  Rect? compactActionRect(StudyDocument d, StudyCard card);
+  Widget compactActions(StudyDocument d, StudyCard card);
+  Future<void> cropCardImage(StudyCard card, {required bool free});
+  Future<void> setSelectionWidth();
+  Future<void> rotateSelected();
+  Future<void> levelInk();
+  Future<void> copyInk();
+  Future<void> editSelectedShape();
   String get canvasId;
   Future<void> forkCard();
   void openOrigin(StudyOrigin origin);
@@ -287,7 +289,6 @@ abstract class EditingBase extends CanvasComponent {
   Widget selectionBar({StudyCard? directCard});
   Future<void> editSelectionFilters();
   bool get canDuplicateSelection;
-  Widget selectionActions({StudyCard? directCard});
   Future<void> selectionJob(Future<void> Function() work);
   void checkSelectionEdit(StudyDocument d, int edit);
   Future<List<StudyAnchor>> selectionSources(Map<String, dynamic> query);
@@ -295,6 +296,7 @@ abstract class EditingBase extends CanvasComponent {
   Future<void> captureRegionCard();
   Future<void> linkSelection();
   Future<void> recognizeSelectedInk();
+  Future<void> beautifyInk({StudyCard? card,bool visible=false});
   bool keyboardTransform(LogicalKeyboardKey key, HardwareKeyboard keys);
   void refreshSelection();
   void finishTransform({bool cancel = false});
@@ -309,7 +311,11 @@ abstract class EditingBase extends CanvasComponent {
 
 abstract class SceneBase extends CanvasComponent {
   SceneBase(super.canvasScope);
+  Listenable get settledScale;
+  bool get denseScene;
+  void cameraMoved();
   String cardHeader(StudyCard card);
+  Future<void> renameCard(StudyCard card);
   Future<String?> askCardTitle(String initial);
   void fitFoldedAside(StudyCard card);
   void setCardCollapsed(StudyCard card, bool collapsed);
@@ -330,10 +336,12 @@ abstract class SceneBase extends CanvasComponent {
   bool runningAside(StudyCard card);
   Set<String> activePlugins();
   Widget overlayPanel(StudyDocument d, String key);
-  Iterable<Widget> cardSlotItems(StudyCard card);
+  Map<String,dynamic> pluginContext(String pluginId);
+  String get studyScope;
+  Future<Uint8List?> inkPreview(Rect rect);
+  Future<void> exportPluginObject(StudyPluginObject o);
   Widget pluginObject(StudyPluginObject o, Rect stage, bool active);
-  void plugins();
-  Future<void> pluginPatch(String pluginId, PluginViewPatch patch);
+  Future<void> pluginPatch(String pluginId, PluginViewPatch patch, {bool Function()? current});
 }
 
 abstract class DrawingToolsBase extends CanvasComponent {
@@ -474,8 +482,10 @@ abstract class MediaBase extends CanvasComponent {
 }
 
 abstract class CanvasChromeBase extends CanvasComponent {
-  static const topBarHeight = CanvasToolbarLayout.height;
+  static double get topBarHeight => CanvasToolbarLayout.height;
   CanvasChromeBase(super.canvasScope);
+  Future<void> paperSettings();
+  Future<void> pageIndex();
   Future<void> openMaterialFolder();
   void toggleShelf();
   Widget shelf();
@@ -503,8 +513,22 @@ abstract class CanvasChromeBase extends CanvasComponent {
   bool handleKey(KeyEvent e);
   Widget buildAction(String label, IconData icon, VoidCallback? action, {Key? key, bool selected = false, bool compact = false});
   Widget divider(bool vertical, {bool compact = false});
+  /// Only the chrome yields to an expanded side panel. Panning, page
+  /// coordinates and the viewport's zoom anchor must not move as it resizes.
+  double get drawerInset {
+    final panel = canvasScope.drawer.panelKey.currentState;
+    if (panel == null || !panel.expanded) return 0;
+    final width = canvasScope.viewport.size.width;
+    final inset = panel.drawerWidth(width);
+    return width - inset >= studyZoomWidth + studyZoomInset * 2 ? inset : 0;
+  }
+
+  double get chromeWidth => canvasScope.viewport.size.width - drawerInset;
   double get topBarsInset;
   bool get showZoomControls;
+  // An open drawer can leave just enough room for one control group.
+  bool get zoomAbovePens =>
+      showZoomControls && chromeWidth < 600 && canvasScope.tools.penPlacement.edge == StudyDockEdge.bottom;
   double get topBarsBottom;
   Widget fixedTopBars();
   Widget toolbarChoice(bool Function() active, Widget Function(bool) button);
@@ -514,6 +538,7 @@ abstract class ImportExportBase extends CanvasComponent {
   ImportExportBase(super.canvasScope);
   bool showExportTarget(String id);
   Future<void> chooseExport();
+  Future<void> exportAnnotatedPdf(StudyCard card);
   Future<void> exportSelectionMarkdown();
   Future<bool> saveCanvasText(String content, {required String name, required String mime, List<XTypeGroup> types = const []});
   bool get snapshotting; set snapshotting(bool value);
@@ -537,6 +562,7 @@ abstract class ImportExportBase extends CanvasComponent {
   Future<StudySnapshot> prepareSelectionSnapshot();
   Future<Uint8List> recordingFrame(StudyCard c, int ms, VoidCallback check);
   Widget snapshotVideo(StudyCard card, Widget child);
+  Future<void> attachSnapshot();
   Widget snapshotDragHandle();
   Future<void> acceptSnapshot(StudySelectionDrop drop, {String? threadId});
 }
@@ -688,6 +714,9 @@ abstract class CanvasDrawerBase<W extends StatefulWidget> extends State<W> {
   InkCluster? get previewInk;
   void resizeInk(InkCluster? value);
   Widget suggestions();
+  bool get shortcutsHidden;
+  Future<void> shortcutAction(String key);
+  Widget topicActions();
   Future<void> fairCopySelection(InkCluster ink);
 }
 

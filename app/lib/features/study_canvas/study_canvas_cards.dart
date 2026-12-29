@@ -1,5 +1,11 @@
+import 'package:flutter/foundation.dart';
+import '../../widgets/ui_fabric/fabric_chrome.dart';
+import 'reference_picker.dart';
 import 'anchor_hotspot.dart';
+import 'canvas_action_menu.dart';
+import 'canvas_actions.dart';
 import 'canvas_config.dart';
+import 'canvas_pointer_policy.dart';
 import 'canvas_ports.dart';
 import 'canvas_tool_widgets.dart';
 import '../../l10n/l10n.dart';
@@ -16,6 +22,20 @@ import 'study_card.dart';
 import 'study_document.dart';
 import 'study_pdf_column.dart';
 import 'study_transform.dart';
+import 'study_widget_card.dart';
+import '../player/video_recovery.dart';
+
+/// Blend the section color towards the theme ink until its label remains
+/// readable on the actual paper, including warm paper and dark mode.
+Color sectionTitleColor(Color tone, Color background, Color ink) {
+  final paper = background.computeLuminance();
+  for (var step = 0; step <= 10; step++) {
+    final candidate = Color.lerp(tone, ink, step / 10)!;
+    final value = candidate.computeLuminance();
+    if ((math.max(value, paper) + .05) / (math.min(value, paper) + .05) >= 4.5) return candidate;
+  }
+  return paper > .18 ? Colors.black : Colors.white;
+}
 
 enum _AsideAction { center, reader, source, fold, more }
 
@@ -26,6 +46,64 @@ List<_AsideAction> _asideActions(StudyCard card) => [
   _AsideAction.fold,
   _AsideAction.more,
 ];
+
+/// Header actions share the canvas Material. Only the icon colour changes
+/// with input, so each action needs neither an animated theme nor a surface.
+class _CardAction extends StatefulWidget {
+  const _CardAction(this.tooltip, this.icon, this.onPressed, this.style);
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final ButtonStyle style;
+
+  @override
+  State<_CardAction> createState() => _CardActionState();
+}
+
+class _CardActionState extends State<_CardAction> {
+  final _states = WidgetStatesController();
+
+  @override
+  void dispose() {
+    _states.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final padded = Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded;
+    final extent = (padded ? kMinInteractiveDimension : 32.0) + VisualDensity.compact.baseSizeAdjustment.dx;
+    final enabled = widget.onPressed != null;
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: enabled,
+      child: Tooltip(
+        message: widget.tooltip,
+        child: InkWell(
+          onTap: widget.onPressed,
+          canRequestFocus: enabled,
+          mouseCursor: WidgetStateMouseCursor.adaptiveClickable,
+          statesController: _states,
+          splashFactory: widget.style.splashFactory,
+          overlayColor: widget.style.overlayColor,
+          highlightColor: Colors.transparent,
+          child: SizedBox.square(
+            dimension: extent,
+            child: ValueListenableBuilder(
+              valueListenable: _states,
+              builder: (context, states, _) => TweenAnimationBuilder<Color?>(
+                tween: ColorTween(end: widget.style.iconColor!.resolve(states)),
+                duration: widget.style.animationDuration ?? Duration.zero,
+                builder: (_, color, _) => Center(child: Icon(widget.icon, size: 16, color: color)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 mixin CanvasCards on SceneBase {
   @override
@@ -91,12 +169,15 @@ mixin CanvasCards on SceneBase {
     );
   }
 
-  Future<void> _renameCard(StudyCard card) async {
+  @override
+  Future<void> renameCard(StudyCard card) async {
     final d = document!;
+    final edit = d.edit;
     final initial = cardHeader(card);
     final value = await askCardTitle(initial);
     if (!mounted ||
         document != d ||
+        edit != d.edit ||
         !d.cards.contains(card) ||
         !d.editable(card.layer) ||
         value == null ||
@@ -254,20 +335,87 @@ mixin CanvasCards on SceneBase {
   @override
   Widget buildCard(StudyCard c) {
     final d = document!, chrome = StudyChrome.of(context), cs = Theme.of(context).colorScheme;
+    final feedback = canvasToolFeedback(context, color: cs.onSurfaceVariant);
     Widget action(String tooltip, IconData icon, VoidCallback? onPressed) {
-      final button = IconButton(
-        tooltip: tooltip,
-        onPressed: onPressed,
-        iconSize: 16,
-        visualDensity: VisualDensity.compact,
-        constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-        padding: EdgeInsets.zero,
-        style: canvasToolFeedback(context, color: cs.onSurfaceVariant),
-        icon: Icon(icon),
-      );
+      final button = _CardAction(tooltip, icon, onPressed, feedback);
       return c.derivedAsideCard ? SizedBox(width: passageActionWidth, child: button) : button;
     }
 
+    if (c.isSection) {
+      final tone = Color(c.sectionColor!).withAlpha(255);
+      final tint = tone.withValues(alpha: .08);
+      final background = Color.alphaBlend(tint, studyPaperTone(canvasScope.tools.paperColor, cs));
+      final foreground = sectionTitleColor(tone, background, cs.onSurface);
+      final label = cardHeader(c);
+      final decoration = fabricSurface(context);
+      return DecoratedBox(
+        decoration: ShapeDecoration(
+          color: tint,
+          shape: (decoration.shape as OutlinedBorder).copyWith(
+            side: BorderSide(color: tone.withValues(alpha: .45)),
+          ),
+        ),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            height: Space.xxxl,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.md),
+              child: Row(
+                children: [
+                  Icon(Icons.dashboard_outlined, color: foreground, size: 16),
+                  const SizedBox(width: Space.sm),
+                  Expanded(
+                    child: Tooltip(
+                      message: label,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(color: foreground),
+                      ),
+                    ),
+                  ),
+                  if (c.collapsed)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+                      child: Text(
+                        l10n.canvasSectionCount(d.cards.where((card) => card.sectionId == c.id).length),
+                        style: fabricFigures(
+                          Theme.of(context).textTheme.labelSmall!.copyWith(color: foreground),
+                        ),
+                      ),
+                    ),
+                  Row(
+                    key: cardHeaderActions.putIfAbsent(c.id, GlobalKey.new),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      action(
+                        c.collapsed ? l10n.canvasSectionOpen : l10n.canvasSectionClose,
+                        c.collapsed ? Icons.unfold_more : Icons.unfold_less,
+                        d.canTransformCard(c)
+                            ? () {
+                                selectCanvasCard(canvasScope, c);
+                                unawaited(canvasActions(canvasScope).execute('canvas/toggle-section'));
+                              }
+                            : null,
+                      ),
+                      Builder(
+                        builder: (ctx) => action(
+                          l10n.studyCardMore,
+                          Icons.more_horiz,
+                          () => openCanvasMenu(canvasScope, anchor: ctx, card: c),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final pdfColumn = c.type == 'pdfdoc' && c.pdfColumn.isNotEmpty;
     final aside = c.canvasAside;
     final fitAside = !c.collapsed && c.fitsAsideHeight;
@@ -289,119 +437,11 @@ mixin CanvasCards on SceneBase {
       );
     }
 
-    // Rare actions live in one menu so the header never runs out of room.
-    final more = <(String, IconData, VoidCallback?)>[
-      if (c.type == 'pdfdoc' && c.source.isNotEmpty && c.pageCount > 0)
-        (
-          l10n.studyConvertMarkdown,
-          Icons.document_scanner_rounded,
-          () => canvasScope.reader.convertPDF(d, c),
-        ),
-      if (c.type == 'video' || c.type == 'lecture')
-        (
-          l10n.studyTranscribeClip,
-          Icons.record_voice_over_outlined,
-          () => canvasScope.media.transcribeClip(d, c),
-        ),
-      (l10n.commonRename, Icons.drive_file_rename_outline, () => _renameCard(c)),
-      if (c.origin case final origin?)
-        (l10n.studyCardOrigin, Icons.call_split_rounded, () => canvasScope.edits.openOrigin(origin)),
-      (l10n.studyCardMemory, Icons.psychology_alt_outlined, () => canvasScope.edits.editCardMemory(c)),
-      if (!c.generated)
-        for (final source in c.sources.skip(c.derivedAsideCard ? 1 : 0))
-          (
-            l10n.studySelectionSource(source.page > 0 ? '${source.kind} · ${source.page}' : source.kind),
-            Icons.link,
-            () => c.originAnchor == null
-                ? canvasScope.evidence.focusSource(source)
-                : canvasScope.reader.returnToPDF(c, source),
-          ),
-      if (c.derivedAsideCard && !c.fitsAsideHeight && !c.collapsed && d.canTransformCard(c))
-        (
-          l10n.studyCardFitContent,
-          Icons.fit_screen_outlined,
-          () {
-            d.checkpoint();
-            c.expandedH = 0;
-            d.changed();
-          },
-        ),
-      if (!c.derivedAsideCard && !pdfColumn && c.quarterTurns == 0)
-        (
-          c.collapsed ? l10n.studyCardExpand : l10n.studyCardCollapse,
-          c.collapsed ? Icons.unfold_more_rounded : Icons.unfold_less_rounded,
-          () {
-            d.checkpoint();
-            setCardCollapsed(c, !c.collapsed);
-            d.changed();
-          },
-        ),
-      if (c.pdfColumn.isNotEmpty)
-        (
-          l10n.studyCardFoldColumn,
-          Icons.vertical_align_center_rounded,
-          canvasScope.repository.importing ? null : () => canvasScope.edits.collapsePDFColumn(c.pdfColumn),
-        ),
-      if (c.generated)
-        (l10n.studyCardEditKnowledge, Icons.edit_outlined, () => canvasScope.drawer.editKnowledge(c)),
-      if (c.passageNote)
-        (
-          l10n.studyEditAnnotation,
-          Icons.edit_outlined,
-          () {
-            if (c.collapsed) {
-              d.checkpoint();
-              setCardCollapsed(c, false);
-              d.changed();
-            }
-            update(() {
-              canvasScope.edits.editingPassage = c.id;
-              canvasScope.edits.passageEditCheckpoint = null;
-            });
-          },
-        ),
-      if (c.derivedAsideCard)
-        (
-          l10n.studyThreadNew,
-          Icons.add_comment_outlined,
-          () => canvasScope.drawer.chooseConversation(c, newConversation: true),
-        ),
-      if (c.type == 'text' && !c.passageNote && !c.importControl)
-        (
-          c.markdownReader ? l10n.studyEditMarkdown : l10n.studyEditText,
-          Icons.edit_outlined,
-          () => canvasScope.edits.text(c),
-        ),
-      if (d.canRemoveCard(c))
-        (l10n.studyCardDelete, Icons.delete_outline_rounded, () => canvasScope.edits.removeCards({c.id})),
-    ];
-    Widget moreButton() => MenuAnchor(
-      menuChildren: [
-        ...cardSlotItems(c),
-        if (aside)
-          Builder(
-            builder: (context) {
-              final thread = canvasScope.drawer.threadSessions[c.id];
-              final enabled = thread?.usesCourseSources ?? false;
-              return MenuItemButton(
-                leadingIcon: Icon(
-                  enabled ? Icons.check_box_outlined : Icons.check_box_outline_blank,
-                  size: 18,
-                ),
-                onPressed: thread == null || thread.data == null || thread.busy
-                    ? null
-                    : () => thread.setCourseScope(!enabled),
-                child: Text(l10n.studyCourseScopeChip),
-              );
-            },
-          ),
-        for (final (label, icon, run) in more)
-          MenuItemButton(leadingIcon: Icon(icon, size: 18), onPressed: run, child: Text(label)),
-      ],
-      builder: (context, menu, _) => action(
+    Widget moreButton() => Builder(
+      builder: (anchor) => action(
         l10n.studyCardMore,
         Icons.more_horiz_rounded,
-        () => menu.isOpen ? menu.close() : menu.open(),
+        () => openCanvasMenu(canvasScope, anchor: anchor, card: c),
       ),
     );
     return IgnorePointer(
@@ -410,11 +450,18 @@ mixin CanvasCards on SceneBase {
         valueListenable: canvasScope.edits.selectionTransform.controls,
         builder: (_, _, body) {
           final selected = !canvasScope.transfer.snapshotting && canvasScope.edits.selection.contains(c.id);
+          // The paper transform spans the card's full width. A decoration
+          // border adds implicit padding to Container, so even a one-pixel
+          // stroke shifts ink further away as the reader scrolls.
+          final flat = defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS || denseScene;
+          final radius = BorderRadius.circular(Corners.lg);
+          final OutlinedBorder outline = flat
+              ? RoundedRectangleBorder(borderRadius: radius)
+              : RoundedSuperellipseBorder(borderRadius: radius);
           return Container(
-            decoration: ShapeDecoration(
-              color: chrome.paper,
-              shape: RoundedSuperellipseBorder(
-                borderRadius: BorderRadius.circular(Corners.lg),
+            foregroundDecoration: ShapeDecoration(
+              shape: outline.copyWith(
                 side: BorderSide(
                   color: selected
                       ? chrome.accent
@@ -422,7 +469,11 @@ mixin CanvasCards on SceneBase {
                   width: selected ? 2 : 1,
                 ),
               ),
-              shadows: canvasScope.bars.dark
+            ),
+            decoration: ShapeDecoration(
+              color: chrome.paper,
+              shape: outline,
+              shadows: flat || canvasScope.bars.dark
                   ? null
                   : [
                       BoxShadow(
@@ -432,7 +483,7 @@ mixin CanvasCards on SceneBase {
                       ),
                     ],
             ),
-            clipBehavior: Clip.antiAlias,
+            clipBehavior: flat ? Clip.hardEdge : Clip.antiAlias,
             child: body,
           );
         },
@@ -492,6 +543,21 @@ mixin CanvasCards on SceneBase {
                             key: cardHeaderActions.putIfAbsent(c.id, () => GlobalKey()),
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              if (!c.derivedAsideCard &&
+                                  (canvasScope.edits.selection.contains(c.id) ||
+                                      canvasScope.edits.textCard != null))
+                                ReferenceHandle(
+                                  cardLink(
+                                    widget.canvasId,
+                                    c,
+                                    region: canvasScope.edits.selection.contains(c.id)
+                                        ? canvasScope.edits.regionSelection
+                                        : null,
+                                    ms:
+                                        canvasScope.media.localVideoTimes[c.id] ??
+                                        (c.type == 'lecture' ? widget.playheadMs : 0),
+                                  ),
+                                ),
                               if (c.derivedAsideCard)
                                 for (final item in _asideActions(c))
                                   switch (item) {
@@ -529,11 +595,34 @@ mixin CanvasCards on SceneBase {
                                   Icons.center_focus_strong_rounded,
                                   () => canvasScope.viewport.centerCard(c),
                                 ),
-                                action(
-                                  l10n.studyOpenMaterial,
-                                  Icons.open_in_full_rounded,
-                                  () => canvasScope.reader.openMaterialReader(c),
-                                ),
+                                if (c.type == 'video' && c.mediaRef != null)
+                                  VideoRecovery(
+                                    key: ValueKey('recover/${c.id}'),
+                                    api: widget.api,
+                                    compact: true,
+                                    objectId: c.id,
+                                    path: '${widget.api.canvasPath(widget.canvasId)}/media-binding',
+                                    onNotice: canvasScope.toast,
+                                    prepare: canvasScope.mount.flush,
+                                    onReady: () async {
+                                      if (!canvasScope.mounted || canvasScope.document?.cardById(c.id) != c) {
+                                        return;
+                                      }
+                                      canvasScope.update(() => canvasScope.media.activeLocalVideo = null);
+                                      await WidgetsBinding.instance.endOfFrame;
+                                      if (canvasScope.mounted) {
+                                        await canvasScope.reader.openVideo(c, expanded: false);
+                                      }
+                                    },
+                                  ),
+                                if (c.type == 'widget' && c.format == 'html')
+                                  WidgetHeaderActions(canvasScope, c)
+                                else
+                                  action(
+                                    l10n.studyOpenMaterial,
+                                    Icons.open_in_full_rounded,
+                                    () => canvasScope.reader.openMaterialReader(c),
+                                  ),
                                 if (c.originAnchor != null) canvasScope.reader.pageLinks(c),
                                 if (c.type == 'pdfdoc' && c.source.isNotEmpty && c.pageCount > 0)
                                   action(
@@ -546,7 +635,7 @@ mixin CanvasCards on SceneBase {
                                   PopupMenuButton<String>(
                                     tooltip: l10n.pdfCardView,
                                     style: canvasToolFeedback(context),
-                                    iconSize: 17,
+                                    iconSize: 16,
                                     icon: const Icon(Icons.view_carousel_outlined),
                                     enabled: !canvasScope.repository.importing,
                                     onSelected: (view) => canvasScope.edits.setPDFView(c, view),
@@ -573,7 +662,7 @@ mixin CanvasCards on SceneBase {
                                     c.type == 'pdfdoc' &&
                                     (c.pdfColumn.isEmpty || d.pdfPages(c.id).length < c.pageCount))
                                   action(
-                                    c.pdfColumn.isEmpty ? '在画布展开为一列' : '继续展开整列',
+                                    c.pdfColumn.isEmpty ? l10n.canvasPdfExpand : l10n.canvasPdfResume,
                                     Icons.view_agenda_outlined,
                                     canvasScope.repository.importing
                                         ? null
@@ -617,7 +706,7 @@ mixin CanvasCards on SceneBase {
                                       ),
                                     ),
                                   ),
-                                if (aside || more.isNotEmpty) moreButton(),
+                                moreButton(),
                               ],
                             ],
                           ),
@@ -644,11 +733,8 @@ mixin CanvasCards on SceneBase {
                     : null,
                 child: Offstage(
                   offstage: c.collapsed,
-                  child: IgnorePointer(
-                    ignoring:
-                        (canvasScope.tools.activeTool == StudyTool.region &&
-                            !(c.canvasAside && canvasScope.edits.draggingSnapshot)) ||
-                        (canvasScope.tools.activeTool == StudyTool.pan && c.readingSurface),
+                  child: CanvasReaderSurface(
+                    onDown: canvasScope.input.contacts.readerAxes,
                     child: canvasScope.reader.focusedMaterial == c && !c.markdownReader
                         ? const SizedBox.shrink()
                         : canvasScope.reader.cardBody(d, c),

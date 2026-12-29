@@ -76,16 +76,23 @@ class CanvasGrid extends StatefulWidget {
 class _CanvasGridState extends State<CanvasGrid> {
   var working = false;
   var hovering = false;
-  late Future<List> canvases;
+  Future<List>? canvases;
+  bool _preview = false;
   StreamSubscription? events;
 
-  Future<List> load() async =>
-      (await context.read<AppState>().api.listCanvases() as List?) ?? [];
+  Future<List> load() => context.read<AppState>().dashboardCanvases();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final app = context.watch<AppState>();
+    if (!app.previewing && (canvases == null || _preview)) canvases = load();
+    _preview = app.previewing;
+  }
 
   @override
   void initState() {
     super.initState();
-    canvases = load();
     events = context.read<AppState>().events.listen((e) {
       if ([
         'canvas_changed',
@@ -108,7 +115,7 @@ class _CanvasGridState extends State<CanvasGrid> {
   }
 
   Future<void> _importFiles(List<XFile> files) async {
-    if (working || files.isEmpty) return;
+    if (working || files.isEmpty || context.read<AppState>().previewing) return;
     setState(() => working = true);
     try {
       await importCanvasFiles(context, files);
@@ -174,30 +181,35 @@ class _CanvasGridState extends State<CanvasGrid> {
 
   Future<void> _rename(Map item) async {
     final id = item['id'] as String;
-    final ctl = TextEditingController(text: '${item['title'] ?? ''}');
+    final form = GlobalKey<FormState>();
+    var name = '${item['title'] ?? ''}';
     final next = await showDialog<String>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: Text(l10n.commonRename),
-        content: TextField(
-          controller: ctl,
-          autofocus: true,
-          maxLength: 100,
-          onSubmitted: (v) => Navigator.pop(c, v.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: Text(l10n.commonCancel),
+      builder: (c) {
+        void save() {
+          if (form.currentState!.validate()) Navigator.pop(c, name.trim());
+        }
+        return AlertDialog(
+          title: Text(l10n.commonRename),
+          content: Form(
+            key: form,
+            child: TextFormField(
+              initialValue: name,
+              autofocus: true,
+              maxLength: 100,
+              onChanged: (value) => name = value,
+              onFieldSubmitted: (_) => save(),
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: (v) => v == null || v.trim().isEmpty ? l10n.canvasNameRequired : null,
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, ctl.text.trim()),
-            child: Text(l10n.commonSave),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(l10n.commonCancel)),
+            FilledButton(onPressed: save, child: Text(l10n.commonSave)),
+          ],
+        );
+      },
     );
-    ctl.dispose();
     if (!mounted || next == null || next.isEmpty || next == item['title']) {
       return;
     }
@@ -274,6 +286,7 @@ class _CanvasGridState extends State<CanvasGrid> {
           final first = dense ? 176.0 : w;
           return FutureBuilder<List>(
             future: canvases,
+            initialData: app.home?.valid == true ? app.home!.canvases : null,
             builder: (context, snap) {
               final loading =
                   snap.connectionState != ConnectionState.done && !snap.hasData;
@@ -288,8 +301,9 @@ class _CanvasGridState extends State<CanvasGrid> {
                     scrollDirection: Axis.horizontal,
                     padding: EdgeInsets.only(
                       right: Space.lg,
-                      top: dense ? 0 : 2,
-                      bottom: dense ? 0 : 2,
+                      top: dense ? Space.xxs : Space.sm,
+                      bottom: dense ? Space.xxs : Space.sm,
+                      left: Space.xs,
                     ),
                     itemCount: count,
                     separatorBuilder: (_, _) => const SizedBox(width: Space.md),

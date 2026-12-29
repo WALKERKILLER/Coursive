@@ -1,5 +1,5 @@
 import 'package:coursive/features/study_canvas/study_document.dart';
-import 'package:coursive/features/study_canvas/study_input_router.dart';
+import 'package:coursive/features/study_canvas/canvas_pointer_policy.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,6 +31,39 @@ ScrollPosition scroll(WidgetTester t) => t
     .position;
 
 void main() {
+  for (final tool in ['pan', 'select', 'pen', 'eraser']) {
+    testWidgets('$tool routes short reader drags to the canvas', (t) async {
+      final card = reader()..text = 'short';
+      final key = await fixture.open(t, fixture.FixtureApi((sheet()..cards.add(card)).json()));
+      await t.tap(find.byKey(ValueKey('study-tool-$tool')));
+      await t.pumpAndSettle();
+      final d = key.currentState!.document!;
+      final at = origin(t) + card.rect.center;
+      await t.dragFrom(at, const Offset(0, -68));
+      await t.pumpAndSettle();
+      expect(d.camera.dy, lessThan(-40));
+      expect(d.cards.single.rect, card.rect);
+      expect(d.strokes, isEmpty);
+      await fixture.close(t);
+    });
+  }
+
+  testWidgets('pan lets fingers scroll a long reader and moves the canvas horizontally', (t) async {
+    final key = await fixture.open(t, fixture.FixtureApi((sheet()..cards.add(reader())).json()));
+    await t.tap(find.byKey(const ValueKey('study-tool-pan')));
+    await t.pumpAndSettle();
+    final d = key.currentState!.document!;
+    final at = origin(t) + reader().rect.center;
+    await t.dragFrom(at, const Offset(0, -108));
+    await t.pumpAndSettle();
+    expect(scroll(t).pixels, greaterThan(0));
+    expect(d.camera, Offset.zero);
+    await t.dragFrom(at, const Offset(90, 0));
+    await t.pumpAndSettle();
+    expect(d.camera.dx, greaterThan(60));
+    await fixture.close(t);
+  });
+
   testWidgets('pinch restores the visible selection after a blank touch', (
     t,
   ) async {
@@ -133,13 +166,15 @@ void main() {
 
   for (final surface in ['blank', 'header', 'reader']) {
     testWidgets(
-      'pen preempts a held $surface gesture and restores its coordinates',
+      'pen keeps navigation but cancels provisional edits on $surface',
       (t) async {
         final key = await fixture.open(
           t,
           fixture.FixtureApi((sheet()..cards.add(reader())).json()),
         );
         final d = key.currentState!.document!, base = origin(t);
+        await t.tap(find.byKey(const ValueKey('study-tool-pen')));
+        await t.pumpAndSettle();
         final old = d.cards.single.rect;
         final start = switch (surface) {
           'header' => old.topLeft + const Offset(120, 18),
@@ -158,13 +193,14 @@ void main() {
             base + old.topLeft - const Offset(0, 66),
           );
         }
+        final committed = d.camera;
         final pen = await t.startGesture(
           base + const Offset(900, 650),
           kind: PointerDeviceKind.stylus,
           pointer: 12,
         );
         await t.pump();
-        expect(d.camera, Offset.zero);
+        expect(d.camera, committed);
         expect(d.canUndo, false);
         expect(d.cards.single.rect, old);
         expect(scroll(t).pixels, 0);
@@ -174,10 +210,10 @@ void main() {
         await finger.up();
         await t.pumpAndSettle();
         expect(scroll(t).pixels, 0);
-        expect(d.strokes.single.points.first.p, const Offset(900, 650));
+        expect(d.strokes.single.points.first.p, const Offset(900, 650) - committed);
         await d.undo();
         expect(d.canUndo, false);
-        expect(d.camera, Offset.zero);
+        expect(d.camera, committed);
         await fixture.close(t);
       },
     );
@@ -212,12 +248,14 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets('pen rolls back a reader scroll promoted to a pinch', (t) async {
+  testWidgets('pen preserves the view after promoting a reader scroll to a pinch', (t) async {
     final key = await fixture.open(
       t,
       fixture.FixtureApi((sheet()..cards.add(reader())).json()),
     );
     final d = key.currentState!.document!, base = origin(t);
+    await t.tap(find.byKey(const ValueKey('study-tool-pen')));
+    await t.pumpAndSettle();
     final at = base + reader().rect.center;
     scroll(t).jumpTo(18);
     final a = await t.startGesture(at);
@@ -228,6 +266,8 @@ void main() {
     await b.moveBy(const Offset(32, 0));
     await t.pump(const Duration(milliseconds: 200));
     expect(d.zoom, closeTo(1.2, .001));
+    final view = (d.camera, d.zoom);
+    final position = scroll(t).pixels;
     final pen = await t.startGesture(
       base + const Offset(900, 650),
       kind: PointerDeviceKind.stylus,
@@ -236,9 +276,22 @@ void main() {
     await a.up();
     await pen.up();
     await t.pumpAndSettle();
-    expect((d.camera, d.zoom), (Offset.zero, 1));
-    expect(scroll(t).pixels, 18);
-    expect(d.strokes.single.points.first.p, const Offset(900, 650));
+    expect((d.camera, d.zoom), view);
+    expect(scroll(t).pixels, position);
+    expect(d.strokes.single.points.first.p, (const Offset(900, 650) - view.$1) / view.$2);
+    await fixture.close(t);
+  });
+
+  testWidgets('post-lift hover cannot swallow a deliberate first push', (t) async {
+    final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
+    final at = origin(t) + const Offset(500, 500);
+    final pen = await t.startGesture(at, kind: PointerDeviceKind.stylus, pointer: 91);
+    await pen.up();
+    await t.sendEventToBinding(PointerHoverEvent(kind: PointerDeviceKind.stylus, position: at));
+    final finger = await t.startGesture(at, pointer: 92);
+    await finger.moveBy(const Offset(30, 4));
+    expect(key.currentState!.document!.camera, const Offset(30, 4));
+    await finger.up();
     await fixture.close(t);
   });
 
@@ -417,6 +470,7 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(d.camera, camera);
+      expect(scroll(t).pixels, greaterThan(0));
       expect(
         (d.cards.single.rect.topLeft -
                 old.topLeft -

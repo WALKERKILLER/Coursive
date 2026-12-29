@@ -27,12 +27,20 @@ class HomeContinueTile extends StatefulWidget {
 class _ContinueTileState extends State<HomeContinueTile> {
   List<Lecture>? _recent;
   int _request = 0;
+  bool _started = false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!context.watch<AppState>().previewing && !_started) {
+      _started = true;
+      _load();
+    }
+  }
   StreamSubscription? _sub;
 
   @override
   void initState() {
     super.initState();
-    _load();
     _sub = context.read<AppState>().events.listen((e) {
       if (e['type'] == 'lecture_changed' || e['type'] == 'notes_changed') {
         _load();
@@ -156,7 +164,7 @@ class _ContinueTileState extends State<HomeContinueTile> {
               builder: (controller) => ListView.separated(
                 controller: controller,
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.only(right: Space.lg),
+                padding: const EdgeInsets.fromLTRB(Space.xs, Space.xs, Space.lg, Space.xs),
                 itemCount: recent.length,
                 separatorBuilder: (_, _) =>
                     SizedBox(width: form.strip ? Space.sm : Space.md),
@@ -268,7 +276,7 @@ class _ContinueGlanceState extends State<_ContinueGlance> {
             children: [
               AnimatedScale(
                 scale: _hover ? 1.06 : 1,
-                duration: Motion.medium4,
+                duration: Motion.durationOf(context, Motion.medium4),
                 curve: Motion.emphasized,
                 child: _thumb(context, lecture, course),
               ),
@@ -286,7 +294,7 @@ class _ContinueGlanceState extends State<_ContinueGlance> {
                 top: Space.md,
                 child: AnimatedScale(
                   scale: _hover ? 1.12 : 1,
-                  duration: Motion.medium2,
+                  duration: Motion.durationOf(context, Motion.medium2),
                   curve: Motion.emphasized,
                   child: _PlayMark(scheme: scheme, size: 40),
                 ),
@@ -344,7 +352,7 @@ class _ContinueRow extends StatelessWidget {
       child: InkWell(
         onTap: () => _play(context, lecture),
         child: Padding(
-          padding: const EdgeInsets.all(Space.xs + 2),
+          padding: const EdgeInsets.all(Space.sm),
           child: Row(
             children: [
               AspectRatio(
@@ -383,7 +391,7 @@ class _ContinueRow extends StatelessWidget {
                     const SizedBox(height: Space.xs),
                     LinearProgressIndicator(
                       value: _played(lecture),
-                      minHeight: 3,
+                      minHeight: Space.xs,
                       color: scheme.primary,
                       backgroundColor: scheme.primaryContainer,
                       borderRadius: BorderRadius.circular(2),
@@ -444,7 +452,7 @@ class _ContinueCardState extends State<_ContinueCard> {
                   children: [
                     AnimatedScale(
                       scale: _hover ? 1.05 : 1,
-                      duration: Motion.medium4,
+                      duration: Motion.durationOf(context, Motion.medium4),
                       curve: Motion.emphasized,
                       child: _thumb(context, lecture, course),
                     ),
@@ -453,7 +461,8 @@ class _ContinueCardState extends State<_ContinueCard> {
                         gradient: LinearGradient(
                           begin: Alignment.center,
                           end: Alignment.bottomCenter,
-                          colors: [Colors.transparent, Colors.black54],
+                          colors: [Colors.transparent, Colors.black54, Colors.black87],
+                          stops: [0, .48, 1],
                         ),
                       ),
                     ),
@@ -462,7 +471,7 @@ class _ContinueCardState extends State<_ContinueCard> {
                       bottom: large ? Space.md : Space.sm,
                       child: AnimatedScale(
                         scale: _hover ? 1.12 : 1,
-                        duration: Motion.medium2,
+                        duration: Motion.durationOf(context, Motion.medium2),
                         curve: Motion.emphasized,
                         child: Row(
                           children: [
@@ -496,7 +505,7 @@ class _ContinueCardState extends State<_ContinueCard> {
               ),
               LinearProgressIndicator(
                 value: _played(lecture),
-                minHeight: 3,
+                minHeight: Space.xs,
                 color: scheme.primary,
                 backgroundColor: scheme.primaryContainer,
                 borderRadius: BorderRadius.zero,

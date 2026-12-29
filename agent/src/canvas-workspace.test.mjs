@@ -301,6 +301,21 @@ test("vision inference respects known model families and explicit edit requests 
   assert(!workspaceIntent("不要检查手写，只读题目").ink);
 });
 
+test("quiz placement sends a layout hint and leaves the native dimensions to the daemon", async () => {
+ const workspace=new CanvasWorkspace({manifest},{question:"添加练习卡",drawer:{proposal_grant:true,viewport:[30,40,1200,800]}},
+  {id:"run"},{revision:1},null,async()=>assert.fail("unexpected host call"));
+ let staged;
+ workspace.call=async (name,args)=>{
+  if(name==="list_canvas_cards")return {base:"base",cards:[],layers:[{id:"main"}]};
+  assert.equal(name,"propose");
+  staged=args;
+  return {state:"pending"};
+ };
+ const op={op:"add_quiz_card",id:"practice",quiz_id:"quiz"};
+ await workspace.propose({title:"Practice",operations:[op]});
+ assert.deepEqual(staged.operations,[{...op,layer:"main",layout:{origin:{x:30,y:40}}}]);
+});
+
 test("a drawer demo uses an adjacent reviewed widget without widening the edit grant", async () => {
  const focus = {id:card,layer:"main",x:10,y:20,w:420,h:500};
  const ambient={id:"other",kind:"card",object_id:"other",label:"Other"};
@@ -316,7 +331,10 @@ test("a drawer demo uses an adjacent reviewed widget without widening the edit g
   assert.equal(name,"propose"); staged=args;
   return {state:"pending"};
  };
- const op={op:"add_widget_card",id:"demo",title:"示意",format:"html",text:"<p>demo</p>"};
+ const op={op:"add_widget_card",id:"demo",title:"示意",format:"html",text:"<p>demo</p>",
+  teaching_plan:{bottleneck:"斜率和高度混淆",interaction:"拖动切点",visual_mapping:"70% 画面为函数曲线",initial_example:"x=2"}};
+ await assert.rejects(workspace.propose({operations:[{...op,teaching_plan:undefined}]}),/teaching_plan/);
+ await assert.rejects(workspace.propose({operations:[{...op,teaching_plan:{...op.teaching_plan,bottleneck:"  "}}]}),/teaching_plan/);
  for(const bad of [{op:"remove",id:"other"},{...op,format:"markdown"},{...op,text:"三".repeat(90000)}]){
   await assert.rejects(workspace.propose({operations:[bad]}));
  }
@@ -326,7 +344,15 @@ test("a drawer demo uses an adjacent reviewed widget without widening the edit g
  await workspace.propose({title:"demo",operations:[op]});
  assert.equal(staged.stage_only,true);
  assert.equal(staged.operations[0].layer,"main");
- assert.equal(staged.operations[0].x,focus.x+focus.w+24);
- assert.equal(staged.operations[0].y,focus.y);
+ assert.deepEqual(staged.operations[0].layout,{anchor:focus.id,side:"right",origin:{x:0,y:0}});
+ assert.ok(!("x" in staged.operations[0]) && !("y" in staged.operations[0]));
  assert.equal(staged.operations[0].text,op.text);
+});
+
+test("an answer-only request overrides draft permission",()=>{
+ for(const question of ["只回答不建卡","不要创建卡片，讲讲流程","answer only"]){
+  assert.equal(workspaceIntent(question,{proposal_grant:true}).edit,false);
+ }
+ assert.equal(workspaceIntent("生成交互演示",{proposal_grant:true,skill:"socratic"}).edit,false);
+ assert.equal(workspaceIntent("做张图卡",{proposal_grant:true}).edit,true);
 });

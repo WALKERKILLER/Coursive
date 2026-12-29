@@ -1,3 +1,5 @@
+import 'dart:ui' show PointMode;
+
 import 'canvas_ink_gesture.dart';
 import 'canvas_ink_pictures.dart';
 
@@ -5,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'study_document.dart';
+import 'study_theme.dart';
 import 'study_transform.dart';
 import 'transient_transform_layer.dart';
 
@@ -14,84 +17,20 @@ Color studyPaperTone(int color, ColorScheme cs) => cs.brightness == Brightness.d
     ? Color.alphaBlend(Color(color).withValues(alpha: color == 0xffffffff ? 0 : .06), cs.surfaceContainerLow)
     : Color(color);
 
-/// Reuse the card pixels only while two fingers move the camera. Its live
-/// widget tree stays mounted so scroll position, selection and editing survive.
-class CanvasPinchWorldPreview extends StatelessWidget {
-  const CanvasPinchWorldPreview({
-    super.key,
-    required this.enabled,
-    required this.pinching,
-    required this.ratio,
-    required this.child,
-    this.panning,
-  });
-  final bool enabled;
-  final ValueListenable<bool> pinching;
-  final ValueListenable<bool>? panning;
-  final double ratio;
-  final Widget child;
+/// Resolve the displayed surfaces once per build, never per sample. Printed
+/// pages retain their white backing even in a dark workspace.
+typedef InkPaperTone = ({bool canvas, bool card});
 
-  @override
-  Widget build(BuildContext context) {
-    if (!enabled) return child;
-    return ListenableBuilder(
-      listenable: panning == null ? pinching : Listenable.merge([pinching, panning]),
-      child: child,
-      builder: (_, body) => CanvasPinchCardPreview(
-        active: pinching.value || (panning?.value ?? false),
-        pixelRatio: ratio,
-        child: body!,
-      ),
-    );
-  }
+InkPaperTone inkPaperTone(BuildContext context, int paperColor) {
+  bool dark(Color surface) => ThemeData.estimateBrightnessForColor(surface) == Brightness.dark;
+  return (
+    canvas: dark(studyPaperTone(paperColor, Theme.of(context).colorScheme)),
+    card: dark(StudyChrome.of(context).paper),
+  );
 }
 
-class CanvasPinchCardPreview extends StatefulWidget {
-  const CanvasPinchCardPreview({
-    super.key,
-    required this.active,
-    required this.pixelRatio,
-    required this.child,
-  });
-  final double pixelRatio;
-  final bool active;
-  final Widget child;
-
-  @override
-  State<CanvasPinchCardPreview> createState() => _PinchCardPreviewState();
-}
-
-class _PinchCardPreviewState extends State<CanvasPinchCardPreview> {
-  late final _controller = SnapshotController(allowSnapshotting: widget.active);
-
-  @override
-  void didUpdateWidget(CanvasPinchCardPreview oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _controller.allowSnapshotting = widget.active;
-    if (widget.active && (oldWidget.pixelRatio != widget.pixelRatio || oldWidget.child != widget.child)) {
-      _controller.clear();
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    return MediaQuery(
-      data: media.copyWith(devicePixelRatio: widget.pixelRatio),
-      child: SnapshotWidget(
-        controller: _controller,
-        mode: SnapshotMode.permissive,
-        child: MediaQuery(data: media, child: widget.child),
-      ),
-    );
-  }
-}
+bool _darkFor(InkPaperTone tone, StudyCard? card) =>
+    card == null || card.isSection ? tone.canvas : tone.card && !studyOnPrintedPage(card.type);
 
 class CanvasPaper extends CustomPainter {
   CanvasPaper({this.document, super.repaint, this.style = 'ruled', this.color = 0xffffffff, this.scheme});
@@ -114,20 +53,42 @@ class CanvasPaper extends CustomPainter {
     final line = Paint()
       ..color = tone.computeLuminance() > .5 ? const Color(0x1826354a) : const Color(0x1fffffff)
       ..strokeWidth = .7;
-    for (var y = camera.dy % spacing; y < s.height; y += spacing) {
-      if (style == 'ruled' || style == 'grid') {
-        c.drawLine(Offset(0, y), Offset(s.width, y), line);
-      } else {
-        for (var x = camera.dx % spacing; x < s.width; x += spacing) {
-          c.drawCircle(Offset(x, y), .8, line);
+    final left = camera.dx % spacing, top = camera.dy % spacing;
+    final rows = ((s.height - top) / spacing).ceil();
+    final columns = ((s.width - left) / spacing).ceil();
+    final dots = style != 'ruled' && style != 'grid';
+    // Submit one display-list operation for the whole pattern. Spacing has a
+    // screen-space lower bound so a wide view cannot multiply the work.
+    final points = Float32List(dots ? 2 * rows * columns : 4 * (rows + (style == 'grid' ? columns : 0)));
+    var i = 0;
+    for (var row = 0; row < rows; row++) {
+      final y = top + spacing * row;
+      if (dots) {
+        for (var col = 0; col < columns; col++) {
+          points[i++] = left + spacing * col;
+          points[i++] = y;
         }
+      } else {
+        points[i++] = 0;
+        points[i++] = y;
+        points[i++] = s.width;
+        points[i++] = y;
       }
     }
     if (style == 'grid') {
-      for (var x = camera.dx % spacing; x < s.width; x += spacing) {
-        c.drawLine(Offset(x, 0), Offset(x, s.height), line);
+      for (var col = 0; col < columns; col++) {
+        final x = left + spacing * col;
+        points[i++] = x;
+        points[i++] = 0;
+        points[i++] = x;
+        points[i++] = s.height;
       }
     }
+    if (dots) {
+      line.strokeCap = StrokeCap.round;
+      line.strokeWidth = 1.6;
+    }
+    c.drawRawPoints(dots ? PointMode.points : PointMode.lines, points, line);
   }
 
   @override
@@ -141,24 +102,24 @@ class CanvasStoredInkLayer extends StatefulWidget {
   const CanvasStoredInkLayer({
     super.key,
     required this.painter,
-    required this.cache,
     required this.pixelRatio,
   });
   final CanvasInkScene painter;
-  final bool cache;
   final double pixelRatio;
   @override
   State<CanvasStoredInkLayer> createState() => _StoredInkLayerState();
 }
 
 class _StoredInkLayerState extends State<CanvasStoredInkLayer> {
-  late final controller = SnapshotController(allowSnapshotting: widget.cache);
+  // SnapshotWidget itself disposes its raster on any pixel-ratio change.
+  // Keep the allocated ratio until the covered strokes or their bounds change.
+  late double _sampleRatio = widget.pixelRatio;
+  final controller = SnapshotController(allowSnapshotting: true);
   @override
   void didUpdateWidget(CanvasStoredInkLayer old) {
     super.didUpdateWidget(old);
-    controller.allowSnapshotting = widget.cache;
-    if (widget.cache &&
-        (widget.painter.shouldRepaint(old.painter) || (widget.pixelRatio - old.pixelRatio).abs() > .001)) {
+    if (widget.painter.shouldRepaint(old.painter)) {
+      _sampleRatio = widget.pixelRatio;
       controller.clear();
     }
   }
@@ -172,16 +133,17 @@ class _StoredInkLayerState extends State<CanvasStoredInkLayer> {
   @override
   Widget build(BuildContext context) {
     final ink = RepaintBoundary(child: CustomPaint(isComplex: true, painter: widget.painter));
-    if (!widget.cache) return ink;
     return MediaQuery(
-      data: MediaQuery.of(context).copyWith(devicePixelRatio: widget.pixelRatio),
+      data: MediaQuery.of(context).copyWith(devicePixelRatio: _sampleRatio),
       child: SnapshotWidget(controller: controller, child: ink),
     );
   }
 }
 
 class CanvasInkScene extends CustomPainter {
-  CanvasInkScene(this.ink, this.stage, this.pictures);
+  CanvasInkScene(this.ink, this.stage, this.pictures, {this.paper});
+  static void Function(String cardId)? onPaperPaint;
+  final String? paper;
   final CanvasInkPictures pictures;
   final List<(StudyStroke, bool)> ink;
   final Rect stage;
@@ -192,11 +154,11 @@ class CanvasInkScene extends CustomPainter {
     StudyDocument d,
     Iterable<StudyStroke> strokes,
     bool inlinePDF,
-    bool dark,
+    InkPaperTone tone,
   ) {
     final visible = <(StudyStroke, bool)>[];
     for (final stroke in strokes) {
-      if (!d.strokeVisible(stroke)) continue;
+      if (!d.strokeVisible(stroke) || d.strokeById(stroke.id)?.space==InkSpace.markdown) continue;
       final card = d.cardById(stroke.anchor);
       if (inlinePDF &&
           card != null &&
@@ -206,7 +168,7 @@ class CanvasInkScene extends CustomPainter {
                   d.cardById(card.pdfColumn)?.type == 'pdfdoc'))) {
         continue;
       }
-      visible.add((stroke, dark && !studyOnPrintedPage(card?.type)));
+      visible.add((stroke, _darkFor(tone, card)));
     }
     return visible;
   }
@@ -241,13 +203,14 @@ class CanvasInkScene extends CustomPainter {
   @override
   void paint(Canvas c, Size s) {
     c.save();
+    if (paper case final id?) onPaperPaint?.call(id);
     c.translate(-stage.left, -stage.top);
     pictures.paint(c, ink);
     c.restore();
   }
 
   @override
-  bool shouldRepaint(CanvasInkScene old) => old.stage != stage || !listEquals(ink, old.ink);
+  bool shouldRepaint(CanvasInkScene old) => old.stage != stage || old.paper != paper || !listEquals(ink, old.ink);
   @override
   bool shouldRebuildSemantics(CanvasInkScene oldDelegate) => false;
 }
@@ -258,39 +221,45 @@ class CanvasInkTail extends CustomPainter {
     required this.gesture,
     required this.prediction,
     required this.shape,
-    required this.dark,
+    required this.tone,
     required Listenable repaint,
   }) : super(repaint: repaint);
   final StudyDocument document;
   final CanvasInkGesture gesture;
   final List<InkPoint> Function() prediction;
   final List<InkPoint>? Function() shape;
-  final bool dark;
+  final InkPaperTone tone;
 
   @override
   void paint(Canvas c, Size s) {
-    final fitted = shape(), forecast = prediction();
+    final fitted = shape();
+    // An extrapolated marker would copy the entire translucent path on
+    // every sample. Keep the continuous measured stroke on long drags.
+    final forecast = gesture.tool == 'highlighter' && gesture.points.length > 128
+        ? const <InkPoint>[]
+        : prediction();
     final p = fitted ?? gesture.tail(forecast);
     if (p.isEmpty) return;
-    final darkPaper = dark && !studyOnPrintedPage(document.cardById(gesture.anchor)?.type);
+    final darkPaper = _darkFor(tone, document.cardById(gesture.anchor));
     c.save();
     c.translate(document.camera.dx, document.camera.dy);
     c.scale(document.zoom);
     paintInk(
       c,
       p,
-      darkPaper ? inkOnDark(gesture.color, gesture.tool) : gesture.color,
+      gesture.color,
       gesture.width,
       gesture.tool,
       brush: fitted == null ? gesture.tailBrush : gesture.brush,
       darkPaper: darkPaper,
+      live: true,
       markerPath: fitted == null ? gesture.markerPath(forecast) : null,
     );
     c.restore();
   }
 
   @override
-  bool shouldRepaint(CanvasInkTail old) => old.document != document || old.dark != dark;
+  bool shouldRepaint(CanvasInkTail old) => old.document != document || old.tone != tone;
   @override
   bool shouldRebuildSemantics(CanvasInkTail oldDelegate) => false;
 }

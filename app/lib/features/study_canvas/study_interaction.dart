@@ -1,3 +1,4 @@
+import 'study_transform.dart';
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import '../../l10n/l10n.dart';
@@ -25,12 +26,13 @@ mixin StudyInteraction on EditingBase {
         ? d.eraseWhole(a, b, canvasScope.tools.eraserSize / d.zoom)
         : d.erase(a, b, canvasScope.tools.eraserSize / d.zoom);
     if (!warned && d.cutLimited) toast(l10n.studyCanvasEraseLimit, kind: ToastKind.warning);
-    if (hit) canvasScope.viewport.visibility.pictures.scheduleErase();
+    if (hit) canvasScope.viewport.visibility.pictures.scheduleErase(d.inkChanges.flushErase);
   }
 
   @override
   void startErase(Offset local, Offset p, {StudyStroke? prefix}) {
-    document!.beginErase(prefix: prefix);
+    final d = document!..beginErase(prefix: prefix);
+    if (prefix != null) canvasScope.viewport.visibility.pictures.scheduleErase(d.inkChanges.flushErase);
     if (selectionReady || selection.isNotEmpty) {
       update(() {
         selectionReady = false;
@@ -111,7 +113,7 @@ mixin StudyInteraction on EditingBase {
   Rect? boundsOfSelection() {
     final d = document!;
     final bounds = [
-      for (final id in detail.strokeIds) ?d.strokeById(id)?.bounds,
+      for (final id in detail.strokeIds) if(d.strokeById(id) case final s?) d.worldStroke(s).bounds,
       for (final id in selection) ?d.cardById(id)?.visualBounds,
     ];
     return bounds.isEmpty ? null : bounds.reduce((a, b) => a.expandToInclude(b));
@@ -133,7 +135,7 @@ mixin StudyInteraction on EditingBase {
     final d = document!;
     final bounds = selectionBounds ?? boundsOfSelection();
     if (bounds == null) return;
-    final cards = d.cardsById(selection).where((c) => c.duplicable).toList();
+    final cards = d.cardsById(sectionGraph(d,selection)).where((c) => c.duplicable).toList();
     final cardIds = {for (final c in cards) c.id: studyId()};
     final ink = d.selectedInk(cardIds.keys.toSet(), detail.strokeIds);
     if (cards.isEmpty && ink.isEmpty) return;
@@ -152,7 +154,7 @@ mixin StudyInteraction on EditingBase {
       toast(l10n.studyLayerUnavailable, kind: ToastKind.warning);
       return;
     }
-    d.checkpointAppend();
+    d.checkpoint();
     final direct = canvasScope.tools.activeTool != StudyTool.region;
     final delta =
         offset ??
@@ -160,10 +162,14 @@ mixin StudyInteraction on EditingBase {
             ? Offset(28 / d.zoom, 28 / d.zoom)
             : canvasScope.viewport.visibleWorld.center - bounds.center);
     final gestureIds = {for (final s in ink) s.gesture: studyId()};
+    final edges=[for(final edge in d.connectionsFor(cardIds.keys))
+      if(cardIds.containsKey(edge.from)&&cardIds.containsKey(edge.to))
+        StudyConnection.fromJson({...edge.json(),'id':studyId(),'from':cardIds[edge.from],'to':cardIds[edge.to]})];
     detail.clear();
     selection.clear();
     for (final card in cards) {
       final copy = card.copy(id: cardIds[card.id])
+        ..sectionId = cardIds[card.sectionId] ?? ''
         ..pdfColumn = cardIds[card.pdfColumn] ?? ''
         ..layer = d.activeLayer
         ..positionLocked = false
@@ -173,7 +179,7 @@ mixin StudyInteraction on EditingBase {
     }
     for (final s in ink) {
       final copy = s.withPoints(
-        s.mappedPoints((p) => p + delta),
+        s.space==InkSpace.world?s.mappedPoints((p) => p + delta):s.points,
         id: studyId(),
         layer: d.activeLayer,
         gesture: gestureIds[s.gesture],
@@ -184,6 +190,7 @@ mixin StudyInteraction on EditingBase {
         detail.strokeIds.add(copy.id);
       }
     }
+    d.connections.addAll(edges);
     canvasScope.tools.activeTool = direct ? StudyTool.select : StudyTool.region;
     selectionBounds = boundsOfSelection();
     selectionPolygon = [];
@@ -216,6 +223,9 @@ mixin StudyInteraction on EditingBase {
     if (cards.isEmpty && ink.isEmpty) return;
     d.checkpoint();
     if (cards.contains('lecture')) unawaited(widget.ctl.pause());
+    for(final c in d.cards) {
+      if(cards.contains(c.sectionId))c.sectionId='';
+    }
     d.cards.removeWhere((c) => cards.contains(c.id));
     d.strokes.removeWhere((s) => ink.contains(s.id));
     d.connections.removeWhere((c) => cards.contains(c.from) || cards.contains(c.to));

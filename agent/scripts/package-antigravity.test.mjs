@@ -19,7 +19,9 @@ test("portable stdio initializes offline and recovers from invalid input and can
  assert.equal(config.command,"node");
  assert.ok((await read("rules/AGENTS.md")).trim().split("\n").length<=10);
  for(const name of ["coursive-canvas","coursive-4layer-review"]){
-  assert.ok((await read("skills/"+name+"/SKILL.md")).startsWith("---\nname: "+name+"\n"));
+  const instructions=await read("skills/"+name+"/SKILL.md");
+  assert.ok(instructions.startsWith("---\nname: "+name+"\n"));
+  assert.doesNotMatch(instructions,/link_anchor|upsert_term_card|bind_canvas_course|request_lecture_transcribe|read_material_pages_batch/);
  }
  const script=config.args[0].replace("$"+"{PLUGIN_ROOT}",root);
  const proc=spawn(process.execPath,[script],{cwd:home,env:{HOME:home,USERPROFILE:home,XDG_DATA_HOME:home,SystemRoot:process.env.SystemRoot}});
@@ -41,6 +43,9 @@ test("portable stdio initializes offline and recovers from invalid input and can
  const frozen=JSON.parse(await readFile(new URL("../src/tool-registry/public.snapshot.json",import.meta.url)));
  assert.deepEqual(tools,frozen.app);
  assert.equal(tools.length,34);
+ const operation=tools.find(tool=>tool.name==="propose").inputSchema.properties.operations.items.properties;
+ for(const op of ["link_anchor","upsert_term_card"])assert.ok(!operation.op.enum.includes(op));
+ for(const field of ["source","target","relation","preview","scope","slug"])assert.ok(!(field in operation));
  for(const name of ["read_material_pages_batch","bind_canvas_course","request_lecture_transcribe"]){
   assert.equal((await request("tools/call",{name,arguments:{}})).isError,true);
  }

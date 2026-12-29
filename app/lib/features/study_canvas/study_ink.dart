@@ -8,6 +8,12 @@ import 'package:flutter/painting.dart' show HSLColor;
 import 'study_brush.dart';
 import 'study_geometry.dart';
 
+enum InkSpace {
+  world('world'),pdf('pdf_page_norm'),markdown('md_doc_local');
+  const InkSpace(this.wire);
+  final String wire;
+  static InkSpace parse(Object? value)=>value==null?world:values.firstWhere((s)=>s.wire==value,orElse:()=>throw const FormatException('InkSpace'));
+}
 class InkPoint {
   const InkPoint(this.p, this.pressure);
   final Offset p;
@@ -55,15 +61,57 @@ class StudyStroke {
     this.tool = 'pen',
     this.anchor = '',
     this.page = 0,
+    this.space=InkSpace.world,
     String? gesture,
     this.brush,
   }) : gesture = gesture ?? id;
   final String id, layer, tool, anchor, gesture;
   final int page;
+  final InkSpace space;
   final List<InkPoint> points;
   final int color;
   final double width;
   final StudyBrush? brush;
+
+  static const defaultColor=0xff1f3b91;
+  factory StudyStroke.pdf(int page,List<Offset> samples,{String? id,String? gesture,String documentId='',String layer='main',int argb=defaultColor,double width=.003,bool square=false,bool marker=false,List? pressures,StudyBrush? brush})=>StudyStroke(
+    id:id??studyId(),anchor:documentId,page:page,layer:layer,gesture:gesture,
+    color:argb,width:width,tool:marker?'highlighter':'pen',space:InkSpace.pdf,
+    brush:brush??StudyBrush(squareTip:square,family:marker?'highlighter':'ballpoint',pressure:0),
+    points:[for(final (i,p) in samples.indexed)InkPoint(p,pressures!=null&&i<pressures.length?(pressures[i] as num).toDouble().clamp(0,1):1)],
+  );
+  double sampleWidth(int i) {
+    if(marker)return width;
+    final p=points[i].pressure;
+    return width*(brush?.radiusScale(p)??(.35+.65*p));
+  }
+  bool get square=>brush?.squareTip??false;
+  bool get marker=>tool=='highlighter';
+  Map<String,dynamic> pdfAnnotation()=>{'id':id,'gesture':gesture,'page':page,'width':width,'argb':color,'square':square,'marker':marker,
+    'points':[for(final p in points)[p.p.dx,p.p.dy]],'pressure':[for(final p in points)p.pressure]};
+  Path? _path;
+  Size? _pathSize;
+  int _builtPoints = 0;
+  Path pathFor(Size size, {bool live = false}) {
+    // A stroke is append-only. Shape fitting and erasing create new strokes.
+    if (_path == null || size != _pathSize || points.length < _builtPoints) {
+      _pathSize = size;
+      _builtPoints = 0;
+      _path = Path();
+    }
+    final path = _path!;
+    if (_builtPoints == 0) {
+      final first = points.first.p;
+      path.moveTo(first.dx * size.width, first.dy * size.height);
+      path.relativeLineTo(.05, .05);
+      _builtPoints = 1;
+    }
+    for (; _builtPoints < points.length; _builtPoints++) {
+      final p = points[_builtPoints].p;
+      path.lineTo(p.dx * size.width, p.dy * size.height);
+    }
+    return path;
+  }
 
   // Save validation applies to every chunk, including attached annotations.
   static const minWidth = .1, maxWidth = 200.0;
@@ -87,6 +135,7 @@ class StudyStroke {
     String? layer,
     String? gesture,
     String? anchor,
+    int? page,InkSpace? space,
     StudyBrush? brush,
   }) => StudyStroke(
     id: id ?? this.id,
@@ -96,7 +145,7 @@ class StudyStroke {
     width: width ?? this.width,
     tool: tool,
     anchor: anchor ?? this.anchor,
-    page: page,
+    page: page??this.page,space:space??this.space,
     gesture: gesture ?? this.gesture,
     brush: brush ?? this.brush,
   );
@@ -127,7 +176,7 @@ class StudyStroke {
     paintInk(
       canvas,
       points,
-      dark ? inkOnDark(color, tool) : color,
+      color,
       width,
       tool,
       brush: brush,
@@ -138,6 +187,8 @@ class StudyStroke {
   Map<String, dynamic> json() => {
     'id': id,
     'layer': layer,
+    if(space!=InkSpace.world)'space':space.wire,
+    if(space==InkSpace.pdf && points.any((p)=>p.p.dx<0||p.p.dx>1||p.p.dy<0||p.p.dy>1))'margin_domain':true,
     'anchor': anchor,
     'page': page,
     'gesture': gesture,
@@ -150,6 +201,7 @@ class StudyStroke {
   factory StudyStroke.fromJson(Map m) => StudyStroke(
     id: '${m['id']}',
     layer: '${m['layer']}',
+    space:InkSpace.parse(m['space']),
     anchor: '${m['anchor'] ?? ''}',
     page: (m['page'] as num? ?? 0).toInt(),
     gesture: m['gesture'] as String?,
@@ -226,14 +278,17 @@ void paintInk(
   double width,
   String tool, {
   bool darkPaper = false,
+  bool live = false,
   Path? markerPath,
   StudyBrush? brush,
 }) {
   if (points.isEmpty) return;
   final paint = Paint()
-    ..color = Color(color)
+    ..color = Color(darkPaper ? inkOnDark(color, tool) : color)
         .withValues(alpha: brush?.opacity ?? (tool == 'highlighter' ? .3 : 1))
-    ..blendMode = tool == 'highlighter' && !darkPaper
+    // The live tail is a transparent overlay. Only the retained light
+    // paper has a backing color against which to darken a marker.
+    ..blendMode = tool == 'highlighter' && !darkPaper && !live
         ? BlendMode.darken
         : BlendMode.srcOver
     ..strokeCap = brush?.squareTip == true ? StrokeCap.square : StrokeCap.round
@@ -354,9 +409,9 @@ Path studyStrokeOutline(StudyStroke stroke) {
   final taper = taperProfile(points, stroke.width, stroke.brush);
   if (points.isEmpty) return outline;
   if (points.length == 1) {
-    return outline..addOval(
-      Rect.fromCircle(center: points.first.p, radius: stroke.width / 2),
-    );
+    final dab = Rect.fromCircle(center: points.first.p, radius: stroke.width / 2);
+    if (stroke.marker && stroke.square) return outline..addRect(dab);
+    return outline..addOval(dab);
   }
   for (var i = 1; i < points.length; i++) {
     final a = points[i - 1], b = points[i];

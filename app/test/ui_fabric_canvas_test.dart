@@ -6,7 +6,9 @@ import 'package:coursive/features/study_canvas/canvas_config.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/features/study_canvas/study_ui_fabric_bridge.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
+import 'package:coursive/widgets/ui_fabric/fabric_chrome.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_context.dart';
+import 'package:coursive/widgets/ui_fabric/fabric_gate.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_parser.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_state.dart';
 
@@ -23,6 +25,57 @@ StudyCard card() => StudyCard(
 );
 
 void main() {
+  for (final platform in [TargetPlatform.macOS, TargetPlatform.android, TargetPlatform.iOS]) {
+    testWidgets(
+      'fabric clips only mobile or dense canvas blocks with hard edges on $platform',
+      (t) async {
+        final host = UiFabricContext(
+          UiFabricSurface.canvas,
+          scopeId: 'paper',
+          store: UiFabricSessionStore(),
+        );
+        for (final dense in [false, true]) {
+          await t.pumpWidget(MaterialApp(
+            home: Scaffold(
+              body: FabricFrameScope(
+                dense: dense,
+                child: CoursiveMarkdown(source, fabric: host),
+              ),
+            ),
+          ));
+          final shell = t.widgetList<Material>(
+            find.descendant(of: find.byType(CoursiveMarkdown), matching: find.byType(Material)),
+          ).firstWhere((m) => m.shape != null && m.clipBehavior != Clip.none);
+          final flat = dense || platform != TargetPlatform.macOS;
+          expect(shell.clipBehavior, flat ? Clip.hardEdge : Clip.antiAlias);
+          expect(shell.shape, flat ? isA<RoundedRectangleBorder>() : isA<RoundedSuperellipseBorder>());
+        }
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+  }
+
+  testWidgets('replacing a block during pen erasure tolerates late up and cancel', (t) async {
+    for (final cancel in [true, false]) {
+      await t.pumpWidget(MaterialApp(
+        home: FabricGate(
+          host: UiFabricContext(UiFabricSurface.canvas, scopeId: 'paper', store: UiFabricSessionStore()),
+          child: const ColoredBox(color: Colors.white),
+        ),
+      ));
+      final pen = await t.startGesture(const Offset(240, 250), kind: PointerDeviceKind.stylus);
+      await t.pump();
+      await t.pumpWidget(const SizedBox());
+      if (cancel) {
+        await pen.cancel();
+      } else {
+        await pen.up();
+      }
+      await t.pump();
+      expect(t.takeException(), isNull);
+    }
+  });
+
   test(
     'v9 response storage filters saved and projected state independently',
     () {
@@ -44,7 +97,7 @@ void main() {
       );
       saved.text = 'edited';
       expect(saved.json()['responses'], isEmpty);
-      expect(StudyDocument.currentFormatVersion, 9);
+      expect(StudyDocument.currentFormatVersion, 10);
     },
   );
   test(
@@ -225,6 +278,8 @@ void main() {
         ..cards.add(card());
       final key = await fixture.open(t, fixture.FixtureApi(doc.json()));
       final start = t.getCenter(find.text('Focus', findRichText: true));
+      await t.tap(find.byKey(const ValueKey('study-tool-pen')));
+      await t.pumpAndSettle();
       final pen = await t.startGesture(start, kind: PointerDeviceKind.stylus);
       await pen.moveBy(const Offset(50, 12));
       await pen.up();

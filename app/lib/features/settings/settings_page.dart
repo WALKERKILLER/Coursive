@@ -1,3 +1,4 @@
+import '../../core/api.dart' show errorText;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -246,7 +247,7 @@ class _SettingsPageState extends State<SettingsPage> {
       await _settings.put(key, value);
     } catch (e) {
       if (mounted) {
-        showToast(context, l10n.commonSaveFailed(e), kind: ToastKind.error);
+        showToast(context, l10n.commonSaveFailed(errorText(e)), kind: ToastKind.error);
       }
     }
   }

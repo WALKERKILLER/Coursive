@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Matrix4, MatrixUtils;
 
 import 'study_document.dart';
+import 'study_card_transform.dart';
+export 'study_card_transform.dart';
 import 'study_history.dart' show captureTransform;
 
 double studyAngle(double radians) =>
@@ -27,83 +29,20 @@ class StudyAngleSnap {
   }
 }
 
-/// Shared geometry for rendering, title hit testing and rotated corner grips.
-class StudyCardTransform {
-  StudyCardTransform(this.card);
-  final StudyCard card;
-  double get angle => card.rotation + card.quarterTurns * math.pi / 2;
-  Size get layoutSize => card.contentRect.size / card.contentScale;
-  Offset toWorld(Offset local) {
-    final p =
-        local * card.contentScale - card.contentRect.size.center(Offset.zero);
-    return card.rect.center +
-        Offset(
-          p.dx * math.cos(angle) - p.dy * math.sin(angle),
-          p.dx * math.sin(angle) + p.dy * math.cos(angle),
-        );
-  }
-
-  Offset toLocal(Offset world) {
-    final p = world - card.rect.center;
-    return (Offset(
-              p.dx * math.cos(angle) + p.dy * math.sin(angle),
-              -p.dx * math.sin(angle) + p.dy * math.cos(angle),
-            ) +
-            card.contentRect.size.center(Offset.zero)) /
-        card.contentScale;
-  }
-
-  List<Offset> get corners => [
-    toWorld(Offset.zero),
-    toWorld(Offset(layoutSize.width, 0)),
-    toWorld(Offset(layoutSize.width, layoutSize.height)),
-    toWorld(Offset(0, layoutSize.height)),
-  ];
-
-  StudyCardEdge nearestEdge(Offset point) => StudyCardEdge.values.reduce(
-    (a, b) =>
-        (edgeCenter(a) - point).distanceSquared <=
-            (edgeCenter(b) - point).distanceSquared
-        ? a
-        : b,
-  );
-
-  Offset edgeCenter(StudyCardEdge edge) {
-    final size = layoutSize;
-    return toWorld(switch (edge) {
-      StudyCardEdge.top => Offset(size.width / 2, 0),
-      StudyCardEdge.right => Offset(size.width, size.height / 2),
-      StudyCardEdge.bottom => Offset(size.width / 2, size.height),
-      StudyCardEdge.left => Offset(0, size.height / 2),
-    });
-  }
-
-  /// Only an explicit change to an open aside's local height overrides auto-fit.
-  double expandedHeightForFrame(Rect frame) {
-    if (!card.derivedAsideCard || card.collapsed) return card.expandedH;
-    final height = card.quarterTurns.isEven ? frame.height : frame.width;
-    return (height - card.contentRect.height).abs() > .5
-        ? height
-        : card.expandedH;
-  }
-
-  /// Changes the local height while leaving the top edge in place.
-  Rect withLayoutHeight(double height) {
-    final worldHeight = math.max(24.0, height * card.contentScale);
-    return Rect.fromCenter(
-      center: toWorld(
-        Offset(layoutSize.width / 2, worldHeight / card.contentScale / 2),
-      ),
-      width: card.quarterTurns.isEven ? card.rect.width : worldHeight,
-      height: card.quarterTurns.isEven ? worldHeight : card.rect.height,
-    );
-  }
+Set<String> sectionGraph(StudyDocument d,Set<String> ids) {
+  if(!d.hasSections || !ids.any((id)=>d.cardById(id)?.isSection==true))return ids;
+  return {...ids,for(final c in d.cards)if(ids.contains(c.sectionId))c.id};
 }
 
 /// Selected geometry is previewed from one snapshot. No edit or history entry
 /// is published until commit; PDF-native annotations are not part of this data.
 class StudyTransformSession extends ChangeNotifier {
-  StudyTransformSession(
+  factory StudyTransformSession(StudyDocument document, Set<String> cards, Set<String> ink,
+      {required Offset pivot, bool nudge=false}) {
+    final group=sectionGraph(document,cards);
+    return StudyTransformSession._(document,group,ink,pivot:pivot,nudge:nudge);
+  }
+  StudyTransformSession._(
     this.document,
     Set<String> cards,
     Set<String> ink, {
@@ -113,7 +52,8 @@ class StudyTransformSession extends ChangeNotifier {
        originals = [
          for (final c in document.cardsById(cards)) captureTransform(c),
        ],
-       originalInk = document.selectedInk(cards, ink) {
+       originalInk = document.selectedInk(cards, ink).where((s)=>
+          s.space==InkSpace.world || !cards.contains(s.anchor)&&ink.contains(s.id)).toList() {
     allowed = document.canRotateSelection(cards, ink);
   }
   final bool singleCard, nudge;
@@ -199,8 +139,8 @@ class StudyTransformSession extends ChangeNotifier {
     }
     // Pick one feasible scale for the group so annotations stay registered.
     for (final stroke in originalInk) {
-      lo = math.max(lo, stroke.minScale);
-      hi = math.min(hi, stroke.maxScale);
+      lo = math.max(lo, document.worldStroke(stroke).minScale);
+      hi = math.min(hi, document.worldStroke(stroke).maxScale);
     }
     return (math.min(lo, 1.0), math.max(hi, 1.0));
   }
@@ -330,8 +270,14 @@ class StudyTransformSession extends ChangeNotifier {
     );
   }
 
-  StudyStroke projectedStroke(StudyStroke old) =>
-      old.withPoints(old.mappedPoints(project), width: old.scaledWidth(_scale));
+  StudyStroke projectedStroke(StudyStroke old) {
+    if(old.space==InkSpace.world)return old.withPoints(old.mappedPoints(project),width:old.scaledWidth(_scale));
+    final card=document.inkCard(old);
+    final surface=card==null?null:document.surfaceFor(card);
+    if(surface==null)return old;
+    final world=surface.project(old);
+    return surface.encode(world.withPoints(world.mappedPoints(project),width:world.scaledWidth(_scale)));
+  }
 
   bool commit() {
     if (_closed) return false;

@@ -90,3 +90,8 @@ class FabricBinding {
   void toggle(String key, [bool initial = false]) =>
       set(key, flag(key, initial) ? '0' : '1');
 }
+
+/// Scale-only notifications have no effect on ordinary input gates.
+class SettledCanvasScale extends ValueNotifier<double> {
+  SettledCanvasScale([super.value = 1]);
+}

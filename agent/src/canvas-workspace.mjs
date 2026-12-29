@@ -1,4 +1,6 @@
 // @ts-nocheck
+import { validateWidgetProposal, teachingPlanSchema, teachingAdvice } from "./widget-proposal.mjs";
+import proposeTool from "./tool-registry/propose.json" with { type: "json" };
 import { locator } from "./tool-registry/locator.mjs";
 import { createHash } from "node:crypto";
 import { Type } from "typebox";
@@ -25,6 +27,8 @@ const operation = Type.Object(
     target: Type.Optional(Type.Unsafe(locator)),
     relation: Type.Optional(Type.Union(["define","evidence","drill","expand","compare"].map(v=>Type.Literal(v)))),
     preview: Type.Optional(str(300)), scope: Type.Optional(str(100)), slug: Type.Optional(str(100)),
+    layout: Type.Optional(Type.Unsafe(proposeTool.inputSchema.properties.operations.items.properties.layout)),
+    teaching_plan: Type.Optional(Type.Unsafe(teachingPlanSchema)),
     title: Type.Optional(str(240)),
     text: Type.Optional(str(262144)),
     layer: Type.Optional(str()),
@@ -92,7 +96,7 @@ const inkTool = tool("inspect_canvas_view", "学生明确问手写或圈画时�
 });
 const editTool = tool(
   "propose",
-  "一次提交本轮画布变更。add_widget_card 的 format 为 html 或 svg，text 为离线源码。以清单中的卡片标识为修改目标。新增卡片可用短标识，不指定位置时自动避让。引用填本轮读取的 evidence_ids。",
+  "仅当用户要求制作演示、图卡、架构图或整理成卡片时，调用 propose 提交待审草稿。多框图、中英混排、架构图、状态表和流程图优先用 format 为 html，用 CSS Grid 或 Flexbox 让文字换行撑高，局部内联 SVG 只画箭头或连线，避免按字符数手算文本框。纯矢量图可用 svg，预留边距。add_widget_card 的 format 为 html 或 svg，text 为离线源码。以清单中的卡片标识为修改目标。新增卡片可用短标识，优先用 layout 指定 mode（grid 网格、flow 横向、vertical 纵向、compare 左右对照、workbench 教学工作台），同组共享 anchor、side、section，工作台用 role 标出 main、notes、sandbox、quiz。由画布按实测尺寸自动避让。引用填本轮读取的 evidence_ids。" + teachingAdvice,
   { title: str(160), stage_only: Type.Optional(Type.Boolean()), operations: Type.Array(operation, { minItems: 1, maxItems: 60 }) },
 );
 const quizTool = tool(
@@ -103,8 +107,9 @@ const quizTool = tool(
 const textResult = (value) => ({ content: [{ type: "text", text: neutralize(JSON.stringify(value)) }] });
 
 export function workspaceIntent(text, {skill, proposal_grant, quiz_grant}={}) {
-  const quiz=quiz_grant===true && !skill;
-  const edit=proposal_grant===true || skill==="handout" || quiz;
+  const answerOnly=skill==="socratic" || /只(?:需|要)?(?:回答|讲解|解释|问答)|(?:不|别|勿|无需|不用|不要).{0,6}(?:建卡|制卡|创建卡|[改动]画布|生成.{0,2}卡|添加.{0,2}卡)|answer only|(?:do not|don't|no) (?:create |add )?(?:any )?cards?/iu.test(text);
+  const quiz=!answerOnly && quiz_grant===true && !skill;
+  const edit=!answerOnly && (proposal_grant===true || skill==="handout" || quiz);
   const suppressInk =
     /(?:不要|不用|别|无需|忽略|不看|without|ignore|do not|don\x27t).{0,18}(?:手写|笔迹|我写|圈画|handwrit|my working)/iu.test(
       text,
@@ -170,7 +175,7 @@ export class CanvasWorkspace {
     this.hostCall = call;
     this.policy = workspaceIntent(request.question, request.drawer);
     this.skill=request.drawer.skill;
-    this.widgetOnly=request.drawer.intent==="widget";
+    this.widgetOnly=request.drawer.intent==="widget" && this.skill!=="handout";
     const ambient=request.drawer.ambient_focus;
     this.focusId=request.drawer.chips?.findLast(c=>c.object_id && c.id!==ambient?.id)?.object_id ?? ambient?.object_id;
     this.visuals = request.drawer.allow_visuals !== false;
@@ -183,6 +188,7 @@ export class CanvasWorkspace {
       ink: this.policy.ink ? "1" : "0",
       edit: this.policy.edit ? "1" : "0",
       quiz: this.policy.quiz ? "1" : "0",
+      handout: this.skill==="handout"?"1":"0",
       widget: this.widgetOnly?"1":"0",
       auto_apply: !this.widgetOnly && !this.skill && request.drawer.auto_apply === true ? "1" : "0",
     });
@@ -363,44 +369,36 @@ export class CanvasWorkspace {
         cards.push(...page.cards);
       }
     }
-    const obstacles = [...map.ink_bounds.map((b) => ({ ...b, w: b.width, h: b.height })), ...cards];
     const operations = args.operations.map(({ evidence_ids, ...op }) => {
       if (!["add", "add_widget_card", "update", "remove", "connect", "disconnect", "add_quiz_card", "upsert_term_card", "link_anchor"].includes(op.op))
         throw new Error("不支持这种画布修改");
       if(op.sources && (!Array.isArray(op.sources) || op.sources.some(token=>![...this.tokens.values()].includes(token))))throw Error("引用须使用本轮证据编号");
-      if(this.skill && !["add","connect"].includes(op.op))throw Error("学习技能只允许添加草稿");
-      if(this.skill==="handout" && op.op==="add" && !evidence_ids?.length && !op.sources?.length)throw Error("请先核实每张卡片的来源");
+      const handout = this.skill === "handout";
+      if (this.skill && !(handout && op.op==="add_widget_card") && !["add","connect"].includes(op.op))
+        throw Error("学习技能只允许添加草稿");
+      if (handout && op.op==="add" && /[┌┬┐╔╦╗├┼┤└┴┘]|(?:[+][-═=]{2,}){2,}|(?:[|][^|\n]{0,16}){3,}[|]\s*\n\s*\d+\s+\d+/u.test(op.text))
+        throw Error("请把字符框图或甘特图改成窄列 Markdown 表格或交互图卡");
+      if(handout && op.op!=="connect" && !evidence_ids?.length && !op.sources?.length)throw Error("请先核实每张卡片的来源");
       if (this.widgetOnly && (args.operations.length!==1 || op.op!=="add_widget_card"))
         throw Error("本轮只能提交一张待审演示卡");
       const widget=op.op==="add_widget_card";
-      if(widget || op.op==="update" && ["html","svg"].includes(op.format)) {
-        if(!["html","svg"].includes(op.format) || typeof op.text!=="string" || !op.text.trim() || Buffer.byteLength(op.text)>256*1024)
-          throw Error("图卡需要 HTML 或 SVG 源码，最多 256 KiB");
-      } else if (op.text !== undefined) validateFabricNote(op.text, evidence_ids);
+      if (!validateWidgetProposal(op) && op.text !== undefined) validateFabricNote(op.text, evidence_ids);
       if (evidence_ids?.length) op.sources = evidence_ids.map((id) => this.token(id));
       if (widget || op.op === "add" || op.op === "add_quiz_card" || op.op === "upsert_term_card") {
-        const focus=widget && cards.find(c=>c.id===this.focusId);
-        if(focus){
-          op.x ??= focus.x+focus.w+24;
-          op.y ??= focus.y;
-        }
-        op.x ??= this.viewport[0] + 48;
-        op.y ??= this.viewport[1] + 48;
         op.layer ??= map.layers.find((l) => !l.locked)?.id;
-        const longNote =
-          op.format !== "text" &&
-          ([...(op.text ?? "")].length > 300 || (op.text ?? "").split("\n").length > 5);
-        const [w, h] = widget ? [600,420] : op.op === "add_quiz_card" ? [540, 480] : longNote ? [600, 850] : [380, 260];
-        for (const b of obstacles.toSorted((a, b) => a.y - b.y)) {
-          if (op.x + w > b.x && op.x < b.x + b.w && op.y + h > b.y && op.y < b.y + b.h) op.y = b.y + b.h + 24;
-        }
-        obstacles.push({ ...op, w, h });
+        const focus = widget && !handout && !op.layout && cards.find(c => c.id === this.focusId);
+        op.layout = {
+          origin: { x: op.x ?? this.viewport[0], y: op.y ?? this.viewport[1] },
+          ...(focus ? { anchor: focus.id, side: "right" } : op.layout),
+        };
+        delete op.x;
+        delete op.y;
       }
       return op;
     });
     const result = await this.call("propose", {
       base: map.base,
-      stage_only: operations.some(op=>op.op==="add_widget_card") || !!this.skill || args.stage_only===true,
+      stage_only: this.query.get("auto_apply")!=="1" || operations.some(op=>op.op==="add_widget_card" || op.op==="remove") || !!this.skill || args.stage_only===true,
       title: args.title,
       operations,
     });

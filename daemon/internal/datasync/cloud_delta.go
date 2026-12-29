@@ -3,14 +3,18 @@ package datasync
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/cloudsync"
 )
 
 // CloudJournal is device-local. No tokens, media bodies or open file paths
@@ -21,7 +25,15 @@ type CloudJournal interface {
 	AckCloud(context.Context, string, string, int64, string) error
 }
 
+// Keep only one verified bootstrap manifest in memory for the active target.
+// It never replaces a fresh read of the marker or the migration routes.
+type cloudBootstrap struct {
+	hash string
+	body []byte
+}
+
 type cloudRound struct {
+	boot            cloudBootstrap
 	library, target string
 	journal         CloudJournal
 	cursor          int64
@@ -35,6 +47,15 @@ type cloudDelta struct {
 	Cursor   int64
 	Heads    map[string]string
 	Envelope json.RawMessage
+	Inline   *cloudsync.InlineAppend
+}
+
+// The host holds an idle poll for 20 seconds. Give the first request
+// and each continuation the same allowance for the response to arrive.
+func (f *CloudTransport) waitChanges(ctx context.Context, after int64) (cloudDelta, error) {
+	wait, cancel := context.WithTimeout(ctx, 25*time.Second)
+	defer cancel()
+	return f.changes(wait, after, true)
 }
 
 func (f *CloudTransport) changes(ctx context.Context, after int64, wait bool) (cloudDelta, error) {
@@ -42,6 +63,9 @@ func (f *CloudTransport) changes(ctx context.Context, after int64, wait bool) (c
 	p := fmt.Sprintf("changes?after=%d", after)
 	if wait {
 		p += "&wait=1"
+		if f.pinCompression {
+			p += "&inline=1"
+		}
 	}
 	resp, err := f.request(ctx, "GET", p, nil, "")
 	if err != nil {
@@ -56,14 +80,26 @@ func (f *CloudTransport) changes(ctx context.Context, after int64, wait bool) (c
 
 var cloudHeadName = regexp.MustCompile(`^devices/[0-9a-f]{1,64}[.]json$`)
 
-func (f *CloudTransport) begin(ctx context.Context, journal CloudJournal, library, target string) error {
+func (s *Service) beginCloud(ctx context.Context, f *CloudTransport, library, target string) error {
+	journal := s.Cloud
 	r := &cloudRound{journal: journal, library: library, target: target, heads: map[string][]byte{}}
-	if journal != nil {
-		cursor, s, err := journal.CloudReceipt(ctx, library, target)
+	// After a successful acknowledgement we already hold the exact bytes
+	// persisted in the journal. The round may replace individual heads, so
+	// keep its map private. Restarts and switches still verify the disk receipt.
+	if journal != nil && f.pinCompression {
+		s.mu.Lock()
+		if s.cloudTarget == target && s.cloudLibrary == library && s.cloudCursor > 0 && s.cloudHeads != nil {
+			r.heads = maps.Clone(s.cloudHeads)
+			r.cursor = s.cloudCursor
+		}
+		s.mu.Unlock()
+	}
+	if journal != nil && r.cursor == 0 {
+		cursor, receipt, err := journal.CloudReceipt(ctx, library, target)
 		if err != nil {
 			return err
 		}
-		digest, payload, found := strings.Cut(s, "\n")
+		digest, payload, found := strings.Cut(receipt, "\n")
 		if found && cursor > 0 && digest == sum([]byte(fmt.Sprint(cursor, "\n", payload))) && json.Unmarshal([]byte(payload), &r.heads) == nil && r.heads != nil {
 			r.cursor = cursor
 		} else {
@@ -99,6 +135,27 @@ func (f *CloudTransport) begin(ctx context.Context, journal CloudJournal, librar
 	return nil
 }
 
+// A wakeup can reconstruct a head before a full round. Only reuse those
+// bytes when the independent changes response still names their exact tag.
+// Neither this hint nor the bootstrap cache can advance a cursor.
+func (s *Service) reusePinnedRecords(f *CloudTransport, marker folderMarker) {
+	r := f.round
+	r.boot.hash = marker.BootstrapManifest
+	s.mu.Lock()
+	target, boot, hint := s.cloudTarget, s.cloudBoot, s.cloudHint
+	s.cloudHint = verifiedHead{}
+	s.mu.Unlock()
+	if target != r.target {
+		return
+	}
+	if boot.hash == marker.BootstrapManifest {
+		r.boot = boot
+	}
+	if hint.body != nil && f.revisions[hint.name] == cloudTag(hint.body) {
+		r.heads[hint.name] = hint.body
+	}
+}
+
 func cloudTag(b []byte) string { return `"` + sum(b) + `"` }
 
 func (f *CloudTransport) fetchHead(ctx context.Context, p string) (io.ReadCloser, error) {
@@ -116,8 +173,26 @@ func (f *CloudTransport) fetchHead(ctx context.Context, p string) (io.ReadCloser
 		if err != nil {
 			return nil, err
 		}
-		if int64(len(b)) > folderRecordLimit || f.revisions[p] != resp.Header.Get("ETag") || cloudTag(b) != f.revisions[p] {
+		tag := resp.Header.Get("ETag")
+		if int64(len(b)) > folderRecordLimit || cloudTag(b) != tag {
 			return nil, ErrChanged
+		}
+		if tag != f.revisions[p] {
+			if !f.pinCompression {
+				return nil, ErrChanged
+			}
+			// A peer can publish between listing and reading its manifest.
+			// Only extend the round if the next delta proves this exact body
+			// was the sole change. Other peers may already have been merged.
+			delta, err := f.changes(ctx, f.round.cursor, false)
+			if err != nil {
+				return nil, err
+			}
+			if delta.Cursor <= f.round.cursor || len(delta.Heads) != 1 || delta.Heads[p] != tag {
+				return nil, ErrChanged
+			}
+			f.round.cursor = delta.Cursor
+			f.revisions[p] = tag
 		}
 		f.round.heads[p] = b
 	}
@@ -208,7 +283,10 @@ func (s *Service) acknowledgeCloud(ctx context.Context, r *cloudRound) error {
 		if err != nil {
 			return err
 		}
-		receipt := sum([]byte(fmt.Sprint(r.cursor, "\n", string(b)))) + "\n" + string(b)
+		h := sha256.New()
+		fmt.Fprintf(h, "%d\n", r.cursor)
+		h.Write(b)
+		receipt := fmt.Sprintf("%x\n", h.Sum(nil)) + string(b)
 		if err = r.journal.AckCloud(ctx, r.library, r.target, r.cursor, receipt); err != nil {
 			return err
 		}
@@ -217,35 +295,63 @@ func (s *Service) acknowledgeCloud(ctx context.Context, r *cloudRound) error {
 	defer s.mu.Unlock()
 	if ctx.Err() == nil && s.cfg.targetID() == r.target {
 		s.cloudCursor = r.cursor
+		s.cloudLibrary = r.library
 		s.cloudTarget = r.target
+		s.cloudHeads = r.heads
+		s.cloudBoot = r.boot
 	}
 	return ctx.Err()
 }
 
-// A wakeup only schedules a normal round. Recheck the generation even when
+// A wakeup always schedules a normal round. Recheck the generation even when
 // the new connection happens to use the same endpoint (A to B to A).
 func (s *Service) waitCloud(ctx context.Context) bool {
 	s.mu.Lock()
 	c, epoch, cursor := s.cfg, s.epoch, s.cloudCursor
-	watch := c.Kind == "cloud" && c.URL != "" && c.FullLibrary && c.Auto && c.configured() && s.switchCancel == nil && !s.running && !s.indexPausedLocked() && s.cloudTarget == c.targetID()
-	s.mu.Unlock()
-	if !watch {
+	if c.Kind != "cloud" || c.URL == "" || !c.FullLibrary || !c.Auto || s.switchCancel != nil || s.indexPausedLocked() || s.cloudTarget != c.targetID() || s.watchCancel != nil {
+		s.mu.Unlock()
 		return false
 	}
+	if done := s.roundDone; done != nil {
+		s.mu.Unlock()
+		// A local save may have started while the previous watch was held.
+		// Subscribe from its new cursor as soon as it finishes.
+		select {
+		case <-ctx.Done():
+			return false
+		case <-done:
+			return true
+		}
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	s.watchCancel = cancel
+	s.mu.Unlock()
+	defer func() {
+		cancel()
+		s.mu.Lock()
+		s.watchCancel = nil
+		s.mu.Unlock()
+	}()
 	f, err := s.folderStorage(c)
 	if err != nil {
 		return false
 	}
 	defer f.close()
-	delta, err := f.Transport.(*CloudTransport).changes(ctx, cursor, true)
+	transport := f.Transport.(*CloudTransport)
+	delta, err := transport.waitChanges(ctx, cursor)
 	if err != nil || delta.Cursor <= cursor {
 		return false
 	}
+	if delta.Inline != nil && c.TLSPin != "" {
+		s.followAppends(ctx, transport, delta, appendSequence{epoch: epoch, target: c.targetID(), cursor: cursor, after: cursor})
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if ctx.Err() != nil || s.epoch != epoch || s.cloudCursor != cursor || s.cfg.targetID() != c.targetID() || s.switchCancel != nil {
+	if ctx.Err() != nil || s.epoch != epoch || s.cfg.targetID() != c.targetID() || s.switchCancel != nil || !s.cfg.Auto {
 		return false
 	}
-	s.lastPoll = time.Time{}
+	if s.cloudCursor == cursor {
+		s.lastPoll = time.Time{}
+	}
 	return true
 }

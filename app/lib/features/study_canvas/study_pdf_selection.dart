@@ -2,6 +2,7 @@ import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import '../../core/ui_slots.dart';
 import '../../l10n/l10n.dart';
+import '../../widgets/markdown_editing.dart' show MarkdownToolbar;
 import '../player/pdf_dock.dart';
 import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;
 import '../plugins/selection_context.dart';
@@ -23,35 +24,44 @@ Widget passageSelectionToolbar(
   BuildContext source,
   SelectionContext? selection,
   TextSelectionToolbarAnchors anchors,
-  List<ContextMenuButtonItem> actions,
-) {
+  List<ContextMenuButtonItem> actions, {
+  List<Widget>? markdownTools,
+}) {
   final scope = PluginViewPatchScope.maybeOf(source);
   final registry = source.read<UiSlotRegistry?>();
-  Widget builtins() => AdaptiveTextSelectionToolbar.buttonItems(
-    key: selection == null ? null : ValueKey('selection-actions/${selection.cardId}'),
-    anchors: anchors,
-    buttonItems: actions,
-  );
-  if (selection == null || registry == null || scope == null) return builtins();
+  final key = selection == null ? null : ValueKey('selection-actions/${selection.cardId}');
+  Widget menu([List<Widget> extensions = const []]) {
+    if (markdownTools != null) {
+      return MarkdownToolbar(
+        key: key,
+        anchors: anchors,
+        tools: markdownTools,
+        actions: actions,
+        extensions: extensions,
+      );
+    }
+    return AdaptiveTextSelectionToolbar(
+      key: key,
+      anchors: anchors,
+      children: [...AdaptiveTextSelectionToolbar.getAdaptiveButtons(source, actions), ...extensions],
+    );
+  }
+
+  if (selection == null || registry == null || scope == null) return menu();
   return ListenableBuilder(
     listenable: registry,
     builder: (context, _) {
       final slots = registry.contributions('selection.actions');
-      if (slots.isEmpty) return builtins();
+      if (slots.isEmpty) return menu();
       return PluginViewPatchScope(
         onPatch: scope.onPatch,
-        child: AdaptiveTextSelectionToolbar(
-          key: ValueKey('selection-actions/${selection.cardId}'),
-          anchors: anchors,
-          children: [
-            ...AdaptiveTextSelectionToolbar.getAdaptiveButtons(context, actions),
-            for (final slot in slots)
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 240, maxHeight: 180),
-                child: CanvasSlot(slot, {'selection': selection.toJson()}),
-              ),
-          ],
-        ),
+        child: menu([
+          for (final slot in slots)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 240, maxHeight: 180),
+              child: CanvasSlot(slot, {'selection': selection.toJson()}),
+            ),
+        ]),
       );
     },
   );
@@ -61,11 +71,10 @@ mixin CanvasPaperSelection on MaterialReaderBase {
   @override
   Widget pdfTextLayer(StudyCard card, int page, {StudyCard? root, DockPDF? pdf}) {
     final source = root ?? card;
-    return ValueListenableBuilder<bool>(
-      valueListenable: canvasScope.input.pinching,
-      builder: (context, pinching, _) {
-        if (pinching ||
-            canvasScope.tools.activeTool != StudyTool.select ||
+    // Resolve extension actions inside the card's plugin scope.
+    return Builder(
+      builder: (context) {
+        if (canvasScope.tools.activeTool != StudyTool.select ||
             canvasScope.transfer.snapshotting) {
           return const SizedBox.shrink();
         }

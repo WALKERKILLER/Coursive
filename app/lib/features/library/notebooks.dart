@@ -1,3 +1,4 @@
+import '../../core/api.dart' show Api, errorText;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +10,12 @@ import '../../widgets/states.dart';
 import '../study_canvas/study_canvas.dart';
 import '../study_canvas/study_canvas_surface.dart';
 import 'markdown_material.dart';
+
+bool canOpenCanvas(BuildContext context) {
+  if (context.read<AppState>().connected) return true;
+  showToast(context, l10n.commonConnectionFailed, kind: ToastKind.error);
+  return false;
+}
 
 // Independent documents share the editor and identity across both entry points.
 // Design: docs/decisions/0038-independent-canvas-documents.md.
@@ -34,7 +41,7 @@ Future<void> createDocument(BuildContext context, String courseId) async {
       ),
     ),
   );
-  if (canvas == null || !context.mounted) return;
+  if (canvas == null || !context.mounted || !canOpenCanvas(context)) return;
   if (!canvas) {
     await Navigator.push(
       context,
@@ -75,14 +82,14 @@ Future<void> createBlankCanvas(BuildContext context, String courseId) async {
       ),
     ),
   );
-  if (name == null || !context.mounted) return;
+  if (name == null || !context.mounted || !canOpenCanvas(context)) return;
   try {
     final created=await context.read<AppState>().api.createCanvas(title:name,packIds:[courseId]);
     if (context.mounted) {
       await openNotebook(context, created['id'] as String, name);
     }
   } catch (e) {
-    if (context.mounted) showToast(context, '$e', kind: ToastKind.error);
+    if (context.mounted) showToast(context, errorText(e), kind: ToastKind.error);
   }
 }
 
@@ -94,6 +101,7 @@ Future<void> startCanvas(
   List<String> packIds = const [],
   List<XFile> files = const [],
 }) async {
+  if (!canOpenCanvas(context)) return;
   try {
     final created = await context.read<AppState>().api.createCanvas(
       title: title,
@@ -108,7 +116,7 @@ Future<void> startCanvas(
       discardIfEmpty: title == null && files.isEmpty,
     );
   } catch (e) {
-    if (context.mounted) showToast(context, '$e', kind: ToastKind.error);
+    if (context.mounted) showToast(context, errorText(e), kind: ToastKind.error);
   }
 }
 
@@ -121,12 +129,14 @@ Future<void> openNotebook(
   bool discardIfEmpty = false,
   RouteSettings? routeSettings,
 }) async {
+  if (!canOpenCanvas(context)) return;
   final api = context.read<AppState>().api;
   final raw = id;
   final settled = await Navigator.of(context, rootNavigator: true).push<bool>(
     MaterialPageRoute(
       settings: routeSettings,
       builder: (_) => _NotebookPage(
+        api: api,
         id: raw,
         title: title,
         initialCardId: initialCardId,
@@ -146,7 +156,9 @@ Future<void> openNotebook(
 }
 
 class _NotebookPage extends StatefulWidget {
+  final Api api;
   const _NotebookPage({
+    required this.api,
     required this.id,
     required this.title,
     this.initialCardId,
@@ -186,7 +198,7 @@ class _NotebookPageState extends State<_NotebookPage> {
         child: StudyCanvas.notebook(
           pdfLibraryRoot: context.read<AppState>().daemon.libraryRoot,
           key: canvas,
-          api: context.read<AppState>().api,
+          api: widget.api,
           id: widget.id,
           name: widget.title,
           initialCardId: widget.initialCardId,

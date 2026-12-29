@@ -1,3 +1,6 @@
+import '../../core/api.dart' show errorText;
+import '../../widgets/markdown_editing.dart';
+import 'reference_picker.dart';
 import 'study_ink_cluster.dart';
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
@@ -42,6 +45,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
   @override
   void attach(DocumentModel model) {
     _document = model;
+    canvasScope.input.resetShape();
   }
 
   @override
@@ -63,7 +67,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
   @override
   final cardActionsKey = GlobalKey();
   @override
-  final overviewActionsKey = GlobalKey();
+  final compactActionsKey = GlobalKey();
   @override
   Rect? selectionBounds;
   @override
@@ -102,8 +106,6 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
   @override
   List<StudyAnchor>? linkStart;
   @override
-  Rect? linkStartBounds;
-  @override
   final links = ConnectionGesture();
   @override
   String? editingConnectionId;
@@ -115,6 +117,8 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
   final selection = <String>{};
   @override
   final detail = StudySelection();
+  @override
+  Timer? highlightTimer;
   @override
   Rect? regionSelection, sourceHighlight;
   @override
@@ -175,7 +179,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
       document!.changed();
       await canvasScope.mount.flush();
     } catch (e) {
-      if (mounted) toast('$e', kind: ToastKind.error);
+      if (mounted) toast(errorText(e), kind: ToastKind.error);
     }
   }
 
@@ -255,7 +259,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
       document!.collapsePDFColumn(id);
       await canvasScope.mount.flush();
     } catch (e) {
-      if (mounted) toast('$e', kind: ToastKind.error);
+      if (mounted) toast(errorText(e), kind: ToastKind.error);
     }
   }
 
@@ -315,7 +319,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
             d.changed();
           }
         } catch (e) {
-          if (mounted && request == _textOpenRequest) toast('$e', kind: ToastKind.error);
+          if (mounted && request == _textOpenRequest) toast(errorText(e), kind: ToastKind.error);
           return;
         }
       } else {
@@ -470,7 +474,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
         }) as Map;
         text = saved['body'] as String? ?? '';
       } catch (e) {
-        if (mounted) toast('$e', kind: ToastKind.error);
+        if (mounted) toast(errorText(e), kind: ToastKind.error);
         return false;
       } finally {
         if (mounted) update(() => textSaving = false);
@@ -501,7 +505,11 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
     child: Column(
       children: [
         Expanded(
-          child: TextField(
+          child: MarkdownEditing(controller:textInput,readOnly:textSaving,
+            pick:()=>pickReference(context,widget.api,doc:document,canvas:widget.canvasId,playheadMs:widget.playheadMs,
+              player:widget.player,videoTimes:canvasScope.media.localVideoTimes),
+            builder:(menu,changed)=>TextField(
+            contextMenuBuilder:menu,onChanged:changed,
             key: const ValueKey('study-inline-text'),
             controller: textInput,
             focusNode: textFocus,
@@ -518,7 +526,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
               contentPadding: const EdgeInsets.all(12),
               hintText: l10n.studyTextHint,
             ),
-          ),
+          )),
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
@@ -681,14 +689,13 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
         wholeCardSelected ||
         selectionReady ||
         (selection.firstOrNull ?? '') != stroke.anchor;
-    d.addStroke(stroke);
-    if (shape != null) _commitShape(firstNew, shape);
+    d.addStroke(stroke, fitted: shape == null ? null : stroke.withPoints(shape));
     if (controlsChanged) selectionTransform.controls.value++;
     final added = d.strokes.getRange(firstNew, d.strokes.length);
     InkJournal.of(d).commit(added);
     detail.clear();
     detail.strokeIds.addAll(added.map((s) => s.id));
-    var region = added.map((s) => s.bounds).reduce((a, b) => a.expandToInclude(b)).inflate(16);
+    var region = added.map((s) => d.worldStroke(s).bounds).reduce((a, b) => a.expandToInclude(b)).inflate(16);
     selectionPolygon = [];
     regionSelection = region;
     selection.clear();
@@ -701,30 +708,5 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
     } else {
       detail.region = region;
     }
-  }
-
-  void _commitShape(int firstNew, List<InkPoint> shape) {
-    final d = document!, original = document!.strokes.last;
-    // The first checkpoint restores the actual freehand input; a second undo
-    // removes that physical stroke. No shape-only fields enter the sync format.
-    d.checkpointInkTail(firstNew);
-    d.strokes.removeRange(firstNew, d.strokes.length);
-    d.strokes.addAll(
-      StudyDocument.chunks(
-        StudyStroke(
-          id: original.gesture,
-          gesture: original.gesture,
-          layer: original.layer,
-          points: shape,
-          color: original.color,
-          width: original.width,
-          brush: original.brush,
-          tool: original.tool,
-          anchor: original.anchor,
-          page: original.page,
-        ),
-      ),
-    );
-    d.changed();
   }
 }

@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
 import 'package:coursive/theme/prefs.dart';
+import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/features/schedule/schedule_store.dart';
@@ -566,7 +567,7 @@ void main() {
     );
     expect(current.cards.single.title, '课程视频');
     await menu();
-    await t.tap(find.text('删除模块'));
+    await t.tap(find.text('删除'));
     await t.pumpAndSettle();
     expect(current.cards, isEmpty);
     expect(player.pausedAfterCitation, isTrue);
@@ -1011,17 +1012,29 @@ void main() {
     'Android pen mode suspends backdrop sampling until browsing resumes',
     (t) async {
       await open(t, FixtureApi(StudyDocument().json()));
-      final filters = find.descendant(
-        of: find.byType(GlassBackdropScope),
-        matching: find.byType(BackdropFilter),
+      final filters = find.byType(BackdropFilter);
+      final drawer = find.descendant(
+        of: find.byKey(const ValueKey('drawer-capsule')),
+        matching: filters,
       );
+      expect(drawer, findsOneWidget);
+      final left = await t.startGesture(const Offset(740, 400));
+      final right = await t.startGesture(const Offset(940, 400));
+      await t.pump();
+      expect(filters, findsNothing);
+      await left.up();
+      await right.up();
+      await t.pumpAndSettle();
+      expect(drawer, findsOneWidget);
       expect(filters, findsWidgets);
       await t.tap(find.byKey(const ValueKey('study-tool-pen')));
       await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('drawer-capsule')), findsOneWidget);
       expect(filters, findsNothing);
       await t.tap(find.byKey(const ValueKey('study-tool-select')));
       await t.pumpAndSettle();
       expect(filters, findsWidgets);
+      expect(drawer, findsOneWidget);
       await t.pumpWidget(const SizedBox());
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
@@ -1069,7 +1082,7 @@ void main() {
       await t.tap(find.byTooltip('纸张背景'));
       await t.pumpAndSettle();
       await t.tap(find.text('空白'));
-      await t.tap(find.text('米色'));
+      await t.tap(find.widgetWithText(ChoiceChip, '米色'));
       await t.tap(find.text('完成'));
       await t.pumpAndSettle();
       expect(jsonEncode(key.currentState!.document!.json()), before);
@@ -1169,7 +1182,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(tools.height, 36);
+    expect(tools.height, 44);
+    expect(t.getSize(find.byKey(const ValueKey('study-tool-select'))), const Size.square(44));
     expect(tools.width, lessThan(stage.width * .6));
     expect((tools.center.dx - stage.center.dx).abs(), lessThan(1));
     await t.dragFrom(
@@ -1470,8 +1484,10 @@ void main() {
             .ancestor(of: glyph, matching: find.byType(Material))
             .evaluate()
             .map((e) => e.widget as Material)
-            .firstWhere((m) => m.color?.a == 1)
-            .color!;
+            .where((m) => m.color?.a == 1)
+            .firstOrNull?.color ??
+            // The pen popover is a separate overlay above the canvas.
+            Theme.of(t.element(glyph)).colorScheme.surface;
         // Glass panes composite their fill over what lies beneath.
         final glass = find.ancestor(
           of: glyph,
@@ -2046,13 +2062,15 @@ void main() {
       await t.tap(find.byKey(const ValueKey('study-ai-tab')));
       await t.pumpAndSettle();
       await t.enterText(find.byKey(const ValueKey('drawer-input')), '解释选区');
+      await t.pump();
       await t.tap(find.byTooltip('发送问题'));
       await t.pumpAndSettle();
       final chip = api.request!['drawer']['chips'].single;
       expect(chip['object_id'], 'text');
       expect(chip['quote'], '后选中');
       expect((chip['anchor']['start'], chip['anchor']['end']), (3, 6));
-      expect(find.text('尚未配置模型，请到设置添加'), findsOneWidget);
+      expect(find.text(l10n.drawerModelMissing), findsOneWidget);
+      expect(find.text('尚未配置模型，请到设置添加'), findsNothing);
       expect(key.currentState!.document!.cards.length, 1);
       expect(api.conversations.values.single['turns'], isNotEmpty);
 
@@ -2158,6 +2176,7 @@ void main() {
     expect(api.uploadedSnapshot, isNull);
     await t.tap(find.byKey(const ValueKey('drawer-image-consent-0')));
     await t.enterText(find.byKey(const ValueKey('drawer-input')), '解释这条实际笔迹');
+    await t.pump();
     await t.tap(find.byTooltip('发送问题'));
     await t.pumpAndSettle();
     final attachment = (api.request!['attachments'] as List).single as Map;

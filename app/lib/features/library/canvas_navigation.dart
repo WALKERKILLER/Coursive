@@ -9,6 +9,7 @@ Future<void> openCanvasSummary(
   Map canvas, {
   String? initialCardId,
 }) async {
+  if (!canOpenCanvas(context)) return;
   final id = canvas['id'] as String;
   final request = canvas['desk_request_id'];
   final settings = request is String

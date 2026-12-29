@@ -32,8 +32,32 @@ class UserFacingError implements Exception {
 /// gets its own sentence, and anything else is shown as [fallback]
 /// so raw exceptions and local paths stay out of the interface.
 String errorText(Object error, {String? fallback}) {
-  if (error is ApiError) return error.message;
+  if (error is FormatException || error is StateError) {
+    final message = error is FormatException ? error.message : (error as StateError).message;
+    return errorText(ApiError(0, message), fallback: fallback);
+  }
+  if (error is ApiError) {
+    final text = error.message.trim();
+    if (text == 'WebDAV 账号或应用密码不正确') return l10n.syncAccountRejected;
+    // A response may contain an upstream HTTP body, a local path or an
+    // exception. Only short, plain learner-facing messages are suitable.
+    if (text.length <= 160 && RegExp(r'[\u3400-\u9fff]').hasMatch(text) &&
+        !RegExp(r'[{}\[\]<>\r\n/\\]|\b(?:HTTP|exception|token|authorization|bearer|secret|password|api.key|stack|errno)|密钥|令牌|密码|验证码|凭据|密文|认证头|(?:sk-|ghp_|Bearer\s)|\S+@\S+\b|[a-zA-Z0-9_-]{30,}',caseSensitive:false).hasMatch(text)) {
+      return text;
+    }
+    return switch (error.status) {
+      401 => l10n.stateSessionExpired,
+      403 => l10n.actionPermission,
+      404 => l10n.actionMissing,
+      408 || 504 => l10n.commonTimedOut,
+      409 => l10n.actionConflict,
+      413 => l10n.actionTooLarge,
+      429 => l10n.actionRate,
+      _ => fallback ?? l10n.commonTryAgain,
+    };
+  }
   if (error is UserFacingError) return error.message;
+  if (error is FileSystemException) return l10n.actionFileAccess;
   if (error is TimeoutException) return l10n.commonTimedOut;
   if (error is http.ClientException || error is SocketException) {
     return l10n.commonConnectionFailed;
@@ -290,6 +314,12 @@ class Api {
   Future<Map> resolveLibraryLink(Uri uri) async =>
     await get('/api/links/resolve', {'uri':uri.toString()}) as Map;
   String materialUrl(String id)=>uri('/api/materials/${Uri.encodeComponent(id)}/file', {'token':token}).toString();
+  Future<Map> previewPortal(String id, String link) async =>
+      await get('${canvasPath(id)}/reference', {'link': link}) as Map;
+  Future<Map> transferSelection(String id, Map<String, dynamic> graph) async =>
+      await post('${canvasPath(id)}/transfer', graph, const Duration(minutes: 10)) as Map;
+  Future<Map> layoutCanvas(String id, Map<String, dynamic> body) async =>
+      await post('${canvasPath(id)}/layout', body) as Map;
   Future<Map> canvasSummary(String id) async => await get(canvasPath(id)) as Map;
   Future<dynamic> canvasDrafts(String id) => get('${canvasPath(id)}/drafts');
   String canvasPath(String id) => '/api/canvases/${Uri.encodeComponent(id)}';
@@ -335,11 +365,12 @@ class Api {
     'files': files,
   }, const Duration(minutes: 10)) as Map;
 
-  Future<dynamic> listCanvases({String? packId, String? query, int? limit}) =>
+  Future<dynamic> listCanvases({String? packId, String? query, int? limit, int? offset}) =>
       get('/api/canvases', {
         'pack_id': ?packId,
         'q': ?query,
         if (limit != null) 'limit': '$limit',
+        if (offset != null) 'offset': '$offset',
       });
   Future<dynamic> createCanvas({String? title, List<String>? packIds}) =>
       post('/api/canvases', {'title': ?title, 'pack_ids': ?packIds});

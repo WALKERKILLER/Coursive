@@ -1,4 +1,6 @@
+import 'card_raster_boundary.dart';
 import 'canvas_commands.dart' show openCanvasCommands;
+import 'canvas_actions.dart' show canvasActions;
 import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import 'canvas_tool_widgets.dart';
@@ -10,7 +12,8 @@ import '../../core/ui_slots.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
-import 'canvas_ink_pictures.dart';
+import '../../widgets/ui_fabric/fabric_chrome.dart' show FabricFrameScope;
+import 'retained_ink.dart';
 import 'canvas_snap.dart';
 
 import 'dart:async';
@@ -19,6 +22,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -34,6 +38,13 @@ import 'transient_transform_layer.dart';
 
 class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
   SceneRenderer(super.canvasScope);
+  late final rasters = CardRasterPool(canvasScope);
+  @override
+  Listenable get settledScale => rasters.settled;
+  @override
+  bool denseScene = false;
+  @override
+  void cameraMoved() => rasters.cameraChanged();
 
   @override
   /// Enabled plugins and whether one offers a canvas tool, read in [canvasScope.mount.build].
@@ -58,6 +69,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
   void repaintInk() => _liveInk.value++;
   @override
   void dispose() {
+    rasters.dispose();
     _drawerLayout.dispose();
     _liveInk.dispose();
     _revision.dispose();
@@ -83,7 +95,8 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     }
     final d = document;
     if (d == null) return const Center(child: CircularProgressIndicator());
-    final dense = studyDenseScene(d);
+    denseScene = studyDenseScene(d);
+    rasters.pixelRatio = MediaQuery.devicePixelRatioOf(context);
     for (final card in d.derivedCards) {
       if (card.derivedAsideCard && card.collapsed && card.unfoldedLayoutWidth == null) {
         fitFoldedAside(card);
@@ -93,7 +106,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     // Renderer availability changes independently of the installed plugin list.
     context.watch<UiSlotRegistry?>();
 
-    return LayoutBuilder(
+    return WidgetWorkbench(owner: canvasScope, child: LayoutBuilder(
       builder: (_, size) {
         final previousViewport = canvasScope.viewport.size;
         canvasScope.viewport.motion.viewport = Size(size.maxWidth, size.maxHeight);
@@ -118,18 +131,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
         final previousReader = canvasScope.reader.returnToMaterial;
         final canvas = Column(
           children: [
-            Expanded(
-              child: ValueListenableBuilder<bool>(
-                valueListenable: canvasScope.input.pinching,
-                child: _canvas(d, dense),
-                builder: (context, pinching, canvas) => GlassBackdropScope(
-                  enabled:
-                      defaultTargetPlatform != TargetPlatform.android ||
-                      (!canvasScope.viewport.writing && !pinching && !dense),
-                  child: canvas!,
-                ),
-              ),
-            ),
+            Expanded(child: _canvas(d)),
             if (canvasScope.edits.selectionToolbarDocked)
               SizedBox(height: 56, child: canvasScope.edits.selectionToolbar(docked: true)),
           ],
@@ -139,7 +141,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
             : reader != null
             ? canvasScope.reader.materialReader(reader)
             : null;
-        return Stack(
+        final workspace = Stack(
           fit: StackFit.expand,
           children: [
             TickerMode(
@@ -201,130 +203,55 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
             if (!widget.fullscreen) canvasScope.evidence.anchorOverlay(),
           ],
         );
+        // A drawer backdrop samples the entire moving workspace. Only an
+        // empty mobile notebook needs to observe pinch changes here.
+        final mobile = defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS;
+        final emptyGlass = mobile && overlay == null && d.cards.isEmpty &&
+            !denseScene && !canvasScope.viewport.writing;
+        return ValueListenableBuilder<bool>(
+          valueListenable: emptyGlass ? canvasScope.input.pinching : const AlwaysStoppedAnimation(false),
+          child: workspace,
+          builder: (_, pinching, child) => GlassBackdropScope(
+            enabled: overlay != null || !mobile || (emptyGlass && !pinching),
+            child: child!,
+          ),
+        );
       },
-    );
+    ));
   }
 
   @override
   bool runningAside(StudyCard card) =>
       card.canvasAside && canvasScope.drawer.threadSessions[card.id]?.busy == true;
 
-  Widget _overviewCard(StudyCard card, String title, double labelSize, bool selected) {
-    return Transform.rotate(
-      angle: card.rotation,
-      transformHitTests: card.rotation != 0,
-      child: RotatedBox(
-        quarterTurns: card.quarterTurns,
-        child: GestureDetector(
-          key: ValueKey('study-overview/${card.id}'),
-          behavior: HitTestBehavior.opaque,
-          onTapUp: canvasScope.tools.activeTool != StudyTool.select
-              ? null
-              : (details) {
-                  if (details.kind == PointerDeviceKind.stylus ||
-                      details.kind == PointerDeviceKind.invertedStylus) {
-                    return;
-                  }
-                  update(() {
-                    canvasScope.edits.selection
-                      ..clear()
-                      ..add(card.id);
-                    canvasScope.edits.detail.clear();
-                    canvasScope.edits.selectionReady = false;
-                    canvasScope.edits.regionSelection = canvasScope.edits.selectionBounds = null;
-                    canvasScope.edits.selectionPolygon = [];
-                  });
-                },
-          onDoubleTap: canvasScope.viewport.inking || canvasScope.tools.activeTool == StudyTool.eraser
-              ? null
-              : () => canvasScope.viewport.centerCard(card),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: chrome.paper,
-              borderRadius: BorderRadius.circular(Corners.lg),
-              border: Border.all(color: selected ? chrome.accent : chrome.line),
-            ),
-            child: card.type == 'widget' && card.format == 'html'
-                ? Center(child: FittedBox(fit: BoxFit.scaleDown, child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapUp: (details) {
-                      if (details.kind != PointerDeviceKind.stylus && details.kind != PointerDeviceKind.invertedStylus) {
-                        openWidgetFocus(context, canvasScope, card);
-                      }
-                    },
-                    child: Tooltip(message: l10n.widgetRun, child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.play_circle_outline, size: labelSize * 2, color: chrome.accent),
-                      Text(title, maxLines: 1, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: labelSize)),
-                    ])),
-                  )))
-                : title.isEmpty
-                ? null
-                : Center(
-                    child: Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: labelSize),
-                    ),
-                  ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _canvasWorld(
-    StudyDocument d,
-    Widget Function(StudyCard) overviewCard,
-    Widget Function(StudyCard) richCard,
-    bool dense,
-  ) {
-    final view = canvasScope.viewport.visibleWorld;
-    final mounted = _mountedCards(d, view);
+  Widget _canvasWorld(StudyDocument d, Widget Function(StudyCard) cardLayer) {
+    final mounted = _mountedCards(d, canvasScope.viewport.visibleWorld);
     final budget = CanvasRasterBudget(defaultTargetPlatform, MediaQuery.devicePixelRatioOf(context));
-    final denseScene = budget.enabled && dense;
-    final stage = canvasScope.viewport.visibility.stageFor(
-      view,
-      d.zoom,
-      dense: denseScene,
-      pinching: canvasScope.input.pdfPinching,
-    );
+    final stage = canvasScope.viewport.visibility.stage;
 
-    // Hardware video stays on its own texture while playing.
-    final cachedInkScene = denseScene && d.inkPointCount >= 200000;
-    // Overview thumbnails are already lighter than an additional stage bitmap.
-    final worldPreview =
-        denseScene &&
-        widget.player?.playing != true &&
-        !canvasScope.media.localVideoKeys.values.any((k) => k.currentState?.isPlaying == true);
-    final freezeWorld = worldPreview && !canvasScope.viewport.visibility.overview;
-    final previewRatio = budget.previewRatio(stage.size, canvasScope.viewport.visibility.stageZoom);
     return _cameraTransform(
       d,
       stage,
-      CanvasPinchWorldPreview(
-        enabled: freezeWorld,
-        pinching: canvasScope.input.pinching,
-        panning: canvasScope.tools.activeTool == StudyTool.pan ? canvasScope.input.contacts.panning : null,
-        ratio: previewRatio,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            ..._worldLinks(d, stage),
-            for (final c in mounted)
-              _placedCard(
-                c,
-                stage,
-                overviewCard,
-                richCard,
-                freezeWorld || cachedInkScene ? null : budget,
-                retainReader: !worldPreview,
-              ),
-            for (final o in d.pluginsIn(stage)) pluginObject(o, stage, enabledPlugins.contains(o.pluginId)),
-            for (final preview in [false, true]) _worldInk(d, stage, budget, preview: preview),
-          ],
-        ),
+      Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (final c in mounted) if (c.isSection) _placedCard(c, stage, cardLayer),
+          ..._worldLinks(d, stage),
+          for (final c in mounted) if (!c.isSection) _placedCard(c, stage, cardLayer),
+          for (final o in d.pluginsIn(stage)) pluginObject(o, stage, enabledPlugins.contains(o.pluginId)),
+          for (final preview in [false, true])
+            ValueListenableBuilder<int>(
+              valueListenable: canvasScope.viewport.visibility.inkRevision,
+              builder: (_, _, _) {
+                final area = canvasScope.viewport.visibility.inkArea;
+                return Positioned.fromRect(
+                  rect: area.shift(-stage.topLeft),
+                  child: _worldInk(d, area, budget, preview: preview),
+                );
+              },
+            ),
+        ],
       ),
     );
   }
@@ -336,7 +263,10 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
         camera: canvasScope.viewport.cameraRevision,
         document: d,
         origin: stage.topLeft,
-        child: world,
+        child: CameraInputGate(
+          contacts: canvasScope.input.contacts,
+          child: FabricFrameScope(dense: denseScene, child: world),
+        ),
       ),
     );
   }
@@ -344,11 +274,17 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
   List<StudyCard> _mountedCards(StudyDocument d, Rect view) {
     // The original bounds stay fixed during the preview. Keep the whole
     // selection mounted so a drag can bring a group member back into view.
+    final input = canvasScope.input;
     final retained = <String>{
       ...?canvasScope.edits.transformSession?.cardIds,
       for (final entry in canvasScope.drawer.threadSessions.entries)
         if (entry.value.busy == true) entry.key,
-      if (canvasScope.edits.textCard != null && !canvasScope.edits.newText) canvasScope.edits.textCard!.id,
+      if (canvasScope.edits.textCard case final card? when !canvasScope.edits.newText) card.id,
+      ?canvasScope.edits.editingPassage,
+      if (input.drawingPointer != null && input.inkGesture.anchor.isNotEmpty) input.inkGesture.anchor,
+      ?canvasScope.media.activeLocalVideo,
+      if (widget.player?.playing == true)
+        for (final card in d.cards) if (card.type == 'lecture') card.id,
     };
     cardHeaderActions.removeWhere((id, _) => d.cardById(id) == null);
     canvasScope.reader.pdfBodies.removeWhere((id, _) => d.cardById(id) == null);
@@ -356,115 +292,116 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     canvasScope.media.localVideoKeys.removeWhere((id, _) => d.cardById(id) == null);
     canvasScope.reader.documentReaders.removeWhere((id, _) => d.cardById(id) == null);
     canvasScope.media.localVideoTimes.removeWhere((id, _) => d.cardById(id) == null);
-    final cards = canvasScope.viewport.visibility.layout(view, d, retain: retained);
+    final lesson = d.cards.isNotEmpty && d.cards.length < studyDenseCardCount;
+    final cards = canvasScope.viewport.visibility.layout(view, d, retain: retained, lesson: lesson);
+    final theme = Theme.of(context);
+    final appearance = [
+      widget.notebookId, defaultTargetPlatform, theme.brightness,
+      theme.colorScheme.primary.toARGB32(), chrome.paper.toARGB32(),
+      canvasScope.tools.paperColor, canvasScope.tools.paperStyle,
+      Localizations.localeOf(context), MediaQuery.textScalerOf(context).scale(16), denseScene,
+    ].join('|');
+    rasters.prepare(d, cards, view, retained, appearance, progressive: lesson);
     if (canvasScope.edits.newText) cards.add(canvasScope.edits.textCard!);
     return cards;
   }
 
-  Widget _cardPreview(StudyCard c, Widget child, CanvasRasterBudget budget) {
-    if (!budget.enabled || !(const {'text', 'pdf', 'pdfdoc', 'conversation'}.contains(c.type))) {
-      return child;
-    }
-    final size = c.contentRect.size / c.contentScale;
-    // A zoomed-out card needs only its on-screen resolution. Freeze the
-    // raster scale for the gesture so each pointer sample can reuse it.
-    final ratio =
-        budget.pixelRatio *
-        math.min(1.0, (canvasScope.input.contacts.pinchZoom ?? document!.zoom) * c.contentScale);
-    final capture =
-        canvasScope.viewport.visibility.showsDetail(c) &&
-        c.visualBounds.overlaps(canvasScope.viewport.visibleWorld) &&
-        budget.reserveCard(size, ratio);
-    return ValueListenableBuilder<bool>(
-      valueListenable: canvasScope.input.pinching,
-      child: child,
-      builder: (_, pinching, body) =>
-          CanvasPinchCardPreview(active: capture && pinching, pixelRatio: ratio, child: body!),
-    );
-  }
-
-  Widget _placedCard(
-    StudyCard c,
-    Rect stage,
-    Widget Function(StudyCard) overviewCard,
-    Widget Function(StudyCard) richCard,
-    CanvasRasterBudget? budget, {
-    required bool retainReader,
-  }) {
-    final overview =
-        !canvasScope.viewport.visibility.showCard(c) &&
-        !runningAside(c) &&
-        c.id != canvasScope.media.activeLocalVideo &&
-        c != canvasScope.edits.textCard;
-    // Whole-world previews change parents at the overview boundary.
-    // Moving live readers through that transition stalls dense scenes.
-    final paper = retainReader && (c.type == 'pdfdoc' ? canvasScope.reader.inlinePDF : pdfPageCard(c));
-    // Only keep readers already open on this stage. Crossing back during
-    // the same gesture should not reopen each file or reset its scroll.
-    final retain =
-        overview &&
-        paper &&
-        canvasScope.input.pdfPinching &&
-        canvasScope.reader.pdfBodies[c.id]?.currentState != null;
-    Widget child;
-    if (overview && !retain) {
-      child = overviewCard(c);
-    } else {
-      final body = richCard(c);
-      child = _rotatedCard(c, budget == null ? body : _cardPreview(c, body, budget));
-      if (paper) {
-        child = Stack(
-          fit: StackFit.expand,
-          clipBehavior: Clip.none,
-          children: [
-            Offstage(
-              offstage: overview,
-              child: ExcludeFocus(
-                excluding: overview,
-                child: TickerMode(enabled: !overview, child: child),
-              ),
-            ),
-            if (overview) overviewCard(c),
-          ],
-        );
-      }
-    }
+  Widget _placedCard(StudyCard c, Rect stage, Widget Function(StudyCard) cardLayer) {
     final session = canvasScope.edits.transformSession;
-    final frame = overview ? c.rect : c.visualBounds;
-    return Positioned.fromRect(
+    final frame = c.visualBounds;
+    return Positioned(
       key: ValueKey('study-frame/${c.id}'),
-      rect: frame.shift(-stage.topLeft),
+      left: frame.left - stage.left,
+      top: frame.top - stage.top,
+      width: frame.width,
+      height: frame.height,
       child: TransientTransformLayer(
         session: session?.cardIds.contains(c.id) == true ? session : null,
         origin: frame.topLeft,
         card: true,
-        child: KeyedSubtree(key: ValueKey('study-card/${c.id}'), child: child),
+        child: cardLayer(c),
       ),
     );
   }
 
-  Widget _rotatedCard(StudyCard c, Widget child) => OverflowBox(
-    minWidth: c.rect.width,
-    maxWidth: c.rect.width,
-    minHeight: c.rect.height,
-    maxHeight: c.rect.height,
-    child: Transform.rotate(
-      angle: c.rotation,
-      child: RepaintBoundary(
-        child: RotatedBox(
-          quarterTurns: c.quarterTurns,
-          child: FittedBox(
-            fit: BoxFit.fill,
-            child: SizedBox(
-              width: c.contentRect.width / c.contentScale,
-              height: c.contentRect.height / c.contentScale,
-              child: child,
-            ),
-          ),
+  Widget _cardLayer(StudyDocument d, StudyCard card, Widget face) {
+    // Screen-sized controls stay reachable when a card's own header has
+    // become too small to tap. Hit testing never changes the rendered face.
+    bool compact() => compactCardControls(d.zoom * card.contentScale);
+    return KeyedSubtree(
+      key: ValueKey('study-card/${card.id}'),
+      child: _rotatedCard(
+        card,
+        RawGestureDetector(
+          key: ValueKey('study-face/${card.id}'),
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          gestures: {
+            if (canvasScope.tools.activeTool == StudyTool.select)
+              _CompactTap: GestureRecognizerFactoryWithHandlers<_CompactTap>(
+                _CompactTap.new,
+                (tap) {
+                  tap.enabled = compact;
+                  tap.onTapUp = (_) {
+                    update(() {
+                      canvasScope.edits.selection
+                        ..clear()
+                        ..add(card.id);
+                      canvasScope.edits.detail.clear();
+                      canvasScope.edits.selectionReady = false;
+                      canvasScope.edits.regionSelection = canvasScope.edits.selectionBounds = null;
+                      canvasScope.edits.selectionPolygon = [];
+                    });
+                  };
+                },
+              ),
+            if (!canvasScope.viewport.inking && canvasScope.tools.activeTool != StudyTool.eraser)
+              _CompactDoubleTap: GestureRecognizerFactoryWithHandlers<_CompactDoubleTap>(
+                _CompactDoubleTap.new,
+                (tap) {
+                  tap.enabled = compact;
+                  tap.onDoubleTap = () => canvasScope.viewport.centerCard(card);
+                },
+              ),
+          },
+          child: face,
         ),
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _rotatedCard(StudyCard c, Widget child) {
+    final body = RotatedBox(
+      quarterTurns: c.quarterTurns,
+      child: FittedBox(
+        fit: BoxFit.fill,
+        child: SizedBox(
+          width: c.contentRect.width / c.contentScale,
+          height: c.contentRect.height / c.contentScale,
+          child: child,
+        ),
+      ),
+    );
+    final cache = CardRasterPool.canCapture(c);
+    return OverflowBox(
+      minWidth: c.rect.width,
+      maxWidth: c.rect.width,
+      minHeight: c.rect.height,
+      maxHeight: c.rect.height,
+      child: Transform.rotate(
+        angle: c.rotation,
+        child: cache
+            ? NotificationListener<ScrollNotification>(
+                onNotification: (event) {
+                  rasters.onScroll(c, event);
+                  return false;
+                },
+                child: CardRasterBoundary(pool: rasters, card: c, child: body),
+              )
+            : RepaintBoundary(child: body),
+      ),
+    );
+  }
 
   List<Widget> _worldLinks(StudyDocument d, Rect stage) {
     final edges = canvasScope.edits.selectionTransform.drag?.operation == DragOperation.copy
@@ -482,6 +419,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
               d,
               stage,
               d.derivedCards.isEmpty ? null : revision,
+              settledScale,
               chrome,
               canvasScope.edits.editingConnectionId,
               canvasScope.edits.edgePanel == CanvasEdgePanel.label,
@@ -500,6 +438,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
                   d,
                   stage,
                   edges,
+                  canvasScope.viewport.motion.paintZoom,
                   chrome,
                   canvasScope.edits.editingConnectionId,
                   canvasScope.edits.edgePanel == CanvasEdgePanel.label,
@@ -519,35 +458,43 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
   Widget _isolateUpdates(Widget child) => RepaintBoundary(child: LayoutBuilder(builder: (_, _) => child));
 
   Widget _worldInk(StudyDocument d, Rect stage, CanvasRasterBudget budget, {required bool preview}) =>
-      Positioned.fill(
-        child: IgnorePointer(
-          child: _isolateUpdates(
-            ListenableBuilder(
-              listenable: preview
-                  ? canvasScope.input.inkGesture.prefixRevision
-                  : Listenable.merge([revision, canvasScope.viewport.visibility.pictures.eraseRevision]),
-              builder: (_, _) {
-                final session = canvasScope.edits.transformSession;
-                final ink = CanvasInkScene.visible(
-                  d,
-                  preview
-                      ? canvasScope.input.inkGesture.prefix.where((s) => s.bounds.overlaps(stage))
-                      : d.inkIn(stage, include: session?.strokeIds ?? const []),
-                  canvasScope.reader.inlinePDF,
-                  canvasScope.bars.dark,
+      IgnorePointer(
+        child: _isolateUpdates(
+          ListenableBuilder(
+            listenable: preview
+                ? canvasScope.input.inkGesture.prefixRevision
+                : Listenable.merge([revision, canvasScope.viewport.visibility.pictures.eraseRevision]),
+            builder: (_, _) {
+              final session = canvasScope.edits.transformSession;
+              final raw = preview
+                  ? canvasScope.input.inkGesture.prefix.where((s) => s.bounds.overlaps(stage))
+                  : d.inkIn(stage, include: session?.strokeIds ?? const [], markdown: false);
+              final inline = canvasScope.reader.inlinePDF;
+              final paper = inkPaperTone(context, canvasScope.tools.paperColor);
+              final ink = CanvasInkScene.visible(d, raw, inline, paper);
+              if (preview && ink.isEmpty) return const SizedBox.shrink();
+              if (!preview && session != null && session.originalInk.isNotEmpty) {
+                return CanvasInkScene.dragging(
+                  ink,
+                  stage,
+                  session,
+                  canvasScope.viewport.visibility.pictures,
                 );
-                if (ink.isEmpty) return const SizedBox.shrink();
-                if (!preview && session != null && session.originalInk.isNotEmpty) {
-                  return CanvasInkScene.dragging(
-                    ink,
-                    stage,
-                    session,
-                    canvasScope.viewport.visibility.pictures,
-                  );
-                }
-                return _inkLayers(d, stage, ink, budget, preview: preview);
-              },
-            ),
+              }
+              final history = _inkLayers(d, stage, ink, budget, preview: preview);
+              if (preview) return history;
+              return RetainedInk(
+                stage: stage,
+                pictures: canvasScope.viewport.visibility.pictures,
+                changes: d.inkChanges.world,
+                history: RepaintBoundary(child: history),
+                project: (added) => [
+                  for (final (mark, tone) in CanvasInkScene.visible(d, added, inline, paper))
+                    if (d.worldStroke(mark) case final world when world.bounds.overlaps(stage))
+                      (world, tone),
+                ],
+              );
+            },
           ),
         ),
       );
@@ -559,47 +506,44 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     CanvasRasterBudget budget, {
     required bool preview,
   }) {
-    const stride = CanvasInkPictures.batchSize;
-    final tail = ink.length ~/ stride * stride;
-    final history = ink.take(tail).toList();
-    Rect? historyBounds;
-    for (final (stroke, _) in history) {
-      historyBounds = historyBounds?.expandToInclude(stroke.bounds) ?? stroke.bounds;
-    }
-    final area = historyBounds?.inflate(1).intersect(stage);
+    final pictures = canvasScope.viewport.visibility.pictures;
+    final tiles = inkRasterTiles(ink, budget, preview: preview, zoom: d.zoom);
+    if (tiles.isEmpty) return CustomPaint(painter: CanvasInkScene(ink, stage, pictures));
+    final zoom = math.max(1.0, d.zoom);
+    final single = tiles.length == 1;
+    final ratio = single && budget.fullResolutionInk(tiles.first.area.size, zoom, preview: preview) ? zoom : 1.0;
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (area != null && !area.isEmpty)
+        for (final tile in tiles)
           Positioned.fromRect(
-            rect: area.shift(-stage.topLeft),
+            // A single oversampled image must not enter a shared budget.
+            key: ValueKey((single, tile.start)),
+            rect: tile.area.shift(-stage.topLeft),
             child: CanvasStoredInkLayer(
-              painter: CanvasInkScene(history, area, canvasScope.viewport.visibility.pictures),
-              cache:
-                  !canvasScope.viewport.visibility.overview &&
-                  budget.fullResolutionInk(area.size, d.zoom, preview: preview) &&
-                  (preview ? history.length >= stride : d.inkPointCount >= 50000),
-              pixelRatio: budget.pixelRatio * d.zoom,
+              painter: CanvasInkScene(ink.sublist(tile.start, tile.end), tile.area, pictures),
+              pixelRatio: budget.pixelRatio * ratio,
             ),
           ),
-        CustomPaint(
-          painter: CanvasInkScene(
-            tail == 0 ? ink : ink.sublist(tail),
-            stage,
-            canvasScope.viewport.visibility.pictures,
-          ),
-        ),
+        if (tiles.last.end < ink.length)
+          CustomPaint(painter: CanvasInkScene(ink.sublist(tiles.last.end), stage, pictures)),
       ],
     );
   }
 
-  Widget _canvas(StudyDocument d, bool dense) => RepaintBoundary(
+  Widget _canvas(StudyDocument d) => RepaintBoundary(
     key: canvasScope.input.inputSurface,
     child: ClipRect(
       child: Stack(
         fit: StackFit.expand,
         children: [
-          _paperInput(d, _paperLayers(d, dense)),
+          // Bound camera semantics at viewport size. The unscaled stage can
+          // be smaller than the hit area of a magnified reader.
+          Semantics(
+            container: true,
+            explicitChildNodes: true,
+            child: _paperInput(d, _paperLayers(d)),
+          ),
           if (!canvasScope.transfer.snapshotting)
             if (canvasScope.bars.openOverlay case final overlay?) overlayPanel(d, overlay),
           if (widget.standalone)
@@ -638,12 +582,11 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
           canvasScope.bars.dropOutline(),
           if (canvasScope.desk.activeDeskDraft case final draft?) canvasScope.desk.deskOverlay(draft, d),
           if (canvasScope.desk.deskReading.isNotEmpty) canvasScope.desk.deskReadingOverlay(d),
-          CanvasHoldCue(at: canvasScope.input.contacts.holdCue),
           _isolateUpdates(_editingControls(d)),
+          if (!canvasScope.transfer.snapshotting) _isolateUpdates(WidgetScreenLayer(canvasScope)),
           if (!canvasScope.edits.selectionToolbarDocked) canvasScope.edits.selectionToolbar(),
           if (!widget.standalone) canvasScope.bars.shelf(),
-          if (canvasScope.bars.showZoomControls)
-            _isolateUpdates(Stack(clipBehavior: Clip.none, children: [_zoomControls()])),
+          _isolateUpdates(Stack(clipBehavior: Clip.none, children: [_zoomControls()])),
         ],
       ),
     ),
@@ -651,9 +594,15 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
 
   // Keep chrome in this build only. The workspace is rebuilt on theme, document
   // or settings changes. Moving the selection alone never alters tool buttons.
-  Widget _editingControls(StudyDocument d) {
+  Widget _editingControls(StudyDocument d) => ListenableBuilder(
+    listenable: _drawerLayout,
+    builder: (_, _) => _chromeControls(d),
+  );
+
+  Widget _chromeControls(StudyDocument d) {
     final palette = CanvasDockGroup(
-      topInset: canvasScope.bars.topBarsBottom + 8,
+      topInset: canvasScope.bars.topBarsBottom + Space.sm,
+      rightInset: canvasScope.bars.drawerInset,
       children: [canvasScope.tools.penDock()],
     );
     final bars = canvasScope.bars.fixedTopBars();
@@ -673,7 +622,15 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
           actions = null;
         }
         if (card != null && canvasScope.edits.transformSession == null) {
-          actions ??= canvasScope.edits.cardSelectionBar(card);
+          actions ??= KeyedSubtree(key:canvasScope.edits.cardActionsKey,
+            child:canvasScope.edits.selectionBar(directCard:card));
+        }
+        if (card == null && direct && !canvasScope.edits.selectionReady &&
+            canvasScope.edits.transformSession == null &&
+            (canvasScope.edits.selection.isNotEmpty || canvasScope.edits.detail.strokeIds.isNotEmpty)) {
+          actions = KeyedSubtree(key:canvasScope.edits.cardActionsKey,child:canvasScope.edits.selectionBar());
+        } else if (card == null) {
+          actions = null;
         }
         return Stack(
           fit: StackFit.expand,
@@ -683,7 +640,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
                 (direct || (canvasScope.edits.wholeCardSelected && canvasScope.input.drawingPointer == null)))
               canvasScope.edits.transformFrame(actions),
             if (canvasScope.edits.singleFrameCard case final target? when !canvasScope.transfer.snapshotting)
-              canvasScope.edits.overviewActions(d, target),
+              canvasScope.edits.compactActions(d, target),
             canvasScope.edits.cardLinkPreview(d),
             if (canvasScope.edits.editingConnectionId != null &&
                 canvasScope.tools.activeTool == StudyTool.select)
@@ -693,6 +650,11 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
         );
       },
     );
+  }
+
+  void _endContact(PointerEvent event) {
+    canvasScope.input.up(event);
+    rasters.pointerEnded();
   }
 
   // Only the paper's hit-test path can start a drawing gesture.
@@ -713,8 +675,8 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
       },
       onPointerDown: canvasScope.input.down,
       onPointerMove: canvasScope.input.move,
-      onPointerUp: canvasScope.input.up,
-      onPointerCancel: canvasScope.input.up,
+      onPointerUp: _endContact,
+      onPointerCancel: _endContact,
       onPointerSignal: canvasScope.viewport.scroll,
       onPointerPanZoomStart: (e) {
         if (canvasScope.input.overControls(e.position, includePdf: false)) return;
@@ -733,7 +695,10 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
           canvasScope.viewport.motion.anchor(d, target.$1, target.$2, target.$3);
         }
       },
-      onPointerPanZoomEnd: canvasScope.input.contacts.endTrackpad,
+      onPointerPanZoomEnd: (event) {
+        canvasScope.input.contacts.endTrackpad(event);
+        rasters.pointerEnded();
+      },
       child: MouseRegion(
         onExit: (_) {
           canvasScope.input.eraserCursor = null;
@@ -744,38 +709,39 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     ),
   );
 
-  Widget _retainedWorld(StudyDocument d, bool dense) {
-    // A pan moves existing overview cards. Keep their faces across camera
-    // layouts, and release cards as soon as they leave the mounted stage.
-    // A workspace rebuild (including theme or locale changes) starts fresh.
-    var faces = <(StudyCard, String, double, bool), Widget>{};
-    var readers = <StudyCard, Widget>{};
-    Widget buildWorld(BuildContext context, int revision, Widget? child) {
-      final previous = faces;
-      final previousReaders = readers;
-      readers = {};
-      faces = {};
-      return _canvasWorld(
-        d,
-        (card) {
-          final title = cardHeader(card);
-          final size = (14 / d.zoom).clamp(18.0, 100.0);
-          final selected = canvasScope.edits.selection.contains(card.id);
-          final key = (card, title, size, selected);
-          return faces[key] = previous[key] ?? _overviewCard(card, title, size, selected);
-        },
-        (card) => readers[card] = previousReaders[card] ?? buildCard(card),
-        dense,
+  Widget _retainedWorld(StudyDocument d) {
+    // A workspace update rebuilds the faces. A camera move repositions the
+    // same card widgets and their repaint boundaries without remounting them.
+    final layers = <StudyCard, ((Size, double, int, double), Widget)>{};
+    Widget layer(StudyCard card) {
+      final geometry = (card.rect.size, card.rotation, card.quarterTurns, card.contentScale);
+      final cached = layers[card];
+      if (cached != null && cached.$1 == geometry) return cached.$2;
+      final child = Semantics(
+        container: true,
+        explicitChildNodes: true,
+        child: _cardLayer(d, card, buildCard(card)),
       );
+      layers[card] = (geometry, child);
+      return child;
     }
 
     return ValueListenableBuilder<int>(
+      key: const ValueKey('study-world'),
       valueListenable: canvasScope.viewport.visibility.revision,
-      builder: buildWorld,
+      builder: (_, _, _) {
+        final resident = <StudyCard>{};
+        final world = _canvasWorld(d, (card) {
+          resident.add(card);
+          return rasters.reader(card, () => layer(card), chrome.paper, chrome.paperInk);
+        });
+        layers.removeWhere((card, _) => !resident.contains(card));
+        return world;
+      },
     );
   }
 
-  Widget _paperLayers(StudyDocument d, bool dense) {
+  Widget _paperLayers(StudyDocument d) {
     Widget overlay(CustomPainter painter, [String? key]) => IgnorePointer(
       child: RepaintBoundary(
         child: CustomPaint(key: key == null ? null : ValueKey(key), painter: painter),
@@ -801,14 +767,14 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
                   ),
                 ),
               ),
-              _retainedWorld(d, dense),
+              _retainedWorld(d),
               overlay(
                 CanvasInkTail(
                   document: d,
                   gesture: canvasScope.input.inkGesture,
                   prediction: () => canvasScope.input.predicted,
                   shape: () => canvasScope.input.shapePreview,
-                  dark: canvasScope.bars.dark,
+                  tone: inkPaperTone(context, canvasScope.tools.paperColor),
                   repaint: Listenable.merge([liveInk, canvasScope.viewport.cameraRevision]),
                 ),
               ),
@@ -830,9 +796,13 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
   Widget _zoomControls() => ListenableBuilder(
     listenable: _drawerLayout,
     builder: (_, child) {
-      final panel = canvasScope.drawer.panelKey.currentState;
-      final width = panel?.expanded == true ? panel!.drawerWidth(canvasScope.viewport.size.width) : 0.0;
-      return Positioned(right: studyZoomInset + width, bottom: studyZoomInset, child: child!);
+      if (!canvasScope.bars.showZoomControls) return const SizedBox.shrink();
+      final width = canvasScope.bars.drawerInset;
+      return Positioned(
+        right: studyZoomInset + width,
+        bottom: studyZoomInset + (canvasScope.bars.zoomAbovePens ? Space.huge : 0),
+        child: child!,
+      );
     },
     child: GlassSurface(
       key: canvasScope.bars.zoomKey,
@@ -853,7 +823,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
             child: Tooltip(
               message: l10n.studyCanvasCommands,
               child: InkWell(
-                onTap: () => openCanvasCommands(canvasScope),
+                onTap: () => openCanvasCommands(canvasScope, canvasActions),
                 child: SizedBox(
                   width: kMinInteractiveDimension,
                   height: kMinInteractiveDimension,
@@ -889,4 +859,18 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
       ),
     ),
   );
+}
+
+// Decide at pointer down, not build time. A normal-size reader must never wait
+// for a possible double tap before it can activate its own buttons and links.
+class _CompactTap extends TapGestureRecognizer {
+  late bool Function() enabled;
+  @override
+  bool isPointerAllowed(PointerDownEvent event) => enabled() && super.isPointerAllowed(event);
+}
+
+class _CompactDoubleTap extends DoubleTapGestureRecognizer {
+  late bool Function() enabled;
+  @override
+  bool isPointerAllowed(PointerDownEvent event) => enabled() && super.isPointerAllowed(event);
 }

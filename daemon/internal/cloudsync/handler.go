@@ -3,6 +3,7 @@
 package cloudsync
 
 import (
+	"compress/gzip"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
@@ -98,7 +99,26 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		defer f.Close()
 		if object {
-			w.Header().Set("ETag", `"`+path.Base(name)+`"`)
+			tag := `"` + path.Base(name) + `"`
+			if r.Header.Get("If-None-Match") == tag {
+				// An object name alone cannot prove that the stored bytes survived.
+				hash := sha256.New()
+				n, err := io.Copy(hash, io.LimitReader(f, (32<<20)+1))
+				if err != nil || n > 32<<20 {
+					w.WriteHeader(http.StatusInternalServerError)
+					return
+				}
+				if fmt.Sprintf("%x", hash.Sum(nil)) == path.Base(name) {
+					w.Header().Set("ETag", tag)
+					w.WriteHeader(http.StatusNotModified)
+					return
+				}
+				if _, err := f.Seek(0, io.SeekStart); err != nil {
+					w.WriteHeader(http.StatusInternalServerError)
+					return
+				}
+			}
+			w.Header().Set("ETag", tag)
 			io.Copy(w, f)
 			return
 		}
@@ -108,6 +128,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.Header().Set("ETag", etag(b))
+		if len(b) > 1024 && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			w.Header().Set("Content-Encoding", "gzip")
+			gz, _ := gzip.NewWriterLevel(w, gzip.BestSpeed)
+			defer gz.Close()
+			gz.Write(b)
+			return
+		}
 		w.Write(b)
 		return
 	}
@@ -123,7 +150,17 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.object(w, r, file)
 		return
 	}
-	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 32<<20))
+	body := http.MaxBytesReader(w, r.Body, 34<<20)
+	if r.Header.Get("Content-Encoding") == "gzip" {
+		gz, e := gzip.NewReader(body)
+		if e != nil {
+			w.WriteHeader(400)
+			return
+		}
+		defer gz.Close()
+		body = gz
+	}
+	b, err := io.ReadAll(http.MaxBytesReader(w, body, 32<<20))
 	if err != nil || !json.Valid(b) {
 		w.WriteHeader(400)
 		return
@@ -143,7 +180,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(412)
 		return
 	}
-	h.commit(w, prefix, name, b)
+	h.commit(w, prefix, name, prior, b)
 }
 
 func etag(b []byte) string { return fmt.Sprintf(`"%x"`, sha256.Sum256(b)) }

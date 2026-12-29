@@ -2,7 +2,6 @@ import 'canvas_config.dart';
 import 'canvas_ports.dart';
 import 'canvas_tool_widgets.dart';
 import '../../theme/tokens.dart';
-import '../player/video_card_hold.dart';
 import 'canvas_snap.dart';
 
 import 'dart:math' as math;
@@ -51,7 +50,7 @@ class CanvasBarAction extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon, size: 16),
-              if (label != null) ...[const SizedBox(width: 3), Text(label!)],
+              if (label != null) ...[const SizedBox(width: Space.xs), Text(label!)],
             ],
           ),
         ),
@@ -133,7 +132,7 @@ class CanvasAppear extends StatelessWidget {
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     key: ValueKey(child.key),
     tween: Tween(begin: 0, end: 1),
-    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.short4,
+    duration: Motion.durationOf(context, Motion.short4),
     curve: Motion.emphasizedDecelerate,
     builder: (_, t, child) => Opacity(
       opacity: t,
@@ -182,6 +181,17 @@ class CanvasInteractionFeedback extends CustomPainter {
       label.dispose();
     }
 
+    final shape = s.input.handleShape;
+    if (shape != null && !s.transfer.snapshotting) {
+      if (s.input.movingShapeHandle) {
+        canvas.drawPath(Path()..addPolygon(shape.points.map(screen).toList(), false), line);
+      }
+      final fill = Paint()..color = state.chrome.paper;
+      for (final point in shape.handles) {
+        canvas.drawCircle(screen(point), 4, fill);
+        canvas.drawCircle(screen(point), 4, line);
+      }
+    }
     final preview = s.edits.selectionTransform.boxPreview;
     if (preview != null && s.input.marquee != null) {
       final r = s.input.marquee!;
@@ -281,101 +291,4 @@ class CanvasInteractionFeedback extends CustomPainter {
 
   @override
   bool shouldRepaint(CanvasInteractionFeedback old) => old.state != state || old.badgeStyle != badgeStyle;
-}
-
-/// A ring that fills under a finger resting on a card, so the hold that
-/// lifts the card reads as deliberate rather than as a stall. It stays
-/// hidden through the first moments, when most contacts become pans.
-class CanvasHoldCue extends StatelessWidget {
-  const CanvasHoldCue({super.key, required this.at});
-  final ValueListenable<Offset?> at;
-
-  static const double _size = 44;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<Offset?>(
-    valueListenable: at,
-    builder: (context, p, _) => p == null
-        ? const SizedBox.shrink()
-        : Positioned(
-            left: p.dx - _size / 2,
-            top: p.dy - _size / 2,
-            width: _size,
-            height: _size,
-            child: IgnorePointer(
-              // A new hold starts a new fill.
-              child: _HoldRing(key: ValueKey(p)),
-            ),
-          ),
-  );
-}
-
-class _HoldRing extends StatefulWidget {
-  const _HoldRing({super.key});
-  @override
-  State<_HoldRing> createState() => _HoldRingState();
-}
-
-class _HoldRingState extends State<_HoldRing> with SingleTickerProviderStateMixin {
-  // Silent for the first quarter of the hold.
-  static const _quiet = .25;
-  late final _fill = AnimationController(vsync: this, duration: canvasCardHoldDelay)..forward();
-
-  @override
-  void dispose() {
-    _fill.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) return const SizedBox();
-    final cs = Theme.of(context).colorScheme;
-    return AnimatedBuilder(
-      animation: _fill,
-      builder: (context, _) {
-        final t = ((_fill.value - _quiet) / (1 - _quiet)).clamp(0.0, 1.0);
-        return Opacity(
-          opacity: Motion.emphasizedDecelerate.transform((t * 4).clamp(0.0, 1.0)),
-          child: CustomPaint(painter: _RingPainter(Motion.emphasized.transform(t), cs.primary, cs.surface)),
-        );
-      },
-    );
-  }
-}
-
-class _RingPainter extends CustomPainter {
-  _RingPainter(this.t, this.ink, this.halo);
-  final double t;
-  final Color ink, halo;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = size.shortestSide / 2 - 3;
-    final c = size.center(Offset.zero);
-    // A soft disc keeps the ring legible over any material.
-    canvas.drawCircle(c, r + 2, Paint()..color = halo.withValues(alpha: .55));
-    canvas.drawCircle(
-      c,
-      r,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..color = ink.withValues(alpha: .18),
-    );
-    canvas.drawArc(
-      Rect.fromCircle(center: c, radius: r),
-      -math.pi / 2,
-      2 * math.pi * t,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..strokeCap = StrokeCap.round
-        ..color = ink,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter o) => o.t != t || o.ink != ink || o.halo != halo;
 }

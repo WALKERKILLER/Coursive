@@ -1,7 +1,8 @@
 # Unified study anchors and canvas clients
 
 Artifact-Version: 1
-Status: Draft
+Status: Approved
+Approved-By: maintainer, explicit approval of 2026-12-29
 
 ## Intent
 
@@ -12,14 +13,12 @@ A learner can follow a quoted passage to a definition, source or exercise and re
 - A source card owns its optional anchor_links. Each link has an id, a source and target Locator, a relation (define, evidence, drill, expand or compare) and a one-line preview. A locator identifies a card and optionally a canvas. Text offsets are half-open UTF-16 ranges. PDF pages are one-based with an optional normalized rectangle. Media uses milliseconds. Quiz items are zero-based. A changed text match requires a unique exact quote. Never silently choose among ambiguous matches.
 - Backlinks are derived. Existing passage asides project into the graph without persisting duplicate annotations. An unknown field on an anchor survives a save. A missing target never grants access.
 - Card, scoped term and quiz links complement existing canvas, lecture, slide and file links. Ambiguous unqualified identities fail closed. The application resolves links locally, without interpreting an ID as a file.
-- A desk client uses existing grants, source receipts, approval, status and undo rules. It can request transcription without a retained video, bind a course, read a bounded set of pages, propose a term and link, or create a sourced quiz. Disconnected stdio initialization does not start the desktop app.
+- The proposed operations use existing grants, source receipts, approval, status and undo rules. They cover transcription without a retained video, course binding, bounded page sets, terms, links and sourced quizzes. Disconnected stdio initialization does not start the desktop app.
 - A preview does not change the viewport. Following a link records the source view. Back restores the most recent view. A term can be read in a drawer or pinned next to the source.
 
 ## Approval boundary
 
-[Spec 0052](0052-tool-registry.md) remains authoritative. The public registry exposes four scoped tools and 34 app tools. Its snapshot, digest, generated policy and parity tests are unchanged. The portable plugin uses the same public contract.
-
-The proposed revision would add `read_material_pages_batch`, `bind_canvas_course` and `request_lecture_transcribe`, extend `propose` with `link_anchor` and `upsert_term_card` and add short answers and flashcards to `create_quiz`. The [candidate schema](../../agent/scripts/fixtures/anchor-contract.mjs) and [server fixtures](../../daemon/internal/server/desk_anchor_actions_test.go) exercise the revision separately. There is no runtime switch to publish it. A maintainer must approve the change before updating the public snapshot and policy. The app's own drawer can still stage cited term and link edits.
+[Spec 0052](0052-tool-registry.md) governs the [public proposal schema](../../agent/src/tool-registry/propose.json). The frozen desk and portable MCP client cannot propose `link_anchor` or `upsert_term_card`. The [server](../../daemon/internal/server/desk_sessions.go) checks that boundary even when a caller bypasses schema validation. The local drawer requires an editing grant and keeps the source, approval and undo checks. The approval of this contract does not cover public exposure, which needs its own maintainer approval with a registry snapshot and digest update. The [policy tests](../../daemon/internal/server/desk_policy_test.go) cover the distinction.
 
 Anchor links and scoped terms require document version 9. The app upgrades older draft payloads on export. The daemon rejects new writes with those fields below v9. Some v9 clients predate anchors, so ordinary saves retain omitted metadata on surviving cards of the same type. A reviewed undo can still remove the link.
 

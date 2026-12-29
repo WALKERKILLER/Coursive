@@ -1,3 +1,4 @@
+import '../../core/api.dart' show errorText;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,8 @@ import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
 import '../../core/activity_tracker.dart';
+import '../../widgets/markdown_editing.dart';
+import '../study_canvas/reference_picker.dart';
 import '../../core/api.dart' show ApiError;
 import '../../core/app_state.dart';
 import '../../core/models.dart';
@@ -358,7 +361,7 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
         );
         retryAsCopy = keep == true;
       } else if (mounted) {
-        showToast(context, l10n.commonSaveFailed(e), kind: ToastKind.error);
+        showToast(context, l10n.commonSaveFailed(errorText(e)), kind: ToastKind.error);
       }
     } finally {
       if (mounted) {
@@ -456,10 +459,11 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
                       ),
                     ),
                   )
-                : TextField(
+                : MarkdownEditing(controller:_body,changed:()=>_mark(),pick:()=>pickReference(context,context.read<AppState>().api),
+                  builder:(menu,changed)=>TextField(
                     key: const ValueKey('e'),
                     controller: _body,
-                    onChanged: (_) => _mark(),
+                    contextMenuBuilder:menu,onChanged:changed,
                     maxLines: null,
                     expands: true,
                     textAlignVertical: TextAlignVertical.top,
@@ -472,7 +476,7 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
                       ),
                       alignLabelWithHint: true,
                     ),
-                  ),
+                  )),
           ),
         ),
         const SizedBox(height: Space.sm),

@@ -1,4 +1,4 @@
-// Review fixture for draft-unified-anchors. The shipped registry and portable
+// Review fixture for 0059-unified-anchors. The shipped registry and portable
 // plugin never import this module. Keep the approved definitions immutable.
 import {appTools} from "../../src/tool-registry/app.mjs";
 import {deskTools} from "../../src/tool-registry/scoped.mjs";

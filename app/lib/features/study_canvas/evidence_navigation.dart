@@ -28,9 +28,23 @@ class EvidenceView {
 class MarkdownScroll extends ScrollController {
   MarkdownScroll() : super(keepScrollOffset: false);
   double _saved = 0;
+  // Replacing the card wrapper can attach its new position in the same
+  // frame, before the old position has detached and saved its pixels.
   @override
-  double get initialScrollOffset => _saved;
-  double get readingOffset => hasClients ? offset : _saved;
+  double get initialScrollOffset =>
+      hasClients && positions.last.hasPixels ? positions.last.pixels : _saved;
+  double get readingOffset => initialScrollOffset;
+
+  // Layout can correct a position before its metrics notification arrives.
+  // Read the attached viewport, including during a reader handoff.
+  void syncPaper(StudyDocument document, StudyCard card) {
+    if (!hasClients || !positions.last.hasPixels) return;
+    final pixels = positions.last.pixels;
+    if (pixels == (document.paperScroll[card.id] ?? 0)) return;
+    document.paperScroll[card.id] = pixels;
+    document.passageMoved(card);
+  }
+
   @override
   void detach(ScrollPosition position) {
     if (position.hasPixels) _saved = position.pixels;

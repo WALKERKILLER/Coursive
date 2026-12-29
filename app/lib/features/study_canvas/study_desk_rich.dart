@@ -89,7 +89,7 @@ mixin CanvasRichDeskPreview on DeskBase {
         );
       }
     } catch (error) {
-      if (mounted) toast('$error', kind: ToastKind.error);
+      if (mounted) toast(errorText(error), kind: ToastKind.error);
     }
   }
 
@@ -119,6 +119,9 @@ mixin CanvasRichDeskPreview on DeskBase {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('${op['title'] ?? document?.cardById(op['id'] as String)?.title ?? ''}', style: Theme.of(context).textTheme.titleMedium),
+                      if (op['teaching_plan'] case final Map plan)
+                        for (final key in ['bottleneck','interaction','visual_mapping','initial_example'])
+                          if (plan[key] case final String value) Text(value),
                       if (op['op'] == 'add_material_card')
                         _previewDeskFile(draft['id'], op)
                       else if (op['op'] == 'add_lecture_card')
@@ -154,7 +157,7 @@ mixin CanvasRichDeskPreview on DeskBase {
       return FutureBuilder(
         future: widget.api.get(path),
         builder: (_, s) {
-          if (s.hasError) return Text('${s.error}');
+          if (s.hasError) return Text(errorText(s.error!));
           final value = s.data as Map?;
           if (value == null) return const LinearProgressIndicator();
           if (value['png'] is String) {
@@ -166,7 +169,7 @@ mixin CanvasRichDeskPreview on DeskBase {
       );
     }
     if (const {'.jpg', '.jpeg', '.gif', '.png', '.webp'}.contains(ext)) {
-      return Image.network(url, height: 180, cacheWidth: 640, errorBuilder: (_, e, _) => Text('$e'));
+      return Image.network(url, height: 180, cacheWidth: 640, errorBuilder: (_, e, _) => Text(errorText(e)));
     }
     return SizedBox(
       height: 220,
@@ -228,7 +231,7 @@ class _DeskLecturePreviewState extends State<CanvasDeskLecturePreview> {
   Widget build(BuildContext context) => FutureBuilder(
     future: detail,
     builder: (_, s) {
-      if (s.hasError) return Text('${s.error}');
+      if (s.hasError) return Text(errorText(s.error!));
       if (s.data == null) return const LinearProgressIndicator();
       final data = s.data as Map;
       final lecture = Lecture(Map<String, dynamic>.from(data['lecture'] as Map? ?? {}));

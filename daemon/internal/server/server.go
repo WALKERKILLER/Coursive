@@ -123,8 +123,15 @@ func (s *Server) Handler() http.Handler {
 				writeErr(w, err)
 				return
 			}
-			if s.Data != nil && r.Method != "GET" && pattern != "POST /api/desk/{kind}/{id}/focus/{view}/{action}" && pattern != "POST /api/courses/{id}/material-files/batches" && !strings.HasPrefix(r.URL.Path, "/api/sync") && !strings.HasPrefix(r.URL.Path, "/api/data") {
-				s.Data.Soon(s.Ctx)
+			if s.Data != nil && r.Method != "GET" && pattern != "POST /api/canvases/{id}/layout" && pattern != "POST /api/desk/{kind}/{id}/focus/{view}/{action}" && pattern != "POST /api/courses/{id}/material-files/batches" && !strings.HasPrefix(r.URL.Path, "/api/sync") && !strings.HasPrefix(r.URL.Path, "/api/data") {
+				var dir string
+				if pattern == "PUT /api/canvases/{id}/document" && s.Lib != nil && s.Lib.Native != nil {
+					graph := s.Lib.Native.Snapshot()
+					if board, ok := graph.Canvases[r.PathValue("id")]; ok {
+						dir = board.Dir(graph.Spaces[board.SpaceID])
+					}
+				}
+				s.Data.CanvasSaved(s.Ctx, dir)
 			}
 			if v != nil {
 				writeJSON(w, http.StatusOK, v)
@@ -179,6 +186,9 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/courses/{id}/lectures", s.lectures)
 	h("GET /api/lectures/{id}", s.lecture)
 	h("GET /api/lectures/{id}/media", s.media)
+	h("POST /api/lectures/{id}/restore-video", s.restoreLecture)
+	h("GET /api/video-recovery/{task}", s.recoveryStatus)
+	h("DELETE /api/video-recovery/{task}", s.recoveryStatus)
 	h("GET /api/lectures/{id}/slides", s.slides)
 	h("GET /api/lectures/{id}/transcript", s.transcript)
 	h("PUT /api/lectures/{id}/playback", s.playback)
@@ -260,6 +270,17 @@ func (s *Server) Handler() http.Handler {
 		v, e := s.Lib.Boards.CanvasSummaryOf(r.Context(), r.PathValue("id"))
 		return v, studyError(e)
 	})
+	h("POST /api/canvases/{id}/layout", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		if _, _, e := s.Lib.Boards.ResolveCanvas(r.PathValue("id")); e != nil {
+			return nil, studyError(e)
+		}
+		var req canvaspkg.LayoutRequest
+		if e := decode(r, &req); e != nil {
+			return nil, e
+		}
+		result, e := canvaspkg.SolveLayout(req)
+		return result, studyError(e)
+	})
 	h("GET /api/canvases/{id}/drafts", s.canvasRequest(false, s.deskDraftList))
 	h("GET /api/canvases/{id}/folder", s.canvasFolder)
 	h("POST /api/canvases/{id}/folder", s.canvasFolder)
@@ -277,6 +298,14 @@ func (s *Server) Handler() http.Handler {
 	h("DELETE /api/canvases/{id}", s.deleteCanvas)
 	mux.HandleFunc("GET /api/canvases/{id}/bundle", s.canvasBundle)
 	h("POST /api/canvases/import-bundle", s.importCanvasBundle)
+	h("GET /api/canvases/{id}/reference", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		if _, _, e := s.Lib.Boards.ResolveCanvas(r.PathValue("id")); e != nil {
+			return nil, studyError(e)
+		}
+		p, e := s.Lib.Boards.PreviewPortal(r.Context(), r.URL.Query().Get("link"))
+		return p, studyError(e)
+	})
+	h("POST /api/canvases/{id}/transfer", s.transferSelection)
 	h("POST /api/canvases/{id}/fork-card", s.forkCard)
 	mux.Handle("POST /api/canvases/{id}/signals", s.Agent)
 	mux.Handle("GET /api/canvases/{id}/signals/{receipt}", s.Agent)
@@ -453,6 +482,20 @@ func (s *Server) Handler() http.Handler {
 	})
 	h("GET /api/sync", func(http.ResponseWriter, *http.Request) (any, error) { return s.Data.Status(), nil })
 	h("PUT /api/sync", s.syncConfigure)
+	h("POST /api/sync/host", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		var in struct {
+			USB bool `json:"usb"`
+		}
+		if e := decode(r, &in); e != nil {
+			return nil, e
+		}
+		codes, e := s.Data.Host(r.Context(), in.USB)
+		if e != nil {
+			return nil, badRequest(e.Error())
+		}
+		s.Data.Soon(s.Ctx)
+		return map[string]any{"invites": codes}, nil
+	})
 	h("POST /api/sync/auto", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		var in struct {
 			Auto bool `json:"auto"`

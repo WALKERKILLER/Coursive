@@ -20,7 +20,8 @@ class _FabricGateState extends State<FabricGate> {
     PointerDeviceKind.invertedStylus,
   };
   void _release(PointerEvent e) {
-    if (_down.remove(e.pointer) && _down.isEmpty) setState(() {});
+    // A pen cut can replace this block before the original hit path receives up.
+    if (mounted && _down.remove(e.pointer) && _down.isEmpty) setState(() {});
   }
 
   @override

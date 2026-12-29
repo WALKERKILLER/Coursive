@@ -23,6 +23,10 @@ void main() {
     await t.tap(find.byKey(const ValueKey('drawer-capsule')));
     await t.pumpAndSettle();
     final drawer = find.byKey(const ValueKey('canvas-drawer'));
+    final dock = t.getRect(find.byKey(const ValueKey('study-dock-pens')));
+    final zoom = t.getRect(find.byTooltip('放大'));
+    expect(zoom.bottom, lessThan(dock.top));
+    expect(zoom.right, lessThan(t.getTopLeft(drawer).dx));
     final centre = t.getTopLeft(drawer).dx / 2;
     final paper = (centre - d.camera.dx) / d.zoom;
     final original = d.zoom;
@@ -58,7 +62,9 @@ void main() {
     final d = key.currentState!.document!;
     await t.tap(find.byKey(const ValueKey('drawer-capsule')));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('钉住抽屉'));
+    await t.tap(find.byKey(const ValueKey('drawer-more')));
+        await t.pumpAndSettle();
+        await t.tap(find.text('钉住抽屉'));
     await t.pumpAndSettle();
     await t.tapAt(const Offset(820, 600));
     await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);

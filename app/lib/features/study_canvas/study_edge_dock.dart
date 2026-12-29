@@ -1,9 +1,12 @@
+import '../../l10n/l10n.dart';
+import '../../widgets/ui_fabric/fabric_chrome.dart';
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
 
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -178,7 +181,7 @@ class _StudyEdgeDockState extends State<StudyEdgeDock> with TickerProviderStateM
   static const double _gripInset = 8;
 
   Widget _handle(bool vertical, {bool centered = false}) => Tooltip(
-    message: '拖动${widget.label}，松手贴边',
+    message: l10n.canvasDockHint(widget.label),
     child: MouseRegion(
       cursor: SystemMouseCursors.grab,
       child: SizedBox(
@@ -233,13 +236,12 @@ class _StudyEdgeDockState extends State<StudyEdgeDock> with TickerProviderStateM
                         mainAxisSize: MainAxisSize.min,
                         children: widget.children(vertical),
                       )
-                    : SingleChildScrollView(
-                        scrollDirection: vertical ? Axis.vertical : Axis.horizontal,
-                        child: Flex(
-                          direction: vertical ? Axis.vertical : Axis.horizontal,
-                          mainAxisSize: MainAxisSize.min,
-                          children: widget.children(vertical),
-                        ),
+                    : vertical
+                    ? SingleChildScrollView(
+                        child: Column(mainAxisSize: MainAxisSize.min, children: widget.children(true)),
+                      )
+                    : FabricSideScroll(
+                        child: Row(mainAxisSize: MainAxisSize.min, children: widget.children(false)),
                       ),
               ),
               if (widget.trailing != null) widget.trailing!,
@@ -319,8 +321,8 @@ class _StudyEdgeDockState extends State<StudyEdgeDock> with TickerProviderStateM
 /// All dock sizes are measured together, so collapsing, rotating and resizing
 /// cannot make independently positioned controls cover one another.
 class CanvasDockGroup extends StatefulWidget {
-  const CanvasDockGroup({super.key, required this.children, this.topInset = 0});
-  final double topInset;
+  const CanvasDockGroup({super.key, required this.children, this.topInset = 0, this.rightInset = 0});
+  final double topInset, rightInset;
   final List<StudyEdgeDock> children;
   @override
   State<CanvasDockGroup> createState() => _DockGroupState();
@@ -338,6 +340,7 @@ class _DockGroupState extends State<CanvasDockGroup> {
 
   @override
   Widget build(BuildContext context) => Positioned.fill(
+    right: widget.rightInset,
     child: _DockScope(
       group: this,
       child: CustomMultiChildLayout(
@@ -421,7 +424,8 @@ Rect studyDockRect(Size size, Size child, StudyDockPlacement p, List<Rect> occup
       };
       final rect = offset & child;
       fallback ??= rect;
-      if (occupied.every((r) => !r.inflate(4).overlaps(rect))) return rect;
+      // FittedBox scale can put an exactly fitting edge one ULP beyond the gap.
+      if (occupied.every((r) => !r.inflate(4 - precisionErrorTolerance).overlaps(rect))) return rect;
     }
   }
   return fallback!;

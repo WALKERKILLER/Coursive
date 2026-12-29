@@ -390,7 +390,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       chapters = saved;
       return saved;
     } catch (e) {
-      outlineError = '$e';
+      outlineError = errorText(e);
       if (!_disposed && e is ApiError && e.status == 409) {
         await reloadTimeline();
       }
@@ -596,6 +596,15 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     _lastPipSync = now;
     final drift = (p.state.position - main).inMilliseconds.abs();
     if (drift > 1200) p.seek(main);
+  }
+
+  Future<void> playRestored() async {
+    if (_disposed || _switching) return;
+    final at = positionMs;
+    await _loadMedia(l10n.commonLocal, at, null);
+    if (_disposed || _switching || sources.isEmpty) return;
+    position.value = Duration(milliseconds: at);
+    await play();
   }
 
   Future<void> openCitedTime(int ms) async {

@@ -23,9 +23,23 @@ func (s *Service) BeginSwitch(parent context.Context, in Settings) (Status, erro
 	if in.Kind != "off" && in.Kind != "folder" && in.Kind != "webdav" && in.Kind != "cloud" {
 		return Status{}, errors.New("不支持的同步方式")
 	}
-	ctx, cancel := context.WithTimeout(parent, 2*time.Minute)
+	ctx, cancel := context.WithTimeout(parent, 2*time.Hour)
 	s.mu.Lock()
 	s.loadLocked()
+	if in.Adopt {
+		// A confirmation covers only the library the learner was shown, so
+		// continue with the probed settings instead of the repeated ones.
+		if in.ConfirmGeneration != s.epoch || s.joinRetry == nil || s.joinRetry.Pair != in.Pair {
+			s.mu.Unlock()
+			cancel()
+			return Status{}, ErrConfirmJoin
+		}
+		in = *s.joinRetry
+		in.Pair = ""
+		in.Adopt = true
+	}
+	s.joinRetry = nil
+	s.cancelWatchLocked()
 	if s.switchCancel != nil {
 		s.switchCancel()
 	}
@@ -40,6 +54,9 @@ func (s *Service) BeginSwitch(parent context.Context, in Settings) (Status, erro
 	work := func() {
 		defer cancel()
 		err := s.switchConnection(ctx, in, epoch)
+		if err == nil && !s.Status().Embedded {
+			s.StopHost()
+		}
 		s.mu.Lock()
 		if s.epoch != epoch {
 			s.mu.Unlock()
@@ -49,6 +66,9 @@ func (s *Service) BeginSwitch(parent context.Context, in Settings) (Status, erro
 		if err != nil {
 			state.State = "failed"
 			state.Error = err.Error()
+			if errors.Is(err, ErrConfirmJoin) {
+				state.State = "confirm_join"
+			}
 			if errors.Is(err, ErrIncomplete) || errors.Is(err, errMissingMarker) {
 				state.State = "waiting"
 			}

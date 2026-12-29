@@ -1,4 +1,5 @@
 import 'canvas_config.dart';
+import 'drawer_topics.dart';
 import 'canvas_ports.dart';
 import 'study_drawer_view.dart';
 import 'study_drawer_workspace.dart';
@@ -17,7 +18,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:path/path.dart' as file_path;
-import 'package:provider/provider.dart';
 
 import 'study_attachment.dart';
 import 'study_document.dart';
@@ -29,7 +29,7 @@ class CanvasDrawer extends StatefulWidget {
   @override State<CanvasDrawer> createState() => CanvasDrawerState();
 }
 
-class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProviderStateMixin, CanvasDrawerView<CanvasDrawer>, CanvasDrawerWorkspace<CanvasDrawer> {
+class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProviderStateMixin, CanvasDrawerView<CanvasDrawer>, CanvasDrawerWorkspace<CanvasDrawer>, DrawerTopics<CanvasDrawer> {
   @override CanvasScope get owner => widget.owner;
   @override late final Api api;
   @override late final String canvas, workspace;
@@ -46,23 +46,10 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
   @override List<StudyCard> cardMatches = [];
   @override List<Map> lessonMatches = [];
   @override String? ignoredFocus;
-  @override String studyMode = 'chat';
+  @override String studyMode = 'propose';
   @override void selectStudyMode(String mode) => setState(() => studyMode = mode);
   @override bool localVisuals = true, localAutoApply = false;
   @override final activityExpanded = <String>{};
-  @override bool get visuals => context.read<UiPrefs?>()?.drawerVisuals ?? localVisuals;
-  @override bool get autoApply => context.read<UiPrefs?>()?.drawerAutoApply ?? localAutoApply;
-  @override void setVisuals(bool on) {
-    context.read<UiPrefs?>()?.update((p) => p.drawerVisuals = on);
-    setState(() => localVisuals = on);
-  }
-
-  @override void toggleDelivery() {
-    final on = !autoApply;
-    context.read<UiPrefs?>()?.update((p) => p.drawerAutoApply = on);
-    setState(() => localAutoApply = on);
-  }
-
   @override Future<void> undoQuiz(Map turn, Map quiz) async {
     try {
       final result = await api.post('${api.canvasPath(canvas)}/workspace-quiz/undo', {
@@ -202,7 +189,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     try {
       await ensureLoaded();
     } catch (error) {
-      if (mounted) setState(() => problem = '$error');
+      if (mounted) setState(() => problem = errorText(error, fallback: l10n.chatReadFailure));
       return;
     }
     if (!mounted || busy) return;
@@ -235,7 +222,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     } catch (error) {
       core.store.restore(before);
       turns = previous;
-      problem = '$error';
+      problem = errorText(error, fallback: l10n.drawerSaveFailed);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -279,7 +266,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
         } catch (e) {
           store.restore(before);
           turns = old;
-          problem = '$e';
+          problem = errorText(e, fallback: l10n.chatBranchFailed);
         } finally {
           if (mounted) setState(() => busy = false);
         }
@@ -313,7 +300,12 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       try {
         await api.cancelCanvasRun(id);
       } catch (error) {
-        if (mounted) setState(() => problem = '$error');
+        if (mounted) {
+          setState(() {
+            cancelling = false;
+            problem = errorText(error);
+          });
+        }
       }
     }
   }
@@ -390,7 +382,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
         if (mounted) {
           setState(() {
             if (input.text == draft) pendingDraft = draft;
-            problem = l10n.studyConversationSaveFailed('$error');
+            problem = errorText(error, fallback: l10n.drawerSaveFailed);
           });
         }
       }),
@@ -404,7 +396,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     }
     unawaited(
       ensureLoaded().catchError((Object error) {
-        if (mounted) setState(() => problem = '$error');
+        if (mounted) setState(() => problem = errorText(error, fallback: l10n.chatReadFailure));
       }),
     );
   }
@@ -471,7 +463,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     try {
       await _poll(turn, await api.canvasRun(job) as Map);
     } catch (error) {
-      if (mounted) setState(() => problem = '$error');
+      if (mounted) setState(() => problem = errorText(error));
     } finally {
       if (mounted) {
         setState(() {
@@ -545,7 +537,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       setState(() {});
       _latest();
     } catch (error) {
-      if (mounted) setState(() => problem = '$error');
+      if (mounted) setState(() => problem = errorText(error, fallback: l10n.chatReadFailure));
     }
   }
 
@@ -560,6 +552,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     final term = RegExp(r'(?:^|\s)@([^@\n]*)$').firstMatch(value)?.group(1);
     if (term == null) {
       setState(() {
+        if (problem == l10n.chatReferenceFailed) problem = null;
         matches = [];
         cardMatches = [];
         lessonMatches = [];
@@ -569,6 +562,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     final query = term.trim().toLowerCase();
     final doc = owner.document;
     setState(() {
+      if (problem == l10n.chatReferenceFailed) problem = null;
       matches = [];
       lessonMatches = [];
       cardMatches =
@@ -599,9 +593,9 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
           if (!mounted || searchTicket != ticket) return;
           setState(() => lessonMatches = rows.whereType<Map>().toList());
         }
-      } catch (error) {
-        if (mounted && ticket == searchTicket) {
-          setState(() => problem = '$error');
+      } catch (_) {
+        if (mounted && ticket == searchTicket && matches.isEmpty && cardMatches.isEmpty) {
+          setState(() => problem = l10n.chatReferenceFailed);
         }
       }
     });
@@ -644,13 +638,15 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       owner.toast(l10n.attUpload);
       return;
     }
-    final files = List.of(retryTurn == null ? core.files : (retryTurn['files'] as List? ?? []));
+    final digest = intent == 'digest' || retryTurn?['digest'] == true && retryTurn?['question'] == preset;
+    if (digest) intent = 'digest';
+    final files = digest ? const [] : List.of(retryTurn == null ? core.files : (retryTurn['files'] as List? ?? []));
     final question = (preset ?? input.text).trim();
     if (question.isEmpty || busy || binding > 0) return;
     try {
       await ensureLoaded();
     } catch (error) {
-      if (mounted) setState(() => problem = '$error');
+      if (mounted) setState(() => problem = errorText(error, fallback: l10n.chatReadFailure));
       return;
     }
     // Opening the saved session can resume a job while a new question is typed.
@@ -663,17 +659,18 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       shortcut ??= retry?.shortcut;
     }
     final draft = input.text;
-    final focus = retryTurn == null
+    final focus = digest ? <Map<String, dynamic>>[] : retryTurn == null
         ? List.of(chips)
         : [
             for (final c in (retryTurn['chips'] as List? ?? []).whereType<Map>())
               Map<String, dynamic>.from(c),
           ];
-    final ambient = retryTurn == null ? ambientFocus : retryTurn['ambient_focus'];
-    final useVisuals = visuals;
-    final mode = intent == 'hint' ? 'socratic' : intent == 'quiz' ? 'quiz' : intent != null || retryTurn != null ? 'chat' : studyMode;
+    final ambient = digest ? null : retryTurn == null ? ambientFocus : retryTurn['ambient_focus'];
+    final useVisuals = !digest && visuals;
+    final mode = studyMode=='handout' && (intent=='widget'||shortcut?['outputMode']=='widget') ? 'handout' : intent == 'hint' ? 'socratic' : intent == 'quiz' ? 'quiz' : intent != null || retryTurn != null ? 'chat' : studyMode;
     final apply = autoApply && mode == 'propose';
-    final inheriting = retryTurn == null ? List.of(copied) : <Map<String, dynamic>>[];
+    if ((studyMode=='chat'||studyMode=='socratic') && (intent=='widget'||shortcut?['outputMode']=='widget')) return;
+    final inheriting = retryTurn == null && !digest ? List.of(copied) : <Map<String, dynamic>>[];
     final receiptTurn = retryTurn ?? turns.lastOrNull;
     final receipts = {
       for (final a in (receiptTurn?['attachments'] as List? ?? []).whereType<Map>())
@@ -696,7 +693,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
           question == retryTurn['question'] &&
           (retryTurn['state'] == 'error' || retryTurn['result']?['recovery_action'] != null);
       if (!reuse && !core.store.canAppend(turns, inheriting.length + 1)) {
-        throw FormatException(l10n.drawerFull);
+        throw UserFacingError(l10n.drawerFull);
       }
       final doc = owner.document;
       final collecting = shortcut?['outputMode'] == 'collect';
@@ -704,10 +701,10 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       final flushed = await owner.mount.flush();
       if (!mounted || cancelling) return;
       if (!identical(doc, owner.document)) {
-        throw FormatException(l10n.studySelectionChanged);
+        throw UserFacingError(l10n.studySelectionChanged);
       }
       if (!flushed) {
-        throw FormatException(
+        throw UserFacingError(
           owner.repository.persistence.remotePending ||
                   (owner.repository.saveError is ApiError &&
                       (owner.repository.saveError as ApiError).status == 409)
@@ -732,6 +729,8 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       final id = reuse ? retryTurn['id'] as String : studyId();
       final next = <String, dynamic>{
         'id': id,
+        'topicId':retryTurn?['topicId']??(intent=='digest'?turns.last['topicId']:topicFor(turns,archived,ambient,question,id)),
+        if(intent=='digest')'digest':true,
         'question': question,
         'answer': '',
         'state': interrupted ? 'cancelled' : 'preparing',
@@ -786,7 +785,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
         rethrow;
       }
       if (!mounted) return;
-      if (retryTurn == null) core.sentFiles(api, session);
+      if (retryTurn == null && !digest) core.sentFiles(api, session);
       pending = next;
       turns = updated;
       rememberShortcut(id, intent, shortcut);
@@ -867,7 +866,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       if (!mounted) return;
       if (pending != null && !admitted) {
         pending['state'] = 'error';
-        pending['error'] = '$error';
+        pending['error'] = errorText(error);
         try {
           await _save(turns);
         } catch (_) {
@@ -876,7 +875,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       } else {
         loaded = false;
       }
-      if (mounted) setState(() => problem = '$error');
+      if (mounted) setState(() => problem = errorText(error));
     } finally {
       if (mounted) {
         setState(() {

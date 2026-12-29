@@ -63,7 +63,9 @@ Future<void> enclose(WidgetTester t, Rect rect) async {
 
 /// Attach the in-memory preview and explicitly consent to send its pixels.
 Future<void> allowImages(WidgetTester t) async {
-  if (find.text('附加选区图像').evaluate().isNotEmpty) {
+  if(find.byKey(const ValueKey('drawer-image-consent-0')).evaluate().isEmpty){
+    await t.tap(find.byKey(const ValueKey('study-skills')));
+    await t.pumpAndSettle();
     await t.tap(find.text('附加选区图像'));
   }
   await settleAsync(t);
@@ -72,6 +74,7 @@ Future<void> allowImages(WidgetTester t) async {
 }
 
 Future<void> send(WidgetTester t, SelectionApi api) async {
+  await t.pump();
   await t.tap(find.byTooltip('发送问题'));
   await t.pump();
   await t.pump(const Duration(milliseconds: 400));

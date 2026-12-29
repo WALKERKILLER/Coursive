@@ -97,6 +97,8 @@ void main() {
           ),
         ]);
       final key = await fixture.open(t, fixture.FixtureApi(seed.json()));
+      await t.tap(find.byKey(const ValueKey('study-tool-pen')));
+      await t.pumpAndSettle();
       final surface = find.byKey(const ValueKey('study-input'));
       final listener = t.widget(surface);
       final at = t.getTopLeft(surface);
@@ -173,7 +175,7 @@ void main() {
 
       await contact(50, pressure: .4);
       expect(
-        pdf.strokes.single.width * t.getSize(surface).width,
+        pdf.strokes.single.sampleWidth(0) * t.getSize(surface).width,
         closeTo(3 * brush.radiusScale(.7), .0001),
       );
       await contact(51, buttons: kPrimaryStylusButton);

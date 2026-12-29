@@ -1,4 +1,5 @@
 import 'canvas_ports.dart';
+import 'anchor_graph.dart';
 import 'canvas_link_geometry.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
@@ -6,6 +7,8 @@ import '../../widgets/states.dart' show showToast, ToastKind;
 
 import 'dart:async';
 import 'dart:convert' show utf8;
+import 'dart:collection' show LinkedHashMap;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:ui';
@@ -283,8 +286,8 @@ class _ConnectionSurfaceState extends State<CanvasConnectionSurface> with Single
         final hitBox = Rect.fromCircle(center: point, radius: radius);
         var nearest = double.infinity;
         for (final edge in base.document.connectionsIn(hitBox)) {
-          final route = base.visibleRoutes[edge.id];
-          final distance = route?.geometry.hit(point, radius);
+          final route = base.routeFor(edge.id);
+          final distance = route?.geometry.hit(point, radius, zoom: base.document.zoom);
           if (distance != null && distance <= nearest) {
             nearest = distance;
             hit = edge.id;
@@ -297,6 +300,8 @@ class _ConnectionSurfaceState extends State<CanvasConnectionSurface> with Single
           fit: StackFit.expand,
           children: [
             RepaintBoundary(child: CustomPaint(painter: base)),
+            for (final layer in base.passageLayers)
+              RepaintBoundary(child: CustomPaint(painter: layer)),
             RepaintBoundary(
               child: CustomPaint(
                 key: const ValueKey('study-connection-hover'),
@@ -311,7 +316,9 @@ class _ConnectionSurfaceState extends State<CanvasConnectionSurface> with Single
 }
 
 class _HoverStrokePainter extends CustomPainter {
-  _HoverStrokePainter(this.motion, this.base) : super(repaint: motion.progress);
+  _HoverStrokePainter(this.motion, this.base) : super(
+    repaint: Listenable.merge([motion.progress, base, ...base.passageLayers]),
+  );
   final _ConnectionSurfaceState motion;
   final CanvasConnectionPainter base;
 
@@ -320,12 +327,12 @@ class _HoverStrokePainter extends CustomPainter {
     if (motion.starts.isEmpty) return;
     canvas.save();
     canvas.translate(-base.stage.left, -base.stage.top);
-    for (final rect in base.labelRects) {
+    for (final rect in base.allLabels) {
       canvas.clipRect(rect, clipOp: ui.ClipOp.difference);
     }
     for (final id in motion.starts.keys) {
       final t = motion.amount(id);
-      final route = base.visibleRoutes[id];
+      final route = base.routeFor(id);
       if (t <= 0 || route == null || id == base.editingId) continue;
       final color = route.link.color == 0 ? base.chrome.accent : Color(route.link.color);
       canvas.drawPath(
@@ -344,18 +351,101 @@ class _HoverStrokePainter extends CustomPainter {
   bool shouldRepaint(_HoverStrokePainter old) => old.base != base;
 }
 
+typedef CanvasSourceEdge = (StudyCard, StudyAnchor);
+typedef CanvasEdgeGroup = (List<StudyConnection>, List<CanvasSourceEdge>);
+
 class CanvasConnectionPainter extends CustomPainter {
   CanvasConnectionPainter(
     this.document,
     this.stage,
     Listenable? repaint,
+    this.paintZoom,
     this.chrome,
     this.editingId,
     this.editingLabel,
     this.draggingId, {
     this.excluded,
     this.moving,
-  }) : super(repaint: repaint);
+    CanvasEdgeGroup? passages,
+  }) : _edges = passages ?? ([], []),
+       super(repaint: Listenable.merge([repaint, paintZoom])) {
+    if (passages != null) return;
+    if (moving != null) {
+      for (final child in document.cardsById(moving!.derived)) {
+        for (final anchor in child.sources) {
+          _edges.$2.add((child, anchor));
+        }
+      }
+      return;
+    }
+    // Group by the complete set of readers an edge follows. Revisions remain
+    // local even when both ends of a link are attached to scrolling passages.
+    final groups = LinkedHashMap<List<StudyCard>, CanvasEdgeGroup>(
+      equals: listEquals,
+      hashCode: Object.hashAll,
+    );
+    CanvasEdgeGroup group(Set<StudyCard> readers) {
+      if (readers.isEmpty) return _edges;
+      final ordered = readers.toList()..sort((a, b) => a.id.compareTo(b.id));
+      return groups.putIfAbsent(ordered, () => ([], []));
+    }
+    StudyCard? paper(String id) {
+      final stroke = document.strokeById(id);
+      return stroke?.space == InkSpace.markdown ? document.inkCard(stroke!) : null;
+    }
+    for (final edge in document.connectionsIn(stage)) {
+      if (excluded?.edgeIds.contains(edge.id) == true) continue;
+      final readers = <StudyCard>{
+        ?paper(edge.from),
+        ?paper(edge.to),
+      };
+      final anchor = edge.anchorLink;
+      if (anchor != null) {
+        for (final locator in [anchor.source, anchor.target]) {
+          if (locator.kind == 'text') {
+            final card = document.cardById(locator.card);
+            if (card != null) readers.add(card);
+          } else if (locator.kind == 'ink') {
+            readers.addAll(locator.strokeIds.map(paper).nonNulls);
+          }
+        }
+      }
+      group(readers).$1.add(edge);
+    }
+    for (final child in document.derivedCards) {
+      if (excluded?.derived.contains(child.id) == true) continue;
+      for (final anchor in child.sources) {
+        final readers = anchor.kind == 'ink'
+            ? anchor.strokeIds.map(paper).nonNulls.toSet()
+            : <StudyCard>{};
+        group(readers).$2.add((child, anchor));
+      }
+    }
+    for (final entry in groups.entries) {
+      final layer = CanvasConnectionPainter(
+        document, stage, Listenable.merge([
+          for (final card in entry.key) document.passageRevision(card),
+        ]), paintZoom, chrome, editingId, editingLabel, draggingId,
+        passages: entry.value,
+      );
+      passageLayers.add(layer);
+      for (final edge in entry.value.$1) {
+        _owners[edge.id] = layer;
+      }
+    }
+  }
+  final Listenable paintZoom;
+  final CanvasEdgeGroup _edges;
+  final passageLayers = <CanvasConnectionPainter>[];
+  final _owners = <String, CanvasConnectionPainter>{};
+  ConnectionRoute? routeFor(String id) => (_owners[id] ?? this).visibleRoutes[id];
+  Iterable<Rect> get allLabels sync* {
+    yield* labelRects;
+    for (final layer in passageLayers) {
+      yield* layer.labelRects;
+    }
+  }
+  static void Function(String)? debugOnPaintLink;
   final StudyTransformSession? excluded;
   final StudyTransformSession? moving;
   final StudyDocument document;
@@ -378,45 +468,68 @@ class CanvasConnectionPainter extends CustomPainter {
       ..color = chrome.accent.withValues(alpha: .58)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5 / d.zoom;
-    final children = moving == null
-        ? d.derivedCards.where((c) => excluded?.derived.contains(c.id) != true)
-        : d.cardsById(moving!.derived);
-    for (final child in children) {
+    for (final (child, anchor) in _edges.$2) {
       final b = endpoints.bounds(child.id);
       if (b == null) continue;
-      for (final anchor in child.sources) {
-        final a = anchor.kind == 'ink'
-            ? (d.linkedInkBounds(anchor.strokeIds, region: anchor.inkRegion, project: moving?.inkBounds) ??
-                  anchor.region)
-            : endpoints.bounds(anchor.objectId);
-        if (a == null || !a.expandToInclude(b).overlaps(viewport)) continue;
-        final start = _edgeTowards(a, b.center), end = _edgeTowards(b, a.center);
-        final mid = (start.dx + end.dx) / 2;
-        final curve = Path()
-          ..moveTo(start.dx, start.dy)
-          ..cubicTo(mid, start.dy, mid, end.dy, end.dx, end.dy);
-        // Bound path subdivision even if the two cards are kilometres apart.
-        canvas.save();
-        canvas.clipRect(viewport);
-        for (final m in curve.computeMetrics()) {
-          final step = math.max(10 / d.zoom, m.length / 512);
-          for (double t = 0; t < m.length; t += step) {
-            canvas.drawPath(m.extractPath(t, t + step / 2), dash);
-          }
+      final a = anchor.kind == 'ink'
+          ? (d.linkedInkBounds(anchor.strokeIds, region: anchor.inkRegion, project: moving?.inkBounds) ??
+                anchor.region)
+          : endpoints.bounds(anchor.objectId);
+      if (a == null || !a.expandToInclude(b).overlaps(viewport)) continue;
+      final start = _edgeTowards(a, b.center), end = _edgeTowards(b, a.center);
+      final mid = (start.dx + end.dx) / 2;
+      final curve = Path()
+        ..moveTo(start.dx, start.dy)
+        ..cubicTo(mid, start.dy, mid, end.dy, end.dx, end.dy);
+      // Bound path subdivision even if the two cards are kilometres apart.
+      canvas.save();
+      canvas.clipRect(viewport);
+      for (final m in curve.computeMetrics()) {
+        final step = math.max(10 / d.zoom, m.length / 512);
+        for (double t = 0; t < m.length; t += step) {
+          canvas.drawPath(m.extractPath(t, t + step / 2), dash);
         }
-        canvas.restore();
       }
+      canvas.restore();
     }
     visibleRoutes.clear();
     labelRects.clear();
-    final links = moving != null
-        ? moving!.links
-        : d.connectionsIn(viewport).where((e) => excluded?.edgeIds.contains(e.id) != true);
+    final links = moving?.links ?? _edges.$1;
+    // Impeller uses MSAA for these paths. Skia's analytic coverage differs
+    // for a multi-contour path, so preserve its individual draw calls.
+    final batch = ui.ImageFilter.isShaderFilterSupported
+        ? _StraightLinks(canvas, d.zoom)
+        : null;
     for (final curve in connectionPaths(d, endpoints, viewport, links: links)) {
       if (curve.link.id == draggingId) continue;
+      assert(() {
+        debugOnPaintLink?.call(curve.link.id);
+        return true;
+      }());
       visibleRoutes[curve.link.id] = curve;
       final selected = curve.link.id == editingId;
       final color = curve.link.color == 0 ? chrome.accent : Color(curve.link.color);
+      if (batch != null) {
+        final edge = curve.link;
+        if (!selected &&
+            edge.anchorLink == null &&
+            !(edge.showLabel && edge.label.isNotEmpty) &&
+            edge.direction != 'both' &&
+            curve.geometry.straight) {
+          batch.add(curve, color);
+          continue;
+        }
+        batch.flush();
+      }
+      if(curve.link.anchorLink case final a?){
+        for(final (p,end) in [(a.source,curve.geometry.start),(a.target,curve.geometry.end)]){
+          if(p.kind!='text')continue;
+          final line=d.passageViews[p.card]?.passageRect(p);
+          if(line==null||(line.center.dy-end.dy).abs()<1)continue;
+          final delta=Offset(0,line.center.dy<end.dy?-6/d.zoom:6/d.zoom);
+          canvas.drawPath(Path()..moveTo(end.dx-5/d.zoom,end.dy)..lineTo(end.dx,end.dy+delta.dy)..lineTo(end.dx+5/d.zoom,end.dy),Paint()..style=PaintingStyle.stroke..strokeWidth=2/d.zoom..color=color);
+        }
+      }
       final paint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round;
@@ -428,12 +541,15 @@ class CanvasConnectionPainter extends CustomPainter {
             ..strokeWidth = 10 / d.zoom,
         );
       }
-      canvas.drawPath(
-        curve.geometry.path,
-        paint
-          ..color = color.withValues(alpha: selected ? 1 : .74)
-          ..strokeWidth = (selected ? 3.5 : 1.8) / d.zoom,
-      );
+      paint
+        ..color = color.withValues(alpha: selected ? 1 : .74)
+        ..strokeWidth = (selected ? 3.5 : 1.8) / d.zoom;
+      final geometry = curve.geometry;
+      if (geometry.straight) {
+        canvas.drawLine(geometry.start, geometry.end, paint);
+      } else {
+        canvas.drawPath(geometry.path, paint);
+      }
       final metric = curve.geometry.metric;
       if (metric == null) continue;
       drawConnectionArrows(canvas, metric, curve.link.direction, color, d.zoom);
@@ -465,6 +581,7 @@ class CanvasConnectionPainter extends CustomPainter {
         text.dispose();
       }
     }
+    batch?.flush();
     canvas.restore();
   }
 
@@ -508,23 +625,39 @@ Iterable<ConnectionRoute> connectionPaths(
   final nodes = <String, (StudyCard?, Rect?)>{};
   (StudyCard?, Rect?) node(String id) => nodes.putIfAbsent(id, () {
     final card = endpoints.card(id);
-    return (card, card?.visualBounds ?? d.pluginById(id)?.rect);
+    return (card, card?.visualBounds ?? (d.strokeById(id)!=null?d.endpointBounds(id):d.pluginById(id)?.rect));
   });
   for (final link in links ?? d.connectionsIn(viewport)) {
     final (from, a) = node(link.from);
     final (to, b) = node(link.to);
     if (a == null || b == null) continue;
-    final start = from != null && link.fromEdge != null
+    var start = from != null && link.fromEdge != null
         ? StudyCardTransform(from).edgeCenter(link.fromEdge!)
         : _edgeTowards(a, b.center);
-    final end = to != null && link.toEdge != null
+    var end = to != null && link.toEdge != null
         ? StudyCardTransform(to).edgeCenter(link.toEdge!)
         : _edgeTowards(b, a.center);
+    Offset attach(Locator p,StudyCard card,Offset other,Offset fallback){
+      final body=sourceBounds(card);
+      final r=p.region;
+      if(r!=null)return body.topLeft+Offset(body.width*r.center.dx,body.height*r.center.dy);
+      if(p.kind!='text')return fallback;
+      final line=d.passageViews[card.id]?.passageRect(p);
+      if(line==null)return fallback;
+      return Offset(other.dx<body.center.dx?body.left:body.right,line.center.dy.clamp(body.top+math.min(36,body.height),body.bottom));
+    }
+    final anchor=link.anchorLink;
+    if(anchor!=null){
+      if(from!=null)start=attach(anchor.source,from,b.center,start);
+      if(to!=null)end=attach(anchor.target,to,a.center,end);
+      if(anchor.source.kind=='ink')start=d.linkedInkBounds(anchor.source.strokeIds)?.center??start;
+      if(anchor.target.kind=='ink')end=d.linkedInkBounds(anchor.target.strokeIds)?.center??end;
+    }
     final fixed = link.fromEdge != null && link.toEdge != null;
     final x = fixed ? from?.rect.center : null, y = fixed ? to?.rect.center : null;
     final geometry = endpoints.moving != null
-        ? linkCurve(start, end, x, y, d.zoom, fixed: fixed)
-        : d.linkGeometry.resolve(link.id, start, end, x, y, d.zoom, fixed: fixed);
+        ? linkCurve(start, end, x, y, fixed: fixed)
+        : d.linkGeometry.resolve(link.id, start, end, x, y, fixed: fixed);
     if (geometry.bounds.inflate(12 / d.zoom).overlaps(viewport)) {
       yield (link: link, geometry: geometry);
     }
@@ -538,7 +671,7 @@ StudyConnection? connectionAt(StudyDocument d, Offset point) {
   StudyConnection? hit;
   double nearest = double.infinity;
   for (final curve in connectionPaths(d, CanvasConnectionEndpoints(d), area)) {
-    final distance = curve.geometry.hit(point, radius);
+    final distance = curve.geometry.hit(point, radius, zoom: d.zoom);
     if (distance == null || distance > nearest) continue;
     nearest = distance;
     hit = curve.link;
@@ -546,26 +679,94 @@ StudyConnection? connectionAt(StudyDocument d, Offset point) {
   return hit;
 }
 
+// Preserve paint order by batching only contiguous, disjoint links. A
+// union box may reject a safe pair, but checking it is constant time.
+class _StraightLinks {
+  _StraightLinks(this.canvas, this.zoom);
+
+  final Canvas canvas;
+  final double zoom;
+  Rect? _bounds;
+  late Color _color;
+  late ConnectionRoute _first;
+  Path? _lines;
+  Path? _arrows;
+
+  void add(ConnectionRoute route, Color color) {
+    // A 9 px arrow reaches less than 10 px including its side. Leave 2 px
+    // for antialiasing, the same conservative extent as connectionPaths.
+    final rect = route.geometry.bounds.inflate(12 / zoom);
+    final box = _bounds;
+    if (box != null && (_color != color || box.overlaps(rect))) flush();
+    if (_bounds == null) {
+      _bounds = rect;
+      _first = route;
+      _color = color;
+      return;
+    }
+    _bounds = _bounds!.expandToInclude(rect);
+    if (_lines == null) {
+      _lines = Path();
+      _append(_first);
+    }
+    _append(route);
+  }
+
+  void _append(ConnectionRoute route) {
+    final g = route.geometry;
+    _lines!
+      ..moveTo(g.start.dx, g.start.dy)
+      ..lineTo(g.end.dx, g.end.dy);
+    if (route.link.direction == 'none') return;
+    final metric = g.metric;
+    if (metric != null) _arrow(_arrows ??= Path(), metric, metric.length, 9 / zoom);
+  }
+
+  void flush() {
+    if (_bounds == null) return;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..color = _color.withValues(alpha: .74)
+      ..strokeWidth = 1.8 / zoom;
+    if (_lines case final lines?) {
+      canvas.drawPath(lines, paint);
+      if (_arrows case final arrows?) canvas.drawPath(arrows, Paint()..color = _color);
+    } else {
+      final g = _first.geometry;
+      canvas.drawLine(g.start, g.end, paint);
+      if (g.metric case final metric?) {
+        drawConnectionArrows(canvas, metric, _first.link.direction, _color, zoom);
+      }
+    }
+    _bounds = null;
+    _lines = _arrows = null;
+  }
+}
+
+bool _arrow(Path path, ui.PathMetric metric, double offset, double length) {
+  final tangent = metric.getTangentForOffset(offset);
+  if (tangent == null) return false;
+  final back = tangent.vector * length;
+  final base = tangent.position - back;
+  final side = Offset(-back.dy, back.dx) * .48;
+  path
+    ..moveTo(tangent.position.dx, tangent.position.dy)
+    ..lineTo(base.dx + side.dx, base.dy + side.dy)
+    ..lineTo(base.dx - side.dx, base.dy - side.dy)
+    ..close();
+  return true;
+}
+
 void drawConnectionArrows(Canvas canvas, ui.PathMetric metric, String direction, Color color, double zoom) {
   void arrow(double at, double sign) {
-    final t = metric.getTangentForOffset(at);
-    if (t == null) return;
-    final back = t.vector * (sign * 9 / zoom);
-    final base = t.position - back;
-    final side = Offset(-back.dy, back.dx) * .48;
-    canvas.drawPath(
-      Path()
-        ..moveTo(t.position.dx, t.position.dy)
-        ..lineTo(base.dx + side.dx, base.dy + side.dy)
-        ..lineTo(base.dx - side.dx, base.dy - side.dy)
-        ..close(),
-      Paint()..color = color,
-    );
+    final path = Path();
+    if (_arrow(path, metric, at, sign * 9 / zoom)) canvas.drawPath(path, Paint()..color = color);
   }
 
   if (direction != 'none') arrow(metric.length, 1);
   if (direction == 'both') arrow(0, -1);
 }
 
-Path cardLinkPath(Offset start, Offset end, Offset? from, Offset? to, double zoom) =>
-    linkCurve(start, end, from, to, zoom).path;
+Path cardLinkPath(Offset start, Offset end, Offset? from, Offset? to) =>
+    linkCurve(start, end, from, to).path;

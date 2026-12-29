@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:coursive/core/locator.dart' show Locator;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -13,6 +14,7 @@ import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:coursive/widgets/md_reader.dart';
+import 'package:coursive/widgets/toast.dart';
 import 'package:coursive/features/study_canvas/study_drawer_view.dart';
 import 'package:coursive/widgets/ui_fabric/components/plot.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_context.dart';
@@ -39,7 +41,7 @@ Future<void> selectWord(WidgetTester t, int from, int to) => selectRange(t,
         .first,
   ), from, to);
 
-Future<void> selectRange(WidgetTester t, RenderParagraph paragraph, int from, int to) async {
+Future<void> selectRange(WidgetTester t, RenderParagraph paragraph, int from, int to, {ui.PointerDeviceKind kind = ui.PointerDeviceKind.mouse}) async {
   final rect = paragraph.getBoxesForSelection(
     TextSelection(baseOffset: from, extentOffset: to),
   );
@@ -49,7 +51,7 @@ Future<void> selectRange(WidgetTester t, RenderParagraph paragraph, int from, in
   final end = paragraph.localToGlobal(
     rect.last.toRect().centerRight - const Offset(.2, 0),
   );
-  final pointer = await t.startGesture(start, kind: ui.PointerDeviceKind.mouse);
+  final pointer = await t.startGesture(start, kind: kind);
   await pointer.moveTo(Offset.lerp(start, end, .5)!);
   await t.pump();
   await pointer.moveTo(end);
@@ -348,11 +350,24 @@ void main() {
     await t.pumpAndSettle();
     expect(state.document!.cards.where((c)=>c.canvasAside),isEmpty);
     await t.enterText(find.byKey(const ValueKey('drawer-input')), '这是什么意思？');
+    await t.pump();
     await t.tap(find.byTooltip('发送问题'));await t.pumpAndSettle();
     final chip=api.request!['drawer']['chips'].single;
     expect((chip['object_id'],chip['quote']),('md','process'));
     expect(api.request?['context_scope'],'selected');
     expect(api.conversations.values.single['turns'].single['answer'],'旁问回答：这是什么意思？');
+    await fixture.close(t);
+  });
+
+  testWidgets('arrow pen selects a passage without long press or ink', (t) async {
+    final api = _NotebookAsideApi((sheet()..cards.add(imported())).json());
+    final state = (await fixture.open(t, api, notebookId: _NotebookAsideApi.id)).currentState!;
+    final paragraph = t.renderObject<RenderParagraph>(find.byWidgetPredicate(
+      (w) => w is RichText && w.text.toPlainText() == line).first);
+    await selectRange(t, paragraph, 0, 7, kind: ui.PointerDeviceKind.stylus);
+    expect(state.document!.strokes, isEmpty);
+    expect(find.text('旁问'), findsOneWidget);
+    expect(find.text(l10n.studyAddAnnotation), findsOneWidget);
     await fixture.close(t);
   });
 
@@ -501,7 +516,7 @@ void main() {
       final frame = find.byKey(const ValueKey('study-card/md'));
       await t.tap(find.descendant(of: frame, matching: find.byTooltip(l10n.studyCardMore)));
       await t.pumpAndSettle();
-      await t.tap(find.text('编辑 Markdown'));
+      await t.tap(find.text('编辑 Markdown').hitTestable());
       await t.pumpAndSettle();
     }
     await edit();
@@ -541,6 +556,12 @@ void main() {
     expect(t.widget<TextField>(editor).controller!.text, '我的草稿');
     await t.tap(find.byTooltip(l10n.commonCancel));
     await t.pumpAndSettle();
+    // The recovery pill can temporarily cover the first menu item on Linux.
+    final recovery = Toast.of(key.currentContext!).current!;
+    expect(recovery.action, l10n.studyCanvasRecoverDraft);
+    await t.pump(recovery.lifetime);
+    await t.pumpAndSettle();
+    expect(find.text(l10n.studyCanvasRecoverDraft), findsNothing);
     await edit();
     expect(t.widget<TextField>(editor).controller!.text, '外部修改');
     await fixture.close(t);
@@ -743,6 +764,7 @@ void main() {
     await t.tap(find.text('旁问'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), '在这句话里是什么意思');
+    await t.pump();
     await t.tap(find.byTooltip('发送问题'));
     for (var i = 0; i < 10 && api.polls == 0; i++) {
       await t.pump(const Duration(milliseconds: 100));
@@ -788,6 +810,7 @@ void main() {
         for (var i = 1; i <= 40; i++) '用于模拟较长回复的第 $i 段。',
       ].join('\n\n');
       await t.enterText(input, question);
+      await t.pump();
       await t.tap(send);
       await t.pumpAndSettle();
 
@@ -846,7 +869,7 @@ void main() {
   });
 
   testWidgets(
-    'the selected Markdown corner reflows text and independently grows the viewport',
+    'the selected Markdown corner scales fixed-width text and independently grows the viewport',
     (t) async {
       final card = imported()..text = List.filled(70, 'lecture').join(' ');
       final api = fixture.FixtureApi((sheet()..cards.add(card)).json());
@@ -870,7 +893,8 @@ void main() {
       await t.pumpAndSettle();
       expect(current.rect.width, closeTo(original.width + 160, .01));
       expect(current.rect.height, original.height);
-      expect(paragraph().size.height, lessThan(previousHeight));
+      expect(paragraph().size.height, previousHeight);
+      expect(current.paperWidth,760);
       await t.drag(grip, const Offset(0, 80));
       await t.pumpAndSettle();
       expect(current.rect.height, closeTo(original.height + 80, .01));
@@ -977,7 +1001,7 @@ void main() {
     );
     expect(reopened.currentState!.document!.cards.where((c)=>c.canvasAside),isEmpty);
     final input=find.byKey(const ValueKey('drawer-input'));
-    await t.enterText(input,'进程是什么？');await t.tap(find.byTooltip('发送问题'));await t.pumpAndSettle();
+    await t.enterText(input,'进程是什么？');await t.pump();await t.tap(find.byTooltip('发送问题'));await t.pumpAndSettle();
     final turn=api.conversations.values.single['turns'].single;
     expect(turn['chips'].single['anchor']['start'],raw.indexOf('process')+'# 新标题\n\n'.length);
     expect(turn['answer'],'旁问回答：进程是什么？');
@@ -1306,7 +1330,7 @@ void main() {
       verifyMarks(hasNote: true);
       final d = key.currentState!.document!;
       final sourceCard = d.cards.first;
-      sourceCard.rect = Rect.fromLTWH(240, 200, 170, 400);
+      sourceCard.paperWidth = 170;
       d.changed();
       await t.pumpAndSettle();
       expect(boxes(12, 19).first.top, greaterThan(boxes(0, 7).first.top));
@@ -1396,7 +1420,7 @@ void main() {
     }
 
     final doc = key.currentState!.document!;
-    doc.cards.first.rect = const Rect.fromLTWH(240, 200, 220, 400);
+    doc.cards.first.paperWidth = 220;
     doc.changed();
     await t.pumpAndSettle();
     final lines = paragraph
@@ -1504,6 +1528,29 @@ void main() {
     },
   );
 
+  testWidgets('passage anchors track scroll and a reading highlight never edits Markdown',(t)async{
+    final original=imported();
+    final key=await fixture.open(t,fixture.FixtureApi((sheet()..cards.add(original)).json()));
+    final d=key.currentState!.document!;
+    await selectWord(t,0,7);
+    await t.tap(find.byKey(const ValueKey('mark-yellow')));
+    await t.pumpAndSettle();
+    final card=d.cards.single;
+    expect(card.text,original.text);
+    expect(card.readingMarks.single['style'],'yellow');
+    expect(StudyDocument.fromJson(d.json()).cards.single.readingMarks,card.readingMarks);
+    final view=d.passageViews[card.id]!;
+    final point=Locator.read({'kind':'text','card':card.id,'start':card.text.indexOf('process'),'end':card.text.indexOf('process')+7,'quote':'process'})!;
+    final before=view.passageRect(point)!;
+    final scroll=t.state<ScrollableState>(find.descendant(of:find.byKey(const PageStorageKey('study-reader/md')),matching:find.byType(Scrollable)).first).position;
+    scroll.jumpTo(80);
+    await t.pumpAndSettle();
+    expect(before.top-view.passageRect(point)!.top,closeTo(80,.01));
+    await d.undo();
+    expect(d.cards.single.readingMarks,isEmpty);
+    await fixture.close(t);
+  });
+
   testWidgets(
     'passage selection offers only app actions and standard text actions',
     (t) async {
@@ -1549,22 +1596,14 @@ void main() {
         region.contextMenuButtonItems.map((item) => item.label),
         containsAll(['外部搜索', '外部问答']),
       );
-      final menu = t.widget<AdaptiveTextSelectionToolbar>(
-        find.byType(AdaptiveTextSelectionToolbar),
-      );
-      expect(
-        menu.buttonItems!
-            .where((item) => item.type == ContextMenuButtonType.custom)
-            .map((item) => item.label),
-        ['加注释', '旁问', '编辑 Markdown'],
-      );
-      final expected = [
-        ContextMenuButtonType.copy,
-        ContextMenuButtonType.selectAll,
-        if (defaultTargetPlatform == TargetPlatform.android)
-          ContextMenuButtonType.share,
-      ];
-      expect(menu.buttonItems!.map((item) => item.type), containsAll(expected));
+      for(final label in ['加注释','旁问','编辑 Markdown']){
+        expect(find.text(label),findsOneWidget);
+      }
+      expect(find.byIcon(Icons.circle),findsAtLeastNWidgets(4));
+      expect(find.byIcon(Icons.format_underline),findsOneWidget);
+      expect(find.byIcon(Icons.strikethrough_s),findsOneWidget);
+      expect(find.text('外部搜索'),findsNothing);
+      expect(find.text('外部问答'),findsNothing);
       await t.tap(find.text('加注释'));
       await t.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
@@ -1605,7 +1644,7 @@ void main() {
       await t.pumpAndSettle();
       final input=find.byKey(const ValueKey('drawer-input'));
       expect(t.widget<TextField>(input).controller!.text,isEmpty);
-      await t.enterText(input,'这是什么意思？');await t.tap(find.byTooltip('发送问题'));await t.pumpAndSettle();
+      await t.enterText(input,'这是什么意思？');await t.pump();await t.tap(find.byTooltip('发送问题'));await t.pumpAndSettle();
       final chip=api.request!['drawer']['chips'].single;
       expect((chip['object_id'],chip['quote']),(a.objectId,'process and'));
       expect((chip['anchor']['start'],chip['anchor']['end']),(a.start,a.end));
@@ -1616,7 +1655,7 @@ void main() {
 
   for (final doc in ['markdown', 'pdf']) {
     testWidgets(
-      'hand pans across $doc and arrow returns ownership to the reader',
+      'horizontal $doc drag pans and vertical drags respect actual scroll range',
       (t) async {
         final card = doc == 'pdf' ? pdf.pdf() : imported();
         final key = await fixture.open(
@@ -1637,7 +1676,7 @@ void main() {
         final where = origin + original.center + d.camera;
         await t.dragFrom(where, const Offset(0, -55));
         await t.pumpAndSettle();
-        expect(d.camera, const Offset(65, 45));
+        expect(d.camera, Offset(65, doc == 'markdown' ? 45 : -10));
         if (doc == 'markdown') {
           final scroller = find
               .descendant(

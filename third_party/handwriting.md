@@ -1,0 +1,17 @@
+# Editable ink centerlines
+
+The independent data files in [the asset bundle](../app/assets/handwriting/) retain the following terms. The application samples only the paths for requested characters.
+
+* [MakeMeAHanzi graphics](https://github.com/skishore/makemeahanzi/tree/bddc96d41bef78427ed0e034e9f7e31d71fd1b92) derives from Arphic PL KaitiM GB and PL UKai. Copyright © 1999 Arphic Technology Co., Ltd. On 2026-12-27 Coursive extracted medians, inverted Y, quantized coordinates and added a Unicode index. The entire modified data file, han.bin, is freely available under the [Arphic Public License](centerlines/APL/english/ARPHICPL.TXT). See [upstream notices](centerlines/COPYING). No dictionary data is included.
+* [Hershey font data](https://github.com/kamalmostafa/hershey-fonts/tree/1356bf2f83d380fcef68c887e88675eb9d445d86/hershey-fonts) was created by Dr. A. V. Hershey at the U.S. National Bureau of Standards. James Hurt created the distribution format. Coursive converted rowmans and greeks into indexed polylines in simplex.bin and added geometric operators. See the [full acknowledgements and use restrictions](centerlines/hershey-fonts.notes). No library code is included.
+
+To regenerate both assets, run [pack.py](centerlines/pack.py) with the two pinned repository roots in the order above and the output directory. Distribute the bundled license and acknowledgements alongside the data files.
+
+## Distribution boundary
+
+The [loader](../app/lib/features/study_canvas/ink_centerlines.dart) reads indexed coordinate tables from two separate binary assets. The program and the [converter](centerlines/pack.py) contain no font code or embedded glyph outlines. The original notices and complete modified tables travel alongside the executable as independently extractable files. The [asset checks](../app/test/ink_beautify_test.dart) verify both notices in the Flutter bundle and the modification notice in each data file.
+
+- **Han.** [Arphic-1999](https://spdx.org/licenses/Arphic-1999.html) sections 0–2 cover the format conversion. Chargeable distribution is permitted subject to the original terms. Keep the license unchanged, identify the conversion and date inside the file and make the complete modified table freely redistributable under those terms. Section 5 prohibits further restrictions on recipients. The [FSF license list](https://www.gnu.org/licenses/license-list.html#Arphic) flags GPL incompatibility. There is no permission here to relicense the table as AGPL or as proprietary data.
+- **Simplex.** The [Hershey terms](centerlines/hershey-fonts.notes) permit commercial use with both credits. Preserve the full notice including the format credit to James Hurt. The indexed byte coordinates produced by the converter use a separate format from the restricted U.S. NTIS distribution.
+
+The distribution relies on the separate-work provisions of Arphic section 2 and [AGPL-3.0-only section 5](https://spdx.org/licenses/AGPL-3.0-only.html). On 2026-12-29 the maintainer confirmed that the packaged tables are independent data and that they may ship under their own terms in the current distribution channels, the GitHub release packages. A new channel needs the same check before publication. If this separation cannot be maintained, withhold the affected distribution pending a separately licensed replacement. An outline font alone lacks the pen order and centerlines required by the [fitter](../app/lib/features/study_canvas/ink_fit.dart). Replacement requires both an appropriate license and equivalent ordered paths.

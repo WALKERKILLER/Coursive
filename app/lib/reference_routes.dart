@@ -1,3 +1,4 @@
+import 'core/api.dart' show errorText;
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -51,7 +52,7 @@ void routeReference(
       showDialog<void>(context:context,builder:(ctx) => AlertDialog(
         title: Text(ref.path),
         content: SizedBox(width:700,child:FutureBuilder<dynamic>(future:source,builder:(ctx,snapshot){
-          if(snapshot.hasError) return SelectableText(snapshot.error.toString());
+          if(snapshot.hasError) return SelectableText(errorText(snapshot.error!));
           if(!snapshot.hasData) return const Center(child:CircularProgressIndicator());
           final data=snapshot.data as Map;
           return SingleChildScrollView(child:Column(mainAxisSize: MainAxisSize.min, children:[
@@ -132,7 +133,9 @@ Future<void> _openLibraryLink(BuildContext context, Uri uri) async {
         final object = target['objectId'] as String?;
         if (context.mounted) {
           await openCanvasSummary(context, metadata,
-          initialCardId: q['ink'] == '1' ? 'ink/$object' : object);
+          initialCardId: q['ink'] == '1' ? 'ink/$object' :
+              object != null && (q.containsKey('page')||q.containsKey('t'))
+                  ? (target['uri'] as String) : object);
         }
       case 'material':
         final path = target['path'] as String;
@@ -147,6 +150,6 @@ Future<void> _openLibraryLink(BuildContext context, Uri uri) async {
           course==null ? const MaterialsPage() : CoursePage(courseId:course)));
     }
   } catch (e) {
-    if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('$e')));
+    if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(errorText(e))));
   }
 }

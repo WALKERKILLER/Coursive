@@ -33,12 +33,10 @@ final _destination = RegExp(
   r'^coursive://(?:(?:seek|lecture/[\w:-]{1,100})\?t=[0-9]{1,8}|card/[\w:-]{1,100}|canvas/[\w:-]{1,100}/[\w:-]{1,100}(?:\?page=[1-9][0-9]{0,6})?)$',
 );
 
-CoursiveRef? widgetJump(String link) =>
-    _destination.hasMatch(link) ? CoursiveRef.parse(link) : null;
+CoursiveRef? widgetJump(String link) => _destination.hasMatch(link) ? CoursiveRef.parse(link) : null;
 
 Map<String, String> widgetColors(ColorScheme scheme) {
-  String color(Color c) =>
-      '#${(c.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0')}';
+  String color(Color c) => '#${(c.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0')}';
   final dark = scheme.brightness == Brightness.dark;
   return {
     '--bg': 'transparent',
@@ -220,8 +218,7 @@ String _markup(String source, {String? nonce}) {
       source.length > 256 << 10 ||
       utf8.encode(source).length > 256 << 10 ||
       source.contains('\x00') ||
-      vector &&
-          RegExp('<!(doctype|entity)', caseSensitive: false).hasMatch(source) ||
+      vector && RegExp('<!(doctype|entity)', caseSensitive: false).hasMatch(source) ||
       !vector && source.contains('<!--')) {
     throw const FormatException();
   }
@@ -239,10 +236,7 @@ String _markup(String source, {String? nonce}) {
     if (!vector && (tag == 'style' || tag == 'script')) {
       final raw = node.text;
       if (node.attributes.containsKey('src') ||
-          RegExp(
-            r'</(?:script|style)|<!--',
-            caseSensitive: false,
-          ).hasMatch(raw)) {
+          RegExp(r'</(?:script|style)|<!--', caseSensitive: false).hasMatch(raw)) {
         throw const FormatException();
       }
       if (tag == 'script') {
@@ -262,30 +256,19 @@ String _markup(String source, {String? nonce}) {
           (vector ||
               !_attrs.contains(key) &&
                   !_safeName.hasMatch(key) &&
-                  !(tag == 'img' &&
-                      key == 'src' &&
-                      value.startsWith('data:image/')))) {
+                  !(tag == 'img' && key == 'src' && value.startsWith('data:image/')))) {
         continue;
       }
       if (vector &&
           (value.contains('\\') ||
               value.contains('/*') ||
-              RegExp('url|:|/', caseSensitive: false).hasMatch(value) &&
-                  !_localPaint.hasMatch(value))) {
+              RegExp('url|:|/', caseSensitive: false).hasMatch(value) && !_localPaint.hasMatch(value))) {
         continue;
       }
       if (!vector &&
           tag == 'input' &&
           key == 'type' &&
-          !const {
-            'text',
-            'number',
-            'range',
-            'checkbox',
-            'radio',
-            'button',
-            'color',
-          }.contains(value)) {
+          !const {'text', 'number', 'range', 'checkbox', 'radio', 'button', 'color'}.contains(value)) {
         continue;
       }
       out.write(' $key="${_escape.convert(value)}"');
@@ -309,8 +292,7 @@ String _markup(String source, {String? nonce}) {
         write(node, 0);
       }
     }
-    int ends(String name) =>
-        RegExp('</$name', caseSensitive: false).allMatches(source).length;
+    int ends(String name) => RegExp('</$name', caseSensitive: false).allMatches(source).length;
     if (scripts != ends('script') || styles != ends('style')) {
       throw const FormatException();
     }
@@ -322,7 +304,17 @@ String cleanWidgetSvg(String source) => _markup(source);
 
 String _json(Object value) => jsonEncode(value).replaceAll('<', r'\u003c');
 
-String widgetPage(String source, String state, Map<String, String> theme) {
+String widgetPage(
+  String source,
+  String state,
+  Map<String, String> theme, {
+  String title = "",
+  bool preview = false,
+  double initialScale = 1,
+}) {
+  // Android may cache a clipped iframe backing surface if the first scale
+  // arrives only after page finish. Size the first paint at the live zoom.
+  final scale = !preview && initialScale.isFinite && initialScale > 0 ? initialScale : 1.0;
   final rng = Random.secure();
   final nonce = base64Encode(List.generate(24, (_) => rng.nextInt(256)));
   final body = _markup(source, nonce: nonce);
@@ -335,9 +327,28 @@ String widgetPage(String source, String state, Map<String, String> theme) {
 <meta name="referrer" content="no-referrer"><meta http-equiv="x-dns-prefetch-control" content="off">''';
   final frame =
       '''<!doctype html><html><head><meta charset="utf-8">$csp
-<style>*{box-sizing:border-box}body{margin:0;padding:10px;font:14px/1.45 system-ui;color:var(--fg);background:var(--bg);overflow-wrap:anywhere}
-button,input,textarea,select{font:inherit;accent-color:var(--primary);border:1px solid var(--border);border-radius:6px;color:inherit;background:var(--card);padding:.35em .65em;max-width:100%}
-button{cursor:pointer;background:var(--primary);color:var(--primary-fg)}canvas,svg,img{max-width:100%}table{border-collapse:collapse}td,th{padding:.4em;border:1px solid var(--card-border)}</style>
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;padding:clamp(12px,3vw,24px);font:14px/1.6 system-ui;color:var(--fg);background:var(--card);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+:where(h1,h2,h3,p){margin:.3em 0 .65em}h1{font-size:1.22rem;line-height:1.3}
+button,input,textarea,select{font:inherit;accent-color:var(--primary);border:1px solid var(--card-border);border-radius:10px;color:inherit;background:var(--card);padding:.44em .85em;max-width:100%}
+button{cursor:pointer;color:var(--primary);background:color-mix(in srgb,var(--primary) 9%,var(--card));font-weight:550;transition:background .14s}
+button:hover{background:color-mix(in srgb,var(--primary) 16%,var(--card))}
+button[aria-pressed=true],button[aria-selected=true],button.primary{background:var(--primary);color:var(--primary-fg)}
+h2,h3{font-weight:650;line-height:1.32;text-wrap:balance}small,figcaption{color:var(--muted)}
+figure{margin:1em auto}math{font-size:1.12em}output{font-variant-numeric:tabular-nums;font-weight:600}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+[data-focus]{cursor:pointer;transition:background-color .12s,box-shadow .12s}
+[data-focus].coursive-focus{background-color:color-mix(in srgb,var(--primary) 15%,transparent);box-shadow:0 0 0 2px var(--primary);border-radius:4px}
+svg [data-focus].coursive-focus{filter:drop-shadow(0 0 3px var(--primary));stroke:var(--primary)}
+@media(prefers-reduced-motion:reduce){[data-focus]{transition:none}}
+:where([role=tablist],.segmented){display:flex;gap:4px;flex-wrap:wrap;padding:4px;border-radius:18px;background:color-mix(in srgb,var(--fg) 5%,transparent)}
+:where([role=tablist],.segmented) button{border:0;border-radius:99px}
+input[type=range]{cursor:pointer;width:100%;padding:0;border:0}
+code,pre,kbd{font: .93em/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
+canvas,svg,img{max-width:100%}table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--card-border);border-radius:12px;overflow:hidden}
+td,th{padding:.48em .7em;text-align:start}th{color:var(--muted);font-weight:550}tr+tr td,thead+tbody tr:first-child td{border-top:1px solid var(--card-border)}
+</style>
 <script nonce="$nonce">(()=>{
   for (const key of ['RTCPeerConnection','webkitRTCPeerConnection','WebTransport','open']) {
     Object.defineProperty(window,key,{value:undefined,configurable:false,writable:false});
@@ -350,6 +361,42 @@ button{cursor:pointer;background:var(--primary);color:var(--primary-fg)}canvas,s
   addEventListener('message', e=>{if(e.source===parent && e.data?.theme)apply(e.data.theme)});
   let state=JSON.parse(${_json(initial)});
   const send = data => parent.postMessage(data,'*');
+  let pinned='', last='', failed=false;
+  const highlight = key => {
+    if (last===key) return;
+    last=key;
+    document.querySelectorAll('[data-focus]').forEach(el=>{
+      el.classList.toggle('coursive-focus',!!key && el.getAttribute('data-focus')===key);
+    });
+  };
+  const keyOf = el => el?.closest?.('[data-focus]')?.getAttribute('data-focus')||'';
+  document.addEventListener('pointerover',e=>{if(e.pointerType!=='touch')highlight(keyOf(e.target)||pinned)},true);
+  document.addEventListener('pointerout',e=>highlight(keyOf(e.relatedTarget)||pinned),true);
+  document.addEventListener('focusin',e=>highlight(keyOf(e.target)||pinned),true);
+  document.addEventListener('focusout',()=>highlight(pinned),true);
+  document.addEventListener('click',e=>{
+    const k=keyOf(e.target);
+    pinned=k===pinned?'':k;
+    highlight(pinned);
+  },true);
+  const reportError = () => {
+    if (!failed) send({diagnostic:'script'});
+    failed=true;
+  };
+  window.onerror=reportError;
+  addEventListener('unhandledrejection',reportError);
+  let overflow=false, queued=false;
+  const measure = () => {
+    if (queued) return;
+    queued=true;
+    requestAnimationFrame(()=>{
+      queued=false;
+      const over=document.documentElement.scrollWidth>document.documentElement.clientWidth+2;
+      if (over!==overflow) send({diagnostic:over?'overflow':'fit'});
+      overflow=over;
+      send({height:Math.ceil(document.body.getBoundingClientRect().height)});
+    });
+  };
   const bounded = (v,n=0) => !v || typeof v!=='object' || n<32 && Object.values(v).every(x=>bounded(x,n+1));
   Object.defineProperty(window,'coursive',{value:Object.freeze({
     getState:()=>JSON.parse(JSON.stringify(state)),
@@ -367,16 +414,28 @@ button{cursor:pointer;background:var(--primary);color:var(--primary-fg)}canvas,s
     },
     jump(uri){if(typeof uri==='string' && uri.length<=256)send({jump:uri})}
   })});
-  addEventListener('DOMContentLoaded',()=>new ResizeObserver(()=>{
-    send({height:Math.ceil(document.body.getBoundingClientRect().height)});
-  }).observe(document.body));
+  addEventListener('DOMContentLoaded',()=>{
+    const heading=document.querySelector('body>h1:first-child,body>main:first-child>h1:first-child');
+    if(heading && heading.textContent.trim()===${_json(title)})heading.hidden=true;
+    new ResizeObserver(measure).observe(document.body);
+    new MutationObserver(measure).observe(document.body,{subtree:true,childList:true,attributes:true,characterData:true});
+    addEventListener('resize',measure);
+    measure();
+  });
 })();</script></head><body>$body</body></html>''';
-  return '''<!doctype html><html><head><meta charset="utf-8">$csp
+  return '''<!doctype html><html style="--view-scale:$scale"><head><meta charset="utf-8">$csp
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{margin:0}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style></head><body>
+<style>html,body{margin:0;overflow:hidden}
+iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;
+width:calc(100% / var(--view-scale,1));height:calc(100% / var(--view-scale,1));
+transform:scale(var(--view-scale,1))}</style></head><body>
 <script nonce="$nonce">
 addEventListener('message',e=>{
   if(e.source!==document.querySelector('iframe')?.contentWindow)return;
+  if(${preview ? 'true' : 'false'}){
+    if(Number.isFinite(e.data?.height))document.querySelector('iframe').style.height=Math.min(1800,Math.ceil(e.data.height))+'px';
+    return;
+  }
   try{const raw=JSON.stringify(e.data);if(raw.length<=16416)window.WidgetBridge.postMessage(raw)}catch{}
 });
 </script><iframe sandbox="allow-scripts" srcdoc="${_escape.convert(frame)}"></iframe></body></html>''';

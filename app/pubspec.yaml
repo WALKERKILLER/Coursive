@@ -7,6 +7,7 @@ environment:
   sdk: ^3.13.5
 
 dependencies:
+  qr: ^3.0.3
   crypto: ^3.0.8
   animations: ^3.0.0
   dynamic_color: ^2.1.0
@@ -50,6 +51,7 @@ flutter:
   # Strings live in lib/l10n/app_zh.arb; see lib/l10n/l10n.dart.
   generate: true
   assets:
+    - assets/handwriting/
     - assets/plugin_previews/
     - assets/providers/
     - assets/brands/

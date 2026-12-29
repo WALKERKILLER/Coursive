@@ -1,3 +1,5 @@
+import '../../core/api.dart' show errorText;
+import 'canvas_portal.dart';
 import 'study_media_reconnect.dart';
 import 'canvas_config.dart';
 import 'study_ui_fabric_bridge.dart';
@@ -26,6 +28,7 @@ import 'dart:math' as math;
 
 import 'evidence_navigation.dart';
 import 'markdown_passage_locator.dart';
+import 'markdown_paper_window.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -33,9 +36,11 @@ import 'package:gpt_markdown/gpt_markdown.dart' show GptMarkdownTheme, TableOver
 import 'package:url_launcher/url_launcher.dart';
 
 import 'study_canvas_papers.dart';
+import 'study_canvas_paint.dart' show inkPaperTone;
 import 'study_conversation_ui.dart';
 import 'study_desk_rich.dart';
 import 'study_document.dart';
+import 'retained_ink.dart';
 import 'study_video_reader.dart';
 import 'study_drawer_view.dart';
 import 'study_image_reader.dart';
@@ -85,6 +90,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
 
   @override
   Widget cardBody(StudyDocument d, StudyCard c) {
+    if(c.portal.isNotEmpty)return PortalCard(scope:canvasScope,card:c);
     if (c.type=='video' && c.mediaRef!=null){
       return Stack(fit:StackFit.expand,children:[
         _cardContent(d,c),
@@ -134,16 +140,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
     ),
     'pdf' when canvasScope.scene.pdfPageCard(c) => _cardMaterial(c),
     'pdf' => _flatPaper(c),
-    'image' => Image(
-      image: ResizeImage(
-        NetworkImage(widget.api.fileUrl(c.path)),
-        width: 1500,
-        height: 1500,
-        policy: ResizeImagePolicy.fit,
-      ),
-      fit: BoxFit.contain,
-      errorBuilder: (_, error, stack) => Center(child: Text(l10n.studyImageFailed)),
-    ),
+    'image' => ColoredBox(color: Colors.white, child: _filePreview(c)),
     'text' => _textReadingBody(c),
     'note' || 'explanation' || 'knowledge' || 'practice' => KeyedSubtree(
       key: ValueKey('${c.id}:${canvasScope.scene.cardTextEpoch}'),
@@ -520,7 +517,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
       _addExcerpt(d, source, card);
     } catch (e) {
       if (mounted && _frameRequest == request && focusedMaterial?.id == source.id) {
-        toast('$e', kind: ToastKind.error);
+        toast(errorText(e), kind: ToastKind.error);
       }
     } finally {
       if (mounted && _frameRequest == request) {
@@ -688,19 +685,28 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
     },
   );
 
+  Widget _filePreview(StudyCard card) {
+    Widget unavailable() => Center(child: Material(child: Text(l10n.studyImageFailed)));
+    // Unresolved attachments have no file to fetch. Avoid a request and a
+    // second build of every missing image as a column enters the viewport.
+    if (card.path.isEmpty) return unavailable();
+    return Image(
+      image: ResizeImage(
+        NetworkImage(widget.api.fileUrl(card.path)),
+        width: 1500,
+        height: 1500,
+        policy: ResizeImagePolicy.fit,
+      ),
+      fit: BoxFit.contain,
+      errorBuilder: (_, error, stack) => unavailable(),
+    );
+  }
+
   Widget _flatPaper(StudyCard card) => Stack(
     fit: StackFit.expand,
     children: [
-      Image(
-        image: ResizeImage(
-          NetworkImage(widget.api.fileUrl(card.path)),
-          width: 1500,
-          height: 1500,
-          policy: ResizeImagePolicy.fit,
-        ),
-        fit: BoxFit.contain,
-        errorBuilder: (_, error, stack) => Center(child: Text(l10n.studyImageFailed)),
-      ),
+      const ColoredBox(color: Colors.white),
+      _filePreview(card),
       if (card.pageAspect > 0 && canvasScope.tools.activeTool == StudyTool.select)
         Center(
           child: AspectRatio(aspectRatio: card.pageAspect, child: pdfTextLayer(card, math.max(1, card.page))),
@@ -731,27 +737,64 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
         children: [body, canvasScope.desk.deskSourceButtons(card.sources)],
       );
     }
-    return readingScroll(card, body, canvas: canvas);
+    final reader = readingScroll(card, body, canvas: canvas);
+    if (!canvas || !card.markdownReader || card.fitsAsideHeight) return reader;
+    return LayoutBuilder(builder: (_, size) => MarkdownPaperWindow(
+      sheet: (height: size.maxHeight, ratio: card.paperWidth / size.maxWidth),
+      child: reader,
+    ));
   }
 
   @override
   Widget readingScroll(StudyCard card, Widget body, {required bool canvas}) {
-    return ValueListenableBuilder<bool>(
+    final child = canvas && !card.collapsed && card.fitsAsideHeight
+        ? CanvasAnnotationMeasure(onHeight: (h) => canvasScope.scene.fitAsideHeight(card, h), child: body)
+        : body;
+    final scroll = canvas && (card.markdownReader || card.anchorLinks.isNotEmpty)
+        ? markdownScroll.putIfAbsent(card.id, MarkdownScroll.new)
+        : null;
+    return KeyedSubtree(
       key: ObjectKey(document),
-      valueListenable: canvasScope.input.pinching,
-      child: canvas && !card.collapsed && card.fitsAsideHeight
-          ? CanvasAnnotationMeasure(onHeight: (h) => canvasScope.scene.fitAsideHeight(card, h), child: body)
-          : body,
-      builder: (_, pinching, child) => SingleChildScrollView(
-        key: PageStorageKey('study-reader/${card.id}'),
-        controller: canvas && (card.markdownReader || card.anchorLinks.isNotEmpty)
-            ? markdownScroll.putIfAbsent(card.id, MarkdownScroll.new)
-            : null,
-        primary: false,
-        physics: pinching ? const NeverScrollableScrollPhysics() : null,
-        child: child,
+      child: NotificationListener<ViewportNotificationMixin>(
+        onNotification: (event) {
+          final d = document;
+          if (d != null && event.depth == 0 && card.markdownReader) scroll?.syncPaper(d, card);
+          return false;
+        },
+        child: SingleChildScrollView(
+          key: PageStorageKey('study-reader/${card.id}'),
+          controller: scroll,
+          primary: false,
+          child: !card.markdownReader || document == null
+              ? child
+              : _annotatedPaper(document!, card, child),
+        ),
       ),
     );
   }
 
+  Widget _annotatedPaper(StudyDocument d, StudyCard card, Widget child) {
+    final pictures = canvasScope.viewport.visibility.pictures;
+    final dark = inkPaperTone(context, canvasScope.tools.paperColor).card;
+    InkRows visible(Iterable<StudyStroke> strokes) => [
+      for (final s in strokes)
+        if (s.space == InkSpace.markdown && d.visible(s.layer)) (s, dark),
+    ];
+    return FittedBox(
+      fit: BoxFit.fitWidth,
+      alignment: Alignment.topLeft,
+      child: SizedBox(
+        width: card.paperWidth,
+        child: RetainedInk(
+          changes: d.inkChanges.paper(card.id),
+          pictures: pictures,
+          paper: card.id,
+          stage: Rect.zero,
+          project: visible,
+          paperHistory: () => visible(d.inkOnCard(card.id)),
+          body: child,
+        ),
+      ),
+    );
+  }
 }

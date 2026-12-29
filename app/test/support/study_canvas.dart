@@ -255,6 +255,7 @@ Future<GlobalKey<StudyCanvasState>> open(
   GlobalKey? capture,
   Brightness brightness = Brightness.light,
   bool resetPreferences = true,
+  bool settle = true,
   String? notebookId,
   bool seedLessonMaterials = false,
   bool fullscreen = false,
@@ -308,7 +309,7 @@ Future<GlobalKey<StudyCanvasState>> open(
     ),
   );
   await t.pumpWidget(wrap == null ? app : wrap(app));
-  await t.pumpAndSettle();
+  if (settle) await t.pumpAndSettle();
   return key;
 }
 

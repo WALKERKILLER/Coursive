@@ -8,6 +8,7 @@ import 'package:pdf/pdf.dart';
 
 import 'export_snapshot.dart';
 import 'ink_geometry.dart';
+import '../study_canvas/study_ink.dart';
 import 'png_stream.dart';
 import 'pdf_text_layer.dart';
 
@@ -136,36 +137,7 @@ class CanvasSceneRenderer {
         if (page.overlaps(label.rect)) layer.add(label);
       }
       layer.finish();
-      double px(Offset p) => margin + (p.dx - page.left) * scale;
-      double py(Offset p) => margin + (page.bottom - p.dy) * scale;
-      g.setLineJoin(PdfLineJoin.round);
-      for (final stroke in snapshot.strokes.where(
-        (s) => s.bounds.overlaps(page),
-      )) {
-        for (final path in inkPaths(stroke)) {
-          final color = path.color;
-          g.setColor(PdfColor(color.r, color.g, color.b));
-          g.setGraphicState(PdfGraphicState(opacity: color.a));
-          g.setLineCap(path.square ? PdfLineCap.square : PdfLineCap.round);
-          final start = path.points.first;
-          if (path.points.length == 1) {
-            final r = path.width * scale / 2;
-            if (path.square) {
-              g.drawRect(px(start) - r, py(start) - r, 2 * r, 2 * r);
-            } else {
-              g.drawEllipse(px(start), py(start), r, r);
-            }
-            g.fillPath();
-          } else {
-            g.setLineWidth(path.width * scale);
-            g.moveTo(px(start), py(start));
-            for (final p in path.points.skip(1)) {
-              g.lineTo(px(p), py(p));
-            }
-            g.strokePath();
-          }
-        }
-      }
+      paintPdfInk(g, page, scale, margin, snapshot.strokes);
       g.restoreContext();
     }
     await target.writeAsBytes(
@@ -212,7 +184,21 @@ class CanvasSceneRenderer {
         canvas.drawRRect(shape, Paint()..color = const Color(0xfffbfcfe));
         canvas.save();
         canvas.clipRRect(shape);
-        if (c.image case final bytes?) {
+        if(c.tiles.isNotEmpty){
+          final ratio=rect.width/c.paperWidth;
+          for(final tile in c.tiles){
+            final region=tile.region;
+            final target=Rect.fromLTWH(rect.left,rect.top+36+region.top*ratio,rect.width,region.height*ratio);
+            if(c.rotation==0&&!target.overlaps(clip))continue;
+            final codec=await ui.instantiateImageCodec(tile.bytes);
+            try{
+              final image=(await codec.getNextFrame()).image;
+              decoded.add(image);
+              paintImage(canvas:canvas,rect:target,image:image,fit:BoxFit.fill,filterQuality:FilterQuality.high);
+            }finally{codec.dispose();}
+          }
+          PaperText.card(c).first.paint(canvas);
+        }else if (c.image case final bytes?) {
           final codec = await ui.instantiateImageCodec(
             bytes,
             targetWidth: math.min(3072, (scale * rect.width).ceil()),
@@ -223,7 +209,7 @@ class CanvasSceneRenderer {
             decoded.add(image);
             paintImage(
               canvas: canvas,
-              rect: rect,
+              rect: c.imageBounds??rect,
               image: image,
               fit: BoxFit.contain,
               filterQuality: FilterQuality.high,
@@ -285,4 +271,41 @@ PdfImage _losslessTile(PdfDocument doc, int w, int h, Uint8List rgb) {
     length: data.length,
     write: (out) => out.putBytes(data),
   )..params['/Filter'] = const PdfName('/FlateDecode');
+}
+
+void paintPdfInk(
+  PdfGraphics g,
+  Rect page,
+  double scale,
+  double margin,
+  Iterable<StudyStroke> strokes,
+) {
+  double px(Offset p) => margin + (p.dx - page.left) * scale;
+  double py(Offset p) => margin + (page.bottom - p.dy) * scale;
+  g.setLineJoin(PdfLineJoin.round);
+  for (final stroke in strokes.where((s) => s.bounds.overlaps(page))) {
+    for (final path in inkPaths(stroke)) {
+      final color = path.color;
+      g.setColor(PdfColor(color.r, color.g, color.b));
+      g.setGraphicState(PdfGraphicState(opacity: color.a));
+      g.setLineCap(path.square ? PdfLineCap.square : PdfLineCap.round);
+      final start = path.points.first;
+      if (path.points.length == 1) {
+        final r = path.width * scale / 2;
+        if (path.square) {
+          g.drawRect(px(start) - r, py(start) - r, 2 * r, 2 * r);
+        } else {
+          g.drawEllipse(px(start), py(start), r, r);
+        }
+        g.fillPath();
+      } else {
+        g.setLineWidth(path.width * scale);
+        g.moveTo(px(start), py(start));
+        for (final p in path.points.skip(1)) {
+          g.lineTo(px(p), py(p));
+        }
+        g.strokePath();
+      }
+    }
+  }
 }

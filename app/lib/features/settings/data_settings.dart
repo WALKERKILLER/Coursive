@@ -160,7 +160,7 @@ class _DataSettingsState extends State<DataSettings> {
         onAction: () => revealPath(path), kind: ToastKind.success,
       );
     } catch (err) {
-      if (mounted) showToast(context, l10n.backupExportFailed(err), kind: ToastKind.error);
+      if (mounted) showToast(context, l10n.backupExportFailed(errorText(err)), kind: ToastKind.error);
     } finally {
       if (staging != null) await staging.delete(recursive: true);
       if (mounted) setState(() => _task = null);
@@ -200,10 +200,10 @@ class _DataSettingsState extends State<DataSettings> {
         preview = file == null ? null : await upload(file);
       }
     } on PlatformException catch (e) {
-      if (mounted) showToast(context, l10n.commonFilePickerFailed(e.message ?? e.code), kind: ToastKind.error);
+      if (mounted) showToast(context, l10n.commonFilePickerFailed(errorText(e)), kind: ToastKind.error);
       return;
     } catch (e) {
-      if (mounted) showToast(context, l10n.backupRestoreFailed(e), kind: ToastKind.error);
+      if (mounted) showToast(context, l10n.backupRestoreFailed(errorText(e)), kind: ToastKind.error);
       return;
     } finally {
       if (mounted) setState(() => _task = null);
@@ -249,7 +249,7 @@ class _DataSettingsState extends State<DataSettings> {
       );
       unawaited(_load());
     } catch (e) {
-      if (mounted) showToast(context, l10n.backupRestoreFailed(e), kind: ToastKind.error);
+      if (mounted) showToast(context, l10n.backupRestoreFailed(errorText(e)), kind: ToastKind.error);
     } finally {
       if (mounted) setState(() => _task = null);
     }
@@ -289,7 +289,7 @@ class _DataSettingsState extends State<DataSettings> {
         );
       }
     } catch (e) {
-      if (mounted) showToast(context, l10n.storageCleanFailed(e), kind: ToastKind.error);
+      if (mounted) showToast(context, l10n.storageCleanFailed(errorText(e)), kind: ToastKind.error);
     } finally {
       if (mounted) setState(() => _task = null);
       unawaited(_load());
@@ -328,11 +328,11 @@ class _DataSettingsState extends State<DataSettings> {
                 height: 40,
                 decoration: BoxDecoration(
                   color: cs.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: Corners.all(Corners.md),
                 ),
                 child: _sync['running'] == true
                     ? Padding(
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(Space.md),
                         child: CircularProgressIndicator(
                           strokeWidth: 2.5,
                           color: cs.onPrimaryContainer,
@@ -519,29 +519,33 @@ class _RestoreDialogState extends State<_RestoreDialog> {
               if (n('skipped') > 0)
                 row(Icons.block_rounded, l10n.restoreSkipped, n('skipped')),
               const SizedBox(height: Space.lg),
-              SegmentedButton<String>(
-                segments: [
-                  ButtonSegment(
-                    value: 'merge',
-                    label: Text(l10n.restoreMerge),
-                    icon: Icon(Icons.merge_rounded),
-                  ),
-                  ButtonSegment(
-                    value: 'overwrite',
-                    label: Text(l10n.restoreOverwrite),
-                    icon: Icon(Icons.restore_rounded),
-                  ),
-                ],
-                selected: {_mode},
-                onSelectionChanged: (s) => setState(() => _mode = s.first),
-              ),
-              const SizedBox(height: Space.sm),
-              Text(
-                _mode == 'merge'
-                    ? l10n.restoreMergeHint
-                    : l10n.restoreOverwriteHint,
-                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-              ),
+              if (p['foreign'] == true)
+                Text(l10n.syncForeign)
+              else ...[
+                SegmentedButton<String>(
+                  segments: [
+                    ButtonSegment(
+                      value: 'merge',
+                      label: Text(l10n.restoreMerge),
+                      icon: Icon(Icons.merge_rounded),
+                    ),
+                    ButtonSegment(
+                      value: 'overwrite',
+                      label: Text(l10n.restoreOverwrite),
+                      icon: Icon(Icons.restore_rounded),
+                    ),
+                  ],
+                  selected: {_mode},
+                  onSelectionChanged: (s) => setState(() => _mode = s.first),
+                ),
+                const SizedBox(height: Space.sm),
+                Text(
+                  _mode == 'merge'
+                      ? l10n.restoreMergeHint
+                      : l10n.restoreOverwriteHint,
+                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                ),
+              ],
             ],
           ),
         ),
@@ -554,7 +558,7 @@ class _RestoreDialogState extends State<_RestoreDialog> {
         FilledButton(
           onPressed: n('files') == 0
               ? null
-              : () => Navigator.pop(context, _mode),
+              : () => Navigator.pop(context, p['foreign'] == true ? 'adopt' : _mode),
           child: Text(l10n.commonRestore),
         ),
       ],

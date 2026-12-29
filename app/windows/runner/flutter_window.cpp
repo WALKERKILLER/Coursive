@@ -1,4 +1,5 @@
 #include "flutter_window.h"
+#include "utils.h"
 
 #include <optional>
 
@@ -29,6 +30,10 @@ bool FlutterWindow::OnCreate() {
       flutter_controller_->engine()->messenger(), "coursive/links",
       &flutter::StandardMethodCodec::GetInstance());
   links_->SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() == "hasClipboardContent") {
+      result->Success(flutter::EncodableValue(CountClipboardFormats() > 0));
+      return;
+    }
     if (call.method_name() != "initial") {result->NotImplemented(); return;}
     links_ready_ = true;
     result->Success(flutter::EncodableValue(pending_links_));
@@ -66,7 +71,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
     if (data && data->dwData == 0x4355524C && data->lpData && data->cbData <= 16384) {
       const std::string url(static_cast<const char*>(data->lpData), data->cbData);
-      if (url.rfind("coursive-app://", 0) == 0) {
+      if (IsCoursiveLink(url)) {
         if (links_ready_) {
           links_->InvokeMethod("open", std::make_unique<flutter::EncodableValue>(url));
         } else if (pending_links_.size() < 64) {

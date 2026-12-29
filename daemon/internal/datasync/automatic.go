@@ -24,6 +24,10 @@ func (s *Service) Run(ctx context.Context) {
 	s.cleanImports(24 * time.Hour)
 	s.mu.Lock()
 	s.loadLocked()
+	startup := 20 * time.Second
+	if s.cfg.Kind == "cloud" {
+		startup = 250 * time.Millisecond
+	}
 	dirty := s.cfg.PendingSave
 	s.mu.Unlock()
 	if dirty {
@@ -32,7 +36,7 @@ func (s *Service) Run(ctx context.Context) {
 	select {
 	case <-ctx.Done():
 		return
-	case <-time.After(20 * time.Second):
+	case <-time.After(startup):
 	}
 	// Count from completion. A ticker can leave the next poll ready while
 	// a slow transfer is still holding the operation gate.
@@ -43,11 +47,16 @@ func (s *Service) Run(ctx context.Context) {
 		} else {
 			delay = pollInterval
 		}
-		deadline, cancel := context.WithTimeout(ctx, delay)
-		if delay != pollInterval || !s.waitCloud(deadline) {
-			<-deadline.Done()
+		// The folder polling interval limits retries, not the lifetime of
+		// a healthy change request. The host holds that request for 20s.
+		started := time.Now()
+		if delay != pollInterval || !s.waitCloud(ctx) {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(delay - time.Since(started)):
+			}
 		}
-		cancel()
 		if ctx.Err() != nil {
 			return
 		}
@@ -55,13 +64,19 @@ func (s *Service) Run(ctx context.Context) {
 }
 
 // Soon coalesces local saves into one automatic round.
-func (s *Service) Soon(ctx context.Context) {
+func (s *Service) Soon(ctx context.Context) { s.soon(ctx, "") }
+func (s *Service) soon(ctx context.Context, dir string) {
 	if ctx.Err() != nil {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loadLocked()
+	if !s.cfg.PendingSave {
+		s.dirtyCanvas = dir
+	} else if dir != s.dirtyCanvas {
+		s.dirtyCanvas = ""
+	}
 	s.saveGeneration++
 	if !s.cfg.PendingSave {
 		s.cfg.PendingSave = true
@@ -75,6 +90,9 @@ func (s *Service) Soon(ctx context.Context) {
 	if s.cfg.URL == "" || s.cfg.Kind == "cloud" {
 		delay = folderSaveDelay
 	}
+	if s.cfg.Kind == "cloud" {
+		delay = 250 * time.Millisecond
+	}
 	pending := &pendingSync{}
 	s.pendingSync = pending
 	s.scheduleSyncLocked(ctx, pending, delay)
@@ -87,12 +105,22 @@ func (s *Service) cancelPendingSyncLocked() {
 	}
 }
 
+func (s *Service) cancelWatchLocked() {
+	if s.watchCancel != nil {
+		s.watchCancel()
+	}
+}
+
 func (s *Service) resetAutomaticSyncLocked() {
+	s.cancelWatchLocked()
 	s.cancelPendingSyncLocked()
 	s.idle = nil
 	s.restoreIdle = false
 	s.lastPoll = time.Time{}
 	s.lastResume = time.Time{}
+	s.cloudHeads = nil
+	s.cloudBoot = cloudBootstrap{}
+	s.cloudHint = verifiedHead{}
 }
 
 func (s *Service) scheduleSyncLocked(ctx context.Context, pending *pendingSync, delay time.Duration) {
@@ -149,7 +177,7 @@ func (s *Service) runAutomaticSync(ctx context.Context, pending *pendingSync) bo
 		if pending != nil {
 			s.mu.Lock()
 			if s.pendingSync == pending && ctx.Err() == nil {
-				s.scheduleSyncLocked(ctx, pending, pollInterval)
+				s.scheduleSyncLocked(ctx, pending, 250*time.Millisecond)
 			}
 			s.mu.Unlock()
 		}
@@ -186,6 +214,7 @@ func (s *Service) MarkPending() error {
 	}
 	s.saveGeneration++
 	next := s.cfg
+	s.dirtyCanvas = ""
 	next.PendingSave = true
 	if err := s.persistConfigLocked(next); err != nil {
 		return err

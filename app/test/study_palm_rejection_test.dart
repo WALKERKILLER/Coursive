@@ -11,6 +11,8 @@ import 'support/study_pdf.dart' as pdf;
 void main() {
   testWidgets('pinch and cancellation discard a pending blank tap', (t) async {
     final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
+    await t.tap(find.byKey(const ValueKey('study-tool-pen')));
+    await t.pumpAndSettle();
     final drawer = find.byKey(const ValueKey('canvas-drawer'));
     await t.tap(find.byKey(const ValueKey('drawer-capsule')));
     await t.pumpAndSettle();
@@ -35,6 +37,8 @@ void main() {
     testWidgets('$source on blank paper cannot dismiss the drawer', (t) async {
       final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
       final d = key.currentState!.document!;
+      await t.tap(find.byKey(const ValueKey('study-tool-pen')));
+      await t.pumpAndSettle();
       final drawer = find.byKey(const ValueKey('canvas-drawer'));
       await t.tap(find.byKey(const ValueKey('drawer-capsule')));
       await t.pumpAndSettle();
@@ -185,8 +189,8 @@ void main() {
       expect(d.zoom, 1);
       expect(d.cards.single.rect, rect);
       expect(d.strokes, hasLength(1));
-      expect(d.strokes.single.points.first.p, const Offset(300, 350));
-      expect(d.strokes.single.points.last.p.dx, greaterThan(350));
+      expect((d.worldStroke(d.strokes.single).points.first.p-const Offset(300,350)).distance,lessThan(1e-7));
+      expect(d.worldStroke(d.strokes.single).points.last.p.dx, greaterThan(350));
       await fixture.close(t);
     },
   );

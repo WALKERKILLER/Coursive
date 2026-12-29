@@ -6,10 +6,246 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:coursive/core/ink_erase.dart';
+import 'package:coursive/features/player/dock_document.dart' show DockPageErase;
 import 'package:coursive/features/player/pdf_dock.dart';
+
+import 'package:coursive/features/study_canvas/study_document.dart' show StudyDocument, StudyCard;
 import 'support/pdf_dock.dart';
 
 void main() {
+  testWidgets('a retained PDF erases within the same screen radius after each scale change', (t) async {
+    final pdf = TestPDF();
+    addTearDown(pdf.close);
+    final zoom = ValueNotifier(1.0);
+    addTearDown(zoom.dispose);
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: Center(child:
+      ValueListenableBuilder<double>(
+        valueListenable: zoom,
+        builder: (_, value, child) => Transform.scale(scale: value, child: child),
+        child: SizedBox(width: 300, height: 250, child: PDFDock(
+          pdf: pdf, singlePage: 1, erasing: true, eraseRadius: 12,
+        )),
+      )))));
+    await t.pumpAndSettle();
+    final page = find.byKey(const ValueKey('pdf-committed-ink'));
+    for (final scale in [.5, 2.0, 1.0]) {
+      zoom.value = scale;
+      await t.pump();
+      final box = t.renderObject<RenderBox>(page);
+      final center = box.localToGlobal(box.size.center(Offset.zero));
+      pdf.strokes.add(StudyStroke.pdf(1, [const Offset(.45, .5), const Offset(.55, .5)]));
+      for (final distance in [17.0, 9.0]) {
+        await t.tapAt(center + Offset(0, distance), kind: ui.PointerDeviceKind.stylus);
+        await t.pump();
+        expect(pdf.strokes.length, distance > 12 ? 1 : 0, reason: 'scale $scale at $distance px');
+      }
+      // A 20-unit dab extends the physical tool radius by 10 scaled units.
+      pdf.strokes.add(StudyStroke.pdf(1, [const Offset(.5, .5)], width: 20 / box.size.width));
+      final reach = 12 + 10 * scale;
+      for (final edge in [1.5, -1.5]) {
+        await t.tapAt(center + Offset(0, reach + edge), kind: ui.PointerDeviceKind.stylus);
+        await t.pump();
+        expect(pdf.strokes.length, edge > 0 ? 1 : 0, reason: 'scale $scale at thick edge $edge');
+      }
+    }
+    await t.pumpWidget(const SizedBox());
+  });
+
+
+  testWidgets('held PDF shape adjusts after zoom and cancels an unfinished handle drag', (t) async {
+    final pdf = TestPDF();
+    addTearDown(pdf.close);
+    final zoom = ValueNotifier(1.0);
+    addTearDown(zoom.dispose);
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: Center(child:
+      ValueListenableBuilder<double>(
+        valueListenable: zoom,
+        builder: (_, value, child) => Transform.scale(scale: value, child: child),
+        child: SizedBox(width: 300, height: 250, child: PDFDock(
+          pdf: pdf, singlePage: 1, shapeAssist: true,
+        )),
+      )))));
+    await t.pumpAndSettle();
+    final page = find.byKey(const ValueKey('pdf-committed-ink'));
+    final center = t.getCenter(page);
+    final pen = await t.startGesture(center, kind: ui.PointerDeviceKind.stylus);
+    await pen.moveBy(const Offset(20, 1));
+    await pen.moveBy(const Offset(40, -1));
+    await pen.moveBy(const Offset(12, 0));
+    await t.pump(const Duration(milliseconds: 420));
+    await pen.up();
+    await t.pump();
+    final fitted = pdf.strokes.single;
+    expect(fitted.points.length, 2);
+    zoom.value = 1.6;
+    await t.pump();
+    final box = t.renderObject<RenderBox>(page);
+    Offset screen(Offset p) => box.localToGlobal(Offset(p.dx*box.size.width, p.dy*box.size.height));
+    final end = screen(fitted.points.last.p);
+    const delta = Offset(28, 40);
+    for (final cancel in [true, false]) {
+      final adjust = await t.startGesture(end, kind: ui.PointerDeviceKind.stylus);
+      await adjust.moveBy(delta);
+      await t.pump();
+      expect(pdf.strokes.single, fitted);
+      if (cancel) {
+        await adjust.cancel();
+        expect(pdf.strokes.single, fitted);
+      } else {
+        await adjust.up();
+        expect(pdf.strokes.single.id, fitted.id);
+        expect((screen(pdf.strokes.single.points.last.p) - end - delta).distance, lessThan(.1));
+      }
+      await t.pump();
+    }
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'a continuous pen crossing two pages commits once and cancel discards every preview',
+    (t) async {
+      final pdf = TestPDF();
+      addTearDown(pdf.close);
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(width: 280, height: 580, child: PDFDock(pdf: pdf)),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final sheets = find.byKey(const ValueKey('pdf-committed-ink'));
+      final first = t.getRect(sheets.at(0)), second = t.getRect(sheets.at(1));
+      for (final cancel in [true, false]) {
+        final g = await t.startGesture(
+          first.bottomCenter - const Offset(0, 18),
+          kind: ui.PointerDeviceKind.stylus,
+        );
+        await g.moveTo(second.topCenter + const Offset(0, 20));
+        await t.pump();
+        expect(pdf.strokes, isEmpty);
+        if (cancel) {
+          await g.cancel();
+          await t.pumpAndSettle();
+          expect(pdf.strokes, isEmpty);
+        } else {
+          await g.up();
+          await t.pump();
+        }
+      }
+      expect(pdf.strokes.map((s) => s.page), [1, 2]);
+      expect(pdf.strokes.map((s) => s.gesture).toSet(), hasLength(1));
+      expect(pdf.strokes.first.points.last.p.dy, 1);
+      expect(pdf.strokes.last.points.first.p.dy, 0);
+      expect(pdf.strokes.last.points.last.p.dy, greaterThan(0));
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
+  test('canvas-bound page fragments undo together, respect layer visibility and retain working copy annotations', () async {
+    final dir = await Directory.systemTemp.createTemp('pdf-owner-test-');
+    addTearDown(() => dir.delete(recursive: true));
+    final source = File('${dir.path}/source.pdf')..writeAsStringSync('fixture');
+    final helper = File('${dir.path}/helper')
+      ..writeAsStringSync(r'''#!/bin/sh
+if [ "$1" = info ]; then
+  echo '{"revision":"","canExpand":true,"margin":0,"sizes":[[100,150],[200,100]]}'
+else
+  cat > "$3.request"
+  echo '{"revision":"saved"}'
+fi
+''');
+    expect((await Process.run('chmod', ['700', helper.path])).exitCode, 0);
+    final pdf = await DockPDF.open(source.path, '${dir.path}/out', executable: helper.path);
+    final doc = StudyDocument();
+    addTearDown(doc.dispose);
+    addTearDown(pdf.close);
+    doc.cards.add(
+      StudyCard(
+        id: 'paper',
+        type: 'pdfdoc',
+        layer: 'main',
+        rect: const Rect.fromLTWH(0, 0, 400, 450),
+      ),
+    );
+    final prior = StudyStroke.pdf(1, [const Offset(.3, .4)], id: 'saved');
+    pdf.strokes.add(prior);
+    await pdf.save();
+    doc.layers.single.locked = true;
+    pdf.bindCanvas(doc, 'paper');
+    expect(pdf.dirty, isFalse);
+    expect(pdf.visiblePage(1), [prior]);
+    expect(pdf.canEraseStroke(prior), isFalse);
+    doc.layers.single.locked = false;
+    pdf.bindCanvas(doc, 'paper');
+    expect(doc.strokes.single.id, 'saved');
+    expect(pdf.dirty, isFalse);
+    final fragments = [
+      for (final page in [1, 2])
+        StudyStroke.pdf(page, [const Offset(.3, .7)], gesture: 'joined', pressures: [.42]),
+    ];
+    pdf.record(fragments);
+    expect(doc.strokes, hasLength(3));
+    expect(pdf.visiblePage(2).single.points.single.pressure, .42);
+    doc.layers.single.visible = false;
+    expect(pdf.visiblePage(1), isEmpty);
+    doc.layers.single.visible = true;
+    doc.layers.single.locked = true;
+    expect(pdf.canEraseStroke(doc.strokes.last), isFalse);
+    doc.layers.single.locked = false;
+    await doc.undo();
+    expect(doc.strokes.single.id, 'saved');
+    doc.redo();
+    expect(pdf.visiblePage(2).single.gesture, 'joined');
+    await pdf.save();
+    final raw = StudyStroke.pdf(2, [const Offset(.3,.4), const Offset(.5,.45), const Offset(.6,.4)]);
+    final fitted = raw.withPoints([raw.points.first, raw.points.last]);
+    final tail = pdf.record([fitted], freehand: raw)!;
+    expect(tail.valid, isTrue);
+    expect(doc.strokes.last.points.length, 2);
+    await doc.undo();
+    expect(doc.strokes.last.points, raw.points);
+    expect(tail.valid, isFalse);
+    expect(tail.replace([fitted]), isFalse);
+    await doc.undo();
+    expect(doc.strokes, hasLength(3));
+
+    // A second move hits the first cut's provisional fragment. Check its
+    // original ID for permission and keep both cuts in one undo checkpoint.
+    pdf.record([StudyStroke.pdf(2, const [Offset(.1, .9), Offset(.9, .9)])]);
+    final before = doc.strokes.map((s) => s.json()).toList();
+    final erase = DockPageErase(pdf.visiblePage(2), pdf.canEraseStroke);
+    bool cut(double x) => erase.apply(InkEraser([Offset(x, .9)], const Size(200, 100), 5, 'partial'));
+    expect(cut(.3), isTrue);
+    doc.layers.single.locked = true;
+    expect(cut(.7), isFalse);
+    doc.layers.single.locked = false;
+    expect(cut(.7), isTrue);
+    expect(erase.replacements.values.single, hasLength(3));
+    expect(doc.strokes.map((s) => s.json()), before);
+    pdf.replace(erase);
+    final after = doc.strokes.map((s) => s.json()).toList();
+    expect(after, hasLength(before.length + 2));
+    await doc.undo();
+    expect(doc.strokes.map((s) => s.json()), before);
+    doc.redo();
+    expect(doc.strokes.map((s) => s.json()), after);
+    final whole = DockPageErase(pdf.visiblePage(2), pdf.canEraseStroke);
+    expect(whole.apply(InkEraser(const [Offset(.15, .9)], const Size(200, 100), 5, 'stroke')), isTrue);
+    expect(whole.visible.single.gesture, 'joined');
+    expect(whole.replacements, hasLength(3));
+    pdf.replace(whole);
+    expect(pdf.visiblePage(2).single.gesture, 'joined');
+    await doc.undo();
+    expect(doc.strokes.map((s) => s.json()), after);
+    doc.redo();
+    expect(pdf.visiblePage(2).single.gesture, 'joined');
+    doc.cards.clear();
+    doc.strokes.clear();
+    expect(pdf.dirty, isFalse, reason: 'Removing a card must never empty its annotated PDF');
+  }, skip: Platform.isWindows);
+
   for (final direction in TextDirection.values) {
     testWidgets('pen hits the restored page before layout in $direction', (
       t,
@@ -60,7 +296,7 @@ void main() {
       expect(position.pixels, 0);
       final mark = pdf.strokes.single;
       expect(mark.page, 1);
-      expect((mark.points.first - const Offset(.5, .5)).distance, lessThan(1e-6));
+      expect((mark.points.first.p - const Offset(.5, .5)).distance, lessThan(1e-6));
       await t.pumpWidget(const SizedBox());
     });
   }
@@ -89,20 +325,20 @@ fi
       addTearDown(pdf.close);
       Map payload() =>
           jsonDecode(File('${pdf.output}.request').readAsStringSync()) as Map;
-      final a = DockStroke(1, [const Offset(.1, .2)]);
-      final b = DockStroke(1, [const Offset(.3, .4)]);
+      final a = StudyStroke.pdf(1, [const Offset(.1, .2)]);
+      final b = StudyStroke.pdf(1, [const Offset(.3, .4)]);
       pdf.strokes.addAll([a, b]);
       await pdf.save();
-      expect(payload()['strokes'], [a.json(), b.json()]);
-      final c = DockStroke(1, [const Offset(.5, .6)]);
+      expect(payload()['strokes'], [a.pdfAnnotation(), b.pdfAnnotation()]);
+      final c = StudyStroke.pdf(1, [const Offset(.5, .6)]);
       pdf.strokes.add(c);
       await pdf.save();
       expect(payload()['replaceInk'], false);
-      expect(payload()['strokes'], [c.json()]);
+      expect(payload()['strokes'], [c.pdfAnnotation()]);
       pdf.strokes.replaceRange(0, 2, [b, a]);
       await pdf.save();
       expect(payload()['replaceInk'], true);
-      expect(payload()['strokes'], [b.json(), a.json(), c.json()]);
+      expect(payload()['strokes'], [b.pdfAnnotation(), a.pdfAnnotation(), c.pdfAnnotation()]);
       pdf.strokes.clear();
       await pdf.save();
       expect(payload()['replaceInk'], true);
@@ -276,7 +512,7 @@ fi
     (t) async {
       final pdf = TestPDF();
       addTearDown(() => pdf.cache.delete(recursive: true));
-      final stroke = DockStroke(
+      final stroke = StudyStroke.pdf(
         1,
         [const Offset(.1, .5), const Offset(.9, .5)],
         marker: true,
@@ -340,7 +576,7 @@ fi
       expect(cursor(), isNull);
       expect(pdf.strokes, hasLength(2));
       expect(
-        pdf.strokes.every((s) => s.marker && s.square && s.argb == stroke.argb),
+        pdf.strokes.every((s) => s.marker && s.square && s.color == stroke.color),
         isTrue,
       );
       expect(pdf.savedCount, 1);
@@ -355,7 +591,7 @@ fi
       final pdf = TestPDF();
       addTearDown(() => pdf.cache.delete(recursive: true));
       pdf.strokes.add(
-        DockStroke(2, [const Offset(.2, .5), const Offset(.8, .5)]),
+        StudyStroke.pdf(2, [const Offset(.2, .5), const Offset(.8, .5)]),
       );
       pdf.savedCount = 1;
       await t.pumpWidget(
@@ -381,7 +617,7 @@ fi
       await t.pump(const Duration(milliseconds: 250));
       expect(pdf.savedCount, 0);
       pdf.strokes.add(
-        DockStroke(2, [const Offset(.2, .5), const Offset(.8, .5)]),
+        StudyStroke.pdf(2, [const Offset(.2, .5), const Offset(.8, .5)]),
       );
       await t.tap(find.byTooltip('橡皮擦'));
       await t.pump();

@@ -16,6 +16,8 @@ import 'components/cards.dart';
 import 'components/flow.dart';
 import 'components/ref.dart';
 
+bool _hasOverview(String kind) => kind == 'plot' || kind == 'flow';
+
 class FabricRegistry extends StatelessWidget {
   const FabricRegistry(this.host, this.block, this.markdown, {super.key});
   final UiFabricContext host;
@@ -29,24 +31,31 @@ class FabricRegistry extends StatelessWidget {
     host.store.bind(host.scopeId, block);
     final changes = host.viewport;
     if (changes == null) return _build(context);
-    // Pan and zoom tick on every frame. Rebuild the expensive subtree only
-    // when crossing a visibility or interaction boundary.
-    var policy = (host.interactive, host.overview);
+    // Canvas gestures are gated above the cards. Only plots and flows
+    // depend on the settled scale. Other hosts may change input policy.
+    final canCollapse = _hasOverview(block.kind);
+    if (!canCollapse && changes is SettledCanvasScale) return _build(context);
+    var overview = canCollapse && host.overview;
+    var interactive = host.interactive;
     var child = _build(context);
     return ListenableBuilder(
       listenable: changes,
       builder: (context, _) {
-        final next = (host.interactive, host.overview);
-        if (policy != next) {
-          policy = next;
+        final next = canCollapse && host.overview;
+        final enabled = host.interactive;
+        if (next != overview) {
+          overview = next;
           child = _build(context);
+        } else if (interactive != enabled) {
+          child = FabricGate(host: host, child: child.child);
         }
+        interactive = enabled;
         return child;
       },
     );
   }
 
-  Widget _build(BuildContext context) {
+  FabricGate _build(BuildContext context) {
     return FabricGate(
       host: host,
       // Chrome and generated text stay out of the host's selection. Fields
@@ -154,7 +163,7 @@ class _ShellState extends State<_Shell> {
     final tt = Theme.of(context).textTheme;
     final kind = block.kind;
     final (icon, label, fill, ink) = fabricKind(context, kind);
-    final heavy = kind == 'plot' || kind == 'flow';
+    final heavy = _hasOverview(kind);
     final compact = heavy && host.surface == UiFabricSurface.aside;
     final summary = heavy && host.overview;
     final reveal = !summary && (!compact || _expanded);
@@ -253,12 +262,13 @@ class _ShellState extends State<_Shell> {
         _ => Text(block.body),
       };
     }
+    final flat = FabricFrameScope.flat(context);
     return DecoratedBox(
-      decoration: fabricSurface(context),
+      decoration: fabricSurface(context, flat: flat),
       child: Material(
         type: MaterialType.transparency,
-        shape: RoundedSuperellipseBorder(borderRadius: Corners.all(Corners.lg)),
-        clipBehavior: Clip.antiAlias,
+        shape: fabricFrame(flat, Corners.lg),
+        clipBehavior: flat ? Clip.hardEdge : Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

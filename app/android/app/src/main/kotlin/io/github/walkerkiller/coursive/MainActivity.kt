@@ -41,6 +41,35 @@ class MainActivity : FlutterActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         stylus?.key(event) == true || super.dispatchKeyEvent(event)
 
+    override fun onResume() {
+        super.onResume()
+        preferFastDisplayMode()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) preferFastDisplayMode()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun preferFastDisplayMode() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        val screen = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display ?: return
+        } else {
+            windowManager.defaultDisplay
+        }
+        val current = screen.mode
+        val fastest = screen.supportedModes
+            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        val params = window.attributes
+        if (params.preferredDisplayModeId != fastest.modeId) {
+            params.preferredDisplayModeId = fastest.modeId
+            window.attributes = params
+        }
+    }
+
     override fun onPause() { stylus?.reset(); super.onPause() }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -53,7 +82,7 @@ class MainActivity : FlutterActivity() {
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
-    // "coursive/links": coursive-app:// links opened from other apps
+    // "coursive/links": Study links opened from other apps
     // (see app/lib/core/deep_links.dart).
     private var links: MethodChannel? = null
     // Links that arrived before Dart asked for them with "initial".
@@ -68,6 +97,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        registerCovers(this, flutterEngine.dartExecutor.binaryMessenger)
         materials = CanvasMaterialPicker(this)
         speech = OfflineSpeech(this, flutterEngine.dartExecutor.binaryMessenger)
         stylus = StylusBridge(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -90,6 +120,9 @@ class MainActivity : FlutterActivity() {
 
     private fun onAndroid(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "hasClipboardContent" -> result.success(
+                getSystemService(android.content.ClipboardManager::class.java)?.hasPrimaryClip() == true
+            )
             "pickBackup" -> materials.pick(call, result, backup = true)
             "pickCanvasMaterials" -> materials.pick(call, result)
             "nextMaterialChunk" -> materials.next(call.argument<String>("id")!!, result)
@@ -268,7 +301,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun linkOf(intent: Intent?): String? =
-        intent?.data?.takeIf { it.scheme == "coursive-app" }?.toString()
+        intent?.data?.takeIf { it.scheme == "coursive-app" || it.scheme == "coursive" }?.toString()
 
     companion object {
         private const val SAVE_REQUEST = 4101

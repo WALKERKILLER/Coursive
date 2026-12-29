@@ -7,6 +7,7 @@ import '../player/pdf_dock.dart';
 import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;
 import 'canvas_config.dart';
 import 'canvas_workspace.dart';
+import 'canvas_portal.dart';
 export 'canvas_config.dart';
 
 import 'dart:async';
@@ -27,26 +28,6 @@ export 'study_pdf_ui.dart' show studySlidePage;
 export 'study_edge_dock.dart'
     show StudyDockEdge, studyDockMargin, StudyDockPlacement, StudyEdgeDock, studyDockRect;
 export 'study_theme.dart' show StudyChrome;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 class StudyCanvas extends StatefulWidget implements StudyCanvasConfig {
   const StudyCanvas({
@@ -192,8 +173,8 @@ class StudyCanvasState extends State<StudyCanvas>
       },
       release: _canvasScope.reader.papers.releaseForLibrarySwitch,
     );
-    _canvasScope.input.pinching.addListener(_canvasScope.viewport.releaseOverviewReaders);
     WidgetsBinding.instance.addObserver(this);
+    unawaited(ClipboardAvailability.refresh());
     widget.player?.position.addListener(_canvasScope.media.lessonPosition);
     if (widget.player?.playing == true || widget.playheadMs > 0) {
       _canvasScope.media.lessonPosition();
@@ -213,8 +194,43 @@ class StudyCanvasState extends State<StudyCanvas>
       }
       unawaited(_canvasScope.repository.refreshFromSync());
     });
-    _canvasScope.repository.persistence.syncSubscription = widget.api.sse('/api/events').listen((e) {
+    _listenForCanvasChanges();
+    unawaited(_canvasScope.bars.titlebar(true));
+    unawaited(_canvasScope.input.startStylus());
+    _canvasScope.tools.loadBrushSettings();
+    _canvasScope.drawer.loadLayout();
+  }
+
+  Timer? _eventRetry;
+  int _retryDelayMs = 500;
+
+  void _listenForCanvasChanges() {
+    final persistence = _canvasScope.repository.persistence;
+    _eventRetry?.cancel();
+    unawaited(persistence.syncSubscription?.cancel());
+
+    void reconnect() {
+      if (!mounted || _eventRetry?.isActive == true) return;
+      _eventRetry = Timer(Duration(milliseconds: _retryDelayMs), () {
+        if (!mounted) return;
+        _listenForCanvasChanges();
+        // Events are live only. Recheck the open document for edits made
+        // while disconnected, using the same pen and unsaved-edit barrier.
+        unawaited(_canvasScope.repository.refreshFromSync(targeted: true, refreshNotes: true));
+      });
+      if (_retryDelayMs < 4000) _retryDelayMs *= 2;
+    }
+
+    persistence.syncSubscription = widget.api.sse('/api/events').listen((e) {
+      _retryDelayMs = 500;
       final data = e['data'] as Map?;
+      if(e['type']=='canvas_changed'||e['type']=='sync_done'||e['type']=='desk_changed'){
+        portalChanges(_canvasScope).value++;
+      }
+      if(e['type']=='canvas_transfer' && (data?['source']==widget.canvasId||data?['target']==widget.canvasId) &&
+          !_canvasScope.edits.selectionBusy){
+        unawaited(_canvasScope.repository.refreshFromSync(targeted:true));
+      }
       if (e['type'] == 'desk_folder_receipt' && data?['canvas_id'] == (widget.canvasId)) {
         _canvasScope.desk.folderReceipt(data!);
       }
@@ -234,14 +250,14 @@ class StudyCanvasState extends State<StudyCanvas>
           unawaited(_canvasScope.drawer.refreshLinkedNotes(d, noteId: data!['id'] as String));
         }
       }
-      if (e['type'] == 'sync_done' && (data?['downloaded'] as num? ?? 0) > 0) {
+      if (e['type'] == 'canvas_changed' &&
+          data?['reason'] == 'sync' &&
+          (data?['all'] == true || (data?['canvasIds'] as List?)?.contains(widget.canvasId) == true)) {
+        unawaited(_canvasScope.repository.refreshFromSync(refreshNotes: true, targeted: true));
+      } else if (e['type'] == 'sync_done' && data?['targeted'] != true && (data?['downloaded'] as num? ?? 0) > 0) {
         unawaited(_canvasScope.repository.refreshFromSync(refreshNotes: true));
       }
-    }, onError: (_) {});
-    unawaited(_canvasScope.bars.titlebar(true));
-    unawaited(_canvasScope.input.startStylus());
-    _canvasScope.tools.loadBrushSettings();
-    _canvasScope.drawer.loadLayout();
+    }, onError: (_) => reconnect(), onDone: reconnect, cancelOnError: true);
   }
 
   @override
@@ -265,6 +281,7 @@ class StudyCanvasState extends State<StudyCanvas>
       _canvasScope.drawer.panelKey.currentState?.persistDraft();
     }
     if (state == AppLifecycleState.resumed) {
+      unawaited(ClipboardAvailability.refresh());
       if (_canvasScope.repository.hasUnsavedEdits &&
           !_canvasScope.repository.persistence.remotePending &&
           _canvasScope.repository.persistence.saving == null) {
@@ -290,6 +307,7 @@ class StudyCanvasState extends State<StudyCanvas>
   @override
   void didUpdateWidget(StudyCanvas oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.api != widget.api) _listenForCanvasChanges();
     if (oldWidget.canvasId != widget.canvasId || oldWidget.api != widget.api) {
       _canvasScope.drawer.endConversations();
     }
@@ -334,6 +352,7 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     _canvasScope.desk.deskPoll?.cancel();
     _canvasScope.repository.persistence.syncCheck?.cancel();
+    _canvasScope.repository.persistence.syncRetry?.cancel();
     if (_canvasScope.viewport.viewportTimer?.isActive ?? false) _canvasScope.viewport.saveViewport();
     for (final timer in _canvasScope.desk.deskReadTimers.values) {
       timer.cancel();
@@ -344,12 +363,13 @@ class StudyCanvasState extends State<StudyCanvas>
     if (_canvasScope.repository.hasUnsavedEdits) {
       unawaited(_canvasScope.repository.checkpointRecoveryDraft(_canvasScope.document!));
     }
+    _eventRetry?.cancel();
     _canvasScope.repository.persistence.syncSubscription?.cancel();
-    _canvasScope.input.shapeTimer?.cancel();
+    _canvasScope.edits.highlightTimer?.cancel();
+    _canvasScope.input.resetShape();
     _canvasScope.input.predictionExpiry?.cancel();
     unawaited(_canvasScope.input.stylusEvents?.cancel());
     _canvasScope.edits.selectionTransform.dispose();
-    _canvasScope.input.pinching.removeListener(_canvasScope.viewport.releaseOverviewReaders);
     _canvasScope.viewport.visibility.dispose();
     _canvasScope.viewport.motion.dispose();
     _canvasScope.input.contacts.dispose();

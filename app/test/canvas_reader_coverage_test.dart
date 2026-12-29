@@ -45,6 +45,9 @@ void main() {
   ) async {
     final doc = sheet()
       ..cards.add(_card('next', const Rect.fromLTWH(1952, 200, 400, 300)));
+    doc.cards.addAll([
+      for (var i = 0; i < 48; i++) _card('far$i', Rect.fromLTWH(8000 + 500.0 * i, 200, 400, 300)),
+    ]);
     addTearDown(doc.dispose);
     final key = await fixture.open(t, fixture.FixtureApi(doc.json()));
     final next = find.byKey(const ValueKey('study-card/next'));
@@ -93,7 +96,7 @@ void main() {
       expect(-safe.top * zoom, closeTo(320 - 96, .001));
       expect((safe.right - view.right) * zoom, closeTo(340 - 96, .001));
       expect((safe.bottom - view.bottom) * zoom, closeTo(360 - 96, .001));
-      culling.stageFor(view, zoom, dense: true, pinching: false);
+      expect(culling.stage.contains(view.center), isTrue);
       final inside = view.shift(Offset(243 / zoom, 263 / zoom));
       culling.cameraMoved(inside, zoom);
       expect(culling.revision.value, 0);
@@ -147,4 +150,40 @@ void main() {
       expect(culling.coverage, view.inflate(288));
     },
   );
+
+  test('diagonal motion and jumps never expose an unmounted card', () {
+    final doc = sheet();
+    final culling = StudyViewportCulling();
+    addTearDown(doc.dispose);
+    addTearDown(culling.dispose);
+    doc.cards.addAll([
+      for (var i = 0; i < 120; i++)
+        _card('grid$i', Rect.fromLTWH(373.0 * (i % 12), 266.0 * (i ~/ 12), 180, 110))
+          ..rotation = (i % 7) * .19,
+    ]);
+    var mounted = <StudyCard>[];
+    for (var i = 0; i <= 160; i++) {
+      final zoom = doc.zoom = 1.2 + .65 * math.sin(i / 20);
+      final view = Rect.fromLTWH(
+        2000 + 2100 * math.sin(i / 23),
+        900 + 1050 * math.sin(i / 17),
+        900 / zoom,
+        640 / zoom,
+      );
+      final revision = culling.revision.value;
+      culling.cameraMoved(view, zoom);
+      final area = view.inflate(288 / zoom);
+      if (culling.revision.value != revision) {
+        final previous = mounted;
+        mounted = culling.layout(view, doc);
+        for (final card in previous) {
+          if (area.overlaps(card.visualBounds)) expect(mounted, contains(card));
+        }
+      }
+      for (final card in doc.cards) {
+        if (view.overlaps(card.visualBounds)) expect(mounted, contains(card));
+      }
+      expect(mounted.every((card) => area.overlaps(card.visualBounds)), isTrue);
+    }
+  });
 }

@@ -40,6 +40,8 @@ class StudyCard {
     this.page = 0,
     this.pageCount = 0,
     this.pageAspect = .75,
+    this.paperWidth=760,
+    this.readingMarks=const [],
     this.textBoxes = const [],
     this._generation = '',
     this.conversationId = '',
@@ -48,6 +50,9 @@ class StudyCard {
     this.pdfColumn = '',
     this.pdfPaged = false,
     this.collapsed = false,
+    this.sectionId = '',
+    this.sectionColor,
+    this.portal = '',
     this.positionLocked = false,
     this.expandedH = 0,
     this.quarterTurns = 0,
@@ -113,6 +118,10 @@ class StudyCard {
   // A user gesture or a saved document settles a card's position. Automatic
   // layout only moves asides placed during this session.
   bool settledPlacement = false;
+  String sectionId;
+  final int? sectionColor;
+  bool get isSection => sectionColor != null;
+  String portal;
   bool positionLocked;
 
   /// Saved expanded height in canvas units, before quarter-turn rotation.
@@ -145,7 +154,8 @@ class StudyCard {
     _geometryChanged();
   }
 
-  double pageAspect;
+  double pageAspect,paperWidth;
+  List<Map> readingMarks;
   Offset mapWorld(Offset world, double angle) {
     final v = world - rect.center;
     return rect.center +
@@ -217,7 +227,9 @@ class StudyCard {
         );
   Offset contentPoint(Offset p) =>
       mapWorld(p, -rotation - quarterTurns * math.pi / 2);
-  bool containsWorld(Offset p) => rect.contains(mapWorld(p, -rotation));
+  bool containsWorld(Offset p) => isSection
+      ? (rect.topLeft & Size(rect.width, 42)).contains(p)
+      : rect.contains(mapWorld(p, -rotation));
   List<Map> textBoxes;
   List<StudyBlock> blocks;
   List<StudyAnchor> sources;
@@ -261,7 +273,8 @@ class StudyCard {
   bool get passageLinked => canvasAside || passageNote;
   bool get textPinnedAnswer => type == 'text' && pinnedAnswer;
   bool get derivedAsideCard => passageLinked || textPinnedAnswer;
-  bool get onCanvas => type != 'conversation' || canvasAside;
+  bool hiddenBySection = false;
+  bool get onCanvas => !hiddenBySection && (type != 'conversation' || canvasAside);
   bool get duplicable => type != 'lecture' && type != 'conversation';
   bool get readerCard => generated || markdownReader;
   bool get readingSurface =>
@@ -305,6 +318,8 @@ class StudyCard {
       page: (m['page'] as num? ?? 0).toInt(),
       pageCount: (m['page_count'] as num? ?? 0).toInt(),
       pageAspect: studyNumber(m['page_aspect'], .75),
+      paperWidth:studyNumber(m['paper_width'],760).clamp(240,2400),
+      readingMarks:List.unmodifiable((m['reading_marks'] as List? ?? []).whereType<Map>()),
       textBoxes: (m['text_boxes'] as List? ?? []).cast<Map>(),
       generation: '${m['generation'] ?? ''}',
       conversationId: '${m['conversation_id'] ?? ''}',
@@ -313,6 +328,9 @@ class StudyCard {
       pdfColumn: '${m['pdf_column'] ?? ''}',
       pdfPaged: m['pdf_paged'] == true,
       collapsed: m['collapsed'] == true,
+      sectionId: m['section_id'] as String? ?? '',
+      sectionColor: (m['section'] as Map?)?['color'] as int?,
+      portal: m['portal'] as String? ?? '',
       positionLocked: m['position_locked'] == true,
       expandedH: studyNumber(m['expanded_h']),
       rotation: studyNumber(m['rotation']),
@@ -367,7 +385,7 @@ class StudyCard {
           documentId: documentId,
           page: page,
           pageCount: pageCount,
-          pageAspect: pageAspect,
+          pageAspect: pageAspect,paperWidth:paperWidth,readingMarks:readingMarks,
           textBoxes: [for (final box in textBoxes) Map.of(box)],
           generation: generation,
           conversationId: conversationId,
@@ -376,6 +394,9 @@ class StudyCard {
           pdfColumn: pdfColumn,
           pdfPaged: pdfPaged,
           collapsed: collapsed,
+          sectionId: sectionId,
+          sectionColor: sectionColor,
+          portal: portal,
           positionLocked: positionLocked,
           expandedH: expandedH,
           quarterTurns: quarterTurns,
@@ -411,6 +432,10 @@ class StudyCard {
 
   Map<String, dynamic> json() {
     pruneFabricState();
+    return fields();
+  }
+
+  Map<String, dynamic> fields() {
     final frame = collapsed && unfoldedLayoutWidth != null
         ? withLayoutWidth(unfoldedLayoutWidth!)
         : rect;
@@ -432,6 +457,8 @@ class StudyCard {
       'page': page,
       'page_count': pageCount,
       'page_aspect': pageAspect,
+      if(markdownReader&&paperWidth!=760)'paper_width':paperWidth,
+      if(readingMarks.isNotEmpty)'reading_marks':readingMarks,
       'text_boxes': textBoxes,
       'generation': generation,
       'conversation_id': conversationId,
@@ -440,6 +467,9 @@ class StudyCard {
       if (pdfColumn.isNotEmpty) 'pdf_column': pdfColumn,
       if (pdfPaged) 'pdf_paged': true,
       'collapsed': collapsed,
+      if (sectionId.isNotEmpty) 'section_id': sectionId,
+      if (isSection) 'section': {'color': sectionColor},
+      if (portal.isNotEmpty) 'portal': portal,
       if (positionLocked) 'position_locked': true,
       'expanded_h': expandedH,
       if (textPinnedAnswer && fitsAsideHeight) 'fit_content': true,

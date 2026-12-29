@@ -19,6 +19,7 @@ import 'shell.dart';
 import 'theme/prefs.dart';
 import 'theme/theme.dart';
 import 'theme/tokens.dart';
+import 'theme/glass.dart';
 import 'widgets/states.dart';
 import 'l10n/l10n.dart';
 
@@ -100,32 +101,45 @@ class RootGate extends StatelessWidget {
     Widget child;
     if (daemon.state == DaemonState.setup) {
       child = const WorkspaceSetupPage(key: ValueKey('setup'));
-    } else if (daemon.state == DaemonState.failed) {
+    } else if (daemon.state == DaemonState.failed && app.home?.valid != true) {
       child = Scaffold(
         key: const ValueKey('failed'),
         body: EmptyState(
           icon: Icons.power_off_rounded,
           title: l10n.appDaemonFailed,
-          body: daemon.error,
+          body: l10n.commonConnectionFailed,
           action: FilledButton.tonal(
             onPressed: daemon.restart,
             child: Text(l10n.appRestart),
           ),
         ),
       );
-    } else if (!app.connected) {
-      // daemon starts in about a second; pages need its connection.
-      child = Scaffold(
-        key: const ValueKey('starting'),
-        body: CenteredLoader(label: l10n.commonStarting),
-      );
     } else if(app.migrating){
       child=const LibraryProgress();
     } else {
       final libraryId=app.session.libraryId,epoch=app.session.epoch;
-      child = AppShell(key: ValueKey('$libraryId:$epoch'));
+      final offline = !app.connected || daemon.state == DaemonState.failed;
+      child = Stack(key: ValueKey(app.shellGeneration), fit: StackFit.expand, children: [
+        if (app.connected || app.home?.valid == true)
+          ExcludeFocus(
+            excluding: offline,
+            child: IgnorePointer(ignoring: offline, child: const AppShell()),
+          )
+        else
+          const Scaffold(),
+        if (offline)
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConnectionBanner(
+                failed: daemon.state == DaemonState.failed,
+                retry: app.retryConnection,
+              ),
+            ),
+          ),
+      ]);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if(context.mounted&&!app.frozen&&!app.migrating&&app.session.key=='$libraryId:$epoch'){
+        if(context.mounted&&!offline&&!app.frozen&&!app.migrating&&app.session.key=='$libraryId:$epoch'){
           DeepLinks.ready();
           if(app.takeRepairNotice())showToast(context,l10n.upgradeRepairedToast((app.upgrade['repairs'] as List).length),kind:ToastKind.success,icon:Icons.auto_fix_high_rounded);
         }
@@ -152,6 +166,43 @@ class RootGate extends StatelessWidget {
         child: c,
       ),
       child: child,
+    );
+  }
+}
+
+
+class ConnectionBanner extends StatelessWidget {
+  const ConnectionBanner({super.key, required this.failed, required this.retry});
+  final bool failed;
+  final VoidCallback retry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.all(Space.md),
+        child: GlassSurface(
+          radius: Corners.lgIncreased,
+          depth: GlassDepth.float,
+          padding: const EdgeInsets.only(left: Space.lg, right: Space.xs),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (failed)
+                Icon(Icons.sync_problem_rounded, size: Space.lg, color: theme.colorScheme.error)
+              else
+                const SizedBox.square(dimension: Space.lg,child:CircularProgressIndicator(strokeWidth:Space.xxs)),
+              const SizedBox(width: Space.sm),
+              Flexible(child: Text(failed ? l10n.appDaemonFailed : l10n.commonConnecting,
+                style: theme.textTheme.labelLarge)),
+              const SizedBox(width: Space.sm),
+              TextButton(onPressed:retry, child:Text(l10n.commonRetry)),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

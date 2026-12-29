@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:coursive/features/study_canvas/anchor_graph.dart';
 import 'package:coursive/features/study_canvas/canvas_ink_pictures.dart';
 import 'package:coursive/features/study_canvas/canvas_link_geometry.dart';
 import 'package:coursive/features/study_canvas/canvas_snap.dart';
@@ -37,6 +38,93 @@ StudyDocument scene() => sheet()
   );
 
 void main() {
+  test('only an exact axis-aligned link without overshoot can use a line stroke', () {
+    const start = Offset.zero, right = Offset(60, 0);
+    LinkCurve route(Offset a, Offset b) => LinkCurve(start, a, b, right);
+    expect(route(const Offset(24, 0), const Offset(36, 0)).straight, isTrue);
+    expect(linkCurve(right, start, null, null, fixed: false).straight, isTrue);
+    expect(linkCurve(start, const Offset(0, 60), null, null, fixed: false).straight, isTrue);
+    expect(route(const Offset(24, .00001), const Offset(36, 0)).straight, isFalse);
+    expect(route(const Offset(-10, 0), const Offset(36, 0)).straight, isFalse);
+    expect(route(const Offset(24, 0), const Offset(70, 0)).straight, isFalse);
+    expect(linkCurve(start, start, null, null).straight, isFalse);
+  });
+
+  test('a paper link remains hittable after scrolling beyond the old endpoint', () {
+    final d = scene();
+    addTearDown(d.dispose);
+    final card = d.cards.first
+      ..format = 'markdown'
+      ..rect = const Rect.fromLTWH(180, 100, 400, 850);
+    d.cards.last.rect = const Rect.fromLTWH(900, 700, 300, 250);
+    d.strokes.add(d.surfaceFor(card)!.encode(stroke('mark', y: 810)));
+    d.connections.add(StudyConnection('from-ink', 'mark', 'b', ''));
+    d.paperScroll['a'] = 550;
+    d.passageMoved(card);
+    final start = connectionPaths(
+      d, CanvasConnectionEndpoints(d), const Rect.fromLTWH(0, 0, 1600, 1200),
+    ).singleWhere((path) => path.link.id == 'from-ink').geometry.start;
+    expect(start.dy, lessThan(300));
+    expect(connectionAt(d, start)?.id, 'from-ink');
+  });
+
+  testWidgets('scrolling Markdown repaints only links attached to that passage', (t) async {
+    final doc = scene();
+    addTearDown(doc.dispose);
+    for (final card in doc.cards) {
+      card.format = 'markdown';
+      card.text = List.filled(30, 'A paragraph on a scrollable page.').join('\n\n');
+    }
+    for (final id in ['a', 'b']) {
+      final other = id == 'a' ? 'b' : 'a';
+      doc.connections.add(StudyConnection('passage-$id', id, other, '',
+        anchorLink: AnchorLink('edge-$id',
+          Locator.read({'kind': 'text', 'card': id, 'start': 0, 'end': 11})!,
+          Locator.cardRef(other), AnchorRelation.expand, 'A paragraph')));
+    }
+    final key = await fixture.open(t, fixture.FixtureApi(doc.json()));
+    final d = key.currentState!.document!;
+    final painted = <String>[];
+    CanvasConnectionPainter.debugOnPaintLink = painted.add;
+    addTearDown(() => CanvasConnectionPainter.debugOnPaintLink = null);
+    for (final id in ['a', 'b']) {
+      final reader = find.byKey(PageStorageKey('study-reader/$id'));
+      final scroll = t.state<ScrollableState>(
+        find.descendant(of: reader, matching: find.byType(Scrollable)).first,
+      ).position;
+      painted.clear();
+      scroll.jumpTo(65);
+      await t.pump();
+      expect(d.paperScroll[id], 65);
+      expect(painted, ['passage-$id']);
+    }
+    await fixture.close(t);
+  });
+
+
+  testWidgets('static links repaint once after zoom settles', (t) async {
+    final doc = scene();
+    addTearDown(doc.dispose);
+    final key = await fixture.open(t, fixture.FixtureApi(doc.json()));
+    final painted = <String>[];
+    CanvasConnectionPainter.debugOnPaintLink = painted.add;
+    addTearDown(() => CanvasConnectionPainter.debugOnPaintLink = null);
+    const focus = Offset(640, 360);
+    final trackpad = await t.createGesture(kind: PointerDeviceKind.trackpad);
+    await trackpad.panZoomStart(focus);
+    for (final scale in [.95, .9, .85]) {
+      await trackpad.panZoomUpdate(focus, scale: scale);
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    expect(key.currentState!.document!.zoom, closeTo(.85, .01));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(painted, isEmpty);
+    await trackpad.panZoomEnd();
+    await t.pump(const Duration(milliseconds: 241));
+    expect(painted, ['ab']);
+    await fixture.close(t);
+  });
+
   testWidgets(
     'a relationship label respects byte limits without losing the edit',
     (t) async {
@@ -83,7 +171,6 @@ void main() {
       const Offset(86000, 39000),
       null,
       null,
-      8,
       fixed: false,
     );
     for (var i = 0; i <= 161; i++) {
@@ -93,8 +180,8 @@ void main() {
           curve.a * (3 * u * u * t) +
           curve.b * (3 * u * t * t) +
           curve.end * (t * t * t);
-      expect(curve.hit(point, .5 / 8), isNotNull);
-      expect(curve.hit(point + const Offset(-2, 2), 10 / 8), isNull);
+      expect(curve.hit(point, .5 / 8, zoom: 8), isNotNull);
+      expect(curve.hit(point + const Offset(-2, 2), 10 / 8, zoom: 8), isNull);
     }
   });
 
@@ -126,7 +213,7 @@ void main() {
     },
   );
 
-  test('cache rejects stale zoom, pose and undo, transient curves never poison static hits', () async {
+  test('cache survives zoom and rejects stale pose and undo, transient curves never poison static hits', () async {
     final d = scene();
     addTearDown(d.dispose);
     LinkCurve path([StudyTransformSession? session]) => connectionPaths(
@@ -139,7 +226,8 @@ void main() {
     expect(connectionAt(d, const Offset(690, 330))?.id, 'ab');
     d.zoom = 8;
     final zoomed = path();
-    expect(zoomed, isNot(same(first)));
+    expect(zoomed, same(first));
+    expect(zoomed.path, same(first.path));
     final s = StudyTransformSession(d, {'b'}, {}, pivot: Offset.zero)
       ..preview(translation: const Offset(0, 470));
     addTearDown(s.dispose);
@@ -164,7 +252,6 @@ void main() {
         const Offset(1400, 1500),
         null,
         null,
-        1,
         fixed: false,
       );
     }
@@ -175,14 +262,13 @@ void main() {
         const Offset(1200, 800),
         const Offset(95, 80),
         const Offset(1100, 970),
-        scale,
       );
       final metric = curve.metric!;
       for (int i = 0; i <= 20; i++) {
         final p = metric.getTangentForOffset(metric.length * i / 20)!.position;
-        expect(curve.hit(p, 10 / scale), isNotNull);
+        expect(curve.hit(p, 10 / scale, zoom: scale), isNotNull);
       }
-      expect(curve.hit(const Offset(-2000, -2000), 10 / scale), isNull);
+      expect(curve.hit(const Offset(-2000, -2000), 10 / scale, zoom: scale), isNull);
     }
   });
 

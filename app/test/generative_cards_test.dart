@@ -3,6 +3,8 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:coursive/features/export/export_snapshot.dart';
 import 'package:coursive/features/study_canvas/drawer_shortcuts.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_widget_card.dart';
+import 'package:coursive/features/study_canvas/canvas_config.dart' show cardHeaderHeight;
 import 'package:coursive/features/study_canvas/study_drawer.dart';
 import 'package:coursive/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -24,6 +26,50 @@ StudyCard demo(String id, double x) => StudyCard(
 );
 
 void main() {
+  test('inline viewport follows fractional camera and preserves header', () {
+    final card = demo('live', 140);
+    for (final zoom in [.8, 1.21, 1.5]) {
+      Offset project(Offset v) => v * zoom + const Offset(-67.5, 32);
+      final box = widgetScreenRect(card, project, zoom);
+      expect(box.topLeft, project(card.rect.topLeft + const Offset(0, cardHeaderHeight)));
+      expect((box.bottomRight - project(card.rect.bottomRight)).distance, lessThan(.001));
+    }
+  });
+
+  testWidgets('text cover separates adjacent values and omits hidden content', (t) async {
+    final data = demo('fallback', 140).json()
+      ..['text'] =
+          '<section><span>Phase 6</span><strong>20°</strong></section>'
+          '<style>span { display: flex }</style><script>let x = 42;</script>'
+          '<p hidden>Hidden</p><button>Step &amp; run</button>';
+    final doc = board()
+      ..cards.clear()
+      ..cards.add(StudyCard.fromJson(data));
+    await fixture.open(t, DrawerApi(doc.json()));
+    expect(find.text('Phase 6 20° Step & run'), findsOneWidget);
+    await fixture.close(t);
+  });
+
+  testWidgets('workbench resizes and closes without replacing canvas state', (t) async {
+    final doc = board()..cards.clear()..cards.add(demo('live', 140));
+    final surface = await fixture.open(t, DrawerApi(doc.json()));
+    await t.tap(byKey('study-tool-select'));
+    await t.pumpAndSettle();
+    final current = surface.currentState!.document!;
+    await t.tap(find.byTooltip(l10n.widgetFocus));
+    await t.pumpAndSettle();
+    final grip = find.byType(VerticalDivider);
+    final x = t.getCenter(grip).dx;
+    await t.drag(grip, const Offset(-90, 0));
+    await t.pumpAndSettle();
+    expect(t.getCenter(grip).dx, lessThan(x));
+    await t.tap(find.byType(CloseButton).last);
+    await t.pumpAndSettle();
+    expect(grip, findsNothing);
+    expect(surface.currentState!.document, same(current));
+    expect(current.cards.single.responses['widget_state'], '{"private":42}');
+    await fixture.close(t);
+  });
   testWidgets(
     'a managed shortcut retries locally without exposing its template in chat',
     (t) async {
@@ -35,6 +81,8 @@ void main() {
       await t.ensureVisible(plus);
       await t.pumpAndSettle();
       await t.tap(plus);
+      await t.pumpAndSettle();
+      await t.tap(find.text(l10n.drawerManageShortcuts));
       await t.pumpAndSettle();
       await t.tap(find.text(l10n.drawerNewShortcut));
       await t.pumpAndSettle();
@@ -49,7 +97,7 @@ void main() {
       expect(find.text('Recap'), findsOneWidget);
       await t.tap(find.text(l10n.commonSave).last);
       await t.pumpAndSettle();
-      final shortcut = (await readShortcuts(drawer.canvas)).single;
+      final shortcut = (await readShortcuts(drawer.canvas)).singleWhere((s)=>s['label']=='Recap');
       expect(shortcut['label'], 'Recap');
       await t.ensureVisible(find.text('Recap'));
       await t.pumpAndSettle();
@@ -209,7 +257,7 @@ void main() {
     expect(saved.json()['responses'], isEmpty);
   });
   testWidgets(
-    'only the most recently activated cover is live and pen deactivates it',
+    'arrow pen opens a cover and keeps the active sandbox alive',
     (t) async {
       final doc = board()
         ..cards.clear()
@@ -223,19 +271,14 @@ void main() {
         kind: PointerDeviceKind.stylus,
       );
       await t.pumpAndSettle();
-      expect(find.byTooltip(l10n.widgetStop), findsNothing);
-      expect(surface.currentState!.document!.strokes, isNotEmpty);
-      await t.tap(byKey('study-tool-select'));
-      await t.pumpAndSettle();
-      await t.tap(find.text(l10n.widgetRun).first);
-      await t.pumpAndSettle();
+      expect(surface.currentState!.document!.strokes, isEmpty);
       expect(find.byTooltip(l10n.widgetStop), findsOneWidget);
       expect(find.text(l10n.widgetRun), findsOneWidget);
       final first = t.getCenter(find.byTooltip(l10n.widgetStop));
       final liveDoc = surface.currentState!.document!;
       final oldPosition = liveDoc.cardById('left')!.rect,
           camera = liveDoc.camera;
-      await t.dragFrom(first + const Offset(-110, 75), const Offset(60, 10));
+      await t.dragFrom(first + const Offset(-110, 75), const Offset(60, 10), kind: PointerDeviceKind.stylus);
       await t.pumpAndSettle();
       expect(liveDoc.camera, camera);
       expect(liveDoc.cardById('left')!.rect, oldPosition);
@@ -264,6 +307,8 @@ void main() {
       expect(validShortcut(row), isTrue);
       expect(validShortcut({...row, 'promptTemplate': '界' * 2001}), isFalse);
       expect(await writeShortcuts('A', [row]), isTrue);
+      expect(await readShortcuts('B'), defaultShortcuts());
+      await writeShortcuts('B',[]);
       expect(await readShortcuts('B'), isEmpty);
       expect(await readShortcuts('A'), [row]);
       final doc = board(), target = board().cards.first;
@@ -326,7 +371,7 @@ void main() {
         },
       ], null);
       await t.pumpAndSettle();
-      expect(find.text(l10n.drawerDemo), findsOneWidget);
+      expect(find.text(l10n.drawerDemo), findsNothing);
       await t.ensureVisible(find.text('Collect'));
       await t.pumpAndSettle();
       await t.tap(find.text('Collect'));

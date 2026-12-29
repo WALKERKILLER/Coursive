@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:qr/qr.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -47,7 +50,7 @@ String webdavSummary(Map<String, dynamic> st) {
   if (st['running'] == true) return l10n.commonSyncing;
   final last = _map(st['last']);
   final err = '${last['error'] ?? ''}';
-  if (err.isNotEmpty) return err;
+  if (err.isNotEmpty) return errorText(ApiError(0, err), fallback: l10n.syncCheckConnection);
   if (last['phase'] == 'waiting') return l10n.syncWaitingObjects;
   final host = st['kind'] == 'folder'
       ? '${st['local_folder'] ?? ''}'
@@ -152,6 +155,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
     _status = status;
     _progress.value = _map(status?['progress']);
   }
+
   Object? _error;
   String? _formError;
   bool _busy = false, _editing = false, _auto = true, _media = false;
@@ -160,6 +164,60 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
   bool get _cloud => _method == 'cloud';
   int? _switchGeneration;
   int _attempt = 0;
+
+  Future<void> _host(bool usb) async {
+    setState(() => _busy = true);
+    try {
+      final out = _map(await _call('POST', '/api/sync/host', {'usb': usb}));
+      await _load();
+      if (!mounted) return;
+      final codes = (out['invites'] as List).cast<String>();
+      await showDialog<void>(
+        context: context,
+        builder: (_) => PairingDialog(codes: codes, usb: usb),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _join() async {
+    var code = '';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.syncJoin),
+        content: TextField(autofocus: true, maxLines: 4, onChanged: (v) => code = v.trim()),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.syncJoin)),
+        ],
+      ),
+    );
+    if (ok != true || !mounted || code.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      final status = await _switch(++_attempt, {'kind': 'cloud', 'pair': code, 'auto': true});
+      if (mounted && status != null) {
+        setState(() {
+          _st = status;
+          _editing = false;
+        });
+        unawaited(_do('POST', '/api/sync/run'));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _switchGeneration = null;
+        });
+      }
+    }
+  }
 
   Future<void> _cancelSwitch() async {
     final generation = _switchGeneration;
@@ -175,7 +233,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
         _st = status;
       });
     } catch (error) {
-      if (mounted) setState(() => _formError = '$error');
+      if (mounted) setState(() => _formError = errorText(error));
     }
   }
 
@@ -187,6 +245,23 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
       final transition = _map(st['switching']);
       if (transition['generation'] != generation) return null;
       if (transition['state'] == 'cancelled') return null;
+      if (transition['state'] == 'confirm_join' && settings['adopt'] != true) {
+        if (!mounted) return null;
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(l10n.syncAdopt),
+            content: Text('${transition['error']}'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.commonCancel)),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.syncAdopt)),
+            ],
+          ),
+        );
+        if (ok != true || !mounted || attempt != _attempt) return null;
+        _switchGeneration = null;
+        return _switch(attempt, {...settings, 'adopt': true, 'confirm_generation': generation});
+      }
       if (transition['error'] != null) throw StateError('${transition['error']}');
       if (transition['state'] != 'checking') return st;
       if (generation is int && _switchGeneration == null) {
@@ -221,11 +296,12 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _formError = '$e');
+      if (mounted) setState(() => _formError = errorText(e));
     }
   }
 
   int _preset = 0;
+  final _pin = TextEditingController();
   final _url = TextEditingController(text: _presets.first.url);
   final _user = TextEditingController();
   final _pass = TextEditingController();
@@ -257,7 +333,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
   void dispose() {
     _sub?.cancel();
     _progress.dispose();
-    for (final c in [_url, _user, _pass, _folder]) {
+    for (final c in [_url, _user, _pass, _folder, _pin]) {
       c.dispose();
     }
     super.dispose();
@@ -287,7 +363,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
       if (mounted) setState(() => _st = st);
       return true;
     } catch (e) {
-      if (mounted) showToast(context, '$e', kind: ToastKind.error);
+      if (mounted) showToast(context, errorText(e), kind: ToastKind.error);
       return false;
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -301,6 +377,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
       _editing = true;
       _formError = null;
       _url.text = url;
+      _pin.text = '${st['tls_pin'] ?? ''}';
       _user.text = '${st['user'] ?? ''}';
       _pass.clear();
       _folder.text = '${st['folder'] ?? 'Coursive'}';
@@ -340,6 +417,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
           ..._bridge,
         } else ...{
           'url': _url.text.trim(),
+          if (_cloud) 'tls_pin': _pin.text.trim(),
           'user': _user.text.trim(),
           if (!keepPass) 'password': _pass.text,
           'folder': _folder.text.trim(),
@@ -363,7 +441,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
       });
       if (first) unawaited(_do('POST', '/api/sync/run'));
     } catch (e) {
-      if (mounted && attempt == _attempt) setState(() => _formError = '$e');
+      if (mounted && attempt == _attempt) setState(() => _formError = errorText(e));
     } finally {
       if (mounted && attempt == _attempt) {
         setState(() {
@@ -393,7 +471,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
       final st = await _switch(attempt, {'kind': 'off'});
       if (mounted && st != null) setState(() => _st = st);
     } catch (error) {
-      if (mounted) showToast(context, '$error', kind: ToastKind.error);
+      if (mounted) showToast(context, errorText(error), kind: ToastKind.error);
     } finally {
       if (mounted && attempt == _attempt) {
         setState(() {
@@ -432,10 +510,40 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
             ),
             child: Icon(Icons.cloud_sync_rounded, size: 30, color: cs.onPrimaryContainer),
           ),
-          title: l10n.webdavTitle,
           on: on,
           status: on ? l10n.webdavConnectedTo(host) : l10n.commonNotSet,
           body: l10n.webdavBody,
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.md),
+          child: Wrap(
+            spacing: Space.sm,
+            runSpacing: Space.sm,
+            children: [
+              if (!kIsWeb &&
+                  [
+                    TargetPlatform.macOS,
+                    TargetPlatform.windows,
+                    TargetPlatform.linux,
+                  ].contains(defaultTargetPlatform)) ...[
+                FilledButton.tonalIcon(
+                  onPressed: _busy ? null : () => _host(false),
+                  icon: const Icon(Icons.wifi),
+                  label: Text(st['embedded'] == true ? l10n.syncHostPair : l10n.syncHostStart),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _host(true),
+                  icon: const Icon(Icons.usb),
+                  label: Text(l10n.syncHostUsb),
+                ),
+              ],
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _join,
+                icon: const Icon(Icons.link),
+                label: Text(l10n.syncJoin),
+              ),
+            ],
+          ),
         ),
         if (!on || _editing) _form(context, on) else ..._connected(context, st),
         Padding(
@@ -523,10 +631,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
                 Icon(Icons.info_outline_rounded, size: 18, color: cs.onSurfaceVariant),
                 const SizedBox(width: Space.sm),
                 Expanded(
-                  child: Text(
-                    preset.hint,
-                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                  ),
+                  child: Text(preset.hint, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                 ),
               ],
             ),
@@ -544,6 +649,11 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
           ),
           const SizedBox(height: Space.sm),
         ],
+        if (_cloud)
+          TextField(
+            controller: _pin,
+            decoration: InputDecoration(labelText: l10n.syncPin),
+          ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(l10n.commonAutoSync),
@@ -571,15 +681,9 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
             FilledButton.icon(
               onPressed: _busy || !ready ? null : _save,
               icon: _busy
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2.5),
-                    )
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5))
                   : const Icon(Icons.cloud_done_outlined),
-              label: Text(
-                _busy ? l10n.commonConnecting : (on ? l10n.commonSave : l10n.webdavConnectAndSync),
-              ),
+              label: Text(_busy ? l10n.commonConnecting : (on ? l10n.commonSave : l10n.webdavConnectAndSync)),
             ),
             if (_switchGeneration != null)
               TextButton(onPressed: _cancelSwitch, child: Text(l10n.commonCancel))
@@ -604,8 +708,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
       SettingsGroup(
         title: l10n.commonSync,
         children: [
-          if (st['backup_only'] == true)
-            _Notice(icon: Icons.backup_outlined, text: l10n.syncBackupOnly),
+          if (st['backup_only'] == true) _Notice(icon: Icons.backup_outlined, text: l10n.syncBackupOnly),
           if (st['scope_confirmation_pending'] == true)
             _Notice(icon: Icons.pause_circle_outline, text: l10n.syncConfirmFullScope),
           Text(l10n.syncRecoveryGuide),
@@ -636,7 +739,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
           if (!running && errors.isNotEmpty)
             _Notice(
               icon: Icons.error_outline_rounded,
-              text: l10n.webdavErrors(errors.length, errors.first),
+              text: l10n.webdavErrors(errors.length, l10n.syncCheckConnection),
               error: true,
             ),
           Wrap(
@@ -666,9 +769,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
                   : '${st['user'] ?? ''}',
             ),
             subtitle: Text(
-              st['kind'] == 'folder'
-                  ? '${st['local_folder']}'
-                  : '${st['url'] ?? ''}${st['folder'] ?? ''}',
+              st['kind'] == 'folder' ? '${st['local_folder']}' : '${st['url'] ?? ''}${st['folder'] ?? ''}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -739,7 +840,7 @@ class _LastSync extends StatelessWidget {
             children: [
               Text(l10n.commonLastSynced(fmtRelative(at)), style: tt.bodyMedium),
               Text(
-                error.isNotEmpty ? error : text,
+                error.isNotEmpty ? errorText(ApiError(0, error), fallback: l10n.syncCheckConnection) : text,
                 style: tt.bodySmall?.copyWith(
                   color: error.isEmpty ? cs.onSurfaceVariant : (partial ? cs.tertiary : cs.error),
                 ),
@@ -783,8 +884,7 @@ class _SyncProgress extends StatelessWidget {
             [
               phase,
               if (total > 0) '$done / $total',
-              if (progress['bytes'] case final num bytes when bytes.isFinite && bytes > 0)
-                fmtBytes(bytes),
+              if (progress['bytes'] case final num bytes when bytes.isFinite && bytes > 0) fmtBytes(bytes),
             ].join(' · '),
             style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
@@ -822,4 +922,80 @@ class _Notice extends StatelessWidget {
       ),
     );
   }
+}
+
+class PairingDialog extends StatefulWidget {
+  const PairingDialog({super.key, required this.codes, required this.usb});
+  final List<String> codes;
+  final bool usb;
+  @override
+  State<PairingDialog> createState() => _PairingDialogState();
+}
+
+class _PairingDialogState extends State<PairingDialog> {
+  late String code = widget.codes.first;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      scrollable: true,
+      shape: RoundedSuperellipseBorder(borderRadius: Corners.all(Corners.xl)),
+      title: Text(widget.usb ? l10n.syncHostUsb : l10n.syncHostPair),
+      content: SizedBox(
+        width: 384,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SettingsSteps([l10n.syncHostHint]),
+          const SizedBox(height: Space.xs),
+          DropdownButtonFormField<String>(
+            initialValue: code,
+            isExpanded: true,
+            items: [
+              for(final c in widget.codes)
+                DropdownMenuItem(value:c, child:Text(jsonDecode(c)['url'] as String,overflow:TextOverflow.ellipsis)),
+            ],
+            onChanged:(v){ if(v!=null)setState(()=>code=v); },
+          ),
+          const SizedBox(height:Space.md),
+          SettingsSteps([l10n.syncScanHint],start:2),
+          const SizedBox(height:Space.md),
+          Center(child:ColoredBox(
+            color:Colors.white,
+            child:Padding(padding:const EdgeInsets.all(Space.sm),
+              child:CustomPaint(size:const Size.square(208),painter:_InviteQR(code))),
+          )),
+          const SizedBox(height:Space.sm),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title:Text(l10n.syncManualCode,style:theme.textTheme.labelLarge),
+            children:[SelectableText(code,style:theme.textTheme.bodySmall)],
+          ),
+        ]),
+      ),
+      actions:[TextButton(onPressed:()=>Navigator.pop(context),child:Text(l10n.commonClose))],
+    );
+  }
+}
+
+class _InviteQR extends CustomPainter {
+  _InviteQR(this.code)
+    : image = QrImage(QrCode.fromData(data: code, errorCorrectLevel: QrErrorCorrectLevel.M));
+  final String code;
+  final QrImage image;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..isAntiAlias = false
+      ..color = Colors.white;
+    canvas.drawRect(Offset.zero & size, p);
+    final step = size.shortestSide / (image.moduleCount + 8);
+    p.color = Colors.black;
+    for (var y = 0; y < image.moduleCount; y++) {
+      for (var x = 0; x < image.moduleCount; x++) {
+        if (image.isDark(y, x)) canvas.drawRect(Rect.fromLTWH((x + 4) * step, (y + 4) * step, step, step), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_InviteQR oldDelegate) => oldDelegate.code != code;
 }

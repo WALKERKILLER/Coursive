@@ -3,13 +3,13 @@ import '../../l10n/l10n.dart';
 
 import 'dart:async';
 import 'dart:collection';
-import 'dart:convert' show utf8;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
 import 'canvas_link_geometry.dart';
+import 'anchor_graph.dart';
 import 'spatial_list.dart';
 import 'study_card.dart';
 import 'study_content.dart';
@@ -19,19 +19,33 @@ import 'study_history.dart';
 import 'study_history_target.dart';
 import 'widget_sandbox.dart';
 import 'study_ink.dart';
+import 'ink_beautify.dart';
+import 'ink_surface.dart';
+import 'ink_changes.dart';
+import 'ink_lasso.dart';
+export 'ink_surface.dart';
 import 'study_plugin_objects.dart';
 export 'study_geometry.dart' show studyId;
 export 'study_transcript.dart';
 export 'study_card.dart';
 export 'study_ink.dart';
+export 'ink_beautify.dart';
 export 'study_content.dart';
 export 'study_brush.dart';
 export 'study_plugin_objects.dart';
 
 typedef StudyDocument = DocumentModel;
 
-class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
-  static const currentFormatVersion = 9;
+class _ActionHistory {
+  HistorySnapshot? first;
+  bool active = true;
+}
+
+class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReviewHost implements StudyHistoryTarget {
+  @override
+  bool get reviewErasing=>_erase!=null;
+
+  static const currentFormatVersion = 10;
   static const _positionLockFormat = 8;
   static const _maxObjects = 2000;
 
@@ -40,6 +54,8 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   bool canAddObjects([int delta = 1]) => cards.length + pluginObjects.length + delta <= _maxObjects;
   static const _anchorFormat = 9;
   int revision = 0, edit = 0, formatVersion = 3;
+  (int,int)? localSave;
+
 
   /// The plugin-object revision a plugin batch is checked against. It moves on
   /// every change to [pluginObjects], undo and redo included, and is not saved.
@@ -67,6 +83,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   List<StudyCard> get cards => _cards;
   @override
   set cards(List<StudyCard> values) => _cards.replaceRange(0, _cards.length, values);
+  bool get hasSections => _cards.sections.isNotEmpty;
   Iterable<StudyCard> get derivedCards => _cards.ordered(_cards.derived);
   @override
   StudyCard? cardById(String id) => _cards.byId(id);
@@ -85,6 +102,8 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
       cardsIn(Rect.fromCircle(center: p, radius: .001))
           .where((c) => c.onCanvas && visible(c.layer) && c.containsWorld(p))
           .lastOrNull;
+  final inkChanges = InkChanges();
+  bool get hasListenersForInk=>hasListeners;
   int inkPage(String id) {
     final card = cardById(id);
     return card?.type == 'pdfdoc' ? card!.page : 0;
@@ -107,6 +126,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   }
 
   void _releaseInk(StudyStroke? stroke) {
+    if (_erase != null && stroke != null) inkChanges.noteErase(stroke);
     for (final release in _retire) {
       release(stroke);
     }
@@ -123,29 +143,50 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     _ink = IndexedStrokes(value)..retired = _releaseInk;
   }
 
-  Rect? linkedInkBounds(Iterable<String> ids, {Rect? region, Rect Function(StudyStroke)? project}) {
-    Rect? bounds;
-    for (final id in ids) {
-      final stroke = _ink.byId(id);
-      if (stroke == null || !visible(stroke.layer)) return null;
-      final box = project?.call(stroke) ?? stroke.bounds;
-      bounds = bounds?.expandToInclude(box) ?? box;
-    }
-    if (bounds == null || region == null) return bounds;
-    return Rect.fromLTWH(
-      bounds.left + region.left * bounds.width,
-      bounds.top + region.top * bounds.height,
-      region.width * bounds.width,
-      region.height * bounds.height,
-    ).intersect(bounds);
-  }
-
   int get inkPointCount => _ink.pointCount;
-  Iterable<StudyStroke> inkIn(Rect area, {Iterable<String> include = const []}) =>
-      _ink.within(area, include: include);
+  Iterable<StudyStroke> inkIn(Rect area, {Iterable<String> include = const [], bool markdown = true}) sync*{
+    final indexed = _ink.within(area, include: include);
+    // Anchored world strokes already have exact spatial bounds. Only local
+    // page coordinates need a second pass through the visible card owners.
+    if (!_ink.hasPaperInk) {
+      yield* indexed;
+      return;
+    }
+    yield* indexed.where((s) => s.space == InkSpace.world);
+    final visited=<String>{};
+    for(final c in cardsIn(area)){
+      if (!markdown && c.markdownReader) continue;
+      final id=c.pdfColumn.isEmpty?c.id:c.pdfColumn;
+      for(final s in inkOnCard(id)){
+        if(s.space==InkSpace.world||!visited.add(s.id)||!strokeVisible(s))continue;
+        final projected=worldStroke(s);
+        if(projected.bounds.overlaps(area)||include.contains(s.id))yield projected;
+      }
+    }
+  }
   Iterable<StudyStroke> inkOnCard(String id) => _ink.anchored(id);
   final linkGeometry = LinkGeometryCache();
-  late final _edges = ConnectionIndex((id) => cardById(id)?.visualBounds ?? _plugins.byId(id)?.rect);
+  final _passages = Expando<ValueNotifier<int>>();
+  ValueNotifier<int> passageRevision(StudyCard card) => _passages[card] ??= ValueNotifier(0);
+  void passageMoved(StudyCard card) {
+    final revision = _passages[card];
+    if (revision != null) revision.value++;
+  }
+  final passageViews=<String, PassageView>{};
+  Rect? endpointBounds(String id){
+    final s=strokeById(id);
+    if(s!=null)return strokeVisible(s)?worldStroke(s).bounds:null;
+    return cardById(id)?.visualBounds??_plugins.byId(id)?.rect;
+  }
+  // A paper stroke moves within its owner as the reader scrolls. Index its
+  // whole paper once, then use the exact projected endpoint for path and hit.
+  Rect? _indexedEndpoint(String id) {
+    final stroke = strokeById(id);
+    if (stroke?.space == InkSpace.markdown) return inkCard(stroke!)?.visualBounds;
+    return endpointBounds(id);
+  }
+
+  late final _edges = ConnectionIndex(_indexedEndpoint);
   @override
   List<StudyConnection> get connections => _edges;
   @override
@@ -156,7 +197,8 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   StudyConnection? connectionById(String id) => _edges.byId(id);
   Iterable<StudyConnection> connectionsFor(Iterable<String> ids) =>
       _edges.ordered({for (final id in ids) ...?_edges.adjacent[id]});
-  Iterable<StudyConnection> connectionsIn(Rect area) => _edges.within(area.inflate(math.max(120 / zoom, 60)));
+  Iterable<StudyConnection> connectionsIn(Rect area) => _edges.within(area.inflate(math.max(120, 12 / zoom)))
+      .where((c) => !hasSections || cardById(c.from)?.hiddenBySection!=true && cardById(c.to)?.hiddenBySection!=true);
 
   /// Persistent plugin output (`pluginfabric.CanvasObject`), saved as
   /// `plugin_objects` in format 5. The canvas draws them and never hit-tests
@@ -207,12 +249,14 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   int get debugUndoDepth => kDebugMode ? _undo.length : 0;
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
+  @override
   bool visible(String id) => layers.any((a) => a.id == id && a.visible);
   bool strokeVisible(StudyStroke s) {
     if (!visible(s.layer)) return false;
     if (s.anchor.isEmpty) return true;
-    final card = cardById(s.anchor);
-    return card == null || (!card.collapsed && (s.page == 0 || card.page == s.page));
+    final card = inkCard(strokeById(s.id)??s);
+    if(s.space!=InkSpace.world && (card==null||!visible(card.layer)))return false;
+    return card == null || (!card.hiddenBySection && !card.collapsed && (s.page == 0 || card.page == s.page));
   }
 
   bool editable(String id) => layers.any((a) => a.id == id && a.visible && !a.locked);
@@ -273,16 +317,23 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     if (d.cards.any(_hasAnchorData)) {
       d.formatVersion = math.max(d.formatVersion, _anchorFormat);
     }
-    d.strokes = d._loadInk(items('strokes').map(row));
+    d.strokes = d.loadInk(items('strokes').map(row),version:version,
+       reserved:()=>{for(final c in d.cards)c.id,for(final e in d.connections)e.id,for(final o in d.pluginObjects)o.id},
+       maxStrokes:_maxStrokes,maxPoints:maxInkPoints,split:chunks);
+    d.review.load(m['ink_beautify'] as List? ?? [],d.strokes);
+    for(final edge in d.connections){
+      if(edge.anchorLink?.source.kind=='ink'||edge.anchorLink?.target.kind=='ink')d._edges.refresh(edge.id);
+    }
     // A candidate wrote position locks before assigning them a format.
     if (d.cards.any((card) => card.positionLocked)) {
       d.formatVersion = math.max(d.formatVersion, _positionLockFormat);
     }
+    d._cards.syncSections();
     return d;
   }
   DocumentModel() {
     _edges.boundsChanged = linkGeometry.remove;
-    _cards.boundsChanged = _edges.moved;
+    _cards.boundsChanged = (id) => _edges.ownerMoved(id, _ink.anchors[id]);
     _plugins.boundsChanged = _edges.moved;
   }
 
@@ -304,12 +355,15 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
 
   @override
   void dispose() {
+    review.cancel?.call();
     _widgetChanges?.cancel();
     endNudge();
     _ink.pictures.dispose();
     _ink.retired = null;
     _releaseInk(null);
     _retire.clear();
+    inkChanges.dispose();
+    passageViews.clear();
     linkGeometry.clear();
     _edges.boundsChanged = null;
     _cards.release();
@@ -329,6 +383,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
 
   // A later card may need anchors even after a geometry lock raised the floor.
   int get _wireVersion {
+    if(review.saved.isNotEmpty||strokes.any((s)=>s.space!=InkSpace.world)||cards.any((c)=>c.paperWidth!=760||c.readingMarks.isNotEmpty)||connections.any((e)=>e.anchorLink!=null))return 10;
     var version = math.max(formatVersion, pluginObjects.isEmpty ? 3 : 5);
     if (version >= _anchorFormat) return version;
     for (final card in cards) {
@@ -373,6 +428,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
       if (includeView) 'camera': {'x': _savedCamera.dx, 'y': _savedCamera.dy, 'z': zoom},
       'layers': rows(snapshot?.layers ?? layers, (a) => a.json()),
       'objects': rows(snapshot?.cards ?? cards, _cardRow),
+      if(review.saved.isNotEmpty)'ink_beautify':rows(snapshot?.groups??review.saved,(g)=>g.json()),
       'strokes': rows(
         snapshot == null
             ? committedInk
@@ -387,39 +443,9 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
 
   static const _maxStrokes = 30000, maxInkPoints = 500000;
 
-  // Split legacy strokes only when the resulting document still fits. A
-  // seam duplicates one sample and the generated IDs share the object namespace.
-  List<StudyStroke> _loadInk(Iterable<Map> rows) {
-    final raw = [for (final row in rows) StudyStroke.fromJson(row)];
-    bool longPen(StudyStroke s) => s.tool != 'highlighter' && s.points.length > 65;
-    if (!raw.any(longPen)) return raw;
-    final taken = {
-      for (final c in cards) c.id,
-      for (final s in raw) s.id,
-      for (final edge in connections) edge.id,
-      for (final o in pluginObjects) o.id,
-    };
-    var room = math.min(_maxStrokes - raw.length, maxInkPoints - raw.fold<int>(0, (n, s) => n + s.points.length));
-    final result = <StudyStroke>[];
-    for (final stroke in raw) {
-      if (!longPen(stroke) || (stroke.points.length - 2) ~/ 64 > room) {
-        result.add(stroke);
-        continue;
-      }
-      final parts = chunks(stroke);
-      if (parts.any((s) => taken.contains(s.id) || utf8.encode(s.id).length > 100)) {
-        result.add(stroke);
-        continue;
-      }
-      result.addAll(parts);
-      room -= parts.length - 1;
-    }
-    return result;
-  }
-
   static List<StudyStroke> chunks(StudyStroke s) {
     // A translucent gesture must composite once, including after reopening.
-    if (s.tool == 'highlighter' || s.points.length <= 65) return [s];
+    if (s.space!=InkSpace.world || s.tool == 'highlighter' || s.points.length <= 65) return [s];
     return [
       for (var i = 0; i < s.points.length - 1; i += 64)
         s.withPoints(s.points.sublist(i, math.min(i + 65, s.points.length)), id: '${s.id}-$i', brush: s.brush?.section(i == 0, i + 65 >= s.points.length)),
@@ -500,9 +526,34 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     return true;
   }
 
-  void checkpointInkTail(int start) => _record(AppendUndo(start, strokes.sublist(start)));
+  // Only checkpoints made by this action share its undo. An unrelated input
+  // event while awaiting a picker remains in its own zone and history entry.
+  final _actionKey = Object();
+  Future<bool> runAction(FutureOr<void> Function() run) async {
+    final transaction = _ActionHistory();
+    try {
+      await runZoned(() async { await run(); }, zoneValues: {_actionKey: transaction});
+      return transaction.first != null;
+    } catch (_) {
+      if (transaction.first != null && _undo.lastOrNull == transaction.first) {
+        _undo.removeLast();
+        transaction.first!.restore(this);
+      }
+      rethrow;
+    } finally {
+      transaction.active = false;
+    }
+  }
 
   void _record(DocumentUndo step) {
+    final action = Zone.current[_actionKey] as _ActionHistory?;
+    if (action != null && action.active) {
+      if (action.first != null) {
+        if (action.first != _undo.lastOrNull) throw StateError(l10n.studySelectionChanged);
+        return;
+      }
+      step = action.first = step is HistorySnapshot ? step : HistorySnapshot(this);
+    }
     endNudge();
     _undo.add(step);
     if (_undo.length > 40) _undo.removeAt(0);
@@ -511,6 +562,8 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
 
   @override
   void changed() {
+    review.reconcile(strokeById);
+    _cards.syncSections();
     edit++;
     notifyListeners();
   }
@@ -536,11 +589,36 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     step.restore(this);
   }
 
-  void addStroke(StudyStroke s) {
+  void addStroke(StudyStroke s, {StudyStroke? fitted}) {
     if (s.points.isEmpty) return;
+    appendInkGesture(
+      chunks(storeStroke(fitted ?? s)),
+      freehand: fitted == null ? null : chunks(storeStroke(s)),
+    );
+  }
+
+  /// One physical gesture on one surface, including PDF page crossings.
+  /// Publish only the final geometry, retaining the raw stroke for first undo.
+  void appendInkGesture(List<StudyStroke> pieces, {List<StudyStroke>? freehand}) {
+    if (pieces.isEmpty) return;
     _record(AppendUndo(strokes.length, const []));
-    strokes.addAll(chunks(s));
-    changed();
+    if (freehand != null) _record(AppendUndo(strokes.length, freehand));
+    strokes.addAll(pieces);
+    edit++;
+    inkChanges.append(pieces);
+  }
+
+  /// A just-fitted stroke can already be sealed in its reader's history.
+  /// Refresh that paper and linked endpoints without replaying world ink.
+  void shapeAdjusted(StudyStroke stroke) {
+    if (stroke.space != InkSpace.markdown) {
+      changed();
+      return;
+    }
+    edit++;
+    inkChanges.onCommit?.call();
+    inkChanges.invalidatePaper(stroke.anchor);
+    if (inkCard(stroke) case final card?) passageMoved(card);
   }
 
   /// Checks a plugin's `CanvasBatch` against the current objects and
@@ -634,7 +712,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     for (final c in movable) {
       c.rect = Rect.fromPoints(move(c.rect.topLeft), move(c.rect.bottomRight));
     }
-    final ink = selectedInk({for (final c in movable) c.id}, const {});
+    final ink = selectedInk({for (final c in movable) c.id}, const {}).where((s)=>s.space==InkSpace.world);
     for (final s in ink) {
       strokes[strokeSlot(s.id)] = s.withPoints(s.mappedPoints(move), width: s.scaledWidth(math.sqrt(sx * sy)));
     }
@@ -674,7 +752,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     }
 
     final selected = cardsById(cardIds).toList();
-    final ink = selectedInk(cardIds, inkIds);
+    final ink = selectedInk(cardIds, inkIds).where((s)=>s.space==InkSpace.world).toList();
     if (recordUndo) {
       checkpointTransform([for (final c in selected) captureTransform(c)], ink);
     }
@@ -713,9 +791,11 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   void beginErase({StudyStroke? prefix}) {
     if (_erase != null) throw StateError('Erase already in progress');
     _cutLimited = false;
-    _erase = EraseUndo([]);
+    _erase = EraseUndo([],true,review.saved);
     if (prefix != null) {
-      _replaceInk(strokes.length, 0, chunks(prefix));
+      final stored = storeStroke(prefix);
+      _replaceInk(strokes.length, 0, chunks(stored));
+      inkChanges.noteErase(stored);
     }
   }
 
@@ -736,25 +816,24 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     if (step == null || step.changes.isEmpty) return;
     if (cancel) {
       step.apply(strokes);
+      step.changes.expand((cut) => cut.$2).forEach(inkChanges.noteErase);
     } else {
       _record(step);
       changed();
     }
+    inkChanges.flushErase();
   }
 
   bool erase(Offset a, Offset b, double radius) {
     final hit = Rect.fromPoints(a, b).inflate(radius);
     final replacements = <(int, List<StudyStroke>)>[];
     var count = strokes.length, samples = inkPointCount;
-    InkEraser? eraser;
-    for (final i in _ink.intersecting(hit)) {
-      final s = strokes[i];
+    final eraser = InkEraser([a, b], const Size(1, 1), radius, 'partial');
+    for (final s in inkIn(hit)) {
+      final i=strokeSlot(s.id);
+      if(i<0)continue;
       if (!editable(s.layer) || !strokeVisible(s)) continue;
-      final reach = radius + s.width / 2;
-      if (eraser == null || eraser.radius != reach) {
-        eraser = InkEraser([a, b], const Size(1, 1), reach, 'partial');
-      }
-      final fragments = eraser.clipSamples(
+      final fragments = eraser.forStroke(s.width).clipSamples(
         s.points,
         position: (sample) => sample.p,
         interpolate: InkPoint.lerp,
@@ -768,7 +847,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
       for (final fragment in fragments) {
         samples += fragment.length;
       }
-      replacements.add((i, [for (final fragment in fragments) s.withPoints(fragment, id: studyId())]));
+      replacements.add((i, [for (final fragment in fragments) strokes[i].space==InkSpace.world?s.withPoints(fragment,id:studyId()):surfaceFor(inkCard(strokes[i])!)!.encode(s.withPoints(fragment,id:studyId()))]));
     }
     if (replacements.isEmpty) return false;
     // Partial erasure can add fragments and interpolated endpoints. Reject
@@ -777,6 +856,9 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
       _cutLimited = true;
       return false;
     }
+    // inkIn visits world strokes first, then each paper. A splice must
+    // consume higher slots before lower slots can shift them.
+    if (_ink.hasPaperInk) replacements.sort((a, b) => a.$1.compareTo(b.$1));
     _applyCuts(replacements);
     if (_erase == null) changed();
     return true;
@@ -789,7 +871,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     ]);
   }
 
-  // Both queries return document order. Splice each contiguous run once so a
+  // Cuts are in document order. Splice each contiguous run once so a
   // cut through stacked strokes shifts the tail only once, including on undo.
   void _applyCuts(List<(int, List<StudyStroke>)> cuts) {
     var end = cuts.length;
@@ -826,56 +908,20 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
   }
 
   bool eraseLasso(List<Offset> polygon) {
-    if (polygon.length < 3) return false;
-    var bounds = Rect.fromPoints(polygon.first, polygon.first);
-    for (final p in polygon) {
-      bounds = bounds.expandToInclude(Rect.fromPoints(p, p));
-    }
-    bool inside(Offset p) {
-      var yes = false;
-      for (var i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-        final a = polygon[i], b = polygon[j];
-        if ((a.dy > p.dy) != (b.dy > p.dy) && p.dx < (b.dx - a.dx) * (p.dy - a.dy) / (b.dy - a.dy) + a.dx) {
-          yes = !yes;
-        }
-      }
-      return yes;
-    }
-
-    final hit = <String>{};
-    for (final s in inkIn(bounds)) {
-      if (editable(s.layer) && strokeVisible(s) && s.points.any((p) => inside(p.p))) {
-        hit.add(s.gesture);
-      }
-    }
+    final hit = InkLasso(polygon).gestures(inkIn, (s) => editable(s.layer) && strokeVisible(s));
     if (hit.isEmpty) return false;
     _removeGestures(hit);
     if (_erase == null) changed();
     return true;
   }
 
-  /// Select whole physical strokes, including sparse segments crossing the loop.
-  Set<String> strokesInPolygon(List<Offset> polygon, {bool freeOnly = false}) {
-    if (polygon.length < 3) return {};
-    var region = Rect.fromPoints(polygon.first, polygon.first);
-    for (final p in polygon) {
-      region = region.expandToInclude(Rect.fromPoints(p, p));
-    }
-    final loop = Path()..addPolygon(polygon, true);
-    final hit = <String>{};
-    for (final s in inkIn(region).where(strokeVisible)) {
-      if (freeOnly && s.anchor.isNotEmpty) continue;
-      if (hit.contains(s.gesture) || s.points.isEmpty) continue;
-      // An ink sample inside the lasso already proves an intersection.
-      // Only edge grazes and segments crossing between samples need path ops.
-      if (s.width > 0 && s.points.any((point) => loop.contains(point.p))) {
-        hit.add(s.gesture);
-        continue;
-      }
-      final intersection = Path.combine(PathOperation.intersect, loop, studyStrokeOutline(s));
-      if (!intersection.getBounds().isEmpty) hit.add(s.gesture);
-    }
-    if (hit.isEmpty) return {};
+  /// The desktop marquee skips projecting paper-local annotations.
+  Set<String> strokesInPolygon(List<Offset> polygon, {bool freeOnly = false, bool preview = false}) {
+    final hit = InkLasso(polygon).gestures(
+      freeOnly ? _ink.within : inkIn,
+      (s) => (!freeOnly || s.anchor.isEmpty) && strokeVisible(s),
+      preview: preview,
+    );
     return _ink.gestures(hit).where(strokeVisible).map((s) => s.id).toSet();
   }
 
@@ -886,15 +932,7 @@ class DocumentModel extends ChangeNotifier implements StudyHistoryTarget {
     final selection = _ink.ordered(ids).where((s) => editable(s.layer)).toList();
     if (selection.isEmpty) return;
     for (final s in selection) {
-      strokes[strokeSlot(s.id)] = s.withPoints(
-        from == to
-            ? s.points
-            : s.mappedPoints(
-                (p) => Offset(to.left + (p.dx - from.left) * sx, to.top + (p.dy - from.top) * sy),
-              ),
-        color: color,
-        width: width?.clamp(.2, 80.0) ?? (from == to ? s.width : s.scaledWidth(math.sqrt(sx * sy))),
-      );
+      strokes[strokeSlot(s.id)]=transformWorldSelection(s,from,to,sx,sy,width,color);
     }
     changed();
   }

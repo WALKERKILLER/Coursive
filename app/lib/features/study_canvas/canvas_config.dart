@@ -11,9 +11,12 @@ import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../player/lecture_player.dart';
 import '../player/pdf_dock.dart';
+import 'study_card_transform.dart' show cardHeaderHeight;
 import 'study_content.dart';
 import 'study_recovery_draft.dart';
+export 'canvas_pointer_policy.dart' show StudyTool;
 export 'material_shelf.dart' show StudyAsset;
+export 'study_card_transform.dart' show cardHeaderHeight;
 export 'study_citations.dart';
 export 'study_canvas_local_video.dart' show CanvasVideoPlayerBuilder;
 export 'study_canvas_paint.dart' show studyPaperTone;
@@ -25,15 +28,15 @@ const studyZoomInset = Space.md;
 
 const studyZoomWidth = 172.0;
 
-enum StudyTool { pan, select, pen, highlighter, eraser, region }
-
 enum RecoveryBaseRead { reopenedDraft, rejectedSave }
 
 enum CanvasEdgePanel { label, color, direction }
 
-typedef CanvasMarkdownMark = ({StudyAnchor anchor, bool highlight, String? term});
+typedef CanvasMarkdownMark = ({StudyAnchor anchor, bool highlight, String? term,String? style});
 
-const double cardHeaderHeight = 36;
+// At less than half a touch target, offer the selected card's actions at
+// screen scale as well. This affects only input and floating controls.
+bool compactCardControls(double scale) => cardHeaderHeight * scale < kMinInteractiveDimension / 2;
 
 const double asideCollapsedHeight = 40;
 
@@ -67,11 +70,10 @@ Uri? webAddress(String? raw) {
 }
 
 class CanvasPersistence {
-  CanvasPersistence(String key, Api api)
-    : recoveryDraft = StudyRecoveryDraft(key, api.encodeCanvasText);
+  CanvasPersistence(String key, Api api) : recoveryDraft = StudyRecoveryDraft(key, api.encodeCanvasText);
   Object? loadError, saveError;
   Timer? _saveTimer;
-  Timer? syncCheck;
+  Timer? syncCheck, syncRetry;
   StreamSubscription? syncSubscription;
   bool remotePending = false, refreshing = false;
   Map? remoteDocument;
@@ -81,7 +83,7 @@ class CanvasPersistence {
   Future<bool>? saving;
   int savedEdit = 0;
 
-  void scheduleSave(VoidCallback save, {Duration delay = const Duration(seconds: 1)}) {
+  void scheduleSave(VoidCallback save, {Duration delay = const Duration(milliseconds: 240)}) {
     cancelSave();
     _saveTimer = Timer(delay, save);
   }

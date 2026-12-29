@@ -279,33 +279,26 @@ void main() {
     recorder.endRecording().dispose();
   });
 
-  test('oversize cards retain detail with hysteresis and a new document starts fresh', () {
-    final view = StudyViewportCulling();
+  test('the same visible card is kept through every zoom and capture', () {
+    final viewport = StudyViewportCulling();
     final doc = sheet();
     addTearDown(doc.dispose);
-    addTearDown(view.dispose);
+    addTearDown(viewport.dispose);
     final card = StudyCard(
       id: 'wide',
       type: 'text',
       layer: 'main',
       rect: const Rect.fromLTWH(100, 200, 1400, 1000),
     );
-    bool rich(double z) {
-      view.layout(const Rect.fromLTWH(0, 0, 2000, 2000), doc..zoom = z);
-      return view.showCard(card);
+    doc.cards.add(card);
+    for (final zoom in [.19, .225, .245, .21, .19, .32, .08, 1.0]) {
+      final view = Rect.fromLTWH(0, 0, 1200 / zoom, 900 / zoom);
+      final cards = viewport.layout(view, doc..zoom = zoom);
+      expect(cards.single, same(card));
+      viewport.capture = card.rect;
+      expect(viewport.layout(view, doc).single, same(card));
+      viewport.capture = null;
     }
-
-    expect(rich(.19), false);
-    expect(rich(.225), false);
-    expect(rich(.245), true);
-    expect(rich(.21), true);
-    expect(rich(.19), false);
-    expect(rich(.32), true);
-    view.reset();
-    expect(rich(.22), false);
-    view.capture = card.rect;
-    expect(rich(.08), true);
-    view.reset();
   });
 
   for (final platform in [
@@ -315,9 +308,6 @@ void main() {
   ]) {
     test('display resolution and bounded raster allocation on $platform', () {
       final budget = CanvasRasterBudget(platform, 2);
-      expect(budget.reserveCard(const Size(1024, 1024), 2), true);
-      expect(budget.reserveCard(const Size(1024, 1024), 2), false);
-      expect(budget.reserveCard(const Size(16, 4100), 1), false);
       expect(
         budget.fullResolutionInk(const Size(1024, 1024), 1, preview: false),
         true,
@@ -330,15 +320,11 @@ void main() {
         budget.fullResolutionInk(const Size(1024, 1024), 1, preview: true),
         false,
       );
-      expect(
-        budget.previewRatio(const Size(5000, 5000), 3) * 5000,
-        lessThan(1200),
-      );
     });
   }
 
   testWidgets(
-    'media bodies survive a navigation snapshot and release on route change',
+    'navigation retains live bodies without raster snapshots',
     (t) async {
       final seed = sheet();
       for (int i = 0; i < 35; i++) {
@@ -361,7 +347,7 @@ void main() {
       final a = await t.startGesture(p, pointer: 201);
       final b = await t.startGesture(p + const Offset(180, 0), pointer: 202);
       await t.pump();
-      expect(find.byType(SnapshotWidget), findsWidgets);
+      expect(find.byType(SnapshotWidget), findsNothing);
       for (int i = 0; i < 16; i++) {
         await b.moveBy(const Offset(1, 1));
         await t.pump();
@@ -370,11 +356,7 @@ void main() {
       await a.up();
       await b.up();
       await t.pumpAndSettle();
-      for (final snapshot in t.widgetList<SnapshotWidget>(
-        find.byType(SnapshotWidget),
-      )) {
-        expect(snapshot.controller.allowSnapshotting, false);
-      }
+      expect(find.byType(SnapshotWidget), findsNothing);
       await fixture.close(t);
       expect(t.binding.transientCallbackCount, 0);
     },

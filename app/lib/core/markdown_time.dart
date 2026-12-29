@@ -110,6 +110,7 @@ bool _closesDisplayFence(String line, String marker) {
       candidate.split('').every((c) => c == marker[0]);
 }
 
+final _rewriteMarker = RegExp(r'\[|==|\\|\$');
 final _mathy = RegExp(r'[\\^_=]');
 final _cjk = RegExp(r'[㐀-鿿]');
 
@@ -122,6 +123,11 @@ String prepareMarkdown(
   String lectureId = '',
   String? Function(MarkdownTime)? onTime,
 }) {
+  // Only timestamps, highlights, bare environments and padded math rewrite prose.
+  if (!_rewriteMarker.hasMatch(md)) {
+    // The line loop also emits a newline for a final empty line.
+    return md.endsWith('\n') ? '$md\n' : md;
+  }
   final out = StringBuffer();
   final text = StringBuffer();
   String? fence;
@@ -153,6 +159,11 @@ String prepareMarkdown(
   return md.endsWith('\n') ? s : s.substring(0, s.length - 1);
 }
 
+String _highlightProse(String text)=>text.replaceAllMapped(
+  RegExp(r'(?<![\\=])==([^\s=\[\]\n](?:[^=\[\]\n]*?[^\s=\[\]\n])?)==(?![=])'),
+  (m)=>'[${m[1]}](coursive-highlight:mark)',
+);
+
 String _prepareText(
   String s,
   String lectureId,
@@ -163,12 +174,12 @@ String _prepareText(
   var at = 0;
   for (final m in _regions.allMatches(s)) {
     buf.write(
-      linkifyPlain(
+      _highlightProse(linkifyPlain(
         s.substring(at, m.start),
         lectureId: lectureId,
         offset: offset + at,
         onTime: onTime,
-      ),
+      )),
     );
     if (m[5] != null) {
       buf.write('\n\$\$\n${m[5]}\n\$\$\n');
@@ -183,12 +194,12 @@ String _prepareText(
     at = m.end;
   }
   buf.write(
-    linkifyPlain(
+    _highlightProse(linkifyPlain(
       s.substring(at),
       lectureId: lectureId,
       offset: offset + at,
       onTime: onTime,
-    ),
+    )),
   );
   return buf.toString();
 }

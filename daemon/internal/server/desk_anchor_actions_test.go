@@ -42,6 +42,46 @@ func TestFrozenDeskRejectsDraftToolsAndOperations(t *testing.T) {
 	boundDraft(f, key, []map[string]any{add("a"), add("b"), link}, 400)
 }
 
+func TestDrawerAnchorProposalRequiresEditGrantAndReview(t *testing.T) {
+	s := folderIntegratedServer(t, t.TempDir())
+	s.HostKey = "fixture-host"
+	canvas, err := s.Lib.CreateCanvas(s.Ctx, "Study", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := s.Lib.NotebookCanvas(s.Ctx, canvas.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "/api/canvases/" + canvas.ID
+	call := drawerTestClient(t, s)
+	call("PUT", base+"/sessions/chat", nil, 200)
+	route := base + "/workspace/propose?session=chat&turn=first&run=run1"
+	source := map[string]any{"kind": "card", "card": "a", "canvas_id": canvas.ID}
+	proposal := map[string]any{"base": before.BaseHash, "title": "Link term", "operations": []any{
+		map[string]any{"op": "add", "id": "a", "layer": "main", "title": "Notes", "text": "Study", "x": 10, "y": 20},
+		map[string]any{"op": "upsert_term_card", "id": "term", "layer": "main", "title": "Seed", "text": "Definition", "scope": "course", "slug": "seed", "x": 450, "y": 20},
+		map[string]any{"op": "link_anchor", "id": "link", "source": source, "target": map[string]any{"kind": "card", "card": "term", "canvas_id": canvas.ID}, "relation": "define", "preview": "Seed"},
+	}}
+	call("POST", route, proposal, 403)
+	source["canvas_id"] = "another-canvas"
+	call("POST", route+"&edit=1", proposal, 400)
+	source["canvas_id"] = canvas.ID
+	receipt := call("POST", route+"&edit=1", proposal, 200)
+	if d, err := s.Lib.NotebookCanvas(s.Ctx, canvas.ID, nil); err != nil || receipt["state"] != "pending" || d.BaseHash != before.BaseHash {
+		t.Fatal("expected an unapplied draft", err, receipt)
+	}
+	draft := "/api/desk/notebook/" + canvas.ID + "/drafts/" + receipt["task"].(string)
+	call("POST", draft+"/accepted", nil, 200)
+	if d, err := s.Lib.NotebookCanvas(s.Ctx, canvas.ID, nil); err != nil || len(d.Objects) != 2 || len(d.Connections) != 1 || d.Connections[0].AnchorLink == nil {
+		t.Fatal("missing reviewed anchor", err)
+	}
+	call("POST", draft+"/undone", nil, 200)
+	if d, err := s.Lib.NotebookCanvas(s.Ctx, canvas.ID, nil); err != nil || len(d.Objects) != 0 || len(d.Connections) != 0 {
+		t.Fatal("undo left anchor edits", err)
+	}
+}
+
 func TestDeskAnchorProposalAndUndo(t *testing.T) {
 	f := newAnchorFixture(t)
 	canvas, key := f.createBound(f.grant()["key"].(string))
@@ -179,12 +219,12 @@ func TestDeskLinkExistingCardsPartialPatch(t *testing.T) {
 	task = boundDraft(f, key, []map[string]any{link}, 200)["task"].(string)
 	f.call("POST", base+task+"/accepted", f.server.Token, nil, 200)
 	d, e := f.server.documentFor(t.Context(), id)
-	if e != nil || len(d.Objects[0].Links()) != 1 || d.Objects[0].Links()[0].Source.Start != 7 {
+	if e != nil || len(d.Connections) != 1 || d.Connections[0].AnchorLink == nil || d.Connections[0].AnchorLink.Source.Start != 7 {
 		t.Fatal("existing card link", e)
 	}
 	f.call("POST", base+task+"/undone", f.server.Token, nil, 200)
 	d, e = f.server.documentFor(t.Context(), id)
-	if e != nil || len(d.Objects[0].AnchorLinks) != 0 || d.Objects[0].Text != "before data" {
+	if e != nil || len(d.Connections) != 0 || len(d.Objects[0].AnchorLinks) != 0 || d.Objects[0].Text != "before data" {
 		t.Fatal("partial patch", e)
 	}
 }

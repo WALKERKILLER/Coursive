@@ -212,7 +212,7 @@ void main() {
     final papers = StudyCanvasPapers(), pdf = _RetryPaper();
     final lease = papers.acquire('source', 'notes', () async => pdf);
     await lease.document;
-    pdf.strokes.add(DockStroke(1, [Offset.zero, const Offset(.5, .5)]));
+    pdf.strokes.add(StudyStroke.pdf(1, [Offset.zero, const Offset(.5, .5)]));
     await lease.release();
     expect(await papers.flushIdle(), isFalse);
     expect(pdf.cache.existsSync(), isTrue);
@@ -240,7 +240,7 @@ void main() {
     final first = acquire(), second = acquire();
     final pdf = await first.document;
     expect(await second.document, same(pdf));
-    pdf.strokes.add(DockStroke(1, [Offset.zero, const Offset(.3, .6)]));
+    pdf.strokes.add(StudyStroke.pdf(1, [Offset.zero, const Offset(.3, .6)]));
     await first.release();
     expect(pdf.cache.existsSync(), isTrue);
     await second.release();
@@ -472,6 +472,17 @@ void main() {
     final pdf = TestPDF();
     final doc = StudyDocument()..zoom = 1;
     if (dense) {
+      // Keep the PDF isolated while exercising the large-document spatial query.
+      for (var i = 0; i < 40; i++) {
+        doc.cards.add(
+          StudyCard(
+            id: 'distant$i',
+            type: 'text',
+            layer: 'main',
+            rect: Rect.fromLTWH(60000 + i * 500.0, 200, 420, 320),
+          ),
+        );
+      }
       for (var i = 0; i < 512; i++) {
         doc.strokes.add(
           StudyStroke(
@@ -554,7 +565,7 @@ void main() {
         .position;
     expect(pos.pixels, greaterThan(100));
     expect(pdf.strokes, isEmpty);
-    // Crossing the thumbnail threshold and coming back in a single
+    // Zooming far out and coming back in a single
     // pinch must preserve both the open paper and its scroll position.
     final readerState = t.state(reader);
     final scrollBefore = pos.pixels;
@@ -563,16 +574,8 @@ void main() {
     await pad.panZoomStart(focus);
     await pad.panZoomUpdate(focus, scale: .25);
     await t.pump();
-    expect(find.byKey(const ValueKey('study-overview/slides')), findsOneWidget);
-    expect(reader, findsNothing);
-    if (dense) {
-      expect(readerState.mounted, isFalse);
-      await pad.panZoomEnd();
-      await t.pumpAndSettle();
-      expect(find.byType(PDFDock, skipOffstage: false), findsNothing);
-      await t.pumpWidget(const SizedBox());
-      return;
-    }
+    expect(t.state(reader), same(readerState));
+    expect(pos.pixels, closeTo(scrollBefore, .01));
     expect(readerState.mounted, isTrue);
     await pad.panZoomUpdate(focus, scale: 1);
     await pad.panZoomEnd();
@@ -592,7 +595,7 @@ void main() {
       await t.pumpAndSettle();
     }
     expect(pdf.strokes, isEmpty);
-    expect(canvasKey.currentState!.document!.strokes, isEmpty);
+    expect(canvasKey.currentState!.document!.strokes, hasLength(doc.strokes.length));
     final offset = pos.pixels;
     await t.dragFrom(
       t.getCenter(list),
@@ -606,11 +609,11 @@ void main() {
     final mark = pdf.strokes.single;
     expect(mark.marker && mark.square, isTrue);
     expect(
-      mark.argb,
+      mark.color,
       const Color(0xffffd34f).withValues(alpha: .35).toARGB32(),
     );
     expect(mark.width, greaterThan(.003));
-    expect(canvasKey.currentState!.document!.strokes, isEmpty);
+    expect(canvasKey.currentState!.document!.strokes, hasLength(doc.strokes.length));
     expect(pos.pixels, offset);
     await t.tap(find.byTooltip('PDF 视图'));
     await t.pumpAndSettle();
@@ -618,7 +621,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(PageView), findsOneWidget);
     expect(
-      canvasKey.currentState!.document!.cards.single.json()['pdf_paged'],
+      canvasKey.currentState!.document!.cardById('slides')!.json()['pdf_paged'],
       true,
     );
     await t.tap(find.byTooltip('PDF 视图'));
@@ -691,8 +694,8 @@ void main() {
     expect(activeScroll.pixels, closeTo(savedOffset, 1));
     expect(pdf.strokes, hasLength(3));
     expect(pdf.strokes.last.page, reference.page);
-    expect(pdf.strokes.last.points.first, reference.points.first);
-    expect(pdf.strokes.last.points.last, reference.points.last);
+    expect(pdf.strokes.last.points.first.p, reference.points.first.p);
+    expect(pdf.strokes.last.points.last.p, reference.points.last.p);
     await t.pump(const Duration(milliseconds: 160));
     final a = await t.startGesture(center - const Offset(60, 0), pointer: 51);
     final b = await t.startGesture(center + const Offset(60, 0), pointer: 52);
@@ -719,8 +722,28 @@ void main() {
     await t.pump();
     await finish.panZoomEnd();
     await t.pumpAndSettle();
-    expect(find.byType(PDFDock, skipOffstage: false), findsNothing);
+    expect(t.state(reader), same(readerState));
+    expect(activeScroll.pixels, closeTo(savedOffset, 1));
+    const empty = Offset(180, 600);
+    await finish.panZoomStart(empty);
+    await finish.panZoomUpdate(empty, pan: const Offset(-3600, 0));
+    await finish.panZoomEnd();
+    await t.pumpAndSettle();
+    if (dense) {
+      expect(find.byType(PDFDock, skipOffstage: false), findsNothing);
+    } else {
+      expect(t.state(reader), same(readerState));
+      expect(activeScroll.pixels, closeTo(savedOffset, 1));
+      await finish.panZoomStart(empty);
+      await finish.panZoomUpdate(empty, pan: const Offset(3600, 0));
+      await finish.panZoomEnd();
+      await t.pumpAndSettle();
+      expect(t.state(reader), same(readerState));
+      expect(activeScroll.pixels, closeTo(savedOffset, 1));
+      expect(pdf.strokes, hasLength(3));
+    }
     await t.pumpWidget(const SizedBox());
+    expect(readerState.mounted, isFalse);
   }
 
   testWidgets(
@@ -728,7 +751,7 @@ void main() {
     (t) => checkPaper(t, dense: false),
   );
   testWidgets(
-    'whole-world previews release PDF readers immediately in overview',
+    'dense pinch reversals preserve PDF readers and scroll position',
     (t) => checkPaper(t, dense: true),
     variant: const TargetPlatformVariant({TargetPlatform.android}),
   );
@@ -766,6 +789,8 @@ void main() {
 
     final state = await open();
     expect(state.document!.cards, isEmpty);
+    await t.tap(find.byKey(const ValueKey('study-tool-pen')));
+    await t.pumpAndSettle();
     final pen = await t.startGesture(
       const Offset(500, 360),
       kind: PointerDeviceKind.stylus,

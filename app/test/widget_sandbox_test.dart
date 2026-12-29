@@ -6,6 +6,34 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('the first iframe layout uses the camera scale before page finish', () {
+    String page(double scale, {bool preview = false}) => widgetPage(
+      '<button>Step</button>',
+      '{}',
+      widgetColors(const ColorScheme.dark()),
+      initialScale: scale,
+      preview: preview,
+    );
+    for (final scale in [.72, .8, 1.21, 1.5]) {
+      expect(page(scale), startsWith('<!doctype html><html style="--view-scale:$scale">'));
+    }
+    for (final scale in [0.0, -2.0, double.nan, double.infinity]) {
+      expect(page(scale), startsWith('<!doctype html><html style="--view-scale:1.0">'));
+    }
+    expect(page(.72, preview: true), startsWith('<!doctype html><html style="--view-scale:1.0">'));
+  });
+
+  test('linked HTML and SVG elements survive sanitization with local-only diagnostics', () {
+    final page = widgetPage(
+      '<span data-focus="v">v</span><svg><circle data-focus="v" r="5"/></svg>',
+      '{}', widgetColors(const ColorScheme.light()),
+    );
+    expect('data-focus=&quot;v&quot;'.allMatches(page).length, 2);
+    expect(page,contains('window.onerror'));
+    expect(page,contains('scrollWidth'));
+    expect(page,isNot(contains('allow-same-origin')));
+  });
+
   test('offline pages isolate user scripts, state and each activation', () {
     const source = '''<style>p{color:var(--fg)}</style><p id="result">Test</p>
 <script>
@@ -26,6 +54,10 @@ if (saved) coursive.jump('coursive://seek?t=3');
     );
     expect(html, contains('sandbox="allow-scripts"'));
     expect(html, isNot(contains('allow-same-origin')));
+    expect(html, contains('transform-origin:0 0'));
+    expect(html, contains('width:calc(100% / var(--view-scale,1))'));
+    expect(html, contains('height:calc(100% / var(--view-scale,1))'));
+    expect(html, contains('transform:scale(var(--view-scale,1))'));
     expect(html, isNot(contains('http://')));
     expect(html, isNot(contains('https://')));
     expect(
