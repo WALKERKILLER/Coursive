@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import 'canvas_pointer_contacts.dart';
 import 'canvas_ports.dart';
+import 'card_raster_cache.dart';
 import 'study_document.dart';
 import '../../widgets/ui_fabric/fabric_context.dart';
 
@@ -40,6 +42,244 @@ class CardRasterPool {
       scope.viewport.motion.animating ||
       scope.transfer.snapshotting;
 
+  final _slots = <StudyCard, _LessonCard>{};
+  final _disk = CardRasterCache();
+  StudyDocument? _lesson;
+  String _appearance = '';
+  int _lookupFrames = 0;
+  bool _warming = false, _saving = false;
+  bool get _idle => !_disposed && scope.mounted && !_busy;
+
+  static bool canCapture(StudyCard c) =>
+      !c.isSection &&
+      c.type != 'lecture' &&
+      c.type != 'video' &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
+
+  void prepare(
+    StudyDocument d,
+    List<StudyCard> cards,
+    Rect view,
+    Set<String> requiredCards,
+    String appearance, {
+    required bool progressive,
+  }) {
+    final reset = _lesson != d || _appearance != appearance;
+    final mounted = reset && _lesson == d
+        ? {
+            for (final s in _slots.values)
+              if (s.mounted) s.card,
+          }
+        : const <StudyCard>{};
+    if (reset) {
+      _lesson = d;
+      _appearance = appearance;
+      for (final face in _faces) {
+        face.invalidate();
+      }
+    }
+    final current = progressive ? cards.toSet() : const <StudyCard>{};
+    _slots.removeWhere((card, slot) {
+      if (!reset && current.contains(card)) return false;
+      slot.dispose();
+      return true;
+    });
+    if (!progressive) return;
+    final fresh = <_LessonCard>[];
+    final margin = view.inflate(48 / d.zoom);
+    for (final card in cards) {
+      final immediate =
+          card.isSection ||
+          requiredCards.contains(card.id) ||
+          scope.transfer.snapshotting ||
+          scope.viewport.visibility.capture != null;
+      var slot = _slots[card];
+      if (slot == null) {
+        slot = _LessonCard(
+          this,
+          card,
+          immediate ||
+              mounted.contains(card) ||
+              margin.overlaps(card.visualBounds),
+        );
+        _slots[card] = slot;
+        if (canCapture(card)) fresh.add(slot);
+      } else {
+        if (slot.content != _RenderCardRaster._stamp(card)) slot.invalidate();
+        if (immediate) slot.mounted = true;
+      }
+    }
+    if (fresh.isNotEmpty) {
+      fresh.sort((a, b) => a.priority(view).compareTo(b.priority(view)));
+      // Give a hot open a head start without making readers wait for I/O.
+      _lookupFrames = 3;
+      unawaited(_restore(d, fresh, view));
+    }
+    _warmNext();
+  }
+
+  Widget reader(
+    StudyCard card,
+    Widget Function() build,
+    Color paper,
+    Color ink,
+  ) {
+    final slot = _slots[card];
+    if (slot == null) return build();
+    return ValueListenableBuilder<bool>(
+      valueListenable: slot.ready,
+      builder: (_, ready, _) {
+        if (slot.mounted || ready) {
+          slot.mounted = true;
+          return build();
+        }
+        return IgnorePointer(
+          child: RepaintBoundary(
+            child: CustomPaint(painter: _LessonPreview(slot, paper, ink)),
+          ),
+        );
+      },
+    );
+  }
+
+  void _warmNext() {
+    if (_warming || !_idle || !_slots.values.any((s) => !s.mounted)) return;
+    _warming = true;
+    WidgetsBinding.instance.scheduleFrameCallback((_) {
+      _warming = false;
+      if (!_idle) return;
+      if (_lookupFrames > 0 && _slots.values.any((s) => s.loading)) {
+        _lookupFrames--;
+        _warmNext();
+        return;
+      }
+      final view = scope.viewport.visibleWorld;
+      _LessonCard? next;
+      for (final slot in _slots.values) {
+        if (slot.mounted) continue;
+        if (next == null || slot.priority(view) < next.priority(view)) {
+          next = slot;
+        }
+      }
+      if (next == null) return;
+      next.ready.value = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _warmNext());
+    });
+  }
+
+  int _edge(StudyCard card, Rect view) => view.overlaps(card.visualBounds)
+      ? (card.rect.size.longestSide * pixelRatio * scope.document!.zoom)
+            .ceil()
+            .clamp(1024, 1536)
+      : 1024;
+
+  Future<void> _restore(
+    StudyDocument d,
+    List<_LessonCard> slots,
+    Rect view,
+  ) async {
+    final edit = d.edit;
+    final edges = [for (final s in slots) _edge(s.card, view)];
+    try {
+      // Start hashing alongside the initial layout and the platform lookup.
+      final (available, keys) = await (
+        _disk.available(),
+        compute(rasterKeys, [
+          for (final (i, s) in slots.indexed)
+            rasterContent(d, s.card, _appearance, edges[i]),
+        ]),
+      ).wait;
+      if (!available || _disposed || d != _lesson || d.edit != edit) return;
+      int cursor = 0;
+      Future<void> load() async {
+        while (cursor < slots.length && !_disposed) {
+          final i = cursor++, slot = slots[i];
+          if (!slot.loading || d.edit != edit) continue;
+          final image = await _disk.read(keys[i], edges[i], () => _idle);
+          if (image == null) continue;
+          final cost = image.width * image.height * 4;
+          if (_disposed ||
+              !slot.loading ||
+              d.edit != edit ||
+              _bytes + cost > maxBytes ||
+              slot.content != _RenderCardRaster._stamp(slot.card)) {
+            image.dispose();
+            continue;
+          }
+          _bytes += cost;
+          slot.image = image;
+          slot.loading = false;
+          slot.repaint();
+          for (final face in _faces) {
+            if (identical(face.card, slot.card)) face.markNeedsPaint();
+          }
+        }
+      }
+
+      await Future.wait(List.generate(3, (_) => load()));
+    } catch (_) {
+      // A missing cache directory or unsupported codec is a cold open.
+    } finally {
+      for (final slot in slots) {
+        slot.loading = false;
+      }
+      _warmNext();
+      _schedule();
+    }
+  }
+
+  // Encode only one retained image at a time. A new gesture leaves it
+  // pending for the next quiet frame instead of starting more I/O.
+  Future<void> _saveNext() async {
+    if (_saving || !_idle || !_disk.enabled) return;
+    _saving = true;
+    try {
+      await _disk.maintain(() => _idle);
+      if (!_idle) return;
+      for (final face in _faces) {
+        if (!face._unsaved || face._image == null || !face._ready) continue;
+        face._unsaved = false;
+        final image = face._image!;
+        final d = _lesson!;
+        final edit = d.edit;
+        bool valid() =>
+            _idle &&
+            d == _lesson &&
+            d.edit == edit &&
+            face.attached &&
+            face._image == image &&
+            face._ready;
+        final edge = (face.size.longestSide * face._scale).round();
+        final key = await compute(
+          rasterKey,
+          rasterContent(d, face.card, _appearance, edge),
+        );
+        if (!valid()) {
+          if (face._image == image) face._unsaved = true;
+          break;
+        }
+        final copy = image.clone();
+        try {
+          final bytes = await copy.toByteData(format: ui.ImageByteFormat.png);
+          if (valid() && bytes != null) {
+            await _disk.write(key, bytes.buffer.asUint8List(), valid);
+          }
+          if (!valid() && face._image == image) face._unsaved = true;
+        } finally {
+          copy.dispose();
+        }
+        break;
+      }
+    } catch (_) {
+      // Storage and encoder failures never invalidate the in-memory image.
+    } finally {
+      _saving = false;
+      if (_idle && _faces.any((f) => f._unsaved && f._ready)) _schedule();
+    }
+  }
+
   void cameraChanged() {
     if (_disposed) return;
     // Pinch ownership may already have changed before the first camera
@@ -62,6 +302,8 @@ class CardRasterPool {
       _timer = Timer(_quiet, _sharpen);
       return;
     }
+    _lookupFrames = 0;
+    _warmNext();
     settled.value = scope.document!.zoom;
     for (final face in _faces) {
       if (face._showing && !face._useImage) face.markNeedsPaint();
@@ -83,7 +325,10 @@ class CardRasterPool {
           scope.document == null) {
         return;
       }
-      if (!_busy) _bakeNext();
+      if (!_busy) {
+        unawaited(_bakeNext());
+        unawaited(_saveNext());
+      }
     });
     binding.ensureVisualUpdate();
   }
@@ -91,6 +336,7 @@ class CardRasterPool {
   // A pen or scroll can end without the camera ever moving.
   void pointerEnded() {
     if (_timer != null) cameraChanged();
+    _warmNext();
     _schedule();
   }
 
@@ -110,8 +356,6 @@ class CardRasterPool {
 
   Future<void> _bakeNext() async {
     final view = scope.viewport.visibleWorld;
-    final dpr = pixelRatio;
-    final zoom = scope.document!.zoom;
     final candidates = _faces.where((f) => f._ready).toList()
       ..sort((a, b) => a._priority(view).compareTo(b._priority(view)));
     // Fill holes before upgrading resolution. Reserve enough space for
@@ -119,11 +363,11 @@ class CardRasterPool {
     _RenderCardRaster? next;
     var scale = 1.0;
     for (final f in candidates) {
+      final slot = _slots[f.card];
+      if (slot != null && (slot.loading || slot.image != null)) continue;
       final size = f.size;
       final onScreen = view.overlaps(f.card.visualBounds);
-      final edge = onScreen
-          ? (size.longestSide * dpr * zoom).clamp(1024.0, 1536.0)
-          : 1024.0;
+      final edge = _edge(f.card, view);
       final ratio = edge / size.longestSide;
       if (f._image == null) {
         next = f;
@@ -162,13 +406,15 @@ class CardRasterPool {
     _pending = true;
     try {
       final boundary = next._boundary;
-      final image = await (debugCapture?.call(boundary, scale) ??
-          boundary.toImage(pixelRatio: scale));
+      final image =
+          await (debugCapture?.call(boundary, scale) ??
+              boundary.toImage(pixelRatio: scale));
       if (_disposed ||
           !next.attached ||
           generation != next._generation ||
           !next._ready ||
           _busy ||
+          _bytes + image.width * image.height * 4 - next._cost > maxBytes ||
           next.size != size) {
         image.dispose();
         return;
@@ -179,6 +425,7 @@ class CardRasterPool {
       _bytes += image.width * image.height * 4 - next._cost;
       next._image = image;
       next._scale = scale;
+      next._unsaved = _slots.containsKey(next.card);
       old?.dispose();
       if (next._useImage) next.markNeedsPaint();
     } catch (error) {
@@ -196,8 +443,106 @@ class CardRasterPool {
     for (final face in _faces) {
       face._discard();
     }
+    for (final slot in _slots.values) {
+      slot.dispose();
+    }
+    _slots.clear();
     settled.dispose();
   }
+}
+
+class _LessonCard extends ChangeNotifier {
+  _LessonCard(this.pool, this.card, this.mounted)
+    : content = _RenderCardRaster._stamp(card),
+      loading = CardRasterPool.canCapture(card),
+      _ink = pool._lesson!.inkChanges.paper(card.id) {
+    _ink.addListener(invalidate);
+  }
+
+  final CardRasterPool pool;
+  final StudyCard card;
+  final Listenable _ink;
+  final ready = ValueNotifier(false);
+  bool mounted, loading;
+  Record content;
+  ui.Image? image;
+
+  double priority(Rect view) =>
+      (card.visualBounds.center - view.center).distanceSquared +
+      (card.visualBounds.overlaps(view) ? 0 : 1e16);
+
+  void repaint() => notifyListeners();
+
+  void invalidate() {
+    loading = false;
+    content = _RenderCardRaster._stamp(card);
+    final old = image;
+    if (old == null) return;
+    image = null;
+    pool._bytes -= old.width * old.height * 4;
+    old.dispose();
+    repaint();
+  }
+
+  @override
+  void dispose() {
+    _ink.removeListener(invalidate);
+    invalidate();
+    ready.dispose();
+    super.dispose();
+  }
+}
+
+class _LessonPreview extends CustomPainter {
+  _LessonPreview(this.slot, this.paper, this.ink) : super(repaint: slot);
+  final _LessonCard slot;
+  final Color paper, ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final card = slot.card;
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.rotate(card.rotation);
+    final rect = Rect.fromCenter(
+      center: Offset.zero,
+      width: card.rect.width,
+      height: card.rect.height,
+    );
+    final image = slot.image;
+    if (image != null) {
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+        rect,
+        _RenderCardRaster._filter,
+      );
+    } else {
+      final outline = RRect.fromRectAndRadius(rect, const Radius.circular(12));
+      canvas.drawRRect(outline, Paint()..color = paper);
+      canvas.drawRRect(
+        outline,
+        Paint()
+          ..color = ink.withValues(alpha: .2)
+          ..style = PaintingStyle.stroke,
+      );
+      canvas.clipRRect(outline, doAntiAlias: false);
+      canvas.drawRect(
+        Rect.fromLTWH(
+          rect.left,
+          rect.top,
+          rect.width,
+          rect.height.clamp(0, 38).toDouble(),
+        ),
+        Paint()..color = ink.withValues(alpha: .08),
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_LessonPreview old) =>
+      old.slot != slot || old.paper != paper || old.ink != ink;
 }
 
 /// The real child remains laid out, hit-testable and accessible even when
@@ -234,7 +579,9 @@ class _CardContent extends SingleChildRenderObjectWidget {
 class _Content extends RenderProxyBox {
   @override
   void markNeedsPaint() {
-    if (attached) (parent?.parent as _RenderCardRaster?)?.invalidate();
+    if (attached) {
+      (parent?.parent as _RenderCardRaster?)?.invalidate(paintOnly: true);
+    }
     super.markNeedsPaint();
   }
 }
@@ -259,7 +606,7 @@ class _RenderCardRaster extends RenderProxyBox {
     c.pdfColumn,
   );
   Record _content;
-  bool _scrolling = false;
+  bool _scrolling = false, _unsaved = false;
   CardRasterPool pool;
   StudyCard card;
   ui.Image? _image;
@@ -357,12 +704,16 @@ class _RenderCardRaster extends RenderProxyBox {
     if (image == null) return;
     pool._bytes -= _cost;
     _image = null;
+    _unsaved = false;
     image.dispose();
     if (_showing && attached) markNeedsPaint();
   }
 
-  void invalidate() {
+  void invalidate({bool paintOnly = false}) {
     _failed = false;
+    // A reader may request a second paint while attaching its controls.
+    // The pending disk read has its own content and ink guards.
+    if (_painted && !paintOnly) pool._slots[card]?.invalidate();
     _discard();
     pool._schedule();
   }
@@ -376,6 +727,13 @@ class _RenderCardRaster extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
+    final slot = pool._slots[card];
+    final cached = slot?.image;
+    if (cached != null && _image == null && _eligible && !_scrolling) {
+      slot!.image = null;
+      _image = cached;
+      _scale = cached.width / size.width;
+    }
     _showing = _useImage;
     if (_showing) {
       // A retained reader can be many screens away. Avoid submitting

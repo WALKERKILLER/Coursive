@@ -276,9 +276,6 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     // selection mounted so a drag can bring a group member back into view.
     final input = canvasScope.input;
     final retained = <String>{
-      // A lesson-sized canvas keeps its real readers, even beyond the current
-      // ink and connection bounds. Larger documents use the spatial index.
-      if (d.cards.length < studyDenseCardCount) for (final card in d.cards) card.id,
       ...?canvasScope.edits.transformSession?.cardIds,
       for (final entry in canvasScope.drawer.threadSessions.entries)
         if (entry.value.busy == true) entry.key,
@@ -295,7 +292,16 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     canvasScope.media.localVideoKeys.removeWhere((id, _) => d.cardById(id) == null);
     canvasScope.reader.documentReaders.removeWhere((id, _) => d.cardById(id) == null);
     canvasScope.media.localVideoTimes.removeWhere((id, _) => d.cardById(id) == null);
-    final cards = canvasScope.viewport.visibility.layout(view, d, retain: retained);
+    final lesson = d.cards.isNotEmpty && d.cards.length < studyDenseCardCount;
+    final cards = canvasScope.viewport.visibility.layout(view, d, retain: retained, lesson: lesson);
+    final theme = Theme.of(context);
+    final appearance = [
+      widget.notebookId, defaultTargetPlatform, theme.brightness,
+      theme.colorScheme.primary.toARGB32(), chrome.paper.toARGB32(),
+      canvasScope.tools.paperColor, canvasScope.tools.paperStyle,
+      Localizations.localeOf(context), MediaQuery.textScalerOf(context).scale(16), denseScene,
+    ].join('|');
+    rasters.prepare(d, cards, view, retained, appearance, progressive: lesson);
     if (canvasScope.edits.newText) cards.add(canvasScope.edits.textCard!);
     return cards;
   }
@@ -376,9 +382,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
         ),
       ),
     );
-    final cache = !c.isSection && c.type != 'lecture' && c.type != 'video' &&
-        (defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS);
+    final cache = CardRasterPool.canCapture(c);
     return OverflowBox(
       minWidth: c.rect.width,
       maxWidth: c.rect.width,
@@ -729,7 +733,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
         final resident = <StudyCard>{};
         final world = _canvasWorld(d, (card) {
           resident.add(card);
-          return layer(card);
+          return rasters.reader(card, () => layer(card), chrome.paper, chrome.paperInk);
         });
         layers.removeWhere((card, _) => !resident.contains(card));
         return world;

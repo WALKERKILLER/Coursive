@@ -54,6 +54,7 @@ class StudyViewportCulling {
   }
 
   bool _wholeLesson = false;
+  Rect? _lessonArea;
   Rect? capture;
   String? _searchHit;
 
@@ -101,6 +102,7 @@ class StudyViewportCulling {
     pictures.clear();
     _resetEdges();
     _wholeLesson = false;
+    _lessonArea = null;
     _inkArea = _coverage = _stage = Rect.zero;
     capture = null;
   }
@@ -143,6 +145,7 @@ class StudyViewportCulling {
     Rect view,
     StudyDocument document, {
     Set<String> retain = const {},
+    bool lesson = false,
   }) {
     if (document != _document) {
       if (_document != null) reset();
@@ -150,12 +153,13 @@ class StudyViewportCulling {
       _unbind = document.listenForRetiredInk(pictures.retire);
     }
     _resetEdges();
-    _wholeLesson = capture == null && retain.isNotEmpty &&
-        document.cards.length < studyDenseCardCount &&
-        document.cards.every((card) => retain.contains(card.id));
+    _wholeLesson = capture == null && document.cards.length < studyDenseCardCount &&
+        (lesson || (retain.isNotEmpty && document.cards.every((card) => retain.contains(card.id))));
     final area = view.inflate(_cardMargin / document.zoom);
+    if (!_wholeLesson) _lessonArea = null;
     var extent = area;
     if (_wholeLesson) {
+      extent = _lessonArea ??= area;
       for (final card in document.cards) {
         extent = extent.expandToInclude(card.visualBounds);
       }
@@ -173,9 +177,10 @@ class StudyViewportCulling {
     final query = area.inflate(lead);
     var safe = query;
     final cards = <StudyCard>[];
-    for (final card in document.cardsIn(query, include: retain)) {
+    final candidates = _wholeLesson ? document.cards : document.cardsIn(query, include: retain);
+    for (final card in candidates) {
       if (!card.onCanvas || !document.visible(card.layer)) continue;
-      if (retain.contains(card.id)) {
+      if (_wholeLesson || retain.contains(card.id)) {
         cards.add(card);
         continue;
       }

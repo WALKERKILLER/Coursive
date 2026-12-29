@@ -10,6 +10,65 @@ import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart' show sheet;
 
 void main() {
+  testWidgets(
+    'a lesson mounts one nearby reader per idle frame and freezes on touch',
+    (t) async {
+      final doc = sheet();
+      addTearDown(doc.dispose);
+      for (final i in [0, 3, 2, 1]) {
+        doc.cards.add(
+          StudyCard(
+            id: 'note$i',
+            type: 'text',
+            layer: 'main',
+            text: 'Note $i',
+            rect: Rect.fromLTWH(100 + 1900.0 * i, 100, 320, 320),
+          ),
+        );
+      }
+      await fixture.open(t, fixture.FixtureApi(doc.json()), settle: false);
+      final readers = find.byType(CardRasterBoundary);
+      for (int i = 0; i < 25 && readers.evaluate().isEmpty; i++) {
+        await t.pump();
+      }
+      expect(readers, findsOneWidget);
+      final pool = t.widget<CardRasterBoundary>(readers).pool;
+      final stage = pool.scope.viewport.visibility.stage;
+      expect(stage.contains(doc.cards[1].rect.center), isTrue);
+      final left = await t.startGesture(const Offset(650, 510));
+      final right = await t.startGesture(const Offset(1050, 510));
+      await left.moveBy(const Offset(165, 0));
+      await right.moveBy(const Offset(-165, 0));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 350));
+      expect(readers, findsOneWidget);
+      expect(pool.scope.viewport.visibility.stage, stage);
+      await left.up();
+      await right.up();
+      await t.pump(const Duration(milliseconds: 239));
+      expect(readers, findsOneWidget);
+      await t.pump(const Duration(milliseconds: 2));
+      expect(readers, findsNWidgets(2));
+      final view = pool.scope.viewport.visibleWorld;
+      final nearest = doc.cards.skip(1).toList()
+        ..sort(
+          (a, b) => (a.rect.center - view.center).distanceSquared.compareTo(
+            (b.rect.center - view.center).distanceSquared,
+          ),
+        );
+      expect(
+        t.widgetList<CardRasterBoundary>(readers).map((w) => w.card.id),
+        contains(nearest.first.id),
+      );
+      await t.pump();
+      expect(readers, findsNWidgets(3));
+      await t.pump();
+      expect(readers, findsNWidgets(4));
+      expect(pool.scope.viewport.visibility.stage, stage);
+      await fixture.close(t);
+    },
+  );
+
   test(
     'retaining a lesson preserves the stage through distant camera moves',
     () {

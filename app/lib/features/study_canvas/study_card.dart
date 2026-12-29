@@ -432,6 +432,10 @@ class StudyCard {
 
   Map<String, dynamic> json() {
     pruneFabricState();
+    return fields();
+  }
+
+  Map<String, dynamic> fields() {
     final frame = collapsed && unfoldedLayoutWidth != null
         ? withLayoutWidth(unfoldedLayoutWidth!)
         : rect;
