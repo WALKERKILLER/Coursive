@@ -40,7 +40,8 @@ MIRRORS = [
     "https://packages.termux.dev/apt/termux-main/",
 ]
 # Termux deletes a build once a newer one replaces it. This release keeps the
-# pinned ones, with their sources, under their file names.
+# pinned proot builds and their source. The other pins still need a mirror: add
+# theirs here, with their sources, when Termux replaces them.
 ARCHIVE = "https://github.com/WALKERKILLER/Coursive/releases/download/workspace-packages/"
 
 # Termux packages, pinned by version and SHA-256 (Packages index of
