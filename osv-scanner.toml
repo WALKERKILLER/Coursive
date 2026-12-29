@@ -2,16 +2,6 @@
 # it is fixed or reviewed again.
 
 [[IgnoredVulns]]
-id = "GHSA-c859-jr93-m5j4"
-ignoreUntil = 2027-03-31
-reason = "Pi 1.0.0 pins minimatch 10; the fix needs version 11. Patterns come from the user's own assistant session."
-
-[[IgnoredVulns]]
-id = "GHSA-g3hv-75wg-m249"
-ignoreUntil = 2027-03-31
-reason = "Pi 1.0.0 pins minimatch 10; the fix needs version 11. Patterns come from the user's own assistant session."
-
-[[IgnoredVulns]]
 id = "GHSA-vxwm-8m4v-3m2w"
 ignoreUntil = 2027-03-31
 reason = "The fix needs pypdf 7 and Python 3.10; the macOS helper runs on the system's Python 3.9. A crafted PDF can exhaust the memory of the separate helper process."

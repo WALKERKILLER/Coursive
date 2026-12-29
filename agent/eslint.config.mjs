@@ -3,7 +3,7 @@ import globals from "globals";
 
 export default [
 	// ios/ runs in WebKit and is covered by its adapter tests.
-	{ ignores: ["node_modules/", "ios/", "scripts/fixtures/"] },
+	{ ignores: ["node_modules/", "dist/", "ios/", "scripts/fixtures/"] },
 	js.configs.recommended,
 	{
 		languageOptions: { globals: globals.node },

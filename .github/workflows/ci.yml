@@ -204,6 +204,9 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      # The iPad host replaces parts of Pi and Node with its own modules, so a
+      # dependency update can break it alone.
+      - run: npm run bundle:ios
       # Every v3 package in the repository validates, runs its scripted cases
       # in the simulated host and packs with its runtime entry.
       - name: Example plugins
