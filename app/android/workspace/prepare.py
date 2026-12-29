@@ -39,6 +39,10 @@ MIRRORS = [
     "https://mirrors.tuna.tsinghua.edu.cn/termux/apt/termux-main/",
     "https://packages.termux.dev/apt/termux-main/",
 ]
+# Termux deletes a build once a newer one replaces it. This release keeps the
+# pinned proot builds and their source. The other pins still need a mirror: add
+# theirs here, with their sources, when Termux replaces them.
+ARCHIVE = "https://github.com/WALKERKILLER/Coursive/releases/download/workspace-packages/"
 
 # Termux packages, pinned by version and SHA-256 (Packages index of
 # termux-main stable). Sources: https://github.com/termux/proot,
@@ -72,15 +76,15 @@ def fetch(rel: str, sha: str) -> bytes:
     if dest.exists() and hashlib.sha256(dest.read_bytes()).hexdigest() == sha:
         return dest.read_bytes()
     err = None
-    for m in MIRRORS:
+    for url in [m + rel for m in MIRRORS] + [ARCHIVE + Path(rel).name]:
         try:
-            with urllib.request.urlopen(m + rel, timeout=60) as r:
+            with urllib.request.urlopen(url, timeout=60) as r:
                 b = r.read()
         except OSError as e:
             err = e
             continue
         if hashlib.sha256(b).hexdigest() != sha:
-            err = RuntimeError(f"{rel}: checksum mismatch from {m}")
+            err = RuntimeError(f"{rel}: checksum mismatch from {url}")
             continue
         CACHE.mkdir(exist_ok=True)
         dest.write_bytes(b)
