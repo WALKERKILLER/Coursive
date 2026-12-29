@@ -45,7 +45,7 @@ final class SmokeView: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
                     if (data.type === 'crash') reject(new Error(data.message));
                 };
                 worker.onerror = event => reject(new Error(event.message));
-                worker.postMessage({init:{wasm,code:'return 6*7',tools:[],globals:[],store:{},interrupt:new SharedArrayBuffer(4)}});
+                worker.postMessage({init:{wasm,code:'return 6*7',tools:[],globals:[],pendingNamespaces:[],store:{},interrupt:new SharedArrayBuffer(4)}});
             });
         } finally { worker.terminate(); }
         """
