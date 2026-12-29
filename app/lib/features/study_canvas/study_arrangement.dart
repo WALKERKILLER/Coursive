@@ -123,9 +123,12 @@ bool _place(
   for(final e in changes.entries){
     final c=e.key;
     if(c.markdownReader||c.type=='pdf'||c.type=='pdfdoc')continue;
+    final ink=[for(final s in d.inkOnCard(c.id))if(s.space==InkSpace.world)s];
+    // Copying a card copies its whole reader, so only do it for a card with ink.
+    if(ink.isEmpty)continue;
     final next=c.copy()..rect=e.value;
     final delta=StudyCardTransform(next).toWorld(Offset.zero)-StudyCardTransform(c).toWorld(Offset.zero);
-    for(final s in d.inkOnCard(c.id).where((s)=>s.space==InkSpace.world)){
+    for(final s in ink){
       free[s]=s.withPoints(s.mappedPoints((p)=>p+delta));
     }
   }

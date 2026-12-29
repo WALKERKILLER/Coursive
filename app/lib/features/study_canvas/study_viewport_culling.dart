@@ -42,6 +42,7 @@ class StudyViewportCulling {
   final revision = ValueNotifier(0);
   final inkRevision = ValueNotifier(0);
   Rect _inkArea = Rect.zero;
+  final _resident = <StudyCard>{};
   Rect _stage = Rect.zero, _coverage = Rect.zero;
   // Extremes of the resident edges let us detect the first departure in
   // constant time, independent of the number of cards under the transform.
@@ -100,6 +101,7 @@ class StudyViewportCulling {
     _document = null;
     _searchHit = null;
     pictures.clear();
+    _resident.clear();
     _resetEdges();
     _wholeLesson = false;
     _lessonArea = null;
@@ -155,7 +157,12 @@ class StudyViewportCulling {
     _resetEdges();
     _wholeLesson = capture == null && document.cards.length < studyDenseCardCount &&
         (lesson || (retain.isNotEmpty && document.cards.every((card) => retain.contains(card.id))));
-    final area = view.inflate(_cardMargin / document.zoom);
+    final margin = _cardMargin / document.zoom;
+    final area = view.inflate(margin);
+    // A translating edge can bring a whole column in at once. Round only
+    // the incoming strip. Nested stages have no strip crossing the scene.
+    final shared = area.intersect(_stage);
+    final sweeping = !_wholeLesson && !shared.isEmpty && shared != _stage && shared != area;
     if (!_wholeLesson) _lessonArea = null;
     var extent = area;
     if (_wholeLesson) {
@@ -175,7 +182,15 @@ class StudyViewportCulling {
     // arrive before they become visible, empty margins cost no extra builds.
     final lead = 96 / document.zoom;
     final query = area.inflate(lead);
-    var safe = query;
+    var west = area.left, east = area.right, north = area.top, south = area.bottom;
+    double reach(double gap, double span) {
+      if (!sweeping) return lead;
+      // Taper to the minimum lead at the corners. Every incoming reader
+      // is eligible before it can become visible, even on a diagonal.
+      final t = ((lead - gap) / (lead + span / 2)).clamp(0.0, 1.0);
+      return lead + (margin - lead) * t * t;
+    }
+
     final cards = <StudyCard>[];
     final candidates = _wholeLesson ? document.cards : document.cardsIn(query, include: retain);
     for (final card in candidates) {
@@ -185,7 +200,11 @@ class StudyViewportCulling {
         continue;
       }
       final bounds = card.visualBounds;
-      if (bounds.overlaps(area)) {
+      final x = math.max(view.left - bounds.right, bounds.left - view.right);
+      final y = math.max(view.top - bounds.bottom, bounds.top - view.bottom);
+      final rx = reach(y, view.height), ry = reach(x, view.width);
+      if (bounds.overlaps(area) &&
+          (!sweeping || _resident.contains(card) || x < rx && y < ry)) {
         _west = math.min(_west, bounds.right);
         _north = math.min(_north, bounds.bottom);
         _east = math.max(_east, bounds.left);
@@ -193,14 +212,24 @@ class StudyViewportCulling {
         cards.add(card);
         continue;
       }
-      safe = Rect.fromLTRB(
-        bounds.right <= area.left ? math.max(safe.left, bounds.right) : safe.left,
-        bounds.bottom <= area.top ? math.max(safe.top, bounds.bottom) : safe.top,
-        bounds.left >= area.right ? math.min(safe.right, bounds.left) : safe.right,
-        bounds.top >= area.bottom ? math.min(safe.bottom, bounds.top) : safe.bottom,
-      );
+      // One separating axis is enough. Panning along that edge shouldn't
+      // trigger another layout while the card is still out of reach.
+      if (x - rx >= y - ry) {
+        if (bounds.right <= view.left) {
+          west = math.max(west, bounds.right + rx);
+        } else {
+          east = math.min(east, bounds.left - rx);
+        }
+      } else if (bounds.bottom <= view.top) {
+        north = math.max(north, bounds.bottom + ry);
+      } else {
+        south = math.min(south, bounds.top - ry);
+      }
     }
-    _coverage = safe.deflate(lead);
+    _resident
+      ..clear()
+      ..addAll(cards);
+    _coverage = Rect.fromLTRB(west, north, east, south);
     if (_searchHit != null && document.cardById(_searchHit!) == null) _searchHit = null;
     if (_searchHit != null && capture == null) {
       final i = cards.indexWhere((c) => c.id == _searchHit);
