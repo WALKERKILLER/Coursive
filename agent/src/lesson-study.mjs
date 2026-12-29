@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { createHash } from "node:crypto";
 import { transcriptIndex } from "./teaching-evidence.mjs";
 

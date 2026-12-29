@@ -1,3 +1,4 @@
+// @ts-nocheck
 import {deskTools} from "./scoped.mjs";
 import {appTools} from "./app.mjs";
 

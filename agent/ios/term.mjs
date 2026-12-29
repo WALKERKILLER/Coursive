@@ -11,6 +11,7 @@ export const getCapabilities = detectCapabilities;
 export const getTerminalColorMode = () => "none";
 export const hyperlink = (_url, text) => text;
 export const imageFallback = () => "";
+export const setImageTranscoder = () => {};
 export const getImageDimensions = () => undefined;
 export * from "coursive-tui-colors";
 export { oklabToOkhslLightness } from "coursive-tui-oklab";

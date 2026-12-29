@@ -1,0 +1,46 @@
+name: Pull request
+
+# Checks the title and points out pull requests that are hard to review
+# (CONTRIBUTING.md#commits-and-pull-requests). Neither is a required check.
+
+on:
+  pull_request:
+    branches: ["dev"]
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shape:
+    name: title and size
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Size
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          lines="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" \
+            --jq '.[] | select(.filename | test("(package-lock\\.json|pubspec\\.lock|go\\.sum|l10n/app_localizations.*\\.dart|\\.snapshot\\.json)$") | not) | .changes' |
+            awk '{ n += $1 } END { print n + 0 }')"
+          echo "$lines changed lines, not counting lockfiles and generated files"
+          if [ "$lines" -gt 1000 ]; then
+            echo "::warning title=Large pull request::$lines changed lines. Split it, or say in the description why it cannot be split and in what order to read it."
+          fi
+      - name: Title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|perf|docs|ci|refactor|test|chore)(\([a-z0-9-]+\))?!?: [^ ].*'
+          if ! [[ $TITLE =~ $pattern ]]; then
+            echo "::error title=Pull request title::Use 'type(scope): summary', for example 'fix(daemon): resume transcription chunks after restart'."
+            exit 1
+          fi

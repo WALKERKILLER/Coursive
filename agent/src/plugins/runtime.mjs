@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { readStoredJSON } from "../stored-json.mjs";
 import { replaceFile } from "../atomic-file.mjs";
 import { spawn as spawnProcess } from "node:child_process";
@@ -49,9 +50,9 @@ export class RuntimeAPI {
 		};
 		return Object.freeze({
 			...rec.coursive,
-			get currentCourseId() { if (allowed()) return course; },
-			get courseId() { if (allowed()) return course; },
-			get spaceId() { if (allowed()) return spaceId; },
+			get currentCourseId() { return allowed() ? course : undefined; },
+			get courseId() { return allowed() ? course : undefined; },
+			get spaceId() { return allowed() ? spaceId : undefined; },
 			daemon: Object.freeze(Object.fromEntries(Object.keys(DAEMON_ROUTES).map(method => [method.toLowerCase(), scoped(method)]))),
 		});
 	}

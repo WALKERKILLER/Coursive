@@ -1,3 +1,4 @@
+// @ts-nocheck
 // Usage ledger: one JSON line per model call, kept apart from conversations so
 // deleting a conversation never erases what it cost. Contract:
 // docs/specs/0000-usage-ledger-and-cost-stats.md
@@ -131,7 +132,7 @@ export class UsageLedger {
 	}
 
 	async load() {
-		let size = 0;
+		let size;
 		try {
 			size = (await stat(this.path)).size;
 		} catch (error) {

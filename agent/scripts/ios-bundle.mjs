@@ -64,8 +64,9 @@ const plugin = {
 			}
 			if (spec in shims) return { path: local(shims[spec]) };
 			if (spec === "events") return { path: require.resolve("events/") };
-			if (spec === "buffer") return { path: require.resolve("buffer/") };
-			if (spec === "path" || spec === "path/posix") return { path: require.resolve("path-browserify") };
+			if (spec === "buffer") return { path: local("buffer") };
+			if (spec === "path") return { path: local("path") };
+			if (spec === "path/posix") return { path: require.resolve("path-browserify") };
 			if (builtin.has(spec) || args.path.startsWith("node:")) {
 				const path = join(runtime, spec + ".mjs");
 				if (!existsSync(path)) throw new Error("Missing browser adapter for " + spec);

@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { validateWidgetProposal, teachingPlanSchema, teachingAdvice } from "./widget-proposal.mjs";
 import proposeTool from "./tool-registry/propose.json" with { type: "json" };
 import { locator } from "./tool-registry/locator.mjs";

@@ -1,7 +1,7 @@
 # Local speech recognition models
 
 Artifact-Version: 1
-Status: Approved
+Status: Implemented
 
 ## Intent
 Transcription relies on two free cloud channels (必剪, 剪映) whose rate limits and 12-hour quotas stall long lectures. Users with a reasonable laptop should be able to download an offline model once and transcribe on their own machine, choosing the model with an honest comparison of accuracy, speed and memory.

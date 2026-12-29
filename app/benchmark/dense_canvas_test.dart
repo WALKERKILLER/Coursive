@@ -9,6 +9,9 @@ import '../test/support/study_canvas.dart' as fixture;
 
 // Run with flutter test benchmark/dense_canvas_test.dart --reporter expanded.
 // The widget driver measures input and framework work, not display latency.
+// The fast CI tier reports timings. The slow tier also enforces them.
+const _reportOnly = bool.fromEnvironment('COURSIVE_PERF_REPORT_ONLY');
+
 int reportTiming(String name, List<int> samples) {
   samples.sort();
   final p50 = samples[samples.length ~/ 2];
@@ -21,8 +24,10 @@ int reportTiming(String name, List<int> samples) {
 }
 
 void expectWithinBudget(String name, List<int> samples, Duration budget) {
+  final p95 = reportTiming(name, samples);
+  if (_reportOnly) return;
   expect(
-    reportTiming(name, samples),
+    p95,
     lessThanOrEqualTo(budget.inMicroseconds),
     reason: '$name p95 exceeded its widget benchmark budget in microseconds',
   );

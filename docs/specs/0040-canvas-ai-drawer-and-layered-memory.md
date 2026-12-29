@@ -2,7 +2,7 @@
 
 Artifact-Version: 1
 Spec-Revision: 5
-Status: Approved
+Status: Implemented
 Approved-By: deployment owner, 2026-12-05
 
 ## Intent

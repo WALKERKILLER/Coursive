@@ -1,7 +1,7 @@
 # One tool registry and grounded built-in Skills
 
 Artifact-Version: 1
-Status: Approved
+Status: Implemented
 Approved-By: maintainer & co-founder explicit architecture approval (2026-12-18)
 
 ## Intent

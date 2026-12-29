@@ -171,11 +171,9 @@ test("streaming forwards thinking_delta and keeps Chinese quotations streaming w
    {type:"text_delta",delta:"对比「老板给小王画大饼」和“第二句”"},
    {type:"text_delta",delta:"，继续流式输出[[e:e1]]"},
   ];
-  let idx=0;
   return {
    async *[Symbol.asyncIterator](){
     for(const ev of events){
-     idx++;
      yield ev;
      await new Promise(r=>setTimeout(r,95));
      if(runnerRef&&jobId){

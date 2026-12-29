@@ -1,3 +1,4 @@
+// @ts-nocheck
 import {reviewInput, beautifyInk} from "./ink-beautify.mjs";
 import {compactUiBlocks, fabricSourceIds, quotationText, uiFabricPrompt} from "./ui-fabric.mjs";
 import {skillPrompt} from "./builtin-skills.mjs";

@@ -22,3 +22,9 @@ In scope:
 - The assistant's write guards and approval mode.
 
 Out of scope: vulnerabilities that require an attacker who already controls the user's account on the device, and issues in external course platforms or model providers themselves.
+
+## Automated checks
+
+[audit.yml](.github/workflows/audit.yml) checks reachable Go vulnerabilities, published advisories for the npm, pub and PyPI lockfiles, and the workflows themselves on pull requests that touch them and every week. The weekly run also analyzes the Go, JavaScript, Python and workflow code with CodeQL. Dart, Kotlin and Swift code is not analyzed.
+
+An advisory that cannot be fixed yet is recorded in [osv-scanner.toml](osv-scanner.toml) with a reason and an expiry date. Workflows pin actions to a commit and downloaded build tools to a checksum; Dependabot proposes updates.

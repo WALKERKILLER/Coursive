@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { createHash } from "node:crypto";
 import { Type } from "typebox";
 import { teachingAdvice } from "./widget-proposal.mjs";

@@ -1,0 +1,130 @@
+name: CI / Slow
+
+# The slow tier: checks that are too long, random or timing-sensitive to hold
+# up a pull request (docs/testing.md#ci-tiers). It runs nightly on dev and on
+# demand for any branch:
+#   gh workflow run ci-slow.yml --ref <branch>
+
+on:
+  schedule:
+    - cron: "17 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.47.7"
+
+jobs:
+  daemon:
+    name: daemon / three random orders, with media tools
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: daemon
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: daemon/go.mod
+          cache-dependency-path: daemon/go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: agent/package-lock.json
+      - run: npm ci
+        working-directory: agent
+      # Without these the media and PDF tests skip themselves.
+      - name: Media and PDF tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends ffmpeg poppler-utils
+      # One process repeats a single shuffled order, so each round is its own run.
+      - name: Tests
+        env:
+          COURSIVE_REQUIRE_PDF_TESTS: "1"
+        run: |
+          for _ in 1 2 3; do
+            go test -race -shuffle=on -count=1 -timeout=20m -json ./... >> "$RUNNER_TEMP/daemon.json" || status=$?
+          done
+          # Print build errors and everything the failed tests and packages wrote.
+          jq -rsj '[.[] | select(.Action == "fail") | [.Package, .Test]] as $failed
+            | .[] | select(.Action == "build-output" or (.Action == "output" and ([.Package, .Test] | IN($failed[])))) | .Output' \
+            "$RUNNER_TEMP/daemon.json"
+          {
+            echo "### Skipped daemon tests"
+            jq -r 'select(.Action == "skip" and .Test) | "- `\(.Package | sub(".*/daemon/"; "")) \(.Test)`"' "$RUNNER_TEMP/daemon.json" | sort -u
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "${status:-0}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: daemon-test-log
+          path: ${{ runner.temp }}/daemon.json
+          retention-days: 14
+
+  app:
+    name: app / random order
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: PDF text extraction dependency
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends poppler-utils
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test --test-randomize-ordering-seed=random
+
+  benchmarks:
+    name: app / performance budgets
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # Behavior gets one attempt; only the budgets below are measured again.
+      - name: Dense canvas behavior
+        run: flutter test --reporter expanded --dart-define=COURSIVE_PERF_REPORT_ONLY=true benchmark/dense_canvas_test.dart
+      # A busy runner only ever adds time, so the best of three runs is the
+      # closest to the cost of the code. A real regression misses all three.
+      - name: Dense canvas budgets, best of three
+        run: |
+          for attempt in 1 2 3; do
+            if flutter test --reporter expanded benchmark/dense_canvas_test.dart; then exit 0; fi
+            echo "::warning::Dense canvas budgets missed on attempt $attempt of 3"
+          done
+          exit 1
+      - name: Other canvas and interface benchmarks
+        run: |
+          mapfile -t files < <(find benchmark -name '*_test.dart' ! -name dense_canvas_test.dart | sort)
+          flutter test --reporter expanded "${files[@]}"

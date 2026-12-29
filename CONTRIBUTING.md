@@ -26,12 +26,12 @@ Setup per platform is in [docs/development.md](docs/development.md). Before push
 
 ## Commits and pull requests
 
-- Commit messages and pull request titles use `type(scope): summary`, where type is `feat`, `fix`, `docs`, `ci`, `refactor`, `test` or `chore`, and scope is `app`, `daemon`, `agent`, `plugins`, `brand`, or omitted for cross-cutting changes. Example: `fix(daemon): resume transcription chunks after restart`.
-- Keep one topic per pull request and fill in the [template](.github/pull_request_template.md): what changed, why, affected parts, platforms tested, and verification.
+- Commit messages and pull request titles use `type(scope): summary`, where type is `feat`, `fix`, `perf`, `docs`, `ci`, `refactor`, `test` or `chore`, and scope is the part or feature the change belongs to, such as `daemon`, `canvas` or `datasync`, or omitted for cross-cutting changes. [pr.yml](.github/workflows/pr.yml) checks the pull request title, which becomes the commit on `dev` when the pull request is squashed. Example: `fix(daemon): resume transcription chunks after restart`.
+- Keep one topic per pull request, small enough to review in one sitting. Above 1,000 changed lines, not counting lockfiles and generated or binary files, split it into a series that each pass CI alone, or explain in the description why it cannot be split and in what order to read it. Fill in the [template](.github/pull_request_template.md): what changed, why, affected parts, platforms tested, and verification.
 - UI changes include a screenshot or short recording.
 - Never commit credentials, local data (the course library or the app's data directory), build outputs, or third-party code that fails the [project’s licensing rules](AGENTS.md#project-rules). Read the [contribution grant](README.md#license) before submitting.
 - Core code, docs and assets never name a specific institution or course platform; that knowledge belongs in a source plugin.
-- Pull requests into `dev` are squash- or rebase-merged by the code owner after approval. Migration pull requests that import history are merge commits, so every original commit keeps its author ([docs/migration.md](docs/migration.md#history)), and so are promotions into `main`.
+- Pull requests into `dev` are squash-merged after approval. Use a merge commit only when each commit follows the message format and is worth keeping on its own. Migration pull requests that import history are merge commits, so every original commit keeps its author ([docs/migration.md](docs/migration.md#history)), and so are promotions into `main`.
 
 ## Plugins
 

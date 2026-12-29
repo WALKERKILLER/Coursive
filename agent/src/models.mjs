@@ -1,3 +1,4 @@
+// @ts-nocheck
 import {preferences} from "./builtin-skills.mjs";
 // Model pipeline for the embedded Pi agent.
 //

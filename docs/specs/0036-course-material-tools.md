@@ -1,7 +1,7 @@
 # Course material tools for the assistant
 
 Artifact-Version: 1
-Status: Approved
+Status: Implemented
 Approved-By: local deployment owner, explicit implementation request on 2026-11-26
 
 ## Intent

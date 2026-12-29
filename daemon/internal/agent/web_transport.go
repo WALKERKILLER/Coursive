@@ -116,13 +116,14 @@ func (t *WebTransport) servePeer(conn *websocket.Conn) {
 	if old != nil {
 		old.stop()
 	}
+	// Unregister first: requests that see this host stop must not find it again.
 	defer func() {
-		p.stop()
 		t.mu.Lock()
 		if t.peer == p {
 			t.peer = nil
 		}
 		t.mu.Unlock()
+		p.stop()
 	}()
 	go func() {
 		for {
