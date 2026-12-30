@@ -2084,6 +2084,30 @@ abstract class AppLocalizations {
   /// **'卡片范围内没有可用的笔迹，请缩小书写区域后再试。'**
   String get studyInkMissing;
 
+  /// No description provided for @studyDeletedCards.
+  ///
+  /// In zh, this message translates to:
+  /// **'已删除的卡片'**
+  String get studyDeletedCards;
+
+  /// No description provided for @studyDeletedNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近 30 天没有删除过卡片'**
+  String get studyDeletedNone;
+
+  /// No description provided for @studyDeletedHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'列出最近 30 天删除的卡片。更早的仍保留在画布历史中。'**
+  String get studyDeletedHint;
+
+  /// No description provided for @studyRestoredHidden.
+  ///
+  /// In zh, this message translates to:
+  /// **'卡片已恢复到隐藏的图层「{layer}」'**
+  String studyRestoredHidden(String layer);
+
   /// No description provided for @studyCanvasFindCards.
   ///
   /// In zh, this message translates to:

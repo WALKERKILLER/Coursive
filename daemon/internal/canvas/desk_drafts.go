@@ -731,6 +731,6 @@ func (l *Service) DecideVerifiedDeskDraft(ctx context.Context, id, task, action 
 			}
 		}
 	}
-	_, e = l.saveStudyDecision(ctx, r, dir, lecture, d, &state, patch)
+	_, e = l.saveStudyDecision(ctx, r, dir, lecture, d, nil, &state, patch)
 	return state, e
 }

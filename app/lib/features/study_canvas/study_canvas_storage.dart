@@ -10,8 +10,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 
+import '../../core/contracts.g.dart';
+import 'deleted_cards.dart';
 import 'model/study_document.dart';
 import 'model/study_history.dart';
 import 'model/study_merge.dart';
@@ -53,6 +56,9 @@ class DocumentRepository extends DocumentRepositoryBase {
   bool _externalRefreshing = false;
   bool _visitRecorded = false;
   bool _initialFilesImported = false;
+
+  /// A deleted card that the daemon is putting back.
+  String? _restoring;
 
   @override
   Map<String, Object>? get externalViewport {
@@ -283,6 +289,7 @@ class DocumentRepository extends DocumentRepositoryBase {
   /// A gesture, an import or a save in flight still reads the document it
   /// started from. Text being typed is kept apart from its card.
   bool get _mergeBlocked =>
+      _restoring != null ||
       persistence.saving != null ||
       persistence.recoveryBaseRead != null ||
       document?.edit == initialMaterialsEdit && document?.edit != persistence.savedEdit ||
@@ -293,8 +300,8 @@ class DocumentRepository extends DocumentRepositoryBase {
       canvasScope.edits.selectionBusy ||
       importing;
 
-  /// Shows assistant batches that were applied or undone, by replacing only
-  /// what differs in the open document. The view, the selection and an open
+  /// Shows assistant batches that were applied or undone, and a card that was
+  /// restored, by replacing only what differs in the open document. The view, the selection and an open
   /// editor stay. Returns false and changes nothing for any other saved
   /// change, or when an unsaved edit and a batch disagree.
   bool _mergeBatches(StudyDocument d, Map remote) {
@@ -305,12 +312,15 @@ class DocumentRepository extends DocumentRepositoryBase {
         for (final MapEntry(:key, :value) in newer.decisions.entries)
           if ((value == 'accepted' || value == 'undone') && d.decisions[key] != value) key: value,
       };
-      if (batches.isEmpty) return false;
+      final back = newer.cardById(_restoring ?? '') != null && d.cardById(_restoring!) == null ? _restoring : null;
+      if (batches.isEmpty && back == null) return false;
       final editing = canvasScope.edits.textCard?.id ?? '';
       if (d.cardById(editing) != null && newer.cardById(editing) == null) throw const MergeOverlap();
       final merge = d.mergeSaved(newer, unsaved: unsaved);
       final before = HistorySnapshot(d), inverse = merge.inverse();
+      final restored = back == null ? null : _beforeRestore(d, newer, back, merge);
       merge.apply();
+      if (restored != null) d.addPatchUndo(restored);
       if (!unsaved) persistence.savedEdit = d.edit + 1;
       d.changed();
       final edits = canvasScope.edits, reader = canvasScope.reader;
@@ -319,7 +329,7 @@ class DocumentRepository extends DocumentRepositoryBase {
       if (d.cardById(edits.detail.objectId ?? '') == null) edits.detail.objectId = null;
       reader.focusedMaterial = d.cardById(reader.focusedMaterial?.id ?? '');
       reader.returnToMaterial = d.cardById(reader.returnToMaterial?.id ?? '');
-      canvasScope.desk.batchesShown(batches, before: before, inverse: inverse);
+      if (batches.isNotEmpty) canvasScope.desk.batchesShown(batches, before: before, inverse: inverse);
       canvasScope.drawer.adoptThreads(d);
       unawaited(canvasScope.drawer.refreshLinkedNotes(d));
       update(() => status = unsaved ? l10n.studyPendingSave : l10n.studySaved);
@@ -329,6 +339,66 @@ class DocumentRepository extends DocumentRepositoryBase {
     } finally {
       newer.dispose();
     }
+  }
+
+  /// The undo step of a restored card, which takes away only what came back.
+  PatchUndo _beforeRestore(StudyDocument d, StudyDocument newer, String card, DocumentMerge merge) {
+    final ink = {
+      for (final s in newer.strokes)
+        if (s.anchor == card && d.strokeById(s.id) == null) s.id,
+    };
+    final ends = {card, ...ink};
+    if (!setEquals(merge.cards, {card}) || !setEquals(merge.ink, ink)) d.discardSnapshotUndo();
+    return PatchUndo.capture(
+      d,
+      cards: [card],
+      ink: ink,
+      links: [
+        for (final e in newer.connections)
+          if ((ends.contains(e.from) || ends.contains(e.to)) && d.connectionById(e.id) == null) e.id,
+      ],
+    );
+  }
+
+  @override
+  Future<void> showDeletedCards() async {
+    final d = document;
+    // A card deleted just now is in the list only once that is saved.
+    if (d == null || !await canvasScope.mount.flush() || !_isOpenDocument(d) || !context.mounted) {
+      if (mounted) toast(l10n.deskSaveFirst, kind: ToastKind.warning);
+      return;
+    }
+    final id = await showDeletedCardsSheet(
+      context,
+      load: (offset) => widget.api.deletedCards(widget.canvasId, offset: offset),
+      restore: (card) => _restoreCard(d, card),
+    );
+    final card = document?.cardById(id ?? '');
+    if (!mounted || card == null) return;
+    if (document!.visible(card.layer)) {
+      canvasScope.drawer.revealCard(card);
+    } else {
+      toast(l10n.studyRestoredHidden(document!.layers.firstWhere((l) => l.id == card.layer).name));
+    }
+  }
+
+  Future<void> _restoreCard(StudyDocument d, DeletedCard card) async {
+    if (!await canvasScope.mount.flush() || !_isOpenDocument(d)) throw StateError(l10n.deskSaveFirst);
+    _restoring = card.id;
+    try {
+      // The revision is new after every deletion, so a repeated request after
+      // a lost answer is recognised.
+      await widget.api.restoreDeletedCard(
+        widget.canvasId,
+        card.id,
+        RestoreCard(revision: card.revision, requestId: card.revision, layer: d.activeLayer),
+      );
+      final remote = await widget.load() as Map;
+      if (_isOpenDocument(d) && d.cardById(card.id) == null) _mergeBatches(d, remote);
+    } finally {
+      _restoring = null;
+    }
+    if (_isOpenDocument(d) && d.cardById(card.id) == null) await refreshFromSync();
   }
 
   @override
