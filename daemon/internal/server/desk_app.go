@@ -72,6 +72,7 @@ type appBridge struct {
 }
 type appAction struct {
 	OwnerReviewed                          bool             `json:"-"`
+	AnsweredOn                             string           `json:"-"` // The other device that answered.
 	RememberCloud                          bool             `json:"can_remember_cloud,omitempty"`
 	Journal                                string           `json:"-"`
 	RememberCanvas                         bool             `json:"remember_canvas,omitempty"`
@@ -594,7 +595,11 @@ func (s *Server) publishAction(a *appAction) {
 			target = q.Canvas
 		}
 	}
-	s.bridge.audit.record(a.Name, target, a.State, actionAuditSummary(a))
+	summary := actionAuditSummary(a)
+	if a.AnsweredOn != "" {
+		summary = strings.TrimPrefix(summary+" · 在「"+a.AnsweredOn+"」上处理", " · ")
+	}
+	s.bridge.audit.record(a.Name, target, a.State, summary)
 	if s.Bus != nil {
 		s.Bus.Publish("desk_action", map[string]string{"request_id": a.ID, "state": a.State})
 	}
@@ -756,11 +761,7 @@ func (s *Server) decideAppAction(w http.ResponseWriter, r *http.Request) (any, e
 		return s.decideCloud(w, r, a)
 	case "dismiss":
 		if a.State == "pending" && !a.Approved {
-			a.State = "dismissed"
-			if a.cancel != nil {
-				a.cancel()
-			}
-			s.publishAction(a)
+			s.dismissAction(a)
 		}
 	case "accept":
 		if a.State == "pending" && !a.Approved {
@@ -826,6 +827,16 @@ func (s *Server) decideAppAction(w http.ResponseWriter, r *http.Request) (any, e
 	}
 	return map[string]any{"request_id": a.ID, "state": a.State, "phase": a.Phase, "undo_available": a.Name == "propose_schedule" && a.Receipt["undo_available"] == true && !a.Undone || a.Name == "open_canvas" || a.Name == "create_canvas" || a.Name == "import_materials" || a.Name == "organize_folder", "open": a.Approved && a.State == "pending", "canvas_id": a.Target, "receipt": a.Receipt}, nil
 }
+
+// dismissAction is called with bridge.mu held.
+func (s *Server) dismissAction(a *appAction) {
+	a.State = "dismissed"
+	if a.cancel != nil {
+		a.cancel()
+	}
+	s.publishAction(a)
+}
+
 func (s *Server) queueLocalWrite(ctx context.Context, g appGrant, name, request string, input any) (any, error) {
 	a, e := s.registerAppAction(g, name, request, input)
 	if e != nil {

@@ -111,19 +111,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get drawerApply => '自动落盘';
 
   @override
-  String get syncHostStart => '开启实时主机';
-
-  @override
-  String get syncHostPair => '无线配对';
-
-  @override
-  String get syncHostUsb => 'USB 直连';
-
-  @override
   String get syncJoin => '输入配对码';
-
-  @override
-  String get syncHostHint => '选择本机与另一设备能互通的地址。配对码仅可使用一次，5 分钟内有效。';
 
   @override
   String get syncAdopt => '备份并加入';
@@ -1986,7 +1974,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskTrustFullHelp =>
-      '助手可在后台查看本机画布、手写、批注、课件、测验成绩和学习记忆。配对后可直接建课、建课时、将选定文件复制入库、创建或打开画布、编辑卡片与连线、出题、记学习进度、加日程、离线转写、切换应用页面和控制播放，并在配额内下载课时资料。任何完全信任的已配对会话都可凭回执撤销该任务。你也可在操作记录中撤销。';
+      '助手可在后台查看本机画布、手写、批注、课件、测验成绩和学习记忆。配对后可直接建课、建课时、将选定文件复制入库、创建或打开画布、编辑卡片与连线、出题、记学习进度、加日程、离线转写、切换应用页面、控制播放和调整显示与播放设置，并在配额内下载课时资料。任何完全信任的已配对会话都可凭回执撤销该任务。你也可在操作记录中撤销。';
 
   @override
   String get deskTrustConsentHelp => '云端解析需你同意。按课程记住的授权仅在完全信任时生效。切换到逐次确认或撤销权限会清除记住的授权，凭据变化后也需再次同意。撤销会保留后续编辑、手写和作答。';
@@ -11865,12 +11853,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get canvasNameRequired => '请输入画布名称';
 
   @override
-  String get syncScanHint => '用另一台设备扫码，或在同步设置中输入下方配对码。';
-
-  @override
-  String get syncManualCode => '查看配对码';
-
-  @override
   String get syncCheckConnection => '同步未完成，请检查连接和资料库访问权限。';
 
   @override
@@ -11908,4 +11890,311 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get syncAccountRejected => 'WebDAV 账号或应用密码不正确';
+
+  @override
+  String get devicesTitle => '我的设备';
+
+  @override
+  String get devicesPairTile => '配对手机、平板或另一台电脑';
+
+  @override
+  String get devicesPairHint => '扫码一次，之后自动连接和同步';
+
+  @override
+  String get devicesIntro => '配对的设备各自保存完整的资料库，离线也能学习，连上后自动同步。';
+
+  @override
+  String devicesSelf(String name) {
+    return '本机：$name';
+  }
+
+  @override
+  String get devicesAdd => '添加设备';
+
+  @override
+  String get devicesScan => '扫描配对码';
+
+  @override
+  String get devicesEnterHint => '在另一台设备的「我的设备」中选择「添加设备」，再复制配对码到这里。';
+
+  @override
+  String get devicesConnect => '连接';
+
+  @override
+  String get devicesPaired => '已配对';
+
+  @override
+  String get devicesNoneComputer => '还没有配对的设备。选择「添加设备」，再用手机或平板扫码。';
+
+  @override
+  String get devicesNonePhone => '还没有配对的设备。在电脑上打开「我的设备」并选择「添加设备」，再扫描显示的配对码。';
+
+  @override
+  String get devicesWaiting => '请在另一台设备上确认连接';
+
+  @override
+  String get devicesDeclined => '另一台设备拒绝了连接';
+
+  @override
+  String get devicesUnnamed => '未命名设备';
+
+  @override
+  String get devicesJoining => '正在加入资料库…';
+
+  @override
+  String get devicesRemovedHere => '对方已移除这台设备，请重新配对';
+
+  @override
+  String devicesOffline(String time) {
+    return '离线 · 上次连接 $time';
+  }
+
+  @override
+  String devicesOfflineUnsent(int count, String time) {
+    return '离线 · $count 项改动等待同步 · 上次连接 $time';
+  }
+
+  @override
+  String devicesSyncingLeft(int count) {
+    return '正在同步 · 还剩 $count 项';
+  }
+
+  @override
+  String devicesUpToDate(String time) {
+    return '已同步 · $time';
+  }
+
+  @override
+  String get devicesNotJoined => '已连接，尚未加入它的资料库';
+
+  @override
+  String get devicesJoin => '加入资料库';
+
+  @override
+  String get devicesShared => '已连接 · 共享资料库';
+
+  @override
+  String get devicesNotShared => '已连接 · 未共享资料库';
+
+  @override
+  String get devicesShare => '共享资料库';
+
+  @override
+  String get devicesShareHint => '这台设备可以读取和修改全部课程、笔记与对话';
+
+  @override
+  String devicesAddresses(String value) {
+    return '地址：$value';
+  }
+
+  @override
+  String devicesFingerprint(String value) {
+    return '证书指纹：$value';
+  }
+
+  @override
+  String get devicesRemove => '移除设备';
+
+  @override
+  String devicesRemoveTitle(String name) {
+    return '移除「$name」？';
+  }
+
+  @override
+  String get devicesRemoveBody => '它将立即断开，重新配对前不能再连接。已经同步到那台设备的文件会保留在那里。';
+
+  @override
+  String devicesReplaceTitle(String name) {
+    return '改为与「$name」同步？';
+  }
+
+  @override
+  String devicesReplaceBody(String current, String name) {
+    return '当前同步：$current。切换后只与「$name」同步，两边已有的文件都会保留。';
+  }
+
+  @override
+  String get devicesReplace => '切换';
+
+  @override
+  String get devicesInviteNetwork => '让两台设备连接同一网络';
+
+  @override
+  String get devicesInviteUsb => '用 USB 连接平板，并在平板上允许 USB 调试';
+
+  @override
+  String get devicesInviteScan => '在另一台设备上打开 设置 › 数据与同步 › 我的设备，扫描配对码';
+
+  @override
+  String get devicesInviteLife => '配对码 5 分钟内有效，只能使用一次';
+
+  @override
+  String get devicesNewCode => '重新生成';
+
+  @override
+  String get devicesCode => '配对码';
+
+  @override
+  String get devicesCopyCode => '复制配对码';
+
+  @override
+  String get devicesUseUsb => '改用 USB';
+
+  @override
+  String get devicesUseNetwork => '改用网络';
+
+  @override
+  String devicesRequest(String name) {
+    return '「$name」请求连接';
+  }
+
+  @override
+  String get devicesRequestHint => '请确认这是你自己的设备。';
+
+  @override
+  String get devicesAccept => '允许连接';
+
+  @override
+  String get devicesDecline => '拒绝';
+
+  @override
+  String get devicesScanHint => '将电脑上显示的配对码放入框内';
+
+  @override
+  String get devicesOtherCode => '这不是 Coursive 配对码，请扫描「添加设备」中显示的配对码';
+
+  @override
+  String get devicesCameraDenied => '没有相机权限。请在系统设置中允许 Coursive 使用相机，或返回并输入配对码。';
+
+  @override
+  String get continueHere => '在此继续';
+
+  @override
+  String continueFrom(String device, String ago) {
+    return '在「$device」上打开 · $ago';
+  }
+
+  @override
+  String get continueUnknown => '尚未同步到本机的内容';
+
+  @override
+  String continueWait(String device) {
+    return '正在等待「$device」的最新修改';
+  }
+
+  @override
+  String get continueWaitBody => '修改到达后会自动打开。也可以先打开本机已有的版本，之后仍会同步。';
+
+  @override
+  String get continueWaitNew => '这项内容还没有同步到本机，到达后会自动打开。';
+
+  @override
+  String get continueLocal => '打开本机版本';
+
+  @override
+  String get devicesPresence => '共享上次打开的位置';
+
+  @override
+  String get devicesPresenceHint => '这台设备可以接着打开我在本机看的画布或课程';
+
+  @override
+  String remoteCardFrom(String device) {
+    return '来自「$device」';
+  }
+
+  @override
+  String remoteCardLocal(String device) {
+    return '请在「$device」上确认';
+  }
+
+  @override
+  String get devicesApprove => '允许处理助手的请求';
+
+  @override
+  String get devicesApproveHint => '本机上等待确认的操作也会显示在这台设备，可以同意或忽略。授权设置、账号和云端上传仍需在本机确认';
+
+  @override
+  String get devicesRun => '允许交给本机处理任务';
+
+  @override
+  String get devicesRunHint => '这台设备可以让本机下载 PPT 截图或转写课程，完成后同步过去。使用本机的登录状态、转写设置和存储空间';
+
+  @override
+  String get remoteWorkHere => '在这台设备上';
+
+  @override
+  String remoteWorkOn(Object device) {
+    return '交给「$device」';
+  }
+
+  @override
+  String remoteWorkOnOffline(Object device) {
+    return '交给「$device」（未连接）';
+  }
+
+  @override
+  String get remoteWorkSaved => '由所选设备处理，完成后同步到这里';
+
+  @override
+  String get remoteWorkNoVideo => '视频需要在那台设备上下载';
+
+  @override
+  String get remoteWorkAsrHint => '使用那台设备的转写设置';
+
+  @override
+  String remoteWorkAsk(Object device) {
+    return '交给「$device」';
+  }
+
+  @override
+  String remoteWorkAsked(Object device) {
+    return '已交给「$device」，可在「下载」中查看进度';
+  }
+
+  @override
+  String remoteWorkAskedLater(Object device) {
+    return '「$device」24 小时内连接后会开始处理';
+  }
+
+  @override
+  String get remoteWorkSection => '其他设备上的任务';
+
+  @override
+  String get remoteWorkClear => '清除已结束';
+
+  @override
+  String get remoteWorkForget => '移除记录';
+
+  @override
+  String remoteWorkWaiting(Object device, Object time) {
+    return '等待「$device」连接，$time后失效';
+  }
+
+  @override
+  String remoteWorkUnknown(Object device) {
+    return '正在确认「$device」是否收到';
+  }
+
+  @override
+  String remoteWorkRunning(Object device) {
+    return '「$device」正在处理';
+  }
+
+  @override
+  String remoteWorkProgress(Object device, Object percent) {
+    return '「$device」正在处理 · $percent%';
+  }
+
+  @override
+  String remoteWorkArriving(Object device) {
+    return '「$device」已完成，等待同步到这台设备';
+  }
+
+  @override
+  String get remoteWorkDone => '已同步到这台设备';
+
+  @override
+  String remoteWorkExpired(Object device) {
+    return '「$device」一直没有连接，任务已过期';
+  }
 }

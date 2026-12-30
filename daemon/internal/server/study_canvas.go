@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"strconv"
+	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 )
@@ -64,7 +65,9 @@ func (s *Server) studyCanvas(w http.ResponseWriter, r *http.Request) (any, error
 	if standalone {
 		kind = "notebook"
 	}
-	s.Bus.Publish("canvas_changed", map[string]string{"canvas_id": s.canvasForDesk(kind, id), "reason": "save"})
+	saved := s.canvasForDesk(kind, id)
+	s.views.worked(saved, time.Now())
+	s.Bus.Publish("canvas_changed", map[string]string{"canvas_id": saved, "reason": "save"})
 	return d, nil
 }
 func (s *Server) studyCanvasImport(w http.ResponseWriter, r *http.Request) (any, error) {

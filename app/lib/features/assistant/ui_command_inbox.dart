@@ -35,12 +35,12 @@ class UiCommandInbox {
     if (!context.mounted) {
       return;
     } else if (views.screen.busy) {
-      outcome = (state: 'stale', reason: l10n.assistantLearnerBusy);
+      outcome = (state: 'stale', reason: l10n.assistantLearnerBusy, values: null);
     } else {
       try {
         outcome = await BotOps.run(context, op.cast<String, dynamic>());
       } catch (_) {
-        outcome = (state: 'failed', reason: l10n.commonFailed);
+        outcome = (state: 'failed', reason: l10n.commonFailed, values: null);
       }
     }
     // The page appears with the next frame; the answer includes its new view.
@@ -50,13 +50,16 @@ class UiCommandInbox {
       view: views.id,
       state: outcome.state,
       reason: outcome.reason.isEmpty ? null : outcome.reason,
+      values: outcome.values,
     );
     try {
       await app.api.post('/api/ui/commands/${Uri.encodeComponent(id)}/ack', report.toJson());
     } catch (_) {
       // Without this report the assistant reads the outcome as unknown.
     }
-    if (command.caller case final caller? when outcome.state == 'done' && context.mounted) {
+    // A setting that was only read is not worth a notice.
+    final shown = outcome.state == 'done' && op['read'] == null;
+    if (command.caller case final caller? when shown && context.mounted) {
       showToast(context, l10n.bridgeOperated(caller), action: l10n.commonStop, onAction: _stop);
     }
   }

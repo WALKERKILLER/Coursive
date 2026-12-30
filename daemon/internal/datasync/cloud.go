@@ -14,9 +14,11 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
+var errPreparing = errors.New("对方正在准备资料库，完成后会自动继续")
 var errNotShared = errors.New("对方没有与这台设备共享资料库，请在那台设备上打开同步")
 
 // CloudTransport uses the same immutable object and causal manifest model
@@ -70,6 +72,22 @@ func (s *Service) linkedStorage(c config) (*folderStorage, error) {
 	return &folderStorage{&CloudTransport{linked: true, pinCompression: true, endpoint: c.URL + "v1/" + key + "/", client: client, revisions: map[string]string{}}}, nil
 }
 
+// sentBody tells a local file that could not be read from a lost connection.
+type sentBody struct {
+	io.ReadCloser
+	broken atomic.Bool
+}
+
+func (b *sentBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		b.broken.Store(true)
+	}
+	return n, err
+}
+
+func (b *sentBody) failed() bool { return b != nil && b.broken.Load() }
+
 func (f *CloudTransport) close() { f.client.CloseIdleConnections() }
 func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Reader, condition string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, method, f.endpoint+p, r)
@@ -98,6 +116,11 @@ func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Rea
 		req.ContentLength = int64(compressed.Len())
 		req.Header.Set("Content-Encoding", "gzip")
 	}
+	var body *sentBody
+	if f.linked && req.Body != nil {
+		body = &sentBody{ReadCloser: req.Body}
+		req.Body = body
+	}
 	resp, err := f.client.Do(req)
 	for _, known := range []error{devicelink.ErrUnreachable, devicelink.ErrRemoved} {
 		if errors.Is(err, known) {
@@ -105,6 +128,9 @@ func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Rea
 		}
 	}
 	if err != nil {
+		if f.linked && ctx.Err() == nil && !body.failed() {
+			return nil, devicelink.ErrUnreachable // The other device went away during the request.
+		}
 		return nil, err
 	}
 	if conditionalRead && resp.StatusCode == http.StatusNotModified {
@@ -131,6 +157,11 @@ func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Rea
 			return nil, errNotShared
 		}
 		return nil, errors.New("云端授权无效，请更新访问令牌")
+	case http.StatusServiceUnavailable:
+		if f.linked {
+			return nil, errPreparing
+		}
+		fallthrough
 	default:
 		return nil, fmt.Errorf("云端暂时不可用（HTTP %d）", resp.StatusCode)
 	}

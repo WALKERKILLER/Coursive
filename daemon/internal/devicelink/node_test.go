@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -306,4 +307,63 @@ func TestRunNoticesADeviceThatStopsCalling(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("nothing said the device went offline")
 	}
+}
+
+func TestRunTriesAgainWhenTheLearnerComesBack(t *testing.T) {
+	desk, phone := device(t, "Desk"), device(t, "Phone")
+	pair(t, desk, phone, Grants{})
+	port := desk.port
+	desk.stop()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go phone.Run(ctx)
+	online := func() bool { return phone.Devices().Paired[0].State == "online" }
+	until(t, "the computer to be missed", func() bool { return !online() })
+	time.Sleep(1500 * time.Millisecond) // The next attempt is 20 seconds away.
+	desk.port = port
+	if err := desk.Listen(); err != nil {
+		t.Fatal(err)
+	}
+	if time.Sleep(1500 * time.Millisecond); online() {
+		t.Fatal("the attempts did not slow down")
+	}
+	phone.Wake()
+	until(t, "the computer", online)
+}
+
+func TestRunTriesAgainOnAnotherNetwork(t *testing.T) {
+	desk, phone := device(t, "Desk"), device(t, "Phone")
+	pair(t, desk, phone, Grants{})
+	var here atomic.Value
+	here.Store("192.0.2.7")
+	phone.networks = func() []string { return []string{here.Load().(string)} }
+	go phone.Run(t.Context())
+	offered := func() bool { return phone.Devices().Paired[0].Offers.Presence }
+	until(t, "the first contact", func() bool { return phone.Devices().Paired[0].State == "online" })
+	time.Sleep(200 * time.Millisecond)
+	if err := desk.Allow(phone.id, Grants{Presence: true}); err != nil {
+		t.Fatal(err)
+	}
+	if time.Sleep(1500 * time.Millisecond); offered() {
+		t.Fatal("asked again without a reason")
+	}
+	here.Store("198.51.100.7")
+	until(t, "contact from the other network", offered) // Otherwise after 20 seconds.
+}
+
+// The race detector watches this one: a computer may start to listen, which
+// chooses the port, while Run is active.
+func TestListenWhileRunning(t *testing.T) {
+	desk := device(t, "Desk")
+	done := make(chan struct{})
+	ctx, cancel := context.WithCancel(t.Context())
+	go func() { desk.Run(ctx); close(done) }()
+	for range 20 {
+		if err := desk.Listen(); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	cancel()
+	<-done
 }

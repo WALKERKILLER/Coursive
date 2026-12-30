@@ -4,9 +4,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/app_state.dart';
 import '../../core/api.dart';
+import '../../core/contracts.g.dart' show LinkedDevice;
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../../l10n/l10n.dart';
+import '../downloads/remote_work.dart';
+import '../settings/devices_page.dart' show deviceIcon;
 
 final _kinds = [
   ('video', Icons.movie_outlined, l10n.assetVideo, l10n.downloadVideoHint),
@@ -27,8 +30,11 @@ Future<void> showDownloadSheet(
   final suggested = kinds.where((k) => _kinds.any((e) => e.$1 == k)).toList();
   final saved = suggested.isNotEmpty ? suggested : sp.getStringList('download.kinds') ?? ['video', 'slides'];
   var deleteVideo = false;
+  final api = context.read<AppState>().api;
+  final devices = await workDevices(api.call);
+  if (!context.mounted) return;
   try {
-    final st = await context.read<AppState>().api.get('/api/settings');
+    final st = await api.get('/api/settings');
     if (st is! Map) throw FormatException(l10n.commonTryAgain);
     deleteVideo = st['transcript.delete_video'] == true;
   } catch (error) {
@@ -37,15 +43,38 @@ Future<void> showDownloadSheet(
     return;
   }
   if (!context.mounted) return;
-  final picked = await showModalBottomSheet<List<String>>(
+  final choice = await showModalBottomSheet<(LinkedDevice?, List<String>)>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 560),
-    builder: (_) => _Sheet(count: lectureIds.length, title: title, initial: saved.toSet(), deleteVideo: deleteVideo),
+    builder: (_) => DownloadSheet(
+      count: lectureIds.length,
+      title: title,
+      initial: saved.toSet(),
+      deleteVideo: deleteVideo,
+      devices: devices,
+    ),
   );
-  if (picked == null || picked.isEmpty || !context.mounted) return;
+  if (choice == null || !context.mounted) return;
+  final (device, picked) = choice;
+  if (picked.isEmpty) return;
+  if (device != null) {
+    try {
+      await askForDownloads(api.call, device.id, lectureIds, picked);
+      if (context.mounted) {
+        showToast(
+          context,
+          device.state == 'online' ? l10n.remoteWorkAsked(device.name) : l10n.remoteWorkAskedLater(device.name),
+          kind: ToastKind.success,
+        );
+      }
+    } catch (e) {
+      if (context.mounted) showToast(context, l10n.downloadQueueFailed(errorText(e)), kind: ToastKind.error);
+    }
+    return;
+  }
   final app = context.read<AppState>();
   await sp.setStringList('download.kinds', picked);
   try {
@@ -56,31 +85,58 @@ Future<void> showDownloadSheet(
   }
 }
 
-class _Sheet extends StatefulWidget {
-  const _Sheet({required this.count, required this.initial, this.title, this.deleteVideo = false});
+/// Starts a transcription here, or lets the learner choose the device if
+/// another one takes work.
+Future<void> startTranscript(BuildContext context, String lectureId, {required String queued}) async {
+  final app = context.read<AppState>();
+  final devices = await workDevices(app.api.call);
+  if (!context.mounted) return;
+  if (devices.isNotEmpty) return showDownloadSheet(context, [lectureId], kinds: ['transcript']);
+  await app.enqueue([lectureId], ['transcript']);
+  if (context.mounted) showToast(context, queued);
+}
+
+@visibleForTesting
+class DownloadSheet extends StatefulWidget {
+  const DownloadSheet({
+    super.key,
+    required this.count,
+    required this.initial,
+    this.title,
+    this.deleteVideo = false,
+    this.devices = const [],
+  });
   final int count;
   final bool deleteVideo;
   final String? title;
   final Set<String> initial;
+
+  /// Other devices that can do this work.
+  final List<LinkedDevice> devices;
   @override
-  State<_Sheet> createState() => _SheetState();
+  State<DownloadSheet> createState() => _DownloadSheetState();
 }
 
-class _SheetState extends State<_Sheet> {
+class _DownloadSheetState extends State<DownloadSheet> {
   late final Set<String> _sel = {...widget.initial};
+
+  /// Null is this device.
+  LinkedDevice? _device;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final ffmpeg = context.select<AppState, bool>((a) => a.health['ffmpeg'] == true);
+    final device = _device;
     // Options that cannot run show as off and are not sent.
+    bool offered(String k) => device == null ? k != 'transcript' || ffmpeg : remoteKinds.contains(k);
     final picked = [
       for (final (k, _, _, _) in _kinds)
-        if (_sel.contains(k) && (k != 'transcript' || ffmpeg)) k,
+        if (_sel.contains(k) && offered(k)) k,
     ];
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -91,7 +147,33 @@ class _SheetState extends State<_Sheet> {
               style: tt.headlineSmall,
             ),
             const SizedBox(height: Space.xs),
-            Text(l10n.downloadSavedToLibrary, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+            Text(
+              device == null ? l10n.downloadSavedToLibrary : l10n.remoteWorkSaved,
+              style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+            ),
+            if (widget.devices.isNotEmpty) ...[
+              const SizedBox(height: Space.md),
+              Wrap(
+                spacing: Space.sm,
+                runSpacing: Space.sm,
+                children: [
+                  for (final d in [null, ...widget.devices])
+                    ChoiceChip(
+                      avatar: Icon(d == null ? Icons.download_for_offline_outlined : deviceIcon(d.platform), size: 18),
+                      label: Text(
+                        d == null
+                            ? l10n.remoteWorkHere
+                            : d.state == 'online'
+                            ? l10n.remoteWorkOn(d.name)
+                            : l10n.remoteWorkOnOffline(d.name),
+                      ),
+                      showCheckmark: false,
+                      selected: d?.id == device?.id,
+                      onSelected: (_) => setState(() => _device = d),
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: Space.lg),
             for (final (k, icon, label, hint) in _kinds)
               Padding(
@@ -99,9 +181,14 @@ class _SheetState extends State<_Sheet> {
                 child: _Option(
                   icon: icon,
                   label: label,
-                  hint: k == 'transcript' && !ffmpeg ? l10n.downloadNeedsFfmpeg : hint,
+                  hint: switch (k) {
+                    'video' when device != null => l10n.remoteWorkNoVideo,
+                    'transcript' when device != null => l10n.remoteWorkAsrHint,
+                    'transcript' when !ffmpeg => l10n.downloadNeedsFfmpeg,
+                    _ => hint,
+                  },
                   selected: _sel.contains(k),
-                  enabled: k != 'transcript' || ffmpeg,
+                  enabled: offered(k),
                   onTap: () => setState(() => _sel.contains(k) ? _sel.remove(k) : _sel.add(k)),
                 ),
               ),
@@ -121,7 +208,7 @@ class _SheetState extends State<_Sheet> {
               duration: Motion.durationOf(context, Motion.medium2),
               curve: Motion.emphasized,
               alignment: Alignment.topCenter,
-              child: widget.deleteVideo && _sel.contains('transcript') && ffmpeg
+              child: widget.deleteVideo && device == null && _sel.contains('transcript') && ffmpeg
                   ? Padding(
                       padding: const EdgeInsets.only(top: Space.sm),
                       child: Row(
@@ -143,9 +230,15 @@ class _SheetState extends State<_Sheet> {
             ),
             const SizedBox(height: Space.lg),
             FilledButton.icon(
-              onPressed: picked.isEmpty ? null : () => Navigator.pop(context, picked),
-              icon: const Icon(Icons.download_rounded),
-              label: Text(picked.isEmpty ? l10n.downloadChooseContent : l10n.downloadStart),
+              onPressed: picked.isEmpty ? null : () => Navigator.pop(context, (device, picked)),
+              icon: Icon(device == null ? Icons.download_rounded : Icons.send_rounded),
+              label: Text(
+                picked.isEmpty
+                    ? l10n.downloadChooseContent
+                    : device == null
+                    ? l10n.downloadStart
+                    : l10n.remoteWorkAsk(device.name),
+              ),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             ),
           ],

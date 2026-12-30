@@ -112,19 +112,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get drawerApply => 'Auto-apply';
 
   @override
-  String get syncHostStart => 'Start live host';
-
-  @override
-  String get syncHostPair => 'Wireless pairing';
-
-  @override
-  String get syncHostUsb => 'USB link';
-
-  @override
   String get syncJoin => 'Enter pairing code';
-
-  @override
-  String get syncHostHint => 'Select a reachable address. Each invite works once within five minutes.';
 
   @override
   String get syncAdopt => 'Back up and join';
@@ -2012,7 +2000,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskTrustFullHelp =>
-      'Allow background access to local canvases, handwriting, annotations, materials, quiz results and learning memory. Once paired, the assistant can create courses and lessons, copy selected files into the library, create or open canvases, edit cards and connections, create quizzes, record learning progress, add calendar items, transcribe offline, download lesson files within quota, open pages in the app and control playback. Any fully trusted paired session can undo a task with its receipt. You can also undo it from action history.';
+      'Allow background access to local canvases, handwriting, annotations, materials, quiz results and learning memory. Once paired, the assistant can create courses and lessons, copy selected files into the library, create or open canvases, edit cards and connections, create quizzes, record learning progress, add calendar items, transcribe offline, download lesson files within quota, open pages in the app, control playback and adjust display and playback settings. Any fully trusted paired session can undo a task with its receipt. You can also undo it from action history.';
 
   @override
   String get deskTrustConsentHelp =>
@@ -11957,12 +11945,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get canvasNameRequired => 'Enter a canvas name';
 
   @override
-  String get syncScanHint => 'Scan with the other device or enter the code below in sync settings.';
-
-  @override
-  String get syncManualCode => 'Show pairing code';
-
-  @override
   String get syncCheckConnection => 'Sync failed. Check your connection and library permissions.';
 
   @override
@@ -12000,4 +11982,325 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncAccountRejected => 'Check your WebDAV account and app password.';
+
+  @override
+  String get devicesTitle => 'My devices';
+
+  @override
+  String get devicesPairTile => 'Pair a phone, tablet or another computer';
+
+  @override
+  String get devicesPairHint => 'Scan once. Devices then connect and sync on their own';
+
+  @override
+  String get devicesIntro =>
+      'Each paired device keeps the whole library and works offline. It syncs when it is connected.';
+
+  @override
+  String devicesSelf(String name) {
+    return 'This device: $name';
+  }
+
+  @override
+  String get devicesAdd => 'Add a device';
+
+  @override
+  String get devicesScan => 'Scan a pairing code';
+
+  @override
+  String get devicesEnterHint => 'On the other device, choose Add a device under My devices, then copy its code here.';
+
+  @override
+  String get devicesConnect => 'Connect';
+
+  @override
+  String get devicesPaired => 'Paired';
+
+  @override
+  String get devicesNoneComputer =>
+      'No paired devices yet. Choose Add a device, then scan the code with a phone or tablet.';
+
+  @override
+  String get devicesNonePhone =>
+      'No paired devices yet. On a computer, open My devices, choose Add a device, then scan the code it shows.';
+
+  @override
+  String get devicesWaiting => 'Confirm the connection on the other device';
+
+  @override
+  String get devicesDeclined => 'The other device declined the connection';
+
+  @override
+  String get devicesUnnamed => 'Unnamed device';
+
+  @override
+  String get devicesJoining => 'Joining the library…';
+
+  @override
+  String get devicesRemovedHere => 'The other device removed this one. Pair again';
+
+  @override
+  String devicesOffline(String time) {
+    return 'Offline · last connected $time';
+  }
+
+  @override
+  String devicesOfflineUnsent(int count, String time) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Offline · $count changed items waiting',
+      one: 'Offline · 1 changed item waiting',
+    );
+    return '$_temp0 · last connected $time';
+  }
+
+  @override
+  String devicesSyncingLeft(int count) {
+    return 'Syncing · $count left';
+  }
+
+  @override
+  String devicesUpToDate(String time) {
+    return 'Up to date · $time';
+  }
+
+  @override
+  String get devicesNotJoined => 'Connected. Its library is not on this device yet';
+
+  @override
+  String get devicesJoin => 'Join library';
+
+  @override
+  String get devicesShared => 'Connected · library shared';
+
+  @override
+  String get devicesNotShared => 'Connected · library not shared';
+
+  @override
+  String get devicesShare => 'Share the library';
+
+  @override
+  String get devicesShareHint => 'This device can read and change every course, note and conversation';
+
+  @override
+  String devicesAddresses(String value) {
+    return 'Addresses: $value';
+  }
+
+  @override
+  String devicesFingerprint(String value) {
+    return 'Certificate fingerprint: $value';
+  }
+
+  @override
+  String get devicesRemove => 'Remove device';
+
+  @override
+  String devicesRemoveTitle(String name) {
+    return 'Remove “$name”?';
+  }
+
+  @override
+  String get devicesRemoveBody =>
+      'It disconnects now and cannot connect again until you pair it. Files already synced to it stay there.';
+
+  @override
+  String devicesReplaceTitle(String name) {
+    return 'Sync with “$name” instead?';
+  }
+
+  @override
+  String devicesReplaceBody(String current, String name) {
+    return 'Currently syncing with $current. After the change this device syncs only with “$name”. Files on both sides stay.';
+  }
+
+  @override
+  String get devicesReplace => 'Switch';
+
+  @override
+  String get devicesInviteNetwork => 'Connect both devices to the same network';
+
+  @override
+  String get devicesInviteUsb => 'Connect the tablet with USB and allow USB debugging on it';
+
+  @override
+  String get devicesInviteScan => 'On the other device, open Settings › Data › My devices and scan the code';
+
+  @override
+  String get devicesInviteLife => 'The code works once, within 5 minutes';
+
+  @override
+  String get devicesNewCode => 'New code';
+
+  @override
+  String get devicesCode => 'Pairing code';
+
+  @override
+  String get devicesCopyCode => 'Copy code';
+
+  @override
+  String get devicesUseUsb => 'Use USB';
+
+  @override
+  String get devicesUseNetwork => 'Use the network';
+
+  @override
+  String devicesRequest(String name) {
+    return '“$name” wants to connect';
+  }
+
+  @override
+  String get devicesRequestHint => 'Check that this is your own device.';
+
+  @override
+  String get devicesAccept => 'Allow';
+
+  @override
+  String get devicesDecline => 'Decline';
+
+  @override
+  String get devicesScanHint => 'Point the camera at the code on the computer';
+
+  @override
+  String get devicesOtherCode => 'This is not a Coursive pairing code. Scan the one shown under Add a device';
+
+  @override
+  String get devicesCameraDenied =>
+      'Camera access is off. Allow it for Coursive in system settings, or go back and enter the code.';
+
+  @override
+  String get continueHere => 'Continue here';
+
+  @override
+  String continueFrom(String device, String ago) {
+    return 'Open on $device · $ago';
+  }
+
+  @override
+  String get continueUnknown => 'Not on this device yet';
+
+  @override
+  String continueWait(String device) {
+    return 'Waiting for the latest changes from $device';
+  }
+
+  @override
+  String get continueWaitBody =>
+      'It opens as soon as they arrive. You can also open the version on this device now. It keeps syncing.';
+
+  @override
+  String get continueWaitNew => 'This is not on this device yet. It opens as soon as it arrives.';
+
+  @override
+  String get continueLocal => 'Open this version';
+
+  @override
+  String get devicesPresence => 'Share where I left off';
+
+  @override
+  String get devicesPresenceHint => 'This device can continue the canvas or lecture I last had open here';
+
+  @override
+  String remoteCardFrom(String device) {
+    return 'From $device';
+  }
+
+  @override
+  String remoteCardLocal(String device) {
+    return 'Confirm this on $device';
+  }
+
+  @override
+  String get devicesApprove => 'Answer assistant requests';
+
+  @override
+  String get devicesApproveHint =>
+      'Changes that wait for confirmation here also appear on that device, where you can approve or ignore them. Trust settings, accounts and cloud uploads still need this device';
+
+  @override
+  String get devicesRun => 'Let this device hand work to this computer';
+
+  @override
+  String get devicesRunHint =>
+      'It can ask this computer to download slides or transcribe a lecture, and gets the result through sync. This uses the sign-ins, transcription settings and storage of this computer';
+
+  @override
+  String get remoteWorkHere => 'On this device';
+
+  @override
+  String remoteWorkOn(Object device) {
+    return 'On $device';
+  }
+
+  @override
+  String remoteWorkOnOffline(Object device) {
+    return 'On $device (not connected)';
+  }
+
+  @override
+  String get remoteWorkSaved => 'The chosen device does the work, and the result syncs here';
+
+  @override
+  String get remoteWorkNoVideo => 'Download video on that device';
+
+  @override
+  String get remoteWorkAsrHint => 'Uses the transcription settings of that device';
+
+  @override
+  String remoteWorkAsk(Object device) {
+    return 'Send to $device';
+  }
+
+  @override
+  String remoteWorkAsked(Object device) {
+    return 'Sent to $device. See Downloads for progress';
+  }
+
+  @override
+  String remoteWorkAskedLater(Object device) {
+    return '$device starts when it connects within 24 hours';
+  }
+
+  @override
+  String get remoteWorkSection => 'Work on other devices';
+
+  @override
+  String get remoteWorkClear => 'Clear finished';
+
+  @override
+  String get remoteWorkForget => 'Remove from list';
+
+  @override
+  String remoteWorkWaiting(Object device, Object time) {
+    return 'Waiting for $device to connect, $time left';
+  }
+
+  @override
+  String remoteWorkUnknown(Object device) {
+    return 'Checking whether $device received this';
+  }
+
+  @override
+  String remoteWorkRunning(Object device) {
+    return '$device is working on it';
+  }
+
+  @override
+  String remoteWorkProgress(Object device, Object percent) {
+    return '$device is working on it · $percent%';
+  }
+
+  @override
+  String remoteWorkArriving(Object device) {
+    return 'Finished on $device. Waiting for sync';
+  }
+
+  @override
+  String get remoteWorkDone => 'Synced to this device';
+
+  @override
+  String remoteWorkExpired(Object device) {
+    return '$device did not connect in time';
+  }
 }
