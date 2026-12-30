@@ -1,7 +1,7 @@
 # Canvas change history
 
 Artifact-Version: 1
-Status: Approved
+Status: Implemented
 Approved-By: maintainer, explicit approval of 2026-12-30
 
 ## Intent
@@ -48,6 +48,6 @@ Each step is one pull request. Steps do not depend on each other.
 
 ## Evidence
 
-Refresh is implemented: [batches shown in the open canvas](../../app/test/canvas_batch_refresh_test.dart) covers unsaved ink, a stroke in progress, an open editor, undo and 20 of 500 cards. Undo order is implemented: [stroke before batch](../../app/test/canvas_undo_order_test.dart), and in the open canvas in the refresh tests. A batch the learner accepts by hand is undone before the stroke, because accepting it was the latest action. The other steps are pending. What already holds: [batch undo and whole-batch rejection](../../daemon/internal/library/desk_drafts_test.go) and [the change files](../../daemon/internal/canvasfiles/store_test.go).
+Refresh is implemented: [batches shown in the open canvas](../../app/test/canvas_batch_refresh_test.dart) covers unsaved ink, a stroke in progress, an open editor, undo and 20 of 500 cards. Undo order is implemented: [stroke before batch](../../app/test/canvas_undo_order_test.dart), and in the open canvas in the refresh tests. A batch the learner accepts by hand is undone before the stroke, because accepting it was the latest action. Replay is implemented: [verification tests](../../daemon/internal/canvasfiles/verify_test.go) cover concurrent edits, a damaged part, a missing parent and output without canvas text. What already holds: [batch undo and whole-batch rejection](../../daemon/internal/library/desk_drafts_test.go) and [the change files](../../daemon/internal/canvasfiles/store_test.go).
 
 Deleted cards are implemented: [list and restore](../../daemon/internal/library/deleted_cards_test.go) and [the canvas menu entry](../../app/test/canvas_deleted_cards_test.dart). The list also carries the first line of each card's text, because most text cards share one title.
