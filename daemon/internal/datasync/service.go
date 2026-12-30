@@ -47,6 +47,9 @@ type Service struct {
 	joinRetry *Settings
 	hostMu    sync.Mutex
 	host      *replicaHost
+
+	sharedOnce sync.Once
+	shared     *tokenUse
 	// Link accepts connections from other devices.
 	Link         *devicelink.Node
 	Adopt        func(Candidate) error
@@ -265,6 +268,13 @@ func (c config) configured() bool {
 	return c.URL != "" || c.Kind == "folder" && (c.LocalFolder != "" || c.BridgeURL != "")
 }
 
+func (s *Service) peerName(c config) string {
+	if !c.Linked || s.Link == nil {
+		return ""
+	}
+	return s.Link.PeerName(c.TLSPin)
+}
+
 func (c config) peer() string {
 	if c.Linked {
 		return c.TLSPin
@@ -327,6 +337,7 @@ type Status struct {
 	Embedded bool   `json:"embedded,omitempty"`
 	// Peer is the paired device this one syncs with.
 	Peer                     string     `json:"peer,omitempty"`
+	PeerName                 string     `json:"peer_name,omitempty"`
 	Switching                *Switching `json:"switching,omitempty"`
 	BackupOnly               bool       `json:"backup_only,omitempty"`
 	FolderVersion            int        `json:"folderVersion"`
@@ -628,7 +639,7 @@ func (s *Service) Status() Status {
 	if kind == "" {
 		kind = "webdav"
 	}
-	return Status{TLSPin: c.TLSPin, Embedded: c.Embedded, Peer: c.peer(), Switching: s.switching, BackupOnly: c.BackupOnly, FolderVersion: folderVersion, Kind: kind, LocalFolder: c.LocalFolder, Configured: c.configured(), URL: c.URL, User: c.User, HasPassword: c.Pass != "", Folder: c.Folder,
+	return Status{TLSPin: c.TLSPin, Embedded: c.Embedded, Peer: c.peer(), PeerName: s.peerName(c), Switching: s.switching, BackupOnly: c.BackupOnly, FolderVersion: folderVersion, Kind: kind, LocalFolder: c.LocalFolder, Configured: c.configured(), URL: c.URL, User: c.User, HasPassword: c.Pass != "", Folder: c.Folder,
 		ScopeConfirmationPending: c.configured() && !c.FullLibrary, Auto: c.Auto && c.FullLibrary, Media: c.Media, Video: c.Video, Device: s.deviceName(), Files: len(c.Base), Running: s.running,
 		Progress: s.progress, Last: c.Last}
 }

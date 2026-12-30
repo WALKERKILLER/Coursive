@@ -27,6 +27,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -69,7 +70,9 @@ type Device struct {
 
 type peer struct {
 	Device
-	Grants    Grants   `json:"grants"`
+	Grants Grants `json:"grants"`
+	// Offers are the grants that the other device gave this one.
+	Offers    Grants   `json:"offers"`
 	Addresses []string `json:"addresses,omitempty"`
 	PairedAt  int64    `json:"paired_at"`
 	LastSeen  int64    `json:"last_seen"`
@@ -91,17 +94,28 @@ type joining struct {
 	cancel context.CancelFunc
 }
 
+type handler struct {
+	pattern string
+	allow   func(Grants) bool
+	serve   http.HandlerFunc
+}
+
 // Node is this device's end of every link.
 type Node struct {
 	// Name labels this device on the others.
 	Name func() string
 	// Changed runs after pairing or reachability changed.
 	Changed func()
+	// Here is where the learner last was on this device, or nil.
+	Here func() *Place
+	// Elsewhere runs after a peer reported another lecture or canvas.
+	Elsewhere func()
 
 	port     string
 	desktop  bool
-	root     *os.Root // the certificate
-	data     *os.Root // the peers
+	networks func() []string // Where this device is, to notice another network.
+	root     *os.Root        // the certificate
+	data     *os.Root        // the peers
 	identity *tls.Config
 	id       string
 
@@ -116,6 +130,13 @@ type Node struct {
 	legacy   http.Handler
 	replica  http.Handler
 	dialers  map[string]*dialer
+	places   map[string]heldPlace
+	handlers []handler
+	run      string          // this start of this device
+	runs     map[string]runs // the starts of each peer
+	replaced map[string]bool // the peers that serve a copy of this device
+	moved    atomic.Bool
+	woken    atomic.Bool
 }
 
 // Open reads the identity and the peers below the private data directory.
@@ -139,8 +160,10 @@ func Open(dataDir, port string) (*Node, error) {
 		port: port, desktop: runtime.GOOS == "darwin" || runtime.GOOS == "windows" || runtime.GOOS == "linux" && os.Getenv("COURSIVE_DEVICE") == "",
 		root: root, data: data,
 		peers: map[string]*peer{}, online: map[string]time.Time{}, invites: map[string]time.Time{},
-		requests: map[string]*request{}, conns: map[net.Conn]string{}, dialers: map[string]*dialer{},
+		requests: map[string]*request{}, conns: map[net.Conn]string{}, dialers: map[string]*dialer{}, places: map[string]heldPlace{},
+		run: newRun(), runs: map[string]runs{}, replaced: map[string]bool{},
 	}
+	n.networks = func() []string { return candidates(Port) } // Only the addresses matter.
 	if n.identity, n.id, err = cloudsync.Identity(root); err == nil {
 		err = n.load()
 	}
@@ -298,7 +321,9 @@ func (n *Node) Answer(id string, accept bool, grants Grants) error {
 
 // Allow changes what a peer may do here.
 func (n *Node) Allow(id string, grants Grants) error {
-	return n.edit(id, func(p *peer) { p.Grants = grants })
+	err := n.edit(id, func(p *peer) { p.Grants = grants })
+	n.Moved() // Shares or withdraws this device's place.
+	return err
 }
 
 func (n *Node) edit(id string, change func(*peer)) error {
@@ -336,7 +361,10 @@ func (n *Node) Remove(id string) error {
 		return err
 	}
 	delete(n.online, id)
+	delete(n.places, id)
 	delete(n.requests, id)
+	delete(n.runs, id)
+	delete(n.replaced, id)
 	transport := n.dialers[id]
 	delete(n.dialers, id)
 	var open []net.Conn
@@ -383,6 +411,12 @@ func (n *Node) Resume() error {
 		return nil
 	}
 	return n.Listen()
+}
+
+// Handle adds a route for peers with the grant that allow checks. Call it
+// before this device listens.
+func (n *Node) Handle(pattern string, allow func(Grants) bool, serve http.HandlerFunc) {
+	n.handlers = append(n.handlers, handler{pattern, allow, serve})
 }
 
 // Listen accepts connections. It does nothing if this device already does.
@@ -436,8 +470,35 @@ func (n *Node) Close() {
 	_ = n.data.Close()
 }
 
+// Port is where this device accepts connections.
+func (n *Node) Port() string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.port
+}
+
 // Root holds the certificate and the replica that older clients read.
 func (n *Node) Root() *os.Root { return n.root }
+
+// PeerName is what a paired device calls itself.
+func (n *Node) PeerName(id string) string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if p := n.peers[id]; p != nil {
+		return p.Name
+	}
+	return ""
+}
+
+// Allowed is what a device may do here now.
+func (n *Node) Allowed(id string) Grants {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if p := n.peers[id]; p != nil {
+		return p.Grants
+	}
+	return Grants{}
+}
 
 // ID is the digest of this device's certificate.
 func (n *Node) ID() string { return n.id }

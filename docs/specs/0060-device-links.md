@@ -50,7 +50,7 @@ A remote approval names the card and the digest of its operation. A changed, ans
 
 ### Handoff
 
-- Presence holds device, space, canvas or lecture, position, camera and time. It is held in memory, expires, and is excluded from files, logs and sync. The learner can turn it off per device.
+- Presence holds device, canvas or lecture, position, camera, age and the newest changes of the canvas. It is held in memory, expires, and is excluded from files, logs and sync. The learner can turn it off per device.
 - **Continue here** waits for the revision that the other device reported. If it has not arrived, the app names the device and offers to open the version already present. Two devices may keep the same canvas open. Concurrent edits follow replication v5.
 
 ### Remote work
@@ -59,6 +59,8 @@ A remote approval names the card and the digest of its operation. A changed, ans
 - `accepted` means that the executor stored the request. A lost reply is `unknown` and is resolved by reading the ID, never by a new request.
 - A request for an unreachable device waits visibly on the requesting device until its expiry. The learner can cancel it. An expired request never runs.
 - The requesting device reports completion only after the resulting files arrive through sync.
+- The first remote capability is `download.start` for slides and transcripts, whose files sync. The executing device runs what its own download button runs, with its own sign-ins, transcription settings and storage. Video stays out because it does not sync by default.
+- A request expires after 24 hours unless the other device stored it before. Removing a request that was sent takes it off the list and does not stop the work there. After the grant ends, a device can still read the outcome of its earlier requests.
 
 ### Events
 
@@ -99,4 +101,20 @@ Identity, invitations, enrolment and removal: [node tests](../../daemon/internal
 
 Replication over the link: [a test](../../daemon/internal/datasync/link_test.go) moves a client from the shared token to its certificate without a second first sync, refuses a device without the `sync` grant, and names a removed and an unreachable device.
 
+Devices page: [app tests](../../app/test/devices_page_test.dart) cover the code, the request, joining a library, replacing another connection, one state per device and removal. Two real daemons on Linux were paired through the owner routes: both directions, an edit made while the computer was off, a restart and removal. While the host has not yet published its library, a paired client waits, because it would otherwise publish its own as the shared one.
+
+Shared token: [a test](../../daemon/internal/datasync/link_test.go) lists the devices that still use it, drops one from the list once it syncs with its certificate, and replaces the token. The paired device keeps syncing. The other one is told to pair again, also after a restart. The Devices page shows the list and names those devices before it turns the token off. A computer that never handed the token out shows nothing.
+
+Copied data: [a test](../../daemon/internal/devicelink/node_test.go) starts two copies of one device. The peer serves the newer one. The earlier one stops calling, says so on the Devices page and works again once its owner chooses it. Restarts are not mistaken for copies. A copy cannot become a device of its own yet, and two copies of the computer that shares the library are not told apart.
+
+Known gaps: a device that is away while the computer's only address changes cannot learn the new one and has to scan again. The number of changed items waiting for an offline device appears only on the device that syncs with it, not yet on the computer that shares the library. An app from before this change does not name itself, so the shared-token list shows its address, and devices on a USB cable appear as one. The camera, USB and background behaviour have not been tried on real devices.
+
 The rest is pending.
+
+Presence and handoff: [node tests](../../daemon/internal/devicelink/presence_test.go) trade places only with the grant, take them back when it ends, expire them and refuse malformed ones. [A server test](../../daemon/internal/server/places_test.go) follows a canvas between two libraries: offered as not arrived after an edit, as arrived after the sync, and not at all once the other device was used later. Between two daemons on one Linux machine, an edit counted as arrived 260 ms after its save. [Page tests](../../app/test/continue_elsewhere_test.dart) cover the card on Home and the wait. Two real devices were not tried. A place is lost when the daemon restarts.
+
+Remote approval: a device with the `approve` grant keeps one request open and learns of a new card at once (55 ms between two daemons on one Linux machine). [Tests](../../daemon/internal/server/remote_cards_test.go) refuse an answer without the grant, with another digest, to an answered or expired card, and to cloud consent, which stays on the device that uploads. An answer never changes what the device trusts, and the audit names the device that gave it. Cards that the resident assistant left in a conversation in the last day appear the same way ([host tests](../../agent/src/card-routes.test.mjs)). A card whose effect is carried out by the app, such as a display setting, can only be declined from another device.
+
+Remote work: a device with the `run` grant hands over downloads. [Tests](../../daemon/internal/server/remote_work_test.go) refuse a request without the grant, a capability that is not remote, other arguments under a used ID and an expired request; keep one job when an answer is lost, a request never arrived or an ID repeats; and report completion only after real replication brought the transcript. Between two daemons on one Linux machine a request reached the computer in 52 ms. One made while the computer was off waited visibly and ran once after its return, 38 seconds later because of the reconnect backoff. The app offers the device in the download sheet and lists each request in Downloads ([app tests](../../app/test/remote_work_test.dart)). A download that succeeds against a real course source, and two physical devices, have not been tried.
+
+Reconnecting: attempts slow down to one a minute, and start over when the app comes back, the learner syncs or hands over work, this device joins another network or a computer ends its sleep. With two daemons on one Linux machine and the computer back after an absence, an app that resumed had the link in 1.0 s and a changed network in 3.5 s. Without a signal it took more than 30 s. Sleep has not been tried on a real computer.

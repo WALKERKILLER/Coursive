@@ -668,3 +668,23 @@ func TestInternalFilesStayOutOfMaterials(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestInspectRejectsUncleanOrLinkedSelection(t *testing.T) {
+	base := t.TempDir()
+	if err := os.Mkdir(filepath.Join(base, "courses"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if inv, err := Inspect(base); err != nil || inv.Version != 4 {
+		t.Fatalf("external library: %v %v", inv, err)
+	}
+	if _, err := Inspect(base + "/courses/.."); err == nil {
+		t.Fatal("accepted traversal")
+	}
+	link := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(base, link); err != nil {
+		t.Skip(err)
+	}
+	if _, err := Inspect(link); err == nil {
+		t.Fatal("accepted a linked library")
+	}
+}

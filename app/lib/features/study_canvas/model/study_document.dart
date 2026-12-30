@@ -688,7 +688,7 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
     if (inkCard(stroke) case final card?) passageMoved(card);
   }
 
-  /// Checks a plugin's `CanvasBatch` against the current objects and
+  /// Checks a plugin's batch against the current objects and
   /// [pluginRevision] without changing anything; see [commitPluginBatch].
   StudyPluginBatch checkPluginBatch(String pluginId, Object? raw) {
     final batch = StudyPluginBatch.check(

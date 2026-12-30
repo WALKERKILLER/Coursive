@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"strconv"
@@ -60,14 +62,20 @@ func (f *CloudTransport) waitChanges(ctx context.Context, after int64) (cloudDel
 
 func (f *CloudTransport) changes(ctx context.Context, after int64, wait bool) (cloudDelta, error) {
 	var d cloudDelta
-	p := fmt.Sprintf("changes?after=%d", after)
+	targetURL := f.endpoint.JoinPath("changes")
+	query := url.Values{"after": {strconv.FormatInt(after, 10)}}
 	if wait {
-		p += "&wait=1"
+		query.Set("wait", "1")
 		if f.pinCompression {
-			p += "&inline=1"
+			query.Set("inline", "1")
 		}
 	}
-	resp, err := f.request(ctx, "GET", p, nil, "")
+	targetURL.RawQuery = query.Encode()
+	req, err := http.NewRequestWithContext(ctx, "GET", targetURL.String(), nil)
+	if err != nil {
+		return d, err
+	}
+	resp, err := f.send(req, "")
 	if err != nil {
 		return d, err
 	}

@@ -17,6 +17,8 @@ func TestUnpack(t *testing.T) {
 		{name: "./usr/bin/tool", typ: tar.TypeReg, mode: 0o755, body: "#!/bin/sh\n"},
 		{name: "./usr/bin/same", typ: tar.TypeLink, link: "./usr/bin/tool"},
 		{name: "./bin", typ: tar.TypeSymlink, link: "usr/bin"},
+		{name: "./etc/alternatives/awk", typ: tar.TypeSymlink, link: "/usr/bin/mawk"},
+		{name: "./var/lib/up", typ: tar.TypeSymlink, link: "../../../run"},
 		{name: "./dev/null", typ: tar.TypeChar},
 	})
 	dir := t.TempDir()
@@ -34,6 +36,10 @@ func TestUnpack(t *testing.T) {
 	}
 	if l, _ := os.Readlink(filepath.Join(dir, "bin")); l != "usr/bin" {
 		t.Fatalf("symlink = %q", l)
+	}
+	// Ubuntu's alternatives point at absolute guest paths.
+	if l, _ := os.Readlink(filepath.Join(dir, "etc/alternatives/awk")); l != "/usr/bin/mawk" {
+		t.Fatalf("guest symlink = %q", l)
 	}
 	if seen != int64(len(b)) {
 		t.Fatalf("progress %d of %d", seen, len(b))

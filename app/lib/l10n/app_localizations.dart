@@ -290,35 +290,11 @@ abstract class AppLocalizations {
   /// **'自动落盘'**
   String get drawerApply;
 
-  /// No description provided for @syncHostStart.
-  ///
-  /// In zh, this message translates to:
-  /// **'开启实时主机'**
-  String get syncHostStart;
-
-  /// No description provided for @syncHostPair.
-  ///
-  /// In zh, this message translates to:
-  /// **'无线配对'**
-  String get syncHostPair;
-
-  /// No description provided for @syncHostUsb.
-  ///
-  /// In zh, this message translates to:
-  /// **'USB 直连'**
-  String get syncHostUsb;
-
   /// No description provided for @syncJoin.
   ///
   /// In zh, this message translates to:
   /// **'输入配对码'**
   String get syncJoin;
-
-  /// No description provided for @syncHostHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'选择本机与另一设备能互通的地址。配对码仅可使用一次，5 分钟内有效。'**
-  String get syncHostHint;
 
   /// No description provided for @syncAdopt.
   ///
@@ -3827,7 +3803,7 @@ abstract class AppLocalizations {
   /// No description provided for @deskTrustFullHelp.
   ///
   /// In zh, this message translates to:
-  /// **'助手可在后台查看本机画布、手写、批注、课件、测验成绩和学习记忆。配对后可直接建课、建课时、将选定文件复制入库、创建或打开画布、编辑卡片与连线、出题、记学习进度、加日程、离线转写、切换应用页面和控制播放，并在配额内下载课时资料。任何完全信任的已配对会话都可凭回执撤销该任务。你也可在操作记录中撤销。'**
+  /// **'助手可在后台查看本机画布、手写、批注、课件、测验成绩和学习记忆。配对后可直接建课、建课时、将选定文件复制入库、创建或打开画布、编辑卡片与连线、出题、记学习进度、加日程、离线转写、切换应用页面、控制播放和调整显示与播放设置，并在配额内下载课时资料。任何完全信任的已配对会话都可凭回执撤销该任务。你也可在操作记录中撤销。'**
   String get deskTrustFullHelp;
 
   /// No description provided for @deskTrustConsentHelp.
@@ -21533,18 +21509,6 @@ abstract class AppLocalizations {
   /// **'请输入画布名称'**
   String get canvasNameRequired;
 
-  /// No description provided for @syncScanHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'用另一台设备扫码，或在同步设置中输入下方配对码。'**
-  String get syncScanHint;
-
-  /// No description provided for @syncManualCode.
-  ///
-  /// In zh, this message translates to:
-  /// **'查看配对码'**
-  String get syncManualCode;
-
   /// No description provided for @syncCheckConnection.
   ///
   /// In zh, this message translates to:
@@ -21622,6 +21586,588 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'WebDAV 账号或应用密码不正确'**
   String get syncAccountRejected;
+
+  /// No description provided for @devicesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'我的设备'**
+  String get devicesTitle;
+
+  /// No description provided for @devicesPairTile.
+  ///
+  /// In zh, this message translates to:
+  /// **'配对手机、平板或另一台电脑'**
+  String get devicesPairTile;
+
+  /// No description provided for @devicesPairHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫码一次，之后自动连接和同步'**
+  String get devicesPairHint;
+
+  /// No description provided for @devicesIntro.
+  ///
+  /// In zh, this message translates to:
+  /// **'配对的设备各自保存完整的资料库，离线也能学习，连上后自动同步。'**
+  String get devicesIntro;
+
+  /// No description provided for @devicesSelf.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机：{name}'**
+  String devicesSelf(String name);
+
+  /// No description provided for @devicesAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加设备'**
+  String get devicesAdd;
+
+  /// No description provided for @devicesScan.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描配对码'**
+  String get devicesScan;
+
+  /// No description provided for @devicesEnterHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在另一台设备的「我的设备」中选择「添加设备」，再复制配对码到这里。'**
+  String get devicesEnterHint;
+
+  /// No description provided for @devicesConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接'**
+  String get devicesConnect;
+
+  /// No description provided for @devicesPaired.
+  ///
+  /// In zh, this message translates to:
+  /// **'已配对'**
+  String get devicesPaired;
+
+  /// No description provided for @devicesNoneComputer.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有配对的设备。选择「添加设备」，再用手机或平板扫码。'**
+  String get devicesNoneComputer;
+
+  /// No description provided for @devicesNonePhone.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有配对的设备。在电脑上打开「我的设备」并选择「添加设备」，再扫描显示的配对码。'**
+  String get devicesNonePhone;
+
+  /// No description provided for @devicesWaiting.
+  ///
+  /// In zh, this message translates to:
+  /// **'请在另一台设备上确认连接'**
+  String get devicesWaiting;
+
+  /// No description provided for @devicesDeclined.
+  ///
+  /// In zh, this message translates to:
+  /// **'另一台设备拒绝了连接'**
+  String get devicesDeclined;
+
+  /// No description provided for @devicesUnnamed.
+  ///
+  /// In zh, this message translates to:
+  /// **'未命名设备'**
+  String get devicesUnnamed;
+
+  /// No description provided for @devicesJoining.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在加入资料库…'**
+  String get devicesJoining;
+
+  /// No description provided for @devicesRemovedHere.
+  ///
+  /// In zh, this message translates to:
+  /// **'对方已移除这台设备，请重新配对'**
+  String get devicesRemovedHere;
+
+  /// No description provided for @devicesOldTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'旧版连接'**
+  String get devicesOldTitle;
+
+  /// No description provided for @devicesOldBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台电脑仍接受旧版应用共用的连接码。所有设备都重新配对后，可以停用它。'**
+  String get devicesOldBody;
+
+  /// No description provided for @devicesOldSeen.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} · 上次使用 {time}'**
+  String devicesOldSeen(String name, String time);
+
+  /// No description provided for @devicesOldNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'自 {time} 开始记录以来，没有设备使用过它。'**
+  String devicesOldNone(String time);
+
+  /// No description provided for @devicesOldUsb.
+  ///
+  /// In zh, this message translates to:
+  /// **'通过 USB 连接的设备'**
+  String get devicesOldUsb;
+
+  /// No description provided for @devicesOldRetire.
+  ///
+  /// In zh, this message translates to:
+  /// **'停用旧连接码'**
+  String get devicesOldRetire;
+
+  /// No description provided for @devicesOldRetireTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'停用旧连接码？'**
+  String get devicesOldRetireTitle;
+
+  /// No description provided for @devicesOldRetireNamed.
+  ///
+  /// In zh, this message translates to:
+  /// **'这些设备需要重新配对才能继续同步：{names}。它们已有的资料会保留。'**
+  String devicesOldRetireNamed(String names);
+
+  /// No description provided for @devicesOldRetireBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'仍在使用它的设备需要重新配对才能继续同步，已有的资料会保留。'**
+  String get devicesOldRetireBody;
+
+  /// No description provided for @devicesOldRetired.
+  ///
+  /// In zh, this message translates to:
+  /// **'旧连接码已停用'**
+  String get devicesOldRetired;
+
+  /// No description provided for @devicesCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用资料的另一份副本正在连接，这一份已停止同步'**
+  String get devicesCopied;
+
+  /// No description provided for @devicesUseCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'改用这一份'**
+  String get devicesUseCopy;
+
+  /// No description provided for @devicesOffline.
+  ///
+  /// In zh, this message translates to:
+  /// **'离线 · 上次连接 {time}'**
+  String devicesOffline(String time);
+
+  /// No description provided for @devicesOfflineUnsent.
+  ///
+  /// In zh, this message translates to:
+  /// **'离线 · {count} 项改动等待同步 · 上次连接 {time}'**
+  String devicesOfflineUnsent(int count, String time);
+
+  /// No description provided for @devicesSyncingLeft.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在同步 · 还剩 {count} 项'**
+  String devicesSyncingLeft(int count);
+
+  /// No description provided for @devicesUpToDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'已同步 · {time}'**
+  String devicesUpToDate(String time);
+
+  /// No description provided for @devicesNotJoined.
+  ///
+  /// In zh, this message translates to:
+  /// **'已连接，尚未加入它的资料库'**
+  String get devicesNotJoined;
+
+  /// No description provided for @devicesJoin.
+  ///
+  /// In zh, this message translates to:
+  /// **'加入资料库'**
+  String get devicesJoin;
+
+  /// No description provided for @devicesShared.
+  ///
+  /// In zh, this message translates to:
+  /// **'已连接 · 共享资料库'**
+  String get devicesShared;
+
+  /// No description provided for @devicesNotShared.
+  ///
+  /// In zh, this message translates to:
+  /// **'已连接 · 未共享资料库'**
+  String get devicesNotShared;
+
+  /// No description provided for @devicesShare.
+  ///
+  /// In zh, this message translates to:
+  /// **'共享资料库'**
+  String get devicesShare;
+
+  /// No description provided for @devicesShareHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台设备可以读取和修改全部课程、笔记与对话'**
+  String get devicesShareHint;
+
+  /// No description provided for @devicesAddresses.
+  ///
+  /// In zh, this message translates to:
+  /// **'地址：{value}'**
+  String devicesAddresses(String value);
+
+  /// No description provided for @devicesFingerprint.
+  ///
+  /// In zh, this message translates to:
+  /// **'证书指纹：{value}'**
+  String devicesFingerprint(String value);
+
+  /// No description provided for @devicesRemove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除设备'**
+  String get devicesRemove;
+
+  /// No description provided for @devicesRemoveTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除「{name}」？'**
+  String devicesRemoveTitle(String name);
+
+  /// No description provided for @devicesRemoveBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'它将立即断开，重新配对前不能再连接。已经同步到那台设备的文件会保留在那里。'**
+  String get devicesRemoveBody;
+
+  /// No description provided for @devicesReplaceTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'改为与「{name}」同步？'**
+  String devicesReplaceTitle(String name);
+
+  /// No description provided for @devicesReplaceBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前同步：{current}。切换后只与「{name}」同步，两边已有的文件都会保留。'**
+  String devicesReplaceBody(String current, String name);
+
+  /// No description provided for @devicesReplace.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换'**
+  String get devicesReplace;
+
+  /// No description provided for @devicesInviteNetwork.
+  ///
+  /// In zh, this message translates to:
+  /// **'让两台设备连接同一网络'**
+  String get devicesInviteNetwork;
+
+  /// No description provided for @devicesInviteUsb.
+  ///
+  /// In zh, this message translates to:
+  /// **'用 USB 连接平板，并在平板上允许 USB 调试'**
+  String get devicesInviteUsb;
+
+  /// No description provided for @devicesInviteScan.
+  ///
+  /// In zh, this message translates to:
+  /// **'在另一台设备上打开 设置 › 数据与同步 › 我的设备，扫描配对码'**
+  String get devicesInviteScan;
+
+  /// No description provided for @devicesInviteLife.
+  ///
+  /// In zh, this message translates to:
+  /// **'配对码 5 分钟内有效，只能使用一次'**
+  String get devicesInviteLife;
+
+  /// No description provided for @devicesNewCode.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新生成'**
+  String get devicesNewCode;
+
+  /// No description provided for @devicesCode.
+  ///
+  /// In zh, this message translates to:
+  /// **'配对码'**
+  String get devicesCode;
+
+  /// No description provided for @devicesCopyCode.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制配对码'**
+  String get devicesCopyCode;
+
+  /// No description provided for @devicesUseUsb.
+  ///
+  /// In zh, this message translates to:
+  /// **'改用 USB'**
+  String get devicesUseUsb;
+
+  /// No description provided for @devicesUseNetwork.
+  ///
+  /// In zh, this message translates to:
+  /// **'改用网络'**
+  String get devicesUseNetwork;
+
+  /// No description provided for @devicesRequest.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{name}」请求连接'**
+  String devicesRequest(String name);
+
+  /// No description provided for @devicesRequestHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请确认这是你自己的设备。'**
+  String get devicesRequestHint;
+
+  /// No description provided for @devicesAccept.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许连接'**
+  String get devicesAccept;
+
+  /// No description provided for @devicesDecline.
+  ///
+  /// In zh, this message translates to:
+  /// **'拒绝'**
+  String get devicesDecline;
+
+  /// No description provided for @devicesScanHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'将电脑上显示的配对码放入框内'**
+  String get devicesScanHint;
+
+  /// No description provided for @devicesOtherCode.
+  ///
+  /// In zh, this message translates to:
+  /// **'这不是 Coursive 配对码，请扫描「添加设备」中显示的配对码'**
+  String get devicesOtherCode;
+
+  /// No description provided for @devicesCameraDenied.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有相机权限。请在系统设置中允许 Coursive 使用相机，或返回并输入配对码。'**
+  String get devicesCameraDenied;
+
+  /// No description provided for @continueHere.
+  ///
+  /// In zh, this message translates to:
+  /// **'在此继续'**
+  String get continueHere;
+
+  /// No description provided for @continueFrom.
+  ///
+  /// In zh, this message translates to:
+  /// **'在「{device}」上打开 · {ago}'**
+  String continueFrom(String device, String ago);
+
+  /// No description provided for @continueUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'尚未同步到本机的内容'**
+  String get continueUnknown;
+
+  /// No description provided for @continueWait.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在等待「{device}」的最新修改'**
+  String continueWait(String device);
+
+  /// No description provided for @continueWaitBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改到达后会自动打开。也可以先打开本机已有的版本，之后仍会同步。'**
+  String get continueWaitBody;
+
+  /// No description provided for @continueWaitNew.
+  ///
+  /// In zh, this message translates to:
+  /// **'这项内容还没有同步到本机，到达后会自动打开。'**
+  String get continueWaitNew;
+
+  /// No description provided for @continueLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开本机版本'**
+  String get continueLocal;
+
+  /// No description provided for @devicesPresence.
+  ///
+  /// In zh, this message translates to:
+  /// **'共享上次打开的位置'**
+  String get devicesPresence;
+
+  /// No description provided for @devicesPresenceHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台设备可以接着打开我在本机看的画布或课程'**
+  String get devicesPresenceHint;
+
+  /// No description provided for @remoteCardFrom.
+  ///
+  /// In zh, this message translates to:
+  /// **'来自「{device}」'**
+  String remoteCardFrom(String device);
+
+  /// No description provided for @remoteCardLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'请在「{device}」上确认'**
+  String remoteCardLocal(String device);
+
+  /// No description provided for @devicesApprove.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许处理助手的请求'**
+  String get devicesApprove;
+
+  /// No description provided for @devicesApproveHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机上等待确认的操作也会显示在这台设备，可以同意或忽略。授权设置、账号和云端上传仍需在本机确认'**
+  String get devicesApproveHint;
+
+  /// No description provided for @devicesRun.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许交给本机处理任务'**
+  String get devicesRun;
+
+  /// No description provided for @devicesRunHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台设备可以让本机下载 PPT 截图或转写课程，完成后同步过去。使用本机的登录状态、转写设置和存储空间'**
+  String get devicesRunHint;
+
+  /// No description provided for @remoteWorkHere.
+  ///
+  /// In zh, this message translates to:
+  /// **'在这台设备上'**
+  String get remoteWorkHere;
+
+  /// No description provided for @remoteWorkOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'交给「{device}」'**
+  String remoteWorkOn(Object device);
+
+  /// No description provided for @remoteWorkOnOffline.
+  ///
+  /// In zh, this message translates to:
+  /// **'交给「{device}」（未连接）'**
+  String remoteWorkOnOffline(Object device);
+
+  /// No description provided for @remoteWorkSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'由所选设备处理，完成后同步到这里'**
+  String get remoteWorkSaved;
+
+  /// No description provided for @remoteWorkNoVideo.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频需要在那台设备上下载'**
+  String get remoteWorkNoVideo;
+
+  /// No description provided for @remoteWorkAsrHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用那台设备的转写设置'**
+  String get remoteWorkAsrHint;
+
+  /// No description provided for @remoteWorkAsk.
+  ///
+  /// In zh, this message translates to:
+  /// **'交给「{device}」'**
+  String remoteWorkAsk(Object device);
+
+  /// No description provided for @remoteWorkAsked.
+  ///
+  /// In zh, this message translates to:
+  /// **'已交给「{device}」，可在「下载」中查看进度'**
+  String remoteWorkAsked(Object device);
+
+  /// No description provided for @remoteWorkAskedLater.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{device}」24 小时内连接后会开始处理'**
+  String remoteWorkAskedLater(Object device);
+
+  /// No description provided for @remoteWorkSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他设备上的任务'**
+  String get remoteWorkSection;
+
+  /// No description provided for @remoteWorkClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除已结束'**
+  String get remoteWorkClear;
+
+  /// No description provided for @remoteWorkForget.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除记录'**
+  String get remoteWorkForget;
+
+  /// No description provided for @remoteWorkWaiting.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待「{device}」连接，{time}后失效'**
+  String remoteWorkWaiting(Object device, Object time);
+
+  /// No description provided for @remoteWorkUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在确认「{device}」是否收到'**
+  String remoteWorkUnknown(Object device);
+
+  /// No description provided for @remoteWorkRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{device}」正在处理'**
+  String remoteWorkRunning(Object device);
+
+  /// No description provided for @remoteWorkProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{device}」正在处理 · {percent}%'**
+  String remoteWorkProgress(Object device, Object percent);
+
+  /// No description provided for @remoteWorkArriving.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{device}」已完成，等待同步到这台设备'**
+  String remoteWorkArriving(Object device);
+
+  /// No description provided for @remoteWorkDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已同步到这台设备'**
+  String get remoteWorkDone;
+
+  /// No description provided for @remoteWorkExpired.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{device}」一直没有连接，任务已过期'**
+  String remoteWorkExpired(Object device);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

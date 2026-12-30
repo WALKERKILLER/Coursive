@@ -1,5 +1,11 @@
 package pluginfabric
 
+// The versioned CanvasObject a plugin writes to a study canvas. The canvas
+// owns storage, input and undo; this file only validates the stored shape. Its
+// bounds mirror the study canvas document limits (docs/study-canvas.md).
+//
+// Contract: docs/specs/0032-ui-extension-protocol.md (Canvas plugin objects).
+
 import (
 	"encoding/json"
 	"fmt"

@@ -126,10 +126,71 @@ func TestCopyFileCountsProgress(t *testing.T) {
 	put(t, filepath.Join(dir, "a"), "0123456789")
 	m := &LocalManager{Dir: dir}
 	tr := &moveTracker{m: m, total: 10, start: time.Now()}
-	if err := copyFile(filepath.Join(dir, "a"), filepath.Join(dir, "b"), 0o644, tr); err != nil {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if err := copyFile(root, "a", root, "b", 0o644, tr); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "b")); string(b) != "0123456789" || tr.done != 10 {
 		t.Fatal("copy", string(b), tr.done)
+	}
+}
+
+func TestRelocateRejectsTraversalAndEscapingLinks(t *testing.T) {
+	base := t.TempDir()
+	src, dst := filepath.Join(base, "source"), filepath.Join(base, "target")
+	m := &LocalManager{Dir: src}
+	weights := filepath.Join(src, "models", "weights")
+	put(t, weights, "source")
+	if err := m.Relocate(src+"/../target", true, nil); err == nil {
+		t.Fatal("accepted traversal")
+	}
+	if _, err := os.Stat(dst); !os.IsNotExist(err) {
+		t.Fatal("created invalid destination", err)
+	}
+	outside := filepath.Join(base, "other")
+	put(t, filepath.Join(outside, "weights"), "keep")
+	for _, link := range []string{filepath.Join(src, "models", "alias"), filepath.Join(dst, "models")} {
+		if err := os.Symlink(outside, link); err != nil {
+			t.Skip(err)
+		}
+		if err := m.Relocate(dst, true, nil); err == nil && waitIdle(t, m).State != "failed" {
+			t.Fatal("accepted escaping link", link)
+		}
+		if m.Root() != src {
+			t.Fatal("changed location after failed move")
+		}
+		for file, want := range map[string]string{
+			weights:                           "source",
+			filepath.Join(outside, "weights"): "keep",
+		} {
+			if b, err := os.ReadFile(file); err != nil || string(b) != want {
+				t.Fatalf("changed %s: %q %v", file, b, err)
+			}
+		}
+		if err := os.Remove(link); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestRelocateKeepsOriginalIfLocationCannotBePublished(t *testing.T) {
+	m := &LocalManager{Dir: t.TempDir()}
+	weights := filepath.Join(m.Dir, "models", "weights")
+	put(t, weights, "original")
+	if err := os.Mkdir(filepath.Join(m.Dir, locationFile), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Relocate(t.TempDir(), true, nil); err != nil {
+		t.Fatal(err)
+	}
+	if p := waitIdle(t, m); p.State != "failed" || m.Root() != m.Dir {
+		t.Fatalf("unexpected location after failure: %v", p)
+	}
+	if b, err := os.ReadFile(weights); err != nil || string(b) != "original" {
+		t.Fatalf("lost original after settings failure: %q %v", b, err)
 	}
 }

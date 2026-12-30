@@ -111,16 +111,23 @@ func (m Mutations) Rename(from, to string) error {
 }
 
 func CreateRoot(name string, mode fs.FileMode) (*os.Root, error) {
-	if err := os.MkdirAll(name, mode); err != nil {
+	abs, err := ExternalPath(name)
+	if err != nil {
 		return nil, err
 	}
-	return os.OpenRoot(name)
+	if err := os.MkdirAll(abs, mode); err != nil {
+		return nil, err
+	}
+	return os.OpenRoot(abs)
 }
 
 // CreateInput pins a private renderer's working directory and never replaces
 // an input or follows a link already occupying its name.
 func CreateInput(folder, name string) (*os.File, error) {
-	root, err := os.OpenRoot(folder)
+	if !ValidSegment(name) {
+		return nil, fs.ErrInvalid
+	}
+	root, err := OpenExternalRoot(folder)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +136,10 @@ func CreateInput(folder, name string) (*os.File, error) {
 }
 
 func WriteInput(folder, name string, data []byte) error {
-	root, err := os.OpenRoot(folder)
+	if !ValidSegment(name) {
+		return fs.ErrInvalid
+	}
+	root, err := OpenExternalRoot(folder)
 	if err != nil {
 		return err
 	}

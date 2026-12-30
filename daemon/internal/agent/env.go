@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"archive/tar"
 	"archive/zip"
 	"bufio"
 	"bytes"
@@ -23,6 +22,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 // EnvMirror is where Node.js builds and npm packages come from.
@@ -488,25 +489,6 @@ func (m *EnvManager) download(ctx context.Context, url, dest string) (string, er
 	return hex.EncodeToString(h.Sum(nil)), f.Sync()
 }
 
-// nodeArchivePath resolves an archive entry below dest after dropping its first path
-// element (the release folder); "" skips the entry, an error refuses it.
-func nodeArchivePath(dest, name string) (string, error) {
-	name = strings.ReplaceAll(name, "\\", "/")
-	if strings.HasPrefix(name, "/") || filepath.IsAbs(name) || filepath.VolumeName(name) != "" {
-		return "", fmt.Errorf("绝对路径 %q", name)
-	}
-	for _, part := range strings.Split(name, "/") {
-		if part == ".." {
-			return "", fmt.Errorf("越界路径 %q", name)
-		}
-	}
-	_, rest, ok := strings.Cut(strings.TrimPrefix(name, "./"), "/")
-	if !ok || rest == "" {
-		return "", nil
-	}
-	return filepath.Join(dest, filepath.FromSlash(rest)), nil
-}
-
 func extractTarGz(archive, dest string) error {
 	f, err := os.Open(archive)
 	if err != nil {
@@ -517,36 +499,8 @@ func extractTarGz(archive, dest string) error {
 	if err != nil {
 		return err
 	}
-	tr := tar.NewReader(gz)
-	for {
-		h, err := tr.Next()
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		p, err := nodeArchivePath(dest, h.Name)
-		if err != nil || p == "" {
-			if err != nil {
-				return err
-			}
-			continue
-		}
-		switch h.Typeflag {
-		case tar.TypeDir:
-			err = os.MkdirAll(p, 0o755)
-		case tar.TypeReg:
-			err = writeFile(p, tr, h.FileInfo().Mode().Perm())
-		case tar.TypeSymlink:
-			err = symlinkInside(dest, p, h.Linkname)
-		default:
-			err = fmt.Errorf("不支持的条目 %q", h.Name)
-		}
-		if err != nil {
-			return err
-		}
-	}
+	defer gz.Close()
+	return vault.ExtractTar(gz, dest, vault.ExtractOptions{StripComponents: 1, AllowRelativeSymlinks: true})
 }
 
 func extractZip(archive, dest string) error {
@@ -555,62 +509,7 @@ func extractZip(archive, dest string) error {
 		return err
 	}
 	defer zr.Close()
-	for _, zf := range zr.File {
-		p, err := nodeArchivePath(dest, zf.Name)
-		if err != nil {
-			return err
-		}
-		if p == "" {
-			continue
-		}
-		mode := zf.Mode()
-		switch {
-		case mode.IsDir():
-			err = os.MkdirAll(p, 0o755)
-		case mode.IsRegular():
-			var rc io.ReadCloser
-			if rc, err = zf.Open(); err == nil {
-				err = writeFile(p, rc, mode.Perm()|0o600)
-				rc.Close()
-			}
-		default:
-			err = fmt.Errorf("不支持的条目 %q", zf.Name)
-		}
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func writeFile(p string, r io.Reader, perm os.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		return err
-	}
-	f, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, perm)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(f, r); err != nil {
-		f.Close()
-		return err
-	}
-	return f.Close()
-}
-
-// symlinkInside creates a relative link that stays within dest.
-func symlinkInside(dest, p, target string) error {
-	if filepath.IsAbs(target) || strings.HasPrefix(target, "/") {
-		return fmt.Errorf("链接指向绝对路径 %q", target)
-	}
-	resolved := filepath.Join(filepath.Dir(p), filepath.FromSlash(target))
-	if rel, err := filepath.Rel(dest, resolved); err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return fmt.Errorf("链接越界 %q", target)
-	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		return err
-	}
-	return os.Symlink(target, p)
+	return vault.ExtractZip(&zr.Reader, dest, vault.ExtractOptions{StripComponents: 1})
 }
 
 // ---- dependencies ----

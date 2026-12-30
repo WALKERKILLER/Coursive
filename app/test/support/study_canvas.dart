@@ -263,6 +263,7 @@ Future<GlobalKey<StudyCanvasState>> open(
   VoidCallback? onClassic,
   VoidCallback? onNewCanvas,
   bool notebook = false,
+  String? initialCardId,
 }) async {
   if (resetPreferences) SharedPreferences.setMockInitialValues({});
   final prefs = await UiPrefs.load();
@@ -284,6 +285,7 @@ Future<GlobalKey<StudyCanvasState>> open(
                   api: api,
                   id: notebookId ?? 'fixture',
                   name: notebookId ?? 'Notebook',
+                  initialCardId: initialCardId,
                   onNewCanvas: onNewCanvas,
                   onBack: () {},
                 )

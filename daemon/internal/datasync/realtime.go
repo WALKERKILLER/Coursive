@@ -25,7 +25,10 @@ import (
 )
 
 const port = devicelink.Port
-const localAddress = "https://127.0.0.1:" + port + "/"
+
+// localAddress is where this computer, or a tablet on its USB cable, reaches
+// the library that it shares.
+func (h *replicaHost) localAddress() string { return "https://127.0.0.1:" + h.link.Port() + "/" }
 
 type invite struct {
 	URL  string `json:"url"`
@@ -41,6 +44,7 @@ type replicaHost struct {
 	token, pin string
 	mu         sync.Mutex
 	codes      map[string]time.Time
+	handOut    func() // The token is about to leave this computer.
 }
 
 func (h *replicaHost) offer(addr string) string {
@@ -64,6 +68,7 @@ func (h *replicaHost) redeem(w http.ResponseWriter, r *http.Request) {
 		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+k)) == 1 && time.Now().Before(t) {
 			delete(h.codes, k)
 			w.Header().Set("Cache-Control", "no-store")
+			h.handOut()
 			io.WriteString(w, h.token)
 			return
 		}
@@ -116,13 +121,22 @@ func (s *Service) listen(token string) (*replicaHost, error) {
 	if s.Link == nil {
 		return nil, errors.New("实时主机不可用")
 	}
-	h := &replicaHost{link: s.Link, root: s.Link.Root(), token: token, pin: s.Link.ID(), codes: map[string]time.Time{}}
+	h := &replicaHost{link: s.Link, root: s.Link.Root(), token: token, pin: s.Link.ID(), codes: map[string]time.Time{}, handOut: s.tokenUse().handOut}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /pair", h.redeem)
 	replica := &cloudsync.Handler{Root: h.root, Token: token}
-	mux.Handle("/", replica)
+	mux.Handle("/", s.noteToken(token, s.DeviceID(), replica))
 	// A paired device proves itself with its certificate and never sees the token.
 	linked := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A client that arrives before this computer has published its own
+		// library would make the client's library the shared one.
+		if _, err := h.root.Stat(sum([]byte("owner\x00Coursive")) + "/library.json"); err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		if s.tokenUse().paired(clientOf(r)) {
+			s.publish("devices_changed", nil)
+		}
 		r.Header.Set("Authorization", "Bearer "+token)
 		replica.ServeHTTP(w, r)
 	})
@@ -174,8 +188,13 @@ func (s *Service) ResumeHost() error {
 
 var errOtherConnection = errors.New("此设备已连接其他同步方式。请先断开当前连接，再开启实时主机。")
 
-// Only expiring, single-use invites reach the settings surface.
-func (s *Service) Host(ctx context.Context, usb bool) ([]string, error) {
+// HostReplica makes this computer the one that other devices sync with.
+func (s *Service) HostReplica(ctx context.Context) error {
+	_, err := s.startReplica(ctx)
+	return err
+}
+
+func (s *Service) startReplica(ctx context.Context) (*replicaHost, error) {
 	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" && runtime.GOOS != "linux" {
 		return nil, errors.New("请在桌面端开启同步主机")
 	}
@@ -190,17 +209,27 @@ func (s *Service) Host(ctx context.Context, usb bool) ([]string, error) {
 		return nil, e
 	}
 	if !s.Status().Embedded {
-		_, e = s.Configure(ctx, Settings{Kind: "cloud", URL: localAddress, User: "owner", Folder: "Coursive", Pass: &h.token, TLSPin: h.pin, Auto: true, embedded: true})
+		_, e = s.Configure(ctx, Settings{Kind: "cloud", URL: h.localAddress(), User: "owner", Folder: "Coursive", Pass: &h.token, TLSPin: h.pin, Auto: true, embedded: true})
 		if e != nil {
 			s.stopHost()
 			return nil, e
 		}
+		s.tokenUse().reset()
+	}
+	return h, nil
+}
+
+// Only expiring, single-use invites reach the settings surface.
+func (s *Service) Host(ctx context.Context, usb bool) ([]string, error) {
+	h, e := s.startReplica(ctx)
+	if e != nil {
+		return nil, e
 	}
 	if usb {
 		if e = ReverseUSB(ctx); e != nil {
 			return nil, e
 		}
-		return []string{h.offer(localAddress)}, nil
+		return []string{h.offer(h.localAddress())}, nil
 	}
 	var out []string
 	addresses, e := net.InterfaceAddrs()

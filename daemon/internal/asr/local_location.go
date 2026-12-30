@@ -1,16 +1,19 @@
 package asr
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
@@ -27,7 +30,7 @@ type location struct {
 	Dir string `json:"dir"`
 }
 
-func (m *LocalManager) locationFile() string { return filepath.Join(m.Dir, "location.json") }
+const locationFile = "location.json"
 
 // Root is the folder that holds the engine and models.
 func (m *LocalManager) Root() string {
@@ -39,8 +42,14 @@ func (m *LocalManager) Root() string {
 	}
 	r = m.Dir
 	var loc location
-	if b, err := os.ReadFile(m.locationFile()); err == nil && json.Unmarshal(b, &loc) == nil && filepath.IsAbs(loc.Dir) {
-		r = loc.Dir
+	if dir, err := vault.OpenExternalRoot(m.Dir); err == nil {
+		b, err := dir.ReadFile(locationFile)
+		dir.Close()
+		if err == nil && json.Unmarshal(b, &loc) == nil && filepath.IsAbs(loc.Dir) {
+			if abs, err := vault.ExternalPath(loc.Dir); err == nil {
+				r = abs
+			}
+		}
 	}
 	m.rootMu.Lock()
 	defer m.rootMu.Unlock()
@@ -51,16 +60,18 @@ func (m *LocalManager) Root() string {
 }
 
 func (m *LocalManager) setRoot(dir string) error {
-	if err := os.MkdirAll(m.Dir, 0o700); err != nil {
+	base, err := vault.CreateRoot(m.Dir, 0700)
+	if err != nil {
 		return err
 	}
+	defer base.Close()
 	if filepath.Clean(dir) == filepath.Clean(m.Dir) {
-		if err := os.Remove(m.locationFile()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := base.Remove(locationFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 	} else {
 		b, _ := json.Marshal(location{Dir: dir})
-		if err := filecommit.WriteFile(m.locationFile(), b, 0o600); err != nil {
+		if err := vault.Publish(base, locationFile, b); err != nil {
 			return err
 		}
 	}
@@ -82,18 +93,21 @@ type modelLocation struct {
 func (m *LocalManager) Location() modelLocation {
 	root := m.Root()
 	l := modelLocation{Dir: root, Default: m.Dir, Custom: filepath.Clean(root) != filepath.Clean(m.Dir), Free: -1}
-	for _, e := range managed {
-		filepath.WalkDir(filepath.Join(root, e), func(_ string, d fs.DirEntry, err error) error {
-			if err == nil && d.Type().IsRegular() {
-				if fi, err := d.Info(); err == nil {
-					l.Used += fi.Size()
+	if dir, err := vault.OpenExternalRoot(root); err == nil {
+		defer dir.Close()
+		for _, e := range managed {
+			fs.WalkDir(dir.FS(), e, func(_ string, d fs.DirEntry, err error) error {
+				if err == nil && d.Type().IsRegular() {
+					if fi, err := d.Info(); err == nil {
+						l.Used += fi.Size()
+					}
 				}
-			}
-			return nil
-		})
-	}
-	if free, err := freeSpace(root); err == nil {
-		l.Free = free
+				return nil
+			})
+		}
+		if free, err := freeSpace(root); err == nil {
+			l.Free = free
+		}
 	}
 	return l
 }
@@ -109,35 +123,45 @@ func (m *LocalManager) Relocate(dir string, move bool, inUse func() bool) error 
 	if !filepath.IsAbs(dir) {
 		return errors.New("请选择一个完整路径的文件夹")
 	}
-	dir = filepath.Clean(dir)
+	dir, err := vault.ExternalPath(dir)
+	if err != nil {
+		return errors.New("请选择一个完整路径的文件夹")
+	}
 	if !m.reserveChange() {
 		return ErrLocalRunning
 	}
 	defer m.releaseChange()
-	old := filepath.Clean(m.Root())
+	old, err := vault.ExternalPath(m.Root())
+	if err != nil {
+		return err
+	}
 	if dir == old {
 		return nil
 	}
 	if move && (within(dir, old) || within(old, dir)) {
 		return errors.New("新位置不能在当前位置里面，也不能包含当前位置")
 	}
-	if err := writable(dir); err != nil {
+	dst, err := writable(dir)
+	if err != nil {
 		return fmt.Errorf("不能写入这个文件夹：%w", err)
 	}
 	if inUse != nil && inUse() {
+		dst.Close()
 		return ErrLocalInUse
 	}
 	if !move {
+		defer dst.Close()
+		if _, _, err := inventory(dst); err != nil {
+			return err
+		}
 		return m.setRoot(dir)
 	}
 	m.mu.Lock()
 	m.st = LocalProgress{State: "running", Step: "移动到新位置", Note: dir}
 	m.mu.Unlock()
 	go func() {
-		err := m.moveAll(old, dir)
-		if err == nil {
-			err = m.setRoot(dir)
-		}
+		defer dst.Close()
+		err := m.moveAll(old, dir, dst)
 		m.update(func(p *LocalProgress) {
 			p.Speed = 0
 			if err != nil {
@@ -156,38 +180,139 @@ func within(p, dir string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-func writable(dir string) error {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+func writable(dir string) (*os.Root, error) {
+	root, err := vault.CreateRoot(dir, 0755)
+	if err != nil {
+		return nil, err
+	}
+	name := ".coursive-write-test-" + rand.Text()
+	f, err := root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err == nil {
+		err = errors.Join(f.Close(), root.Remove(name))
+	}
+	if err != nil {
+		root.Close()
+		return nil, err
+	}
+	return root, nil
+}
+
+type modelEntry struct {
+	name string
+	info fs.FileInfo
+	link string
+}
+
+// Validate both managed trees before moving anything. Relative library links
+// are allowed only within their own directory, including the whole link chain.
+func inventory(root *os.Root) ([]modelEntry, int64, error) {
+	var entries []modelEntry
+	var size int64
+	for _, top := range managed {
+		err := fs.WalkDir(root.FS(), top, func(name string, d fs.DirEntry, err error) error {
+			if name == top && errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			if !vault.ValidRelative(name) || name == top && !d.IsDir() {
+				return fs.ErrInvalid
+			}
+			info, err := d.Info()
+			if err != nil {
+				return err
+			}
+			item := modelEntry{name: name, info: info}
+			switch {
+			case info.IsDir():
+			case info.Mode().IsRegular():
+				size += info.Size()
+			case info.Mode()&fs.ModeSymlink != 0:
+				dir, err := vault.Directory(root, path.Dir(name), false)
+				if err != nil {
+					return err
+				}
+				defer dir.Close()
+				item.link, err = dir.Readlink(path.Base(name))
+				if err != nil || !vault.ValidRelative(filepath.ToSlash(item.link)) {
+					return fs.ErrInvalid
+				}
+				if _, err := dir.Stat(path.Base(name)); err != nil {
+					return err
+				}
+			default:
+				return fs.ErrInvalid
+			}
+			entries = append(entries, item)
+			return nil
+		})
+		if err != nil {
+			return nil, 0, err
+		}
+	}
+	return entries, size, nil
+}
+
+func (m *LocalManager) moveAll(from, to string, dst *os.Root) error {
+	if _, _, err := inventory(dst); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(dir, ".coursive-write-test-")
+	src, err := vault.OpenExternalRoot(from)
+	if errors.Is(err, fs.ErrNotExist) {
+		return m.setRoot(to)
+	}
 	if err != nil {
 		return err
 	}
-	f.Close()
-	return os.Remove(f.Name())
-}
-
-func (m *LocalManager) moveAll(from, to string) error {
-	var total int64
-	for _, e := range managed {
-		filepath.WalkDir(filepath.Join(from, e), func(_ string, d fs.DirEntry, err error) error {
-			if err == nil && d.Type().IsRegular() {
-				if fi, err := d.Info(); err == nil {
-					total += fi.Size()
-				}
-			}
-			return nil
-		})
+	defer src.Close()
+	old, err := vault.RootPath(src)
+	if err != nil {
+		return err
+	}
+	next, err := vault.RootPath(dst)
+	if err != nil {
+		return err
+	}
+	if within(old, next) || within(next, old) {
+		return errors.New("新位置不能在当前位置里面，也不能包含当前位置")
+	}
+	entries, total, err := inventory(src)
+	if err != nil {
+		return err
 	}
 	tr := &moveTracker{m: m, total: total, start: time.Now()}
 	m.update(func(p *LocalProgress) { p.Total = total })
-	for _, e := range managed {
-		src := filepath.Join(from, e)
-		if _, err := os.Lstat(src); errors.Is(err, fs.ErrNotExist) {
-			continue
+	for _, item := range entries {
+		if err := item.copyTo(src, dst, tr); err != nil {
+			return err
 		}
-		if err := moveTree(src, filepath.Join(to, e), tr); err != nil {
+	}
+	// Validate the merged links and publish the new location before removing
+	// originals. A failed copy or settings write leaves the old tree usable.
+	if _, _, err := inventory(dst); err != nil {
+		return err
+	}
+	for _, item := range entries {
+		copied, err := dst.Lstat(item.name)
+		if err != nil || copied.Mode().Type() != item.info.Mode().Type() || os.SameFile(copied, item.info) {
+			return fs.ErrInvalid
+		}
+	}
+	if err := m.setRoot(to); err != nil {
+		return err
+	}
+	for i := len(entries) - 1; i >= 0; i-- {
+		item := entries[i]
+		live, err := src.Lstat(item.name)
+		if err != nil || !os.SameFile(live, item.info) {
+			return fs.ErrInvalid
+		}
+		if live.Mode().IsRegular() &&
+			(live.Size() != item.info.Size() || !live.ModTime().Equal(item.info.ModTime())) {
+			return fs.ErrInvalid
+		}
+		if err := vault.At(src).Remove(item.name); err != nil {
 			return err
 		}
 	}
@@ -211,106 +336,44 @@ func (t *moveTracker) add(n int64) {
 	}
 }
 
-// moveTree moves src to dst: a rename on the same disk, otherwise a copy
-// (symbolic links kept) and a delete. Where dst already has an entry, it is
-// kept and the one from src dropped, so a folder used before merges.
-func moveTree(src, dst string, tr *moveTracker) error {
-	if _, err := os.Lstat(dst); errors.Is(err, fs.ErrNotExist) {
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			return err
-		}
-		if err := moveExclusive(src, dst); err == nil {
-			tr.add(treeSize(dst))
-			return nil
-		} else if errors.Is(err, fs.ErrExist) {
-			// The destination arrived after the vacancy check. Neither copy
-			// belongs to a pre-existing merge, so preserve both.
-			return err
-		}
-	}
-	si, err := os.Lstat(src)
+// A pre-existing entry wins a merge. A late arrival must never be replaced.
+func (item modelEntry) copyTo(src, dst *os.Root, tr *moveTracker) error {
+	dir, err := vault.Directory(dst, path.Dir(item.name), false)
 	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	leaf := path.Base(item.name)
+	existing, err := dir.Lstat(leaf)
+	if err == nil {
+		if existing.Mode().Type() != item.info.Mode().Type() {
+			return fs.ErrExist
+		}
+		if item.info.Mode().IsRegular() {
+			tr.add(item.info.Size())
+		}
+		return nil
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	switch {
-	case si.IsDir():
-		if di, err := os.Lstat(dst); err == nil && !di.IsDir() {
-			return fs.ErrExist
-		}
-		if err := os.MkdirAll(dst, si.Mode().Perm()|0o700); err != nil {
-			return err
-		}
-		entries, err := os.ReadDir(src)
-		if err != nil {
-			return err
-		}
-		for _, e := range entries {
-			if err := moveTree(filepath.Join(src, e.Name()), filepath.Join(dst, e.Name()), tr); err != nil {
-				return err
-			}
-		}
-		return os.Remove(src)
-	case si.Mode()&fs.ModeSymlink != 0:
-		if _, err := os.Lstat(dst); err != nil {
-			target, err := os.Readlink(src)
-			if err != nil {
-				return err
-			}
-			if err := os.Symlink(target, dst); err != nil {
-				return err
-			}
-		}
-		return os.Remove(src)
+	case item.info.IsDir():
+		return dir.Mkdir(leaf, item.info.Mode().Perm()|0700)
+	case item.link != "":
+		return dir.Symlink(item.link, leaf)
 	default:
-		if _, err := os.Lstat(dst); err == nil {
-			tr.add(si.Size())
-			return os.Remove(src)
-		}
-		if err := copyFile(src, dst, si.Mode().Perm(), tr); err != nil {
-			return err
-		}
-		return os.Remove(src)
+		return copyFile(src, item.name, dir, leaf, item.info.Mode().Perm(), tr)
 	}
 }
 
-func moveExclusive(src, dst string) error {
-	from, err := os.OpenRoot(filepath.Dir(src))
-	if err != nil {
-		return err
-	}
-	defer from.Close()
-	to, err := os.OpenRoot(filepath.Dir(dst))
-	if err != nil {
-		return err
-	}
-	defer to.Close()
-	return filecommit.MoveNewBetween(from, filepath.Base(src), to, filepath.Base(dst))
-}
-
-func treeSize(dir string) (n int64) {
-	filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
-		if err == nil && d.Type().IsRegular() {
-			if fi, err := d.Info(); err == nil {
-				n += fi.Size()
-			}
-		}
-		return nil
-	})
-	return n
-}
-
-func copyFile(src, dst string, perm fs.FileMode, tr *moveTracker) error {
-	in, err := os.Open(src)
+func copyFile(src *os.Root, from string, dst *os.Root, name string, perm fs.FileMode, tr *moveTracker) error {
+	in, err := vault.OpenFile(src, from)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	root, err := os.OpenRoot(filepath.Dir(dst))
-	if err != nil {
-		return err
-	}
-	defer root.Close()
-	return filecommit.Create(root, filepath.Base(dst), io.TeeReader(in, tr), perm)
+	return filecommit.Create(dst, name, io.TeeReader(in, tr), perm)
 }
 
 func (t *moveTracker) Write(b []byte) (int, error) {

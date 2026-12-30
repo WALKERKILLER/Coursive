@@ -145,7 +145,9 @@ func (z zone) instant(v time.Time) time.Time {
 	return time.Date(v.Year(), v.Month(), v.Day(), v.Hour(), v.Minute(), v.Second(), 0, loc)
 }
 
-// ParseCalendar expands recurrences in the source time zone. An empty course means Personal.
+// ParseCalendar resolves a bounded iCalendar feed into local schedule rows.
+// Recurrences run on the source wall clock, so daylight saving never shifts a
+// weekly class. An empty course means Personal; the caller validates the ID.
 func ParseCalendar(data string, local *time.Location, spaceID, course string) (items []store.ScheduleItem, err error) {
 	eventNumber := 0
 	defer func() {

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/asr"
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/jobs"
 	"github.com/walkerkiller/coursive/daemon/internal/mineru"
 	"github.com/walkerkiller/coursive/daemon/internal/pdftest"
@@ -437,5 +438,25 @@ func TestDirectFolderPDFParseAuthorizesUploadAndSurfacesMinerUErrors(t *testing.
 	errRes := f.call("POST", "/api/canvases/"+canvas+"/folder/parse", f.server.Token, map[string]string{"path": "quota.pdf"}, 429).(map[string]any)
 	if !strings.Contains(errRes["error"].(string), "额度") {
 		t.Fatalf("expected MinerU quota error, got %v", errRes)
+	}
+}
+
+func TestDeskPreparationRejectsTraversal(t *testing.T) {
+	base := t.TempDir()
+	if err := os.Mkdir(filepath.Join(base, "sub"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	body := []byte("source")
+	if err := os.WriteFile(filepath.Join(base, "input.pdf"), body, 0600); err != nil {
+		t.Fatal(err)
+	}
+	p := reviewedDeskParser{&recordingCloud{}, &deskPreparation{Fingerprint: digest(body)}}
+	raw := base + "/sub/../input.pdf"
+	if _, _, err := p.Parse(t.Context(), raw, base, nil); !errors.Is(err, os.ErrInvalid) {
+		t.Fatalf("snapshot traversal: %v", err)
+	}
+	q := studyTaskInput{Path: "../other.mp4"}
+	if _, err := (&Server{}).prepareLocalTranscript(t.Context(), q, nil); !errors.Is(err, canvas.ErrStudyInvalid) {
+		t.Fatalf("transcript traversal: %v", err)
 	}
 }

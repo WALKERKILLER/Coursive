@@ -1,6 +1,9 @@
 import { bad, MAX_VIEW_BYTES, actionScope } from "./policy.mjs";
 import { readWeb } from "./assets.mjs";
 
+const MIN_TIMEOUT_MS = 1;
+const MAX_TIMEOUT_MS = 60_000;
+
 /** Runs an action handler under its own abort signal and timeout. */
 async function invoke(handler, input, extra, timeoutMs) {
 	const ac = new AbortController();
@@ -8,10 +11,13 @@ async function invoke(handler, input, extra, timeoutMs) {
 	return Promise.race([
 		actionScope.run(ac.signal, async () => handler(input, { ...extra, signal: ac.signal })),
 		new Promise((_, rej) => {
+			const delayMs = Number.isFinite(timeoutMs)
+				? Math.min(Math.max(Math.trunc(timeoutMs), MIN_TIMEOUT_MS), MAX_TIMEOUT_MS)
+				: 5_000;
 			timer = setTimeout(() => {
 				ac.abort(bad("插件动作超时", 504));
 				rej(ac.signal.reason);
-			}, timeoutMs);
+			}, delayMs);
 		}),
 	]).finally(() => clearTimeout(timer));
 }
@@ -94,7 +100,10 @@ export class PluginActions {
 			throw bad(action.write ? `写入动作 ${actionId} 需要你先批准` : `动作 ${actionId} 不是写入动作`, 409);
 		const handler = rec.actions.get(action.action);
 		if (!handler) throw bad(`插件没有注册动作 ${action.action}`, 404);
-		const timeoutMs = deadlineMs > 0 ? Math.min(deadlineMs, this.host.actionTimeoutMs) : this.host.actionTimeoutMs;
+		const timeoutMs =
+			Number.isFinite(deadlineMs) && deadlineMs > 0
+				? Math.min(deadlineMs, this.host.actionTimeoutMs)
+				: this.host.actionTimeoutMs;
 		// The daemon encodes an empty map as null; a handler always gets objects.
 		const object = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
 		/** @type {{state: any, viewId: string, instanceId: string, approved?: string, assist?: () => Promise<any>}} */

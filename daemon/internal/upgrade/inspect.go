@@ -3,13 +3,15 @@ package upgrade
 import (
 	"context"
 	"errors"
-	"github.com/walkerkiller/coursive/daemon/internal/spaces"
-	"github.com/walkerkiller/coursive/daemon/internal/upgrade/internal/legacy"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/spaces"
+	"github.com/walkerkiller/coursive/daemon/internal/upgrade/internal/legacy"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 type Inventory struct {
@@ -21,19 +23,23 @@ type Inventory struct {
 
 // Inspect never opens the index, follows links or mutates an unmarked root.
 func Inspect(name string) (Inventory, error) {
-	var inv Inventory
 	if st, err := os.Lstat(name); err != nil {
-		return inv, err
+		return Inventory{}, err
 	} else if !st.IsDir() {
-		return inv, fs.ErrInvalid
+		return Inventory{}, fs.ErrInvalid
 	}
-	root, err := os.OpenRoot(name)
+	root, err := vault.OpenExternalRoot(name)
 	if err != nil {
-		return inv, err
+		return Inventory{}, err
 	}
 	defer root.Close()
+	return inspectRoot(root)
+}
+
+func inspectRoot(root *os.Root) (Inventory, error) {
+	var inv Inventory
 	var f spaces.Format
-	if err = spaces.Read(root, spaces.Marker, &f); err == nil {
+	if err := spaces.Read(root, spaces.Marker, &f); err == nil {
 		if f.Version != spaces.Version || f.LibraryID == "" {
 			return inv, spaces.ErrGraph
 		}
@@ -86,7 +92,12 @@ func Preflight(ctx context.Context, source, active string) (Inventory, error) {
 	if !filepath.IsAbs(source) {
 		return inv, fs.ErrInvalid
 	}
-	src, e := filepath.EvalSymlinks(source)
+	root, e := vault.OpenExternalRoot(source)
+	if e != nil {
+		return inv, e
+	}
+	defer root.Close()
+	src, e := vault.RootPath(root)
 	if e != nil {
 		return inv, e
 	}
@@ -100,18 +111,13 @@ func Preflight(ctx context.Context, source, active string) (Inventory, error) {
 	if _, e = shadowPath(src, live); e != nil {
 		return inv, e
 	}
-	inv, e = Inspect(source)
+	inv, e = inspectRoot(root)
 	if e != nil {
 		return inv, e
 	}
 	if inv.Version != 4 {
 		return inv, errors.New("请选择旧版资料库目录")
 	}
-	root, e := os.OpenRoot(source)
-	if e != nil {
-		return inv, e
-	}
-	defer root.Close()
 	t, e := legacy.Discover(ctx, root, inv.LibraryID)
 	if e != nil {
 		return inv, e
@@ -120,7 +126,7 @@ func Preflight(ctx context.Context, source, active string) (Inventory, error) {
 	if e != nil {
 		return inv, e
 	}
-	dst, e := os.OpenRoot(filepath.Dir(live))
+	dst, e := vault.OpenExternalRoot(filepath.Dir(live))
 	if e != nil {
 		return inv, e
 	}

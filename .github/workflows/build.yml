@@ -49,21 +49,28 @@ jobs:
     name: Version
     runs-on: ubuntu-latest
     outputs:
+      ref: ${{ steps.tag.outputs.ref }}
       tag: ${{ steps.tag.outputs.tag }}
       version: ${{ steps.tag.outputs.version }}
       build_name: ${{ steps.tag.outputs.build_name }}
     steps:
       - id: tag
         env:
+          REF: ${{ inputs.ref }}
           TAG: ${{ inputs.tag }}
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
+          if ! [[ $REF =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Expected a full commit SHA"
+            exit 1
+          fi
           if ! [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || [ "$TAG" != "v$VERSION" ]; then
             echo "::error::Tag '$TAG' and version '$VERSION' should be v<version> and <version>, e.g. v0.2.0-beta.1"
             exit 1
           fi
           {
+            echo "ref=$REF"
             echo "tag=$TAG"
             echo "version=$VERSION"
             echo "build_name=${VERSION%%-*}"   # platforms want plain x.y.z
@@ -95,7 +102,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.prepare.outputs.ref }}
       - name: Build dependencies
         timeout-minutes: 15
         run: |
@@ -114,17 +121,16 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: daemon/go.mod
-          cache-dependency-path: daemon/go.sum
+          cache: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: agent/package-lock.json
+          package-manager-cache: false
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: ${{ matrix.flutter_channel }}
-          cache: true
+          cache: false
       - name: Packaging tools
         run: |
           mkdir -p "$HOME/bin"
@@ -150,7 +156,7 @@ jobs:
           cp daemon/bin/coursive-daemon "$bundle/"
           mkdir -p "$bundle/agent"
           cp -r agent/src agent/plugins agent/skills agent/package.json agent/package-lock.json "$bundle/agent/"
-          (cd "$bundle/agent" && npm ci --omit=dev)
+          (cd "$bundle/agent" && npm ci --omit=dev --ignore-scripts)
           daemon/bin/coursive-daemon prune "$bundle/agent/node_modules"   # declarations and source maps
           cp LICENSE "$bundle/"
           echo "BUNDLE=$bundle" >> "$GITHUB_ENV"
@@ -179,21 +185,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.prepare.outputs.ref }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: daemon/go.mod
-          cache-dependency-path: daemon/go.sum
+          cache: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: agent/package-lock.json
+          package-manager-cache: false
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
-          cache: true
+          cache: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -224,7 +229,7 @@ jobs:
           cp daemon/bin/coursive-daemon.exe "$stage/"
           mkdir -p "$stage/agent"
           cp -r agent/src agent/plugins agent/skills agent/package.json agent/package-lock.json "$stage/agent/"
-          (cd "$stage/agent" && npm ci --omit=dev)
+          (cd "$stage/agent" && npm ci --omit=dev --ignore-scripts)
           daemon/bin/coursive-daemon.exe prune "$stage/agent/node_modules"
           cp LICENSE "$stage/"
 
@@ -267,21 +272,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.prepare.outputs.ref }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: daemon/go.mod
-          cache-dependency-path: daemon/go.sum
+          cache: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: agent/package-lock.json
+          package-manager-cache: false
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
-          cache: true
+          cache: false
 
       - name: Build
         run: |
@@ -315,7 +319,7 @@ jobs:
           test -x "$app/Contents/MacOS/coursive-study-pdf"
           mkdir -p "$res/agent"
           cp -r agent/src agent/plugins agent/skills agent/package.json agent/package-lock.json "$res/agent/"
-          (cd "$res/agent" && npm ci --omit=dev)
+          (cd "$res/agent" && npm ci --omit=dev --ignore-scripts)
           daemon/bin/coursive-daemon prune "$res/agent/node_modules"
           mkdir -p "$res/pdf-notes"
           python3 -m venv "$RUNNER_TEMP/pdf-notes-venv"
@@ -358,7 +362,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.prepare.outputs.ref }}
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -366,12 +370,12 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: daemon/go.mod
-          cache-dependency-path: daemon/go.sum
+          cache: false
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
-          cache: true
+          cache: false
 
       - name: Native programs
         run: python3 app/android/workspace/prepare.py --abi arm64-v8a,x86_64 --version "$VERSION"

@@ -34,7 +34,11 @@ func OpenFile(root *os.Root, name string) (*os.File, error) {
 		return nil, err
 	}
 	defer dir.Close()
-	base := path.Base(name)
+	return openRegular(dir, path.Base(name))
+}
+
+// openRegular refuses a link and a file replaced while it was being opened.
+func openRegular(dir *os.Root, base string) (*os.File, error) {
 	before, err := dir.Lstat(base)
 	if err != nil {
 		return nil, err

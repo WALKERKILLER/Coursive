@@ -93,6 +93,8 @@ type Server struct {
 	desk                     deskSessions
 	bridge                   appBridge
 	views                    uiViews
+	remote                   remoteCards
+	work                     remoteWork
 	commands                 uiCommands
 	syncMu                   sync.Mutex
 	courseDone               chan struct{}
@@ -122,7 +124,7 @@ func (s *Server) Handler() http.Handler {
 				writeErr(w, err)
 				return
 			}
-			if s.Data != nil && r.Method != "GET" && pattern != "POST /api/canvases/{id}/layout" && pattern != "POST /api/desk/{kind}/{id}/focus/{view}/{action}" && pattern != "POST /api/courses/{id}/material-files/batches" && !strings.HasPrefix(r.URL.Path, "/api/sync") && !strings.HasPrefix(r.URL.Path, "/api/data") && !strings.HasPrefix(r.URL.Path, "/api/ui/") {
+			if s.Data != nil && r.Method != "GET" && pattern != "POST /api/canvases/{id}/layout" && pattern != "POST /api/desk/{kind}/{id}/focus/{view}/{action}" && pattern != "POST /api/courses/{id}/material-files/batches" && !strings.HasPrefix(r.URL.Path, "/api/sync") && !strings.HasPrefix(r.URL.Path, "/api/devices") && !strings.HasPrefix(r.URL.Path, "/api/data") && !strings.HasPrefix(r.URL.Path, "/api/ui/") {
 				var dir string
 				if pattern == "PUT /api/canvases/{id}/document" && s.Lib != nil && s.Lib.Native != nil {
 					graph := s.Lib.Native.Snapshot()
@@ -487,6 +489,10 @@ func (s *Server) Handler() http.Handler {
 		return ok(), nil
 	})
 	h("GET /api/sync", func(http.ResponseWriter, *http.Request) (any, error) { return s.Data.Status(), nil })
+	h("GET /api/sync/unsent", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		unsent, err := s.Data.Unsent(r.Context())
+		return unsent, dataErr(err)
+	})
 	h("PUT /api/sync", s.syncConfigure)
 	h("POST /api/sync/host", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		var in struct {
@@ -522,6 +528,7 @@ func (s *Server) Handler() http.Handler {
 		}
 		return s.Data.Status(), nil
 	})
+	s.deviceRoutes(h)
 	h("GET /api/mineru", s.mineruStatus)
 	h("PUT /api/mineru", s.putMinerU)
 	h("POST /api/mineru/test", s.testMinerU)

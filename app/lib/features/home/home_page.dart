@@ -11,6 +11,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/adaptive_sheet.dart';
 import '../../widgets/organic_shapes.dart';
 import '../../widgets/states.dart';
+import 'continue_elsewhere.dart';
 import 'dashboard_grid.dart';
 import 'first_course.dart';
 import 'home_layout.dart';
@@ -161,6 +162,7 @@ class _HomePageState extends State<HomePage> {
                                       : const SizedBox(width: double.infinity),
                                 ),
                                 const FirstCourseGuide(),
+                                ContinueElsewhere(key: ValueKey(context.select<AppState, bool>((a) => a.connected))),
                                 if (tiles.isEmpty)
                                   _NoTiles(onAdd: () => _add(tiles))
                                 else

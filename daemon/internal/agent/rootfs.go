@@ -1,16 +1,14 @@
 package agent
 
 import (
-	"archive/tar"
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 // ErrRootfsChecksum means the archive is not the one asked for.
@@ -42,120 +40,17 @@ func UnpackRootfs(r io.Reader, dir, want string, progress func(int64)) error {
 	if err != nil {
 		return err
 	}
-	tr := tar.NewReader(gz)
-	root := filepath.Clean(dir)
-	if err := os.MkdirAll(root, 0o755); err != nil {
+	defer gz.Close()
+	if err := vault.ExtractTar(gz, dir, vault.ExtractOptions{
+		Overwrite: true, AllowGuestSymlinks: true, CopyHardlinks: true, IgnoreSpecialFiles: true,
+	}); err != nil {
 		return err
 	}
-	type link struct{ path, target string }
-	var hard []link
-	for {
-		hd, err := tr.Next()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return err
-		}
-		p, err := rootfsPath(root, hd.Name)
-		if err != nil {
-			return err
-		}
-		if p == root {
-			continue
-		}
-		if err := noSymlinkParents(root, filepath.Dir(p)); err != nil {
-			return err
-		}
-		mode := os.FileMode(hd.Mode & 0o7777)
-		switch hd.Typeflag {
-		case tar.TypeDir:
-			if err := os.MkdirAll(p, 0o755); err != nil {
-				return err
-			}
-			os.Chmod(p, mode|0o700)
-		case tar.TypeReg:
-			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-				return err
-			}
-			os.Remove(p)
-			f, err := os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode|0o600)
-			if err != nil {
-				return err
-			}
-			_, err = io.Copy(f, tr)
-			if cerr := f.Close(); err == nil {
-				err = cerr
-			}
-			if err != nil {
-				return err
-			}
-			os.Chmod(p, mode|0o600)
-		case tar.TypeSymlink:
-			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-				return err
-			}
-			os.Remove(p)
-			if err := os.Symlink(hd.Linkname, p); err != nil {
-				return err
-			}
-		case tar.TypeLink:
-			t, err := rootfsPath(root, hd.Linkname)
-			if err != nil {
-				return err
-			}
-			hard = append(hard, link{p, t})
-		default:
-			// Device nodes and FIFOs: the guest gets /dev from the host.
-		}
+	if _, err := io.Copy(io.Discard, cr); err != nil { // the checksum covers the whole file
+		return err
 	}
-	io.Copy(io.Discard, cr) // the checksum covers the whole file
 	if want != "" && !strings.EqualFold(hex.EncodeToString(h.Sum(nil)), want) {
 		return ErrRootfsChecksum
 	}
-	for _, l := range hard {
-		if err := copyFile(l.target, l.path); err != nil {
-			return fmt.Errorf("hard link %s: %w", l.path, err)
-		}
-	}
 	return nil
-}
-
-func rootfsPath(root, name string) (string, error) {
-	p := filepath.Join(root, filepath.FromSlash(name))
-	if p != root && !strings.HasPrefix(p, root+string(filepath.Separator)) {
-		return "", fmt.Errorf("entry %q leaves the root", name)
-	}
-	return p, nil
-}
-
-func noSymlinkParents(root, dir string) error {
-	for d := dir; d != root && strings.HasPrefix(d, root); d = filepath.Dir(d) {
-		if fi, err := os.Lstat(d); err == nil && fi.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("entry under symlink %s", d)
-		}
-	}
-	return nil
-}
-
-func copyFile(src, dst string) error {
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	fi, err := in.Stat()
-	if err != nil {
-		return err
-	}
-	os.Remove(dst)
-	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, fi.Mode().Perm())
-	if err != nil {
-		return err
-	}
-	_, err = io.Copy(out, in)
-	if cerr := out.Close(); err == nil {
-		err = cerr
-	}
-	return err
 }
