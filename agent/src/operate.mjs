@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The assistant operating the app: navigation, the player, settings,
 // downloads, courses, scheduled tasks and plugins. Operations run at once and
 // are recorded with their undo; deleting downloaded files, which cannot be
@@ -100,16 +99,23 @@ function recordedTaskId(p) {
 	return typeof id === "string" && id ? id : undefined;
 }
 
+/**
+ * An error of a daemon call. keepPending leaves the card open for a retry.
+ * @returns {(Error & {status?: number, retryable?: boolean, keepPending?: boolean}) | null}
+ */
+const callError = (error) => error instanceof Error ? error : null;
+
 async function taskChange(run) {
 	try {
 		return await run();
-	} catch (e) {
-		if (e instanceof Error && (!e.status || e.status === 409 || e.status === 410 || e.status >= 500)) e.keepPending = true;
-		throw e;
+	} catch (error) {
+		const e = callError(error);
+		if (e && (!e.status || e.status === 409 || e.status === 410 || e.status >= 500)) e.keepPending = true;
+		throw error;
 	}
 }
 
-export function applyOperationProposal(id, deps, { automatic } = {}) {
+export function applyOperationProposal(id, deps, /** @type {{automatic?: {op: any, title: string}}} */ { automatic } = {}) {
 	return deps.bot.transition(id, ["pending"], "applied", async (p) => {
 		if (automatic) {
 			if (!isDeepStrictEqual(p.op, automatic.op) || recordedTaskId(p)) {
@@ -179,7 +185,8 @@ async function runCreation(kind, body, deps, proposal) {
 		return await deps.api("POST", creationPath(kind, proposal.id), body);
 	} catch (error) {
 		if (error?.status === 404 || error?.status === 405) throw pendingConflict("当前 Coursive 版本不支持从操作卡恢复结果，请更新后重试。");
-		if (error instanceof Error && (!error.status || error.retryable || error.status >= 500)) error.keepPending = true;
+		const e = callError(error);
+		if (e && (!e.status || e.retryable || e.status >= 500)) e.keepPending = true;
 		throw error;
 	}
 }
@@ -320,11 +327,10 @@ export async function runOp(op, deps, proposal) {
 			const action = op.type === "course_files" ? "apply" : "undo";
 			try {
 				return await deps.api("POST", `/api/material-file-batches/${enc(op.id)}/${action}`, {});
-			} catch (e) {
-				if (e instanceof Error && (!e.status || e.status >= 500 || (e.status === 409 && e.retryable === true))) {
-					e.keepPending = true;
-				}
-				throw e;
+			} catch (error) {
+				const e = callError(error);
+				if (e && (!e.status || e.status >= 500 || (e.status === 409 && e.retryable === true))) e.keepPending = true;
+				throw error;
 			}
 		}
 		default:
@@ -358,7 +364,7 @@ export function operationAct(deps) {
 	 * a function of the result; app replaces the chip's operation; said(result)
 	 * is what the model reads.
 	 */
-	return async ({ doneTitle, said, app, confirm = asking(), forceConfirm, undo, ...p }) => {
+	return async (/** @type {any} */ { doneTitle, said, app, confirm = asking(), forceConfirm, undo, ...p }) => {
 		if (confirm || forceConfirm) {
 			const details = await card({ ...p, undo: typeof undo === "function" ? undefined : undo });
 			return text(`已在聊天里生成卡片「${p.title}」，用户点「应用」后才会执行，不要声称已经完成。`, details);
@@ -409,7 +415,7 @@ export function operateTools(deps, conv) {
 		]));
 	};
 	/** Lectures by id, or a course's recorded lectures narrowed by date or the latest n; oldest first. */
-	const pickLectures = async ({ lecture_ids, course_id, from, to, latest }) => {
+	const pickLectures = async (/** @type {{lecture_ids?: string[], course_id?: string, from?: string, to?: string, latest?: number}} */ { lecture_ids, course_id, from, to, latest }) => {
 		for (const d of [from, to]) if (d !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw bad("from 和 to 的格式应为 YYYY-MM-DD");
 		let list;
 		if (lecture_ids?.length) {

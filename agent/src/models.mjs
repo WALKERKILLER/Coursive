@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {preferences} from "./builtin-skills.mjs";
 // Model pipeline for the embedded Pi agent.
 //
@@ -112,14 +111,21 @@ function probeFailure(error) {
 }
 
 export class ModelPipeline {
-	runtime = null;
+	/** @type {import("@earendil-works/pi-coding-agent").ModelRuntime} */
+	runtime = /** @type {any} */ (null); // set by init()
+	/** @type {import("./usage.mjs").UsageLedger | undefined} */
+	usage;
+	/** @type {{provider: string, model: string, thinking: string, persona: string, plainReplies: boolean, autoTitle: boolean, vision: string, approval: string}} */
 	prefs = { ...DEFAULT_PREFS };
 	#queueProviders = createSerialQueue();
 	#piDir;
 	#customModels = new Map();
 	#queuePrefs = createSerialQueue();
+	/** @type {string | null} */
 	#prefsError = null;
+	/** @type {string | null} */
 	#accessError = null;
+	/** @type {string | null} */
 	#providerError = null;
 	listeners = new Set();
 	catalog = new Catalog(DATA_DIR);
@@ -157,6 +163,7 @@ export class ModelPipeline {
 		// refreshOnCreate is false. The new runtime has no auth snapshot yet.
 		const previous = readStoredCredential("openai", AUTH);
 		let method;
+		/** @type {string | null} */
 		let accessError = null;
 		try {
 			const access = await readStoredJSON(ACCESS, {});
@@ -168,6 +175,7 @@ export class ModelPipeline {
 			accessError = "无法读取 provider-access.json，已暂停 OpenAI 连接。请修复本机的认证方式文件后重试。";
 			console.warn(accessError);
 		}
+		/** @type {string | null} */
 		let providerError = null;
 		try {
 			for (const [provider, key] of Object.entries(await providerKeys())) {
@@ -257,7 +265,7 @@ export class ModelPipeline {
 				id: p.id,
 				name: p.name ?? p.id,
 				base_url: endpointOrigin(baseUrl) ? baseUrl : "",
-				api: c?.api ?? models[0]?.api ?? "",
+				api: c?.api ?? "",
 				custom: !!c,
 				catalog_id: links[p.id]?.catalogId ?? "",
 				configured: !this.#providerError && !!status?.configured && (p.id !== "openai" || this.openaiMethod !== "signed_out" &&
@@ -388,7 +396,7 @@ export class ModelPipeline {
 		await this.#updateProviders(files, async ({ models: file, links, keys }) => {
 			// The embedded daemon supplies one scoped reference in the model record.
 			// A legacy key override must not shadow that reference on the next call.
-			if (process.platform === "ios") delete keys[id];
+			if (String(process.platform) === "ios") delete keys[id];
 			const prev = Object.hasOwn(file.providers, id) ? file.providers[id] : {};
 			const previous = prev.baseUrl ?? this.runtime?.getProviders().find(p => p.id === id)?.baseUrl;
 			if (endpointOrigin(previous) !== origin && (
@@ -406,6 +414,7 @@ export class ModelPipeline {
 				models: await Promise.all(
 					list.map(async (m) => {
 						// Fill gaps from models.dev so context limits and prices are known.
+						/** @type {any} */
 						const c = (await this.catalog.lookup(m.id, hint)) ?? {};
 						const pick = (a, b) => (a !== undefined && a !== null && a !== "" && a !== 0 ? a : b);
 						const ctx = Number(pick(m.context_window, c.context_window)) || 0;

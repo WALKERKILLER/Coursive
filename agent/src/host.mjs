@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {compactFabricHistory,uiFabricPrompt} from "./ui-fabric.mjs";
 import {migrateSocratic,skillPrompt} from "./builtin-skills.mjs";
 // Coursive agent host: a minimal Pi agent embedded through the SDK.
@@ -88,6 +87,7 @@ const canvasRunner = new CanvasRunner(pipeline, { drawerMemory:async(canvas,cour
 	},
 }) });
 /** The app's preferences (registry keys only), pushed with PUT /app-state. */
+/** @type {Record<string, any> | null} */
 let appState = null;
 // Events are transient UI notifications. A reconnect reads authoritative bot state.
 const botEvent = (data) => api("POST", "/api/agent/event", { type: "bot_event", data }).catch(() => {});
@@ -194,6 +194,10 @@ const PI_DIR = join(DATA_DIR, "plugins", "pi");
 await mkdir(PI_DIR, { recursive: true });
 
 /** A resource loader with only a system prompt and the given extensions. */
+/**
+ * @param {() => string | undefined} getSystem
+ * @param {import("@earendil-works/pi-coding-agent").LoadExtensionsResult} [extensions]
+ */
 function plainLoader(getSystem, extensions = { extensions: [], errors: [], runtime: createExtensionRuntime() }) {
 	return {
 		getExtensions: () => extensions,
@@ -218,6 +222,7 @@ function plainLoader(getSystem, extensions = { extensions: [], errors: [], runti
  */
 async function sessionResources(conv) {
 	const factories = plugins.extensionFactories(conv);
+	/** @type {import("@earendil-works/pi-coding-agent").LoadExtensionsResult} */
 	let extensions = { extensions: [], errors: [], runtime: createExtensionRuntime() };
 	if (factories.length) {
 		const loader = new DefaultResourceLoader({
@@ -355,7 +360,7 @@ async function openConversation(id, init = { kind: "chat" }) {
 		agentDir: DATA_DIR,
 		modelRuntime: pipeline.runtime,
 		model,
-		thinkingLevel: model.reasoning ? pipeline.prefs.thinking : "off",
+		thinkingLevel: model.reasoning ? /** @type {any} */ (pipeline.prefs.thinking) : "off",
 		resourceLoader: resources.loader,
 		sessionManager,
 		settingsManager: SettingsManager.inMemory({ compaction: { enabled: true }, retry: { enabled: true, maxRetries: 2 } }),
@@ -388,6 +393,7 @@ async function openConversation(id, init = { kind: "chat" }) {
 // Every assistant message, including tool-loop round trips, is one ledger line.
 function recordUsage(conv) {
 	let started = 0;
+	/** @type {number | null} */
 	let ttft = null;
 	conv.session.subscribe((ev) => {
 		// A final awaited save also reports any failed checkpoint to the caller.
@@ -480,7 +486,7 @@ route("POST", "/discover", async (req) => {
 	return { models: await pipeline.discover({ baseUrl: base_url, api, apiKey: api_key, provider, catalogId: catalog_id }) };
 });
 route("GET", "/catalog/providers", async (req) => {
-	const refresh = new URL(req.url, "http://x").searchParams.get("refresh") === "1";
+	const refresh = new URL(req.url ?? "/", "http://x").searchParams.get("refresh") === "1";
 	return { providers: await pipeline.catalog.providers({ refresh }), updated: pipeline.catalog.fetchedAt };
 });
 route("GET", "/catalog/providers/([^/]+)/models", async (_req, [id]) => ({
@@ -528,12 +534,12 @@ function sessionTitle(s) {
 }
 
 route("GET", "/usage/summary", async (req) => {
-	const q = new URL(req.url, "http://x").searchParams;
+	const q = new URL(req.url ?? "/", "http://x").searchParams;
 	const titles = new Map((await sessions.list()).map((s) => [s.id, sessionTitle(s)]));
 	return usage.summary(q.get("from") ?? "", q.get("to") ?? "", titles);
 });
 route("GET", "/usage/calls", async (req) => {
-	const q = new URL(req.url, "http://x").searchParams;
+	const q = new URL(req.url ?? "/", "http://x").searchParams;
 	const titles = new Map((await sessions.list()).map((s) => [s.id, sessionTitle(s)]));
 	const calls = await usage.calls({
 		before: q.get("before") || undefined,
@@ -725,6 +731,7 @@ async function runTask(task, signal) {
 		timedOut = true;
 		stop();
 	}, TASK_TIMEOUT_MS);
+	/** @type {string | null} */
 	let failure = null;
 	try {
 		await s.prompt(
@@ -774,7 +781,7 @@ route("DELETE", "/tasks/([^/]+)", async (_req, [id]) => {
 });
 route("POST", "/tasks/([^/]+)/run", async (_req, [id]) => tasks.runNow(id));
 route("GET", "/tasks/runs", async (req) => {
-	const q = new URL(req.url, "http://x").searchParams;
+	const q = new URL(req.url ?? "/", "http://x").searchParams;
 	return tasks.allRuns({ status: q.get("status") || undefined, limit: Math.min(Number(q.get("limit")) || 100, 500) });
 });
 route("GET", "/tasks/([^/]+)/runs", async (_req, [id]) => {
@@ -818,10 +825,11 @@ async function consolidate(transcript, allowedCoursePath, evidenceSince) {
 	if (!model) throw new Error("所选模型不可用，请在设置中检查对应服务的登录或重新选择模型。");
 	const changes = new Map();
 	let calls = 0;
+	/** @type {any[]} */
 	const tools = memoryTools(memory, {
 		allowDelete: false, evidenceSince,
 		onChange: (r) => changes.set(r.path, changes.get(r.path) === "created" ? "created" : r.action),
-	}).map((t) => ({
+	}).map((/** @type {any} */ t) => ({
 		...t,
 		execute: async (...args) => {
 			const path=args[1]?.path;
@@ -885,9 +893,9 @@ route("PUT", "/bot", async (req) => {
 });
 route("POST", "/bot/reset", async () => {
 	const sid = bot.state.session_id;
-	const c = sid && live.get(sid);
+	const c = sid ? live.get(sid) : undefined;
 	if (c?.busy) throw httpError(409, "正在回复中，稍后再开始新对话");
-	if (c) {
+	if (sid && c) {
 		c.session.dispose();
 		live.delete(sid);
 	}
@@ -900,13 +908,13 @@ route("POST", "/bot/memory/desk-compare", async req => {
     return memory.deskCompare(path, expected, content);
 });
 route("GET", "/bot/memory", async () => memory.list());
-route("GET", "/bot/memory/file", async (req) => memory.read(new URL(req.url, "http://x").searchParams.get("path")));
+route("GET", "/bot/memory/file", async (req) => memory.read(new URL(req.url ?? "/", "http://x").searchParams.get("path")));
 route("PUT", "/bot/memory/file", async (req) => {
 	const { path, content, base_hash } = await body(req);
 	if (typeof content !== "string") throw httpError(400, "content 应为字符串");
 	return memory.write(path, content, base_hash);
 });
-route("DELETE", "/bot/memory/file", async (req) => memory.remove(new URL(req.url, "http://x").searchParams.get("path")));
+route("DELETE", "/bot/memory/file", async (req) => memory.remove(new URL(req.url ?? "/", "http://x").searchParams.get("path")));
 route("POST", "/bot/memory/consolidate", async () => {
 	consolidator.now().catch(() => console.error("记忆整理任务未完成，请检查本地历史记录能否保存"));
 	return botView();
@@ -927,7 +935,7 @@ route("POST", "/proposals/([^/]+)/undo", async (_req, [id]) => undoOperationProp
 
 const server = createServer(async (req, res) => {
 	if (req.headers.authorization !== `Bearer ${TOKEN}`) return send(res, 401, { error: "unauthorized" });
-	const url = new URL(req.url, "http://x");
+	const url = new URL(req.url ?? "/", "http://x");
 	for (const r of routes) {
 		const m = r.method === req.method && url.pathname.match(r.re);
 		if (!m) continue;
@@ -948,7 +956,7 @@ const server = createServer(async (req, res) => {
 // Leave port allocation to the OS in a normal installation.
 const hostPort = Number(process.env.COURSIVE_AGENT_PORT || 0);
 server.listen(hostPort, "127.0.0.1", () => {
-	process.stdout.write(`AGENT_READY ${server.address().port}\n`);
+	process.stdout.write(`AGENT_READY ${/** @type {import("node:net").AddressInfo} */ (server.address()).port}\n`);
 });
 
 let stopping = false;

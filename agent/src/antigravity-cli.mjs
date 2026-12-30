@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Text inference through the learner’s locally authenticated Google CLI.
 import { constants } from "node:fs";
 import { access, open, stat } from "node:fs/promises";
@@ -37,7 +36,8 @@ export async function installedAgy({
 
 	const candidates = [];
 	if (env.AGY_PATH) candidates.push(env.AGY_PATH);
-	for (const dir of [...new Set([...pathDirs, ...defaultDirs].filter(Boolean))]) {
+	for (const dir of [...new Set([...pathDirs, ...defaultDirs])]) {
+		if (!dir) continue;
 		for (const name of names) candidates.push(join(dir, name));
 	}
 	for (const path of candidates) {
@@ -129,7 +129,7 @@ async function readCachedModels(path) {
 	}
 }
 
-export async function discoverAgyModels(binary, { cachePath, env, timeoutMs = DISCOVER_TIMEOUT_MS } = {}) {
+export async function discoverAgyModels(binary, /** @type {{cachePath?: string | null, env?: NodeJS.ProcessEnv, timeoutMs?: number}} */ { cachePath, env, timeoutMs = DISCOVER_TIMEOUT_MS } = {}) {
 	let listing = "",
 		models = [];
 	try {
@@ -239,6 +239,9 @@ function usageFromAgy(u) {
 
 export function streamAntigravityCli(binary, model, context, options = {}) {
 	const stream = createAssistantMessageEventStream();
+	/** @param {any} event */
+	const push = (event) => stream.push(event);
+	/** @type {any} */
 	const partial = {
 		role: "assistant",
 		content: [],
@@ -253,13 +256,14 @@ export function streamAntigravityCli(binary, model, context, options = {}) {
 	const signal = options.signal;
 	const maxTokens = Math.min(65_536, options.maxTokens ?? model.maxTokens ?? 65_536);
 	let chars = 0,
-		complete = false,
-		block = null;
+		complete = false;
+	/** @type {any} */
+	let block = null;
 
 	function closeBlock() {
 		if (!block) return;
 		const type = block.type;
-		stream.push({
+		push({
 			type: type + "_end",
 			contentIndex: partial.content.length - 1,
 			content: block[type],
@@ -275,10 +279,10 @@ export function streamAntigravityCli(binary, model, context, options = {}) {
 			closeBlock();
 			block = { type, [type]: "" };
 			partial.content.push(block);
-			stream.push({ type: type + "_start", contentIndex: partial.content.length - 1, partial });
+			push({ type: type + "_start", contentIndex: partial.content.length - 1, partial });
 		}
 		block[type] += delta;
-		stream.push({ type: type + "_delta", contentIndex: partial.content.length - 1, delta, partial });
+		push({ type: type + "_delta", contentIndex: partial.content.length - 1, delta, partial });
 	}
 	function onLine(line) {
 		if (complete || !line.trimStart().startsWith("{")) return;
@@ -299,7 +303,7 @@ export function streamAntigravityCli(binary, model, context, options = {}) {
 	}
 	async function run() {
 		try {
-			stream.push({ type: "start", partial });
+			push({ type: "start", partial });
 			const content = formatAgyPrompt(context);
 			await runAgy(
 				binary,
@@ -321,7 +325,7 @@ export function streamAntigravityCli(binary, model, context, options = {}) {
 				},
 			);
 			if (!complete) throw new Error("CLI_INCOMPLETE");
-			stream.push({ type: "done", reason: "stop", message: partial });
+			push({ type: "done", reason: "stop", message: partial });
 		} catch (error) {
 			partial.stopReason = signal?.aborted ? "aborted" : "error";
 			partial.errorMessage = signal?.aborted
@@ -331,7 +335,7 @@ export function streamAntigravityCli(binary, model, context, options = {}) {
 					: error.message === "CLI_TIMEOUT"
 						? "Antigravity CLI 响应超时，请稍后重试。"
 						: friendlyAgyError(error.message);
-			stream.push({ type: "error", reason: partial.stopReason, error: partial });
+			push({ type: "error", reason: partial.stopReason, error: partial });
 		} finally {
 			stream.end();
 		}
@@ -342,6 +346,7 @@ export function streamAntigravityCli(binary, model, context, options = {}) {
 
 export async function registerAntigravityCliProvider(
 	runtime,
+	/** @type {{dataDir?: string, env?: NodeJS.ProcessEnv, home?: string, platform?: NodeJS.Platform, onRefresh?: () => void}} */
 	{ dataDir, env = process.env, home = homedir(), platform = process.platform, onRefresh } = {},
 ) {
 	if (!runtime || typeof runtime.registerProvider !== "function") return null;
