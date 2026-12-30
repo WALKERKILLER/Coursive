@@ -27,7 +27,7 @@ class ScheduleStore extends ChangeNotifier {
   void _onApp() {
     if (!app.connected || _sub != null) return;
     _sub = app.events.listen((e) {
-      if (e['type'] == 'schedule_changed' || e['type'] == 'hello') {
+      if (e.concerns(const {'schedule_changed', 'hello'})) {
         _debounce?.cancel();
         _debounce = Timer(const Duration(milliseconds: 150), load);
       }

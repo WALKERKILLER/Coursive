@@ -61,7 +61,7 @@ class _NotionPageState extends State<NotionPage> {
       switch (e['type']) {
         case 'notion_progress':
           setState(() => _st = {...?_st, 'running': true, 'progress': e['data']});
-        case 'notion_synced' || 'notion_changed':
+        case 'notion_synced' || 'notion_changed' || DaemonEvent.resync:
           _load();
       }
     });

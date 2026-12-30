@@ -1,4 +1,4 @@
-import '../../core/api.dart' show errorText;
+import '../../core/api.dart' show DaemonEvent, errorText;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -179,7 +179,7 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
   void initState() {
     super.initState();
     _updates = context.read<AppState>().events.listen((e) {
-      if (e['type'] != 'notes_changed') return;
+      if (!e.concerns(const {'notes_changed'})) return;
       final data = e['data'];
       if (data is Map) {
         final id = data['id'];

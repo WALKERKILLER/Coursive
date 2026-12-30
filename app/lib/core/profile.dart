@@ -228,11 +228,7 @@ class UserProfile extends ChangeNotifier {
     _app = app;
     app.addListener(_connected);
     _events = app.events.listen((event) {
-      if (const {
-        'hello',
-        'profile_changed',
-        'sync_done',
-      }.contains(event['type'])) {
+      if (event.concerns(const {'hello', 'profile_changed', 'sync_done'})) {
         _connected();
         unawaited(refresh());
       }

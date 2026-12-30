@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/desktop_window.dart';
 import '../../core/mobile_platform.dart';
 
+import '../../core/api.dart' show DaemonEvent;
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../theme/prefs.dart';
@@ -182,7 +183,7 @@ class _PlayerPageState extends State<PlayerPage> {
     });
     _sub = app.events.listen((e) {
       final d = e['data'];
-      if (e['type'] == 'lecture_changed' && d is Map && d['reason'] == 'sync') {
+      if (e['type'] == DaemonEvent.resync || e['type'] == 'lecture_changed' && d is Map && d['reason'] == 'sync') {
         unawaited(ctl.reloadSyncedState());
         return;
       }

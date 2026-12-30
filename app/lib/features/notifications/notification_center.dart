@@ -123,7 +123,7 @@ class _NotificationListState extends State<NotificationList> {
     super.initState();
     _load();
     _sub = widget.events.listen((e) {
-      if (e['type'] == 'notification') _load();
+      if (e.concerns(const {'notification'})) _load();
     });
   }
 

@@ -42,7 +42,7 @@ class _ContinueTileState extends State<HomeContinueTile> {
   void initState() {
     super.initState();
     _sub = context.read<AppState>().events.listen((e) {
-      if (e['type'] == 'lecture_changed' || e['type'] == 'notes_changed') {
+      if (e.concerns(const {'lecture_changed', 'notes_changed'})) {
         _load();
       }
     });

@@ -38,7 +38,7 @@ class _LmsPageState extends State<LmsPage> {
     super.initState();
     _load();
     _sub = (widget.events ?? context.read<AppState>().events).listen((e) {
-      if (e['type'] == 'lms_changed') _load();
+      if (e.concerns(const {'lms_changed'})) _load();
     });
   }
 

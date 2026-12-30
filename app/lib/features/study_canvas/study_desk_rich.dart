@@ -210,9 +210,9 @@ class _DeskLecturePreviewState extends State<CanvasDeskLecturePreview> {
   void initState() {
     super.initState();
     refresh();
-    events = widget.api.sse('/api/events').where((e) => e['type'] == 'lecture_changed').listen((_) {
+    events = widget.api.daemonEvents().where((e) => e.concerns(const {'lecture_changed'})).listen((_) {
       if (mounted) setState(refresh);
-    }, onError: (_) {});
+    });
   }
 
   @override

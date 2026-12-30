@@ -387,6 +387,10 @@ class AssistantController extends ChangeNotifier {
   }
 
   void _onAppEvent(Map<String, dynamic> e) {
+    if (e['type'] == DaemonEvent.resync) {
+      memoryChanged.value++;
+      unawaited(loadBot());
+    }
     if (e['type'] != 'bot_event') return;
     final d = (e['data'] as Map?)?.cast<String, dynamic>() ?? const {};
     switch (d['kind']) {
