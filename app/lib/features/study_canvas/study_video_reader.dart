@@ -299,7 +299,7 @@ mixin StudyVideoReader on MaterialReaderBase {
     final focus = PlaybackFocus.instance;
     final request = ticket ?? focus.request();
     if (!focus.current(request)) return;
-    final recording = widget.standalone || lecture != widget.ctl.lectureId
+    final recording = lecture != widget.player?.lectureId
         ? null
         : document!.cards.where((card) => card.type == 'lecture').firstOrNull;
     if (recording != null &&
@@ -318,7 +318,7 @@ mixin StudyVideoReader on MaterialReaderBase {
       }
       return;
     }
-    if (!widget.standalone) await widget.ctl.pause();
+    await widget.player?.pause();
     if (!context.mounted ||
         !focus.current(request) ||
         ModalRoute.isCurrentOf(context) != true) {

@@ -439,6 +439,11 @@ abstract class DrawerBase extends CanvasComponent {
   Map<String, dynamic> selectedQuery();
   Future<void> openConversation({bool newConversation = false, bool bind = true});
   Future<void> chooseConversation(StudyCard source, {bool newConversation = false});
+  /// Courses whose files, notes and practice this canvas may use.
+  List<String> get courses;
+  bool get usesCourses;
+  Future<void> loadCourses();
+  Future<void> linkCourse();
   Future<void> courseMaterials();
   Future<void> loadLayout();
   Future<void> saveLayout();

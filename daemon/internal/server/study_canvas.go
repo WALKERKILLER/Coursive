@@ -71,10 +71,6 @@ func (s *Server) studyCanvasImport(w http.ResponseWriter, r *http.Request) (any,
 	id := r.PathValue("id")
 	q := r.URL.Query()
 	name := q.Get("name")
-	if canvas.IsStandalone(r.Context(), id) {
-		out, err := s.Lib.Boards.ImportNotebookAsset(r.Context(), id, name, http.MaxBytesReader(w, r.Body, canvas.StudyUploadLimit(name)+1), q.Get("paged") == "1")
-		return out, studyError(err)
-	}
 	reader := io.Reader(http.MaxBytesReader(w, r.Body, canvas.StudyUploadLimit(name)+1))
 	if rel := q.Get("path"); rel != "" {
 		f, e := s.Lib.Boards.StudySource(r.Context(), id, rel)

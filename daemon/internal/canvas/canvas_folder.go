@@ -77,6 +77,7 @@ type CanvasFolderItem struct {
 
 type CanvasFolderListing struct {
 	LibraryDir string             `json:"library_dir"`
+	CanvasDir  string             `json:"canvas_dir,omitempty"`
 	Truncated  bool               `json:"truncated,omitempty"`
 	Owner      string             `json:"owner_canvas_id"`
 	Path       string             `json:"path"`
@@ -193,6 +194,10 @@ func (l *Service) listMaterialFolder(ctx context.Context, id, rel string, initia
 		return out, ErrStudyInvalid
 	}
 	out = CanvasFolderListing{Owner: owner, LibraryDir: relative, Path: rel, Items: []CanvasFolderItem{}}
+	g := l.Native.Snapshot()
+	if b, ok := g.Canvases[id]; ok {
+		out.CanvasDir = b.Dir(g.Spaces[b.SpaceID])
+	}
 	for _, entry := range entries {
 		key := path.Join(rel, entry.Name())
 		if !ValidMaterialPath(key, false) || entry.Type()&os.ModeSymlink != 0 {

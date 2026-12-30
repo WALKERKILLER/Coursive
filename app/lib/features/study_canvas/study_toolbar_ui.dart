@@ -390,7 +390,7 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
       _run('conversation'),
       key: const ValueKey('study-ai-tab'),
     ),
-    if (!widget.standalone)
+    if (canvasScope.drawer.usesCourses)
       _topAction(
         l10n.studyShelf,
         Icons.inventory_2_outlined,
@@ -624,7 +624,14 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
               Expanded(
                 child: ListView(
                   children: [
-                    if (!widget.standalone) ...[
+                    if (!canvasScope.drawer.usesCourses)
+                      ListTile(
+                        leading: const Icon(Icons.folder_outlined),
+                        title: Text(l10n.canvasLinkCourse),
+                        subtitle: Text(l10n.canvasNoCourse),
+                        onTap: () => Navigator.pop(c, canvasScope.drawer.linkCourse),
+                      )
+                    else ...[
                       ListTile(
                         leading: const Icon(Icons.folder_outlined),
                         title: Text(l10n.canvasCourseFiles),

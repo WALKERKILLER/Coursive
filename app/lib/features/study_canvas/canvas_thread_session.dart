@@ -77,7 +77,7 @@ class CanvasThreadSession extends CanvasThreadSessionBase with CanvasThreadPrese
 
   @override
   void setCourseScope(bool enabled) {
-    if (owner.widget.standalone || data == null || busy || usesCourseSources == enabled) {
+    if ((enabled && !owner.drawer.usesCourses) || data == null || busy || usesCourseSources == enabled) {
       return;
     }
     change(() => data!['context_scope'] = enabled ? 'course' : 'selected');
@@ -97,7 +97,7 @@ class CanvasThreadSession extends CanvasThreadSessionBase with CanvasThreadPrese
       core.store.index(turns);
       data!['draft_attachments'] ??= <dynamic>[];
       data!['context_scope'] ??=
-          _asideAnchor != null && !owner.widget.standalone && (data!['revision'] ?? 0) == 0
+          _asideAnchor != null && owner.drawer.usesCourses && (data!['revision'] ?? 0) == 0
           ? 'course'
           : 'selected';
       final draft = '${data!['draft'] ?? ''}', passage = _asideAnchor;

@@ -21,7 +21,7 @@ mixin StudyAssistant on DrawerBase {
       try {
         final n = await widget.api.get('/api/notes/${Uri.encodeComponent(card.documentId)}') as Map;
         if (!mounted || document != d || !d.cards.contains(card)) return;
-        if (n['course_id'] != widget.ctl.course?.id ||
+        if (!courses.contains(n['course_id']) ||
             card.text != priorText ||
             canvasScope.edits.textCard?.id == card.id) {
           continue;
