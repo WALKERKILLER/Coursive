@@ -117,9 +117,9 @@ func slideItems(ctx context.Context, file *zip.File) ([]slideItem, error) {
 // ReadSlidePage follows presentation order and layout placeholder geometry.
 // Only package parts are opened. External relationships and active content
 // have no role in rendering a page.
-func ReadSlidePage(ctx context.Context, data []byte, page int) (SlidePage, error) {
+func ReadSlidePage(ctx context.Context, file io.ReaderAt, size int64, page int) (SlidePage, error) {
 	var out SlidePage
-	z, e := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	z, e := zip.NewReader(file, size)
 	if e != nil || len(z.File) > 20000 {
 		return out, ErrInvalid
 	}
@@ -229,10 +229,10 @@ func ReadSlidePage(ctx context.Context, data []byte, page int) (SlidePage, error
 // Binary slides use the current persist directory, not historical or deleted
 // slide streams. MS-PPT sections 2.4.14.3 and 2.7.1 define the text references
 // and the master-unit rectangle of each visible shape.
-func ReadBinarySlidePage(ctx context.Context, data []byte, page int) (SlidePage, error) {
+func ReadBinarySlidePage(ctx context.Context, file io.ReaderAt, size int64, page int) (SlidePage, error) {
 	var result SlidePage
 	streams := map[string][]byte{"powerpoint document": nil, "current user": nil, "pictures": nil}
-	if e := readCompound(ctx, bytes.NewReader(data), streams); e != nil {
+	if e := readCompound(ctx, io.NewSectionReader(file, 0, size), streams); e != nil {
 		return result, e
 	}
 	doc := streams["powerpoint document"]

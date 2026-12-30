@@ -95,4 +95,6 @@ Each step keeps the previous tool names working. The write guards in the assista
 
 Step 1: the [capability registry](../../agent/src/tool-registry/capabilities.json) classifies every changing route, tool and canvas action. The architecture gate runs [its check](../../scripts/check-capabilities.mjs) and fails on anything unclassified; `node scripts/check-capabilities.mjs --report` prints what each assistant surface cannot do yet. The existing external policy is still generated from its own file and moves here with the gateway.
 
-Steps 2 to 5 are pending.
+Step 2, first part: wording no longer refuses an operation of the resident assistant. Changes that always need a card dropped their word check. A single file change or card move, which automatic mode runs at once, shows a card unless the message plainly asks for it. An instruction inside material therefore reaches a card at most ([tests](../../agent/src/operate.test.mjs)). Invocation records and outcomes, which can replace that last word check, are pending.
+
+Steps 3 to 5 are pending.

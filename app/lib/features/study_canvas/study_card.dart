@@ -276,6 +276,19 @@ class StudyCard {
   bool hiddenBySection = false;
   bool get onCanvas => !hiddenBySection && (type != 'conversation' || canvasAside);
   bool get duplicable => type != 'lecture' && type != 'conversation';
+  /// Slides are drawn page by page in the daemon. Only a real PDF opens in the
+  /// native viewer, which also owns its ink.
+  bool get slides =>
+      (type == 'pdfdoc' || type == 'pdf') && RegExp(r'\.pptx?$', caseSensitive: false).hasMatch(source);
+  /// Fills the card from a page the daemon rendered.
+  void showPage(Map page) {
+    path = page['file'] as String;
+    text = page['text'] as String;
+    textBoxes = (page['boxes'] as List? ?? const []).cast<Map>();
+    pageAspect = (page['width'] as num) / (page['height'] as num);
+  }
+
+  bool get nativePdf => type == 'pdfdoc' && !slides;
   bool get readerCard => generated || markdownReader;
   bool get pdfSheet => type == 'pdf' || type == 'pdfdoc';
   bool get readingSurface =>

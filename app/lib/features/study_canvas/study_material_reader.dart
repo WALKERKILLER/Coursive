@@ -648,7 +648,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
   Widget _cardMaterial(StudyCard card) {
     if ((!card.markdownReader && (focusedMaterial?.id == card.id || returnToMaterial?.id == card.id)) ||
         (widget.fullscreen && card.type == 'lecture') ||
-        (inlinePDF && card.type == 'pdfdoc' && card.collapsed)) {
+        (inlinePDF && card.nativePdf && card.collapsed)) {
       return const SizedBox.shrink();
     }
     final body = _materialBody(card);
@@ -672,7 +672,7 @@ class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEdit
       'lecture' when widget.ctl.mediaError != null => Center(child: Text(l10n.playerNoVideo)),
       'lecture' => widget.video,
       'video' => videoBody(card),
-      'pdfdoc' when inlinePDF => _inlinePaper(card),
+      'pdfdoc' when inlinePDF && card.nativePdf => _inlinePaper(card),
       'pdfdoc' => CanvasPDFBody(owner: canvasScope, card: card),
       'pdf' when canvasScope.scene.pdfPageCard(card) => _inlinePaper(
         card,

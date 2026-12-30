@@ -114,9 +114,12 @@ mixin StudyAssistant on DrawerBase {
         if (reader?.writing == true) return false;
         if (reader != null) {
           reader.jumpToPage(page);
-        } else if (canvasScope.reader.inlinePDF && d.editable(c.layer)) {
+        } else if ((c.slides || canvasScope.reader.inlinePDF) && d.editable(c.layer)) {
+          final data = c.slides ? await canvasScope.edits.loadPDFPage(c, page) as Map : null;
+          if (!mounted || document != d || !d.cards.contains(c)) return false;
           d.checkpoint();
           c.page = page;
+          if (data != null) c.showPage(data);
           d.changed();
         } else {
           return false;

@@ -62,17 +62,14 @@ func (l *Service) materialCard(ctx context.Context, b spaces.Canvas, m spaces.Ma
 			return out, err
 		}
 		defer os.RemoveAll(temp)
-		page, err := l.renderPage(ctx, l.Abs(s.Dir()+"/"+m.Path), temp, 1, f)
+		page, err := l.renderDocumentPage(ctx, name, temp, 1, f)
 		if err != nil {
 			return out, err
 		}
 		if page.Width < 1 || page.Height < 1 || page.Count < 1 {
 			return out, ErrStudyInvalid
 		}
-		card.Type, card.Path, card.Text = "pdfdoc", "", page.Text
-		card.Page, card.PageCount, card.TextBoxes = 1, page.Count, page.Boxes
-		card.PageAspect = float64(page.Width) / float64(page.Height)
-		card.H = 600/card.PageAspect + 86
+		card.show(page)
 	case ".md", ".markdown", ".srt", ".txt", ".vtt":
 		data, err := io.ReadAll(io.LimitReader(f, 800001))
 		if err != nil {
@@ -89,6 +86,9 @@ func (l *Service) materialCard(ctx context.Context, b spaces.Canvas, m spaces.Ma
 			card.H = 850
 		}
 	case ".doc", ".docx", ".ppt", ".pptx":
+		if l.slideCard(ctx, &card, name, f) {
+			break
+		}
 		text, err := office.Read(ctx, f, ext)
 		if err != nil {
 			return out, fmt.Errorf("%w：%w", ErrStudyInvalid, err)

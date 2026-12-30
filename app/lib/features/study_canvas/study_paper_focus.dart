@@ -13,7 +13,7 @@ mixin StudyPaperFocus on MaterialReaderBase {
   @override
   Widget paperReader(StudyDocument d, StudyCard card, Widget body) {
     final paged = card.type == 'pdfdoc';
-    final native = paged && inlinePDF;
+    final native = card.nativePdf && inlinePDF;
     final page = paged ? math.max(1, card.page) : 1;
     final count = paged ? math.max(page, card.pageCount) : 1;
 
@@ -60,11 +60,7 @@ mixin StudyPaperFocus on MaterialReaderBase {
         } else {
           final data = await read(number);
           if (!active() || card.page != page) return;
-          card
-            ..path = data['file'] as String
-            ..text = data['text'] as String
-            ..textBoxes = (data['boxes'] as List? ?? const []).cast<Map>()
-            ..pageAspect = (data['width'] as num) / (data['height'] as num);
+          card.showPage(data);
         }
         if (card.page != number) {
           card.page = number;

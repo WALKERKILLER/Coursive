@@ -66,15 +66,13 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 	expected := map[string]string{
 		"sample.doc":   "PCB 保存进程上下文",
 		"sample.docx":  "PCB 保存进程上下文",
-		"slides.ppt":   "进程调度：PCB",
-		"slides.pptx":  "进程调度：PCB",
 		"captions.srt": "原转写",
 		"captions.vtt": "原转写",
 	}
 	var ids []string
 	for name, want := range expected {
 		input := []byte(want)
-		isOffice := strings.HasPrefix(name, "sample") || strings.HasPrefix(name, "slides")
+		isOffice := strings.HasPrefix(name, "sample")
 		if isOffice {
 			input, err = os.ReadFile(filepath.Join("testdata", "study-office", name))
 			if err != nil {
@@ -94,9 +92,6 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 		}
 		if !strings.Contains(o.Text, want) {
 			t.Fatalf("%s missing %q in %q", name, want, o.Text)
-		}
-		if strings.HasPrefix(name, "slides") && strings.Index(o.Text, "内存管理：TLB") <= strings.Index(o.Text, want) {
-			t.Fatalf("%s does not preserve slide order: %q", name, o.Text)
 		}
 		if name == "sample.doc" {
 			// A previously imported card can still resolve its original.
@@ -121,6 +116,56 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 	}
 	if _, err := l.ImportStudyModule(canvas.StandaloneContext(t.Context(), n.ID), n.ID, "broken.docx", strings.NewReader("invalid document")); !errors.Is(err, canvas.ErrStudyInvalid) {
 		t.Fatal("invalid upload was accepted", err)
+	}
+}
+
+func TestNotebookSlidesBecomePages(t *testing.T) {
+	l, _ := reviewFixture(t)
+	n, err := l.CreateNotebook(t.Context(), "课件", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := canvas.StandaloneContext(t.Context(), n.ID)
+	for _, name := range []string{"slides.pptx", "slides.ppt"} {
+		input, err := os.ReadFile(filepath.Join("testdata", "study-office", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := l.ImportNotebookAsset(t.Context(), n.ID, name, bytes.NewReader(input), true)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		o := out.Objects[0]
+		if o.Type != "pdfdoc" || o.Page != 1 || o.PageCount < 2 || o.PageAspect <= 1 || !strings.Contains(o.Text, "进程调度：PCB") {
+			t.Fatalf("%s: %+v", name, o)
+		}
+		if kept, err := os.ReadFile(l.Abs(l.Native.Snapshot().Personal().Dir() + "/" + o.Source)); err != nil || !bytes.Equal(kept, input) {
+			t.Fatal(name, "original was not preserved", err)
+		}
+		page, err := l.NotebookPDFPage(t.Context(), n.ID, o.Source, 2)
+		if err != nil || !strings.Contains(page.Text, "内存管理：TLB") || page.Width < 1 {
+			t.Fatal(name, page, err)
+		}
+		d, err := l.NotebookCanvas(t.Context(), n.ID, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d.Objects = append(d.Objects, o)
+		if d, err = l.NotebookCanvas(t.Context(), n.ID, &d); err != nil {
+			t.Fatal(name, err)
+		}
+		view, err := l.StudyContext(ctx, n.ID, canvas.StudyContextRequest{Objects: []string{o.ID}, ObjectPages: map[string]int{o.ID: 2}, Revision: d.Revision})
+		if err != nil || len(view.Sources) != 1 {
+			t.Fatal(name, view, err)
+		}
+		if s := view.Sources[0]; s.Anchor.Page != 2 || s.Anchor.DocumentID == "" || !strings.Contains(s.Text, "内存管理：TLB") {
+			t.Fatalf("%s: a question about slide 2 reads %+v", name, s)
+		}
+	}
+	for _, name := range []string{"broken.pptx", "broken.ppt"} {
+		if _, err := l.ImportNotebookAsset(t.Context(), n.ID, name, strings.NewReader("invalid document"), true); !errors.Is(err, canvas.ErrStudyInvalid) {
+			t.Fatal(name, "was accepted", err)
+		}
 	}
 }
 

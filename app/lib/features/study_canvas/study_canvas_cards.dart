@@ -624,14 +624,14 @@ mixin CanvasCards on SceneBase {
                                     () => canvasScope.reader.openMaterialReader(c),
                                   ),
                                 if (c.originAnchor != null) canvasScope.reader.pageLinks(c),
-                                if (c.type == 'pdfdoc' && c.source.isNotEmpty && c.pageCount > 0)
+                                if (c.nativePdf && c.source.isNotEmpty && c.pageCount > 0)
                                   action(
                                     l10n.studyConvertMarkdown,
                                     Icons.document_scanner_rounded,
                                     () => canvasScope.reader.convertPDF(d, c),
                                   ),
 
-                                if (canvasScope.reader.inlinePDF && c.type == 'pdfdoc')
+                                if (canvasScope.reader.inlinePDF && c.nativePdf)
                                   PopupMenuButton<String>(
                                     tooltip: l10n.pdfCardView,
                                     style: canvasToolFeedback(context),
@@ -658,8 +658,8 @@ mixin CanvasCards on SceneBase {
                                         ),
                                     ],
                                   ),
-                                if (!canvasScope.reader.inlinePDF &&
-                                    c.type == 'pdfdoc' &&
+                                if (c.type == 'pdfdoc' &&
+                                    !(canvasScope.reader.inlinePDF && c.nativePdf) &&
                                     (c.pdfColumn.isEmpty || d.pdfPages(c.id).length < c.pageCount))
                                   action(
                                     c.pdfColumn.isEmpty ? l10n.canvasPdfExpand : l10n.canvasPdfResume,
