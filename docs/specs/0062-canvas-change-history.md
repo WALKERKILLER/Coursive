@@ -48,4 +48,4 @@ Each step is one pull request. Steps do not depend on each other.
 
 ## Evidence
 
-Pending until implementation. What already holds: [batch undo and whole-batch rejection](../../daemon/internal/library/desk_drafts_test.go) and [the change files](../../daemon/internal/canvasfiles/store_test.go).
+Refresh is implemented: [batches shown in the open canvas](../../app/test/canvas_batch_refresh_test.dart) covers unsaved ink, a stroke in progress, an open editor, undo and 20 of 500 cards. The other steps are pending. What already holds: [batch undo and whole-batch rejection](../../daemon/internal/library/desk_drafts_test.go) and [the change files](../../daemon/internal/canvasfiles/store_test.go).

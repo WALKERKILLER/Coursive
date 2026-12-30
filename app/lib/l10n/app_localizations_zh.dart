@@ -1066,6 +1066,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyCanvasEditCancelled => '已取消编辑';
 
   @override
+  String get studyCardChangedElsewhere => '这张卡片已在别处更改，你输入的内容已保留。';
+
+  @override
+  String get studyCardKeepMine => '用我的内容';
+
+  @override
   String get studyCanvasRecoverDraft => '恢复草稿';
 
   @override

@@ -104,6 +104,7 @@ class DrawerApi extends fixture.FixtureApi {
         final action = path.split('/').last;
         actions.add(action);
         proposals.single['decision'] = {'state': action};
+        decide(id, action, {});
       }
       return {'task': id, 'retained': <dynamic>[]};
     }

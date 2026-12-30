@@ -2180,6 +2180,18 @@ abstract class AppLocalizations {
   /// **'已取消编辑'**
   String get studyCanvasEditCancelled;
 
+  /// No description provided for @studyCardChangedElsewhere.
+  ///
+  /// In zh, this message translates to:
+  /// **'这张卡片已在别处更改，你输入的内容已保留。'**
+  String get studyCardChangedElsewhere;
+
+  /// No description provided for @studyCardKeepMine.
+  ///
+  /// In zh, this message translates to:
+  /// **'用我的内容'**
+  String get studyCardKeepMine;
+
   /// No description provided for @studyCanvasRecoverDraft.
   ///
   /// In zh, this message translates to:

@@ -13,6 +13,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'model/study_document.dart';
+import 'model/study_history.dart';
+import 'model/study_merge.dart';
 import 'model/study_recovery_draft.dart';
 
 class DocumentRepository extends DocumentRepositoryBase {
@@ -188,6 +190,7 @@ class DocumentRepository extends DocumentRepositoryBase {
       d.addListener(changed);
       d.inkChanges.onCommit = _inkCommitted;
       persistence.savedEdit = restoring ? 0 : d.edit;
+      d.synced = restoring ? null : HistorySnapshot(d);
       initialMaterialsEdit = null;
       if (!restoring) unawaited(canvasScope.drawer.refreshLinkedNotes(d));
       if (!restoring && widget.seedLessonMaterials && synced == null && d.revision == 0 && d.baseHash.isEmpty) {
@@ -224,20 +227,23 @@ class DocumentRepository extends DocumentRepositoryBase {
   }
 
   @override
-  Future<void> refreshFromSync({bool refreshNotes = false, bool targeted = false}) async {
+  Future<void> refreshFromSync({bool refreshNotes = false, bool targeted = false}) =>
+      _refresh(refreshNotes: refreshNotes, targeted: targeted, whenIdle: false);
+
+  /// [whenIdle] waits for every local edit, because the saved document is
+  /// known to need a full reload.
+  Future<void> _refresh({required bool refreshNotes, required bool targeted, required bool whenIdle}) async {
     if (!mounted || persistence.remotePending) return;
-    void retry() {
+    void retry({bool? idle}) {
       if (!mounted || persistence.syncRetry?.isActive == true) return;
       persistence.syncRetry = Timer(const Duration(milliseconds: 80), () {
-        if (mounted) unawaited(refreshFromSync(refreshNotes: refreshNotes, targeted: targeted));
+        if (mounted) {
+          unawaited(_refresh(refreshNotes: refreshNotes, targeted: targeted, whenIdle: idle ?? whenIdle));
+        }
       });
     }
 
-    if (persistence.refreshing ||
-        hasUnsavedEdits ||
-        persistence.saving != null ||
-        canvasScope.edits.editingCanvas ||
-        canvasScope.input.contacts.active) {
+    if (persistence.refreshing || _mergeBlocked || whenIdle && canvasScope.edits.editingCanvas) {
       retry();
       return;
     }
@@ -251,11 +257,7 @@ class DocumentRepository extends DocumentRepositoryBase {
                   ? await widget.api.get(path, {'known': d.baseHash})
                   : await widget.load())
               as Map;
-      if (!mounted ||
-          document != d ||
-          hasUnsavedEdits ||
-          canvasScope.edits.editingCanvas ||
-          canvasScope.input.contacts.active) {
+      if (!mounted || document != d || _mergeBlocked) {
         retry();
         return;
       }
@@ -265,11 +267,67 @@ class DocumentRepository extends DocumentRepositoryBase {
         }
         return;
       }
+      if (_mergeBatches(d, remote)) return;
+      if (hasUnsavedEdits || canvasScope.edits.editingCanvas) {
+        retry(idle: true);
+        return;
+      }
       await loadDocument(synced: remote, targeted: targeted);
     } catch (_) {
       // Leave the local document intact. The next sync retries the remote comparison.
     } finally {
       persistence.refreshing = false;
+    }
+  }
+
+  /// A gesture, an import or a save in flight still reads the document it
+  /// started from. Text being typed is kept apart from its card.
+  bool get _mergeBlocked =>
+      persistence.saving != null ||
+      persistence.recoveryBaseRead != null ||
+      document?.edit == initialMaterialsEdit && document?.edit != persistence.savedEdit ||
+      canvasScope.input.contacts.active ||
+      canvasScope.input.pdfPinching ||
+      canvasScope.edits.transformSession != null ||
+      canvasScope.edits.selectionTransform.rotatePivot != null ||
+      canvasScope.edits.selectionBusy ||
+      importing;
+
+  /// Shows assistant batches that were applied or undone, by replacing only
+  /// what differs in the open document. The view, the selection and an open
+  /// editor stay. Returns false and changes nothing for any other saved
+  /// change, or when an unsaved edit and a batch disagree.
+  bool _mergeBatches(StudyDocument d, Map remote) {
+    final unsaved = d.edit != persistence.savedEdit;
+    final newer = StudyDocument.fromJson(remote);
+    try {
+      final batches = {
+        for (final MapEntry(:key, :value) in newer.decisions.entries)
+          if ((value == 'accepted' || value == 'undone') && d.decisions[key] != value) key: value,
+      };
+      if (batches.isEmpty) return false;
+      final editing = canvasScope.edits.textCard?.id ?? '';
+      if (d.cardById(editing) != null && newer.cardById(editing) == null) throw const MergeOverlap();
+      final merge = d.mergeSaved(newer, unsaved: unsaved);
+      final before = HistorySnapshot(d), inverse = merge.inverse();
+      merge.apply();
+      if (!unsaved) persistence.savedEdit = d.edit + 1;
+      d.changed();
+      final edits = canvasScope.edits, reader = canvasScope.reader;
+      edits.selection.removeWhere((id) => d.cardById(id) == null);
+      edits.detail.strokeIds.removeWhere((id) => d.strokeById(id) == null);
+      if (d.cardById(edits.detail.objectId ?? '') == null) edits.detail.objectId = null;
+      reader.focusedMaterial = d.cardById(reader.focusedMaterial?.id ?? '');
+      reader.returnToMaterial = d.cardById(reader.returnToMaterial?.id ?? '');
+      canvasScope.desk.batchesShown(batches, before: before, inverse: inverse);
+      canvasScope.drawer.adoptThreads(d);
+      unawaited(canvasScope.drawer.refreshLinkedNotes(d));
+      update(() => status = unsaved ? l10n.studyPendingSave : l10n.studySaved);
+      return true;
+    } on MergeOverlap {
+      return false;
+    } finally {
+      newer.dispose();
     }
   }
 
@@ -289,6 +347,8 @@ class DocumentRepository extends DocumentRepositoryBase {
       unawaited(checkpointRecoveryDraft(local));
       local.revision = (remote['revision'] as num).toInt();
       local.baseHash = remote['base_hash'] as String? ?? '';
+      // The learner chose this version over the one the daemon has.
+      local.synced = null;
       persistence.remotePending = false;
       var saved = false;
       try {
@@ -461,6 +521,7 @@ class DocumentRepository extends DocumentRepositoryBase {
       persistence.recoveryBaseRead = null;
       persistence.remotePending = match == StudyRecoveryBase.changed;
       persistence.remoteDocument = persistence.remotePending ? remote : null;
+      if (match != StudyRecoveryBase.changed) d.synced = HistorySnapshot(current);
       if (match == StudyRecoveryBase.alreadySaved) {
         d.revision = current.revision;
         d.baseHash = current.baseHash;
@@ -475,13 +536,15 @@ class DocumentRepository extends DocumentRepositoryBase {
 
   Future<void> _saveRevision(StudyDocument d, int edit) async {
     // No results may cross a document replacement or acknowledge later edits.
-    final payload = d.saveSnapshot();
+    final sent = HistorySnapshot(d);
+    final payload = d.saveSnapshot(of: sent);
     final out = await widget.save(payload) as Map;
     if (!_isOpenDocument(d)) return;
     d.formatVersion = math.max(d.formatVersion, payload['version'] as int);
     d.revision = (out['revision'] as num).toInt();
     d.localSave = (d.revision, edit);
     d.baseHash = out['base_hash'] as String? ?? '';
+    d.synced = sent;
     persistence.savedEdit = edit;
   }
 
@@ -509,6 +572,11 @@ class DocumentRepository extends DocumentRepositoryBase {
           } on ApiError catch (e) {
             if (e.status != 409 || !_isOpenDocument(d)) rethrow;
             persistence.recoveryBaseRead = RecoveryBaseRead.rejectedSave;
+            // A stroke started since the save was sent is finished first.
+            while (canvasScope.input.contacts.active && _isOpenDocument(d)) {
+              await Future<void>.delayed(const Duration(milliseconds: 80));
+            }
+            if (!_isOpenDocument(d)) return false;
             final remote = await widget.load() as Map;
             if (!_isOpenDocument(d)) return false;
             if (edit == initialMaterialsEdit) {
@@ -516,6 +584,10 @@ class DocumentRepository extends DocumentRepositoryBase {
               await loadDocument(synced: remote, replacingSeed: edit);
               if (!identical(document, d)) return true;
               if (!_isOpenDocument(d)) return false;
+            }
+            if (_mergeBatches(d, remote)) {
+              persistence.recoveryBaseRead = null;
+              continue;
             }
             final match = await _compareRecoveryBase(d, remote);
             if (!_isOpenDocument(d)) return false;

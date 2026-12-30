@@ -413,6 +413,8 @@
   "noteCopyHint": "Your text is still in the editor. Save a copy to keep both versions.",
   "noteSaveCopy": "Save as a new note",
   "studyCanvasEditCancelled": "Edit cancelled",
+  "studyCardChangedElsewhere": "This card changed elsewhere. What you typed is kept.",
+  "studyCardKeepMine": "Use mine",
   "studyCanvasRecoverDraft": "Restore draft",
   "studyKnowledgeTable": "Table (headers first, separate columns with tabs)",
   "studyKnowledgeAnswer": "Answer and explanation",

@@ -83,9 +83,32 @@ class FixtureApi extends Api {
       throw ApiError(409, 'stale canvas');
     }
     final revision = (doc['revision'] as int) + 1;
-    doc = {...document, 'revision': revision, 'base_hash': 'saved-$revision'};
+    // The daemon owns this record, as in canvas.saveStudyDecision.
+    final decisions = doc['desk_decisions'];
+    doc = {...document, 'revision': revision, 'base_hash': 'saved-$revision', 'desk_decisions': ?decisions};
     return doc;
   }
+
+  /// Applies or undoes an assistant batch the way the daemon does: in one
+  /// revision, whatever the open canvas has not saved yet.
+  void decide(String task, String state, Map<String, List<Map<String, dynamic>>> rows) {
+    final revision = (doc['revision'] as int) + 1;
+    doc = {
+      ...doc,
+      ...rows,
+      'revision': revision,
+      'base_hash': 'desk-$revision',
+      'desk_decisions': [
+        for (final old in doc['desk_decisions'] as List? ?? const [])
+          if ((old as Map)['id'] != task) old,
+        {'id': task, 'state': state},
+      ],
+    };
+  }
+
+  List<Map<String, dynamic>> rows(String field) => [
+    for (final row in doc[field] as List? ?? const []) {...row as Map<String, dynamic>},
+  ];
 
   @override
   Future<dynamic> studyContext(String id, Map<String, dynamic> query) async {
