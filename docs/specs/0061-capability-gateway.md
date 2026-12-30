@@ -55,6 +55,16 @@ The daemon derives the principal from the credential: learner interface, residen
 
 The daemon stores the request before execution. Repeating an ID with equal input returns its outcome, and different input conflicts. `expected` carries the entity revision or view epoch. `dry_run` validates and describes the change without storing it.
 
+### Local materials
+
+`GET /api/courses/{id}/local-materials` answers what a course or lecture has on this device. It joins the index with the files on disk and neither parses nor hashes them.
+
+- Each item gives its kind, role, size, page, image, segment or duration count, parse state and `uses`. `here` is false when the index names a file that another device holds. A slide set is one item, and a timed transcript stands for its exported copies.
+- Each lecture gives counts per kind, its canvas and the kinds its source still offers for download.
+- The caller filters by lecture, kind or name and pages through items. The first page of a plain listing covers every lecture.
+- The assistant tool and the MCP tool are both `list_local_materials`. `how` names the tool of that surface for each use, or says that only the learner can do it in the app. The MCP tool joins the frozen set of [0052](0052-tool-registry.md) at the maintainer's request of 2026-12-30.
+- The MCP tool needs a canvas grant for the course. Only `full` trust also returns the absolute folder, so that a local assistant can open originals with its own tools. Changes to the library still go through Coursive.
+
 ### Operating the interface
 
 - Each window leases a view with the daemon and reports its route, entity, foreground state, selection identity and enabled action IDs. It reports no typed text, handwriting, credential field or document content.
@@ -94,5 +104,7 @@ Each step keeps the previous tool names working. The write guards in the assista
 ## Evidence
 
 Step 1: the [capability registry](../../agent/src/tool-registry/capabilities.json) classifies every changing route, tool and canvas action. The architecture gate runs [its check](../../scripts/check-capabilities.mjs) and fails on anything unclassified; `node scripts/check-capabilities.mjs --report` prints what each assistant surface cannot do yet. The existing external policy is still generated from its own file and moves here with the gateway.
+
+Local materials: [library tests](../../daemon/internal/library/local_materials_test.go) cover an absent recording, slide sets, paging and filters. [Bridge tests](../../daemon/internal/server/desk_local_materials_test.go) cover course scope, the trust-only folder and reading a listed file. [Assistant tests](../../agent/src/course-files.test.mjs) cover the use names.
 
 Steps 2 to 5 are pending.

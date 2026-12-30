@@ -7,6 +7,7 @@ import { createInterface } from "node:readline";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { proposedTools } from "./fixtures/anchor-contract.mjs";
+import { publicTools } from "../src/tool-registry/index.mjs";
 import { toolFailure, validateArguments } from "../src/desk-guidance.mjs";
 
 test("portable stdio initializes offline and recovers from invalid input and cancellation", {timeout:20000}, async t=>{
@@ -42,7 +43,6 @@ test("portable stdio initializes offline and recovers from invalid input and can
  const {tools}=await request("tools/list");
  const frozen=JSON.parse(await readFile(new URL("../src/tool-registry/public.snapshot.json",import.meta.url)));
  assert.deepEqual(tools,frozen.app);
- assert.equal(tools.length,34);
  const operation=tools.find(tool=>tool.name==="propose").inputSchema.properties.operations.items.properties;
  for(const op of ["link_anchor","upsert_term_card"])assert.ok(!operation.op.enum.includes(op));
  for(const field of ["source","target","relation","preview","scope","slug"])assert.ok(!(field in operation));
@@ -64,7 +64,7 @@ test("portable stdio initializes offline and recovers from invalid input and can
 
 test("draft anchor contract stays separate from the public registry",()=>{
  const tools=proposedTools();
- assert.equal(tools.length,37);
+ assert.equal(tools.length,publicTools.length+3);
  const schema=name=>tools.find(tool=>tool.name===name).inputSchema;
  assert.throws(()=>validateArguments(schema("bind_canvas_course"),{course_id:12}),error=>{
   assert.deepEqual(error.missing,["canvas_id"]);

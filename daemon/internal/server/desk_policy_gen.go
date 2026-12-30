@@ -28,6 +28,7 @@ var deskPolicies = map[string]deskPolicy{
 	"list_canvases":            {catalogMetadata, false, false},
 	"list_courses":             {catalogMetadata, false, false},
 	"list_lectures":            {catalogMetadata, false, false},
+	"list_local_materials":     {workspaceContent, false, false},
 	"list_schedule":            {workspaceContent, false, true},
 	"propose_schedule":         {requestReview, true, false},
 	"request_lecture_download": {requestReview, true, false},

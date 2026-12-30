@@ -5,7 +5,7 @@ const output = (value) => ({ content: [{ type: "text", text: JSON.stringify(valu
 
 export const COURSE_FILES_GROUP = {
 	label: "课程资料整理",
-	tools: ["list_course_files", "read_course_file", "organize_course_files", "create_course_folder", "pin_course_note"],
+	tools: ["list_local_materials", "list_course_files", "read_course_file", "organize_course_files", "create_course_folder", "pin_course_note"],
 	with: ["course"],
 	words: "资料 文件 文件夹 目录 导入 移动 改名 重命名 归档 整理 讲义 markdown course files organize rename move archive import",
 };
@@ -28,6 +28,23 @@ export async function resolveWorkspaceCourse(api, conv, requested) {
 	return requested || active;
 }
 
+const MATERIAL_USES = {
+	read_transcript: "read_transcript(lecture_id)",
+	view_slides: "view_slides(lecture_id, at_sec)",
+	read_text: "read_course_file(course_id, path)",
+	read_parsed_text: "read_courseware(lecture_id, file=path) or search_courseware(lecture_id, query)",
+	view_image: "view_images([path])",
+	play: "open_page(target=lecture, lecture_id)",
+	download: "download(lecture_ids, kinds)",
+};
+
+/** Names the tool for each use in a listing. The rest need the learner. */
+export function materialUses({ items, lectures }) {
+	const uses = new Set(items.flatMap((item) => item.uses));
+	if (lectures.some((lecture) => lecture.downloads?.length)) uses.add("download");
+	return Object.fromEntries([...uses].map((use) => [use, MATERIAL_USES[use] ?? "in the app only"]));
+}
+
 /** Use a checked reverse edit for a saved note. */
 export function noteRevision(note, previousBody = "") {
 	const before = previousBody.split("\n"), after = note.body.split("\n");
@@ -47,6 +64,27 @@ export function courseFileTools(deps, conv, act) {
 	const courseId = (requested) => resolveWorkspaceCourse(api, conv, requested);
 	const base = async (requested) => `/api/courses/${enc(await courseId(requested))}/material-files`;
 	return [
+		{
+			name: "list_local_materials",
+			label: "查看本地资料",
+			description: "List what this device holds for a course or one lecture: recordings, slides, transcripts and files, with size, pages, parse state and what each can be used for. Start here before reading material. Omit lecture_id for the whole course.",
+			parameters: Type.Object({
+				course_id: courseField,
+				lecture_id: Type.Optional(Type.String()),
+				kind: Type.Optional(Type.Union(["video", "audio", "slides", "transcript", "document", "text", "image", "note", "archive"].map((v) => Type.Literal(v)))),
+				query: Type.Optional(Type.String({ maxLength: 120, description: "Part of a file name" })),
+				offset: Type.Optional(Type.Integer({ minimum: 0 })),
+			}),
+			execute: async (_id, p) => {
+				const lecture = p.lecture_id && !p.course_id ? (await api("GET", `/api/lectures/${enc(p.lecture_id)}`))?.lecture : null;
+				// Names and sizes only, like list_lectures. Reading content checks the course.
+				const course = p.course_id ?? lecture?.course_id ?? await courseId();
+				const found = await api("GET", `/api/courses/${enc(course)}/local-materials?${new URLSearchParams({
+					lecture_id: p.lecture_id ?? "", kind: p.kind ?? "", q: p.query ?? "", offset: String(p.offset ?? 0),
+				})}`);
+				return output({ ...found, how: materialUses(found) });
+			},
+		},
 		{
 			name: "list_course_files",
 			label: "查看课程文件",
