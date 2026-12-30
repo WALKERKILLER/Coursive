@@ -109,9 +109,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get drawerSee => 'Images';
 
   @override
-  String get drawerReview => 'Review drafts';
-
-  @override
   String get drawerApply => 'Auto-apply';
 
   @override
@@ -9998,6 +9995,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get drawerPaste => 'Place on canvas';
 
   @override
+  String get drawerReview => 'Review drafts';
+
+  @override
   String get drawerContinue => '在右侧小 C 继续';
 
   @override
@@ -11767,6 +11767,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get canvasEditLinks => 'Manage connections';
+
+  @override
+  String get canvasNoCourse => 'This canvas is not linked to a course';
+
+  @override
+  String get canvasLinkCourse => 'Link a course';
+
+  @override
+  String get studyShelfNoCoursePractice =>
+      'The linked courses have no practice yet';
+
+  @override
+  String get studyShelfNoCourseNotes => 'The linked courses have no notes yet';
 
   @override
   String get canvasCourseFiles => 'Course materials';

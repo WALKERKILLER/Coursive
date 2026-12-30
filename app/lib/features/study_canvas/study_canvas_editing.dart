@@ -184,9 +184,8 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
   }
 
   @override
-  Future<dynamic> loadPDFPage(StudyCard card, int page) => widget.standalone
-      ? widget.api.get('${widget.canvasPath}/pdf-page', {'source': card.source, 'page': '$page'})
-      : widget.api.studyPDFPage(widget.canvasId, card.source, page);
+  Future<dynamic> loadPDFPage(StudyCard card, int page) =>
+      widget.api.studyPDFPage(widget.canvasId, card.source, page);
 
   Future<Map> _expandedPage(StudyCard root, int page) async {
     try {
@@ -276,8 +275,10 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
 
   Future<Map> _readEditableNote(StudyCard card) async {
     final current = await widget.api.get('/api/notes/${Uri.encodeComponent(card.documentId)}') as Map;
-    final scope = card.lessonNote ? widget.player?.lectureId : widget.player?.course?.id;
-    if (scope == null || current[card.lessonNote ? 'lecture_id' : 'course_id'] != scope) {
+    final allowed = card.lessonNote
+        ? current['lecture_id'] == widget.player?.lectureId
+        : canvasScope.drawer.courses.contains(current['course_id']);
+    if (!allowed) {
       throw StateError(l10n.studyEvidenceMissing);
     }
     return current;

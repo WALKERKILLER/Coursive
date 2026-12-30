@@ -78,7 +78,7 @@ func TestDrawerReadsWorksheetAndPreservesLaterWork(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	placed, e := s.Lib.ImportNotebookAsset(ctx, id, "worksheet.pdf", bytes.NewReader(raw), true)
+	placed, e := s.Lib.ImportStudyModule(board.StandaloneContext(ctx, id), id, "worksheet.pdf", bytes.NewReader(raw))
 	if e != nil {
 		t.Fatal(e)
 	}

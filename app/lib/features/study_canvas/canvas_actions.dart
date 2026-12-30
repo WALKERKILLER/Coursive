@@ -27,7 +27,6 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
   final card = s.single ? d.cardById(s.ids.single) : null;
   final ink = s.strokes.isNotEmpty, content = ink || s.ids.isNotEmpty;
   final selected = content || s.region != null;
-  final standalone = scope.widget.standalone;
   final busy = s.busy ? l10n.canvasBusy : null;
   final locked = busy ?? (s.locked ? l10n.studyLocked : null);
   final write = busy ?? (!s.writable ? l10n.studyLocked : null);
@@ -197,15 +196,14 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
     menu: false,
     reason: write,
   );
-  if (!standalone) {
-    add(
-      'shelf',
-      l10n.studyShelf,
-      Icons.inventory_2_outlined,
-      scope.bars.toggleShelf,
-      menu: false,
-    );
-  }
+  add(
+    'shelf',
+    l10n.studyShelf,
+    Icons.inventory_2_outlined,
+    scope.bars.toggleShelf,
+    menu: false,
+    reason: scope.drawer.usesCourses ? null : l10n.canvasNoCourse,
+  );
   add(
     'conversation',
     l10n.studyOpenAIConversation,
@@ -521,7 +519,7 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
     }, group: learn);
   }
   if (selected) {
-    if (!standalone && card == null) {
+    if (card == null) {
       add(
         'excerpt',
         ink ? l10n.studyExcerpt : l10n.studyExcerptHint,
@@ -531,17 +529,15 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
         primary: ink ? 0 : 97,
       );
     }
-    if (!standalone) {
-      add(
-        'snapshot',
-        l10n.studySnapshotDrag,
-        Icons.add_photo_alternate_outlined,
-        scope.transfer.attachSnapshot,
-        reason: busy,
-        primary: 99,
-        group: learn,
-      );
-    }
+    add(
+      'snapshot',
+      l10n.studySnapshotDrag,
+      Icons.add_photo_alternate_outlined,
+      scope.transfer.attachSnapshot,
+      reason: busy,
+      primary: 99,
+      group: learn,
+    );
     add(
       'relate',
       e.linkStart != null
@@ -751,17 +747,15 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
       () => e.selectionJob(e.copyInk),
       reason: write,
     );
-    if (!standalone) {
-      add(
-        'recognize',
-        l10n.studyRecognizeInk,
-        Icons.text_fields,
-        () => e.selectionJob(e.recognizeSelectedInk),
-        primary: 86,
-        reason: write,
-        group: learn,
-      );
-    }
+    add(
+      'recognize',
+      l10n.studyRecognizeInk,
+      Icons.text_fields,
+      () => e.selectionJob(e.recognizeSelectedInk),
+      primary: 86,
+      reason: write,
+      group: learn,
+    );
   }
   final movable = arrangementCount(e) >= 2;
   for (final a in Arrangement.values) {
