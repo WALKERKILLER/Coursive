@@ -15,23 +15,30 @@ enum StudyContactOwner { paper, ink, reading, card, camera, selection }
 enum StudyTool { pan, select, pen, highlighter, eraser, region }
 
 /// Resolve once at down. Only a second finger can promote a latched drag
-/// to camera navigation. A finger never inherits the drawing tool.
+/// to camera navigation. A finger never inherits the drawing tool, and a pen's
+/// eraser end erases whichever tool is chosen.
 class CanvasPointerPolicy {
   const CanvasPointerPolicy(this.tool);
   final StudyTool tool;
   static const pens = {PointerDeviceKind.stylus, PointerDeviceKind.invertedStylus};
   static const precise = {PointerDeviceKind.mouse, ...pens};
+
+  /// Devices that point at things. The eraser end only ever erases.
+  static const pointing = {PointerDeviceKind.mouse, PointerDeviceKind.stylus};
+  static bool erases(PointerDeviceKind? kind) => kind == PointerDeviceKind.invertedStylus;
   bool get draws => tool == StudyTool.pen || tool == StudyTool.highlighter || tool == StudyTool.eraser;
-  bool selects(PointerDeviceKind? kind) => tool == StudyTool.select && precise.contains(kind);
-  bool activates(PointerDeviceKind? kind) => tool == StudyTool.select || kind == PointerDeviceKind.touch;
-  bool followsLinks(PointerDeviceKind kind) => tool == StudyTool.pan || activates(kind);
+  bool selects(PointerDeviceKind? kind) => tool == StudyTool.select && pointing.contains(kind);
+  bool activates(PointerDeviceKind? kind) =>
+      !erases(kind) && (tool == StudyTool.select || kind == PointerDeviceKind.touch);
+  bool followsLinks(PointerDeviceKind kind) => !erases(kind) && (tool == StudyTool.pan || activates(kind));
   bool preempts(PointerEvent event) => isPenKind(event.kind);
   bool readsWithDrag(PointerDeviceKind kind) =>
-      kind == PointerDeviceKind.touch || (tool == StudyTool.pan && pens.contains(kind));
+      kind == PointerDeviceKind.touch || (tool == StudyTool.pan && kind == PointerDeviceKind.stylus);
   bool marquee(PointerEvent event, {required bool desktop, required bool modified}) =>
       selects(event.kind) && (pens.contains(event.kind) || desktop || modified);
 
-  static Set<PointerDeviceKind> inkDevices(bool enabled) => enabled ? precise : const {};
+  static Set<PointerDeviceKind> inkDevices(bool enabled) =>
+      enabled ? precise : const {PointerDeviceKind.invertedStylus};
   static bool inkContact(PointerDownEvent e, bool enabled) =>
       inkDevices(enabled).contains(e.kind) && (pens.contains(e.kind) || e.buttons == kPrimaryButton);
 
@@ -44,6 +51,7 @@ class CanvasPointerPolicy {
     bool selected = false,
   }) {
     if (panOverride) return StudyContactOwner.camera;
+    if (erases(kind)) return paper ? StudyContactOwner.paper : StudyContactOwner.ink;
     if (tool == StudyTool.select && header) return StudyContactOwner.card;
     if (readsWithDrag(kind)) {
       return reading || paper ? StudyContactOwner.reading : StudyContactOwner.camera;
@@ -127,7 +135,7 @@ class CanvasPenSelection extends StatelessWidget {
       gestures: {
         if (enabled)
           PanGestureRecognizer: GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
-            () => PanGestureRecognizer(supportedDevices: CanvasPointerPolicy.pens),
+            () => PanGestureRecognizer(supportedDevices: const {PointerDeviceKind.stylus}),
             (r) {
               r.dragStartBehavior = DragStartBehavior.down;
               r.onStart = (d) {
@@ -140,6 +148,12 @@ class CanvasPenSelection extends StatelessWidget {
               };
               r.onCancel = onCancel;
             },
+          ),
+        // Keep a held eraser end from selecting the word beneath it.
+        if (enabled)
+          EagerGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
+            () => EagerGestureRecognizer(supportedDevices: const {PointerDeviceKind.invertedStylus}),
+            (_) {},
           ),
       },
       child: child,
