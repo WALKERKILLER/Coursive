@@ -25,6 +25,7 @@ import (
 
 	"github.com/walkerkiller/coursive/daemon/internal/notify"
 	"github.com/walkerkiller/coursive/daemon/internal/sources"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
@@ -111,12 +112,9 @@ func (s *Service) loadLocked() error {
 		return nil
 	}
 	var state stateFile
-	b, err := os.ReadFile(s.Path)
+	b, err := vault.ReadExternalFile(s.Path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		if _, entryErr := os.Lstat(s.Path); !errors.Is(entryErr, os.ErrNotExist) {
-			return errStateUnavailable
-		}
 		state = stateFile{Version: stateVersion, Sources: map[string]*platformState{}}
 	case err != nil:
 		slog.Debug("lms: state read failed", "err", err)
@@ -143,7 +141,7 @@ func (s *Service) loadLocked() error {
 func (s *Service) saveLocked() error {
 	b, err := json.MarshalIndent(s.st, "", "  ")
 	if err == nil {
-		err = filecommit.WriteFile(s.Path, b, 0o600)
+		err = vault.PublishExternal(s.Path, b)
 	}
 	if err != nil {
 		slog.Warn("lms: save failed", "err", err)
@@ -805,21 +803,47 @@ func (s *Service) Download(ctx context.Context, source, course, fileID, dir stri
 		if f.ID != fileID {
 			continue
 		}
-		path := filepath.Join(dir, SafeName(f.Name, "file-"+f.ID))
-		if fi, err := os.Stat(path); err == nil {
-			if f.Size <= 0 || fi.Size() == f.Size {
-				return path, nil
+		name := SafeName(f.Name, "file-"+f.ID)
+		if !vault.ValidSegment(name) {
+			return "", os.ErrInvalid
+		}
+		root, err := vault.CreateRoot(dir, 0755)
+		if err != nil {
+			return "", err
+		}
+		defer root.Close()
+		dest := filepath.Join(dir, name)
+		if fi, err := root.Lstat(name); err == nil {
+			if !fi.Mode().IsRegular() {
+				return "", os.ErrInvalid
 			}
-			os.Remove(path) // the platform has another version
+			if f.Size <= 0 || fi.Size() == f.Size {
+				return dest, nil
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return "", err
 		}
 		a, err := src.Platform.LMSFileAddress(ctx, f)
 		if err != nil {
 			return "", err
 		}
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+		// The download engine takes a host path and manages its own sidecars.
+		// Give it only a private scratch path. Keep the old version until publication.
+		temp, err := os.MkdirTemp("", "coursive-lms-")
+		if err != nil {
 			return "", err
 		}
-		return path, s.Fetch(ctx, a, path)
+		defer os.RemoveAll(temp)
+		scratch := filepath.Join(temp, "download")
+		if err := s.Fetch(ctx, a, scratch); err != nil {
+			return "", err
+		}
+		in, err := vault.OpenExternalFile(scratch)
+		if err != nil {
+			return "", err
+		}
+		defer in.Close()
+		return dest, filecommit.Replace(root, name, in, 0644)
 	}
 	return "", ErrNotFound
 }

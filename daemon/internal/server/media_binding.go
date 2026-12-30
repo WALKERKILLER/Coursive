@@ -1,6 +1,7 @@
 package server
 
 import (
+	"crypto/rand"
 	"errors"
 	"io"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/courses"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 type bindingRequest struct {
@@ -67,25 +69,34 @@ func (s *Server) mediaBinding(w http.ResponseWriter, r *http.Request) (any, erro
 	if q.Action == "match" {
 		// Android content providers are readable only by the app. Stream a
 		// private, disposable cache copy instead of importing a second material.
+		var cache *os.Root
+		var leaf string
 		if upload {
-			dir := filepath.Join(s.Lib.Root, ".cache", "bound-video")
-			if e = os.MkdirAll(dir, 0700); e != nil {
-				return nil, e
+			lib, err := vault.OpenExternalRoot(s.Lib.Root)
+			if err != nil {
+				return nil, err
 			}
-			f, e := os.CreateTemp(dir, "picked-*.mp4")
-			if e != nil {
-				return nil, e
+			defer lib.Close()
+			cache, err = vault.Directory(lib, ".cache/bound-video", true)
+			if err != nil {
+				return nil, err
 			}
-			q.Path = f.Name()
-			_, err := io.Copy(f, http.MaxBytesReader(w, r.Body, 8<<30))
+			defer cache.Close()
+			leaf = "picked-" + rand.Text() + ".mp4"
+			f, err := vault.At(cache).OpenFile(leaf, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+			if err != nil {
+				return nil, err
+			}
+			q.Path = filepath.Join(s.Lib.Root, ".cache", "bound-video", leaf)
+			_, err = io.Copy(f, http.MaxBytesReader(w, r.Body, 8<<30))
 			if errors.Join(err, f.Close()) != nil {
-				os.Remove(q.Path)
+				vault.At(cache).Remove(leaf)
 				return nil, badRequest("无法缓存所选视频")
 			}
 		}
 		n, e := boards.BindVideos(ctx, refs, q.Path, q.Offset)
 		if upload && (e != nil || n == 0) {
-			os.Remove(q.Path)
+			vault.At(cache).Remove(leaf)
 		}
 		if e != nil {
 			return nil, badRequest("无法匹配所选视频，请检查文件和访问权限")

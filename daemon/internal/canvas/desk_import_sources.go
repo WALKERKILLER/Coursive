@@ -35,7 +35,8 @@ func underDeskRoot(name, root string) bool {
 }
 
 func AllowedDeskSource(name string, privateRoots []string) bool {
-	if !filepath.IsAbs(name) || name != filepath.Clean(name) || strings.HasPrefix(filepath.ToSlash(name), "//") {
+	if strings.Contains(name, "..") || strings.ContainsRune(name, 0) || !filepath.IsAbs(name) ||
+		name != filepath.Clean(name) || strings.HasPrefix(filepath.ToSlash(name), "//") {
 		return false
 	}
 	home, err := os.UserHomeDir()
@@ -79,7 +80,7 @@ func AllowedDeskSource(name string, privateRoots []string) bool {
 // and the canonical path must still match after the handle is acquired.
 func openDeskSource(name string, roots []string) (*os.File, materialStamp, error) {
 	bad := func() (*os.File, materialStamp, error) { return nil, materialStamp{}, ErrStudyInvalid }
-	if !AllowedDeskSource(name, roots) {
+	if strings.Contains(name, "..") || !AllowedDeskSource(name, roots) {
 		return bad()
 	}
 	volume := filepath.VolumeName(name)
@@ -107,6 +108,9 @@ func openDeskSource(name string, roots []string) (*os.File, materialStamp, error
 		parent = sub
 	}
 	leaf := parts[len(parts)-1]
+	if !vault.ValidSegment(leaf) {
+		return bad()
+	}
 	info, e := parent.Lstat(leaf)
 	if e != nil || !info.Mode().IsRegular() || deskReparse(info) {
 		return bad()
@@ -116,9 +120,16 @@ func openDeskSource(name string, roots []string) (*os.File, materialStamp, error
 		return bad()
 	}
 	stamp, e := statMaterial(f)
-	live, le := os.Lstat(name)
+	liveParent, liveLeaf, err := vault.ExternalParent(name)
+	if err != nil {
+		f.Close()
+		return bad()
+	}
+	defer liveParent.Close()
+	live, le := liveParent.Lstat(liveLeaf)
 	real, re := filepath.EvalSymlinks(name)
-	if e != nil || le != nil || re != nil || filepath.Clean(real) != name || !singleDeskSource(f) || !stamp.info.Mode().IsRegular() || !os.SameFile(stamp.info, info) || !os.SameFile(live, info) {
+	if e != nil || le != nil || re != nil || filepath.Clean(real) != name || !singleDeskSource(f) ||
+		!stamp.info.Mode().IsRegular() || !os.SameFile(stamp.info, info) || !os.SameFile(live, info) {
 		f.Close()
 		return bad()
 	}

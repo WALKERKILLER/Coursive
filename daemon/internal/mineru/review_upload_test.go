@@ -114,7 +114,12 @@ func TestMissingUploadReviewDeniesTransfer(t *testing.T) {
 	if err := os.WriteFile(file, []byte("page"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.putOnce(t.Context(), "https://storage.example.test/page", file); err == nil || contacted.Load() {
+	input, err := os.Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer input.Close()
+	if err := c.putOnce(t.Context(), "https://storage.example.test/page", input); err == nil || contacted.Load() {
 		t.Fatal("unreviewed upload reached transport", err)
 	}
 	dir := t.TempDir()

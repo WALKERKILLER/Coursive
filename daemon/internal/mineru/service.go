@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 // Use is one parse attempt, kept to show daily usage.
@@ -72,7 +72,7 @@ type Service struct {
 func NewService(path string, seal, unseal func(string) (string, error)) *Service {
 	s := &Service{path: path, seal: seal, unseal: unseal,
 		st: saved{Opts: Options{Model: "vlm", Formula: true, Table: true, Language: "ch"}, Auto: true}}
-	if b, err := os.ReadFile(path); err == nil {
+	if b, err := vault.ReadExternalFile(path); err == nil {
 		// Decode into a separate value. Unmarshal can partially fill a struct on error.
 		candidate := s.st
 		next := &candidate
@@ -106,7 +106,7 @@ func (s *Service) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	return filecommit.WriteFile(s.path, b, 0600)
+	return vault.PublishExternal(s.path, b)
 }
 
 // tokenExp reads the exp claim when the token is a JWT.
@@ -236,7 +236,12 @@ func (s *Service) Parse(ctx context.Context, file, out string, p Progress) (int,
 	if problem != nil {
 		return 0, "", problem
 	}
-	fi, err := os.Stat(file)
+	input, err := vault.OpenExternalFile(file)
+	if err != nil {
+		return 0, "", err
+	}
+	defer input.Close()
+	fi, err := input.Stat()
 	if err != nil {
 		return 0, "", err
 	}
@@ -264,12 +269,31 @@ func (s *Service) Parse(ctx context.Context, file, out string, p Progress) (int,
 	case mode == "flash" && fi.Size() > FlashMaxBytes:
 		return 0, mode, Error{Code: "-30001"}
 	}
-	os.RemoveAll(out)
+	// All callers supply a fresh result folder in their private stage.
+	// Never clear an existing directory supplied as a parse target.
+	parent, leaf, err := vault.ExternalParent(out)
+	if err != nil {
+		return 0, mode, err
+	}
+	defer parent.Close()
+	if err := parent.Mkdir(leaf, 0755); err != nil {
+		return 0, mode, err
+	}
+	result, err := vault.Directory(parent, leaf, false)
+	if err != nil {
+		return 0, mode, err
+	}
 	var pages int
 	if mode == "precise" {
-		pages, err = (&client{hc: httpClient, base: preciseBase, token: tok}).precise(ctx, file, out, opts, p)
+		c := &client{hc: httpClient, base: preciseBase, token: tok}
+		pages, err = c.precise(ctx, input, result, opts, p)
 	} else {
-		pages, err = (&client{hc: httpClient, base: flashBase}).flash(ctx, file, out, opts, p)
+		c := &client{hc: httpClient, base: flashBase}
+		pages, err = c.flash(ctx, input, result, opts, p)
+	}
+	result.Close()
+	if err != nil || ctx.Err() != nil {
+		parent.RemoveAll(leaf)
 	}
 	if ctx.Err() != nil {
 		return pages, mode, ctx.Err()
@@ -280,7 +304,6 @@ func (s *Service) Parse(ctx context.Context, file, out string, p Progress) (int,
 	u := Use{At: time.Now().Unix(), File: fi.Name(), Pages: pages, Mode: mode, OK: err == nil}
 	if err != nil {
 		u.Error = err.Error()
-		os.RemoveAll(out)
 	}
 	s.mu.Lock()
 	s.recordLocked(u)

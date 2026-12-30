@@ -144,8 +144,12 @@ func TestRegistryPackageRollbackAndBackupConflict(t *testing.T) {
 	r, _ := installedSource(t)
 	dest := filepath.Join(r.Dir, "fake")
 	previous := filepath.Join(r.Dir, ".previous-fake")
-	absent := filepath.Join(r.Dir, ".missing")
-	if ok, err := replacePackage(absent, dest, previous); ok || err == nil {
+	root, err := os.OpenRoot(r.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if ok, err := replacePackage(root, ".missing", "fake", ".previous-fake"); ok || err == nil {
 		t.Fatal("missing replacement published")
 	}
 	if _, err := ReadManifest(dest); err != nil {
@@ -154,7 +158,7 @@ func TestRegistryPackageRollbackAndBackupConflict(t *testing.T) {
 	if err := os.Mkdir(previous, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := replacePackage(absent, dest, previous); ok || err == nil {
+	if ok, err := replacePackage(root, ".missing", "fake", ".previous-fake"); ok || err == nil {
 		t.Fatal("accepted an occupied backup path")
 	}
 	if _, err := os.Stat(previous); err != nil {

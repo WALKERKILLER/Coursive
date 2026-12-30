@@ -93,6 +93,12 @@ func TestMediaBindingOnlyServesMatchingFilesAndNeverSyncsPaths(t *testing.T) {
 	if _, e = db.DB.ExecContext(ctx, "DROP TRIGGER device.reject_second"); e != nil {
 		t.Fatal(e)
 	}
+	base := filepath.Dir(video)
+	if err := os.Mkdir(filepath.Join(base, "sub"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	traversal := base + "/sub/../" + filepath.Base(video)
+	call("POST", "media-binding", bindingRequest{Object: "test", Action: "match", Path: traversal}, 400)
 	before := call("GET", "document", nil, 200)
 	bind := func(action string) []byte {
 		return call("POST", "media-binding", bindingRequest{Object: "test", Action: action, Path: video, Offset: 153}, 200)

@@ -500,3 +500,36 @@ func TestSafeName(t *testing.T) {
 		t.Fatal(SafeName(" ../a:b?.pdf ", "x"))
 	}
 }
+
+func TestDownloadContainsPlatformNamesAndPreservesOldVersion(t *testing.T) {
+	p := demo()
+	s, _ := newService(t, p)
+	dir := t.TempDir()
+	p.files["c1"] = []sources.File{{ID: "../../bad", Name: ".."}}
+	s.Fetch = func(context.Context, sources.Address, string) error {
+		t.Fatal("invalid path reached downloader")
+		return nil
+	}
+	if _, err := s.Download(t.Context(), "demo", "c1", "../../bad", dir); err == nil {
+		t.Fatal("accepted unsafe fallback")
+	}
+	p.files["c1"] = []sources.File{{ID: "f", Name: "notes", Size: 5}}
+	file := filepath.Join(dir, "notes")
+	if err := os.WriteFile(file, []byte("old"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s.Fetch = func(context.Context, sources.Address, string) error { return context.Canceled }
+	if _, err := s.Download(t.Context(), "demo", "c1", "f", dir); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(file); err != nil || string(b) != "old" {
+		t.Fatalf("lost previous version: %q %v", b, err)
+	}
+	link := filepath.Join(t.TempDir(), "course")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Skip(err)
+	}
+	if _, err := s.Download(t.Context(), "demo", "c1", "f", link); !errors.Is(err, os.ErrInvalid) {
+		t.Fatal("linked course directory accepted", err)
+	}
+}

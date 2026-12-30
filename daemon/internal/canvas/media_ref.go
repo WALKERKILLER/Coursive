@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/walkerkiller/coursive/daemon/internal/portable"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 // MediaRef only identifies content. Credentials, resolved streams, paths and
@@ -107,7 +108,7 @@ func FingerprintVideo(ctx context.Context, f *os.File) (MediaRef, error) {
 func (l *Service) mediaLibrary() string { return l.Native.Snapshot().Format.LibraryID }
 
 func (l *Service) BindVideos(ctx context.Context, refs []MediaRef, path string, offset int64) (int, error) {
-	if !filepath.IsAbs(path) || offset < -86400000 || offset > 86400000 {
+	if strings.Contains(path, "..") || !filepath.IsAbs(path) || offset < -86400000 || offset > 86400000 {
 		return 0, ErrStudyInvalid
 	}
 	wanted := map[string]MediaRef{}
@@ -119,9 +120,28 @@ func (l *Service) BindVideos(ctx context.Context, refs []MediaRef, path string, 
 	if len(wanted) == 0 {
 		return 0, ErrStudyInvalid
 	}
+	parent, start, err := vault.ExternalParent(path)
+	if err != nil {
+		return 0, err
+	}
+	defer parent.Close()
+	root := parent
+	info, err := parent.Lstat(start)
+	if err != nil {
+		return 0, err
+	}
+	if info.IsDir() {
+		root, err = vault.Directory(parent, start, false)
+		if err != nil {
+			return 0, err
+		}
+		defer root.Close()
+		start = "."
+	}
 	lib := l.mediaLibrary()
 	count, visited := 0, 0
-	match := func(file string, st fs.FileInfo) error {
+	match := func(rel string, st fs.FileInfo) error {
+		file := filepath.Join(root.Name(), filepath.FromSlash(rel))
 		if !portable.IsVideoFile(file) || !st.Mode().IsRegular() {
 			return nil
 		}
@@ -134,7 +154,7 @@ func (l *Service) BindVideos(ctx context.Context, refs []MediaRef, path string, 
 		if len(candidates) == 0 {
 			return nil
 		}
-		f, e := os.Open(file)
+		f, e := vault.OpenFile(root, rel)
 		if e != nil {
 			return e
 		}
@@ -191,18 +211,21 @@ func (l *Service) BindVideos(ctx context.Context, refs []MediaRef, path string, 
 		}
 		return nil
 	}
-	err := filepath.WalkDir(path, func(file string, d fs.DirEntry, err error) error {
+	err = fs.WalkDir(root.FS(), start, func(file string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		if file != "." && !vault.ValidRelative(file) {
+			return ErrStudyInvalid
+		}
 		if d.Type()&os.ModeSymlink != 0 {
 			return nil
 		}
 		if d.IsDir() {
-			if file != path && strings.HasPrefix(d.Name(), ".") {
+			if file != start && strings.HasPrefix(d.Name(), ".") {
 				return filepath.SkipDir
 			}
 			return nil
@@ -236,18 +259,14 @@ func (l *Service) BoundVideo(ctx context.Context, m MediaRef) (*os.File, int64, 
 	if e != nil || !mediaDigest.MatchString(full) || m.SHA256 != "" && full != m.SHA256 || m.Sample != "" && sample != m.Sample {
 		return nil, 0, os.ErrNotExist
 	}
-	info, e := os.Lstat(name)
-	if e != nil || !info.Mode().IsRegular() || info.Size() != size {
+	f, e := vault.OpenExternalFile(name)
+	if e != nil {
 		return nil, 0, os.ErrNotExist
 	}
-	f, e := os.Open(name)
-	if e != nil {
-		return nil, 0, e
-	}
 	st, e := f.Stat()
-	if e != nil || !os.SameFile(info, st) {
+	if e != nil || st.Size() != size {
 		f.Close()
-		return nil, 0, ErrStudyConflict
+		return nil, 0, os.ErrNotExist
 	}
 	got, e := sampleVideo(f, size)
 	if e != nil || got != sample {

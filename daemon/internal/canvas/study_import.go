@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -25,6 +26,9 @@ func (l *Service) ImportStudyModule(ctx context.Context, id, name string, reader
 }
 
 func (l *Service) importStudyAsset(ctx context.Context, id, name string, reader io.Reader, paged bool) (StudyImport, error) {
+	if !vault.ValidSegment(name) {
+		return StudyImport{}, ErrStudyInvalid
+	}
 	l.Entities.Lock()
 	r, dir, e := l.StudyRoot(ctx, id)
 	l.Entities.Unlock()
@@ -43,6 +47,9 @@ func (l *Service) importStudyAsset(ctx context.Context, id, name string, reader 
 // A draft records only newly published, private batches for rollback by its owning decision.
 func (l *Service) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name string, reader io.Reader, paged bool, created *[]string) (StudyImport, error) {
 	var out StudyImport
+	if !vault.ValidSegment(name) {
+		return out, ErrStudyInvalid
+	}
 	ext := strings.ToLower(filepath.Ext(name))
 	kind := ""
 	switch ext {
@@ -76,8 +83,14 @@ func (l *Service) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name 
 		return out, e
 	}
 	defer os.RemoveAll(temp)
-	source := filepath.Join(temp, "source"+ext)
-	f, e := vault.CreateInput(temp, "source"+ext)
+	scratch, e := vault.OpenExternalRoot(temp)
+	if e != nil {
+		return out, e
+	}
+	defer scratch.Close()
+	input := "source" + ext
+	source := filepath.Join(temp, input)
+	f, e := vault.At(scratch).OpenFile(input, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if e != nil {
 		return out, e
 	}
@@ -98,7 +111,7 @@ func (l *Service) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name 
 	object := StudyObject{ID: StudyID(), Type: kind, Layer: "main", W: 600, H: 440, Title: Sanitize(name, "素材")}
 	switch kind {
 	case "text":
-		b, e := os.ReadFile(source)
+		b, e := scratch.ReadFile(input)
 		if e != nil {
 			return out, e
 		}
@@ -119,6 +132,9 @@ func (l *Service) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name 
 			if e != nil {
 				return out, e
 			}
+			if !vault.ValidSegment(page.File) {
+				return out, ErrStudyInvalid
+			}
 			object.PageAspect = float64(page.Width) / float64(page.Height)
 			object.Type = "pdfdoc"
 			object.Path = page.File
@@ -134,7 +150,7 @@ func (l *Service) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name 
 		if e = l.renderPDF(ctx, source, temp); e != nil {
 			return out, e
 		}
-		b, e := os.ReadFile(filepath.Join(temp, "pages.json"))
+		b, e := scratch.ReadFile("pages.json")
 		if e != nil {
 			return out, e
 		}
@@ -151,7 +167,9 @@ func (l *Service) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name 
 			return out, ErrStudyLimit
 		}
 		for i, p := range pages {
-			if path.Base(p.File) != p.File || !strings.HasSuffix(p.File, ".png") || p.Width < 1 || p.Height < 1 || int64(p.Width)*int64(p.Height) > 2100000 || len(p.Text) > 800000 {
+			if !vault.ValidSegment(p.File) || !strings.HasSuffix(p.File, ".png") ||
+				p.Width < 1 || p.Height < 1 || int64(p.Width)*int64(p.Height) > 2100000 ||
+				len(p.Text) > 800000 {
 				return out, ErrStudyLimit
 			}
 			a := object
@@ -166,7 +184,12 @@ func (l *Service) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name 
 			out.Objects = append(out.Objects, a)
 		}
 	case "image":
-		object.W, object.H = ImageReadingSize(source)
+		image, err := vault.OpenFile(scratch, input)
+		if err != nil {
+			return out, err
+		}
+		object.W, object.H = imageReadingSize(image)
+		image.Close()
 		object.Path = "source" + ext
 		out.Objects = []StudyObject{object}
 	}
@@ -180,13 +203,13 @@ func (l *Service) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name 
 		return out, e
 	}
 	defer vault.At(r).RemoveAll(stage)
-	entries, e := os.ReadDir(temp)
+	entries, e := fs.ReadDir(scratch.FS(), ".")
 	if e != nil {
 		return out, e
 	}
 	var total int64
 	for _, en := range entries {
-		if en.IsDir() || en.Type()&os.ModeSymlink != 0 {
+		if !vault.ValidSegment(en.Name()) || !en.Type().IsRegular() {
 			return out, ErrStudyInvalid
 		}
 		if en.Name() == "pages.json" || paged && kind == "pdf" && en.Name() != "source"+ext {
@@ -200,7 +223,7 @@ func (l *Service) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name 
 		if total > 400<<20 {
 			return out, ErrStudyLimit
 		}
-		src, e := os.Open(filepath.Join(temp, en.Name()))
+		src, e := vault.OpenFile(scratch, en.Name())
 		if e != nil {
 			return out, e
 		}
@@ -237,7 +260,7 @@ func (l *Service) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name 
 			if created != nil {
 				*created = append(*created, StudyPDFCacheDir(dir, dest+"/source"+ext))
 			}
-			b, err := os.ReadFile(filepath.Join(temp, card.Path))
+			b, err := scratch.ReadFile(card.Path)
 			if err != nil {
 				return out, err
 			}

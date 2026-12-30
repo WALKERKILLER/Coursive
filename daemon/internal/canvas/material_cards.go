@@ -35,7 +35,6 @@ func (l *Service) PlaceFolderMaterial(ctx context.Context, id, rel string) (Stud
 func (l *Service) materialCard(ctx context.Context, b spaces.Canvas, m spaces.Material, name string) (StudyImport, error) {
 	var out StudyImport
 	g := l.Native.Snapshot()
-	s := g.Spaces[b.SpaceID]
 	root, e := os.OpenRoot(l.Root)
 	if e != nil {
 		return out, e
@@ -55,7 +54,7 @@ func (l *Service) materialCard(ctx context.Context, b spaces.Canvas, m spaces.Ma
 		card.Type = "video"
 	case ".png", ".jpg", ".jpeg", ".webp", ".gif":
 		card.Type = "image"
-		card.W, card.H = ImageReadingSize(l.Abs(s.Dir() + "/" + m.Path))
+		card.W, card.H = imageReadingSize(f)
 	case ".pdf":
 		temp, err := os.MkdirTemp("", "coursive-preview-")
 		if err != nil {

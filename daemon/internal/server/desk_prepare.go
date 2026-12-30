@@ -21,6 +21,7 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/asr"
 	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/mineru"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 type deskPreparation struct {
@@ -108,7 +109,7 @@ type reviewedDeskParser struct {
 }
 
 func (p reviewedDeskParser) Parse(ctx context.Context, file, out string, stage mineru.Progress) (int, string, error) {
-	f, e := os.Open(file)
+	f, e := vault.OpenExternalFile(file)
 	if e != nil {
 		return 0, "", e
 	}
@@ -183,6 +184,9 @@ func (s *Server) runPreparation(ctx context.Context, a *appAction, q studyTaskIn
 	return map[string]any{"path": q.Path, "sha256": expected.Fingerprint, "pages": info.Pages, "state": info.State}, nil
 }
 func (s *Server) prepareLocalTranscript(ctx context.Context, q studyTaskInput, expected *deskPreparation) (map[string]any, error) {
+	if !vault.ValidRelative(q.Path) {
+		return nil, canvas.ErrStudyInvalid
+	}
 	var engine asr.Engine
 	if s.bridge.localSpeech != nil {
 		engine = s.bridge.localSpeech
@@ -207,8 +211,9 @@ func (s *Server) prepareLocalTranscript(ctx context.Context, q studyTaskInput, e
 		return nil, e
 	}
 	defer f.Close()
-	source := filepath.Join(dir, "material"+path.Ext(q.Path))
-	copy, e := os.OpenFile(source, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	name := "material" + path.Ext(q.Path)
+	source := filepath.Join(dir, name)
+	copy, e := vault.CreateInput(dir, name)
 	if e != nil {
 		return nil, e
 	}
