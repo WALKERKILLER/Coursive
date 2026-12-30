@@ -37,15 +37,15 @@ class _Api extends ShellFixtureApi {
   _Api() {
     responses['/api/courses/os/lectures'] = {
       'course': {'id': 'os', 'title': 'Operating systems'},
-      'lectures': [],
+      'lectures': <dynamic>[],
     };
-    responses['/api/notes'] = [];
+    responses['/api/notes'] = <dynamic>[];
     canvases = [
       {
         'id': 'nb:paper',
         'title': 'Scratchpad',
         'kind': 'notebook',
-        'pack_ids': [],
+        'pack_ids': <dynamic>[],
       },
     ];
   }

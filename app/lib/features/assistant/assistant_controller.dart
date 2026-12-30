@@ -65,7 +65,7 @@ class AssistantController extends ChangeNotifier {
       });
       if (id == sessionId && !_disposed) {
         core.store.restore(next as Map);
-        user.files = List<Map>.from((branchOf(user)?['files'] ?? []) as Iterable<Object?>);
+        user.files = List<Map>.from((branchOf(user)?['files'] ?? <dynamic>[]) as Iterable<Object?>);
       }
       return true;
     } finally {
@@ -659,7 +659,7 @@ class AssistantController extends ChangeNotifier {
       switch (m['role']) {
         case 'user':
           final user = ChatMessage.user('${m['text'] ?? ''}')..turnId = m['turnId'] as String?;
-          user.files = List<Map>.from((branchOf(user)?['files'] ?? []) as Iterable<Object?>);
+          user.files = List<Map>.from((branchOf(user)?['files'] ?? <dynamic>[]) as Iterable<Object?>);
           out.add(user);
         case 'assistant':
           // Consecutive assistant/tool messages render as one turn.

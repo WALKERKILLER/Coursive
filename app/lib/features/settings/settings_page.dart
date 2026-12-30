@@ -257,7 +257,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (_twoPane) return;
     final c = _categories.firstWhere((c) => c.id == id);
     Navigator.of(context).push(
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         builder: (_) => Scaffold(
           appBar: AppBar(title: Text(c.title)),
           body: _pane(c, header: false),

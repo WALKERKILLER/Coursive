@@ -46,9 +46,9 @@ class NavigationApi extends fixture.FixtureApi {
       'revision': 1,
       'id': 'saved',
       'draft': 'still here',
-      'query': {'objects': [], 'selection': {}},
+      'query': {'objects': <dynamic>[], 'selection': <dynamic, dynamic>{}},
       'context_scope': 'course',
-      'draft_attachments': [],
+      'draft_attachments': <dynamic>[],
       'turns': [
         {
           'id': 'turn',

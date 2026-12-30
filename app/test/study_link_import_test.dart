@@ -173,7 +173,7 @@ void main() {
       expect(StudyTranscript.read(raw), isNull);
       for (final bad in [
         1,
-        {},
+        <dynamic, dynamic>{},
         {...track, 'video_sha256': 123},
         {
           ...track,

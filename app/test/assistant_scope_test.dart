@@ -25,12 +25,12 @@ class _Api extends Api {
             'title': '牛顿定律',
           },
         ],
-        '/agent/sessions/bot-1' => {'kind': 'bot', 'messages': []},
+        '/agent/sessions/bot-1' => {'kind': 'bot', 'messages': <dynamic>[]},
         '/agent/sessions/phy-1' => {
           'kind': 'course',
           'course_id': 'PHY',
           'course': '大学物理',
-          'messages': [],
+          'messages': <dynamic>[],
         },
         _ => const {},
       };

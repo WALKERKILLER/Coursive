@@ -190,7 +190,7 @@ void _play(BuildContext context, Lecture lecture) {
   final startInCanvas = context.read<UiPrefs>().lectureCanvas;
   final tile = context.findAncestorStateOfType<_ContinueTileState>();
   Navigator.of(context, rootNavigator: true).push(
-    MaterialPageRoute(
+    MaterialPageRoute<void>(
       builder: (_) => PlayerPage(
         lectureId: lecture.id,
         startInCanvas: startInCanvas,

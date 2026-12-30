@@ -20,7 +20,7 @@ Map page(int n) => {
   'width': 1200,
   'height': 800,
   'text': 'Page $n',
-  'boxes': [],
+  'boxes': <dynamic>[],
 };
 
 class PDFApi extends FixtureApi {

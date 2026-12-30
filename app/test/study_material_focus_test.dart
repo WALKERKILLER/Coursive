@@ -157,7 +157,7 @@ void main() {
         expect(
           api.uploads,
           cancel
-              ? []
+              ? <dynamic>[]
               : [
                   [1, 2, 3],
                 ],

@@ -275,7 +275,7 @@ class _NodeRenderer {
               node['id'],
         );
         final press = node['onPress'];
-        final spec = press is Map ? press : const {};
+        final spec = press is Map ? press : const <dynamic, dynamic>{};
         final action = _bounded(node['action'] ?? spec['action']);
         final args = _resolve(node['args'] ?? spec['args']);
         void open() {

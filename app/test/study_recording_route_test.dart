@@ -85,7 +85,7 @@ void main() {
             'title': 'Seminar recording',
             'has_playback': true,
           },
-          'assets': [],
+          'assets': <dynamic>[],
         };
       final requests = <_Request>[], boundary = GlobalKey();
       await loadDeskCaptureFonts(t);

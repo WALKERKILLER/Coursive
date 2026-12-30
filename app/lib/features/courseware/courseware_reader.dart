@@ -179,7 +179,7 @@ class _CoursewareReaderPageState extends State<_CoursewareReaderPage> {
                       if (!tocPane && doc.headings.isNotEmpty)
                         IconButton(
                           tooltip: l10n.commonContents,
-                          onPressed: () => showModalBottomSheet(
+                          onPressed: () => showModalBottomSheet<void>(
                             context: context,
                             showDragHandle: true,
                             builder: (s) => SizedBox(

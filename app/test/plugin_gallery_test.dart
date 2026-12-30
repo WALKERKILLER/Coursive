@@ -112,7 +112,7 @@ void main() {
       await t.pump();
       expect(store.requests, hasLength(2));
       store.requests.last.complete({
-        'plugins': [],
+        'plugins': <dynamic>[],
         'index': {'error': ''},
       });
       await t.pumpAndSettle();
@@ -146,7 +146,7 @@ void main() {
       await t.tap(find.text(l10n.commonRefresh));
       await t.pump();
       expect(store.requests, hasLength(3));
-      store.requests.last.complete({'plugins': []});
+      store.requests.last.complete({'plugins': <dynamic>[]});
       await t.pumpAndSettle();
       await t.pumpWidget(const SizedBox());
       store.dispose();
@@ -170,8 +170,8 @@ void main() {
                     'kind': 'source',
                     'native': true,
                     'copyKey': 'unknown',
-                    'files': [],
-                    'config': {},
+                    'files': <dynamic>[],
+                    'config': <dynamic, dynamic>{},
                   },
                 ],
                 install: (_, _) async => fail('installation'),

@@ -364,7 +364,7 @@ class _BotPageState extends State<BotPage> {
       }
     }
     if (!mounted) return;
-    await showModalBottomSheet(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

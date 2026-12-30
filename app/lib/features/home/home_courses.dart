@@ -166,7 +166,7 @@ class HomeCoursesTile extends StatelessWidget {
 }
 
 void _openCourse(BuildContext context, Course course) => Navigator.of(context)
-    .push(MaterialPageRoute(builder: (_) => CoursePage(courseId: course.id)));
+    .push(MaterialPageRoute<void>(builder: (_) => CoursePage(courseId: course.id)));
 
 /// A course in a row: its glyph, title and teacher.
 class _CourseRow extends StatelessWidget {

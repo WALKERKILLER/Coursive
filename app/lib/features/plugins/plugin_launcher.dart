@@ -58,7 +58,7 @@ class PluginPageLauncher extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => page.hostRendered
                 ? Navigator.of(context, rootNavigator: true).push(
-                    MaterialPageRoute(
+                    MaterialPageRoute<void>(
                       builder: (_) => PluginPageOutlet(page: page),
                     ),
                   )

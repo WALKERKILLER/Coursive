@@ -57,7 +57,7 @@ class StudySrs {
         'stability': stability,
         'difficulty': difficulty,
         'due_ms': due,
-        'history': List.unmodifiable(entries),
+        'history': List<dynamic>.unmodifiable(entries),
       }),
     );
   }

@@ -17,9 +17,9 @@ Map<String, dynamic> _summary({required bool empty}) {
       {'date': '2026-10-02', ...zero},
       {'date': '2026-10-03', ...(empty ? zero : day)},
     ],
-    'by_model': empty ? [] : [{'key': 'deepseek/deepseek-chat', ...totals}],
-    'by_purpose': empty ? [] : [{'key': 'chat', ...totals}],
-    'by_session': empty ? [] : [{'key': 's1', 'title': '第一章复习', ...totals}],
+    'by_model': empty ? <dynamic>[] : [{'key': 'deepseek/deepseek-chat', ...totals}],
+    'by_purpose': empty ? <dynamic>[] : [{'key': 'chat', ...totals}],
+    'by_session': empty ? <dynamic>[] : [{'key': 's1', 'title': '第一章复习', ...totals}],
   };
 }
 

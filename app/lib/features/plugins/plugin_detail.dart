@@ -118,7 +118,7 @@ class _PluginDetailViewState extends State<PluginDetailView> {
         installed != null &&
         ((schema?['properties'] as Map?)?.isNotEmpty ?? false);
     final abilities = installed == null
-        ? const []
+        ? const <dynamic>[]
         : [...jsonList(installed['tools']), ...jsonList(installed['skills'])];
     final official = p['official'] == true;
     final homepage = '${p['homepage'] ?? ''}';

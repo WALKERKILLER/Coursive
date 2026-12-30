@@ -7,12 +7,12 @@ class Space {
       courseId = json['courseId'] as String?,
       title = json['title'] as String,
       state = json['state'] as String,
-      roots = List<String>.from((json['materialRoots'] ?? const []) as Iterable<Object?>),
-      timelines = List<Map>.from((json['timelineMaterials'] ?? const []) as Iterable<Object?>),
-      canvases = List<String>.from((json['canvases'] ?? const []) as Iterable<Object?>),
-      conversations = List<String>.from((json['conversations'] ?? const []) as Iterable<Object?>),
-      linkedCanvases = List<String>.from((json['linkedCanvases'] ?? const []) as Iterable<Object?>),
-      capabilities = List<String>.from((json['capabilities'] ?? const []) as Iterable<Object?>);
+      roots = List<String>.from((json['materialRoots'] ?? const <dynamic>[]) as Iterable<Object?>),
+      timelines = List<Map>.from((json['timelineMaterials'] ?? const <dynamic>[]) as Iterable<Object?>),
+      canvases = List<String>.from((json['canvases'] ?? const <dynamic>[]) as Iterable<Object?>),
+      conversations = List<String>.from((json['conversations'] ?? const <dynamic>[]) as Iterable<Object?>),
+      linkedCanvases = List<String>.from((json['linkedCanvases'] ?? const <dynamic>[]) as Iterable<Object?>),
+      capabilities = List<String>.from((json['capabilities'] ?? const <dynamic>[]) as Iterable<Object?>);
   final String id, title, state;
   final String? courseId;
   final List<String> roots,

@@ -275,7 +275,7 @@ void main() {
       'GET /api/plugin-actions/state?pluginId=web-probe&viewId=probe': (_) => {
         'viewId': 'probe',
         'revision': 0,
-        'state': {},
+        'state': <dynamic, dynamic>{},
       },
     });
     const page = PluginPageContribution(

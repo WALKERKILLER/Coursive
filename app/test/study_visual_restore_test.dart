@@ -74,7 +74,7 @@ class RestoredApi extends fixture.FixtureApi {
       'revision': 2,
       'id': 'saved',
       'draft': '没看懂',
-      'turns': [],
+      'turns': <dynamic>[],
       'allow_images': true,
       'query': {
         'objects': ['page'],
@@ -125,7 +125,7 @@ class RestoredApi extends fixture.FixtureApi {
       }
     }
     return {
-      'sources': (query['objects'] as List).contains('page') ? [item] : [],
+      'sources': (query['objects'] as List).contains('page') ? [item] : <dynamic>[],
     };
   }
 }
@@ -156,14 +156,14 @@ void main() {
     expect(
       studyVisualBindingChanged('object-page', before, {
         ...after,
-        'objects': [],
+        'objects': <dynamic>[],
       }),
       true,
     );
     expect(
       studyVisualBindingChanged('object-page', before, {
         ...after,
-        'selection': {},
+        'selection': <dynamic, dynamic>{},
       }),
       true,
     );

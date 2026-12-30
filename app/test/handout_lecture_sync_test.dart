@@ -69,7 +69,7 @@ class _Board extends f.FixtureApi {
     for (final id in ['a', 'b']) {
       responses['/api/lectures/$id'] = {
         'lecture': {'id': id, 'has_playback': true},
-        'assets': [],
+        'assets': <dynamic>[],
       };
     }
   }
@@ -441,7 +441,7 @@ void main() {
       };
       api.responses['/api/lectures/$id/media'] = {
         'transcript_only': true,
-        'streams': [],
+        'streams': <dynamic>[],
         'duration': 1800,
         'source_url': 'https://$host/watch?lesson=1',
       };

@@ -285,7 +285,7 @@ class _AppShellState extends State<AppShell> {
           () {
             Navigator.of(
               context,
-            ).push(MaterialPageRoute(builder: (_) => const LibrarySyncPage()));
+            ).push(MaterialPageRoute<void>(builder: (_) => const LibrarySyncPage()));
           },
         ),
       if (app.parsing > 0)

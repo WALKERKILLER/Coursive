@@ -44,7 +44,7 @@ class SettingsAssistantSettings extends StatelessWidget {
           onTap: () => Navigator.of(
             context,
             rootNavigator: true,
-          ).push(MaterialPageRoute(builder: (_) => const ModelsPage())),
+          ).push(MaterialPageRoute<void>(builder: (_) => const ModelsPage())),
         ),
         _VisionModelTile(a: a),
         ListTile(
@@ -61,7 +61,7 @@ class SettingsAssistantSettings extends StatelessWidget {
           onTap: () => Navigator.of(
             context,
             rootNavigator: true,
-          ).push(MaterialPageRoute(builder: (_) => const BotPage())),
+          ).push(MaterialPageRoute<void>(builder: (_) => const BotPage())),
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
@@ -82,7 +82,7 @@ class SettingsAssistantSettings extends StatelessWidget {
           onTap: () => Navigator.of(
             context,
             rootNavigator: true,
-          ).push(MaterialPageRoute(builder: (_) => const UsagePage())),
+          ).push(MaterialPageRoute<void>(builder: (_) => const UsagePage())),
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,

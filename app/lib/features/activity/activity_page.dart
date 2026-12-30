@@ -385,7 +385,7 @@ class _ActivityPageState extends State<ActivityPage> with _LiveActivity {
                               trailing: fmtMinutes(_int(c['minutes'])),
                               onTap: '${c['course_id'] ?? ''}'.isEmpty
                                   ? null
-                                  : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CoursePage(courseId: '${c['course_id']}'))),
+                                  : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CoursePage(courseId: '${c['course_id']}'))),
                             ),
                         ]),
                 ),
@@ -486,7 +486,7 @@ class _DaySheet extends StatelessWidget {
           ];
           void open(Widget page) {
             Navigator.pop(context);
-            Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => page));
+            Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => page));
           }
 
           return ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(0, 0, 0, Space.xl), children: [

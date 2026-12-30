@@ -645,7 +645,7 @@ mixin CanvasThreadPresentation on CanvasThreadSessionBase {
     if (selected == null || !mounted) return;
     data!['query'] = {
       'objects': selected.toList(),
-      'selection': {},
+      'selection': <dynamic, dynamic>{},
       'include_video': selected.contains('lecture'),
       'video_ms': owner.widget.playheadMs,
       'object_video_ms': {

@@ -138,7 +138,7 @@ void main() {
               'view': {
                 'plugin': 'demo',
                 'kind': 'checklist',
-                'data': {'items': []},
+                'data': {'items': <dynamic>[]},
               },
             },
         ],

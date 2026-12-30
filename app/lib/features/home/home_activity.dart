@@ -10,7 +10,7 @@ import 'home_tile_frame.dart';
 
 void _openActivity(BuildContext context) =>
     Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const ActivityPage()));
+        .push(MaterialPageRoute<void>(builder: (_) => const ActivityPage()));
 
 /// A figure over its label.
 class _Stat extends StatelessWidget {

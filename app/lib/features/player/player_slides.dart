@@ -251,7 +251,7 @@ class _SlidesTabState extends State<PlayerSlidesTab>
     final ctl = widget.ctl;
     final page = PageController(initialPage: start);
     var cur = start;
-    showDialog(
+    showDialog<void>(
       context: context,
       useRootNavigator: true,
       barrierColor: Colors.black87,

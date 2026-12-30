@@ -30,10 +30,10 @@ class StaleConversationApi extends fixture.FixtureApi {
     'draft': '保留我的问题',
     'query': {
       'objects': ['deleted-card', 'text'],
-      'selection': {},
+      'selection': <dynamic, dynamic>{},
       'include_video': false,
     },
-    'turns': [],
+    'turns': <dynamic>[],
   };
   @override
   Future<dynamic> studyContext(String id, Map<String, dynamic> query) async {
@@ -79,7 +79,7 @@ void main() {
       );
     final q = <String, dynamic>{
       'objects': ['page'],
-      'selection': {},
+      'selection': <dynamic, dynamic>{},
       'include_video': false,
       'video_ms': 0,
       'from_ms': 0,
@@ -234,7 +234,7 @@ void main() {
             'stroke_ids': ['gone'],
           },
         }, d)['selection'],
-        {'stroke_ids': []},
+        {'stroke_ids': <dynamic>[]},
       );
     },
   );

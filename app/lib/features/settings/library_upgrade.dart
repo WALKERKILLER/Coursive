@@ -958,7 +958,7 @@ class _LibraryUpgradeActionsState extends State<LibraryUpgradeActions> {
     final running = status['state'] == 'upgrading' || app.frozen;
     final busy = _working || running || status['state'] == 'cleaning';
     final prefs = context.watch<UiPrefs?>();
-    final repairs = status['repairs'] is List ? status['repairs'] as List : const [];
+    final repairs = status['repairs'] is List ? status['repairs'] as List : const <dynamic>[];
     final repairsKey = repairs.isEmpty ? null : jsonEncode({'libraryId': app.session.libraryId, 'repairs': repairs});
     final repairsDismissed = repairsKey != null && (prefs?.dismissedUpgradeRepairs ?? _dismissedRepairs) == repairsKey;
     final action = TextButton.icon(

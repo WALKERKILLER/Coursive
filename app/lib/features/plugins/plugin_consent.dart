@@ -13,7 +13,7 @@ Future<bool> installPlugin(BuildContext context, String source) async {
   final store = context.read<PluginStore>();
   final nav = Navigator.of(context, rootNavigator: true);
   Map<String, dynamic> preview;
-  showDialog(
+  showDialog<void>(
     context: context,
     barrierDismissible: false,
     useRootNavigator: true,
@@ -76,7 +76,7 @@ Future<bool> installPlugin(BuildContext context, String source) async {
     );
     if (grant != true || !context.mounted) return false;
   }
-  showDialog(
+  showDialog<void>(
     context: context,
     barrierDismissible: false,
     useRootNavigator: true,

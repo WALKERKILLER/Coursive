@@ -822,7 +822,7 @@ void main() {
         'body': '原文',
       };
       api.responses['/api/notes/seed-note'] = note;
-      api.responses['/api/lectures/fixture/courseware'] = [];
+      api.responses['/api/lectures/fixture/courseware'] = <dynamic>[];
       final player = FixturePlayer()..notes = [Note(note)];
 
       final key = await open(t, api, player: player, seedLessonMaterials: true);

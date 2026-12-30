@@ -254,7 +254,7 @@ class _PluginsPageState extends State<PluginsPage> {
 
   void _openDetail(Map<String, dynamic> entry) => Navigator.of(context)
       .push(
-        MaterialPageRoute(
+        MaterialPageRoute<void>(
           builder: (_) =>
               PluginDetailPage(entry: entry, onChanged: _loadCatalog),
         ),

@@ -27,7 +27,7 @@ void main() {
     final api = Api('http://127.0.0.1:${server.port}', 'fixture');
     expect(await api.sse('/agent/chat', method: 'POST', body: {}).toList(), [
       {'type': 'text', 'delta': '画布'},
-      {'type': 'done', 'stats': {}},
+      {'type': 'done', 'stats': <dynamic, dynamic>{}},
     ]);
     await served;
   });

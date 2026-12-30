@@ -112,7 +112,7 @@ void main() {
         final api = ProbeApi({
           'id': id,
           'name': id,
-          'models': [],
+          'models': <dynamic>[],
           'access_method': 'oauth',
           'configured': true,
           'key_hint': '…test',

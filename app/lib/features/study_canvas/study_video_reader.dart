@@ -327,7 +327,7 @@ mixin StudyVideoReader on MaterialReaderBase {
     final buildRecording = context.read<RecordingPageBuilder>();
     final origin = document;
     await Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         builder: (_) => Provider<CanvasRecordingPosition>.value(
           value: (id, position) {
             if (mounted && document == origin && id == lecture) {

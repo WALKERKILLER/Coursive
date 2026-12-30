@@ -65,7 +65,7 @@ void seekOrOpenMs(BuildContext context, String lectureId, int milliseconds) {
     return;
   }
   Navigator.of(context, rootNavigator: true).push(
-    MaterialPageRoute(
+    MaterialPageRoute<void>(
       builder: (_) => PlayerPage(
         lectureId: lectureId,
         startMs: startMs,

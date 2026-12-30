@@ -50,7 +50,7 @@ List<CanvasProblem> validateCanvasObject(Object? raw, [String at = '']) {
   final out = <CanvasProblem>[];
   void add(String code, String name) =>
       out.add(CanvasProblem(code, at.isEmpty ? name : '$at.$name'));
-  final o = raw is Map ? raw : const {};
+  final o = raw is Map ? raw : const <dynamic, dynamic>{};
 
   if (o['srs'] != null && StudySrs.read(o['srs']) == null) {
     add('srs-invalid', 'srs');
@@ -74,7 +74,7 @@ List<CanvasProblem> validateCanvasObject(Object? raw, [String at = '']) {
     add('schema-unsupported', 'schemaVersion');
   }
 
-  final g = o['geometry'] is Map ? o['geometry'] as Map : const {};
+  final g = o['geometry'] is Map ? o['geometry'] as Map : const <dynamic, dynamic>{};
   for (final (name, lo, hi) in [
     ('x', -_maxCoordinate, _maxCoordinate),
     ('y', -_maxCoordinate, _maxCoordinate),
@@ -91,7 +91,7 @@ List<CanvasProblem> validateCanvasObject(Object? raw, [String at = '']) {
     add('geometry-invalid', 'geometry.rotation');
   }
 
-  final content = o['content'] is Map ? o['content'] as Map : const {};
+  final content = o['content'] is Map ? o['content'] as Map : const <dynamic, dynamic>{};
   final title = content['title'];
   if (title is! String || title.trim().isEmpty) {
     add('content-invalid', 'content.title');
@@ -108,7 +108,7 @@ List<CanvasProblem> validateCanvasObject(Object? raw, [String at = '']) {
     add('content-invalid', 'content.data');
   }
 
-  final origin = o['createdBy'] is Map ? o['createdBy'] as Map : const {};
+  final origin = o['createdBy'] is Map ? o['createdBy'] as Map : const <dynamic, dynamic>{};
   final plugin = origin['pluginId'];
   if (plugin == null || plugin == '') {
     add('origin-missing', 'createdBy.pluginId');
@@ -126,7 +126,7 @@ List<CanvasProblem> validateCanvasObject(Object? raw, [String at = '']) {
 
   final policy = o['interactionPolicy'] is Map
       ? o['interactionPolicy'] as Map
-      : const {};
+      : const <dynamic, dynamic>{};
   final mode = policy['mode'];
   if (mode == null || mode == '') {
     add('interaction-missing', 'interactionPolicy.mode');
@@ -137,14 +137,14 @@ List<CanvasProblem> validateCanvasObject(Object? raw, [String at = '']) {
     add('interaction-invalid', 'interactionPolicy.stylusHitTest');
   }
 
-  final anchors = o['sourceAnchors'] ?? const [];
+  final anchors = o['sourceAnchors'] ?? const <dynamic>[];
   if (anchors is! List) {
     add('anchor-kind', 'sourceAnchors');
     return out;
   }
   if (anchors.length > _maxAnchors) add('anchor-limit', 'sourceAnchors');
   for (var i = 0; i < anchors.length; i++) {
-    final a = anchors[i] is Map ? anchors[i] as Map : const {};
+    final a = anchors[i] is Map ? anchors[i] as Map : const <dynamic, dynamic>{};
     _validateAnchor(a, (code, name) => add(code, 'sourceAnchors[$i].$name'));
   }
   return out;
@@ -239,7 +239,7 @@ void _validateAnchor(Map a, void Function(String, String) add) {
       }
       final strokes = a['strokeIds'] is List
           ? a['strokeIds'] as List
-          : const [];
+          : const <dynamic>[];
       if (strokes.isEmpty || strokes.length > _maxStrokes) {
         add('anchor-invalid', 'strokeIds');
       }
@@ -417,13 +417,13 @@ class StudyPluginBatch {
     required int edit,
   }) {
     if (raw is! Map) throw const FormatException('画布批次应为对象');
-    final writes = raw['objects'] ?? const [],
-        deletes = raw['delete'] ?? const [];
+    final writes = raw['objects'] ?? const <dynamic>[],
+        deletes = raw['delete'] ?? const <dynamic>[];
     if (writes is! List || deletes is! List) {
       throw const FormatException('画布批次的 objects 和 delete 应为列表');
     }
-    final add = raw['edges'] ?? const [],
-        remove = raw['remove_edges'] ?? const [];
+    final add = raw['edges'] ?? const <dynamic>[],
+        remove = raw['remove_edges'] ?? const <dynamic>[];
     if (add is! List ||
         remove is! List ||
         add.length + remove.length > canvasMaxBatch) {
