@@ -54,7 +54,10 @@
     { "id": "download.start", "title": "Download lecture video, slides or transcript", "effect": "reversible",
       "assistant": ["download"],
       "external": ["request_lecture_download"],
-      "routes": ["POST /api/jobs", "POST /api/lms/download"] },
+      "routes": ["POST /api/jobs", "POST /api/lms/download", "POST /api/devices/work", "DELETE /api/devices/work", "DELETE /api/devices/work/{id}"],
+      "remote": { "type": "object", "required": ["lecture_id", "kind"], "properties": {
+        "lecture_id": { "type": "string", "pattern": "^\\S+$" },
+        "kind": { "type": "string", "enum": ["slides", "transcript"] } } } },
     { "id": "download.manage", "title": "Pause, resume, retry or cancel downloads", "effect": "reversible",
       "assistant": ["manage_downloads"],
       "routes": ["POST /api/jobs/{id}/{action}", "POST /api/jobs/bulk", "DELETE /api/jobs/{id}", "POST /api/jobs/clear"] },

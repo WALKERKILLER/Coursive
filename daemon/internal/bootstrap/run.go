@@ -279,6 +279,7 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 		link.Changed = func() { bus.Publish("devices_changed", nil) }
 		link.Here = srv.Here
 		srv.ServeCards(link)
+		srv.ServeWork(link)
 		link.Elsewhere = func() { bus.Publish("places_changed", nil) }
 		g.closeWith(link.Close)
 	}
@@ -298,6 +299,7 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 		}
 		g.Go(func() { link.Run(ctx) })
 		g.Go(func() { srv.FollowCards(ctx, link) })
+		g.Go(func() { srv.FollowWork(ctx, link) })
 	}
 	g.handler = srv.Handler()
 	g.Go(func() { reg.Refresh(ctx) })

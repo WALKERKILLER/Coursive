@@ -101,7 +101,7 @@ func TestJournalRecoveryWithoutDB(t *testing.T) {
 func domainSnapshot(t *testing.T, l *Library) map[string][]string {
 	t.Helper()
 	out := map[string][]string{}
-	for _, table := range []string{"courses", "lectures", "assets", "slides", "segments", "notes", "schedule", "timeline", "activity", "quizzes", "quiz_attempts", "learning.playback", "learning.bookmarks", "learning.canvas_visits", "learning.course_preferences", "device.jobs", "device.settings", "device.desk_viewports", "device.activity_reports", "device.media_bindings", "device.sync_cursors", "device.sync_outbox"} {
+	for _, table := range []string{"courses", "lectures", "assets", "slides", "segments", "notes", "schedule", "timeline", "activity", "quizzes", "quiz_attempts", "learning.playback", "learning.bookmarks", "learning.canvas_visits", "learning.course_preferences", "device.jobs", "device.settings", "device.desk_viewports", "device.activity_reports", "device.remote_work", "device.media_bindings", "device.sync_cursors", "device.sync_outbox"} {
 		rows, err := l.Store.DB.Query("SELECT * FROM " + table)
 		if err != nil {
 			t.Fatal(err)

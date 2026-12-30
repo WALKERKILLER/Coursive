@@ -12112,4 +12112,89 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get devicesApproveHint => '本机上等待确认的操作也会显示在这台设备，可以同意或忽略。授权设置、账号和云端上传仍需在本机确认';
+
+  @override
+  String get devicesRun => '允许交给本机处理任务';
+
+  @override
+  String get devicesRunHint => '这台设备可以让本机下载 PPT 截图或转写课程，完成后同步过去。使用本机的登录状态、转写设置和存储空间';
+
+  @override
+  String get remoteWorkHere => '在这台设备上';
+
+  @override
+  String remoteWorkOn(Object device) {
+    return '交给「$device」';
+  }
+
+  @override
+  String remoteWorkOnOffline(Object device) {
+    return '交给「$device」（未连接）';
+  }
+
+  @override
+  String get remoteWorkSaved => '由所选设备处理，完成后同步到这里';
+
+  @override
+  String get remoteWorkNoVideo => '视频需要在那台设备上下载';
+
+  @override
+  String get remoteWorkAsrHint => '使用那台设备的转写设置';
+
+  @override
+  String remoteWorkAsk(Object device) {
+    return '交给「$device」';
+  }
+
+  @override
+  String remoteWorkAsked(Object device) {
+    return '已交给「$device」，可在「下载」中查看进度';
+  }
+
+  @override
+  String remoteWorkAskedLater(Object device) {
+    return '「$device」24 小时内连接后会开始处理';
+  }
+
+  @override
+  String get remoteWorkSection => '其他设备上的任务';
+
+  @override
+  String get remoteWorkClear => '清除已结束';
+
+  @override
+  String get remoteWorkForget => '移除记录';
+
+  @override
+  String remoteWorkWaiting(Object device, Object time) {
+    return '等待「$device」连接，$time后失效';
+  }
+
+  @override
+  String remoteWorkUnknown(Object device) {
+    return '正在确认「$device」是否收到';
+  }
+
+  @override
+  String remoteWorkRunning(Object device) {
+    return '「$device」正在处理';
+  }
+
+  @override
+  String remoteWorkProgress(Object device, Object percent) {
+    return '「$device」正在处理 · $percent%';
+  }
+
+  @override
+  String remoteWorkArriving(Object device) {
+    return '「$device」已完成，等待同步到这台设备';
+  }
+
+  @override
+  String get remoteWorkDone => '已同步到这台设备';
+
+  @override
+  String remoteWorkExpired(Object device) {
+    return '「$device」一直没有连接，任务已过期';
+  }
 }

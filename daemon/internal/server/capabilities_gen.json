@@ -122,7 +122,27 @@
 		"effect": "reversible",
 		"tools": [
 			"request_lecture_download"
-		]
+		],
+		"remote": {
+			"type": "object",
+			"required": [
+				"lecture_id",
+				"kind"
+			],
+			"properties": {
+				"lecture_id": {
+					"type": "string",
+					"pattern": "^\\S+$"
+				},
+				"kind": {
+					"type": "string",
+					"enum": [
+						"slides",
+						"transcript"
+					]
+				}
+			}
+		}
 	},
 	{
 		"id": "download.manage",

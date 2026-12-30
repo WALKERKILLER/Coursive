@@ -339,18 +339,19 @@ class _DevicesPageState extends State<DevicesPage> {
                   sync: _sync,
                   unsent: _unsent,
                   canShare: devices.canInvite && _sync['peer'] != device.id,
+                  canRun: devices.canInvite,
                   joining: _joining == device.id,
                   enabled: !_busy,
                   syncNow: () => _syncWith(device),
                   retry: () => _call('POST', '/api/sync/run').ignore(),
-                  allow: ({sync, presence, approve}) => _do(
+                  allow: ({sync, presence, approve, run}) => _do(
                     'PATCH',
                     '/api/devices/${device.id}',
                     Grants(
                       sync: sync ?? device.grants.sync,
                       presence: presence ?? device.grants.presence,
                       approve: approve ?? device.grants.approve,
-                      run: device.grants.run,
+                      run: run ?? device.grants.run,
                     ).toJson(),
                   ),
                   remove: () => _remove(device),
@@ -433,6 +434,7 @@ class _DeviceTile extends StatelessWidget {
     required this.sync,
     required this.unsent,
     required this.canShare,
+    required this.canRun,
     required this.joining,
     required this.enabled,
     required this.syncNow,
@@ -447,9 +449,12 @@ class _DeviceTile extends StatelessWidget {
 
   /// Whether this computer can be the one that [device] syncs with.
   final bool canShare;
+
+  /// Whether this computer can work for [device].
+  final bool canRun;
   final bool joining, enabled;
   final VoidCallback syncNow, retry, remove;
-  final void Function({bool? sync, bool? presence, bool? approve}) allow;
+  final void Function({bool? sync, bool? presence, bool? approve, bool? run}) allow;
 
   /// One state, whether it needs attention, and at most one action for it.
   (String, bool, (String, VoidCallback)?) _state() {
@@ -526,6 +531,14 @@ class _DeviceTile extends StatelessWidget {
           value: device.grants.approve,
           onChanged: enabled ? (on) => allow(approve: on) : null,
         ),
+        if (canRun)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(l10n.devicesRun),
+            subtitle: Text(l10n.devicesRunHint),
+            value: device.grants.run,
+            onChanged: enabled ? (on) => allow(run: on) : null,
+          ),
         if (device.addresses.isNotEmpty) Text(l10n.devicesAddresses(device.addresses.join('  ')), style: small),
         SelectableText(l10n.devicesFingerprint(device.id), style: small),
         const SizedBox(height: Space.sm),

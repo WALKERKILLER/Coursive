@@ -26,6 +26,7 @@ func linkNode(t *testing.T, s *Server, data string) (*devicelink.Node, string) {
 	n.Here = s.Here
 	n.Changed = func() { s.Bus.Publish("devices_changed", nil) }
 	s.ServeCards(n)
+	s.ServeWork(n)
 	return n, address
 }
 

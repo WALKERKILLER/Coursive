@@ -40,6 +40,7 @@ var clientTypes = []struct {
 	{of: reflect.TypeFor[devicelink.Invitation](), app: "receives"},
 	{of: reflect.TypeFor[placesElsewhere](), app: "receives"},
 	{of: reflect.TypeFor[pendingCards](), app: "receives"},
+	{of: reflect.TypeFor[workList](), app: "receives"},
 	{of: reflect.TypeFor[cardAnswer](), app: "sends"},
 	{of: reflect.TypeFor[cardOutcome](), app: "receives"},
 	{of: reflect.TypeFor[inviteDevice](), app: "sends"},

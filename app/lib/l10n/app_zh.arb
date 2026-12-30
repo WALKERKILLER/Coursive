@@ -6422,5 +6422,83 @@
     }
   },
   "devicesApprove": "允许处理助手的请求",
-  "devicesApproveHint": "本机上等待确认的操作也会显示在这台设备，可以同意或忽略。授权设置、账号和云端上传仍需在本机确认"
+  "devicesApproveHint": "本机上等待确认的操作也会显示在这台设备，可以同意或忽略。授权设置、账号和云端上传仍需在本机确认",
+  "devicesRun": "允许交给本机处理任务",
+  "devicesRunHint": "这台设备可以让本机下载 PPT 截图或转写课程，完成后同步过去。使用本机的登录状态、转写设置和存储空间",
+  "remoteWorkHere": "在这台设备上",
+  "remoteWorkOn": "交给「{device}」",
+  "@remoteWorkOn": {
+    "placeholders": {
+      "device": {}
+    }
+  },
+  "remoteWorkOnOffline": "交给「{device}」（未连接）",
+  "@remoteWorkOnOffline": {
+    "placeholders": {
+      "device": {}
+    }
+  },
+  "remoteWorkSaved": "由所选设备处理，完成后同步到这里",
+  "remoteWorkNoVideo": "视频需要在那台设备上下载",
+  "remoteWorkAsrHint": "使用那台设备的转写设置",
+  "remoteWorkAsk": "交给「{device}」",
+  "@remoteWorkAsk": {
+    "placeholders": {
+      "device": {}
+    }
+  },
+  "remoteWorkAsked": "已交给「{device}」，可在「下载」中查看进度",
+  "@remoteWorkAsked": {
+    "placeholders": {
+      "device": {}
+    }
+  },
+  "remoteWorkAskedLater": "「{device}」24 小时内连接后会开始处理",
+  "@remoteWorkAskedLater": {
+    "placeholders": {
+      "device": {}
+    }
+  },
+  "remoteWorkSection": "其他设备上的任务",
+  "remoteWorkClear": "清除已结束",
+  "remoteWorkForget": "移除记录",
+  "remoteWorkWaiting": "等待「{device}」连接，{time}后失效",
+  "@remoteWorkWaiting": {
+    "placeholders": {
+      "device": {},
+      "time": {}
+    }
+  },
+  "remoteWorkUnknown": "正在确认「{device}」是否收到",
+  "@remoteWorkUnknown": {
+    "placeholders": {
+      "device": {}
+    }
+  },
+  "remoteWorkRunning": "「{device}」正在处理",
+  "@remoteWorkRunning": {
+    "placeholders": {
+      "device": {}
+    }
+  },
+  "remoteWorkProgress": "「{device}」正在处理 · {percent}%",
+  "@remoteWorkProgress": {
+    "placeholders": {
+      "device": {},
+      "percent": {}
+    }
+  },
+  "remoteWorkArriving": "「{device}」已完成，等待同步到这台设备",
+  "@remoteWorkArriving": {
+    "placeholders": {
+      "device": {}
+    }
+  },
+  "remoteWorkDone": "已同步到这台设备",
+  "remoteWorkExpired": "「{device}」一直没有连接，任务已过期",
+  "@remoteWorkExpired": {
+    "placeholders": {
+      "device": {}
+    }
+  }
 }
