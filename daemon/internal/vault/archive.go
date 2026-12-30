@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -144,9 +145,37 @@ func (x *extractor) directory(rel string, mode os.FileMode) error {
 		return err
 	}
 	if x.Overwrite {
-		return x.root.Chmod(name, mode.Perm()|0o700)
+		return chmodDirectory(x.root, name, mode.Perm()|0o700)
 	}
 	return nil
+}
+
+// chmodDirectory avoids (*os.Root).Chmod on Unix: Go's Linux implementation
+// invokes fchmodat2 (Linux 6.6, syscall 452), which Android's Zygote seccomp
+// filter terminates with SIGSYS instead of returning ENOSYS.
+func chmodDirectory(root *os.Root, name string, perm os.FileMode) error {
+	if runtime.GOOS == "windows" {
+		return root.Chmod(name, perm)
+	}
+	linfo, err := root.Lstat(name)
+	if err != nil {
+		return err
+	}
+	if !linfo.IsDir() {
+		return fmt.Errorf("解包目录已被占用 %q", name)
+	}
+	d, err := root.Open(name)
+	if err != nil {
+		return err
+	}
+	opened, err := d.Stat()
+	if err == nil && !os.SameFile(linfo, opened) {
+		err = fmt.Errorf("解包目录已被替换 %q", name)
+	}
+	if err == nil {
+		err = d.Chmod(perm)
+	}
+	return errors.Join(err, d.Close())
 }
 
 func (x *extractor) prepare(rel string) error {
@@ -185,6 +214,9 @@ func (x *extractor) file(rel string, mode os.FileMode, size int64, r io.Reader) 
 		return err
 	}
 	n, err := io.Copy(f, io.LimitReader(r, limit+1))
+	if err == nil && n <= limit && n == size && x.Overwrite {
+		err = f.Chmod(perm)
+	}
 	closeErr := f.Close()
 	switch {
 	case n > limit:
@@ -199,9 +231,6 @@ func (x *extractor) file(rel string, mode os.FileMode, size int64, r io.Reader) 
 		return err
 	}
 	x.remaining -= n
-	if x.Overwrite {
-		return x.root.Chmod(name, perm)
-	}
 	return nil
 }
 

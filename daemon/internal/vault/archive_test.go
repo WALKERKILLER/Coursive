@@ -228,3 +228,29 @@ func TestArchiveFilterAndExclusiveCreation(t *testing.T) {
 		t.Fatal("existing file was not protected", err)
 	}
 }
+
+func TestArchiveOverwriteUpdatesModesWithoutRootChmod(t *testing.T) {
+	dir := t.TempDir()
+	first := testTar(t,
+		archiveEntry{name: "etc", kind: tar.TypeDir},
+		archiveEntry{name: "etc/run.sh", body: "#!/bin/sh\n"},
+	)
+	if err := ExtractTar(bytes.NewReader(first), dir, ExtractOptions{Overwrite: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(dir, "etc"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(dir, "etc", "run.sh"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := ExtractTar(bytes.NewReader(first), dir, ExtractOptions{Overwrite: true}); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Lstat(filepath.Join(dir, "etc")); err != nil || fi.Mode().Perm()&0o755 != 0o755 {
+		t.Fatalf("dir mode = %v, %v", fi, err)
+	}
+	if fi, err := os.Lstat(filepath.Join(dir, "etc", "run.sh")); err != nil || fi.Mode().Perm()&0o755 != 0o755 {
+		t.Fatalf("file mode = %v, %v", fi, err)
+	}
+}
