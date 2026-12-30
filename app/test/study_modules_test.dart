@@ -26,12 +26,12 @@ class AnswerApi extends fixture.FixtureApi {
         'blocks': [
           {'type': 'paragraph', 'text': 'must not apply'},
         ],
-        'source_ids': [],
+        'source_ids': <dynamic>[],
       },
     ],
     'sources': sources,
-    'editable_ids': [],
-    'trace': [],
+    'editable_ids': <dynamic>[],
+    'trace': <dynamic>[],
   };
 }
 

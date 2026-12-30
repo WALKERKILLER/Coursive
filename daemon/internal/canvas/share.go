@@ -5,14 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/walkerkiller/coursive/daemon/internal/canvasbundle"
 	"github.com/walkerkiller/coursive/daemon/internal/portable"
-)
-
-const (
-	ShareResults   = canvasbundle.Share
-	PrivateCopy    = canvasbundle.Private
-	OfflineArchive = canvasbundle.Archive
 )
 
 // A portable identity may have both a source and a local fingerprint.

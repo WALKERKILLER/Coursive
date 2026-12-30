@@ -17,7 +17,7 @@ mixin StudyCardMemory on EditingBase {
   Future<void> editCardMemory(StudyCard card) async {
     final Map memory;
     try {
-      memory = (((await widget.api.canvasMemory(canvasId) as Map)['cards'] as Map?)?[card.id] ?? const {}) as Map<dynamic, dynamic>;
+      memory = (((await widget.api.canvasMemory(canvasId) as Map)['cards'] as Map?)?[card.id] ?? const <dynamic, dynamic>{}) as Map<dynamic, dynamic>;
     } catch (e) {
       if (mounted) toast(l10n.commonActionFailed(errorText(e)), kind: ToastKind.error);
       return;

@@ -158,8 +158,8 @@ void main() {
                   'lectures': [
                     {'lecture_id': 'L1', 'title': '第 3 讲 傅里叶变换', 'course_title': '信号与系统', 'kind': 'read', 'seconds': 1500},
                   ],
-                  'notes': [],
-                  'transcribed': [],
+                  'notes': <dynamic>[],
+                  'transcribed': <dynamic>[],
                 }
               : {
             'days': [
@@ -168,7 +168,7 @@ void main() {
             ],
             'streak': {'current': 2, 'longest': 9},
             'totals': {'minutes': 75, 'active_days': 2},
-            'courses': [],
+            'courses': <dynamic>[],
           },
         ),
       ),

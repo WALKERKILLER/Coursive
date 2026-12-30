@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/asr"
 	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/dl"
 	"github.com/walkerkiller/coursive/daemon/internal/jobs"
-	"github.com/walkerkiller/coursive/daemon/internal/localasr"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -402,6 +402,6 @@ func (s *Server) withinDownloadQuota(ctx context.Context, a *appAction, q studyT
 	if n > 4 {
 		return false
 	}
-	free, e := localasr.AvailableBytes(s.Lib.Root)
+	free, e := asr.AvailableBytes(s.Lib.Root)
 	return e == nil && free > int64(n)*(512<<20)+(2<<30)
 }

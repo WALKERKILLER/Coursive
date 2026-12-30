@@ -157,7 +157,7 @@ class _UsagePageState extends State<UsagePage> {
   }
 
   void _openCalls(CallFilter f) => Navigator.of(context).push(
-    MaterialPageRoute(
+    MaterialPageRoute<void>(
       builder: (_) => CallLogPage(filter: f, fetch: widget.fetch),
     ),
   );

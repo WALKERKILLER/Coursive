@@ -85,7 +85,7 @@ void main() {
       final live = store.load();
       app.api.pending.last.complete({
         'plugins': [
-          {'id': 'words', 'state': 'disabled', 'granted': []},
+          {'id': 'words', 'state': 'disabled', 'granted': <dynamic>[]},
         ],
         'services': [
           {'id': 'document.parse'},

@@ -7,11 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/walkerkiller/coursive/daemon/internal/media"
 )
 
-type singleChunk struct{ media.MediaProvider }
+type singleChunk struct{ nativeMedia }
 
 func (singleChunk) Duration(context.Context, string, bool) (float64, error) { return 1, nil }
 

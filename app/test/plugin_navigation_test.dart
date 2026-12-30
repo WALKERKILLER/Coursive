@@ -173,7 +173,7 @@ void main() {
                   'id': 'deck',
                   'route': 'review',
                   'title': 'page-$owner',
-                  'document': {},
+                  'document': <dynamic, dynamic>{},
                 },
               ],
             },

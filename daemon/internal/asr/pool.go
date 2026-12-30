@@ -17,7 +17,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/walkerkiller/coursive/daemon/internal/media"
 	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
@@ -106,12 +105,18 @@ type cached struct {
 	by string
 }
 
+// nativeMedia is what the pool needs from a platform decoder; nil means ffmpeg.
+type nativeMedia interface {
+	Duration(ctx context.Context, source string, requireVideo bool) (float64, error)
+	Audio(ctx context.Context, source, output string, start, end float64) error
+}
+
 // Pool spreads transcription over the free channels: long audio is cut into
 // overlapping chunks, each chunk goes to a healthy channel with a free slot,
 // and a failing channel cools down while others take over. Finished chunks
 // are remembered, so a retried job only redoes what is missing.
 type Pool struct {
-	Media         media.MediaProvider
+	Media         nativeMedia
 	mu            sync.Mutex
 	wake          chan struct{}
 	chans         []*channel

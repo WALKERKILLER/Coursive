@@ -129,7 +129,7 @@ class _CourseDocumentsState extends State<CourseDocuments> {
                       icon: const Icon(Icons.note_add_outlined),
                       onPressed: () => Navigator.push(
                         context,
-                        MaterialPageRoute(
+                        MaterialPageRoute<void>(
                           builder: (_) =>
                               MarkdownMaterialPage.create(widget.courseId),
                         ),
@@ -152,7 +152,7 @@ class _CourseDocumentsState extends State<CourseDocuments> {
                         ? openCanvasSummary(context, n)
                         : Navigator.push(
                             context,
-                            MaterialPageRoute(
+                            MaterialPageRoute<void>(
                               builder: (_) =>
                                   MarkdownMaterialPage.note(n['id'] as String?),
                             ),

@@ -98,7 +98,7 @@ class _UnifiedResultsState extends State<UnifiedResults> {
       case 'note':
         Navigator.push(
           context,
-          MaterialPageRoute(
+          MaterialPageRoute<void>(
             builder: (_) => MarkdownMaterialPage.note(h['note_id'] as String?),
           ),
         );

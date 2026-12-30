@@ -46,7 +46,7 @@ Future<void> createDocument(BuildContext context, String courseId) async {
   if (!canvas) {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => MarkdownMaterialPage.create(courseId)),
+      MaterialPageRoute<void>(builder: (_) => MarkdownMaterialPage.create(courseId)),
     );
     return;
   }

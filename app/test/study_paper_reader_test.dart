@@ -20,7 +20,7 @@ class _PaperApi extends fixture.FixtureApi {
       'file': 'page-$page.png',
       'width': 600,
       'height': 800,
-      'boxes': [],
+      'boxes': <dynamic>[],
     };
   }
 

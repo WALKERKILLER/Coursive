@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 	"github.com/walkerkiller/coursive/daemon/internal/portable"
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
@@ -216,10 +217,10 @@ func (l *Service) portableCard(ctx context.Context, root *os.Root, ref canvasRef
 }
 
 func (l *Service) SnapshotBundle(ctx context.Context, id string, mode string) (bundleSnapshot, *os.Root, error) {
-	if mode != ShareResults && mode != PrivateCopy && mode != OfflineArchive {
+	if mode != canvasfiles.ShareResults && mode != canvasfiles.PrivateCopy && mode != canvasfiles.OfflineArchive {
 		return bundleSnapshot{}, nil, ErrStudyInvalid
 	}
-	withMedia := mode == OfflineArchive
+	withMedia := mode == canvasfiles.OfflineArchive
 	unlock := l.Entities.Acquire(l.boardKey(id))
 	defer func() {
 		if unlock != nil {
@@ -251,7 +252,7 @@ func (l *Service) SnapshotBundle(ctx context.Context, id string, mode string) (b
 	// The copy is immutable. Long fingerprint reads must not block handwriting.
 	unlock()
 	unlock = nil
-	if mode == ShareResults {
+	if mode == canvasfiles.ShareResults {
 		clean, err := l.shareResults(ctx, root, ref, d)
 		if err != nil {
 			return fail(err)

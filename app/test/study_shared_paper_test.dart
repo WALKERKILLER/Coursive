@@ -21,7 +21,7 @@ class _FolderApi extends FixtureApi {
   Future<Map> listCanvasFolder(String id, [String path = '', String query = '']) async => {
     'library_dir': 'spaces/os/materials',
     'canvas_dir': 'spaces/os/canvases/topic',
-    'items': [],
+    'items': <dynamic>[],
   };
 }
 

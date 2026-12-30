@@ -139,7 +139,7 @@ void main() {
       api.proposals.add({
         'id': 'batch',
         'title': '笔记',
-        'operations': [],
+        'operations': <dynamic>[],
         'decision': {'state': 'accepted'},
       });
       api.pending!.complete({
@@ -1188,14 +1188,14 @@ void main() {
       await t.pumpAndSettle();
       final fresh = api.conversations[api.request!['conversation_id']]!;
       expect(fresh['turns'].single['question'], 'fresh independent question');
-      expect(fresh['inactiveTurns'] ?? [], isEmpty);
+      expect(fresh['inactiveTurns'] ?? <dynamic>[], isEmpty);
       expect(fresh['turnOrder'], hasLength(1));
       expect(find.text('2/2'), findsNothing);
       expect(
         api.conversations.values.any(
           (c) =>
-              c['turns'].any((v) => v['id'] == firstTurnId) as bool ||
-              (c['inactiveTurns'] ?? []).any((v) => v['id'] == firstTurnId) as bool,
+              c['turns'].any((dynamic v) => v['id'] == firstTurnId) as bool ||
+              (c['inactiveTurns'] ?? <dynamic>[]).any((dynamic v) => v['id'] == firstTurnId) as bool,
         ),
         isTrue,
       );

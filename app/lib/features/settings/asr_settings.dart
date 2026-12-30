@@ -105,7 +105,7 @@ class _AsrSettingsState extends State<AsrSettings> {
               style: TextStyle(color: local != null ? cs.onSecondaryContainer : cs.onPrimaryContainer)),
           trailing: Icon(Icons.chevron_right_rounded, color: local != null ? cs.onSecondaryContainer : cs.onPrimaryContainer),
           onTap: () async {
-            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LocalAsrPage()));
+            await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LocalAsrPage()));
             _load();
           },
         ),

@@ -79,7 +79,7 @@ Future<GlobalKey<StudyCanvasState>> openWith(
     'revision': 1,
     'id': 'chat',
     'draft': '',
-    'query': {'objects': [], 'selection': {}, 'include_video': false},
+    'query': {'objects': <dynamic>[], 'selection': <dynamic, dynamic>{}, 'include_video': false},
     'turns': turns,
   };
   final key = await fixture.open(t, a, player: player);

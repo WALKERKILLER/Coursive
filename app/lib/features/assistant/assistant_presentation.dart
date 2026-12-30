@@ -24,7 +24,7 @@ void openAssistantPanel(BuildContext context) {
     return;
   }
   Navigator.of(context, rootNavigator: true).push(
-    MaterialPageRoute(
+    MaterialPageRoute<void>(
       fullscreenDialog: true,
       builder: (context) => Scaffold(
         body: SafeArea(

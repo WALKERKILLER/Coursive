@@ -54,10 +54,10 @@ void studyUpgradeCitations(Map turn) {
     (m) => ids.contains(m[1]) ? '[[e:${m[1]}]]' : '',
   );
   turn['result'] = {
-    'sources': result['sources'] ?? const [],
+    'sources': result['sources'] ?? const <dynamic>[],
     'schema_version': 2,
     'evidence': evidence,
-    'suggestions': const [],
+    'suggestions': const <dynamic>[],
   };
 }
 

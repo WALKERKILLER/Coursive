@@ -76,7 +76,7 @@ Widget assistantWelcome(
                 onTap: () => Navigator.of(
                   context,
                   rootNavigator: true,
-                ).push(MaterialPageRoute(builder: (_) => const BotPage())),
+                ).push(MaterialPageRoute<void>(builder: (_) => const BotPage())),
                 child: BotAvatar(
                   size: 112,
                   shape: a.botShape,

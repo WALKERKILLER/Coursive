@@ -45,7 +45,7 @@ class _WatchSettingsState extends State<WatchSettings> {
     } catch (e) {
       if (mounted) showToast(context, errorText(e), kind: ToastKind.error);
     } finally {
-      await Future.delayed(const Duration(seconds: 2));
+      await Future<void>.delayed(const Duration(seconds: 2));
       if (mounted) await _load();
       if (mounted) setState(() => _running = false);
     }

@@ -640,7 +640,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     }
     final digest = intent == 'digest' || retryTurn?['digest'] == true && retryTurn?['question'] == preset;
     if (digest) intent = 'digest';
-    final files = digest ? const [] : List.of(retryTurn == null ? core.files : (retryTurn['files'] as List? ?? []));
+    final files = digest ? const <dynamic>[] : List.of(retryTurn == null ? core.files : (retryTurn['files'] as List? ?? []));
     final question = (preset ?? input.text).trim();
     if (question.isEmpty || busy || binding > 0) return;
     try {

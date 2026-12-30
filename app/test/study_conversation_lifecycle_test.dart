@@ -100,7 +100,7 @@ void main() {
         'height': 80,
         'selection': {
           'bounds': [0, 0, 120, 80],
-          'sources': [],
+          'sources': <dynamic>[],
         },
       };
       api.doc =
@@ -122,8 +122,8 @@ void main() {
         'draft': 'this screenshot',
         'context_scope': 'course',
         'draft_attachments': [snapshot],
-        'query': {'objects': [], 'selection': {}, 'include_video': false},
-        'turns': [],
+        'query': {'objects': <dynamic>[], 'selection': <dynamic, dynamic>{}, 'include_video': false},
+        'turns': <dynamic>[],
       };
       await fixture.open(t, api);
       await t.tap(find.byKey(const ValueKey('study-ai-tab')));

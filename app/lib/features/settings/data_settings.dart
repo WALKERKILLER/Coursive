@@ -298,7 +298,7 @@ class _DataSettingsState extends State<DataSettings> {
 
   void _openSync() =>
       Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => LibrarySyncPage(api:widget.api,events:widget.events)))
+          .push(MaterialPageRoute<void>(builder: (_) => LibrarySyncPage(api:widget.api,events:widget.events)))
           .then((_) => _load());
 
   @override

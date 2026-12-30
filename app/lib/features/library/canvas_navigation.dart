@@ -17,7 +17,7 @@ Future<void> openCanvasSummary(
       : null;
   if (canvas['lectureId'] case final String lectureId when lectureId.isNotEmpty) {
     await Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         settings: settings,
         builder: (_) => PlayerPage(
           lectureId: lectureId,

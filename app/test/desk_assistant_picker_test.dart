@@ -77,7 +77,7 @@ void main() {
     const id = '0123456789abcdef0123456789abcdef';
     final api = _GrantApi(StudyDocument().json());
     api.responses['/api/canvases/$id/document'] = api.doc;
-    api.responses['/api/desk/notebook/$id/drafts'] = [];
+    api.responses['/api/desk/notebook/$id/drafts'] = <dynamic>[];
     api.responses['/api/desk-bridge/sessions'] = [
       {'caller': 'MCP · fixture', 'id': 'external-fixture'},
     ];
@@ -129,7 +129,7 @@ void main() {
     );
     final api = FixtureApi(doc.json());
     api.responses['/api/canvases/$id/document'] = api.doc;
-    api.responses['/api/desk/notebook/$id/drafts'] = [];
+    api.responses['/api/desk/notebook/$id/drafts'] = <dynamic>[];
     final prefs = await UiPrefs.load();
     t.view.physicalSize = const Size(1000, 800);
     t.view.devicePixelRatio = 1;
@@ -180,14 +180,14 @@ void main() {
         'id': 'a' * 32,
         'title': '按章节排好',
         'origin': 'built_in',
-        'operations': [],
+        'operations': <dynamic>[],
         'decision': {'id': 'a' * 32, 'state': 'accepted', 'at': at},
       },
       {
         'id': 'b' * 32,
         'title': '连上相关卡片',
         'origin': 'external',
-        'operations': [],
+        'operations': <dynamic>[],
         'decision': {
           'id': 'b' * 32,
           'state': 'undone',
@@ -242,7 +242,7 @@ void main() {
       final api = FixtureApi(StudyDocument().json());
       const id = '0123456789abcdef0123456789abcdef';
       api.responses['/api/canvases/$id/document'] = api.doc;
-      api.responses['/api/desk/notebook/$id/drafts'] = [];
+      api.responses['/api/desk/notebook/$id/drafts'] = <dynamic>[];
       final prefs = await UiPrefs.load();
       t.view.physicalSize = const Size(1000, 800);
       t.view.devicePixelRatio = 1;
@@ -299,7 +299,7 @@ void main() {
       });
       final api = RestartedDeskApi(StudyDocument().json());
       api.responses['/api/canvases/$id/document'] = api.doc;
-      api.responses['/api/desk/notebook/$id/drafts'] = [];
+      api.responses['/api/desk/notebook/$id/drafts'] = <dynamic>[];
       final prefs = await UiPrefs.load();
       t.view.physicalSize = const Size(1000, 800);
       t.view.devicePixelRatio = 1;
@@ -350,7 +350,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final api = LostDeskReceiptApi(StudyDocument().json());
       api.responses['/api/canvases/$id/document'] = api.doc;
-      api.responses['/api/desk/notebook/$id/drafts'] = [];
+      api.responses['/api/desk/notebook/$id/drafts'] = <dynamic>[];
       final prefs = await UiPrefs.load();
       t.view.physicalSize = const Size(1000, 800);
       t.view.devicePixelRatio = 1;

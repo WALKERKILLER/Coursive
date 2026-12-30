@@ -70,7 +70,7 @@ class DeepLinks {
         // A system lecture link seeks playback even if it carries an excerpt.
         openRef(context, TimeRef(ref.lectureId, ref.seconds));
       } else if (ref is LectureRef) {
-        Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
+        Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
           builder: (_) => PlayerPage(lectureId: ref.lectureId, startInCanvas: true),
         ));
       } else if (ref != null) {

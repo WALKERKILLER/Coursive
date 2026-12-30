@@ -321,7 +321,7 @@ class _WorkspacePackageButton extends StatelessWidget {
   Future<void> _install(BuildContext context) async {
     final lines = ValueNotifier<List<String>>(const []);
     final done = ValueNotifier<String?>(null);
-    showDialog(
+    showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (c) => AlertDialog(

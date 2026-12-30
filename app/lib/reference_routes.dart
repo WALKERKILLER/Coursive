@@ -27,7 +27,7 @@ void routeReference(
 }) {
   if (ref is LectureRef) {
     Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(builder: (_) => PlayerPage(lectureId: ref.lectureId)),
+      MaterialPageRoute<void>(builder: (_) => PlayerPage(lectureId: ref.lectureId)),
     );
     return;
   }
@@ -35,7 +35,7 @@ void routeReference(
     Navigator.of(
       context,
       rootNavigator: true,
-    ).push(MaterialPageRoute(builder: (_) => MarkdownMaterialPage.note(ref.noteId)));
+    ).push(MaterialPageRoute<void>(builder: (_) => MarkdownMaterialPage.note(ref.noteId)));
     return;
   }
   if (ref is LibraryRef){_openLibraryLink(context,ref.uri);return;}
@@ -77,7 +77,7 @@ void routeReference(
     }
     return;
   }
-  showModalBottomSheet(
+  showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,

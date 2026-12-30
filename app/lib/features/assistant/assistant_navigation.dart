@@ -56,7 +56,7 @@ class AssistantNavigation {
                   onTap: () => Navigator.of(
                     context,
                     rootNavigator: true,
-                  ).push(MaterialPageRoute(builder: (_) => const BotPage())),
+                  ).push(MaterialPageRoute<void>(builder: (_) => const BotPage())),
                   child: Padding(
                     padding: const EdgeInsets.all(Space.xs),
                     child: Stack(
@@ -110,7 +110,7 @@ class AssistantNavigation {
                   onTap: () => Navigator.of(
                     context,
                     rootNavigator: true,
-                  ).push(MaterialPageRoute(builder: (_) => const BotPage())),
+                  ).push(MaterialPageRoute<void>(builder: (_) => const BotPage())),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: Space.xs,

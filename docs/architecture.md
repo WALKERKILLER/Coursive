@@ -63,8 +63,7 @@ The host owns the canvas toolbar and command panel; plugins contribute to them w
 | `daemon/internal/lms` | Learning-platform data from sources with the `lms` capability: cache, notifications, schedule due dates, course links and file downloads |
 | `daemon/internal/jobs` | Download, transcription and parse jobs with per-kind concurrency and persistence |
 | `daemon/internal/dl` | Segmented, resumable downloader |
-| `daemon/internal/asr` | Cloud ASR channels (bcut, JianYing), chunk pool with the optional `local` channel, cooldowns and retries |
-| `daemon/internal/localasr` | Local recognition: model catalog with digests and benchmarks, verified resumable installs, sherpa-onnx runner and punctuation realignment ([spec 0009](specs/0009-local-asr-models.md), [decision 0007](decisions/0007-sherpa-onnx-command-line-for-local-asr.md)) |
+| `daemon/internal/asr` | Cloud ASR channels (bcut, JianYing), chunk pool with cooldowns and retries, and the optional `local` channel: model catalog with digests and benchmarks, verified resumable installs, sherpa-onnx runner and punctuation realignment ([spec 0009](specs/0009-local-asr-models.md), [decision 0007](decisions/0007-sherpa-onnx-command-line-for-local-asr.md)) |
 | `daemon/internal/notify` | In-app notification feed (`notifications.json`), deduplicated by id and published as `notification` events |
 | `daemon/internal/mineru` | MinerU courseware parsing client and sealed token |
 | `daemon/internal/library` | Assembles services in [dependency order](decisions/0127-domain-ownership.md) |

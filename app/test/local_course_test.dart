@@ -75,7 +75,7 @@ class _CourseDetailApi extends LocalApi {
     if (path == '/api/courses/local-test/lectures') {
       return {
         'course': {'id': 'local-test', 'title': '新课程', 'term': 'local'},
-        'lectures': [],
+        'lectures': <dynamic>[],
       };
     }
     throw StateError('Unexpected request: $path');

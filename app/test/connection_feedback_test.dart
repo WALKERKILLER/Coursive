@@ -101,7 +101,7 @@ void main() {
           'id': 'one',
           'kind': 'notebook',
           'title': 'lecture',
-          'pack_ids': [],
+          'pack_ids': <dynamic>[],
           'pinned': false,
           'card_count': 1,
           'pending_drafts': 0,

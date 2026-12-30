@@ -70,10 +70,10 @@ Future<TrayApi> openWith(WidgetTester t, int n) async {
     'allow_images': true,
     'query': {
       'objects': [for (var i = 1; i <= n; i++) 'm$i'],
-      'selection': {},
+      'selection': <dynamic, dynamic>{},
       'include_video': false,
     },
-    'turns': [],
+    'turns': <dynamic>[],
   };
   await fixture.open(t, api);
   await t.tap(find.byKey(const ValueKey('study-ai-tab')));

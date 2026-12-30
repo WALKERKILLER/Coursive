@@ -46,7 +46,7 @@ void main() {
       final api = FakeApi(), owner = FakeApp(FakeApi());
       final a = AssistantController(FakeApp(api), ScreenContext(), PlayerHub());
       a.models = {
-        'providers': [],
+        'providers': <dynamic>[],
         'selected': {'provider': 'demo', 'model': 'demo-model'},
       };
       await canvas.open(

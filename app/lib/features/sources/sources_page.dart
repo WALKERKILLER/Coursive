@@ -498,7 +498,7 @@ class _SourceRow extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
                 onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const LmsPage()),
+                  MaterialPageRoute<void>(builder: (_) => const LmsPage()),
                 ),
                 icon: const Icon(Icons.assignment_outlined),
                 label: Text(l10n.lmsTitle),

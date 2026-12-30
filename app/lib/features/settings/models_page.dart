@@ -35,7 +35,7 @@ class _ModelsPageState extends State<ModelsPage> {
 
   void _add() =>
       Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => const AddProviderPage()));
+          .push(MaterialPageRoute<void>(builder: (_) => const AddProviderPage()));
 
   @override
   Widget build(BuildContext context) {
@@ -367,7 +367,7 @@ class _Onboarding extends StatelessWidget {
                       side: BorderSide.none,
                       shape: const StadiumBorder(),
                       onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
+                        MaterialPageRoute<void>(
                           builder: (_) => ProviderSetupPage.preset(preset: p),
                         ),
                       ),
@@ -822,7 +822,7 @@ class _ProviderTile extends StatelessWidget {
           onTap: () => isLocalCli
               ? showModelPicker(context)
               : Navigator.of(context).push(
-                  MaterialPageRoute(
+                  MaterialPageRoute<void>(
                     builder: (_) =>
                         !configured && preset != null && p['custom'] != true
                         ? ProviderSetupPage.preset(preset: preset)

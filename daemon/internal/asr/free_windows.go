@@ -1,6 +1,6 @@
 //go:build windows
 
-package localasr
+package asr
 
 import (
 	"syscall"

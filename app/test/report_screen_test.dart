@@ -46,7 +46,7 @@ void main() {
   ) async {
     await pump(t);
     expect(screen.value, _tab);
-    tab.currentState!.push(MaterialPageRoute(builder: (_) => _page(_course)));
+    tab.currentState!.push(MaterialPageRoute<void>(builder: (_) => _page(_course)));
     await t.pumpAndSettle();
     expect(screen.value, _course);
     tab.currentState!.pop();
@@ -58,9 +58,9 @@ void main() {
     t,
   ) async {
     await pump(t);
-    tab.currentState!.push(MaterialPageRoute(builder: (_) => _page(_course)));
+    tab.currentState!.push(MaterialPageRoute<void>(builder: (_) => _page(_course)));
     await t.pumpAndSettle();
-    root.currentState!.push(MaterialPageRoute(builder: (_) => _page(_player)));
+    root.currentState!.push(MaterialPageRoute<void>(builder: (_) => _page(_player)));
     await t.pumpAndSettle();
     expect(screen.value, _player);
     root.currentState!.pop();

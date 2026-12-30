@@ -71,8 +71,8 @@ class FixtureApi extends Api {
         'revision': 0,
         'id': id,
         'draft': '',
-        'query': {'objects': [], 'selection': {}, 'include_video': false},
-        'turns': [],
+        'query': {'objects': <dynamic>[], 'selection': <dynamic, dynamic>{}, 'include_video': false},
+        'turns': <dynamic>[],
       };
   @override
   Future<dynamic> saveStudyConversation(
@@ -148,7 +148,7 @@ class FixtureApi extends Api {
   Future<dynamic> canvasRun(String id) async => {
     'state': 'error',
     'error': '尚未配置模型，请到设置添加',
-    'trace': [],
+    'trace': <dynamic>[],
   };
 }
 

@@ -116,7 +116,7 @@ class _TurnActionsState extends State<AssistantTurnActions> {
     return ChatTurnActions(
       key: const ValueKey('assistant-turn-actions'),
       busy: busy,
-      versions: List<String>.from((branch?['versions'] ?? const []) as Iterable<Object?>),
+      versions: List<String>.from((branch?['versions'] ?? const <dynamic>[]) as Iterable<Object?>),
       index: (branch?['version'] ?? 0) as int,
       copy: text.isEmpty
           ? null

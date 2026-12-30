@@ -58,12 +58,12 @@ class _Api extends fixture.FixtureApi {
             },
         ],
       };
-      return {'retained': []};
+      return {'retained': <dynamic>[]};
     }
     if (path == '/api/desk-actions/folder/undo') {
       actions.add('folder');
       if (refuseUndo) throw StateError('receipt unavailable');
-      return {'undone': true, 'changes': []};
+      return {'undone': true, 'changes': <dynamic>[]};
     }
     return super.post(path, body, timeout);
   }
