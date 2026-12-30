@@ -403,7 +403,7 @@ func (l *Service) Transfer(ctx context.Context, active string, q TransferRequest
 			first = receipt.Cards[0]
 		}
 		removeTransfer(&src, sel, q.Child, q.Target, first)
-		if e = ValidateStudy(src.StudyDocument, r, src.Dir, src.kind == "notebook"); e != nil {
+		if e = validateStudy(src.StudyDocument, r, src.Dir, src.kind == "notebook", nil, materialPaths(src.StudyDocument)); e != nil {
 			return TransferResult{}, e
 		}
 	}

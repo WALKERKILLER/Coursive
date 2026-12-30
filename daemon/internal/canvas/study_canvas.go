@@ -213,6 +213,20 @@ func ValidateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) 
 }
 
 func ValidateStudyMaterials(d StudyDocument, root *os.Root, dir string, standalone bool, allowed map[string]bool) error {
+	return validateStudy(d, root, dir, standalone, allowed, nil)
+}
+
+func materialPaths(d StudyDocument) map[string]bool {
+	paths := map[string]bool{}
+	for _, o := range d.Objects {
+		paths[o.Path], paths[o.Source] = true, true
+	}
+	return paths
+}
+
+// validateStudy lets a file in known be missing. A card outlives its material,
+// which may be deleted elsewhere or not have arrived on this device.
+func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool, allowed, known map[string]bool) error {
 	invalid := func(s string) error { return fmt.Errorf("%w：%s", ErrStudyInvalid, s) }
 	if len(d.AppliedRuns) > 256 {
 		return ErrStudyLimit
@@ -250,11 +264,11 @@ func ValidateStudyMaterials(d StudyDocument, root *os.Root, dir string, standalo
 				return false
 			}
 			prefix := path.Dir(path.Dir(dir))
-			if CheckedLibraryDir(root, prefix+"/"+path.Dir(p), false) != nil {
-				return false
+			if e := CheckedLibraryDir(root, prefix+"/"+path.Dir(p), false); e != nil {
+				return known[p] && errors.Is(e, os.ErrNotExist)
 			}
 			info, e := root.Lstat(prefix + "/" + p)
-			return e == nil && info.Mode().IsRegular()
+			return e == nil && info.Mode().IsRegular() || known[p] && errors.Is(e, os.ErrNotExist)
 		}
 		if !canvasfiles.PortablePath(p) || (!strings.HasPrefix(p, dir+"/study-assets/") && !(localCache && strings.HasPrefix(p, dir+"/.study-cache/"))) {
 			return false
@@ -625,7 +639,7 @@ func (l *Service) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 			}
 		}
 	}
-	if e = ValidateStudy(d, r, dir, id == ""); e != nil {
+	if e = validateStudy(d, r, dir, id == "", nil, materialPaths(old)); e != nil {
 		return d, e
 	}
 	if old.Version > d.Version {
