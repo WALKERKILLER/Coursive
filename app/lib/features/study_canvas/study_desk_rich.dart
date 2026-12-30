@@ -1,4 +1,4 @@
-import 'canvas_ports.dart';
+import 'scope/canvas_ports.dart';
 import '../../core/api.dart';
 import '../../core/models.dart' hide Source;
 import '../../l10n/l10n.dart';
@@ -13,9 +13,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as file_path;
 
-import 'study_canvas_local_video.dart';
-import 'study_content.dart';
-import 'study_document.dart';
+import 'readers/study_canvas_local_video.dart';
+import 'model/study_content.dart';
+import 'model/study_document.dart';
 
 bool _hasDeskRecording(Map data) {
   final lecture = Lecture(Map<String, dynamic>.from(data['lecture'] as Map? ?? {}));

@@ -12,7 +12,7 @@ import '../../l10n/l10n.dart';
 import '../plugins/plugin_views.dart';
 import '../practice/quiz.dart';
 import '../practice/quiz_models.dart';
-import '../study_canvas/study_citations.dart';
+import '../study_canvas/model/study_citations.dart';
 import '../study_canvas/study_conversation_widgets.dart';
 import 'chat_session_adapter.dart';
 import 'chat_cards.dart';

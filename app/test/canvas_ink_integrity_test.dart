@@ -1,10 +1,10 @@
 import 'dart:math';
 
-import 'package:coursive/features/study_canvas/canvas_arrangement.dart';
-import 'package:coursive/features/study_canvas/canvas_ink_gesture.dart';
-import 'package:coursive/features/study_canvas/study_arrangement.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
-import 'package:coursive/features/study_canvas/study_transform.dart';
+import 'package:coursive/features/study_canvas/camera/canvas_arrangement.dart';
+import 'package:coursive/features/study_canvas/ink/canvas_ink_gesture.dart';
+import 'package:coursive/features/study_canvas/selection/study_arrangement.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_transform.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

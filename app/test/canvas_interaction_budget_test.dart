@@ -1,6 +1,6 @@
-import 'package:coursive/features/study_canvas/canvas_ink_pictures.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
-import 'package:coursive/features/study_canvas/widget_cover.dart';
+import 'package:coursive/features/study_canvas/ink/canvas_ink_pictures.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/features/study_canvas/selection/widget_cover.dart';
 import 'package:flutter/foundation.dart' show describeIdentity;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/gestures.dart';

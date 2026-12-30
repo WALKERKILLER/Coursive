@@ -5,8 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
-import 'study_document.dart';
-import 'study_citations.dart';
+import 'model/study_document.dart';
+import 'model/study_citations.dart';
 
 typedef DrawerShortcut = Map<String, dynamic>;
 

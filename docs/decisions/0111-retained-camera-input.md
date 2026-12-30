@@ -29,7 +29,7 @@ Immediate publication repeats work within one frame. Queued targets require a se
 
 ## Links
 
-- [Camera controller](../../app/lib/features/study_canvas/canvas_camera_motion.dart)
+- [Camera controller](../../app/lib/features/study_canvas/camera/canvas_camera_motion.dart)
 - [Camera input and cancellation tests](../../app/test/canvas_camera_controller_test.dart)
 - [Pinch handoff and stylus takeover tests](../../app/test/canvas_tablet_sequence_test.dart)
 - [Gesture ownership](0040-pen-writing-and-uniform-card-transforms.md)

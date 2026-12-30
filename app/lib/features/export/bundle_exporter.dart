@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import '../../core/api.dart';
-import '../study_canvas/study_document.dart';
+import '../study_canvas/model/study_document.dart';
 
 class BundleExporter {
   const BundleExporter(this.api);

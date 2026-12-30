@@ -6,11 +6,11 @@ import '../../widgets/states.dart';
 import '../player/lecture_player.dart';
 import '../player/pdf_dock.dart';
 import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;
-import 'canvas_config.dart';
+import 'scope/canvas_config.dart';
 import 'canvas_live_view.dart';
 import 'canvas_workspace.dart';
-import 'canvas_portal.dart';
-export 'canvas_config.dart';
+import 'selection/canvas_portal.dart';
+export 'scope/canvas_config.dart';
 
 import 'dart:async';
 import 'dart:ui' as ui;
@@ -21,16 +21,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart' show ReadContext;
 
-import 'study_document.dart';
-export 'material_shelf.dart' show StudyAsset;
-export 'study_citations.dart';
-export 'study_canvas_local_video.dart' show CanvasVideoPlayerBuilder;
-export 'study_canvas_paint.dart' show studyPaperTone;
+import 'model/study_document.dart';
+export 'readers/material_shelf.dart' show StudyAsset;
+export 'model/study_citations.dart';
+export 'readers/study_canvas_local_video.dart' show CanvasVideoPlayerBuilder;
+export 'scope/study_canvas_paint.dart' show studyPaperTone;
 export 'study_shelf_ui.dart' show studyBlocksFromMarkdown;
 export 'study_pdf_ui.dart' show studySlidePage;
-export 'study_edge_dock.dart'
+export 'scope/study_edge_dock.dart'
     show StudyDockEdge, studyDockMargin, StudyDockPlacement, StudyEdgeDock, studyDockRect;
-export 'study_theme.dart' show StudyChrome;
+export 'model/study_theme.dart' show StudyChrome;
 
 class StudyCanvas extends StatefulWidget implements StudyCanvasConfig {
   const StudyCanvas({

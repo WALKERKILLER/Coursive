@@ -5,7 +5,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'reading_glow.dart';
+import 'readers/reading_glow.dart';
 
 IconData _sourceIcon(Map source) => switch ('${source['kind']}') {
   'video' => Icons.smart_display_outlined,

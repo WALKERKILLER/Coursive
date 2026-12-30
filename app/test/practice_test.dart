@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:coursive/features/practice/quiz.dart';
 import 'support/study_canvas.dart' as fixture;
 import 'package:flutter/services.dart';

@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
-import '../study_canvas/study_card.dart';
-import '../study_canvas/study_content.dart';
+import '../study_canvas/model/study_card.dart';
+import '../study_canvas/model/study_content.dart';
 
 abstract interface class ChatCanvasActions {
   void placeChatCards(List objects);

@@ -236,7 +236,7 @@ v1 版本聚焦 8 个最高频、最贴合录播课与画布学习的原生组�
 |---|---|
 | Markdown 原文、分节与流式渲染 | [共享入口](../app/lib/widgets/coursive_markdown.dart)、[扫描器](../app/lib/widgets/ui_fabric/fabric_parser.dart)、[文档分节](../app/lib/widgets/md_reader.dart) |
 | 原生组件与宿主能力 | [组件目录](../app/lib/widgets/ui_fabric/fabric_registry.dart)、[界面策略](../app/lib/widgets/ui_fabric/fabric_context.dart)、[插件渲染](../app/lib/features/plugins/declarative_renderer.dart) |
-| 画布卡片与引用 | [画布桥接](../app/lib/features/study_canvas/study_ui_fabric_bridge.dart)、[来源与复制](../app/lib/features/study_canvas/study_citations.dart)、[卡片校验](../daemon/internal/canvas/study_context.go) |
+| 画布卡片与引用 | [画布桥接](../app/lib/features/study_canvas/selection/study_ui_fabric_bridge.dart)、[来源与复制](../app/lib/features/study_canvas/model/study_citations.dart)、[卡片校验](../daemon/internal/canvas/study_context.go) |
 | 助手与画布提案 | [助手宿主](../agent/src/host.mjs)、[画布宿主](../agent/src/canvas-agent.mjs)、[提案校验](../agent/src/canvas-workspace.mjs) |
 | 导出 | [客户端](../app/lib/widgets/ui_fabric/fabric_fallback.dart)、[守护进程](../daemon/internal/portable/ui_fallback.go)、[共享样例](specs/fixtures/ui-fabric/cases.json)、[资料库说明](../daemon/internal/courses/readme.go) |
 

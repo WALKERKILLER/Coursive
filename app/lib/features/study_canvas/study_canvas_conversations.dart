@@ -1,8 +1,8 @@
 import '../../core/api.dart' show errorText;
-import 'canvas_ports.dart';
-import 'study_ui_fabric_bridge.dart';
+import 'scope/canvas_ports.dart';
+import 'selection/study_ui_fabric_bridge.dart';
 import '../chat/chat_session_adapter.dart';
-import 'study_agent_ui.dart';
+import 'selection/study_agent_ui.dart';
 import 'study_assistant.dart';
 import 'study_conversation_ui.dart';
 import 'study_drawer_actions.dart';
@@ -14,9 +14,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart' hide DrawerController;
 
-import 'study_attachment.dart';
-import 'study_citations.dart';
-import 'study_document.dart';
+import 'model/study_attachment.dart';
+import 'model/study_citations.dart';
+import 'model/study_document.dart';
 
 class DrawerController extends DrawerBase with StudyAgentUI, StudyAssistant, StudyModules, CanvasDrawerActions {
   DrawerController(super.canvasScope);

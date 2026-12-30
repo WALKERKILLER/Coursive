@@ -4,7 +4,7 @@ Rules for changes under `app/`. The root [AGENTS.md](../AGENTS.md) still applies
 
 ## Look
 
-- Take spacing, corners and motion from [tokens.dart](lib/theme/tokens.dart), app colors from the color scheme and canvas colors from [StudyChrome](lib/features/study_canvas/study_theme.dart). Do not add literal values for them.
+- Take spacing, corners and motion from [tokens.dart](lib/theme/tokens.dart), app colors from the color scheme and canvas colors from [StudyChrome](lib/features/study_canvas/model/study_theme.dart). Do not add literal values for them.
 - Respect the reduce-motion setting in every animation.
 - Edit interface text in `lib/l10n/app_zh.arb`, then run `flutter gen-l10n`.
 
@@ -18,6 +18,6 @@ Rules for changes under `app/`. The root [AGENTS.md](../AGENTS.md) still applies
 
 The maintainer has settled how these look and work. Do not restyle, rearrange or resize them as part of another change. A pull request that touches one needs a line starting with `Settled controls:` that says what changes and who agreed. The pull request check reads this list.
 
-- `app/lib/features/study_canvas/study_pen_palette.dart` — pen case
+- `app/lib/features/study_canvas/selection/study_pen_palette.dart` — pen case
 - `app/lib/features/study_canvas/study_toolbar_ui.dart` — canvas toolbar
-- `app/lib/features/study_canvas/study_theme.dart` — canvas, paper and ink colors
+- `app/lib/features/study_canvas/model/study_theme.dart` — canvas, paper and ink colors

@@ -9,7 +9,7 @@ import 'package:coursive/features/player/playback_focus.dart';
 import 'package:coursive/features/player/player_view.dart';
 import 'package:coursive/features/player/recording_page_builder.dart';
 import 'package:coursive/features/study_canvas/study_canvas.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:coursive/reference_routes.dart';
 
 import 'support/desk_capture.dart';

@@ -1,5 +1,5 @@
 import 'dart:ui';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 
 import 'study_ink.dart' show sheet;
 

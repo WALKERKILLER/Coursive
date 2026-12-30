@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:coursive/features/study_canvas/canvas_camera_motion.dart';
+import 'package:coursive/features/study_canvas/camera/canvas_camera_motion.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -43,4 +43,4 @@ Replacing readers with images would require a second path for the first tap and 
 
 ## Links
 
-[Gesture contract](../specs/0034-canvas-gesture-and-uniform-scale.md), [viewport policy](../../app/lib/features/study_canvas/study_viewport_culling.dart), [reader retention](../../app/test/canvas_interaction_budget_test.dart), [first header tap](../../app/test/canvas_projection_action_test.dart) and [passage navigation](../../app/test/canvas_markdown_window_test.dart).
+[Gesture contract](../specs/0034-canvas-gesture-and-uniform-scale.md), [viewport policy](../../app/lib/features/study_canvas/ink/study_viewport_culling.dart), [reader retention](../../app/test/canvas_interaction_budget_test.dart), [first header tap](../../app/test/canvas_projection_action_test.dart) and [passage navigation](../../app/test/canvas_markdown_window_test.dart).

@@ -7,7 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/activity_tracker.dart';
 import '../../widgets/markdown_editing.dart';
-import '../study_canvas/reference_picker.dart';
+import '../study_canvas/readers/reference_picker.dart';
 import '../../core/api.dart' show ApiError;
 import '../../core/app_state.dart';
 import '../../core/models.dart';

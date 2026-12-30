@@ -1,5 +1,5 @@
-import 'canvas_ports.dart';
-import 'canvas_tool_widgets.dart';
+import 'scope/canvas_ports.dart';
+import 'scope/canvas_tool_widgets.dart';
 import '../chat/chat_turn_actions.dart';
 import '../../core/api.dart';
 import '../../core/chat_core.dart';
@@ -13,11 +13,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide DrawerController;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'material_shelf.dart';
-import 'study_agent_ui.dart' show normalizeRegion, sourceBounds;
+import 'readers/material_shelf.dart';
+import 'selection/study_agent_ui.dart' show normalizeRegion, sourceBounds;
 import 'study_conversation_card.dart';
-import 'study_document.dart';
-import 'study_edge_dock.dart';
+import 'model/study_document.dart';
+import 'scope/study_edge_dock.dart';
 
 mixin StudyModules on DrawerBase {
   @override

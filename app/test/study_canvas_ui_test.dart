@@ -21,8 +21,8 @@ import 'package:coursive/features/schedule/schedule_store.dart';
 
 import 'package:coursive/core/models.dart' hide Source;
 import 'package:coursive/features/player/lecture_player.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
-import 'package:coursive/features/study_canvas/study_transform.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_transform.dart';
 import 'package:coursive/theme/glass.dart';
 import 'package:coursive/widgets/timestamp_links.dart';
 import 'package:coursive/widgets/md_reader.dart';

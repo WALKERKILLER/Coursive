@@ -1,8 +1,8 @@
 import '../../theme/tokens.dart';
 import '../../widgets/ui_fabric/fabric_chrome.dart';
-import '../study_canvas/canvas_tool_widgets.dart';
+import '../study_canvas/scope/canvas_tool_widgets.dart';
 import 'pdf_notice.dart';
-import '../study_canvas/study_document.dart' show StudyStroke;
+import '../study_canvas/model/study_document.dart' show StudyStroke;
 
 import 'dart:async';
 import 'dart:collection';
@@ -14,12 +14,12 @@ import 'package:flutter/rendering.dart';
 import 'package:path/path.dart' as path;
 
 import '../../l10n/l10n.dart';
-import '../study_canvas/canvas_pointer_policy.dart';
-import '../study_canvas/study_brush.dart';
+import '../study_canvas/model/canvas_pointer_policy.dart';
+import '../study_canvas/model/study_brush.dart';
 import 'dock_document.dart';
 import 'dock_sheet.dart';
 export 'dock_document.dart' show DockPDF, PageStrokeIndex;
-export '../study_canvas/study_document.dart' show StudyStroke, InkPoint;
+export '../study_canvas/model/study_document.dart' show StudyStroke, InkPoint;
 
 class PDFDock extends StatefulWidget {
   const PDFDock({

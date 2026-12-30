@@ -8,7 +8,7 @@ import 'package:coursive/features/player/lecture_player.dart';
 import 'package:coursive/features/plugins/declarative_renderer.dart';
 import 'package:coursive/features/schedule/schedule_store.dart';
 import 'package:coursive/features/study_canvas/study_canvas.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:coursive/theme/prefs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

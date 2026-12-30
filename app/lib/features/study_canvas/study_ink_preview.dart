@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'canvas_ports.dart';
-import 'study_ink_cluster.dart';
+import 'scope/canvas_ports.dart';
+import 'ink/study_ink_cluster.dart';
 
 /// Mounted inside the drawer's overlay; only the four handles take hits.
 class InkPreview extends StatelessWidget {

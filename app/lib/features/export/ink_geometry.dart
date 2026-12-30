@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import '../study_canvas/study_document.dart';
+import '../study_canvas/model/study_document.dart';
 
 /// Coordinates and widths are in canvas units, independent of viewport scale.
 class InkPath {

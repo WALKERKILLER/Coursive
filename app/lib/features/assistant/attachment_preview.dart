@@ -9,7 +9,7 @@ import '../../l10n/l10n.dart';
 import '../courseware/courseware_reader.dart';
 import '../library/canvas_folder_browser.dart';
 import '../study_canvas/study_image_reader.dart';
-import '../study_canvas/study_paper_reader.dart';
+import '../study_canvas/readers/study_paper_reader.dart';
 import '../../widgets/states.dart';
 
 typedef PlaceCards = void Function(List objects);

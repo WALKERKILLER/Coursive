@@ -1,5 +1,5 @@
-import 'package:coursive/features/study_canvas/anchor_graph.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/anchor_graph.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';

@@ -1,6 +1,6 @@
 import 'package:coursive/features/library/markdown_focus_reader.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
-import 'package:coursive/features/study_canvas/study_viewport_culling.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/features/study_canvas/ink/study_viewport_culling.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:coursive/l10n/l10n.dart';
 import 'package:flutter/material.dart';

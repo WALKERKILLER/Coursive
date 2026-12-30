@@ -1,6 +1,6 @@
-import 'canvas_config.dart';
-import 'canvas_plugin_actions.dart';
-import 'canvas_ports.dart';
+import 'scope/canvas_config.dart';
+import 'selection/canvas_plugin_actions.dart';
+import 'scope/canvas_ports.dart';
 import '../../core/api.dart';
 import '../../core/plugin_navigation.dart';
 import '../../core/plugins.dart';
@@ -19,7 +19,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:ui';
 
-import 'markdown_passage_locator.dart';
+import 'model/markdown_passage_locator.dart';
 
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart';
@@ -27,7 +27,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import 'study_document.dart';
+import 'model/study_document.dart';
 import 'study_learning.dart';
 
 const _canvasSlotWidth = 240.0;

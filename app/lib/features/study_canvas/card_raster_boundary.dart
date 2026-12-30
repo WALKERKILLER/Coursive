@@ -5,10 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-import 'canvas_pointer_contacts.dart';
-import 'canvas_ports.dart';
+import 'scope/canvas_pointer_contacts.dart';
+import 'scope/canvas_ports.dart';
 import 'card_raster_cache.dart';
-import 'study_document.dart';
+import 'model/study_document.dart';
 import '../../widgets/ui_fabric/fabric_context.dart';
 
 /// One idle queue per canvas. The camera only changes how existing layers

@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:coursive/features/study_canvas/study_theme.dart';
+import 'package:coursive/features/study_canvas/model/study_theme.dart';
 import 'package:coursive/theme/glass.dart';
 import 'package:coursive/theme/prefs.dart';
 import 'package:coursive/theme/theme.dart';

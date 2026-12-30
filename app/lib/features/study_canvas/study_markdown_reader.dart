@@ -1,9 +1,9 @@
 import '../../widgets/markdown_editing.dart';
-import 'reference_picker.dart';
-import 'canvas_config.dart';
-import 'study_ui_fabric_bridge.dart';
+import 'readers/reference_picker.dart';
+import 'scope/canvas_config.dart';
+import 'selection/study_ui_fabric_bridge.dart';
 import '../../widgets/ui_fabric/fabric_parser.dart';
-import 'canvas_ports.dart';
+import 'scope/canvas_ports.dart';
 import '../../core/reference_navigation.dart';
 import '../../core/study_reference.dart';
 import '../../l10n/l10n.dart';
@@ -15,16 +15,16 @@ import '../../widgets/timestamp_links.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'document_lecture_links.dart';
-import 'markdown_passage_locator.dart';
+import 'model/document_lecture_links.dart';
+import 'model/markdown_passage_locator.dart';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as file_path;
 
-import 'study_document.dart';
+import 'model/study_document.dart';
 
 import 'markdown_selection.dart';
-import 'markdown_paper_window.dart';
+import 'readers/markdown_paper_window.dart';
 export 'markdown_selection.dart' show CanvasAnnotationMeasure, AnnotationMeasureBox;
 
 mixin StudyMarkdownEditing on MaterialReaderBase {

@@ -1,4 +1,4 @@
-import 'canvas_ports.dart';
+import 'scope/canvas_ports.dart';
 import 'study_audio.dart';
 import 'study_clip_transcript.dart';
 import '../../core/api.dart';
@@ -14,14 +14,14 @@ import '../player/lecture_player.dart';
 
 import 'dart:async';
 
-import 'document_lecture_links.dart';
+import 'model/document_lecture_links.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:record/record.dart';
 
-import 'study_canvas_local_video.dart';
-import 'study_document.dart';
+import 'readers/study_canvas_local_video.dart';
+import 'model/study_document.dart';
 
 class MediaController extends MediaBase with CanvasAudio, StudyClipTranscription {
   MediaController(super.canvasScope);

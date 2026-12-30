@@ -7,7 +7,7 @@ import 'package:path/path.dart' as p;
 
 import '../../widgets/ui_fabric/fabric_fallback.dart';
 import '../../core/study_reference.dart';
-import '../study_canvas/study_document.dart';
+import '../study_canvas/model/study_document.dart';
 import 'export_snapshot.dart';
 import 'ink_geometry.dart';
 

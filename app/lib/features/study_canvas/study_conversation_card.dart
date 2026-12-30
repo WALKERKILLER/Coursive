@@ -1,5 +1,5 @@
-import 'canvas_ports.dart';
-import 'study_ui_fabric_bridge.dart';
+import 'scope/canvas_ports.dart';
+import 'selection/study_ui_fabric_bridge.dart';
 import '../chat/chat_turn_actions.dart';
 import '../../core/chat_core.dart';
 import '../../l10n/l10n.dart';
@@ -15,10 +15,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'study_attachment.dart';
+import 'model/study_attachment.dart';
 import 'study_conversation_sources.dart';
 import 'study_conversation_widgets.dart';
-import 'study_document.dart';
+import 'model/study_document.dart';
 
 class CanvasConversationCardView extends StatefulWidget {
   const CanvasConversationCardView({

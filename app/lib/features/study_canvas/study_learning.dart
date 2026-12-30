@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
-import 'study_document.dart';
+import 'model/study_document.dart';
 
 String normalizedStudyKey(String value) => value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 

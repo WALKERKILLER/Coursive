@@ -1,5 +1,5 @@
-import 'canvas_config.dart';
-import 'canvas_ports.dart';
+import 'scope/canvas_config.dart';
+import 'scope/canvas_ports.dart';
 import 'study_source_navigation.dart';
 import 'study_anchor_navigation.dart';
 import '../../core/format.dart';
@@ -8,21 +8,21 @@ import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../player/playback_focus.dart';
-import 'citation_preview.dart';
+import 'readers/citation_preview.dart';
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' as ui;
 import 'dart:ui';
 
-import 'evidence_navigation.dart';
-import 'markdown_passage_locator.dart';
+import 'model/evidence_navigation.dart';
+import 'model/markdown_passage_locator.dart';
 
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/material.dart';
 
-import 'study_agent_ui.dart';
-import 'study_document.dart';
+import 'selection/study_agent_ui.dart';
+import 'model/study_document.dart';
 
 class EvidenceController extends EvidenceBase with StudySourceNavigation, StudyAnchorNavigation {
   EvidenceController(super.canvasScope);

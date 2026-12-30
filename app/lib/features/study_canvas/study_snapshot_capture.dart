@@ -2,9 +2,9 @@ import '../../core/api.dart' show errorText;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'study_ink_cluster.dart';
-import 'canvas_ports.dart';
-import 'canvas_tool_widgets.dart';
+import 'ink/study_ink_cluster.dart';
+import 'scope/canvas_ports.dart';
+import 'scope/canvas_tool_widgets.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
@@ -16,9 +16,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'reading_glow.dart';
-import 'study_attachment.dart';
-import 'study_document.dart';
+import 'readers/reading_glow.dart';
+import 'model/study_attachment.dart';
+import 'model/study_document.dart';
 
 mixin StudySnapshotCapture on ImportExportBase {
   @override

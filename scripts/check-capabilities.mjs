@@ -10,7 +10,7 @@ import { publicTools, policy } from "../agent/src/tool-registry/index.mjs";
 const root = new URL("../", import.meta.url);
 const read = (path) => readFile(new URL(path, root), "utf8");
 const sources = async (dir, keep) =>
-	(await Promise.all((await readdir(new URL(dir, root))).filter(keep).map((name) => read(dir + name)))).join("\n");
+	(await Promise.all((await readdir(new URL(dir, root), { recursive: true })).filter(keep).map((name) => read(dir + name)))).join("\n");
 const matches = (text, pattern) => [...text.matchAll(pattern)].map((m) => m[1] ?? m[2]);
 const TOOL = /\bname:\s*"([a-z]+(?:_[a-z]+)*)"|\btool\(\s*"([a-z]+(?:_[a-z]+)*)"/g;
 
@@ -38,10 +38,10 @@ const tools = async (files) => matches(await sources("agent/src/", (name) => fil
 async function canvasActions() {
 	const dir = "app/lib/features/study_canvas/";
 	const actions = matches(
-		(await read(dir + "canvas_actions.dart")) + (await read(dir + "canvas_graph_actions.dart")), /\badd\(\s*'([^']+)'/g);
+		(await read(dir + "selection/canvas_actions.dart")) + (await read(dir + "selection/canvas_graph_actions.dart")), /\badd\(\s*'([^']+)'/g);
 	const direct = matches(await sources(dir, (name) => name.endsWith(".dart")), /id: 'canvas\/([^']+)'|CanvasAction\(\s*'canvas\/([^']+)'/g);
-	const modes = matches(await read(dir + "canvas_actions.dart"), /\(StudyTool\.(\w+),/g);
-	const plugin = matches(await read(dir + "canvas_plugin_actions.dart"), /\bentry\(\s*'(\w+)'/g).map((verb) => verb + "-*");
+	const modes = matches(await read(dir + "selection/canvas_actions.dart"), /\(StudyTool\.(\w+),/g);
+	const plugin = matches(await read(dir + "selection/canvas_plugin_actions.dart"), /\bentry\(\s*'(\w+)'/g).map((verb) => verb + "-*");
 	// An interpolated part stands for any value.
 	return [...actions, ...direct, ...modes, ...plugin]
 		.map((name) => "canvas/" + name.replace(/\$\{[^}]*(?:\}|$)|\$\w+/g, "*"))

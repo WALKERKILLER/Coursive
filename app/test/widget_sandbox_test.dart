@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:coursive/features/study_canvas/widget_sandbox.dart';
+import 'package:coursive/features/study_canvas/model/widget_sandbox.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

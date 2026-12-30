@@ -7,7 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'study_document.dart';
+import 'model/study_document.dart';
 
 /// Only plain values cross the isolate boundary. Never serialize the document
 /// to render a card: saving prunes responses and includes the moving camera.

@@ -1,4 +1,4 @@
-import '../study_canvas/reading_glow.dart' show ReadingOrb, ReadingShimmer;
+import '../study_canvas/readers/reading_glow.dart' show ReadingOrb, ReadingShimmer;
 
 import 'dart:convert';
 
@@ -31,8 +31,8 @@ import '../../core/app_state.dart';
 import '../../core/profile.dart';
 import '../../widgets/reading_selection_menu.dart';
 import '../settings/models_page.dart' show showModelPicker;
-import '../study_canvas/study_citations.dart';
-import '../study_canvas/study_document.dart';
+import '../study_canvas/model/study_citations.dart';
+import '../study_canvas/model/study_document.dart';
 import '../study_canvas/study_conversation_widgets.dart';
 import 'chat_session_adapter.dart';
 import 'chat_turn_actions.dart';

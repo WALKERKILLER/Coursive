@@ -1,4 +1,4 @@
-import 'canvas_ports.dart';
+import 'scope/canvas_ports.dart';
 import '../../core/models.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
@@ -14,8 +14,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'study_canvas_local_video.dart';
-import 'study_document.dart';
+import 'readers/study_canvas_local_video.dart';
+import 'model/study_document.dart';
 import 'study_media_reconnect.dart';
 
 mixin StudyVideoReader on MaterialReaderBase {

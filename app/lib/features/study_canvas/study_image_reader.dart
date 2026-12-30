@@ -1,6 +1,6 @@
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
-import 'canvas_tool_widgets.dart';
+import 'scope/canvas_tool_widgets.dart';
 
 import 'dart:math' as math;
 
@@ -8,7 +8,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
-import 'study_document.dart';
+import 'model/study_document.dart';
 
 /// The same centered BoxFit.contain rectangle as the inline card, in the
 /// card's unrotated coordinates. The border, header and resize grip scale

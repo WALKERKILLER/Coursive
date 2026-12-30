@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:coursive/features/export/export_snapshot.dart';
 import 'package:coursive/features/export/markdown_exporter.dart';
 import 'package:coursive/features/export/markdown_paper.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:coursive/features/study_canvas/drawer_shortcuts.dart';
 import 'package:coursive/widgets/markdown_editing.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';

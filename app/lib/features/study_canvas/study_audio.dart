@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import '../../core/api.dart';
-import 'canvas_config.dart';
-import 'canvas_ports.dart';
+import 'scope/canvas_config.dart';
+import 'scope/canvas_ports.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
 
@@ -16,7 +16,7 @@ import 'package:path/path.dart' as file_path;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
-import 'study_document.dart';
+import 'model/study_document.dart';
 
 String recordingTitle(DateTime time) {
   String two(int value) => value.toString().padLeft(2, '0');

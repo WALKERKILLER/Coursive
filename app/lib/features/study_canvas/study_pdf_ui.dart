@@ -1,8 +1,8 @@
 import '../../widgets/ui_fabric/fabric_chrome.dart';
 import '../player/pdf_notice.dart';
-import 'canvas_pointer_policy.dart';
-import 'canvas_ports.dart';
-import 'canvas_tool_widgets.dart';
+import 'model/canvas_pointer_policy.dart';
+import 'scope/canvas_ports.dart';
+import 'scope/canvas_tool_widgets.dart';
 import '../../core/models.dart' hide Source;
 import '../../l10n/l10n.dart';
 import '../player/lecture_player.dart';
@@ -12,8 +12,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'study_canvas_papers.dart';
-import 'study_document.dart';
+import 'scope/study_canvas_papers.dart';
+import 'model/study_document.dart';
 
 class CanvasPDFBody extends StatefulWidget {
   const CanvasPDFBody({super.key, required this.owner, required this.card});

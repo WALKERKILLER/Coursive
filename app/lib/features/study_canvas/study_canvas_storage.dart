@@ -1,5 +1,5 @@
-import 'canvas_config.dart';
-import 'canvas_ports.dart';
+import 'scope/canvas_config.dart';
+import 'scope/canvas_ports.dart';
 import '../../core/api.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
@@ -12,8 +12,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'study_document.dart';
-import 'study_recovery_draft.dart';
+import 'model/study_document.dart';
+import 'model/study_recovery_draft.dart';
 
 class DocumentRepository extends DocumentRepositoryBase {
   DocumentRepository(super.canvasScope);

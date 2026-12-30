@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:coursive/features/study_canvas/canvas_action_registry.dart';
+import 'package:coursive/features/study_canvas/selection/canvas_action_registry.dart';
 import 'package:coursive/features/plugins/plugin_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

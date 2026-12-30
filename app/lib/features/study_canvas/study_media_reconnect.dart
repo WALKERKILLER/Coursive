@@ -8,8 +8,8 @@ import 'package:flutter/material.dart';
 import '../../core/android_bridge.dart';
 import '../../core/format.dart';
 import '../../l10n/l10n.dart';
-import 'canvas_ports.dart';
-import 'study_document.dart';
+import 'scope/canvas_ports.dart';
+import 'model/study_document.dart';
 
 class MediaReconnect {
   MediaReconnect(this.owner, this.card);

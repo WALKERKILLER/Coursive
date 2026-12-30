@@ -33,4 +33,4 @@ On the per-card preview path the canvas keeps an already mounted inline reader o
 
 - [Camera input ownership](0111-retained-camera-input.md)
 - [Reader lifetime and persistence tests](../../app/test/notebook_canvas_test.dart)
-- [Viewport and thumbnail policy](../../app/lib/features/study_canvas/study_viewport_culling.dart)
+- [Viewport and thumbnail policy](../../app/lib/features/study_canvas/ink/study_viewport_culling.dart)

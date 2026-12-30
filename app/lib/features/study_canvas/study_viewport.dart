@@ -1,4 +1,4 @@
-import 'canvas_ports.dart';
+import 'scope/canvas_ports.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ui';

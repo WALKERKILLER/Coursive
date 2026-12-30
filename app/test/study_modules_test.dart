@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coursive/core/models.dart';
 import 'package:coursive/features/study_canvas/study_canvas.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 
 import 'support/study_canvas.dart' as fixture;
 import 'support/study_plugins.dart' show fillWithPlugin;

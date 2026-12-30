@@ -1,4 +1,4 @@
-import 'canvas_ports.dart';
+import 'scope/canvas_ports.dart';
 import 'study_desk_rich.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
@@ -15,9 +15,9 @@ import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'reading_glow.dart';
-import 'study_document.dart';
-import 'study_transform.dart';
+import 'readers/reading_glow.dart';
+import 'model/study_document.dart';
+import 'model/study_transform.dart';
 
 class DeskController extends DeskBase with CanvasRichDeskPreview {
   DeskController(super.canvasScope);

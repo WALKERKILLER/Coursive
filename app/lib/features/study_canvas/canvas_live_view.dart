@@ -2,8 +2,8 @@ import 'dart:ui';
 
 import '../../core/app_state.dart' show LiveCanvas;
 import '../../core/contracts.g.dart';
-import 'canvas_ports.dart';
-import 'study_document.dart';
+import 'model/study_document.dart';
+import 'scope/canvas_ports.dart';
 
 /// What the canvas shows, for [ScreenContext.attachCanvas].
 LiveCanvas liveCanvasView(CanvasScope scope) {

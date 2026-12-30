@@ -1,4 +1,4 @@
-import 'canvas_ports.dart';
+import 'scope/canvas_ports.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../l10n/l10n.dart';
@@ -13,7 +13,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'study_document.dart';
+import 'model/study_document.dart';
 
 mixin CanvasDocumentParse on MaterialReaderBase {
   @override

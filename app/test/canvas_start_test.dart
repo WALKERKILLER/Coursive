@@ -12,7 +12,7 @@ import 'package:coursive/core/app_state.dart';
 import 'package:coursive/features/materials/materials_page.dart';
 import 'package:coursive/features/materials/unified_search.dart';
 import 'package:coursive/features/study_canvas/study_canvas.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/shell.dart';
 import 'package:coursive/widgets/glass_rail.dart';

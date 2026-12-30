@@ -6,7 +6,7 @@ import 'package:flutter/painting.dart';
 
 import 'markdown_paper.dart';
 import '../../widgets/ui_fabric/fabric_fallback.dart';
-import '../study_canvas/study_document.dart';
+import '../study_canvas/model/study_document.dart';
 
 typedef ConversationReader = Future<Map> Function(String id);
 typedef AssetReader = Future<Uint8List> Function(String path);

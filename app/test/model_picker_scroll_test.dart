@@ -7,7 +7,7 @@ import 'package:coursive/core/app_state.dart';
 
 import 'support/study_canvas.dart' as canvas;
 
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 
 import 'support/assistant_models.dart' show FakeApi, FakeApp;
 

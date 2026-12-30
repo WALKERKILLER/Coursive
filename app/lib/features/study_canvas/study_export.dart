@@ -1,6 +1,6 @@
 import '../../widgets/ui_fabric/fabric_fallback.dart';
-import 'canvas_ports.dart';
-import 'study_document.dart';
+import 'scope/canvas_ports.dart';
+import 'model/study_document.dart';
 import 'package:pdf/pdf.dart';
 import '../../core/study_reference.dart';
 import '../../core/android_bridge.dart';

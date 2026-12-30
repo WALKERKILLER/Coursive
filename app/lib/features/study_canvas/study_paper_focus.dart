@@ -1,4 +1,4 @@
-import 'canvas_ports.dart';
+import 'scope/canvas_ports.dart';
 import '../../l10n/l10n.dart';
 
 import 'dart:async';
@@ -6,8 +6,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'study_document.dart';
-import 'study_paper_reader.dart';
+import 'model/study_document.dart';
+import 'readers/study_paper_reader.dart';
 
 mixin StudyPaperFocus on MaterialReaderBase {
   @override

@@ -1,4 +1,4 @@
-import '../study_canvas/study_document.dart' show StudyStroke, InkPoint;
+import '../study_canvas/model/study_document.dart' show StudyStroke, InkPoint;
 import 'package:flutter/material.dart';
 
 
