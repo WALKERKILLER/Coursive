@@ -347,7 +347,7 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
         primary: 95,
       );
     }
-    if (c.type == 'pdfdoc' && c.source.isNotEmpty && c.pageCount > 0) {
+    if (c.nativePdf && c.source.isNotEmpty && c.pageCount > 0) {
       add(
         'convert',
         l10n.studyConvertMarkdown,
@@ -648,7 +648,7 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
   }
   final reviewing = d.review.busy;
   final paper = card != null && (card.markdownReader || card.type == 'pdf' || card.type == 'pdfdoc');
-  if (paper && !card.markdownReader && scope.reader.inlinePDF && card.source.isNotEmpty) {
+  if (paper && !card.markdownReader && !card.slides && scope.reader.inlinePDF && card.source.isNotEmpty) {
     add(
       'ink-export-pdf',
       l10n.inkBeautyPdf,

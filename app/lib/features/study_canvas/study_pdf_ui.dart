@@ -26,16 +26,27 @@ class CanvasPDFBody extends StatefulWidget {
 class _PDFBodyState extends State<CanvasPDFBody> {
   bool busy = false;
   int? failedPage;
-  String? _preview;
+  ({int page, String file})? _preview;
 
   @override
   void initState() {
     super.initState();
-    if (widget.card.path.isEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(page(widget.card.page, previewOnly: true));
-      });
-    }
+    _loadPreview();
+  }
+
+  // Undo and jumps change the card in place.
+  @override
+  void didUpdateWidget(CanvasPDFBody old) {
+    super.didUpdateWidget(old);
+    _loadPreview();
+  }
+
+  void _loadPreview() {
+    final card = widget.card;
+    if (busy || card.path.isNotEmpty || _preview?.page == card.page || failedPage == card.page) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(page(widget.card.page, previewOnly: true));
+    });
   }
 
   Future<void> page(int number, {bool previewOnly = false}) async {
@@ -47,16 +58,13 @@ class _PDFBodyState extends State<CanvasPDFBody> {
     try {
       final out = await widget.owner.edits.loadPDFPage(widget.card, number);
       if (!mounted) return;
-      _preview = out['file'] as String;
+      _preview = (page: number, file: out['file'] as String);
       if (previewOnly) return;
       final d = widget.owner.document!;
       d.checkpoint();
       widget.card
-        ..pageAspect = (out['width'] as num) / (out['height'] as num)
         ..page = number
-        ..path = '${out['file']}'
-        ..text = '${out['text']}'
-        ..textBoxes = (out['boxes'] as List? ?? []).cast<Map>();
+        ..showPage(out as Map);
       d.changed();
     } catch (_) {
       if (mounted) setState(() => failedPage = number);
@@ -68,17 +76,22 @@ class _PDFBodyState extends State<CanvasPDFBody> {
   @override
   Widget build(BuildContext context) {
     final card = widget.card;
+    final file = card.path.isNotEmpty
+        ? card.path
+        : _preview?.page == card.page
+        ? _preview!.file
+        : null;
     return Column(
       children: [
         Expanded(
           child: Stack(
             children: [
               const Positioned.fill(child: ColoredBox(color: Colors.white)),
-              if (failedPage == null && (_preview != null || card.path.isNotEmpty))
+              if (failedPage == null && file != null)
                 Positioned.fill(
                   child: Image(
                     image: ResizeImage(
-                      NetworkImage(widget.owner.widget.api.fileUrl(_preview ?? card.path)),
+                      NetworkImage(widget.owner.widget.api.fileUrl(file)),
                       width: 1500,
                       height: 1500,
                       policy: ResizeImagePolicy.fit,

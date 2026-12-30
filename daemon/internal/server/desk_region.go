@@ -11,87 +11,14 @@ import (
 	"io"
 	"math"
 	"net/http"
-	"os"
-	"strings"
-	"sync"
 
 	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
 	xdraw "golang.org/x/image/draw"
-	"golang.org/x/image/font"
-	"golang.org/x/image/font/basicfont"
-	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/f64"
-	"golang.org/x/image/math/fixed"
 	"golang.org/x/image/vector"
 	_ "golang.org/x/image/webp"
 )
 
-var deskFont = sync.OnceValue(func() *opentype.Font {
-	for _, file := range []string{"/System/Library/Fonts/PingFang.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "C:/Windows/Fonts/msyh.ttc"} {
-		b, e := os.ReadFile(file)
-		if e != nil {
-			continue
-		}
-		collection, e := opentype.ParseCollection(b)
-		if e != nil {
-			continue
-		}
-		f, e := collection.Font(0)
-		if e == nil {
-			return f
-		}
-	}
-	return nil
-})
-
-func deskTextFace(size float64) font.Face {
-	if f := deskFont(); f != nil {
-		face, e := opentype.NewFace(f, &opentype.FaceOptions{Size: size, DPI: 72})
-		if e == nil {
-			return face
-		}
-	}
-	return basicfont.Face7x13
-}
-func drawDeskText(dst *image.RGBA, area image.Rectangle, body string, size float64) {
-	if area.Empty() {
-		return
-	}
-	face := deskTextFace(size)
-	defer face.Close()
-	d := font.Drawer{Dst: dst.SubImage(area).(*image.RGBA), Src: image.NewUniform(color.RGBA{30, 34, 38, 255}), Face: face}
-	step := face.Metrics().Height.Ceil() + 2
-	x, y := area.Min.X, area.Min.Y+face.Metrics().Ascent.Ceil()
-	var line strings.Builder
-	flush := func() {
-		d.Dot = fixed.P(area.Min.X, y)
-		d.DrawString(line.String())
-		line.Reset()
-		y += step
-		x = area.Min.X
-	}
-	for _, v := range body {
-		if v == '\n' {
-			flush()
-			if y > area.Max.Y {
-				break
-			}
-			continue
-		}
-		adv, _ := face.GlyphAdvance(v)
-		if x+adv.Ceil() > area.Max.X && line.Len() > 0 {
-			flush()
-		}
-		if y > area.Max.Y {
-			break
-		}
-		line.WriteRune(v)
-		x += adv.Ceil()
-	}
-	if y <= area.Max.Y {
-		flush()
-	}
-}
 func (s *Server) deskCardImage(ctx context.Context, g deskGrant, c board.StudyObject) (image.Image, error) {
 	rel := c.Path
 	if c.Type == "pdfdoc" && c.Source != "" {
@@ -262,7 +189,7 @@ func (s *Server) readDeskRegion(w http.ResponseWriter, r *http.Request, ctx cont
 			title = c.HeaderTitle
 		}
 		titleHeight := min(ch, max(15, int(28*factor)))
-		drawDeskText(card, image.Rect(3, 0, cw-2, titleHeight), title, max(8, 14*factor))
+		board.DrawText(card, image.Rect(3, 0, cw-2, titleHeight), title, max(8, 14*factor))
 		content := image.Rect(3, titleHeight, cw-2, ch-2)
 		if !c.Collapsed && !content.Empty() {
 			switch c.Type {
@@ -279,7 +206,7 @@ func (s *Server) readDeskRegion(w http.ResponseWriter, r *http.Request, ctx cont
 				for _, b := range c.Blocks {
 					body += "\n" + b.Text
 				}
-				drawDeskText(card, content, body, max(8, 14*factor))
+				board.DrawText(card, content, body, max(8, 14*factor))
 			}
 		}
 		angle := c.Rotation + float64(c.QuarterTurns)*math.Pi/2

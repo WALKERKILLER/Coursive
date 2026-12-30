@@ -4,19 +4,12 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"image"
-	"image/draw"
-	"image/png"
 	"io"
-	"math"
 	"net/http"
 	"path"
 	"strings"
-	"unicode/utf16"
 
 	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
-	"github.com/walkerkiller/coursive/daemon/internal/office"
-	xdraw "golang.org/x/image/draw"
 )
 
 func (s *Server) deskMaterialPage(ctx context.Context, canvas, rel string, page int) (board.PDFPreview, evidenceRead, error) {
@@ -48,7 +41,7 @@ func (s *Server) readDeskPageBytes(ctx context.Context, canvas, rel string, page
 
 	switch strings.ToLower(path.Ext(rel)) {
 	case ".ppt", ".pptx":
-		p, err = deskSlidePage(ctx, b, page, strings.EqualFold(path.Ext(rel), ".ppt"))
+		p, err = board.RenderSlidePage(ctx, bytes.NewReader(b), int64(len(b)), page, strings.EqualFold(path.Ext(rel), ".ppt"))
 	case ".pdf":
 		p, err = s.Lib.Boards.PreviewPDF(ctx, bytes.NewReader(b), page)
 	default:
@@ -177,60 +170,5 @@ func (s *Server) inspectMaterial(w http.ResponseWriter, r *http.Request, g appGr
 			out["mimeType"], out["data"] = "image/png", p.PNG
 		}
 	}
-	return out, nil
-}
-
-func deskSlidePage(ctx context.Context, raw []byte, page int, binary bool) (board.PDFPreview, error) {
-	var out board.PDFPreview
-	read := office.ReadSlidePage
-	if binary {
-		read = office.ReadBinarySlidePage
-	}
-	s, e := read(ctx, raw, page)
-	if e != nil {
-		return out, board.ErrStudyInvalid
-	}
-	scale := 1280 / max(s.Width, s.Height)
-	out.Page, out.Count, out.Width, out.Height = page, s.Count, max(1, int(math.Round(s.Width*scale))), max(1, int(math.Round(s.Height*scale)))
-	im := image.NewRGBA(image.Rect(0, 0, out.Width, out.Height))
-	draw.Draw(im, im.Bounds(), image.White, image.Point{}, draw.Src)
-	var text strings.Builder
-	end := 0
-	for _, shape := range s.Shapes {
-		x, y := max(0, min(1, shape.X)), max(0, min(1, shape.Y))
-		right, bottom := max(x, min(1, shape.X+shape.W)), max(y, min(1, shape.Y+shape.H))
-		area := image.Rect(int(x*float64(out.Width)), int(y*float64(out.Height)), int(right*float64(out.Width)), int(bottom*float64(out.Height)))
-		if len(shape.Image) > 0 && !area.Empty() {
-			cfg, _, e := image.DecodeConfig(bytes.NewReader(shape.Image))
-			if e == nil && cfg.Width > 0 && cfg.Height > 0 && int64(cfg.Width)*int64(cfg.Height) <= 16<<20 {
-				img, _, e := image.Decode(bytes.NewReader(shape.Image))
-				if e == nil {
-					xdraw.ApproxBiLinear.Scale(im, area, img, img.Bounds(), draw.Over, nil)
-				}
-			}
-		}
-		if shape.Text != "" {
-			if text.Len()+len(shape.Text) > 800000 {
-				return out, board.ErrStudyLimit
-			}
-			if text.Len() > 0 {
-				text.WriteByte('\n')
-				end++
-			}
-			start := end
-			end += len(utf16.Encode([]rune(shape.Text)))
-			text.WriteString(shape.Text)
-			if !area.Empty() {
-				out.Boxes = append(out.Boxes, board.StudyTextBox{Start: start, End: end, X: x, Y: y, W: right - x, H: bottom - y})
-				drawDeskText(im, area, shape.Text, min(36, max(12, float64(area.Dy())/4)))
-			}
-		}
-	}
-	out.Text = text.String()
-	var buf bytes.Buffer
-	if e = png.Encode(&buf, im); e != nil {
-		return out, e
-	}
-	out.PNG = buf.Bytes()
 	return out, nil
 }
