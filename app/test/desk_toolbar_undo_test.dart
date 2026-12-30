@@ -99,6 +99,29 @@ void main() {
     expect(api.actions, ['folder']);
     await fixture.close(t);
   });
+  testWidgets('a batch accepted right after a stroke is undone before it', (t) async {
+    final api = _Api();
+    final key = await fixture.open(t, api);
+    final doc = key.currentState!.document!;
+    doc.addStroke(
+      StudyStroke(
+        id: 'ink',
+        layer: 'main',
+        color: 0xff000000,
+        width: 2,
+        points: const [InkPoint(Offset(30, 30), .5), InkPoint(Offset(80, 80), .5)],
+      ),
+    );
+    await t.tap(find.text('全部接受'));
+    await t.pumpAndSettle();
+    expect(doc.cardById('handout'), isNotNull);
+    await t.tap(find.byTooltip('撤销').first);
+    await t.pumpAndSettle();
+    expect(api.actions, ['accepted', 'undone']);
+    expect(doc.cardById('handout'), isNull);
+    expect(doc.strokes, hasLength(1));
+    await fixture.close(t);
+  });
   testWidgets('accept, import, and undo both receipts in toolbar order', (t) async {
     final api = _Api();
     final boundary = GlobalKey();

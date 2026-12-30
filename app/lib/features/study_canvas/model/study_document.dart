@@ -238,10 +238,16 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
     _redo.clear();
   }
 
-  void addReceiptUndo(String key, int time, Future<void> Function() apply, {HistorySnapshot? before}) {
+  void addReceiptUndo(
+    String key,
+    int time,
+    Future<void> Function() apply, {
+    HistorySnapshot? before,
+    bool arrived = false,
+  }) {
     endNudge();
     if (_undo.whereType<ReceiptUndo>().any((s) => s.key == key)) return;
-    final step = ReceiptUndo(key, apply, time, before: before);
+    final step = ReceiptUndo(key, apply, time, before: before, arrived: arrived);
     final next = _undo.indexWhere((s) => s.time > time);
     _undo.insert(next < 0 ? _undo.length : next, step);
     if (_undo.length > 40) _undo.removeAt(0);
@@ -612,12 +618,33 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
     if (_erase != null || !canUndo) return;
     final last = _undo.last;
     if (last is ReceiptUndo) {
-      await last.apply();
+      if (!_undoStrokeBefore(last)) await last.apply();
       return;
     }
     final step = _undo.removeLast() as DocumentUndo;
     _redo.add(step.inverse(this));
     step.restore(this);
+  }
+
+  /// A learner who presses undo right after writing means the stroke, not the
+  /// change that arrived meanwhile. Takes back the stroke finished within the
+  /// last 3 seconds before [batch], once, with its fitted shape.
+  bool _undoStrokeBefore(ReceiptUndo batch) {
+    if (!batch.arrived || batch.undoneInk.isNotEmpty || _undo.length < 2) return false;
+    final wrote = _undo[_undo.length - 2];
+    if (wrote is! AppendUndo || batch.time - wrote.time > 3 * Duration.microsecondsPerSecond) return false;
+    final gesture = wrote.gesture;
+    if (gesture == null) return false;
+    final ids = {
+      for (final s in _ink.gestures({gesture})) s.id,
+    };
+    if (ids.isEmpty) return false;
+    _undo.removeWhere((step) => step is AppendUndo && step.gesture == gesture);
+    batch.undoneInk.addAll(ids);
+    _redo.add(PatchUndo.capture(this, ink: ids));
+    strokes.removeWhere((s) => ids.contains(s.id));
+    changed();
+    return true;
   }
 
   void redo() {
@@ -637,8 +664,9 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
   /// Publish only the final geometry, retaining the raw stroke for first undo.
   void appendInkGesture(List<StudyStroke> pieces, {List<StudyStroke>? freehand}) {
     if (pieces.isEmpty) return;
-    _record(AppendUndo(strokes.length, const []));
-    if (freehand != null) _record(AppendUndo(strokes.length, freehand));
+    final gesture = pieces.first.gesture;
+    _record(AppendUndo(strokes.length, const [], gesture: gesture));
+    if (freehand != null) _record(AppendUndo(strokes.length, freehand, gesture: gesture));
     strokes.addAll(pieces);
     edit++;
     inkChanges.append(pieces);

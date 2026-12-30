@@ -152,7 +152,7 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
         d.receiptUndone(key, batches.length == 1 ? inverse : null);
       } else {
         final now = DateTime.now().microsecondsSinceEpoch;
-        d.addReceiptUndo(key, now, () => decideDesk(task, 'undone'), before: before);
+        d.addReceiptUndo(key, now, () => decideDesk(task, 'undone'), before: before, arrived: changingDraft != task);
       }
     }
   }
