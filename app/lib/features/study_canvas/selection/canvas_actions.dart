@@ -723,6 +723,16 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
   add('brush', l10n.canvasBrushSettings, Icons.brush, scope.tools.advancedPenSettings, global: true, menu: false);
   add('links', l10n.canvasEditLinks, Icons.link, scope.drawer.connectionSettings, global: true, menu: false);
   add(
+    'deleted',
+    l10n.studyDeletedCards,
+    Icons.restore_from_trash_outlined,
+    scope.repository.showDeletedCards,
+    global: true,
+    menu: false,
+    group: extra,
+    reason: busy,
+  );
+  add(
     'export',
     l10n.cleanExport,
     Icons.ios_share,

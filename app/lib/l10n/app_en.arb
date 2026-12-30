@@ -392,6 +392,13 @@
   "studyCanvasEraseLimit": "This cut would exceed the ink limit. Switch to the whole-stroke eraser.",
   "studyInkLimit": "This canvas is near its ink limit. Start another canvas to keep writing.",
   "studyInkMissing": "No usable ink in this card. Try a smaller region.",
+  "studyDeletedCards": "Deleted cards",
+  "studyDeletedNone": "No cards were deleted in the last 30 days",
+  "studyDeletedHint": "Cards deleted in the last 30 days. Older ones stay in the canvas history.",
+  "studyRestoredHidden": "The card is back on the hidden layer “{layer}”",
+  "@studyRestoredHidden": {
+    "placeholders": { "layer": { "type": "String" } }
+  },
   "studyCanvasFindCards": "Find a card by title or text",
   "studyAskModel": "Send this content to the selected model?",
   "studyAskContinue": "Review request",
