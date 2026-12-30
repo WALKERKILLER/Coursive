@@ -70,7 +70,7 @@ func (s *stream) receive() {
 			}
 		} else {
 			var in signal
-			if json.Unmarshal(data, &in) != nil || in.Ack < 0 || s.credit+in.Ack > window {
+			if json.Unmarshal(data, &in) != nil || in.Ack < 0 || in.Ack > window-s.credit {
 				err = errors.New("relay: unexpected message")
 			} else {
 				s.credit += in.Ack

@@ -225,3 +225,31 @@ func TestAddresses(t *testing.T) {
 		}
 	}
 }
+
+// The relay is not trusted, so what it says must not break a device.
+func TestAHostileRelayOnlyLosesTheConnection(t *testing.T) {
+	for _, bad := range []string{`{"ack":9223372036854775807}`, `{"ack":-1}`, `{"ack":1}`, `no`} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			c, err := websocket.Accept(w, r, nil)
+			if err != nil {
+				return
+			}
+			_ = c.Write(r.Context(), websocket.MessageText, []byte(`{"ready":true}`))
+			_ = c.Write(r.Context(), websocket.MessageText, []byte(bad))
+			_, _, _ = c.Read(r.Context())
+		}))
+		c, err := Dial(t.Context(), Route{server.URL, Room("x")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = c.SetReadDeadline(time.Now().Add(5 * time.Second))
+		if _, err := c.Read(make([]byte, 1)); err == nil || errors.Is(err, io.EOF) || errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Errorf("%s was accepted: %v", bad, err)
+		}
+		if _, err := c.Write([]byte("x")); err == nil {
+			t.Errorf("still writing after %s", bad)
+		}
+		_ = c.Close()
+		server.Close()
+	}
+}

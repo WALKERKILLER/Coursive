@@ -147,16 +147,20 @@ func (s *Server) guest(w http.ResponseWriter, r *http.Request, name string) {
 	here.guests++
 	here.waiting[id] = met
 	s.mu.Unlock()
+	taken := false
 	defer func() {
 		s.mu.Lock()
+		_, unclaimed := here.waiting[id]
 		delete(here.waiting, id)
 		here.guests--
 		s.tidy(name, here)
 		s.mu.Unlock()
-		select {
-		case late := <-met:
-			_ = late.CloseNow()
-		default:
+		if !unclaimed && !taken { // The host is on its way, too late.
+			go func() {
+				if late := <-met; late != nil {
+					_ = late.CloseNow()
+				}
+			}()
 		}
 	}()
 	c := upgrade(w, r)
@@ -172,6 +176,10 @@ func (s *Server) guest(w http.ResponseWriter, r *http.Request, name string) {
 	select {
 	case <-ctx.Done():
 	case other := <-met:
+		taken = true
+		if other == nil {
+			return
+		}
 		if tell(c, signal{Ready: true}) == nil {
 			join(c, other)
 		}
@@ -191,9 +199,7 @@ func (s *Server) accept(w http.ResponseWriter, r *http.Request, name, id string)
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
-	if c := upgrade(w, r); c != nil {
-		met <- c
-	}
+	met <- upgrade(w, r) // Also when it failed, because the guest waits for it.
 }
 
 // join copies messages both ways until either side leaves. Reading the next
