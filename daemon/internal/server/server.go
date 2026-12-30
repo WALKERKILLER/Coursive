@@ -490,6 +490,10 @@ func (s *Server) Handler() http.Handler {
 		return ok(), nil
 	})
 	h("GET /api/sync", func(http.ResponseWriter, *http.Request) (any, error) { return s.Data.Status(), nil })
+	h("GET /api/sync/unsent", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		unsent, err := s.Data.Unsent(r.Context())
+		return unsent, dataErr(err)
+	})
 	h("PUT /api/sync", s.syncConfigure)
 	h("POST /api/sync/host", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		var in struct {
