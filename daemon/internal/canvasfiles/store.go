@@ -133,27 +133,66 @@ func publishBlobs(root *os.Root, blobs map[string][]byte) error {
 	return nil
 }
 
+// Reasons a change cannot be used. A damaged file or a parent that has not
+// arrived only delays the canvas; a record that breaks the format stops it.
+const (
+	reasonDamagedChange = "damaged_change"
+	reasonInvalidChange = "invalid_change"
+	reasonMissingParent = "missing_parent"
+)
+
 func history(root *os.Root) ([]revision, bool, error) {
-	dir, err := root.Open("changes")
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, false, nil
-	}
+	nodes, broken, err := scanChanges(root)
 	if err != nil {
 		return nil, false, err
+	}
+	for _, reason := range broken {
+		if reason == reasonInvalidChange {
+			return nil, false, ErrInvalid
+		}
+	}
+	return nodes, len(broken) > 0, nil
+}
+
+func (c change) valid() bool {
+	seen := map[string]bool{}
+	for _, parent := range c.Parents {
+		if !validHash(parent) || seen[parent] {
+			return false
+		}
+		seen[parent] = true
+	}
+	for key, h := range c.Parts {
+		if !validKey(key) || h != "" && !validHash(h) {
+			return false
+		}
+	}
+	return true
+}
+
+// scanChanges returns the usable changes in parent order and why each of the
+// others cannot be used.
+func scanChanges(root *os.Root) ([]revision, map[string]string, error) {
+	dir, err := root.Open("changes")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
 	}
 	defer dir.Close()
 	entries, err := dir.ReadDir(65537)
 	if err != nil && err != io.EOF {
-		return nil, false, err
+		return nil, nil, err
 	}
 	if len(entries) > 65536 {
-		return nil, false, ErrInvalid
+		return nil, nil, ErrInvalid
 	}
 	nodes := map[string]revision{}
 	children := map[string][]string{}
 	pending := map[string]int{}
 	queue := []string{}
-	delayed := false
+	broken := map[string]string{}
 	for _, entry := range entries {
 		name := entry.Name()
 		id := strings.TrimSuffix(name, ".json")
@@ -161,26 +200,24 @@ func history(root *os.Root) ([]revision, bool, error) {
 			continue
 		}
 		b, e := readFile(root, "changes/"+name, 4<<20)
+		if errors.Is(e, ErrInvalid) {
+			broken[id] = reasonInvalidChange
+			continue
+		}
 		if e != nil {
-			return nil, false, e
+			return nil, nil, e
 		}
 		var c change
 		if digest(b) != id || json.Unmarshal(b, &c) != nil || (c.Origin != "" && !validHash(c.Origin)) || (c.SchemaVersion < 1 && c.Version != 1) || len(c.Parts) > 50000 || len(c.Parents) > 4096 {
-			delayed = true
+			broken[id] = reasonDamagedChange
 			continue
 		}
-		seen := map[string]bool{}
-		for _, parent := range c.Parents {
-			if !validHash(parent) || seen[parent] {
-				return nil, false, ErrInvalid
-			}
-			seen[parent] = true
-			children[parent] = append(children[parent], id)
+		if !c.valid() {
+			broken[id] = reasonInvalidChange
+			continue
 		}
-		for key, h := range c.Parts {
-			if !validKey(key) || h != "" && !validHash(h) {
-				return nil, false, ErrInvalid
-			}
+		for _, parent := range c.Parents {
+			children[parent] = append(children[parent], id)
 		}
 		nodes[id] = revision{id: id, change: c}
 		pending[id] = len(c.Parents)
@@ -208,7 +245,13 @@ func history(root *os.Root) ([]revision, bool, error) {
 		}
 		return out[i].id < out[j].id
 	})
-	return out, delayed || len(nodes) != len(out), nil
+	for _, node := range out {
+		delete(nodes, node.id)
+	}
+	for id := range nodes {
+		broken[id] = reasonMissingParent
+	}
+	return out, broken, nil
 }
 
 // Ancestor membership is only tested between writers of the same part.
@@ -238,6 +281,12 @@ func ReadAt(root *os.Root, target string) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
+	return project(root, nodes, delayed, target, func(key, hash string) ([]byte, error) {
+		return readVerifiedPart(root, key, hash)
+	})
+}
+
+func project(root *os.Root, nodes []revision, delayed bool, target string, read readBlob) (View, error) {
 	chosen := map[string]bool{}
 	if target != "" {
 		if !validHash(target) {
@@ -321,7 +370,7 @@ func ReadAt(root *os.Root, target string) (View, error) {
 		var failed string
 		projected := map[string][]byte{}
 		doc, e := decode(parts, func(key, h string) ([]byte, error) {
-			b, e := readVerifiedPart(root, key, h)
+			b, e := read(key, h)
 			if e == nil && strings.HasPrefix(key, "cards/") && len(frontier[key]) > 1 {
 				merged, err := projectResponses(root, key, b, frontier[key], index, nodes)
 				if errors.Is(err, ErrIncomplete) {
