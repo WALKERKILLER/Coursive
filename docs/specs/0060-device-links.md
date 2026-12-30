@@ -93,4 +93,6 @@ Desktop devices accept connections first. Android and iPadOS dial out and accept
 
 ## Evidence
 
-Pending until implementation.
+Transport for step 2: [a test](../../daemon/internal/cloudsync/relay_test.go) runs HTTP/2 with a certificate on each side through a relay that both devices dialed. An unknown certificate is refused, and the relayed bytes contain no path, content or certificate. TLS does show the relay the server name, so a link must use the same fixed name for every device. The test runs on Linux in every change, and on Windows, macOS and an Android emulator when the transport changes. iPadOS is not covered.
+
+The rest is pending.
