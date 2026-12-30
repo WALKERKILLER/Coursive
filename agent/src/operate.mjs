@@ -18,6 +18,7 @@ const pendingConflict = (message) => Object.assign(bad(message, 409), { keepPend
 const text = (t, details = {}) => ({ content: [{ type: "text", text: t }], details });
 const enc = encodeURIComponent;
 /** The arguments of a capability, which external assistants use as well. */
+/** @type {(id: string) => any} */
 const inputOf = (id) => Type.Unsafe(registry.capabilities.find((c) => c.id === id)?.input ?? {});
 const lit = (values) => Type.Union(values.map((v) => Type.Literal(v)));
 
@@ -45,25 +46,25 @@ const JOB_STATE = {
 };
 export const MAX_DOWNLOAD = 50;
 
+/** The app settings of settings.change, the one list that every assistant uses. */
+const appSettings = Object.entries(inputOf("settings.change").properties).map(([key, s]) => [
+	key,
+	{
+		where: "app",
+		label: s.title,
+		...(s.enum ? { enum: s.enum } : s.type === "boolean" ? { type: "boolean" } : { min: s.minimum, max: s.maximum }),
+		...(s.type === "integer" ? { int: true } : {}),
+	},
+]);
+
 /**
  * Settings the bot may read and change. where: app (UiPrefs JSON keys, applied
  * by the app), daemon (GET/PUT /api/settings) or agent (assistant prefs). No
  * secret is listed, so none is readable or writable. Every change has an undo.
+ * @type {Record<string, any>}
  */
 export const SETTINGS = {
-	themeMode: { where: "app", label: "主题模式", enum: ["system", "light", "dark"] },
-	contrast: { where: "app", label: "对比度", enum: ["standard", "medium", "high"] },
-	textScale: { where: "app", label: "界面字号", min: 0.8, max: 1.5 },
-	chatTextScale: { where: "app", label: "对话字号", min: 0.8, max: 1.5 },
-	chatBubbles: { where: "app", label: "对话气泡", type: "boolean" },
-	showThinking: { where: "app", label: "显示思考过程", type: "boolean" },
-	reduceMotion: { where: "app", label: "减少动效", type: "boolean" },
-	defaultSpeed: { where: "app", label: "默认倍速", min: 0.5, max: 3 },
-	boostSpeed: { where: "app", label: "长按加速倍速", min: 1, max: 4 },
-	seekStepSec: { where: "app", label: "快进快退步长（秒）", min: 5, max: 60, int: true },
-	showSubtitles: { where: "app", label: "显示字幕", type: "boolean" },
-	subtitleScale: { where: "app", label: "字幕大小", min: 0.6, max: 2 },
-	lecturesNewestFirst: { where: "app", label: "课程页最新一节在前", type: "boolean" },
+	...Object.fromEntries(appSettings),
 	model: { where: "agent", label: "助手默认模型（provider/model）", type: "string" },
 	thinking: { where: "agent", label: "思考强度", enum: ["off", "minimal", "low", "medium", "high", "xhigh"] },
 };

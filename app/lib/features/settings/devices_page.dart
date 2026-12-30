@@ -392,6 +392,7 @@ class _DevicesPageState extends State<DevicesPage> {
                   enabled: !_busy,
                   syncNow: () => _syncWith(device),
                   retry: () => _call('POST', '/api/sync/run').ignore(),
+                  claim: () => _do('POST', '/api/devices/claim'),
                   allow: ({sync, presence, approve, run}) => _do(
                     'PATCH',
                     '/api/devices/${device.id}',
@@ -517,6 +518,7 @@ class _DeviceTile extends StatelessWidget {
     required this.enabled,
     required this.syncNow,
     required this.retry,
+    required this.claim,
     required this.allow,
     required this.remove,
   });
@@ -531,13 +533,14 @@ class _DeviceTile extends StatelessWidget {
   /// Whether this computer can work for [device].
   final bool canRun;
   final bool joining, enabled;
-  final VoidCallback syncNow, retry, remove;
+  final VoidCallback syncNow, retry, claim, remove;
   final void Function({bool? sync, bool? presence, bool? approve, bool? run}) allow;
 
   /// One state, whether it needs attention, and at most one action for it.
   (String, bool, (String, VoidCallback)?) _state() {
     if (joining) return (l10n.devicesJoining, false, null);
     if (device.state == 'removed') return (l10n.devicesRemovedHere, true, null);
+    if (device.state == 'replaced') return (l10n.devicesCopied, true, (l10n.devicesUseCopy, claim));
     final last = _ago(device.lastSeen);
     final seen = l10n.devicesOffline(last);
     final online = device.state == 'online';

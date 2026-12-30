@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -77,6 +78,22 @@ func (s *Service) linkedStorage(c config) (*folderStorage, error) {
 	return &folderStorage{&CloudTransport{device: c.label(), linked: true, pinCompression: true, endpoint: c.URL + "v1/" + key + "/", client: client, revisions: map[string]string{}}}, nil
 }
 
+// sentBody tells a local file that could not be read from a lost connection.
+type sentBody struct {
+	io.ReadCloser
+	broken atomic.Bool
+}
+
+func (b *sentBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		b.broken.Store(true)
+	}
+	return n, err
+}
+
+func (b *sentBody) failed() bool { return b != nil && b.broken.Load() }
+
 func (f *CloudTransport) close() { f.client.CloseIdleConnections() }
 func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Reader, condition string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, method, f.endpoint+p, r)
@@ -108,13 +125,21 @@ func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Rea
 		req.ContentLength = int64(compressed.Len())
 		req.Header.Set("Content-Encoding", "gzip")
 	}
+	var body *sentBody
+	if f.linked && req.Body != nil {
+		body = &sentBody{ReadCloser: req.Body}
+		req.Body = body
+	}
 	resp, err := f.client.Do(req)
-	for _, known := range []error{devicelink.ErrUnreachable, devicelink.ErrRemoved} {
+	for _, known := range []error{devicelink.ErrUnreachable, devicelink.ErrRemoved, devicelink.ErrReplaced} {
 		if errors.Is(err, known) {
 			return nil, known // Without the addresses that were tried.
 		}
 	}
 	if err != nil {
+		if f.linked && ctx.Err() == nil && !body.failed() {
+			return nil, devicelink.ErrUnreachable // The other device went away during the request.
+		}
 		return nil, err
 	}
 	if conditionalRead && resp.StatusCode == http.StatusNotModified {

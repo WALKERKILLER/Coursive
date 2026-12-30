@@ -2000,7 +2000,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskTrustFullHelp =>
-      'Allow background access to local canvases, handwriting, annotations, materials, quiz results and learning memory. Once paired, the assistant can create courses and lessons, copy selected files into the library, create or open canvases, edit cards and connections, create quizzes, record learning progress, add calendar items, transcribe offline, download lesson files within quota, open pages in the app and control playback. Any fully trusted paired session can undo a task with its receipt. You can also undo it from action history.';
+      'Allow background access to local canvases, handwriting, annotations, materials, quiz results and learning memory. Once paired, the assistant can create courses and lessons, copy selected files into the library, create or open canvases, edit cards and connections, create quizzes, record learning progress, add calendar items, transcribe offline, download lesson files within quota, open pages in the app, control playback and adjust display and playback settings. Any fully trusted paired session can undo a task with its receipt. You can also undo it from action history.';
 
   @override
   String get deskTrustConsentHelp =>
@@ -12076,6 +12076,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devicesOldRetired => 'The old code is off';
+
+  @override
+  String get devicesCopied => 'Another copy of these app files is connected. This one has stopped syncing';
+
+  @override
+  String get devicesUseCopy => 'Use this one instead';
 
   @override
   String devicesOffline(String time) {

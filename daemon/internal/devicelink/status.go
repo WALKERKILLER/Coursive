@@ -28,8 +28,8 @@ type LinkedDevice struct {
 	Grants Grants `json:"grants"`
 	// Offers are the grants that the other device gave this one.
 	Offers Grants `json:"offers"`
-	// State is online, offline, or removed when the other device no longer
-	// accepts this one.
+	// State is online, offline, removed when the other device no longer
+	// accepts this one, or replaced while it serves a copy of this one.
 	State     string   `json:"state"`
 	PairedAt  int64    `json:"paired_at"`
 	LastSeen  int64    `json:"last_seen"`
@@ -58,6 +58,8 @@ func (n *Node) Devices() Devices {
 		state := "offline"
 		if p.Refused {
 			state = "removed"
+		} else if n.replaced[p.ID] {
+			state = "replaced"
 		} else if now.Sub(n.online[p.ID]) <= seenFor {
 			state = "online"
 		}

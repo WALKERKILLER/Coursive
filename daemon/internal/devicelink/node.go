@@ -113,8 +113,9 @@ type Node struct {
 
 	port     string
 	desktop  bool
-	root     *os.Root // the certificate
-	data     *os.Root // the peers
+	networks func() []string // Where this device is, to notice another network.
+	root     *os.Root        // the certificate
+	data     *os.Root        // the peers
 	identity *tls.Config
 	id       string
 
@@ -131,7 +132,11 @@ type Node struct {
 	dialers  map[string]*dialer
 	places   map[string]heldPlace
 	handlers []handler
+	run      string          // this start of this device
+	runs     map[string]runs // the starts of each peer
+	replaced map[string]bool // the peers that serve a copy of this device
 	moved    atomic.Bool
+	woken    atomic.Bool
 }
 
 // Open reads the identity and the peers below the private data directory.
@@ -156,7 +161,9 @@ func Open(dataDir, port string) (*Node, error) {
 		root: root, data: data,
 		peers: map[string]*peer{}, online: map[string]time.Time{}, invites: map[string]time.Time{},
 		requests: map[string]*request{}, conns: map[net.Conn]string{}, dialers: map[string]*dialer{}, places: map[string]heldPlace{},
+		run: newRun(), runs: map[string]runs{}, replaced: map[string]bool{},
 	}
+	n.networks = func() []string { return candidates(Port) } // Only the addresses matter.
 	if n.identity, n.id, err = cloudsync.Identity(root); err == nil {
 		err = n.load()
 	}
@@ -356,6 +363,8 @@ func (n *Node) Remove(id string) error {
 	delete(n.online, id)
 	delete(n.places, id)
 	delete(n.requests, id)
+	delete(n.runs, id)
+	delete(n.replaced, id)
 	transport := n.dialers[id]
 	delete(n.dialers, id)
 	var open []net.Conn

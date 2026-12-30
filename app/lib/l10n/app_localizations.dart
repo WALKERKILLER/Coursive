@@ -3803,7 +3803,7 @@ abstract class AppLocalizations {
   /// No description provided for @deskTrustFullHelp.
   ///
   /// In zh, this message translates to:
-  /// **'助手可在后台查看本机画布、手写、批注、课件、测验成绩和学习记忆。配对后可直接建课、建课时、将选定文件复制入库、创建或打开画布、编辑卡片与连线、出题、记学习进度、加日程、离线转写、切换应用页面和控制播放，并在配额内下载课时资料。任何完全信任的已配对会话都可凭回执撤销该任务。你也可在操作记录中撤销。'**
+  /// **'助手可在后台查看本机画布、手写、批注、课件、测验成绩和学习记忆。配对后可直接建课、建课时、将选定文件复制入库、创建或打开画布、编辑卡片与连线、出题、记学习进度、加日程、离线转写、切换应用页面、控制播放和调整显示与播放设置，并在配额内下载课时资料。任何完全信任的已配对会话都可凭回执撤销该任务。你也可在操作记录中撤销。'**
   String get deskTrustFullHelp;
 
   /// No description provided for @deskTrustConsentHelp.
@@ -21748,6 +21748,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'旧连接码已停用'**
   String get devicesOldRetired;
+
+  /// No description provided for @devicesCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用资料的另一份副本正在连接，这一份已停止同步'**
+  String get devicesCopied;
+
+  /// No description provided for @devicesUseCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'改用这一份'**
+  String get devicesUseCopy;
 
   /// No description provided for @devicesOffline.
   ///

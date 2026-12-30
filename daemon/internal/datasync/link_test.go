@@ -1,7 +1,9 @@
 package datasync
 
 import (
+	"context"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -9,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
@@ -289,5 +292,38 @@ func TestTokenClients(t *testing.T) {
 	again := &tokenUse{path: path}
 	if got := again.status(); len(got.Clients) != 2 {
 		t.Fatalf("after a restart: %+v", got)
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// A computer that closes during a request is away like any other. The
+// network's own words say nothing to a learner and name the device's ID.
+func TestALinkLostDuringARequestIsAnAbsentDevice(t *testing.T) {
+	lost := func(r *http.Request) (*http.Response, error) {
+		if r.Body != nil {
+			if _, err := io.Copy(io.Discard, r.Body); err != nil {
+				return nil, err
+			}
+		}
+		return nil, io.ErrUnexpectedEOF
+	}
+	link := &CloudTransport{linked: true, endpoint: "https://id/v1/x/", client: &http.Client{Transport: roundTrip(lost)}}
+	if _, err := link.request(t.Context(), "GET", "library.json", nil, ""); err != devicelink.ErrUnreachable {
+		t.Fatalf("a read: %v", err)
+	}
+	if _, err := link.request(t.Context(), "PUT", "objects/a", strings.NewReader("a"), "*"); err != devicelink.ErrUnreachable {
+		t.Fatalf("a write: %v", err)
+	}
+	unreadable := io.MultiReader(strings.NewReader("a"), iotest.ErrReader(os.ErrPermission))
+	if _, err := link.request(t.Context(), "PUT", "objects/a", unreadable, "*"); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("a local file that cannot be read: %v", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := link.request(ctx, "GET", "library.json", nil, ""); errors.Is(err, devicelink.ErrUnreachable) {
+		t.Fatalf("a round that was stopped: %v", err)
 	}
 }
