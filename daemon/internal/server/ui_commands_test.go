@@ -93,21 +93,52 @@ func TestCommandReturnsWhatTheWindowReported(t *testing.T) {
 
 func TestCommandWithoutAnAnswerIsUnknown(t *testing.T) {
 	var commands uiCommands
-	c := &uiCommand{view: testView, op: []byte(`{}`), at: time.Now(), settled: make(chan struct{})}
+	c := &uiCommand{view: testView, op: []byte(`{}`), at: time.Now().Add(-uiCommandWait), settled: make(chan struct{})}
 	if _, fresh, err := commands.start("id", c); err != nil || !fresh {
 		t.Fatal(fresh, err)
 	}
 	if commands.settle("id", "another", uiOutcome{State: "done"}) {
 		t.Fatal("another window answered")
 	}
-	if !commands.settle("id", testView, uiOutcome{State: "unknown"}) {
-		t.Fatal("the deadline was ignored")
+	if o, err := commands.wait(t.Context(), c); err != nil || o.State != "unknown" {
+		t.Fatal("the deadline was ignored", o, err)
 	}
-	if !commands.settle("id", testView, uiOutcome{State: "done"}) || commands.outcome(c).State != "done" {
+	if !commands.settle("id", testView, uiOutcome{State: "done"}) {
 		t.Fatal("a late report was lost")
+	}
+	if o, err := commands.wait(t.Context(), c); err != nil || o.State != "done" {
+		t.Fatal("a repeated request read the old outcome", o, err)
 	}
 	if commands.settle("id", testView, uiOutcome{State: "failed"}) {
 		t.Fatal("a report replaced the outcome")
+	}
+}
+
+// Two requests with one ID wait for the same command, one of them while the
+// other is still handing it to a window.
+func TestRepeatedCommandWaitsWithoutARace(t *testing.T) {
+	var commands uiCommands
+	pending := func() *uiCommand {
+		return &uiCommand{op: []byte(`{}`), at: time.Now().Add(20*time.Millisecond - uiCommandWait), settled: make(chan struct{})}
+	}
+	first, fresh, err := commands.start("id", pending())
+	if err != nil || !fresh {
+		t.Fatal(err)
+	}
+	repeated := make(chan uiOutcome)
+	go func() {
+		c, fresh, err := commands.start("id", pending())
+		if err != nil || fresh {
+			t.Error("the repeated request started a second command", err)
+		}
+		o, _ := commands.wait(t.Context(), c)
+		repeated <- o
+	}()
+	time.Sleep(5 * time.Millisecond)
+	commands.deliver(first, testView)
+	o, err := commands.wait(t.Context(), first)
+	if again := <-repeated; err != nil || o.State != "unknown" || again.State != "unknown" {
+		t.Fatal(o, again, err)
 	}
 }
 

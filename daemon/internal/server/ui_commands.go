@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"sync"
@@ -84,10 +85,24 @@ func (u *uiCommands) settle(id, view string, o uiOutcome) bool {
 	return true
 }
 
-func (u *uiCommands) outcome(c *uiCommand) uiOutcome {
+// wait returns what became of c. Every request with its ID waits here, so c is
+// read only under the lock.
+func (u *uiCommands) wait(ctx context.Context, c *uiCommand) (uiOutcome, error) {
+	deadline := time.NewTimer(time.Until(c.at.Add(uiCommandWait)))
+	defer deadline.Stop()
+	select {
+	case <-c.settled:
+	case <-deadline.C:
+	case <-ctx.Done():
+		return uiOutcome{}, ctx.Err()
+	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	return c.outcome
+	if c.outcome.State == "" {
+		c.outcome = uiOutcome{State: "unknown", Reason: "应用没有回应"}
+		close(c.settled)
+	}
+	return c.outcome, nil
 }
 
 // commandView runs one operation in a window of the app and waits until the
@@ -132,21 +147,13 @@ func (s *Server) commandView(w http.ResponseWriter, r *http.Request) (any, error
 			s.commands.settle(q.ID, "", o)
 			return o, nil
 		}
-		s.commands.deliver(c, shown.Views[target].id)
+		view := shown.Views[target].id
+		s.commands.deliver(c, view)
 		s.Bus.Publish("ui_command", map[string]any{
-			"id": q.ID, "view": c.view, "op": q.Op, "deadline_ms": now.Add(uiCommandWait).UnixMilli(),
+			"id": q.ID, "view": view, "op": q.Op, "deadline_ms": now.Add(uiCommandWait).UnixMilli(),
 		})
 	}
-	deadline := time.NewTimer(time.Until(c.at.Add(uiCommandWait)))
-	defer deadline.Stop()
-	select {
-	case <-c.settled:
-	case <-deadline.C:
-		s.commands.settle(q.ID, c.view, uiOutcome{State: "unknown", Reason: "应用没有回应"})
-	case <-r.Context().Done():
-		return nil, r.Context().Err()
-	}
-	return s.commands.outcome(c), nil
+	return s.commands.wait(r.Context(), c)
 }
 
 func (u *uiCommands) deliver(c *uiCommand, view string) {
