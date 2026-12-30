@@ -1,5 +1,7 @@
 <!-- Title: type(scope): summary — e.g. fix(daemon): resume transcription chunks after restart. See CONTRIBUTING.md. -->
 
+Issue: #
+
 ## What changed
 
 ## Why

@@ -281,7 +281,7 @@ class _ChannelCard extends StatelessWidget {
                       child: LinearProgressIndicator(
                         value: (used / quota).clamp(0.0, 1.0),
                         minHeight: 4,
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: Corners.all(Corners.xs),
                         color: used >= quota ? cs.error : cs.primary,
                       ),
                     ),

@@ -164,7 +164,7 @@ class CoursewareList extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: Space.sm),
             child: LinearProgressIndicator(
               value: job.progress > 0 ? job.progress : null,
-              borderRadius: BorderRadius.circular(2),
+              borderRadius: Corners.all(Corners.xxs),
             ),
           ),
         for (final f in files)

@@ -2,6 +2,7 @@ import '../scope/canvas_config.dart';
 import '../scope/canvas_ports.dart';
 import '../scope/canvas_tool_widgets.dart';
 import '../../../l10n/l10n.dart';
+import '../../../theme/tokens.dart';
 import '../camera/canvas_snap.dart';
 import '../scope/canvas_pointer_contacts.dart';
 
@@ -162,7 +163,7 @@ mixin StudyConnectionTools on EditingBase {
             elevation: 2,
             shadowColor: chrome.shadow,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: Corners.all(Corners.sm - 1),
               side: BorderSide(color: chrome.line),
             ),
             clipBehavior: Clip.antiAlias,
@@ -179,7 +180,7 @@ mixin StudyConnectionTools on EditingBase {
                 minimumSize: const Size.square(32),
                 fixedSize: const Size.square(32),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                shape: RoundedRectangleBorder(borderRadius: Corners.all(Corners.xs)),
               ),
             ),
           );

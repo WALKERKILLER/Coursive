@@ -1,4 +1,5 @@
 import '../../../l10n/l10n.dart';
+import '../../../theme/tokens.dart';
 import '../camera/canvas_guides.dart';
 import '../model/anchor_graph.dart';
 
@@ -472,7 +473,7 @@ mixin StudyTransforms on EditingBase {
 
   Widget _angleLabel(String label) => IgnorePointer(
     child: Material(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: Corners.all(Corners.sm),
       color: chrome.accent,
       child: Padding(
         padding: const EdgeInsets.all(6),

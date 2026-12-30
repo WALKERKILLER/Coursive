@@ -19,6 +19,7 @@ abstract final class Space {
 /// M3 shape scale, including the Expressive increased corners.
 abstract final class Corners {
   static const double none = 0;
+  static const double xxs = 2;
   static const double xs = 4;
   static const double sm = 8;
   static const double md = 12;

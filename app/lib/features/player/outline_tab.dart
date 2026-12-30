@@ -388,7 +388,7 @@ class _ChapterRow extends StatelessWidget {
                                 return LinearProgressIndicator(
                                   value: ((p.inMilliseconds - chapter.startMs) / span).clamp(0.0, 1.0),
                                   minHeight: 4,
-                                  borderRadius: BorderRadius.circular(2),
+                                  borderRadius: Corners.all(Corners.xxs),
                                   backgroundColor: cs.onSecondaryContainer.withValues(alpha: 0.12),
                                 );
                               },
@@ -476,7 +476,7 @@ class _DraftingState extends State<_Drafting> with SingleTickerProviderStateMixi
                                 height: 14,
                                 decoration: BoxDecoration(
                                   color: cs.surfaceContainerHighest,
-                                  borderRadius: BorderRadius.circular(7),
+                                  borderRadius: Corners.all(Corners.full),
                                 ),
                               ),
                               const SizedBox(height: 6),
@@ -485,7 +485,7 @@ class _DraftingState extends State<_Drafting> with SingleTickerProviderStateMixi
                                 width: 72,
                                 decoration: BoxDecoration(
                                   color: cs.surfaceContainerHigh,
-                                  borderRadius: BorderRadius.circular(5),
+                                  borderRadius: Corners.all(Corners.full),
                                 ),
                               ),
                             ],

@@ -126,7 +126,7 @@ class _TemplateCard extends StatelessWidget {
               Container(
                 width: 40,
                 height: 40,
-                decoration: BoxDecoration(color: cs.tertiaryContainer, borderRadius: BorderRadius.circular(13)),
+                decoration: BoxDecoration(color: cs.tertiaryContainer, borderRadius: Corners.all(Corners.md + 1)),
                 child: Icon(template.icon, size: 20, color: cs.onTertiaryContainer),
               ),
               const SizedBox(height: Space.md),

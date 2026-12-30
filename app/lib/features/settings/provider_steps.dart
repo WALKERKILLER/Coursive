@@ -42,7 +42,7 @@ class ProviderStep extends StatelessWidget {
               width: 2,
               decoration: BoxDecoration(
                 color: done ? cs.primary.withValues(alpha: .5) : cs.outlineVariant,
-                borderRadius: BorderRadius.circular(1),
+                borderRadius: Corners.all(Corners.full),
               ),
             ),
           ),

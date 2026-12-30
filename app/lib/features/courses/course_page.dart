@@ -544,7 +544,7 @@ class _LectureTileState extends State<_LectureTile> {
                                 child: LinearProgressIndicator(
                                   value: watched,
                                   minHeight: 3,
-                                  borderRadius: BorderRadius.circular(2),
+                                  borderRadius: Corners.all(Corners.xxs),
                                 ),
                               ),
                             ],

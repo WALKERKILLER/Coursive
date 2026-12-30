@@ -35,8 +35,11 @@ Read the diff, the owning docs, the decision log, and enough surrounding code to
 5. **Plugin trust boundary:** installs verify the index signature and each artifact's SHA-256 whatever mirror served them, consent shows exactly the permissions granted, and no credential or cookie is ever sent to a mirror.
 6. **License hygiene:** verify rights to incorporated code under the [project rules](../../../AGENTS.md#project-rules), source attribution for protocol-derived code, and third-party notices.
 7. **API contracts stay in sync:** a daemon route or JSON field change updates the app and the assistant host clients in the same diff; a source-provider protocol or plugin manifest change bumps its version and updates [coursive-plugins](https://github.com/WALKERKILLER/coursive-plugins) templates and schemas.
-8. **Replacement removes what it replaces:** a change that adds a new path deletes the old one and its tests in the same diff, or names the release that will. No new branch on whether a canvas is standalone, and no new permission decided by matching words in the learner's message ([spec 0061](../../../docs/specs/0061-capability-gateway.md)).
+8. **Replacement removes what it replaces.** Block retained superseded paths, dual-track compatibility shells and forwarding wrappers. Retire obsolete tests in the same change and preserve coverage of surviving behavior.
 9. **Settled canvas controls:** a change to a file listed in [app/AGENTS.md](../../../app/AGENTS.md#settled-controls) states what changes and who agreed.
+10. **Benchmarks measure real work.** Block synthetic score or frame-budget gaming, including invisible `Opacity(0)` warmups, offscreen pre-renders and cross-frame timers that bypass the measured path.
+11. **Intent stays explicit.** Block natural-language keyword or regex heuristics that guess user intent or grant permissions from the learner's words ([spec 0061](../../../docs/specs/0061-capability-gateway.md)).
+12. **Canvas identities stay opaque.** Block branching on standalone status, special cases for specific canvas IDs and parsing or testing prefixes such as `lec:`, `nb:` or `course:`.
 
 ## Manual checks
 
