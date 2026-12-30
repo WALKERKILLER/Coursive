@@ -795,19 +795,29 @@ class ScreenContext extends ChangeNotifier {
     if (_reports.isNotEmpty) set(_reports.values.last);
   }
 
-  final _canvases = <Object, (String, ValueGetter<Map<String, Object?>>)>{};
+  final _canvases = <Object, (String, ValueGetter<Map<String, Object?>>, ValueGetter<bool>)>{};
 
   /// Ticks when the selection, page or viewport of an open canvas may have
   /// changed. Widgets that watch the screen are not rebuilt for it.
   final canvasChanges = ValueNotifier(0);
 
-  void attachCanvas(Object owner, String id, ValueGetter<Map<String, Object?>> read) => _canvases[owner] = (id, read);
+  void attachCanvas(
+    Object owner,
+    String id,
+    ValueGetter<Map<String, Object?>> read, {
+    required ValueGetter<bool> busy,
+  }) => _canvases[owner] = (id, read, busy);
   void detachCanvas(Object owner) => _canvases.remove(owner);
 
   /// Selection, page and viewport of the canvas on screen, if one is.
-  Map<String, Object?>? get canvas {
+  Map<String, Object?>? get canvas => _shown?.$2();
+
+  /// Whether the learner is drawing or typing on the canvas on screen.
+  bool get busy => _shown?.$3() ?? false;
+
+  (String, ValueGetter<Map<String, Object?>>, ValueGetter<bool>)? get _shown {
     final id = value['canvas_id'];
-    return id == null ? null : _canvases.values.where((c) => c.$1 == id).lastOrNull?.$2();
+    return id == null ? null : _canvases.values.where((c) => c.$1 == id).lastOrNull;
   }
 
   @override

@@ -1,0 +1,120 @@
+import 'dart:async';
+
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/core/daemon_service.dart';
+import 'package:coursive/core/shell_navigation.dart';
+import 'package:coursive/core/ui_views.dart';
+import 'package:coursive/features/assistant/bot_ops.dart';
+import 'package:coursive/features/assistant/ui_command_inbox.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+import 'support/study_canvas.dart';
+
+class _Api extends FixtureApi {
+  _Api() : super({});
+  final acks = <(String, Map)>[];
+  @override
+  Future<dynamic> put(String path, Object body) async => {'epoch': 'e'};
+  @override
+  Future<dynamic> post(String path, [Object? body, Duration? timeout]) async {
+    acks.add((path, body as Map));
+    return {'ok': true};
+  }
+}
+
+class _App extends AppState {
+  _App(this.api) : super(DaemonService());
+  @override
+  final _Api api;
+  @override
+  bool get connected => true;
+  final bus = StreamController<Map<String, dynamic>>.broadcast();
+  @override
+  Stream<Map<String, dynamic>> get events => bus.stream;
+}
+
+void main() {
+  testWidgets('a command reports what happened, once, in its own window', (t) async {
+    final api = _Api(), app = _App(api), screen = ScreenContext(), players = PlayerHub();
+    final views = UiViews(app, screen, players);
+    var tab = Tabs.home, busy = false;
+    final detach = ShellNav.attach([], (i) => tab = i, () => tab);
+    late UiCommandInbox inbox;
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [ChangeNotifierProvider.value(value: screen), ChangeNotifierProvider.value(value: players)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) {
+                inbox = UiCommandInbox(app, views, context);
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    Future<void> send(String id, Map op, {String? view, int after = 8000}) async {
+      app.bus.add({
+        'type': 'ui_command',
+        'data': {
+          'id': id, 'view': view ?? views.id, 'op': op,
+          'deadline_ms': DateTime.now().millisecondsSinceEpoch + after,
+        },
+      });
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+      await t.pump(const Duration(milliseconds: 50));
+    }
+
+    const schedule = {'op': 'open', 'target': 'tasks'};
+    await send('other', schedule, view: 'ff');
+    await send('late', schedule, after: -1);
+    expect(tab, Tabs.home);
+    expect(api.acks, isEmpty);
+
+    await send('go', schedule);
+    expect(tab, Tabs.tasks);
+    expect(api.acks.single.$1, '/api/ui/commands/go/ack');
+    expect(api.acks.single.$2, {'view': views.id, 'state': 'done'});
+    expect(BotOps.canGoBackFrom({...schedule, 'label': 'Opened', 'ran': true}), isTrue);
+
+    // A reconnected stream replays the event.
+    tab = Tabs.home;
+    await send('go', schedule);
+    expect(tab, Tabs.home);
+    expect(api.acks, hasLength(1));
+
+    await send('unknown', const {'op': 'open', 'target': 'nowhere'});
+    expect(api.acks.last.$2['state'], 'refused');
+    await send('player', const {'op': 'player', 'action': 'play'});
+    expect(api.acks.last.$2['state'], 'refused');
+    expect(api.acks.last.$2['reason'], isNotEmpty);
+
+    // The learner's pen comes first.
+    screen
+      ..attachCanvas('owner', 'board', () => const {}, busy: () => busy)
+      ..set(const {'page': 'canvas', 'canvas_id': 'board'});
+    busy = true;
+    await send('writing', schedule);
+    expect(tab, Tabs.home);
+    expect(api.acks.last.$2['state'], 'stale');
+    busy = false;
+    await send('written', schedule);
+    expect(tab, Tabs.tasks);
+
+    inbox.dispose();
+    views.dispose();
+    detach();
+    BotOps.back();
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 10));
+    screen.dispose();
+    players.dispose();
+    await app.bus.close();
+  });
+}
+

@@ -35,6 +35,9 @@ const _tabTargets = {
   'settings': Tabs.settings,
 };
 
+/// done, stale, refused or failed (docs/specs/0061-capability-gateway.md).
+typedef OpOutcome = ({String state, String reason});
+
 /// Runs operations and remembers where the user was, for 返回.
 abstract final class BotOps {
   /// Whether the last opened page can be left with [back].
@@ -43,15 +46,20 @@ abstract final class BotOps {
   /// Whether [op] opened the page [back] would leave (older chips cannot).
   static bool canGoBackFrom(Map<String, dynamic> op) => BotOpHistory.canGoBackFrom(op);
 
-  static Future<void> run(BuildContext context, Map<String, dynamic> op) async {
+  /// Returns what happened. A failure also shows to the learner.
+  static Future<OpOutcome> run(BuildContext context, Map<String, dynamic> op) async {
+    OpOutcome failed(String state, String reason) {
+      if (context.mounted) showToast(context, reason, kind: ToastKind.warning);
+      return (state: state, reason: reason);
+    }
+
     switch (op['op']) {
       case 'open':
-        _open(context, op);
+        if (!_open(context, op)) return failed('refused', l10n.commonFailed);
       case 'player':
         final h = context.read<PlayerHub>().value;
         if (h is! LecturePlayer || (op['lecture_id'] != null && h.lectureId != op['lecture_id'])) {
-          showToast(context, l10n.botNoLecture, kind: ToastKind.warning);
-          return;
+          return failed('refused', l10n.botNoLecture);
         }
         switch (op['action']) {
           case 'play':
@@ -67,18 +75,20 @@ abstract final class BotOps {
         final player = context.read<PlayerHub>().value;
         final execute = player is LecturePlayer ? player.canvasCommand : null;
         try {
-          final completed = execute != null && await execute(op);
-          if (!completed && context.mounted) showToast(context, l10n.studySelectionChanged, kind: ToastKind.warning);
+          if (execute == null || !await execute(op)) return failed('stale', l10n.studySelectionChanged);
         } catch (_) {
-          if (context.mounted) showToast(context, l10n.studySelectionChanged, kind: ToastKind.warning);
+          return failed('failed', l10n.studySelectionChanged);
         }
       case 'prefs':
         final set = (op['set'] as Map?)?.cast<String, dynamic>();
         if (set != null && set.isNotEmpty) context.read<UiPrefs>().applyJson(set);
+      default:
+        return (state: 'refused', reason: '${op['op']}');
     }
+    return (state: 'done', reason: '');
   }
 
-  static void _open(BuildContext context, Map<String, dynamic> op) {
+  static bool _open(BuildContext context, Map<String, dynamic> op) {
     final target = '${op['target']}';
     BotOpHistory.beginOpen(op);
     final tab = _tabTargets[target];
@@ -91,7 +101,7 @@ abstract final class BotOps {
       if (target == 'schedule' && day != null) context.read<ScheduleFocus>().value = day;
       final section = op['section'];
       if (target == 'settings' && section is String) context.read<SettingsFocus>().value = section;
-      return;
+      return true;
     }
     void pushTab(int t, Widget page) {
       ShellNav.push(t, page);
@@ -123,7 +133,10 @@ abstract final class BotOps {
         pushRoot(const UsagePage());
       case 'bot':
         pushRoot(const BotPage());
+      default:
+        return false;
     }
+    return true;
   }
 
   /// Leaves the page the bot opened and returns to the tab the user was on.

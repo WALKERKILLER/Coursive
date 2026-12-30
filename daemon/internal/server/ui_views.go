@@ -82,6 +82,7 @@ func (v uiView) sameTarget(o uiView) bool {
 type leasedView struct {
 	uiView
 	Epoch string `json:"epoch"`
+	id    string
 	until time.Time
 }
 
@@ -105,7 +106,7 @@ func (u *uiViews) report(id string, v uiView, now time.Time) (leasedView, error)
 	if !ok || !current.sameTarget(v) {
 		current.Epoch = rand.Text()
 	}
-	current.uiView, current.until = v, now.Add(uiViewLease)
+	current.id, current.uiView, current.until = id, v, now.Add(uiViewLease)
 	u.items[id] = current
 	return current, nil
 }

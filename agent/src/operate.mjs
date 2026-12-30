@@ -5,6 +5,7 @@
 // undone, waits for the user to confirm it on a card.
 // Contract: docs/specs/0007-resident-bot-and-course-agents.md, amended by
 // docs/specs/0016-agent-acts.md
+import { randomUUID } from "node:crypto";
 import { Type } from "typebox";
 import { isDeepStrictEqual } from "node:util";
 import { validateTask } from "./tasks.mjs";
@@ -184,6 +185,19 @@ async function runCreation(kind, body, deps, proposal) {
 }
 
 /**
+ * Runs one operation in the app's window and returns once the app has done it.
+ * Any other outcome is an error that says so; nothing is reported as sent.
+ */
+async function runCommand(command, deps, proposal, step = "apply") {
+	const outcome = await deps.api("POST", "/api/ui/commands", {
+		request_id: proposal?.id ? `${proposal.id}:${step}` : randomUUID(), op: command,
+	});
+	if (outcome?.state === "done" || outcome?.state === "unchanged") return { command, view: outcome.views?.[0] };
+	if (outcome?.state === "unknown") throw bad("应用没有回应，无法确认是否已执行。请先查看当前页面，不要直接重试", 504);
+	throw bad(`应用没有执行：${outcome?.reason || "页面已经改变"}`, 409);
+}
+
+/**
  * Runs a proposal's op (built by the host, never by the model). deps: api,
  * tasks, plugins, pipeline, changed() after plugin or prefs changes. Returns a
  * result; app preferences come back as {app: {...}} for the app to apply.
@@ -193,7 +207,7 @@ export async function runOp(op, deps, proposal) {
 		case "app":
 			return { app: ordinaryPrefs(op.set, "app") };
 		case "native_command":
-			return { app_op: op.command };
+			return runCommand(op.command, deps, proposal);
 		case "save_note": {
 			const note = op.note;
 			if (creationKind(op)) return { note: await runCreation("note", note, deps, proposal) };
@@ -232,7 +246,7 @@ export async function runOp(op, deps, proposal) {
 			const card = d.objects?.find(c => c.id === op.card_id);
 			if (!card || card.position_locked || card.x !== op.expected.x || card.y !== op.expected.y)
 				throw bad("卡片位置已变化，请在画布中查看", 409);
-			return { app_op: {op:"canvas", action:"move", card_id:op.card_id, lecture_id:op.lecture_id, x:op.x, y:op.y, base_hash:d.base_hash ?? ""} };
+			return runCommand({op:"canvas", action:"move", card_id:op.card_id, lecture_id:op.lecture_id, x:op.x, y:op.y, base_hash:d.base_hash ?? ""}, deps, proposal, "undo");
 		}
 		case "save_outline": {
 			const base = typeof op.base === "string" ? JSON.parse(op.base) : op.base;
@@ -317,8 +331,6 @@ export async function runOp(op, deps, proposal) {
 	}
 }
 
-// A message that plainly asks to move a card moves it. Any other wording gets a card.
-const moveInstruction = /移动|位置|放到|拖到|调整|move/i;
 
 /**
  * Operate tools for the bot and course agents. deps: bot (operation records
@@ -340,16 +352,13 @@ export function operationAct(deps) {
 
 	/**
 	 * Runs op now and records it with its undo (a 撤销 chip), or makes a card
-	 * the user applies: in ask mode, and always when confirm is set or the
-	 * learner's message did not plainly ask for it (asked: false). Material may
-	 * have suggested the change, so only the learner can start it. title
+	 * the user applies: in ask mode, and always when confirm is set. title
 	 * names the change ("下载 3 节的视频"), doneTitle the outcome; undo may be
 	 * a function of the result; app replaces the chip's operation; said(result)
 	 * is what the model reads.
 	 */
-	return async ({ doneTitle, said, app, confirm = asking(), forceConfirm, asked = true, undo, ...p }) => {
-		if (confirm || forceConfirm || !asked) {
-			if (!asked) p.lines = [...(p.lines ?? []), "你的消息没有直接提到这项改动，请确认"];
+	return async ({ doneTitle, said, app, confirm = asking(), forceConfirm, undo, ...p }) => {
+		if (confirm || forceConfirm) {
 			const details = await card({ ...p, undo: typeof undo === "function" ? undefined : undo });
 			return text(`已在聊天里生成卡片「${p.title}」，用户点「应用」后才会执行，不要声称已经完成。`, details);
 		}
@@ -375,7 +384,7 @@ export function operationAct(deps) {
 			result = await runOp(p.op, deps);
 			view = await done({ ...p, title: doneTitle, undo: typeof undo === "function" ? undo(result) : undo }, result);
 		}
-		const chip = { ...(result.app_op ?? app ?? { op: "done" }), label: doneTitle, ...(view.undoable ? { proposal_id: view.id } : {}) };
+		const chip = { ...(result.command ? { ...result.command, ran: true } : app ?? { op: "done" }), label: doneTitle, ...(view.undoable ? { proposal_id: view.id } : {}) };
 		return text(`${said(result)}${view.undoable ? "（用户可以撤销）" : ""}。`, { app: chip, result });
 	};
 }
@@ -387,8 +396,8 @@ export function operateTools(deps, conv) {
 
 	const command = (op, title, lines = [], options = {}) => act({
 		...options,
-		kind: "native_command", title, doneTitle: `已发送：${title}`, lines,
-		op: { type: "native_command", command: op }, said: () => `已发送应用指令「${title}」`,
+		kind: "native_command", title, doneTitle: `已执行：${title}`, lines,
+		op: { type: "native_command", command: op }, said: ({ view }) => `应用已执行「${title}」${view ? `，当前页面 ${JSON.stringify(view)}` : ""}`,
 	});
 
 	const currentSettings = async () => {
@@ -496,9 +505,12 @@ export function operateTools(deps, conv) {
 				if (p.action === "pdf_view" && !["scroll", "paged", "column"].includes(p.view)) throw bad("阅读视图无效");
 				const action = { move: "移动", resize: "调整大小", pdf_page: `翻到第 ${p.page} 页：`, pdf_view: "切换 PDF 视图：" }[p.action];
 				const reversible = p.action === "move";
+				// The learner points at a card by selecting it. Wording proves nothing.
+				const selected = async (id) => (await api("GET", "/api/ui/snapshot").catch(() => null))?.views
+					?.some((v) => v.foreground && v.lecture_id === lecture_id && v.page === "canvas" && v.selected_cards?.includes(id)) === true;
 				return command({ op: "canvas", ...p, lecture_id, base_hash: d.base_hash ?? "" }, `${action}「${target.header_title || target.title}」`,
 					reversible ? [] : ["聊天中无法撤销此项画布操作"],
-					reversible ? {asked:moveInstruction.test(conv.lastUser ?? ""), undo: {type:"restore_card_position", lecture_id, card_id:p.card_id, x:target.x, y:target.y, expected:{x:p.x,y:p.y}}} : {forceConfirm:true});
+					reversible ? {forceConfirm:!await selected(target.id), undo: {type:"restore_card_position", lecture_id, card_id:p.card_id, x:target.x, y:target.y, expected:{x:p.x,y:p.y}}} : {forceConfirm:true});
 			},
 		},
 		{

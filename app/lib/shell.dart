@@ -17,6 +17,7 @@ import 'features/assistant/bot_avatar.dart';
 import 'features/assistant/bot_ops.dart';
 import 'features/assistant/task_inbox.dart';
 import 'features/assistant/tasks_page.dart';
+import 'features/assistant/ui_command_inbox.dart';
 import 'features/materials/materials_page.dart';
 import 'features/downloads/downloads_page.dart';
 import 'features/settings/app_update.dart';
@@ -88,6 +89,7 @@ class _AppShellState extends State<AppShell> {
   StreamSubscription? _botOps;
   StreamSubscription? _daemonNotes;
   late final ExternalActionInbox _externalActions;
+  UiCommandInbox? _commands;
   late final UiPrefs _prefs = context.read<UiPrefs>();
   late final AssistantController _assistant = context
       .read<AssistantController>();
@@ -96,6 +98,9 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _externalActions = ExternalActionInbox(context.read<AppState>(), context);
+    if (_assistant.views case final views?) {
+      _commands = UiCommandInbox(context.read<AppState>(), views, context);
+    }
     _detachNavigation = ShellNav.attach(_navKeys, _select, () => _index);
     // Plugin notices (coursive.notify) show wherever the user is.
     _notices = context.read<PluginStore>().notices.listen((m) {
@@ -149,6 +154,7 @@ class _AppShellState extends State<AppShell> {
     _botOps?.cancel();
     _daemonNotes?.cancel();
     _externalActions.dispose();
+    _commands?.dispose();
     _prefs.removeListener(_pushPrefs);
     for (final d in _depths) {
       d.dispose();

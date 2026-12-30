@@ -3521,6 +3521,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get assistantLearnerBusy => '你正在画布上书写或编辑，助手没有执行这项操作';
+
+  @override
   String assistantLauncherAsk(Object botName) {
     return '问 $botName';
   }

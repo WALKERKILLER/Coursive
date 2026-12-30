@@ -6344,6 +6344,12 @@ abstract class AppLocalizations {
   /// **'{botName}，{value}'**
   String botMoodLabel(Object botName, Object value);
 
+  /// No description provided for @assistantLearnerBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'你正在画布上书写或编辑，助手没有执行这项操作'**
+  String get assistantLearnerBusy;
+
   /// No description provided for @assistantLauncherAsk.
   ///
   /// In zh, this message translates to:

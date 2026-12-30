@@ -32,3 +32,7 @@ StudyCard? _paperInFront(DocumentModel d, StudyCard? reading, List<StudyCard> se
   if (chosen.isNotEmpty || view.isEmpty || !view.isFinite) return null;
   return d.cards.where((c) => paged(c) && d.visible(c.layer) && c.rect.contains(view.center)).lastOrNull;
 }
+
+/// The learner's pen, finger or text editor comes before an assistant.
+bool canvasInUse(CanvasScope scope) =>
+    scope.input.contacts.active || scope.input.drawingPointer != null || scope.edits.textCard != null;
