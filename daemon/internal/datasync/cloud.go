@@ -20,11 +20,13 @@ import (
 
 var errPreparing = errors.New("对方正在准备资料库，完成后会自动继续")
 var errNotShared = errors.New("对方没有与这台设备共享资料库，请在那台设备上打开同步")
+var errRetired = errors.New("那台电脑已停用旧连接码，请在「我的设备」中重新配对")
 
 // CloudTransport uses the same immutable object and causal manifest model
 // as folder replicas. Each instance belongs to a single attempt.
 type CloudTransport struct {
 	endpoint, token string
+	device          string // Names this device to a computer that shares its library.
 	pinCompression  bool
 	linked          bool // A certificate, not a token, names this device.
 	client          *http.Client
@@ -54,8 +56,12 @@ func (s *Service) cloudStorage(c config, token string) (*folderStorage, error) {
 		}
 	}
 	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	device := ""
+	if c.TLSPin != "" {
+		device = c.label()
+	}
 	key := sum([]byte(c.User + "\x00" + c.Folder))
-	return &folderStorage{&CloudTransport{pinCompression: c.TLSPin != "", endpoint: c.URL + "v1/" + key + "/", token: token, client: &hc, revisions: map[string]string{}}}, nil
+	return &folderStorage{&CloudTransport{device: device, pinCompression: c.TLSPin != "", endpoint: c.URL + "v1/" + key + "/", token: token, client: &hc, revisions: map[string]string{}}}, nil
 }
 
 // linkedStorage talks to a paired device. Its certificate replaces the token.
@@ -69,7 +75,7 @@ func (s *Service) linkedStorage(c config) (*folderStorage, error) {
 	}
 	client := &http.Client{Timeout: 30 * time.Minute, Transport: link, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	key := sum([]byte(c.User + "\x00" + c.Folder))
-	return &folderStorage{&CloudTransport{linked: true, pinCompression: true, endpoint: c.URL + "v1/" + key + "/", client: client, revisions: map[string]string{}}}, nil
+	return &folderStorage{&CloudTransport{device: c.label(), linked: true, pinCompression: true, endpoint: c.URL + "v1/" + key + "/", client: client, revisions: map[string]string{}}}, nil
 }
 
 // sentBody tells a local file that could not be read from a lost connection.
@@ -96,6 +102,9 @@ func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Rea
 	}
 	if !f.linked {
 		req.Header.Set("Authorization", "Bearer "+f.token)
+	}
+	if f.device != "" {
+		req.Header.Set(deviceHeader, f.device)
 	}
 	conditionalRead := method == "GET" && condition != ""
 	if condition == "*" || conditionalRead {
@@ -155,6 +164,9 @@ func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Rea
 	case 401, 403:
 		if f.linked {
 			return nil, errNotShared
+		}
+		if f.device != "" {
+			return nil, errRetired
 		}
 		return nil, errors.New("云端授权无效，请更新访问令牌")
 	case http.StatusServiceUnavailable:

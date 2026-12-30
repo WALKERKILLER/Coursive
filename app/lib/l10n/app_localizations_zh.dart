@@ -11945,6 +11945,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get devicesRemovedHere => '对方已移除这台设备，请重新配对';
 
   @override
+  String get devicesOldTitle => '旧版连接';
+
+  @override
+  String get devicesOldBody => '这台电脑仍接受旧版应用共用的连接码。所有设备都重新配对后，可以停用它。';
+
+  @override
+  String devicesOldSeen(String name, String time) {
+    return '$name · 上次使用 $time';
+  }
+
+  @override
+  String devicesOldNone(String time) {
+    return '自 $time 开始记录以来，没有设备使用过它。';
+  }
+
+  @override
+  String get devicesOldUsb => '通过 USB 连接的设备';
+
+  @override
+  String get devicesOldRetire => '停用旧连接码';
+
+  @override
+  String get devicesOldRetireTitle => '停用旧连接码？';
+
+  @override
+  String devicesOldRetireNamed(String names) {
+    return '这些设备需要重新配对才能继续同步：$names。它们已有的资料会保留。';
+  }
+
+  @override
+  String get devicesOldRetireBody => '仍在使用它的设备需要重新配对才能继续同步，已有的资料会保留。';
+
+  @override
+  String get devicesOldRetired => '旧连接码已停用';
+
+  @override
   String get devicesCopied => '应用资料的另一份副本正在连接，这一份已停止同步';
 
   @override

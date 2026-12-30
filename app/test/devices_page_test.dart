@@ -37,6 +37,7 @@ class FakeDaemon {
   final events = StreamController<Map<String, dynamic>>.broadcast();
   final switching = <Map<String, Object?>>[];
   Map<String, Object?> unsent = {'known': true, 'items': 0};
+  Map<String, Object?> old = {'active': false, 'since': 1, 'clients': <Object?>[]};
   Object? failure;
 
   Map<String, Object?> get devices => {
@@ -70,6 +71,10 @@ class FakeDaemon {
         return {...sync, 'switching': result};
       case ('GET', '/api/sync') || ('POST', '/api/sync/run'):
         return sync;
+      case ('DELETE', '/api/devices/shared-token'):
+        return old = {'active': false, 'since': 2, 'clients': <Object?>[]};
+      case ('GET', '/api/devices/shared-token'):
+        return old;
       case ('GET', '/api/sync/unsent'):
         return unsent;
       case ('DELETE', _):
@@ -244,6 +249,41 @@ void main() {
     await tester.tap(find.text(l10n.devicesUseCopy));
     await tester.pumpAndSettle();
     expect(daemon.calls.where((c) => c.$1 == 'POST').last.$2, '/api/devices/claim');
+  });
+
+  testWidgets('the old shared code goes only after naming who still uses it', (tester) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final daemon = FakeDaemon()
+      ..sync = {'configured': true, 'embedded': true}
+      ..old = {
+        'active': true,
+        'since': now,
+        'clients': [
+          {'name': 'Old tablet', 'address': '192.0.2.8', 'last_seen': now},
+          {'name': '', 'address': '192.0.2.9', 'last_seen': now},
+          {'name': '', 'address': '127.0.0.1', 'last_seen': now},
+        ],
+      };
+    await open(tester, daemon);
+    expect(find.text(l10n.devicesOldSeen('Old tablet', l10n.timeJustNow)), findsOneWidget);
+    expect(find.text(l10n.devicesOldSeen('192.0.2.9', l10n.timeJustNow)), findsOneWidget);
+
+    Future<void> retire(String choice) async {
+      await tester.ensureVisible(find.text(l10n.devicesOldRetire));
+      await tester.tap(find.text(l10n.devicesOldRetire));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Old tablet、192.0.2.9、${l10n.devicesOldUsb}'), findsOneWidget);
+      await tester.tap(find.text(choice).last);
+      await tester.pumpAndSettle();
+    }
+
+    await retire(l10n.commonCancel);
+    expect(daemon.calls.where((c) => c.$1 == 'DELETE'), isEmpty);
+    await retire(l10n.devicesOldRetire);
+    expect(daemon.calls.where((c) => c.$1 == 'DELETE').single.$2, '/api/devices/shared-token');
+    expect(find.text(l10n.devicesOldTitle), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('each permission changes alone', (tester) async {

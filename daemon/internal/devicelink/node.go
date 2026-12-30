@@ -470,6 +470,13 @@ func (n *Node) Close() {
 	_ = n.data.Close()
 }
 
+// Port is where this device accepts connections.
+func (n *Node) Port() string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.port
+}
+
 // Root holds the certificate and the replica that older clients read.
 func (n *Node) Root() *os.Root { return n.root }
 
