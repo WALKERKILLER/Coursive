@@ -24,6 +24,29 @@ type uiOutcome struct {
 	Views []leasedView `json:"views,omitempty"`
 }
 
+// uiCommandRequest asks for one operation in a window of the app. The app
+// checks the operation's own fields.
+type uiCommandRequest struct {
+	ID    string          `json:"request_id"`
+	Epoch string          `json:"expected_epoch,omitempty"`
+	Op    json.RawMessage `json:"op"`
+}
+
+// uiCommandEvent hands the command to the window that has the view.
+type uiCommandEvent struct {
+	ID       string          `json:"id"`
+	View     string          `json:"view"`
+	Op       json.RawMessage `json:"op"`
+	Deadline int64           `json:"deadline_ms"`
+}
+
+// uiCommandReport is that window's answer.
+type uiCommandReport struct {
+	View   string `json:"view"`
+	State  string `json:"state"`
+	Reason string `json:"reason,omitempty"`
+}
+
 type uiCommand struct {
 	view, epoch string
 	op          []byte
@@ -108,11 +131,7 @@ func (u *uiCommands) wait(ctx context.Context, c *uiCommand) (uiOutcome, error) 
 // commandView runs one operation in a window of the app and waits until the
 // app reports what happened (docs/specs/0061-capability-gateway.md).
 func (s *Server) commandView(w http.ResponseWriter, r *http.Request) (any, error) {
-	var q struct {
-		ID    string          `json:"request_id"`
-		Epoch string          `json:"expected_epoch"`
-		Op    json.RawMessage `json:"op"`
-	}
+	var q uiCommandRequest
 	if err := deskBodyLimit(w, r, &q, 16<<10); err != nil {
 		return nil, err
 	}
@@ -149,9 +168,7 @@ func (s *Server) commandView(w http.ResponseWriter, r *http.Request) (any, error
 		}
 		view := shown.Views[target].id
 		s.commands.deliver(c, view)
-		s.Bus.Publish("ui_command", map[string]any{
-			"id": q.ID, "view": view, "op": q.Op, "deadline_ms": now.Add(uiCommandWait).UnixMilli(),
-		})
+		s.Bus.Publish("ui_command", uiCommandEvent{q.ID, view, q.Op, now.Add(uiCommandWait).UnixMilli()})
 	}
 	return s.commands.wait(r.Context(), c)
 }
@@ -164,11 +181,7 @@ func (u *uiCommands) deliver(c *uiCommand, view string) {
 
 // reportCommand is the app's account of a command it received.
 func (s *Server) reportCommand(w http.ResponseWriter, r *http.Request) (any, error) {
-	var q struct {
-		View   string `json:"view"`
-		State  string `json:"state"`
-		Reason string `json:"reason"`
-	}
+	var q uiCommandReport
 	if err := deskBodyLimit(w, r, &q, 4<<10); err != nil {
 		return nil, err
 	}

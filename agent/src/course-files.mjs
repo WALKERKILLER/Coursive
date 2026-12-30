@@ -38,6 +38,8 @@ const MATERIAL_USES = {
 };
 
 /** Names the tool for each use in a listing. The rest need the learner. */
+/** @typedef {import("./contracts.gen.d.ts").LocalMaterials} LocalMaterials */
+/** @param {LocalMaterials} materials */
 export function materialUses({ items, lectures }) {
 	const uses = new Set(items.flatMap((item) => item.uses));
 	if (lectures.some((lecture) => lecture.downloads?.length)) uses.add("download");
@@ -78,6 +80,7 @@ export function courseFileTools(deps, conv, act) {
 				const lecture = p.lecture_id && !p.course_id ? (await api("GET", `/api/lectures/${enc(p.lecture_id)}`))?.lecture : null;
 				// Names and sizes only, like list_lectures. Reading content checks the course.
 				const course = p.course_id ?? lecture?.course_id ?? await courseId();
+				/** @type {LocalMaterials} */
 				const found = await api("GET", `/api/courses/${enc(course)}/local-materials?${new URLSearchParams({
 					lecture_id: p.lecture_id ?? "", kind: p.kind ?? "", q: p.query ?? "", offset: String(p.offset ?? 0),
 				})}`);

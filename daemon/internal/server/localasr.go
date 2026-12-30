@@ -6,13 +6,13 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/walkerkiller/coursive/daemon/internal/localasr"
+	"github.com/walkerkiller/coursive/daemon/internal/asr"
 )
 
 // localASROptions reads the download settings.
-func (s *Server) localASROptions(ctx context.Context) (localasr.Options, string, int) {
+func (s *Server) localASROptions(ctx context.Context) (asr.LocalOptions, string, int) {
 	kv, _ := s.St.Settings(ctx)
-	var o localasr.Options
+	var o asr.LocalOptions
 	var model string
 	var threads int
 	json.Unmarshal(kv["asr.local.source"], &o.Source)
@@ -47,7 +47,7 @@ func (s *Server) applyLocalASR(ctx context.Context) {
 
 // OnLocalASR announces install progress and selects the first model a user
 // installs, so it starts working without another click.
-func (s *Server) OnLocalASR(p localasr.Progress) {
+func (s *Server) OnLocalASR(p asr.LocalProgress) {
 	s.Bus.Publish("asr_local", p)
 	if p.State == "failed" && p.Model == "" {
 		s.applyLocalASR(s.Ctx) // a failed move: back to the models where they are
@@ -68,7 +68,7 @@ func (s *Server) OnLocalASR(p localasr.Progress) {
 func (s *Server) localASRStatus(_ http.ResponseWriter, r *http.Request) (any, error) {
 	o, model, threads := s.localASROptions(r.Context())
 	if threads <= 0 {
-		threads = localasr.DefaultThreads()
+		threads = asr.LocalThreads()
 	}
 	return map[string]any{"status": s.Local.Status(), "active": model, "source": o.Source, "custom_url": o.Custom,
 		"github_proxy": o.Proxy, "threads": threads}, nil
@@ -83,7 +83,7 @@ func (s *Server) localASRInstall(_ http.ResponseWriter, r *http.Request) (any, e
 	}
 	o, _, _ := s.localASROptions(r.Context())
 	err := s.Local.Start(s.Ctx, in.Model, o)
-	if errors.Is(err, localasr.ErrRunning) {
+	if errors.Is(err, asr.ErrLocalRunning) {
 		return nil, apiError{http.StatusConflict, err.Error()}
 	}
 	if err != nil {
@@ -93,7 +93,7 @@ func (s *Server) localASRInstall(_ http.ResponseWriter, r *http.Request) (any, e
 }
 
 // localASRLocation changes the folder that holds the engine and models;
-// see localasr.Manager.Relocate. A move finishes in the background and
+// see asr.LocalManager.Relocate. A move finishes in the background and
 // puts the local channel back through OnLocalASR.
 func (s *Server) localASRLocation(_ http.ResponseWriter, r *http.Request) (any, error) {
 	var in struct {
@@ -105,14 +105,14 @@ func (s *Server) localASRLocation(_ http.ResponseWriter, r *http.Request) (any, 
 	}
 	// No transcription may start on the models while they change place.
 	if !s.Jobs.ASR.TakeLocal() {
-		return nil, apiError{http.StatusConflict, localasr.ErrInUse.Error()}
+		return nil, apiError{http.StatusConflict, asr.ErrLocalInUse.Error()}
 	}
 	err := s.Local.Relocate(in.Dir, in.Move, nil)
 	if err != nil || !in.Move {
 		s.applyLocalASR(r.Context())
 	}
 	switch {
-	case errors.Is(err, localasr.ErrRunning):
+	case errors.Is(err, asr.ErrLocalRunning):
 		return nil, apiError{http.StatusConflict, err.Error()}
 	case err != nil:
 		return nil, apiError{http.StatusBadRequest, err.Error()}
@@ -123,7 +123,7 @@ func (s *Server) localASRLocation(_ http.ResponseWriter, r *http.Request) (any, 
 func (s *Server) localASRRemove(_ http.ResponseWriter, r *http.Request) (any, error) {
 	id := r.PathValue("id")
 	if err := s.Local.Remove(id); err != nil {
-		if errors.Is(err, localasr.ErrRunning) {
+		if errors.Is(err, asr.ErrLocalRunning) {
 			return nil, apiError{http.StatusConflict, err.Error()}
 		}
 		return nil, badRequest(err.Error())

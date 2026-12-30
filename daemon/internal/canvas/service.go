@@ -4,7 +4,6 @@ import (
 	"context"
 	"sync"
 
-	"github.com/walkerkiller/coursive/daemon/internal/media"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -28,7 +27,7 @@ type Service struct {
 	Native          *spaces.Catalog
 	courses         CourseQueries
 	PublishInk      func(string, []pluginfabric.InkSummary)
-	Media           media.MediaProvider
+	Media           NativeMedia
 	PDF             PDFProvider
 	Entities        vault.Entities
 	Commits         vault.Commits

@@ -1,8 +1,4 @@
-// Package canvasbundle reads and writes .coursive canvas packages: a zip of
-// a canvas document, its copied files and conversations, with a manifest of
-// SHA-256 digests. Extraction is confined to an empty staging root and checks
-// the exact declared file set.
-package canvasbundle
+package canvasfiles
 
 import (
 	"archive/zip"
@@ -16,20 +12,27 @@ import (
 	"os"
 	"path"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
+// What a bundle carries: the notes, a private copy with its files, or a copy
+// that also works without the original media.
 const (
-	Share            = "share"
-	Private          = "private"
-	Archive          = "archive"
-	Schema           = "coursive/canvas-bundle@1"
-	Limit      int64 = 10 << 30
-	maxMembers       = 8192
+	ShareResults   = "share"
+	PrivateCopy    = "private"
+	OfflineArchive = "archive"
+
+	BundleLimit      int64 = 10 << 30
+	bundleSchema           = "coursive/canvas-bundle@1"
+	maxBundleMembers       = 8192
 )
 
-var ErrInvalid = errors.New("无效的画布包")
+var errBundle = errors.New("无效的画布包")
 
-type Manifest struct {
+// BundleManifest declares the exact file set of a .coursive package: a zip of
+// a canvas document, its copied files and conversations, with SHA-256 digests.
+type BundleManifest struct {
 	Schema string            `json:"schema"`
 	Mode   string            `json:"mode,omitempty"`
 	Title  string            `json:"title"`
@@ -38,7 +41,7 @@ type Manifest struct {
 
 // Member names are fixed by kind; memory, drafts and commits are reserved for
 // packages that carry them and are ignored by readers that do not.
-func allowedMember(name string) bool {
+func bundleMember(name string) bool {
 	if !fs.ValidPath(name) || len(name) > 1000 || strings.ContainsAny(name, "\\:\x00") {
 		return false
 	}
@@ -61,52 +64,56 @@ func allowedMember(name string) bool {
 	return false
 }
 
-type Writer struct {
+type BundleWriter struct {
 	zip      *zip.Writer
-	manifest Manifest
+	manifest BundleManifest
 	size     int64
 }
 
-func NewWriter(w io.Writer, title, mode string) *Writer {
-	return &Writer{zip: zip.NewWriter(w), manifest: Manifest{Schema: Schema, Mode: mode, Title: title, Files: map[string]string{}}}
+func NewBundleWriter(w io.Writer, title, mode string) *BundleWriter {
+	return &BundleWriter{zip: zip.NewWriter(w), manifest: BundleManifest{Schema: bundleSchema, Mode: mode, Title: title, Files: map[string]string{}}}
 }
 
-func (b *Writer) Add(name string, r io.Reader) error {
-	if !allowedMember(name) || len(b.manifest.Files) >= maxMembers || b.manifest.Files[name] != "" {
-		return fmt.Errorf("%w：%s", ErrInvalid, name)
+func (b *BundleWriter) member(name string) (io.Writer, error) {
+	return b.zip.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Deflate})
+}
+
+func (b *BundleWriter) Add(name string, r io.Reader) error {
+	if !bundleMember(name) || len(b.manifest.Files) >= maxBundleMembers || b.manifest.Files[name] != "" {
+		return fmt.Errorf("%w：%s", errBundle, name)
 	}
-	w, err := b.zip.Create(name)
+	w, err := b.member(name)
 	if err != nil {
 		return err
 	}
 	hash := sha256.New()
-	n, err := io.Copy(io.MultiWriter(w, hash), io.LimitReader(r, Limit-b.size+1))
+	n, err := io.Copy(io.MultiWriter(w, hash), io.LimitReader(r, BundleLimit-b.size+1))
 	if err != nil {
 		return err
 	}
 	b.size += n
-	if b.size > Limit-(2<<20) {
-		return fmt.Errorf("%w：超过 10 GiB", ErrInvalid)
+	if b.size > BundleLimit-(2<<20) {
+		return fmt.Errorf("%w：超过 10 GiB", errBundle)
 	}
 	b.manifest.Files[name] = hex.EncodeToString(hash.Sum(nil))
 	return nil
 }
 
-func (m Manifest) validScope() bool {
+func (m BundleManifest) validScope() bool {
 	switch m.Mode {
-	case Share:
+	case ShareResults:
 		return len(m.Files) == 1 && m.Files["document.json"] != ""
-	case Private, Archive:
+	case PrivateCopy, OfflineArchive:
 		return true
 	}
 	return false
 }
 
-func (b *Writer) Finish() error {
+func (b *BundleWriter) Finish() error {
 	if !b.manifest.validScope() || b.manifest.Files["document.json"] == "" {
-		return ErrInvalid
+		return errBundle
 	}
-	w, err := b.zip.Create("manifest.json")
+	w, err := b.member("manifest.json")
 	if err != nil {
 		return err
 	}
@@ -115,7 +122,7 @@ func (b *Writer) Finish() error {
 		return err
 	}
 	if len(raw) > 2<<20 {
-		return ErrInvalid
+		return errBundle
 	}
 	if _, err = w.Write(raw); err != nil {
 		return err
@@ -123,34 +130,34 @@ func (b *Writer) Finish() error {
 	return b.zip.Close()
 }
 
-// Extract writes every declared member into dest, which must be empty, and
+// ExtractBundle writes every declared member into dest, which must be empty, and
 // verifies each digest.
-func Extract(dest *os.Root, src io.ReaderAt, size int64) (Manifest, error) {
-	var m Manifest
-	if size <= 0 || size > Limit {
-		return m, ErrInvalid
+func ExtractBundle(dest *os.Root, src io.ReaderAt, size int64) (BundleManifest, error) {
+	var m BundleManifest
+	if size <= 0 || size > BundleLimit {
+		return m, errBundle
 	}
 	z, err := zip.NewReader(src, size)
 	if err != nil {
-		return m, ErrInvalid
+		return m, errBundle
 	}
-	if len(z.File) < 2 || len(z.File) > maxMembers+1 {
-		return m, ErrInvalid
+	if len(z.File) < 2 || len(z.File) > maxBundleMembers+1 {
+		return m, errBundle
 	}
 	seen := map[string]bool{}
 	var total uint64
 	for _, f := range z.File {
-		if seen[f.Name] || !f.Mode().IsRegular() || f.Name != "manifest.json" && !allowedMember(f.Name) {
-			return m, ErrInvalid
+		if seen[f.Name] || !f.Mode().IsRegular() || f.Name != "manifest.json" && !bundleMember(f.Name) {
+			return m, errBundle
 		}
 		seen[f.Name] = true
-		if f.UncompressedSize64 > uint64(Limit)-total {
-			return m, ErrInvalid
+		if f.UncompressedSize64 > uint64(BundleLimit)-total {
+			return m, errBundle
 		}
 		total += f.UncompressedSize64
 		if f.Name == "manifest.json" {
 			if f.UncompressedSize64 > 2<<20 {
-				return m, ErrInvalid
+				return m, errBundle
 			}
 			r, err := f.Open()
 			if err != nil {
@@ -159,17 +166,17 @@ func Extract(dest *os.Root, src io.ReaderAt, size int64) (Manifest, error) {
 			b, err := io.ReadAll(io.LimitReader(r, (2<<20)+1))
 			r.Close()
 			if err != nil || json.Unmarshal(b, &m) != nil {
-				return m, ErrInvalid
+				return m, errBundle
 			}
 		}
 	}
 	// Legacy v1 manifests did not record the scope. Never guess it from
 	// the presence or absence of a video file.
 	if m.Mode != "" && !m.validScope() {
-		return m, ErrInvalid
+		return m, errBundle
 	}
-	if m.Schema != Schema || strings.TrimSpace(m.Title) == "" || len(m.Title) > 512 || len(m.Files)+1 != len(z.File) || m.Files["document.json"] == "" {
-		return m, ErrInvalid
+	if m.Schema != bundleSchema || strings.TrimSpace(m.Title) == "" || len(m.Title) > 512 || len(m.Files)+1 != len(z.File) || m.Files["document.json"] == "" {
+		return m, errBundle
 	}
 	for _, f := range z.File {
 		if f.Name == "manifest.json" {
@@ -177,12 +184,12 @@ func Extract(dest *os.Root, src io.ReaderAt, size int64) (Manifest, error) {
 		}
 		digest, ok := m.Files[f.Name]
 		if !ok || len(digest) != 64 {
-			return m, ErrInvalid
+			return m, errBundle
 		}
-		if err = dest.MkdirAll(path.Dir(f.Name), 0o700); err != nil {
+		if err = vault.At(dest).MkdirAll(path.Dir(f.Name), 0o700); err != nil {
 			return m, err
 		}
-		target, err := dest.OpenFile(f.Name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		target, err := vault.At(dest).OpenFile(f.Name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
 			return m, err
 		}
@@ -197,7 +204,7 @@ func Extract(dest *os.Root, src io.ReaderAt, size int64) (Manifest, error) {
 			return m, err
 		}
 		if n != int64(f.UncompressedSize64) || hex.EncodeToString(hash.Sum(nil)) != digest {
-			return m, fmt.Errorf("%w：校验失败", ErrInvalid)
+			return m, fmt.Errorf("%w：校验失败", errBundle)
 		}
 	}
 	return m, nil
