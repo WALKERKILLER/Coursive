@@ -79,7 +79,7 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
 
   void _openBotPage(BuildContext context, AssistantController? assistant) {
     if (assistant == null) return;
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const BotPage()));
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => const BotPage()));
   }
 
   /// The collapsed drawer: the mascot in the same glass capsule as the app's

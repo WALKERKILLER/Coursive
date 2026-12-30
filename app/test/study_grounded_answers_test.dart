@@ -28,7 +28,7 @@ Map<String, dynamic> turn(
   'context_key': 'scope',
   'result': {
     'schema_version': 2,
-    'sources': [],
+    'sources': <dynamic>[],
     'evidence': cited,
     'suggestions': suggestions,
   },
@@ -72,7 +72,7 @@ class PagedApi extends fixture.FixtureApi {
             {'start': 0, 'end': 8, 'x': .1, 'y': .2, 'w': .5, 'h': .04},
             {'start': 8, 'end': 17, 'x': .1, 'y': .26, 'w': .6, 'h': .04},
           ]
-        : [],
+        : <dynamic>[],
   };
 }
 

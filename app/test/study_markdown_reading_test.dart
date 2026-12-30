@@ -89,7 +89,7 @@ class _AsideApi extends fixture.FixtureApi {
     'answer': answer ?? '旁问回答：${request!['question']}',
     'context_key': 'test',
     'schema_version': 2,
-    'evidence': [],
+    'evidence': <dynamic>[],
   };
 }
 
@@ -776,7 +776,7 @@ void main() {
     await t.pump();
     expect(api.cancellations, 0);
     api.reply.complete({'state': 'done', 'answer': '这是原问题的完整回复。',
-      'context_key': 'test', 'schema_version': 2, 'evidence': []});
+      'context_key': 'test', 'schema_version': 2, 'evidence': <dynamic>[]});
     await t.pumpAndSettle();
     final turn = (api.conversations.values.single['turns'] as List).single;
     expect(turn['state'], 'done');

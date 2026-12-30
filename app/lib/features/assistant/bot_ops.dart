@@ -99,7 +99,7 @@ abstract final class BotOps {
     }
 
     void pushRoot(Widget page) {
-      rootNavigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => page));
+      rootNavigatorKey.currentState?.push(MaterialPageRoute<void>(builder: (_) => page));
       BotOpHistory.recordRootPushed();
     }
 

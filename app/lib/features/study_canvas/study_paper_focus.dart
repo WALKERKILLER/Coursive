@@ -36,7 +36,7 @@ mixin StudyPaperFocus on MaterialReaderBase {
           if (state == null) throw FormatException(l10n.pdfDockChanged);
           return (await state.opening).navigation(query, first);
         }
-        if (query.isEmpty) return {'items': [], 'next': 0};
+        if (query.isEmpty) return {'items': <dynamic>[], 'next': 0};
         final text = (await read(first))['text'] as String? ?? '';
         final match = RegExp(RegExp.escape(query), caseSensitive: false).firstMatch(text);
         return {

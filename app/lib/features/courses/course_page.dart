@@ -38,7 +38,7 @@ Future<void> startLocalCourse(
   await app.loadCourses();
   if (!context.mounted) return;
   await Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => CoursePage(courseId: id)));
+      .push(MaterialPageRoute<void>(builder: (_) => CoursePage(courseId: id)));
 }
 
 class CoursePage extends StatefulWidget {
@@ -119,7 +119,7 @@ class _CoursePageState extends State<CoursePage> {
 
   void _open(Lecture l) => Navigator.of(context, rootNavigator: true)
       .push(
-        MaterialPageRoute(
+        MaterialPageRoute<void>(
           builder: (_) => PlayerPage(
             lectureId: l.id,
             startInCanvas: context.read<UiPrefs>().lectureCanvas,

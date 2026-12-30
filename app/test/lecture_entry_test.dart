@@ -37,11 +37,11 @@ void _recording(shell.ShellFixtureApi api) {
     },
     '/api/lectures/lesson/media': {
       'transcript_only': true,
-      'streams': [],
+      'streams': <dynamic>[],
       'duration': 600,
     },
     for (final path in ['slides', 'transcript', 'courseware'])
-      '/api/lectures/lesson/$path': [],
+      '/api/lectures/lesson/$path': <dynamic>[],
   });
 }
 

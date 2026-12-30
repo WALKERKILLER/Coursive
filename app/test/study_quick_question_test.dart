@@ -179,7 +179,7 @@ void main() {
               'quote': 'Content 0',
             },
           ],
-          'trace': [],
+          'trace': <dynamic>[],
         };
       final key = await fixture.open(t, api);
       await enclose(t, const Rect.fromLTRB(180, 200, 402, 436));

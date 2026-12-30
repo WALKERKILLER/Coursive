@@ -40,7 +40,7 @@ class _FakeStore extends PluginStore {
   }
 
   @override
-  Future<Map<String, dynamic>> catalog() async => {'plugins': listings, 'errors': [], 'catalogs': []};
+  Future<Map<String, dynamic>> catalog() async => {'plugins': listings, 'errors': <dynamic>[], 'catalogs': <dynamic>[]};
 
   @override
   Future<Map<String, dynamic>> update(String id, Map<String, dynamic> body) async {
@@ -113,7 +113,7 @@ void main() {
               ],
             },
           }),
-          PluginView(view: {'kind': 'graph', 'data': {'nodes': []}}),
+          PluginView(view: {'kind': 'graph', 'data': {'nodes': <dynamic>[]}}),
         ]),
       ),
     ));

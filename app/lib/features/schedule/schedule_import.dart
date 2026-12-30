@@ -176,7 +176,7 @@ class ScheduleReview extends StatelessWidget {
                   final change = changes[i];
                   final item = change['item'] ?? change;
                   final from = calendar
-                      ? date((change['before'] ?? {}) as Map<dynamic, dynamic>)
+                      ? date((change['before'] ?? <dynamic, dynamic>{}) as Map<dynamic, dynamic>)
                       : change['previous'] ?? '';
                   final to = calendar ? date(item as Map<dynamic, dynamic>) : change['due'] ?? '';
                   return ListTile(

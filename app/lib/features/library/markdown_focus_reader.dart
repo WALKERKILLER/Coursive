@@ -102,7 +102,7 @@ class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
       setState(() => _ref = ref);
       return;
     }
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -123,7 +123,7 @@ class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
     );
   }
 
-  void _showToc() => showModalBottomSheet(
+  void _showToc() => showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     builder: (c) => SizedBox(

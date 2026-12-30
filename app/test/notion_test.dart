@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/features/settings/notion_page.dart';
 
 class Fake {
-  Map<String, dynamic> status = {'connected': false, 'bot': {}, 'auto': false, 'pages': 0, 'running': false};
+  Map<String, dynamic> status = {'connected': false, 'bot': <dynamic, dynamic>{}, 'auto': false, 'pages': 0, 'running': false};
   final calls = <(String, String, Object?)>[];
 
   Future<dynamic> call(String m, String p, [Object? body]) async {
@@ -79,9 +79,9 @@ void main() {
       ...api.status,
       'running': false,
       'pages': 12,
-      'last': {'at': DateTime.now().millisecondsSinceEpoch, 'created': 12, 'updated': 0, 'unchanged': 0, 'trashed': 0, 'conflicts': ['笔记 · 第一讲'], 'errors': []},
+      'last': {'at': DateTime.now().millisecondsSinceEpoch, 'created': 12, 'updated': 0, 'unchanged': 0, 'trashed': 0, 'conflicts': ['笔记 · 第一讲'], 'errors': <dynamic>[]},
     };
-    events.add({'type': 'notion_synced', 'data': {}});
+    events.add({'type': 'notion_synced', 'data': <dynamic, dynamic>{}});
     await tester.pump();
     await tester.pumpAndSettle();
     expect(find.text('新建 12 · 未变 0'), findsOneWidget);

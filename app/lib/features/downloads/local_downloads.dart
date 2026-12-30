@@ -378,7 +378,7 @@ class _LocalViewState extends State<DownloadLocalView> {
                               : list.any((x) => x.kind == 'video')
                               ? () => Navigator.of(context, rootNavigator: true)
                                     .push(
-                                      MaterialPageRoute(
+                                      MaterialPageRoute<void>(
                                         builder: (_) =>
                                             PlayerPage(lectureId: entry.key),
                                       ),

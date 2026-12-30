@@ -150,7 +150,7 @@ class _DiagnosticsState extends State<Diagnostics> {
         action: FilledButton.tonal(
           onPressed: () async {
             await Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const ModelsPage()));
+                .push(MaterialPageRoute<void>(builder: (_) => const ModelsPage()));
             if (mounted) _load();
           },
           child: Text(l10n.setupConfigure),

@@ -39,7 +39,7 @@ class _AddProviderPageState extends State<AddProviderPage> {
     super.dispose();
   }
 
-  void _open(ProviderSetupPage page) => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => page));
+  void _open(ProviderSetupPage page) => Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => page));
 
   @override
   Widget build(BuildContext context) {

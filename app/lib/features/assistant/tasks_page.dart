@@ -186,7 +186,7 @@ class _TasksPageState extends State<TasksPage> {
   }
 
   Future<void> _open(Map<String, dynamic> t) async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TaskDetailPage(taskId: '${t['id']}', api: widget.api, now: widget.now)));
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TaskDetailPage(taskId: '${t['id']}', api: widget.api, now: widget.now)));
     _load();
   }
 
@@ -617,7 +617,7 @@ class _TaskDetailViewState extends State<TaskDetailView> {
     try {
       final all = await _call('GET', '/agent/tasks') as List;
       final t = all.cast<Map>().firstWhere((x) => x['id'] == widget.taskId, orElse: () => const {});
-      final runs = t.isEmpty ? const [] : await _call('GET', '/agent/tasks/${widget.taskId}/runs');
+      final runs = t.isEmpty ? const <dynamic>[] : await _call('GET', '/agent/tasks/${widget.taskId}/runs');
       if (!mounted) return;
       setState(() {
         _task = t.isEmpty ? null : t.cast<String, dynamic>();

@@ -338,7 +338,7 @@ class AssistantModelChip extends StatelessWidget {
           onPressed: () => Navigator.of(
             context,
             rootNavigator: true,
-          ).push(MaterialPageRoute(builder: (_) => const ModelsPage())),
+          ).push(MaterialPageRoute<void>(builder: (_) => const ModelsPage())),
           child: Text(l10n.modelsSettings),
         ),
       ],
@@ -440,7 +440,7 @@ class AssistantContextMeter extends StatelessWidget {
           onPressed: () => Navigator.of(
             context,
             rootNavigator: true,
-          ).push(MaterialPageRoute(builder: (_) => const UsagePage())),
+          ).push(MaterialPageRoute<void>(builder: (_) => const UsagePage())),
           child: Text(l10n.usageView),
         ),
         MenuItemButton(

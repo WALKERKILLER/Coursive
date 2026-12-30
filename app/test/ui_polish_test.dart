@@ -90,7 +90,7 @@ void main() {
   ) async {
     final (api, a) = await pump(t, panel);
     api.rejectBranch = true;
-    api.responses['/agent/sessions/current'] = {'messages': []};
+    api.responses['/agent/sessions/current'] = {'messages': <dynamic>[]};
     a.sessionId = 'current';
     a.core.store.restore({
       'path': [

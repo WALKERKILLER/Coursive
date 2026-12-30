@@ -90,7 +90,7 @@ abstract final class ShellNav {
     _goTo?.call(tab);
     void go() {
       if (identical(_keys, owner)) {
-        key.currentState?.push(MaterialPageRoute(builder: (_) => page));
+        key.currentState?.push(MaterialPageRoute<void>(builder: (_) => page));
       }
     }
 

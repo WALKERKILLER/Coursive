@@ -47,9 +47,9 @@ Map<String, dynamic> emptyBoard() => {
   'layers': [
     {'id': 'main', 'name': '主图层', 'visible': true, 'locked': false},
   ],
-  'objects': [],
-  'strokes': [],
-  'connections': [],
+  'objects': <dynamic>[],
+  'strokes': <dynamic>[],
+  'connections': <dynamic>[],
 };
 
 final shelfButton = find.byKey(const ValueKey('study-open-shelf'));

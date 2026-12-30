@@ -150,7 +150,7 @@ class SettingsSourcesEntry extends StatelessWidget {
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () =>
               Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => const SourcesPage())),
+                  .push(MaterialPageRoute<void>(builder: (_) => const SourcesPage())),
         ),
         if (ss.any((s) => s.signedIn && s.hasLms))
           ListTile(
@@ -161,7 +161,7 @@ class SettingsSourcesEntry extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () =>
                 Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const LmsPage())),
+                    .push(MaterialPageRoute<void>(builder: (_) => const LmsPage())),
           ),
       ],
     );

@@ -600,7 +600,7 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
 
   @override
   void layers() {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, update) => SafeArea(

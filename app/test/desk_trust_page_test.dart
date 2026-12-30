@@ -24,7 +24,7 @@ class _Policy extends Api {
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
     if (path == '/api/desk-bridge/receipts' && query?['diagnostics'] == '1') {
-      return {'receipts': [], 'unreadable_count': 2};
+      return {'receipts': <dynamic>[], 'unreadable_count': 2};
     }
     return status;
   }

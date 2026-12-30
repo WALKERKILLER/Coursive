@@ -43,7 +43,7 @@ Map<String, dynamic> reconcileStudyQuery(
   if (selection != null) {
     final object = selection['object_id'];
     if (object != null && object != '' && !chosen.contains(object)) {
-      out['selection'] = {};
+      out['selection'] = <dynamic, dynamic>{};
     } else if (selection['stroke_ids'] is List) {
       final strokes = document.strokes
           .where((s) => visible.contains(s.layer))

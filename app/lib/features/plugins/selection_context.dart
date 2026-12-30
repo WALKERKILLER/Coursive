@@ -67,7 +67,7 @@ class SelectionContext {
           return null;
         }
         s['page'] = (s['page'] as num).toInt();
-        s['rects'] = List.unmodifiable([
+        s['rects'] = List<dynamic>.unmodifiable([
           for (final box in boxes) List<num>.unmodifiable(box as List),
         ]);
       } else if (s['kind'] != 'markdown' || !only({'utf16_range'})) {

@@ -74,7 +74,7 @@ class ReviewApi extends ToolsApi {
               'sourceStrokeIds': ['ink'],
               'shape': 'line',
               'confidence': .99,
-              'glyphs': [],
+              'glyphs': <dynamic>[],
             },
           ],
         };

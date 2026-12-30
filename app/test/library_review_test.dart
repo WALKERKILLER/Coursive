@@ -136,7 +136,7 @@ void main() {
   ) async {
     final calls = <(String, String)>[];
     bool visible = true;
-    var review = <String, dynamic>{'state': 'none', 'suggestions': []};
+    var review = <String, dynamic>{'state': 'none', 'suggestions': <dynamic>[]};
     Future<dynamic> call(String m, String p, [Object? b]) async {
       calls.add((m, p));
       if (m == 'POST') {
@@ -144,7 +144,7 @@ void main() {
           'state': 'running',
           'completed': 1,
           'total': 3,
-          'suggestions': [],
+          'suggestions': <dynamic>[],
         };
       }
       if (m == 'DELETE') review = {...review, 'state': 'cancelled'};

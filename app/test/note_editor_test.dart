@@ -138,7 +138,7 @@ void main() {
           },
         ],
       };
-      api.responses['/api/notes'] = [];
+      api.responses['/api/notes'] = <dynamic>[];
       api.canvases = [
         {
           'id': shell.fixtureNotebook,
@@ -154,7 +154,7 @@ void main() {
       api.canvases = [
         {...api.canvases.single, 'title': 'Seminar notes'},
       ];
-      api.syncEvents.add({'type': 'canvas_changed', 'data': {}});
+      api.syncEvents.add({'type': 'canvas_changed', 'data': <dynamic, dynamic>{}});
       await t.pumpAndSettle();
       expect(find.text('Seminar notes'), findsOneWidget);
       await captureDeskWidget(t, capture, 'COURSIVE_COURSE_CAPTURE');

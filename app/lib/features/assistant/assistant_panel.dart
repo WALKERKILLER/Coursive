@@ -267,7 +267,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
         } else if (lectureId.isNotEmpty) {
           leaveFullscreenPanel();
           root.push(
-            MaterialPageRoute(
+            MaterialPageRoute<void>(
               builder: (_) => PlayerPage(lectureId: lectureId, startMs: (secs ?? 0) * 1000),
             ),
           );
@@ -280,7 +280,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
         }
         leaveFullscreenPanel();
         root.push(
-          MaterialPageRoute(
+          MaterialPageRoute<void>(
             builder: (_) => PlayerPage(lectureId: lectureId, startMs: secs == null ? null : secs * 1000),
           ),
         );
@@ -291,7 +291,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
         }
         leaveFullscreenPanel();
         root.push(
-          MaterialPageRoute(
+          MaterialPageRoute<void>(
             builder: (_) => PlayerPage(lectureId: lectureId, canvasCardId: cardId),
           ),
         );
@@ -408,7 +408,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
           onPressed: () => Navigator.of(
             context,
             rootNavigator: true,
-          ).push(MaterialPageRoute(builder: (_) => const ModelsPage())),
+          ).push(MaterialPageRoute<void>(builder: (_) => const ModelsPage())),
           icon: const Icon(Icons.tune_rounded),
           label: Text(l10n.assistantSetupModelAction),
         ),

@@ -26,7 +26,7 @@ class _Api extends pdf.PDFApi {
   @override
   Future<dynamic> studyPDFPage(String id, String source, int page) async => {
     ...pdf.page(page),
-    'boxes': scan ? [] : _boxes,
+    'boxes': scan ? <dynamic>[] : _boxes,
     'count': returnedCount ?? 3,
     'text': scan ? '' : replacement ?? 'Page $page',
   };

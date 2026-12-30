@@ -479,7 +479,7 @@ class _Toolbar extends StatelessWidget {
                 leadingIcon: const Icon(Icons.extension_outlined, size: 20),
                 onPressed: () => Navigator.of(
                   context,
-                ).push(MaterialPageRoute(builder: (_) => const SourcesPage())),
+                ).push(MaterialPageRoute<void>(builder: (_) => const SourcesPage())),
                 child: Text(l10n.sourcesTitle),
               ),
             ],
@@ -708,7 +708,7 @@ class _CourseGridState extends State<_CourseGrid> {
         onOpen(course);
       } else {
         Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => CoursePage(courseId: course.id)),
+          MaterialPageRoute<void>(builder: (_) => CoursePage(courseId: course.id)),
         );
       }
     }

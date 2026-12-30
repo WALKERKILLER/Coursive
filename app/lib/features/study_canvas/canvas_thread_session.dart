@@ -261,7 +261,7 @@ class CanvasThreadSession extends CanvasThreadSessionBase with CanvasThreadPrese
     }.toList();
     final replaced = (added['objects'] as List? ?? []).toSet();
     if (replaced.contains((q['selection'] as Map?)?['object_id'])) {
-      q['selection'] = {};
+      q['selection'] = <dynamic, dynamic>{};
     }
     for (final key in ['selections', 'object_pages', 'object_video_ms', 'video_ranges']) {
       (q[key] as Map?)?.removeWhere((id, _) => replaced.contains(id));
@@ -419,7 +419,7 @@ class CanvasThreadSession extends CanvasThreadSessionBase with CanvasThreadPrese
     if (source['id'] == 'lecture-video') q['include_video'] = false;
     q['objects'] = (q['objects'] as List? ?? []).where((v) => v != id).toList();
     if (source['id'] == 'selected-ink' || (q['selection'] as Map?)?['object_id'] == id) {
-      q['selection'] = {};
+      q['selection'] = <dynamic, dynamic>{};
     }
     (q['selections'] as Map?)?.remove(id);
     (q['object_pages'] as Map?)?.remove(id);
@@ -617,7 +617,7 @@ class CanvasThreadSession extends CanvasThreadSessionBase with CanvasThreadPrese
         'allow_images': !reuseInkSnapshot && sentAttachments.isEmpty && data!['allow_images'] == true,
         if (data!['allow_images'] == true && (sentAttachments.isNotEmpty || reuseInkSnapshot))
           'allow_source_images': true,
-        'visuals': sentAttachments.isEmpty && data!['allow_images'] == true ? visuals.values.toList() : [],
+        'visuals': sentAttachments.isEmpty && data!['allow_images'] == true ? visuals.values.toList() : <dynamic>[],
       });
       runId = '${out['id']}';
       // The message ID is stable; the asynchronous job has its own runId.
@@ -669,11 +669,11 @@ class CanvasThreadSession extends CanvasThreadSessionBase with CanvasThreadPrese
         turn['state'] = 'done';
         // Keep only answer provenance. Older hosts' operations must never run here.
         turn['result'] = {
-          'sources': out['sources'] ?? [],
+          'sources': out['sources'] ?? <dynamic>[],
           if (out['schema_version'] == 2) ...{
             'schema_version': 2,
-            'evidence': out['evidence'] ?? [],
-            'suggestions': out['suggestions'] ?? [],
+            'evidence': out['evidence'] ?? <dynamic>[],
+            'suggestions': out['suggestions'] ?? <dynamic>[],
           },
         };
         runId = null;

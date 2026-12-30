@@ -260,7 +260,7 @@ void main() {
       'mode': 'keyed',
       'id': 'word',
       'key': 'other/word',
-      'document': {},
+      'document': <dynamic, dynamic>{},
     };
     expect(grantedSlotContribution(PluginEntry(plugin, 'slots', raw)), isNull);
     raw['key'] = 'review-lab/word';

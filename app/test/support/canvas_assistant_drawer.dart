@@ -55,7 +55,7 @@ class DrawerApi extends fixture.FixtureApi {
       'height': 800,
       'count': 2,
       'text': pageText,
-      'boxes': [],
+      'boxes': <dynamic>[],
     };
   }
 
@@ -125,7 +125,7 @@ class DrawerApi extends fixture.FixtureApi {
         actions.add(action);
         proposals.single['decision'] = {'state': action};
       }
-      return {'task': id, 'retained': []};
+      return {'task': id, 'retained': <dynamic>[]};
     }
     return super.post(path, body, timeout);
   }

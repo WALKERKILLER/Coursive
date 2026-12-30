@@ -50,7 +50,7 @@ class PluginSourcesMenu extends StatelessWidget {
         MenuItemButton(
           leadingIcon: const Icon(Icons.library_add_outlined, size: 20),
           onPressed: third
-              ? () => showDialog(
+              ? () => showDialog<void>(
                   context: context,
                   builder: (_) => const PluginCatalogsDialog(),
                 ).then((_) => onChanged())
@@ -60,7 +60,7 @@ class PluginSourcesMenu extends StatelessWidget {
         MenuItemButton(
           leadingIcon: const Icon(Icons.drive_folder_upload_outlined, size: 20),
           onPressed: third
-              ? () => showDialog(
+              ? () => showDialog<void>(
                   context: context,
                   builder: (_) => const PluginSourceDialog(),
                 )

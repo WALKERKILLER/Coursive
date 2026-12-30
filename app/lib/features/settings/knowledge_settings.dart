@@ -68,7 +68,7 @@ class _KnowledgeSettingsState extends State<KnowledgeSettings> {
     }
   }
 
-  void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)).then((_) => _loadNotion());
+  void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)).then((_) => _loadNotion());
 
   @override
   Widget build(BuildContext context) {

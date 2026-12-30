@@ -145,7 +145,7 @@ class DownloadJobTile extends StatelessWidget {
               ? onPick
               : done && job.kind == 'video'
               ? () => Navigator.of(context, rootNavigator: true).push(
-                  MaterialPageRoute(
+                  MaterialPageRoute<void>(
                     builder: (_) => PlayerPage(lectureId: job.lectureId),
                   ),
                 )

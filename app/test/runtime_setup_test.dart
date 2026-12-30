@@ -8,7 +8,7 @@ void main() {
   Map<String, dynamic> status({bool node = false, bool deps = false, Map<String, dynamic>? install}) => {
         'node': {'ok': node, 'version': node ? 'v24.9.0' : '', 'source': node ? 'managed' : 'none'},
         'deps': {'ok': deps},
-        'install': install ?? {'state': 'idle', 'log': []},
+        'install': install ?? {'state': 'idle', 'log': <dynamic>[]},
       };
 
   testWidgets('installs with the chosen mirror and follows progress events', (tester) async {
@@ -18,7 +18,7 @@ void main() {
     var current = status();
     Future<dynamic> api(String method, String path, [Object? body]) async {
       calls.add((method, path, body));
-      if (method == 'POST') current = status(install: {'state': 'running', 'step': '检查', 'log': []});
+      if (method == 'POST') current = status(install: {'state': 'running', 'step': '检查', 'log': <dynamic>[]});
       return current;
     }
 

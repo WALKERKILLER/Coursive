@@ -90,7 +90,7 @@ void main() {
         home: Scaffold(
           body: DeclarativeRenderer(
             document: {
-              'body': {'type': 'graph', 'data': {}},
+              'body': {'type': 'graph', 'data': <dynamic, dynamic>{}},
             },
           ),
         ),

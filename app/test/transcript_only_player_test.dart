@@ -57,7 +57,7 @@ void main() {
       };
       api.responses['/api/lectures/$id/media'] = {
         'transcript_only': true,
-        'streams': [],
+        'streams': <dynamic>[],
         'duration': 600,
         'source_url': 'https://lectures.example/watch?lesson=1',
       };
