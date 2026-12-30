@@ -159,7 +159,7 @@ func Open(dataDir, port string) (*Node, error) {
 		peers: map[string]*peer{}, online: map[string]time.Time{}, invites: map[string]time.Time{},
 		requests: map[string]*request{}, conns: map[net.Conn]string{}, dialers: map[string]*dialer{}, places: map[string]heldPlace{},
 	}
-	n.networks = func() []string { return candidates(n.port) }
+	n.networks = func() []string { return candidates(Port) } // Only the addresses matter.
 	if n.identity, n.id, err = cloudsync.Identity(root); err == nil {
 		err = n.load()
 	}

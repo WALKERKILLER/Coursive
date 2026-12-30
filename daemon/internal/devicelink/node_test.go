@@ -350,3 +350,20 @@ func TestRunTriesAgainOnAnotherNetwork(t *testing.T) {
 	here.Store("198.51.100.7")
 	until(t, "contact from the other network", offered) // Otherwise after 20 seconds.
 }
+
+// The race detector watches this one: a computer may start to listen, which
+// chooses the port, while Run is active.
+func TestListenWhileRunning(t *testing.T) {
+	desk := device(t, "Desk")
+	done := make(chan struct{})
+	ctx, cancel := context.WithCancel(t.Context())
+	go func() { desk.Run(ctx); close(done) }()
+	for range 20 {
+		if err := desk.Listen(); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	cancel()
+	<-done
+}
