@@ -1,4 +1,4 @@
-package localasr
+package asr
 
 import (
 	"encoding/json"
@@ -21,16 +21,16 @@ import (
 var managed = []string{"engine", "models", "vad", "punct"}
 
 // ErrInUse means a transcription is reading the models.
-var ErrInUse = errors.New("正在用本地模型转写，完成后再更改位置")
+var ErrLocalInUse = errors.New("正在用本地模型转写，完成后再更改位置")
 
 type location struct {
 	Dir string `json:"dir"`
 }
 
-func (m *Manager) locationFile() string { return filepath.Join(m.Dir, "location.json") }
+func (m *LocalManager) locationFile() string { return filepath.Join(m.Dir, "location.json") }
 
 // Root is the folder that holds the engine and models.
-func (m *Manager) Root() string {
+func (m *LocalManager) Root() string {
 	m.rootMu.RLock()
 	r, loaded := m.root, m.rootLoaded
 	m.rootMu.RUnlock()
@@ -50,7 +50,7 @@ func (m *Manager) Root() string {
 	return m.root
 }
 
-func (m *Manager) setRoot(dir string) error {
+func (m *LocalManager) setRoot(dir string) error {
 	if err := os.MkdirAll(m.Dir, 0o700); err != nil {
 		return err
 	}
@@ -71,7 +71,7 @@ func (m *Manager) setRoot(dir string) error {
 }
 
 // Location describes the storage folder for the settings page.
-type Location struct {
+type modelLocation struct {
 	Dir     string `json:"dir"`
 	Default string `json:"default"`
 	Custom  bool   `json:"custom"`
@@ -79,9 +79,9 @@ type Location struct {
 	Free    int64  `json:"free"` // bytes available there, -1 when unknown
 }
 
-func (m *Manager) Location() Location {
+func (m *LocalManager) Location() modelLocation {
 	root := m.Root()
-	l := Location{Dir: root, Default: m.Dir, Custom: filepath.Clean(root) != filepath.Clean(m.Dir), Free: -1}
+	l := modelLocation{Dir: root, Default: m.Dir, Custom: filepath.Clean(root) != filepath.Clean(m.Dir), Free: -1}
 	for _, e := range managed {
 		filepath.WalkDir(filepath.Join(root, e), func(_ string, d fs.DirEntry, err error) error {
 			if err == nil && d.Type().IsRegular() {
@@ -102,7 +102,7 @@ func (m *Manager) Location() Location {
 // the current folder go along, in the background with progress; otherwise
 // they stay where they are and dir is used as it is (models already there
 // count as installed). inUse reports a transcription reading the models.
-func (m *Manager) Relocate(dir string, move bool, inUse func() bool) error {
+func (m *LocalManager) Relocate(dir string, move bool, inUse func() bool) error {
 	if dir == "" {
 		dir = m.Dir
 	}
@@ -111,7 +111,7 @@ func (m *Manager) Relocate(dir string, move bool, inUse func() bool) error {
 	}
 	dir = filepath.Clean(dir)
 	if !m.reserveChange() {
-		return ErrRunning
+		return ErrLocalRunning
 	}
 	defer m.releaseChange()
 	old := filepath.Clean(m.Root())
@@ -125,20 +125,20 @@ func (m *Manager) Relocate(dir string, move bool, inUse func() bool) error {
 		return fmt.Errorf("不能写入这个文件夹：%w", err)
 	}
 	if inUse != nil && inUse() {
-		return ErrInUse
+		return ErrLocalInUse
 	}
 	if !move {
 		return m.setRoot(dir)
 	}
 	m.mu.Lock()
-	m.st = Progress{State: "running", Step: "移动到新位置", Note: dir}
+	m.st = LocalProgress{State: "running", Step: "移动到新位置", Note: dir}
 	m.mu.Unlock()
 	go func() {
 		err := m.moveAll(old, dir)
 		if err == nil {
 			err = m.setRoot(dir)
 		}
-		m.update(func(p *Progress) {
+		m.update(func(p *LocalProgress) {
 			p.Speed = 0
 			if err != nil {
 				p.State, p.Error = "failed", "移动失败："+err.Error()
@@ -168,7 +168,7 @@ func writable(dir string) error {
 	return os.Remove(f.Name())
 }
 
-func (m *Manager) moveAll(from, to string) error {
+func (m *LocalManager) moveAll(from, to string) error {
 	var total int64
 	for _, e := range managed {
 		filepath.WalkDir(filepath.Join(from, e), func(_ string, d fs.DirEntry, err error) error {
@@ -181,7 +181,7 @@ func (m *Manager) moveAll(from, to string) error {
 		})
 	}
 	tr := &moveTracker{m: m, total: total, start: time.Now()}
-	m.update(func(p *Progress) { p.Total = total })
+	m.update(func(p *LocalProgress) { p.Total = total })
 	for _, e := range managed {
 		src := filepath.Join(from, e)
 		if _, err := os.Lstat(src); errors.Is(err, fs.ErrNotExist) {
@@ -195,7 +195,7 @@ func (m *Manager) moveAll(from, to string) error {
 }
 
 type moveTracker struct {
-	m     *Manager
+	m     *LocalManager
 	total int64
 	done  int64
 	start time.Time
@@ -207,7 +207,7 @@ func (t *moveTracker) add(n int64) {
 	if now := time.Now(); now.Sub(t.last) > 200*time.Millisecond || t.done == t.total {
 		t.last = now
 		speed := float64(t.done) / max(now.Sub(t.start).Seconds(), 0.001)
-		t.m.update(func(p *Progress) { p.Done, p.Speed = t.done, speed })
+		t.m.update(func(p *LocalProgress) { p.Done, p.Speed = t.done, speed })
 	}
 }
 

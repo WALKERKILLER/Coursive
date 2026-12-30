@@ -1,4 +1,4 @@
-package localasr
+package asr
 
 import (
 	"archive/tar"
@@ -18,10 +18,10 @@ import (
 	"time"
 )
 
-var ErrRunning = errors.New("正在下载本地模型")
+var ErrLocalRunning = errors.New("正在下载本地模型")
 
 // Progress is the state of the current or last install.
-type Progress struct {
+type LocalProgress struct {
 	State  string  `json:"state"` // idle | running | done | failed | canceled
 	Model  string  `json:"model,omitempty"`
 	Source string  `json:"source,omitempty"`
@@ -34,21 +34,21 @@ type Progress struct {
 }
 
 // Options are the user's download settings.
-type Options struct {
+type LocalOptions struct {
 	Source string
 	Custom string // URL template for the custom source
 	Proxy  string // prefix for GitHub release URLs, e.g. a mirror of github.com
 }
 
 // Manager installs and removes the engine and models under Root.
-type Manager struct {
+type LocalManager struct {
 	Dir      string // <data>/asr: the default root, and where the choice of root is kept
 	Client   *http.Client
 	OS, Arch string
-	Publish  func(Progress)
+	Publish  func(LocalProgress)
 
 	mu       sync.Mutex
-	st       Progress
+	st       LocalProgress
 	cancel   context.CancelFunc
 	changing bool // synchronous remove or relocation setup
 
@@ -57,7 +57,7 @@ type Manager struct {
 	rootLoaded bool
 }
 
-func (m *Manager) platform() string {
+func (m *LocalManager) platform() string {
 	goos, arch := m.OS, m.Arch
 	if goos == "" {
 		goos = runtime.GOOS
@@ -69,25 +69,27 @@ func (m *Manager) platform() string {
 }
 
 // Supported reports whether a prebuilt engine exists for this machine.
-func (m *Manager) Supported() bool { _, ok := engines[m.platform()]; return ok }
+func (m *LocalManager) Supported() bool { _, ok := engines[m.platform()]; return ok }
 
-func (m *Manager) engineDir() string { return filepath.Join(m.Root(), "engine", "v"+EngineVersion) }
-func (m *Manager) modelDir(id string) string {
+func (m *LocalManager) engineDir() string {
+	return filepath.Join(m.Root(), "engine", "v"+engineVersion)
+}
+func (m *LocalManager) modelDir(id string) string {
 	return filepath.Join(m.Root(), "models", id)
 }
-func (m *Manager) vadDir() string   { return filepath.Join(m.Root(), "vad") }
-func (m *Manager) punctDir() string { return filepath.Join(m.Root(), "punct") }
+func (m *LocalManager) vadDir() string   { return filepath.Join(m.Root(), "vad") }
+func (m *LocalManager) punctDir() string { return filepath.Join(m.Root(), "punct") }
 
 const marker = ".complete"
 
 func complete(dir string) bool { _, err := os.Stat(filepath.Join(dir, marker)); return err == nil }
 
 // EngineReady reports whether the engine, VAD and (if needed) punctuation are installed.
-func (m *Manager) EngineReady() bool { return complete(m.engineDir()) && complete(m.vadDir()) }
+func (m *LocalManager) EngineReady() bool { return complete(m.engineDir()) && complete(m.vadDir()) }
 
 // Installed reports whether a model and everything it needs are ready.
-func (m *Manager) Installed(id string) bool {
-	md, ok := Find(id)
+func (m *LocalManager) Installed(id string) bool {
+	md, ok := findModel(id)
 	if !ok || !complete(m.modelDir(id)) || !m.EngineReady() {
 		return false
 	}
@@ -95,31 +97,31 @@ func (m *Manager) Installed(id string) bool {
 }
 
 // ModelStatus is a catalog entry plus local state.
-type ModelStatus struct {
-	Model
+type modelStatus struct {
+	localModel
 	Size      int64    `json:"size"`  // model files
 	Extra     int64    `json:"extra"` // what else a first install fetches
 	Installed bool     `json:"installed"`
 	Sources   []string `json:"sources"`
 }
 
-type Status struct {
+type localStatus struct {
 	Supported bool              `json:"supported"`
 	Platform  string            `json:"platform"`
 	Engine    map[string]any    `json:"engine"`
-	Models    []ModelStatus     `json:"models"`
-	Sources   []Source          `json:"sources"`
-	Install   Progress          `json:"install"`
+	Models    []modelStatus     `json:"models"`
+	Sources   []modelSource     `json:"sources"`
+	Install   LocalProgress     `json:"install"`
 	Reference map[string]string `json:"reference"`
 	CPUs      int               `json:"cpus"`
-	Location  Location          `json:"location"`
+	Location  modelLocation     `json:"location"`
 }
 
-func (m *Manager) Status() Status {
-	st := Status{Supported: m.Supported(), Platform: m.platform(), Sources: Sources, Reference: Reference, CPUs: runtime.NumCPU(), Location: m.Location(),
-		Engine: map[string]any{"version": EngineVersion, "installed": complete(m.engineDir())}}
-	for _, md := range Models {
-		ms := ModelStatus{Model: md, Size: md.pack.size(), Installed: m.Installed(md.ID),
+func (m *LocalManager) Status() localStatus {
+	st := localStatus{Supported: m.Supported(), Platform: m.platform(), Sources: modelSources, Reference: benchReference, CPUs: runtime.NumCPU(), Location: m.Location(),
+		Engine: map[string]any{"version": engineVersion, "installed": complete(m.engineDir())}}
+	for _, md := range localModels {
+		ms := modelStatus{localModel: md, Size: md.pack.size(), Installed: m.Installed(md.ID),
 			Sources: []string{"hf-mirror", "huggingface", "custom"}}
 		if md.pack.ms != nil {
 			ms.Sources = append(ms.Sources, "modelscope")
@@ -144,7 +146,7 @@ func (m *Manager) Status() Status {
 	return st
 }
 
-func (m *Manager) update(f func(*Progress)) {
+func (m *LocalManager) update(f func(*LocalProgress)) {
 	m.mu.Lock()
 	f(&m.st)
 	cp := m.st
@@ -156,8 +158,8 @@ func (m *Manager) update(f func(*Progress)) {
 
 // Start downloads a model (and the engine, VAD and punctuation model when
 // missing) in the background; ctx bounds it.
-func (m *Manager) Start(ctx context.Context, id string, opt Options) error {
-	md, ok := Find(id)
+func (m *LocalManager) Start(ctx context.Context, id string, opt LocalOptions) error {
+	md, ok := findModel(id)
 	if !ok {
 		return fmt.Errorf("未知的模型 %q", id)
 	}
@@ -175,15 +177,15 @@ func (m *Manager) Start(ctx context.Context, id string, opt Options) error {
 	if m.st.State == "running" || m.changing {
 		m.mu.Unlock()
 		cancel()
-		return ErrRunning
+		return ErrLocalRunning
 	}
 	m.cancel = cancel
-	m.st = Progress{State: "running", Model: id, Source: opt.Source, Step: "准备"}
+	m.st = LocalProgress{State: "running", Model: id, Source: opt.Source, Step: "准备"}
 	m.mu.Unlock()
 	go func() {
 		defer cancel()
 		err := m.install(ctx, md, opt)
-		m.update(func(p *Progress) {
+		m.update(func(p *LocalProgress) {
 			m.cancel = nil
 			p.Speed = 0
 			switch {
@@ -200,7 +202,7 @@ func (m *Manager) Start(ctx context.Context, id string, opt Options) error {
 }
 
 // Cancel stops a running install; downloaded parts are kept for resuming.
-func (m *Manager) Cancel() {
+func (m *LocalManager) Cancel() {
 	m.mu.Lock()
 	cancel := m.cancel
 	m.mu.Unlock()
@@ -218,7 +220,7 @@ type job struct {
 	pack pack
 }
 
-func (m *Manager) install(ctx context.Context, md Model, opt Options) error {
+func (m *LocalManager) install(ctx context.Context, md localModel, opt LocalOptions) error {
 	var jobs []job
 	var total int64
 	eng := engines[m.platform()]
@@ -237,11 +239,11 @@ func (m *Manager) install(ctx context.Context, md Model, opt Options) error {
 	for _, j := range jobs {
 		total += j.pack.size()
 	}
-	m.update(func(p *Progress) { p.Total = total })
+	m.update(func(p *LocalProgress) { p.Total = total })
 	tr := &tracker{m: m, start: time.Now()}
 
 	if !complete(m.engineDir()) {
-		m.update(func(p *Progress) { p.Step = "下载识别引擎 sherpa-onnx " + EngineVersion })
+		m.update(func(p *LocalProgress) { p.Step = "下载识别引擎 sherpa-onnx " + engineVersion })
 		if err := m.installEngine(ctx, eng, opt.Proxy, tr); err != nil {
 			return fmt.Errorf("识别引擎: %w", err)
 		}
@@ -250,13 +252,13 @@ func (m *Manager) install(ctx context.Context, md Model, opt Options) error {
 		source := opt.Source
 		if source == "modelscope" && j.pack.ms == nil {
 			source = "hf-mirror"
-			m.update(func(p *Progress) {
+			m.update(func(p *LocalProgress) {
 				p.Note = "ModelScope 上没有逐字节相同的副本，部分文件改用 HF-Mirror"
 			})
 		}
 		for _, f := range j.pack.files {
 			u, _ := j.pack.url(source, opt.Custom, f)
-			m.update(func(p *Progress) { p.Step = "下载 " + filepath.Base(j.dir) + "/" + f.Path })
+			m.update(func(p *LocalProgress) { p.Step = "下载 " + filepath.Base(j.dir) + "/" + f.Path })
 			if err := m.fetch(ctx, u, filepath.Join(j.dir, filepath.FromSlash(f.Path)), f, tr); err != nil {
 				return fmt.Errorf("%s: %w", f.Path, err)
 			}
@@ -270,7 +272,7 @@ func (m *Manager) install(ctx context.Context, md Model, opt Options) error {
 
 // tracker turns bytes received into overall progress and speed.
 type tracker struct {
-	m     *Manager
+	m     *LocalManager
 	start time.Time
 	base  int64 // bytes from files already finished or resumed
 	cur   int64
@@ -288,7 +290,7 @@ func (t *tracker) add(n int64, transferred bool) {
 	}
 	t.last = time.Now()
 	done, speed := t.base+t.cur, float64(t.fresh)/max(time.Since(t.start).Seconds(), 0.001)
-	t.m.update(func(p *Progress) { p.Done, p.Speed = done, speed })
+	t.m.update(func(p *LocalProgress) { p.Done, p.Speed = done, speed })
 }
 
 func (t *tracker) finish() { t.base += t.cur; t.cur = 0; t.last = time.Time{}; t.add(0, false) }
@@ -297,7 +299,7 @@ func (t *tracker) finish() { t.base += t.cur; t.cur = 0; t.last = time.Time{}; t
 var defaultClient = &http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment,
 	ResponseHeaderTimeout: 30 * time.Second, TLSHandshakeTimeout: 15 * time.Second, IdleConnTimeout: 60 * time.Second}}
 
-func (m *Manager) client() *http.Client {
+func (m *LocalManager) client() *http.Client {
 	if m.Client != nil {
 		return m.Client
 	}
@@ -305,7 +307,7 @@ func (m *Manager) client() *http.Client {
 }
 
 // fetch downloads url to dest, resuming a partial file, and verifies size and digest.
-func (m *Manager) fetch(ctx context.Context, url, dest string, f File, tr *tracker) error {
+func (m *LocalManager) fetch(ctx context.Context, url, dest string, f modelFile, tr *tracker) error {
 	if fi, err := os.Stat(dest); err == nil && fi.Size() == f.Size && (f.SHA256 == "" || sumFile(dest) == f.SHA256) {
 		tr.add(f.Size, false)
 		tr.finish()
@@ -408,18 +410,18 @@ func sumFile(p string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-func (m *Manager) installEngine(ctx context.Context, a archive, proxy string, tr *tracker) error {
+func (m *LocalManager) installEngine(ctx context.Context, a archive, proxy string, tr *tracker) error {
 	root := filepath.Join(m.Root(), "engine")
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return err
 	}
 	arc := filepath.Join(root, a.name+".tar.bz2")
-	f := a.File
+	f := a.modelFile
 	f.Path = filepath.Base(arc)
 	if err := m.fetch(ctx, engineURL(proxy, a.name), arc, f, tr); err != nil {
 		return err
 	}
-	m.update(func(p *Progress) { p.Step = "解压识别引擎" })
+	m.update(func(p *LocalProgress) { p.Step = "解压识别引擎" })
 	tmp := m.engineDir() + ".tmp"
 	os.RemoveAll(tmp)
 	if err := extractTarBz2(arc, tmp); err != nil {
@@ -435,7 +437,7 @@ func (m *Manager) installEngine(ctx context.Context, a archive, proxy string, tr
 		return err
 	}
 	os.Remove(arc)
-	return os.WriteFile(filepath.Join(m.engineDir(), marker), []byte(EngineVersion), 0o600)
+	return os.WriteFile(filepath.Join(m.engineDir(), marker), []byte(engineVersion), 0o600)
 }
 
 func exe(platform, name string) string {
@@ -537,12 +539,12 @@ func symlinkInside(dest, p, target string) error {
 }
 
 // Remove deletes a model. The engine and shared models stay.
-func (m *Manager) Remove(id string) error {
-	if _, ok := Find(id); !ok {
+func (m *LocalManager) Remove(id string) error {
+	if _, ok := findModel(id); !ok {
 		return fmt.Errorf("未知的模型 %q", id)
 	}
 	if !m.reserveChange() {
-		return ErrRunning
+		return ErrLocalRunning
 	}
 	defer m.releaseChange()
 	return os.RemoveAll(m.modelDir(id))
@@ -550,7 +552,7 @@ func (m *Manager) Remove(id string) error {
 
 // Keep conflicting file operations out while callbacks and disk I/O run
 // without the progress mutex. Status and cancellation remain available.
-func (m *Manager) reserveChange() bool {
+func (m *LocalManager) reserveChange() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.changing || m.st.State == "running" {
@@ -560,7 +562,7 @@ func (m *Manager) reserveChange() bool {
 	return true
 }
 
-func (m *Manager) releaseChange() {
+func (m *LocalManager) releaseChange() {
 	m.mu.Lock()
 	m.changing = false
 	m.mu.Unlock()

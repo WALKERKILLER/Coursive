@@ -1,4 +1,4 @@
-package localasr
+package asr
 
 import (
 	"errors"
@@ -9,7 +9,7 @@ import (
 )
 
 func TestRelocationChecksCanInspectManager(t *testing.T) {
-	m := &Manager{Dir: t.TempDir()}
+	m := &LocalManager{Dir: t.TempDir()}
 	dir := t.TempDir()
 	done := make(chan error, 1)
 	go func() {
@@ -20,7 +20,7 @@ func TestRelocationChecksCanInspectManager(t *testing.T) {
 	}()
 	select {
 	case err := <-done:
-		if !errors.Is(err, ErrInUse) {
+		if !errors.Is(err, ErrLocalInUse) {
 			t.Errorf("got %v", err)
 		}
 	case <-time.After(2 * time.Second):
@@ -36,7 +36,7 @@ func TestRelocationScratchAndDestinationAreExclusive(t *testing.T) {
 	src, dst := filepath.Join(dir, "a"), filepath.Join(dir, "b")
 	put(t, src, "source")
 	put(t, dst+".moving", "other")
-	tr := &moveTracker{m: &Manager{Dir: dir}, total: 6, start: time.Now()}
+	tr := &moveTracker{m: &LocalManager{Dir: dir}, total: 6, start: time.Now()}
 	if err := copyFile(src, dst, 0600, tr); err != nil {
 		t.Fatal(err)
 	}

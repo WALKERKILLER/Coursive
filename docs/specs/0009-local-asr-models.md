@@ -15,7 +15,7 @@ Non-goals: GPU providers, streaming/live captions, model fine-tuning, automatic 
 ## Contract
 
 ### Catalog
-`daemon/internal/localasr/catalog.go` lists the engine archive per platform (`linux/amd64`, `darwin/arm64`, `darwin/amd64`, `windows/amd64`; others are unsupported) and six models: SenseVoice Small, Paraformer 中文, Qwen3-ASR 0.6B (recommended), Fun-ASR-Nano, FireRedASR2 AED, Whisper Large v3 Turbo. Each model carries files (path, size, SHA-256), languages, whether it writes punctuation, license and upstream links, a published CER on WenetSpeech test_meeting with its paper, and RTF/peak memory measured on the reference machine with four threads. Silero VAD is always installed; the CT-Transformer punctuation model is installed for models that do not punctuate.
+`daemon/internal/asr/local_catalog.go` lists the engine archive per platform (`linux/amd64`, `darwin/arm64`, `darwin/amd64`, `windows/amd64`; others are unsupported) and six models: SenseVoice Small, Paraformer 中文, Qwen3-ASR 0.6B (recommended), Fun-ASR-Nano, FireRedASR2 AED, Whisper Large v3 Turbo. Each model carries files (path, size, SHA-256), languages, whether it writes punctuation, license and upstream links, a published CER on WenetSpeech test_meeting with its paper, and RTF/peak memory measured on the reference machine with four threads. Silero VAD is always installed; the CT-Transformer punctuation model is installed for models that do not punctuate.
 
 ### Sources
 `asr.local.source` (setting): `hf-mirror` (default, `https://hf-mirror.com/<repo>/resolve/main/<file>`), `huggingface`, `modelscope` (only packs with a byte-identical ModelScope copy: Qwen3-ASR 0.6B from `zengshuishui/Qwen3-ASR-onnx`, Silero VAD from `pengzhendong/silero-vad`; other packs fall back to hf-mirror with a progress note), `custom` (`asr.local.custom_url`, an `http(s)` template containing `{file}` and optionally `{repo}`). The engine comes from GitHub Releases, optionally prefixed by `asr.local.github_proxy`.
@@ -44,15 +44,15 @@ The active model joins the ASR pool as channel `local`: listed first, one chunk 
 Settings → 转写 shows an entry card (status of the local channel) that opens 本地识别模型: hero status, a benchmark board (rows = models; small multiples for 错字率, 90 分钟课的转写用时, 峰值内存; sortable; footnotes name the paper and the reference machine), model cards with download/pause/resume/use/stop/delete and live progress, source choice with a guide per source and the GitHub prefix, and a thread slider. The local channel card hides the quota bar. The entry card, the local channel badge and each model card show the icon of the model's maker, matched by catalog id family (Qwen; Alibaba for SenseVoice, Paraformer and Fun-ASR; FireRed; OpenAI for Whisper; see `app/assets/providers/NOTICE` and `app/assets/brands/NOTICE`); a model without one shows the initial of its name.
 
 ## Plan
-`asr.Pool.SetLocal` adds the channel; `localasr` holds catalog, manager and recogniser; `server/localasr.go` maps settings to the pool and exposes the routes; `app/lib/features/settings/{local_asr_page,asr_bench}.dart` render the page.
+`asr.Pool.SetLocal` adds the channel; `asr/local_*.go` holds catalog, manager and recogniser; `server/localasr.go` maps settings to the pool and exposes the routes; `app/lib/features/settings/{local_asr_page,asr_bench}.dart` render the page.
 
 ## Verification
-- `go test ./internal/localasr ./internal/asr`: line parsing, punctuation realignment, resume + digest + oversize checks, archive path checks, catalog completeness, local channel without quota.
+- `go test ./internal/asr`: line parsing, punctuation realignment, resume + digest + oversize checks, archive path checks, catalog completeness, local channel without quota.
 - `flutter test test/local_asr_test.dart`: board sorting and semantics, download → progress → use, custom source template.
 - Manual: install SenseVoice from hf-mirror into a scratch directory and transcribe a test clip through the pool.
 
 ## Evidence
 
 [Dictation tests](../../daemon/internal/server/asr_transcribe_test.go) verify the local route and the per-recording cloud consent boundary.
-- [localasr tests](../../daemon/internal/localasr/localasr_test.go), [location tests](../../daemon/internal/localasr/location_test.go), [pool test](../../daemon/internal/asr/pool_test.go), [app tests](../../app/test/local_asr_test.dart).
+- [local model tests](../../daemon/internal/asr/local_test.go), [location tests](../../daemon/internal/asr/local_location_test.go), [pool test](../../daemon/internal/asr/pool_test.go), [app tests](../../app/test/local_asr_test.dart).
 - Reference measurements (i7-13650HX, 4 threads, 5.4 min clip): SenseVoice RTF 0.023 / 0.5 GB, Paraformer 0.021 / 0.5 GB, Fun-ASR-Nano 0.119 / 2.1 GB, Qwen3-ASR 0.158 / 2.3 GB, Whisper Turbo 0.188 / 1.8 GB, FireRedASR2 0.257 / 1.9 GB.

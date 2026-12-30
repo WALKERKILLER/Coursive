@@ -1,6 +1,6 @@
 //go:build unix
 
-package localasr
+package asr
 
 import "syscall"
 

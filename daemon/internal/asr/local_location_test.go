@@ -1,4 +1,4 @@
-package localasr
+package asr
 
 import (
 	"os"
@@ -18,7 +18,7 @@ func put(t *testing.T, path, body string) {
 	}
 }
 
-func waitIdle(t *testing.T, m *Manager) Progress {
+func waitIdle(t *testing.T, m *LocalManager) LocalProgress {
 	t.Helper()
 	for i := 0; i < 500; i++ {
 		if p := m.Status().Install; p.State != "running" {
@@ -27,13 +27,13 @@ func waitIdle(t *testing.T, m *Manager) Progress {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("move did not finish")
-	return Progress{}
+	return LocalProgress{}
 }
 
 func TestRelocateMovesAndRemembers(t *testing.T) {
 	base := t.TempDir()
 	def, dst := filepath.Join(base, "data", "asr"), filepath.Join(base, "big disk", "models")
-	m := &Manager{Dir: def}
+	m := &LocalManager{Dir: def}
 	put(t, filepath.Join(def, "models", "m1", "model.onnx"), "weights")
 	put(t, filepath.Join(def, "models", "m1", marker), "x")
 	put(t, filepath.Join(def, "engine", "v1", "lib", "libx.so.1"), "lib")
@@ -65,7 +65,7 @@ func TestRelocateMovesAndRemembers(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(def, "location.json.keep")); err != nil {
 		t.Fatal("unmanaged file touched")
 	}
-	if got := (&Manager{Dir: def}).Root(); got != dst {
+	if got := (&LocalManager{Dir: def}).Root(); got != dst {
 		t.Fatalf("not remembered: %s", got)
 	}
 	if !m.Location().Custom || m.modelDir("m1") != filepath.Join(dst, "models", "m1") {
@@ -76,7 +76,7 @@ func TestRelocateMovesAndRemembers(t *testing.T) {
 	if err := m.Relocate("", false, nil); err != nil {
 		t.Fatal(err)
 	}
-	if m.Root() != def || (&Manager{Dir: def}).Root() != def {
+	if m.Root() != def || (&LocalManager{Dir: def}).Root() != def {
 		t.Fatal("default not restored")
 	}
 	if _, err := os.Stat(filepath.Join(dst, "models", "m1", "model.onnx")); err != nil {
@@ -87,7 +87,7 @@ func TestRelocateMovesAndRemembers(t *testing.T) {
 func TestRelocateMergesIntoUsedFolder(t *testing.T) {
 	base := t.TempDir()
 	src, dst := filepath.Join(base, "a"), filepath.Join(base, "b")
-	m := &Manager{Dir: src}
+	m := &LocalManager{Dir: src}
 	put(t, filepath.Join(src, "models", "m1", "f"), "old")
 	put(t, filepath.Join(src, "models", "m2", "f"), "two")
 	put(t, filepath.Join(dst, "models", "m1", "f"), "kept")
@@ -105,18 +105,18 @@ func TestRelocateMergesIntoUsedFolder(t *testing.T) {
 
 func TestRelocateRejects(t *testing.T) {
 	base := t.TempDir()
-	m := &Manager{Dir: filepath.Join(base, "asr")}
+	m := &LocalManager{Dir: filepath.Join(base, "asr")}
 	if err := m.Relocate("relative/dir", true, nil); err == nil {
 		t.Fatal("relative path accepted")
 	}
 	if err := m.Relocate(filepath.Join(base, "asr", "inner"), true, nil); err == nil {
 		t.Fatal("nested move accepted")
 	}
-	if err := m.Relocate(filepath.Join(base, "x"), true, func() bool { return true }); err != ErrInUse {
+	if err := m.Relocate(filepath.Join(base, "x"), true, func() bool { return true }); err != ErrLocalInUse {
 		t.Fatalf("in use: %v", err)
 	}
 	m.st.State = "running"
-	if err := m.Relocate(filepath.Join(base, "x"), false, nil); err != ErrRunning {
+	if err := m.Relocate(filepath.Join(base, "x"), false, nil); err != ErrLocalRunning {
 		t.Fatalf("running: %v", err)
 	}
 }
@@ -124,7 +124,7 @@ func TestRelocateRejects(t *testing.T) {
 func TestCopyFileCountsProgress(t *testing.T) {
 	dir := t.TempDir()
 	put(t, filepath.Join(dir, "a"), "0123456789")
-	m := &Manager{Dir: dir}
+	m := &LocalManager{Dir: dir}
 	tr := &moveTracker{m: m, total: 10, start: time.Now()}
 	if err := copyFile(filepath.Join(dir, "a"), filepath.Join(dir, "b"), 0o644, tr); err != nil {
 		t.Fatal(err)

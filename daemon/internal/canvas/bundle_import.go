@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/walkerkiller/coursive/daemon/internal/canvasbundle"
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 	"github.com/walkerkiller/coursive/daemon/internal/spaces"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
@@ -38,7 +37,7 @@ func (l *Service) ImportCanvasBundle(ctx context.Context, r io.ReaderAt, size in
 	}
 	defer vault.At(root).RemoveAll(stage)
 	defer dir.Close()
-	manifest, e := canvasbundle.Extract(dir, r, size)
+	manifest, e := canvasfiles.ExtractBundle(dir, r, size)
 	if e != nil {
 		return empty, fmt.Errorf("%w：%v", ErrStudyInvalid, e)
 	}

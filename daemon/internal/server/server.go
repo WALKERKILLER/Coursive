@@ -29,7 +29,6 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/jobs"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/lms"
-	"github.com/walkerkiller/coursive/daemon/internal/localasr"
 	"github.com/walkerkiller/coursive/daemon/internal/mineru"
 	"github.com/walkerkiller/coursive/daemon/internal/notify"
 	"github.com/walkerkiller/coursive/daemon/internal/notion"
@@ -73,7 +72,7 @@ type Server struct {
 	// MinerU parses uploaded courseware.
 	MinerU *mineru.Service
 	// Local installs and runs on-device speech recognition models.
-	Local *localasr.Manager
+	Local *asr.LocalManager
 	// Notes is the in-app notification feed.
 	Notes *notify.Feed
 	// LMS keeps learning-platform data from sources that announce lms.
