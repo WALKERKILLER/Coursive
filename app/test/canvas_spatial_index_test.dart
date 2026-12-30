@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:coursive/features/study_canvas/model/spatial_list.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document_index.dart';
 import 'package:coursive/features/study_canvas/model/study_geometry.dart' show rotatedFrameBounds;
 import 'package:coursive/features/study_canvas/model/study_transform.dart';
 import 'package:flutter_test/flutter_test.dart';

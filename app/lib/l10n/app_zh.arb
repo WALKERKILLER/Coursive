@@ -5747,6 +5747,7 @@
   "deskSaveFailed": "无法保存整理进度，请重试",
   "deskCancelFailed": "取消失败 · {reason}",
   "@deskCancelFailed": {"placeholders": {"reason": {"type": "String"}}},
+  "deskUndoBatch": "撤销这批更改",
   "deskUndoDone": "已撤销这次整理",
   "deskUpdateFailed": "草稿未能更新 · {reason}",
   "@deskUpdateFailed": {"placeholders": {"reason": {"type": "String"}}},

@@ -33,7 +33,7 @@ import '../../widgets/reading_selection_menu.dart';
 import '../settings/models_page.dart' show showModelPicker;
 import '../study_canvas/model/study_citations.dart';
 import '../study_canvas/model/study_document.dart';
-import '../study_canvas/study_conversation_widgets.dart';
+import '../study_canvas/readers/study_conversation_sources.dart';
 import 'chat_session_adapter.dart';
 import 'chat_turn_actions.dart';
 import 'chat_citations.dart';

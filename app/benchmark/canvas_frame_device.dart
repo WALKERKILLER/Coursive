@@ -3,16 +3,15 @@
 import 'dart:io';
 import 'dart:ui' show FramePhase, FrameTiming, PointerDeviceKind;
 
-import 'package:flutter/material.dart';
+import 'package:coursive/core/api.dart';
+import 'package:coursive/features/study_canvas/study_canvas.dart';
+import 'package:coursive/theme/prefs.dart';
+import 'package:coursive/theme/theme.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:coursive/core/api.dart';
-import 'package:coursive/features/study_canvas/study_canvas.dart';
-import 'package:coursive/features/study_canvas/study_canvas_surface.dart';
-import 'package:coursive/theme/prefs.dart';
-import 'package:coursive/theme/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

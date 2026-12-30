@@ -50,6 +50,16 @@ void main() {
     expect(d.strokes, isEmpty);
   });
 
+  test('retracting an older batch never lets a positional undo remove another writer’s ink', () async {
+    final d = sheet();
+    _arrive(d, Duration.zero);
+    d.addStroke(stroke('mine'));
+    d.strokes.add(stroke('other'));
+    d.receiptUndone('draft/one', null);
+    await d.undo();
+    expect(d.strokes.map((s) => s.id), ['mine', 'other']);
+  });
+
   test('a fitted shape goes whole and comes back fitted', () async {
     final d = sheet(), raw = stroke('raw');
     d.addStroke(raw, fitted: raw.withPoints([raw.points.first, raw.points.last]));

@@ -1,9 +1,9 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../core/stylus_contact.dart';
-import 'study_card_transform.dart' show cardHeaderHeight;
+import 'study_card.dart' show cardHeaderHeight;
 
 /// The header is 36 layout pixels tall. Preserve a usable strip when zoomed
 /// out, without stealing the body of a thumbnail or a magnified reader.

@@ -7,9 +7,8 @@ import 'dart:isolate';
 import 'dart:ui' as ui;
 
 import 'package:coursive/core/api.dart';
-import 'package:coursive/features/study_canvas/study_canvas.dart';
-import 'package:coursive/features/study_canvas/study_canvas_surface.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/features/study_canvas/study_canvas.dart';
 import 'package:coursive/theme/prefs.dart';
 import 'package:coursive/theme/theme.dart';
 import 'package:flutter/foundation.dart';

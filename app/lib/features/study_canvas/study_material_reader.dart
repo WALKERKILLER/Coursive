@@ -1,15 +1,13 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:gpt_markdown/gpt_markdown.dart' show GptMarkdownTheme, TableOverflow, TableStyle;
+import 'package:url_launcher/url_launcher.dart';
+
 import '../../core/api.dart' show errorText;
-import 'selection/canvas_portal.dart';
-import 'study_media_reconnect.dart';
-import 'scope/canvas_config.dart';
-import 'selection/study_ui_fabric_bridge.dart';
-import 'scope/canvas_ports.dart';
-import 'scope/canvas_tool_widgets.dart';
-import 'study_markdown_reader.dart';
-import 'study_pdf_selection.dart';
-import 'study_paper_focus.dart';
-import 'study_document_parse.dart';
-import 'readers/knowledge_card.dart';
 import '../../core/mobile_platform.dart';
 import '../../core/models.dart' hide Source;
 import '../../core/stylus_contact.dart';
@@ -21,31 +19,26 @@ import '../library/markdown_focus_reader.dart' show MarkdownFocusReader;
 import '../player/lecture_player.dart';
 import '../player/pdf_dock.dart';
 import '../player/recording_navigation.dart';
-
-import 'dart:async';
-import 'dart:io';
-import 'dart:math' as math;
-
-import 'model/evidence_navigation.dart';
 import 'model/markdown_passage_locator.dart';
-import 'readers/markdown_paper_window.dart';
-
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:gpt_markdown/gpt_markdown.dart' show GptMarkdownTheme, TableOverflow, TableStyle;
-import 'package:url_launcher/url_launcher.dart';
-
-import 'scope/study_canvas_papers.dart';
-import 'scope/study_canvas_paint.dart' show inkPaperTone;
-import 'study_conversation_ui.dart';
-import 'study_desk_rich.dart';
 import 'model/study_document.dart';
-import 'retained_ink.dart';
-import 'study_video_reader.dart';
-import 'study_drawer_view.dart';
-import 'study_image_reader.dart';
-import 'study_pdf_ui.dart';
+import 'readers/knowledge_card.dart';
+import 'readers/study_paper_reader.dart';
+import 'scope/canvas_config.dart';
+import 'scope/canvas_ports.dart';
+import 'scope/canvas_tool_widgets.dart';
+import 'scope/study_canvas_paint.dart';
+import 'scope/study_desk_rich.dart';
+import 'scope/study_document_parse.dart';
+import 'scope/study_image_reader.dart';
+import 'scope/study_pdf_ui.dart';
+import 'scope/study_video_reader.dart';
+import 'selection/canvas_graph_actions.dart';
+import 'selection/study_markdown_reader.dart';
+import 'selection/study_pdf_selection.dart';
+import 'selection/study_ui_fabric_bridge.dart';
 import 'selection/study_widget_card.dart';
+import 'study_conversation_ui.dart';
+import 'study_drawer_view.dart';
 
 class MaterialReaderController extends MaterialReaderBase
     with StudyMarkdownEditing, CanvasPaperSelection, StudyPaperFocus, CanvasDocumentParse, StudyVideoReader {

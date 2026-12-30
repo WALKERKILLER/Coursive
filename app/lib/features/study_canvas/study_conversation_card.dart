@@ -1,24 +1,22 @@
-import 'scope/canvas_ports.dart';
-import 'selection/study_ui_fabric_bridge.dart';
-import '../chat/chat_turn_actions.dart';
-import '../../core/chat_core.dart';
-import '../../l10n/l10n.dart';
-import '../../theme/tokens.dart';
-import '../assistant/attachment_composer.dart';
-import '../chat/chat_session_adapter.dart';
-import '../chat/shared_chat_surface.dart';
-import '../settings/models_page.dart' show AssistantModelButton;
-
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'model/study_attachment.dart';
-import 'study_conversation_sources.dart';
-import 'study_conversation_widgets.dart';
+import '../../core/chat_core.dart';
+import '../../l10n/l10n.dart';
+import '../../theme/tokens.dart';
+import '../assistant/attachment_composer.dart';
+import '../chat/chat_session_adapter.dart';
+import '../chat/chat_turn_actions.dart';
+import '../chat/shared_chat_surface.dart';
+import '../settings/models_page.dart' show AssistantModelButton;
+import 'model/study_context.dart';
 import 'model/study_document.dart';
+import 'readers/study_conversation_sources.dart';
+import 'scope/canvas_ports.dart';
+import 'selection/study_ui_fabric_bridge.dart';
 
 class CanvasConversationCardView extends StatefulWidget {
   const CanvasConversationCardView({

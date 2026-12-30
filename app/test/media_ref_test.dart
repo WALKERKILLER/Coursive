@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/core/models.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
-import 'package:coursive/features/study_canvas/study_media_reconnect.dart';
+import 'package:coursive/features/study_canvas/scope/study_video_reader.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('canonical recording links retain part numbers but not tracking parameters', () {

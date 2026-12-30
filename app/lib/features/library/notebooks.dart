@@ -10,7 +10,6 @@ import '../../theme/prefs.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
 import '../study_canvas/study_canvas.dart';
-import '../study_canvas/study_canvas_surface.dart';
 import 'markdown_material.dart';
 
 bool canOpenCanvas(BuildContext context) {

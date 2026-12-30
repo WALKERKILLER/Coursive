@@ -1,33 +1,4 @@
-import '../../../core/api.dart';
-import '../../../core/chat_core.dart';
-import '../../../core/markdown_time.dart';
-import '../../../core/models.dart' hide Source;
-import '../../../core/platform_drop_target.dart';
-import '../../../core/study_reference.dart';
-import '../../../theme/prefs.dart';
-import '../../../widgets/md_reader.dart';
-import '../../../widgets/ui_fabric/fabric_parser.dart';
-import '../../../widgets/states.dart';
-import '../../../widgets/timestamp_links.dart';
-import '../../chat/chat_canvas_actions.dart';
-import '../../chat/chat_turn_actions.dart';
-import '../../player/lecture_player.dart';
-import '../../player/pdf_dock.dart';
-import '../../plugins/plugin_actions.dart';
-import '../model/anchor_graph.dart';
-import '../camera/canvas_camera_motion.dart';
-import 'canvas_config.dart';
-import '../ink/canvas_ink_gesture.dart';
-import 'canvas_pointer_contacts.dart';
-import '../camera/canvas_selection_transform.dart';
-import '../camera/canvas_snap.dart';
-import 'canvas_toolbar_layout.dart';
-
 import 'dart:async';
-
-import '../model/document_lecture_links.dart';
-import '../model/evidence_navigation.dart';
-import '../readers/material_shelf.dart';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
@@ -36,15 +7,38 @@ import 'package:flutter/material.dart' hide DrawerController;
 import 'package:flutter/services.dart';
 import 'package:record/record.dart';
 
-import '../model/study_attachment.dart';
-import '../readers/study_canvas_local_video.dart';
-import 'study_canvas_papers.dart';
+import '../../../core/api.dart';
+import '../../../core/chat_core.dart';
+import '../../../core/markdown_time.dart';
+import '../../../core/models.dart' hide Source;
+import '../../../core/platform_drop_target.dart';
+import '../../../core/study_reference.dart';
+import '../../../theme/prefs.dart';
+import '../../../widgets/md_reader.dart';
+import '../../../widgets/states.dart';
+import '../../../widgets/timestamp_links.dart';
+import '../../../widgets/ui_fabric/fabric_parser.dart';
+import '../../chat/chat_canvas_actions.dart';
+import '../../chat/chat_turn_actions.dart';
+import '../../player/lecture_player.dart';
+import '../../player/pdf_dock.dart';
+import '../../plugins/plugin_actions.dart';
+import '../camera/canvas_camera_motion.dart';
+import '../camera/canvas_snap.dart';
+import '../ink/canvas_ink_gesture.dart';
+import '../ink/study_ink_alignment.dart';
+import '../ink/study_viewport_culling.dart';
+import '../model/study_context.dart';
 import '../model/study_document.dart';
+import '../model/study_document_index.dart';
 import '../model/study_history.dart' show HistorySnapshot, PatchUndo;
-import '../ink/study_ink_cluster.dart';
 import '../model/study_shape.dart';
 import '../model/study_transform.dart';
-import '../ink/study_viewport_culling.dart';
+import '../readers/material_shelf.dart';
+import '../readers/study_canvas_local_video.dart';
+import 'canvas_config.dart';
+import 'canvas_pointer_contacts.dart';
+import 'canvas_toolbar_layout.dart';
 
 abstract interface class CanvasScope {
   CanvasMount get mount;
@@ -708,7 +702,8 @@ abstract class ImportExportBase extends CanvasComponent {
 abstract class DeskBase extends CanvasComponent {
   DeskBase(super.canvasScope);
   List<Map> get deskDrafts;
-  set deskDrafts(List<Map> value);
+  String? get selectedBatch;
+  Iterable<String> retractedCards(Map<String, String> batches);
   Map<String, String> get deskReading;
   Map<String, Timer> get deskReadTimers;
   String? get deskRun;

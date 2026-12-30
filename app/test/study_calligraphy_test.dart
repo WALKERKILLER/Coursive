@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
 
-import 'package:flutter_test/flutter_test.dart';
-import 'package:coursive/l10n/l10n.dart';
-import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/features/study_canvas/ink/canvas_ink_gesture.dart';
 import 'package:coursive/features/study_canvas/ink/study_ink_alignment.dart';
-import 'package:coursive/features/study_canvas/ink/canvas_pen_motion.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/l10n/l10n.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('saved calligraphy presets use the current locale and preserve custom names', () {

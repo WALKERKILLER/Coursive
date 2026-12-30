@@ -55,7 +55,7 @@
 
 `NoteInContextMenu.OooO0oO` 注册布局完成监听，`NoteInContextMenu$OooO00o.onLayoutChange` 按实际宽高设置位置，限制菜单宽度、横向边界和顶部位置，必要时启用横向滚动。证据 `selection-20261108-menu-placement.json`、`selection-20261108-menu-layout.json`（`ev_b4be3806cbd554eead030e1da08ec804376d3aaed0d0f184a4970941dbfd4d26`）。顶部夹取并不证明菜单始终避开选区。
 
-Coursive 根据用户要求独立实现四边与四角调整：只更新选区和重新命中对象，不变换原内容；自由套索调整外框时同步变换轮廓。菜单寻找选区与现有控件以外的空间，空间不足时使用画布之外的底栏。实现位于 `study_selection_geometry.dart`，未复制反编译代码或资源；触笔和菜单的真实 Notein 运行行为仍不是本次静态分析的结论。
+Coursive 根据用户要求独立实现四边与四角调整：只更新选区和重新命中对象，不变换原内容；自由套索调整外框时同步变换轮廓。菜单寻找选区与现有控件以外的空间，空间不足时使用画布之外的底栏。实现位于 [`study_geometry.dart`](../app/lib/features/study_canvas/model/study_geometry.dart)，未复制反编译代码或资源；触笔和菜单的真实 Notein 运行行为仍不是本次静态分析的结论。
 
 ## 密集笔迹
 

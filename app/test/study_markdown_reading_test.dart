@@ -11,13 +11,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gpt_markdown/gpt_markdown.dart' show LinkTextSpan;
 
-import 'package:coursive/features/study_canvas/model/text_fingerprint.dart';
-import 'package:coursive/l10n/l10n.dart';
+import 'package:coursive/features/study_canvas/model/markdown_passage_locator.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/features/study_canvas/study_drawer_view.dart';
+import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:coursive/widgets/md_reader.dart';
 import 'package:coursive/widgets/toast.dart';
-import 'package:coursive/features/study_canvas/study_drawer_view.dart';
 import 'package:coursive/widgets/ui_fabric/components/plot.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_context.dart';
 

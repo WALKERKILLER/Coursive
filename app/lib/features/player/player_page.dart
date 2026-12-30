@@ -25,7 +25,6 @@ import 'side_panel.dart';
 import '../library/markdown_material.dart' show MarkdownNoteFormState;
 import '../library/notebooks.dart' show createBlankCanvas;
 import '../study_canvas/study_canvas.dart';
-import '../study_canvas/study_canvas_surface.dart';
 import '../../l10n/l10n.dart';
 
 /// The page route of each open player, so a seek can bring it back on top.

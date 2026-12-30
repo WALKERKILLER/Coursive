@@ -1,4 +1,4 @@
-import 'package:coursive/features/study_canvas/study_evidence.dart' show CanvasCitationMark;
+import 'package:coursive/features/study_canvas/selection/study_evidence.dart' show CanvasCitationMark;
 
 import 'dart:async';
 import 'dart:convert';

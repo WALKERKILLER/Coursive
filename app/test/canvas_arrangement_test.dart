@@ -1,8 +1,7 @@
-import 'package:coursive/features/study_canvas/camera/canvas_arrangement.dart';
 import 'package:coursive/features/study_canvas/camera/canvas_camera_motion.dart';
-import 'package:coursive/features/study_canvas/selection/study_arrangement.dart';
+import 'package:coursive/features/study_canvas/camera/canvas_snap.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
-import 'package:coursive/features/study_canvas/model/study_transform.dart';
+import 'package:coursive/features/study_canvas/selection/canvas_actions.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

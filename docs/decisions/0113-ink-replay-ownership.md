@@ -33,6 +33,6 @@ Lifelong recordings retain native memory with undo history. Rebuilding paths sim
 
 - [Sample renderer and save snapshot](../../app/lib/features/study_canvas/model/study_document.dart)
 - [Direct replay ownership](../../app/lib/features/study_canvas/model/study_document_index.dart)
-- [Viewport replay](../../app/lib/features/study_canvas/ink/canvas_ink_pictures.dart)
+- [Viewport replay](../../app/lib/features/study_canvas/ink/study_viewport_culling.dart)
 - [Rendering, eviction and release tests](../../app/test/canvas_render_resources_test.dart)
 - [Device workload](../../app/benchmark/mixed_media_device.dart)

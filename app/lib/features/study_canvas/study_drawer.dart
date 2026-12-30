@@ -1,15 +1,3 @@
-import 'scope/canvas_config.dart';
-import 'drawer_frame.dart';
-import 'drawer_topics.dart';
-import 'scope/canvas_ports.dart';
-import 'study_drawer_view.dart';
-import 'study_drawer_workspace.dart';
-import '../chat/chat_turn_actions.dart';
-import '../../core/api.dart';
-import '../../core/chat_core.dart';
-import '../../l10n/l10n.dart';
-import '../../widgets/states.dart';
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -17,8 +5,18 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as file_path;
 
-import 'model/study_attachment.dart';
+import '../../core/api.dart';
+import '../../core/chat_core.dart';
+import '../../l10n/l10n.dart';
+import '../../widgets/states.dart';
+import '../chat/chat_turn_actions.dart';
+import 'model/study_context.dart';
 import 'model/study_document.dart';
+import 'scope/canvas_config.dart';
+import 'scope/canvas_ports.dart';
+import 'scope/drawer_topics.dart';
+import 'scope/study_drawer_workspace.dart';
+import 'study_drawer_view.dart';
 
 class CanvasDrawer extends StatefulWidget {
   const CanvasDrawer({super.key, required this.owner, this.onWidthChanged});

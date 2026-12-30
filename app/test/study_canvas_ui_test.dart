@@ -1,31 +1,30 @@
 // Protocol fixtures verify widgets, not real model inference.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
-import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
-import 'package:desktop_drop/desktop_drop.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:provider/provider.dart';
-import 'package:coursive/theme/prefs.dart';
-import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/features/schedule/schedule_store.dart';
+import 'package:coursive/l10n/l10n.dart';
+import 'package:coursive/theme/prefs.dart';
+import 'package:crypto/crypto.dart';
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:coursive/core/models.dart' hide Source;
 import 'package:coursive/features/player/lecture_player.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
-import 'package:coursive/features/study_canvas/model/study_transform.dart';
 import 'package:coursive/theme/glass.dart';
-import 'package:coursive/widgets/timestamp_links.dart';
 import 'package:coursive/widgets/md_reader.dart';
+import 'package:coursive/widgets/timestamp_links.dart';
 
 import 'support/study_canvas.dart';
 import 'support/toasts.dart';

@@ -1,11 +1,9 @@
 import 'dart:ui' show PictureRecorder;
 
-import 'package:coursive/features/study_canvas/ink/canvas_ink_pictures.dart';
-import 'package:coursive/features/study_canvas/camera/canvas_selection_transform.dart';
-import 'package:coursive/features/study_canvas/scope/study_canvas_paint.dart';
-import 'package:coursive/features/study_canvas/model/study_document.dart';
-import 'package:coursive/features/study_canvas/retained_ink.dart';
+import 'package:coursive/features/study_canvas/camera/canvas_snap.dart';
 import 'package:coursive/features/study_canvas/ink/study_viewport_culling.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/features/study_canvas/scope/study_canvas_paint.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show debugOnProfilePaint;

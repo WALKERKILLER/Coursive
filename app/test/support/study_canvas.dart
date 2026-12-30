@@ -7,7 +7,6 @@ import 'package:coursive/core/api.dart';
 import 'package:coursive/core/models.dart' hide Source;
 import 'package:coursive/features/player/lecture_player.dart';
 import 'package:coursive/features/study_canvas/study_canvas.dart';
-import 'package:coursive/features/study_canvas/study_canvas_surface.dart';
 import 'package:coursive/theme/prefs.dart';
 import 'package:coursive/theme/theme.dart';
 import 'package:flutter/material.dart';

@@ -1,22 +1,22 @@
+import 'package:coursive/theme/prefs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:coursive/theme/prefs.dart';
 
 import 'package:coursive/core/api.dart' show ApiError;
-import 'package:coursive/core/models.dart' show Course;
-import 'package:coursive/features/player/player_page.dart';
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
-import 'package:coursive/features/schedule/schedule_store.dart';
+import 'package:coursive/core/models.dart' show Course;
 import 'package:coursive/core/study_reference.dart';
 import 'package:coursive/features/player/lecture_player.dart';
+import 'package:coursive/features/player/player_page.dart';
 import 'package:coursive/features/player/recording_page_builder.dart';
-import 'package:coursive/features/study_canvas/model/document_lecture_links.dart';
-import 'package:coursive/features/study_canvas/study_canvas.dart';
+import 'package:coursive/features/schedule/schedule_store.dart';
+import 'package:coursive/features/study_canvas/model/study_context.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/features/study_canvas/study_canvas.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:coursive/widgets/timestamp_links.dart';
 

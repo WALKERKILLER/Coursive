@@ -1,11 +1,3 @@
-import 'scope/canvas_ports.dart';
-import 'scope/canvas_tool_widgets.dart';
-import '../chat/chat_turn_actions.dart';
-import '../../core/api.dart';
-import '../../core/chat_core.dart';
-import '../../l10n/l10n.dart';
-import '../../widgets/states.dart';
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -13,11 +5,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide DrawerController;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/api.dart';
+import '../../core/chat_core.dart';
+import '../../l10n/l10n.dart';
+import '../../widgets/states.dart';
+import '../chat/chat_turn_actions.dart';
+import 'model/study_document.dart';
 import 'readers/material_shelf.dart';
+import 'scope/canvas_ports.dart';
+import 'scope/canvas_tool_widgets.dart';
+import 'scope/canvas_toolbar_layout.dart';
 import 'selection/study_agent_ui.dart' show normalizeRegion, sourceBounds;
 import 'study_conversation_card.dart';
-import 'model/study_document.dart';
-import 'scope/study_edge_dock.dart';
 
 mixin StudyModules on DrawerBase {
   @override

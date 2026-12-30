@@ -57,9 +57,15 @@ Map<String, Set<String>> libraryGraph(Directory root) {
     }
 
     for (final directive in directivesIn(file)) {
+      if (name.startsWith(canvasRoot) &&
+          (directive is PartDirective || directive is PartOfDirective)) {
+        throw StateError('Canvas files must be standalone libraries: $name');
+      }
       if (directive is PartDirective) {
         final part = local(directive.uri);
-        if (part == null || owners.containsKey(part)) {
+        if (part == null ||
+            part.startsWith(canvasRoot) ||
+            owners.containsKey(part)) {
           throw StateError('Invalid part ownership: $name -> $part');
         }
         owners[part] = name;
@@ -108,7 +114,8 @@ List<String> cycleEdges(Map<String, Set<String>> graph) {
 }
 
 const canvasRoot = 'features/study_canvas/';
-const desk = 'study_canvas';
+const canvasFileLimit = 95;
+const desk = '.';
 
 /// Canvas folders by level; the canvas root composes them. A library may
 /// import its own folder and lower levels, so folders that share a level stay
@@ -125,13 +132,22 @@ const canvasLevels = {
 
 List<String> canvasLayerErrors(Map<String, Set<String>> graph) {
   String? folder(String library) => library.startsWith(canvasRoot)
-      ? p.posix.split(p.posix.dirname(library)).elementAtOrNull(2) ?? desk
+      ? p.posix.dirname(library.substring(canvasRoot.length))
       : null;
 
   final errors = <String>[];
-  for (final source in graph.keys) {
-    final from = folder(source);
-    if (from == null) continue;
+  // With parts forbidden, each library is one file. Check the entire folder
+  // path so a new nested layer cannot inherit its parent's permissions.
+  final canvas = graph.keys
+      .where((name) => name.startsWith(canvasRoot))
+      .toList();
+  if (canvas.length > canvasFileLimit) {
+    errors.add(
+      '${canvas.length} canvas files exceed the limit of $canvasFileLimit',
+    );
+  }
+  for (final source in canvas) {
+    final from = folder(source)!;
     final level = canvasLevels[from];
     if (level == null) {
       errors.add('$source: unknown canvas folder $from');

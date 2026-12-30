@@ -1,5 +1,6 @@
 import 'pdf_notice.dart';
-import '../study_canvas/model/study_document.dart' show StudyStroke, InkPoint;
+import '../study_canvas/ink/canvas_ink_gesture.dart';
+import '../study_canvas/model/study_ink.dart';
 
 import 'dart:async';
 import 'dart:ui' show PointerDeviceKind;
@@ -13,10 +14,7 @@ import '../../l10n/l10n.dart';
 import '../../core/ink_erase.dart';
 import '../../core/ink_curve.dart';
 import '../../core/stylus_contact.dart';
-import '../study_canvas/model/study_brush.dart';
 import '../study_canvas/model/study_shape.dart';
-import '../study_canvas/ink/study_shape_hold.dart';
-import '../study_canvas/ink/study_shape_tail.dart';
 import 'dock_document.dart';
 import 'dock_painter.dart';
 

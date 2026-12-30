@@ -10611,6 +10611,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get deskUndoBatch => 'Undo batch';
+
+  @override
   String get deskUndoDone => '已撤销这次整理';
 
   @override

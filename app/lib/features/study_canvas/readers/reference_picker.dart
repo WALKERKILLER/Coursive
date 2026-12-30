@@ -5,15 +5,14 @@ import 'package:flutter/services.dart';
 
 import '../../../core/api.dart';
 import '../../../core/format.dart';
-import '../../player/lecture_player.dart';
 import '../../../core/study_reference.dart';
 import '../../../l10n/l10n.dart';
-import '../../../widgets/markdown_editing.dart';
 import '../../../theme/glass.dart';
 import '../../../theme/tokens.dart';
-import 'canvas_search_panel.dart';
+import '../../../widgets/markdown_editing.dart';
+import '../../player/lecture_player.dart';
 import '../model/study_document.dart';
-import '../model/study_transform.dart';
+import 'canvas_search_panel.dart';
 
 MarkdownLink cardLink(String canvas, StudyCard c, {Rect? region, int? page, int? ms}) {
   final title = [

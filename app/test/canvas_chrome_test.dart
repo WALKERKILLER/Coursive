@@ -2,10 +2,10 @@ import 'dart:math' as math;
 
 import 'package:coursive/core/study_reference.dart';
 import 'package:coursive/features/player/pdf_dock.dart';
-import 'package:coursive/features/study_canvas/selection/canvas_graph_actions.dart';
-import 'package:coursive/features/study_canvas/study_canvas_cards.dart';
-import 'package:coursive/features/study_canvas/scope/study_edge_dock.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/features/study_canvas/scope/canvas_toolbar_layout.dart';
+import 'package:coursive/features/study_canvas/selection/canvas_graph_actions.dart';
+import 'package:coursive/features/study_canvas/selection/study_canvas_cards.dart';
 import 'package:coursive/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

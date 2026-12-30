@@ -1,27 +1,31 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/api.dart';
+import '../../../l10n/l10n.dart';
+import '../../../theme/prefs.dart';
 import '../../../theme/tokens.dart';
 import '../../../widgets/states.dart';
 import '../../player/lecture_player.dart';
 import '../../player/pdf_dock.dart';
-import '../model/study_card_transform.dart' show cardHeaderHeight;
+import '../model/study_card.dart' show cardHeaderHeight;
 import '../model/study_content.dart';
 import '../model/study_recovery_draft.dart';
+
 export '../model/canvas_pointer_policy.dart' show StudyTool;
-export '../readers/material_shelf.dart' show StudyAsset;
-export '../model/study_card_transform.dart' show cardHeaderHeight;
+export '../model/study_card.dart' show cardHeaderHeight;
 export '../model/study_citations.dart';
-export '../readers/study_canvas_local_video.dart' show CanvasVideoPlayerBuilder;
-export 'study_canvas_paint.dart' show studyPaperTone;
-export 'study_edge_dock.dart' show StudyDockEdge, studyDockMargin, StudyDockPlacement, StudyEdgeDock, studyDockRect;
 export '../model/study_theme.dart' show StudyChrome;
+export '../readers/material_shelf.dart' show StudyAsset;
+export '../readers/study_canvas_local_video.dart' show CanvasVideoPlayerBuilder;
+export 'canvas_toolbar_layout.dart'
+    show StudyDockEdge, studyDockMargin, StudyDockPlacement, StudyEdgeDock, studyDockRect;
+export 'study_canvas_paint.dart' show studyPaperTone;
 
 const studyZoomInset = Space.md;
 
@@ -132,4 +136,128 @@ abstract interface class CanvasMount implements TickerProvider {
   void viewChanged();
   void toast(String message, {ToastKind kind});
   Future<bool> flush({bool commitEditor, bool allowLocalRecovery});
+}
+
+class StudyPaperLease {
+  StudyPaperLease(this.document, this._release);
+  final Future<DockPDF> document;
+  Future<void> Function()? _release;
+
+  Future<void> release() async {
+    final action = _release;
+    _release = null;
+    await action?.call();
+  }
+}
+
+class _SharedPaper {
+  _SharedPaper(this.document);
+  final Future<DockPDF> document;
+  int readers = 0;
+}
+
+/// A canvas shares one native working copy between a PDF card and its pages.
+class StudyCanvasPapers {
+  final _files = <(String, String), _SharedPaper>{};
+  final _closing = <(String, String), Future<void>>{};
+  bool _closed = false;
+
+  StudyPaperLease acquire(String source, String output, Future<DockPDF> Function() open) {
+    if (_closed) throw StateError(l10n.pdfDockChanged);
+    final key = (source, output);
+    final shared = _files.putIfAbsent(key, () {
+      final previous = _closing[key];
+      return _SharedPaper(() async {
+        await previous;
+        return open();
+      }());
+    });
+    shared.readers++;
+    return StudyPaperLease(shared.document, () async {
+      shared.readers--;
+      await _retire(key, shared);
+    });
+  }
+
+  Future<bool> _retire((String, String) key, _SharedPaper shared) async {
+    if (shared.readers != 0 || _files[key] != shared) return true;
+    late final DockPDF pdf;
+    try {
+      pdf = await shared.document;
+    } catch (_) {
+      if (_files[key] == shared) _files.remove(key);
+      return true;
+    }
+    try {
+      while (shared.readers == 0 && pdf.dirty) {
+        await pdf.save();
+      }
+    } catch (_) {
+      // Keep unsaved ink available when the reader returns to retry the save.
+      return false;
+    }
+    if (shared.readers != 0 || _files[key] != shared) return true;
+    _files.remove(key);
+    final closing = _closing[key] = pdf.close();
+    try {
+      await closing;
+      return true;
+    } finally {
+      if (_closing[key] == closing) _closing.remove(key);
+    }
+  }
+
+  Future<bool> flushIdle() async {
+    final results = await Future.wait([
+      for (final entry in _files.entries.toList())
+        if (entry.value.readers == 0) _retire(entry.key, entry.value),
+    ]);
+    return results.every((ok) => ok);
+  }
+
+  Future<void> releaseForLibrarySwitch() async {
+    _closed = true;
+    for (final entry in _files.entries.toList()) {
+      entry.value.readers = 0;
+      if (!await _retire(entry.key, entry.value)) throw StateError(l10n.pdfDockChanged);
+    }
+    await Future.wait(_closing.values.toList());
+  }
+
+  Future<void> close() async {
+    _closed = true;
+    await flushIdle();
+    await Future.wait(_closing.values.toList());
+  }
+}
+
+/// The study canvas follows the app's theme: paper, cards and ink are toned
+/// for dark mode (see studyPaperTone and inkOnDark); printed pages (PDF,
+/// images) keep their own light background.
+class StudyCanvasSurface extends StatelessWidget {
+  const StudyCanvasSurface({super.key, required this.prefs, required this.child, this.fullscreen = false});
+
+  final UiPrefs prefs;
+  final Widget child;
+  final bool fullscreen;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final dark = cs.brightness == Brightness.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: fullscreen || dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Material(
+        color: fullscreen ? Colors.black : cs.surfaceContainerLow,
+        child: SafeArea(
+          top: !fullscreen,
+          bottom: !fullscreen,
+          left: !fullscreen,
+          right: !fullscreen,
+          // The canvas's glass panes share one backdrop capture.
+          child: BackdropGroup(child: child),
+        ),
+      ),
+    );
+  }
 }

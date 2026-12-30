@@ -1,10 +1,10 @@
-import 'package:coursive/features/study_canvas/model/anchor_graph.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
-import 'package:coursive/features/study_canvas/markdown_selection.dart';
+import 'package:coursive/features/study_canvas/model/study_document_index.dart';
+import 'package:coursive/features/study_canvas/selection/markdown_selection.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 

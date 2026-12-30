@@ -1,27 +1,23 @@
-import '../../../l10n/l10n.dart';
-import '../camera/canvas_guides.dart';
-import '../model/anchor_graph.dart';
-
-import 'package:flutter/foundation.dart';
-
-import '../scope/canvas_config.dart';
-import '../scope/canvas_ports.dart';
-import '../scope/canvas_pointer_contacts.dart';
-import '../camera/canvas_snap.dart';
-
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'study_agent_ui.dart';
+import '../../../l10n/l10n.dart';
+import '../camera/canvas_snap.dart';
 import '../model/study_document.dart';
-import 'study_interaction_widgets.dart';
-import '../model/study_selection_geometry.dart';
+import '../model/study_document_index.dart';
+import '../model/study_geometry.dart';
 import '../model/study_transform.dart';
+import '../scope/canvas_config.dart';
+import '../scope/canvas_pointer_contacts.dart';
+import '../scope/canvas_ports.dart';
+import 'canvas_action_menu.dart';
+import 'study_agent_ui.dart';
 
 mixin StudyTransforms on EditingBase {
   PointerEvent _surfaceEvent(PointerEvent e) {

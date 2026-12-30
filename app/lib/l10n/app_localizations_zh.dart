@@ -10571,6 +10571,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get deskUndoBatch => '撤销这批更改';
+
+  @override
   String get deskUndoDone => '已撤销这次整理';
 
   @override

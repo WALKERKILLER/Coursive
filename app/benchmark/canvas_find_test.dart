@@ -1,5 +1,5 @@
-import 'package:coursive/features/study_canvas/readers/canvas_card_search.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/features/study_canvas/readers/canvas_search_panel.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 

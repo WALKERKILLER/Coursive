@@ -1,20 +1,18 @@
-import '../scope/canvas_config.dart';
-import '../scope/canvas_ports.dart';
-import '../scope/canvas_tool_widgets.dart';
-import '../../../l10n/l10n.dart';
-import '../camera/canvas_snap.dart';
-import '../scope/canvas_pointer_contacts.dart';
-
 import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
-import 'study_agent_ui.dart';
-import 'study_interaction_widgets.dart';
+import '../../../l10n/l10n.dart';
+import '../camera/canvas_snap.dart';
 import '../model/study_document.dart';
-import '../model/study_transform.dart';
+import '../scope/canvas_config.dart';
+import '../scope/canvas_pointer_contacts.dart';
+import '../scope/canvas_ports.dart';
+import '../scope/canvas_tool_widgets.dart';
+import 'canvas_action_menu.dart';
+import 'study_agent_ui.dart';
 
 mixin StudyConnectionTools on EditingBase {
   @override

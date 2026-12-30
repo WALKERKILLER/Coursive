@@ -1,6 +1,6 @@
 import 'package:coursive/features/study_canvas/camera/canvas_camera_motion.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
-import 'package:coursive/features/study_canvas/scope/transient_transform_layer.dart';
+import 'package:coursive/features/study_canvas/scope/study_canvas_paint.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

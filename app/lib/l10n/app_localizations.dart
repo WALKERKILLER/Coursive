@@ -19085,6 +19085,12 @@ abstract class AppLocalizations {
   /// **'取消失败 · {reason}'**
   String deskCancelFailed(String reason);
 
+  /// No description provided for @deskUndoBatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销这批更改'**
+  String get deskUndoBatch;
+
   /// No description provided for @deskUndoDone.
   ///
   /// In zh, this message translates to:

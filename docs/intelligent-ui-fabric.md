@@ -182,13 +182,13 @@ v1 版本聚焦 8 个最高频、最贴合录播课与画布学习的原生组�
 
 ### 6.2 从抽屉保留内容
 
-[抽屉操作](../app/lib/features/study_canvas/study_drawer_actions.dart)支持整条回答和单个教学块。「贴到画布」保留整条回答。需要分成多卡的草稿仍须预览。直接生成卡片时，`studyCanvasAnswer` 移除证据标记、建议标记和 `ui:actions`，其他教学块保留 Markdown 原文。
+[抽屉操作](../app/lib/features/study_canvas/study_canvas_conversations.dart)支持整条回答和单个教学块。「贴到画布」保留整条回答。需要分成多卡的草稿仍须预览。直接生成卡片时，`studyCanvasAnswer` 移除证据标记、建议标记和 `ui:actions`，其他教学块保留 Markdown 原文。
 
 「钉到画布」提取一个已闭合的教学块。标题优先使用块标题，缺省时取问题。新卡继承来源和已保存的交互值。同一会话、轮次和块哈希再次钉入时会定位到原卡。新建只占一次撤销，保存后上报 `answer_pasted`。
 
 ### 6.3 画布手写、划词与撤销的兼容性保障
 
-- **划词锚点零破坏**：[study_markdown_reader.dart](../app/lib/features/study_canvas/study_markdown_reader.dart) 的划词批注重定位依赖 `card.text` 的精确 UTF-16 偏移。因为所有 UI Fabric 交互态都存在 `card.responses` 而不回写 `card.text`，用户在正文上做的黄色批注、虚线旁问和原文定位不会因点击交互控件而失效。
+- **划词锚点零破坏**：[study_markdown_reader.dart](../app/lib/features/study_canvas/selection/study_markdown_reader.dart) 的划词批注重定位依赖 `card.text` 的精确 UTF-16 偏移。因为所有 UI Fabric 交互态都存在 `card.responses` 而不回写 `card.text`，用户在正文上做的黄色批注、虚线旁问和原文定位不会因点击交互控件而失效。
 - **手写笔穿透**：当画布工具为 `StudyTool.pen` 或 `StudyTool.eraser`，或在卡片上识别到 `PointerDeviceKind.stylus` 时，UI Fabric 外层包装与 `_cardBody` 一致的指针门控，笔迹落在上层 ink 图层，可直接在 `ui:steps` 或 `ui:plot` 上圈画演算。
 - **画布卡片文本编辑**：点击卡片「编辑 Markdown」时，直接编辑原始 Markdown 源码，用户可手动微调 `ui:plot` 公式或 `ui:steps` 步骤，保存后即刻生效。
 
