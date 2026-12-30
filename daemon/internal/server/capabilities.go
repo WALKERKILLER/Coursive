@@ -1,16 +1,21 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"database/sql"
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"maps"
+	"math"
 	"net/http"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 )
 
 // capability is one row of agent/src/tool-registry/capabilities.json, which is
@@ -44,6 +49,7 @@ var capabilities = func() (rows []capability) {
 // takes a property it does not list.
 type argSchema struct {
 	Type        string                `json:"type"`
+	Title       string                `json:"title,omitempty"`
 	Description string                `json:"description,omitempty"`
 	Enum        []string              `json:"enum,omitempty"`
 	Pattern     string                `json:"pattern,omitempty"`
@@ -86,8 +92,12 @@ func (s *argSchema) problem(name string, value any) string {
 			break
 		}
 		return ""
+	case bool:
+		if s.Type == "boolean" {
+			return ""
+		}
 	case float64:
-		if s.Type != "number" || (s.Minimum != nil && v < *s.Minimum) || (s.Maximum != nil && v > *s.Maximum) {
+		if s.Type == "integer" && v != math.Trunc(v) || s.Type != "integer" && s.Type != "number" || (s.Minimum != nil && v < *s.Minimum) || (s.Maximum != nil && v > *s.Maximum) {
 			break
 		}
 		return ""
@@ -190,6 +200,24 @@ type capabilityOutcome struct {
 	uiOutcome
 	RequestID string `json:"request_id"`
 	Where     string `json:"where,omitempty"`
+	// Receipt undoes the change with undo_action, and Previous is what the
+	// settings were.
+	Receipt  string         `json:"receipt_id,omitempty"`
+	Previous map[string]any `json:"previous,omitempty"`
+}
+
+// change is what a reversible capability did, inside its receipt.
+type change struct {
+	Set      map[string]any `json:"set"`
+	Previous map[string]any `json:"previous"`
+}
+
+// reversible says that a call of c leaves a receipt.
+func (c *capability) reversible() bool { return c.Effect == "reversible" && c.Op != "" }
+
+func reversibleCapability(id string) bool {
+	c, err := findCapability(id)
+	return err == nil && c.reversible()
 }
 
 // callCapability runs one capability for an external assistant. It is called
@@ -228,13 +256,23 @@ func (s *Server) callCapability(w http.ResponseWriter, r *http.Request, g appGra
 	if out.Reason, err = s.missingTarget(r.Context(), c, q.Args); err != nil || out.Reason != "" {
 		return out, err
 	}
-	q.Args["op"] = c.Op
-	op, err := json.Marshal(q.Args)
+	op, err := json.Marshal(c.operation(q.Args))
 	if err != nil {
 		return nil, err
 	}
 	// Another session or the resident assistant cannot read or repeat this one.
-	id := externalCommand + digest([]byte(g.Session + "|" + q.Request))[:32]
+	key := digest([]byte(g.Session + "|" + q.Request))
+	id := externalCommand + key[:32]
+	receipt := "receipt-" + digest([]byte(c.ID + "|" + key))[:48]
+	if c.reversible() {
+		if done, err := s.openReceipt(r.Context(), c, receipt, id, op); done != nil || err != nil {
+			if done != nil {
+				done.RequestID = q.Request
+				return *done, nil
+			}
+			return nil, err
+		}
+	}
 	outcome, err := func() (uiOutcome, error) {
 		s.bridge.mu.Unlock()
 		defer s.bridge.mu.Lock()
@@ -244,6 +282,11 @@ func (s *Server) callCapability(w http.ResponseWriter, r *http.Request, g appGra
 		return nil, err
 	}
 	s.bridge.audit.record("call_capability", "", outcome.State, c.ID)
+	if c.reversible() {
+		if err := s.closeReceipt(receipt, q.Args, &outcome, &out); err != nil {
+			return nil, err
+		}
+	}
 	// The learner may have withdrawn the grant while the app worked.
 	_, live := s.bridge.grants[appBearer(r)]
 	allow, shown := s.externalView(r.Context(), g), []leasedView{}
@@ -255,6 +298,127 @@ func (s *Server) callCapability(w http.ResponseWriter, r *http.Request, g appGra
 	outcome.Views = shown
 	out.uiOutcome = outcome
 	return out, nil
+}
+
+// operation is what the app receives for a call of c.
+func (c *capability) operation(args map[string]any) map[string]any {
+	switch c.ID {
+	case "settings.read":
+		change, _ := findCapability("settings.change")
+		return map[string]any{"op": c.Op, "read": slices.Sorted(maps.Keys(change.Input.Properties))}
+	case "settings.change":
+		return map[string]any{"op": c.Op, "set": args}
+	}
+	op := maps.Clone(args)
+	op["op"] = c.Op
+	return op
+}
+
+// openReceipt records a change before it is made. It returns the outcome of a
+// request that was made before, also after a restart.
+func (s *Server) openReceipt(ctx context.Context, c *capability, id, command string, op []byte) (*capabilityOutcome, error) {
+	if err := s.maintainDeskReceipts(ctx, time.Now(), id, "", deskReceiptLimit); err != nil {
+		return nil, err
+	}
+	rec, err := s.readReceipt(id)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return nil, s.saveReceipt(deskReceipt{ID: id, InputHash: digest(op), Name: c.ID, Created: time.Now().UnixNano()})
+	case err != nil:
+		return nil, err
+	case rec.InputHash != digest(op):
+		return nil, apiError{409, "这个请求编号已用于另一项操作"}
+	case rec.Result != nil:
+		out := &capabilityOutcome{Receipt: id, Previous: rec.change().Previous}
+		out.State = "done"
+		if rec.Undone {
+			out.Reason = "这项更改后来被撤销了"
+		}
+		return out, nil
+	case !s.commands.has(command): // This daemon started after the call.
+		out := &capabilityOutcome{}
+		out.State, out.Reason = "unknown", "应用没有回应，请用 settings.read 查看当前值"
+		return out, nil
+	}
+	return nil, nil
+}
+
+// closeReceipt keeps the receipt of a change that was made.
+func (s *Server) closeReceipt(id string, set map[string]any, made *uiOutcome, out *capabilityOutcome) error {
+	if made.State == "unknown" {
+		return nil // The window may still report.
+	}
+	previous := map[string]any{}
+	if made.State != "done" || json.Unmarshal(made.Values, &previous) != nil || len(previous) == 0 {
+		root, err := s.receiptRoot()
+		if err != nil {
+			return err
+		}
+		defer func() { _ = root.Close() }()
+		if err = root.Remove(id + ".json"); errors.Is(err, os.ErrNotExist) {
+			err = nil
+		}
+		return err
+	}
+	made.Values = nil
+	out.Receipt, out.Previous = id, previous
+	rec, err := s.readReceipt(id)
+	if err != nil || rec.Result != nil {
+		return err
+	}
+	changed := map[string]any{}
+	for key := range previous {
+		changed[key] = set[key]
+	}
+	rec.Result = map[string]any{"state": "done", "receipt_id": id, "receipt": change{changed, previous}}
+	if err = s.saveReceipt(rec); err != nil {
+		return err
+	}
+	s.receiptEvent(rec)
+	return nil
+}
+
+func (r *deskReceipt) change() (c change) {
+	raw, _ := json.Marshal(r.Result["receipt"])
+	_ = json.Unmarshal(raw, &c)
+	return c
+}
+
+// undoChange restores the settings that nobody changed since. It returns the
+// titles of the others. It is called with bridge.mu held and releases it
+// while the app works.
+func (s *Server) undoChange(ctx context.Context, r deskReceipt) ([]string, error) {
+	c, err := findCapability(r.Name)
+	if err != nil {
+		return nil, err
+	}
+	made := r.change()
+	op, err := json.Marshal(map[string]any{"op": c.Op, "set": made.Previous, "expected": made.Set})
+	if err != nil {
+		return nil, err
+	}
+	outcome, err := func() (uiOutcome, error) {
+		s.bridge.mu.Unlock()
+		defer s.bridge.mu.Lock()
+		return s.runInView(ctx, uiCommandRequest{ID: "undo-" + rand.Text(), Op: op}, "")
+	}()
+	if err != nil {
+		return nil, err
+	}
+	if outcome.State != "done" && outcome.State != "unchanged" {
+		return nil, apiError{409, cmp.Or(outcome.Reason, "应用没有完成撤销，请重试")}
+	}
+	kept := map[string]any{}
+	if len(outcome.Values) > 0 {
+		_ = json.Unmarshal(outcome.Values, &kept) // Only names what stayed.
+	}
+	var titles []string
+	for _, key := range slices.Sorted(maps.Keys(kept)) {
+		if p := c.Input.Properties[key]; p != nil {
+			titles = append(titles, p.Title)
+		}
+	}
+	return titles, nil
 }
 
 // missingTarget says what c needs before the app can run it with args.

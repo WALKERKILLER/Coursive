@@ -25,6 +25,8 @@ type uiOutcome struct {
 	Reason string `json:"reason,omitempty"`
 	// Views is what is shown after the command, or instead of its target.
 	Views []leasedView `json:"views,omitempty"`
+	// Values holds settings: those asked for, or their values before a change.
+	Values json.RawMessage `json:"values,omitempty"`
 }
 
 // uiCommandRequest asks for one operation in a window of the app. The app
@@ -47,9 +49,10 @@ type uiCommandEvent struct {
 
 // uiCommandReport is that window's answer.
 type uiCommandReport struct {
-	View   string `json:"view"`
-	State  string `json:"state"`
-	Reason string `json:"reason,omitempty"`
+	View   string          `json:"view"`
+	State  string          `json:"state"`
+	Reason string          `json:"reason,omitempty"`
+	Values json.RawMessage `json:"values,omitempty"`
 }
 
 type uiCommand struct {
@@ -94,6 +97,13 @@ func (u *uiCommands) start(id string, c *uiCommand) (*uiCommand, bool, error) {
 	}
 	u.items[id] = c
 	return c, true, nil
+}
+
+// has reports whether the command is remembered.
+func (u *uiCommands) has(id string) bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.items[id] != nil
 }
 
 // settle records the first report of the window that received the command. A
@@ -203,7 +213,7 @@ func (s *Server) reportCommand(w http.ResponseWriter, r *http.Request) (any, err
 	if !uiViewID.MatchString(q.View) || len(q.Reason) > 512 {
 		return nil, badRequest("无效的操作结果")
 	}
-	o := uiOutcome{State: q.State, Reason: q.Reason, Views: s.views.snapshot("", time.Now(), nil).Views}
+	o := uiOutcome{State: q.State, Reason: q.Reason, Views: s.views.snapshot("", time.Now(), nil).Views, Values: q.Values}
 	if !s.commands.settle(r.PathValue("id"), q.View, o) {
 		return nil, apiError{409, "这项操作已有结果"}
 	}

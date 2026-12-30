@@ -104,7 +104,7 @@ func (s *Server) readReceiptFile(root *os.Root, id string) (deskReceipt, error) 
 	if e != nil {
 		return rec, e
 	}
-	if len(b) > 2<<20 || json.Unmarshal(b, &rec) != nil || rec.ID != id || !s.deskPolicyFor(rec.Name).receipt || rec.Created <= 0 {
+	if len(b) > 2<<20 || json.Unmarshal(b, &rec) != nil || rec.ID != id || !s.deskPolicyFor(rec.Name).receipt && !reversibleCapability(rec.Name) || rec.Created <= 0 {
 		return rec, board.ErrStudyInvalid
 	}
 	return rec, nil
@@ -388,6 +388,9 @@ func (s *Server) undoReceipt(ctx context.Context, id string, grant *appGrant) (a
 }
 func (s *Server) reverseDeskReceipt(ctx context.Context, r deskReceipt) ([]string, error) {
 	receipt, _ := r.Result["receipt"].(map[string]any)
+	if reversibleCapability(r.Name) {
+		return s.undoChange(ctx, r)
+	}
 	switch r.Name {
 	case "propose":
 		k, id, e := s.Lib.Boards.ResolveCanvas(r.Canvas)
