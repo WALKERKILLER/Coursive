@@ -1,11 +1,13 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/agent"
 	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
 )
 
@@ -44,7 +46,7 @@ func TestAnotherDeviceAnswersExactlyTheCardItSaw(t *testing.T) {
 
 	// Pairing alone shows and answers nothing.
 	first := request("First")
-	digest := desk.cards().Cards[0].Digest
+	digest := desk.cards(t.Context()).Cards[0].Digest
 	if status, err := phoneLink.Call(t.Context(), deskLink.ID(), http.MethodGet, cardsPath, nil, nil); err != nil || status != http.StatusForbidden {
 		t.Fatalf("cards without the grant: %d %v", status, err)
 	}
@@ -89,7 +91,7 @@ func TestAnotherDeviceAnswersExactlyTheCardItSaw(t *testing.T) {
 	desk.bridge.mu.Lock()
 	desk.bridge.actions[third].Challenge = "nonce"
 	desk.bridge.mu.Unlock()
-	cloud := desk.cards().Cards[0]
+	cloud := desk.cards(t.Context()).Cards[0]
 	if got := answer(third, cloud.Digest, true); !cloud.Local || got != "refused" || state(third) != "pending" {
 		t.Fatalf("cloud consent: %v %s", cloud.Local, got)
 	}
@@ -112,6 +114,51 @@ func TestAnotherDeviceAnswersExactlyTheCardItSaw(t *testing.T) {
 	}
 }
 
+// residentHost is the assistant host with one card.
+type residentHost struct {
+	agent.Supervisor
+	answers []cardAnswer
+	refusal error
+}
+
+func (h *residentHost) Call(_ context.Context, method, path string, in, out any) error {
+	switch method + " " + path {
+	case "GET /proposals":
+		*out.(*[]conversationCard) = []conversationCard{{ID: "card", Title: "Download 3 videos", Lines: []string{"One"}, Digest: "digest"}}
+		return nil
+	case "POST /proposals/card/answer":
+		h.answers = append(h.answers, in.(cardAnswer))
+		return h.refusal
+	}
+	return &agent.HostError{Status: http.StatusNotFound, Message: "no card"}
+}
+
+func TestAnotherDeviceAnswersAConversationCard(t *testing.T) {
+	f, host := newAppFixture(t), &residentHost{}
+	f.server.Agent = host
+	key := f.grant()["key"].(string)
+	external := f.tool(key, "create_canvas", map[string]any{"title": "Soon gone", "open_in_app": false}, 200).(map[string]any)["request_id"].(string)
+	list := f.server.cards(t.Context()).Cards
+	if len(list) != 2 || list[0].ID != external || list[1].Source != "resident" || !strings.Contains(string(list[1].Request), "Download 3 videos") {
+		t.Fatalf("cards: %+v", list)
+	}
+	in := cardAnswer{list[1].Digest, true}
+	if got := f.server.answerCard(t.Context(), "card", in, "Phone"); got.State != "accepted" || len(host.answers) != 1 || host.answers[0] != in {
+		t.Fatalf("answer: %+v, the host got %+v", got, host.answers)
+	}
+	host.refusal = &agent.HostError{Status: http.StatusConflict, Message: "answered"}
+	if got := f.server.answerCard(t.Context(), "card", in, "Phone"); got != (cardOutcome{"refused", "answered"}) {
+		t.Fatalf("a second answer: %+v", got)
+	}
+	if got := f.server.answerCard(t.Context(), "gone", in, "Phone"); got.State != "refused" {
+		t.Fatalf("a card that is gone: %+v", got)
+	}
+	host.refusal = agent.ErrNotReady
+	if got := f.server.answerCard(t.Context(), "card", in, "Phone"); got.State != "failed" {
+		t.Fatalf("without the host: %+v", got)
+	}
+}
+
 func TestARemoteAnswerNeverChangesTrust(t *testing.T) {
 	f := newAppFixture(t)
 	b := &f.server.bridge
@@ -124,7 +171,7 @@ func TestARemoteAnswerNeverChangesTrust(t *testing.T) {
 	key := f.grant()["key"].(string)
 	canvas := f.call("POST", "/api/canvases", f.server.Token, map[string]string{"title": "Notes"}, 200).(map[string]any)["id"].(string)
 	id := f.tool(key, "open_canvas", map[string]any{"canvas_id": canvas}, 200).(map[string]any)["request_id"].(string)
-	list := f.server.cards()
+	list := f.server.cards(t.Context())
 	if len(list.Cards) != 1 || list.Cards[0].ID != id {
 		t.Fatalf("cards: %+v", list.Cards)
 	}

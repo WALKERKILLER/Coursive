@@ -404,6 +404,7 @@ class PendingCard {
     required this.deviceId,
     required this.deviceName,
     required this.id,
+    required this.source,
     required this.digest,
     required this.request,
     required this.local,
@@ -414,6 +415,7 @@ class PendingCard {
     deviceId: json['device_id'] as String,
     deviceName: json['device_name'] as String,
     id: json['id'] as String,
+    source: json['source'] as String,
     digest: json['digest'] as String,
     request: json['request'],
     local: json['local'] as bool,
@@ -423,6 +425,7 @@ class PendingCard {
   final String deviceId;
   final String deviceName;
   final String id;
+  final String source;
   final String digest;
   final Object? request;
   final bool local;

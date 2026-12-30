@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
@@ -13,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/agent"
 	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
 )
 
@@ -31,14 +33,30 @@ const (
 // remoteCard is one pending request as another device sees it.
 type remoteCard struct {
 	ID string `json:"id"`
+	// Source is external for a request of an external assistant, or resident
+	// for a card that this product's assistant left in a conversation.
+	Source string `json:"source"`
 	// Digest names the exact operation. An answer to anything else is refused.
 	Digest string `json:"digest"`
-	// Request is what the same card shows on its own device.
+	// Request is what the same card shows on its own device: an appAction, or
+	// the title and lines of a conversation card.
 	Request json.RawMessage `json:"request"`
 	// Local cards can only be answered where they appeared.
 	Local   bool  `json:"local"`
 	Expires int64 `json:"expires_ms"`
 }
+
+// conversationCard is a card of the assistant host (agent/src/bot.mjs).
+type conversationCard struct {
+	ID     string   `json:"id"`
+	Title  string   `json:"title"`
+	Lines  []string `json:"lines"`
+	Digest string   `json:"digest"`
+	Local  bool     `json:"local"`
+}
+
+// cardEvents are the events after which the list or the grant may differ.
+var cardEvents = [][]byte{[]byte(`{"type":"desk_action"`), []byte(`{"type":"assistant_card"`), []byte(`{"type":"devices_changed"`)}
 
 type cardList struct {
 	Version string       `json:"version"`
@@ -78,7 +96,43 @@ func (s *Server) ServeCards(n *devicelink.Node) {
 	})
 }
 
-func (s *Server) cards() cardList {
+// cards lists what waits on this device. External requests come first, because
+// they expire within minutes.
+func (s *Server) cards(ctx context.Context) cardList {
+	out := s.externalCards()
+	for _, c := range s.conversationCards(ctx) {
+		if len(out.Cards) < cardsLimit {
+			request, _ := json.Marshal(map[string]any{"title": c.Title, "lines": c.Lines})
+			local := c.Local || len(request) > cardMaxInput
+			if len(request) > cardMaxInput {
+				request, _ = json.Marshal(map[string]any{"title": c.Title, "lines": []string{}})
+			}
+			out.Cards = append(out.Cards, remoteCard{ID: c.ID, Source: "resident", Digest: c.Digest, Request: request, Local: local})
+		}
+	}
+	version := sha256.New()
+	for _, c := range out.Cards {
+		version.Write([]byte(c.Digest))
+	}
+	out.Version = hex.EncodeToString(version.Sum(nil))
+	return out
+}
+
+// conversationCards is empty while the assistant host is not running.
+func (s *Server) conversationCards(ctx context.Context) []conversationCard {
+	if s.Agent == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	var out []conversationCard
+	if err := s.Agent.Call(ctx, http.MethodGet, "/proposals", nil, &out); err != nil {
+		return nil
+	}
+	return out
+}
+
+func (s *Server) externalCards() cardList {
 	b := &s.bridge
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -91,19 +145,17 @@ func (s *Server) cards() cardList {
 		}
 	}
 	slices.SortFunc(open, func(a, b *appAction) int { return cmp.Or(a.Deadline.Compare(b.Deadline), cmp.Compare(a.ID, b.ID)) })
-	out, version := cardList{Cards: []remoteCard{}}, sha256.New()
+	out := cardList{Cards: []remoteCard{}}
 	for _, a := range open[:min(len(open), cardsLimit)] {
 		item := *a
 		// Consent to a cloud service belongs to the device that uploads.
-		card := remoteCard{ID: a.ID, Digest: a.digest(), Local: a.Challenge != "", Expires: max(0, a.Deadline.Sub(now).Milliseconds())}
+		card := remoteCard{ID: a.ID, Source: "external", Digest: a.digest(), Local: a.Challenge != "", Expires: max(0, a.Deadline.Sub(now).Milliseconds())}
 		if len(a.Input) > cardMaxInput { // Nobody should accept what they cannot read.
 			item.Input, card.Local = json.RawMessage(`{}`), true
 		}
 		card.Request, _ = json.Marshal(item)
 		out.Cards = append(out.Cards, card)
-		version.Write([]byte(card.Digest))
 	}
-	out.Version = hex.EncodeToString(version.Sum(nil))
 	return out
 }
 
@@ -119,20 +171,23 @@ func (s *Server) awaitCards(n *devicelink.Node, w http.ResponseWriter, r *http.R
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
-		list := s.cards()
+		list := s.cards(r.Context())
 		if list.Version != known {
 			writeJSON(w, http.StatusOK, list)
 			return
 		}
-		select {
-		case <-r.Context().Done():
-			return
-		case <-timer.C:
-			writeJSON(w, http.StatusOK, list)
-			return
-		case _, ok := <-changes:
-			if !ok { // Fell behind; the list above is read again.
-				changes, stop = s.Bus.Subscribe()
+		for changed := false; !changed; {
+			select {
+			case <-r.Context().Done():
+				return
+			case <-timer.C:
+				writeJSON(w, http.StatusOK, list)
+				return
+			case event, ok := <-changes:
+				if !ok { // Fell behind; the list is read again.
+					changes, stop = s.Bus.Subscribe()
+				}
+				changed = !ok || slices.ContainsFunc(cardEvents, func(p []byte) bool { return bytes.HasPrefix(event, p) })
 			}
 		}
 	}
@@ -143,11 +198,15 @@ func (s *Server) awaitCards(n *devicelink.Node, w http.ResponseWriter, r *http.R
 func (s *Server) answerCard(ctx context.Context, id string, in cardAnswer, device string) cardOutcome {
 	b := &s.bridge
 	b.mu.Lock()
+	a := b.actions[id]
+	if a == nil {
+		b.mu.Unlock()
+		return s.answerConversationCard(ctx, id, in, device)
+	}
 	defer b.mu.Unlock()
 	b.expire(time.Now())
-	a := b.actions[id]
 	switch {
-	case a == nil || a.State != "pending" || a.Approved || a.Phase == "working":
+	case a.State != "pending" || a.Approved || a.Phase == "working":
 		return cardOutcome{"refused", "这项请求已处理或已过期"}
 	case a.digest() != in.Digest:
 		return cardOutcome{"refused", "这项请求已变更，请重新查看"}
@@ -166,6 +225,25 @@ func (s *Server) answerCard(ctx context.Context, id string, in cardAnswer, devic
 		return cardOutcome{"failed", err.Error()}
 	}
 	return cardOutcome{State: "accepted"}
+}
+
+func (s *Server) answerConversationCard(ctx context.Context, id string, in cardAnswer, device string) cardOutcome {
+	if s.Agent == nil {
+		return cardOutcome{"refused", "这项请求已处理或已过期"}
+	}
+	state := map[bool]string{true: "accepted", false: "dismissed"}[in.Accept]
+	err := s.Agent.Call(context.WithoutCancel(ctx), http.MethodPost, "/proposals/"+url.PathEscape(id)+"/answer", in, nil)
+	var refused *agent.HostError
+	switch {
+	case err == nil:
+		s.bridge.audit.record("assistant_card", "", state, "在「"+device+"」上处理")
+		return cardOutcome{State: state}
+	case errors.As(err, &refused) && (refused.Status == http.StatusConflict || refused.Status == http.StatusNotFound):
+		return cardOutcome{"refused", refused.Message}
+	case errors.As(err, &refused):
+		return cardOutcome{"failed", refused.Message}
+	}
+	return cardOutcome{"failed", err.Error()}
 }
 
 // pendingCard is a card of another device, for this device's learner.

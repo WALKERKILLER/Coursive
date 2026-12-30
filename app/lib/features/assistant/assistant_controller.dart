@@ -384,8 +384,9 @@ class AssistantController extends ChangeNotifier {
       memoryChanged.value++;
       unawaited(loadBot());
     }
-    if (e['type'] != 'bot_event') return;
     final d = (e['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+    if (e['type'] == 'assistant_card') _cardAnswered(d);
+    if (e['type'] != 'bot_event') return;
     switch (d['kind']) {
       case 'consolidating':
         consolidating = true;
@@ -398,6 +399,20 @@ class AssistantController extends ChangeNotifier {
         memoryChanged.value++;
     }
     notifyListeners();
+  }
+
+  /// Another device may answer a card of the conversation that is open here.
+  void _cardAnswered(Map<String, dynamic> now) {
+    if (now['state'] == 'pending') return;
+    for (final b in messages.expand((m) => m.blocks)) {
+      final p = b.proposal;
+      if (p == null || p['id'] != now['id'] || p['state'] != 'pending') continue;
+      b.details = {
+        ...?b.details,
+        'proposal': {...p, 'state': now['state'], 'undoable': now['undoable'] == true},
+      };
+      notifyListeners();
+    }
   }
 
   Future<void> loadBot({bool openThread = false}) async {
