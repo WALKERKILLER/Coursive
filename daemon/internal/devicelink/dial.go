@@ -23,7 +23,9 @@ const (
 	dialLimit    = 8 * time.Second
 	helloLimit   = 10 * time.Second
 	probeOnline  = 20 * time.Second
-	probeSlowest = 5 * time.Minute
+	probeSlowest = time.Minute
+	lookEvery    = 5 * time.Second // for another network
+	napping      = 10 * time.Second
 	maxAnswer    = 2 << 20
 )
 
@@ -263,12 +265,29 @@ func call(ctx context.Context, t http.RoundTripper, method, path string, body, i
 	return resp.StatusCode, err
 }
 
+// Wake makes Run try every device now, because something suggests that one may
+// be in reach again.
+func (n *Node) Wake() { n.woken.Store(true) }
+
 // Run keeps in contact with the devices this one can dial and notices when a
-// device stops calling.
+// device stops calling. A device that does not answer is tried less often, up
+// to once a minute, until Wake, another network or the end of sleep.
 func (n *Node) Run(ctx context.Context) {
 	next, wait := map[string]time.Time{}, map[string]time.Duration{}
+	networks, looked := candidates(n.port), time.Now()
 	for {
 		now := time.Now()
+		if now.Sub(looked) >= lookEvery {
+			looked = now
+			if here := candidates(n.port); !slices.Equal(here, networks) {
+				networks = here
+				n.Wake()
+			}
+		}
+		if n.woken.Swap(false) {
+			clear(next)
+			clear(wait)
+		}
 		var due []string
 		quiet := false
 		n.mu.Lock()
@@ -308,10 +327,15 @@ func (n *Node) Run(ctx context.Context) {
 			}
 			next[id] = time.Now().Add(wait[id])
 		}
+		paused := time.Now()
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(time.Second):
+		}
+		// The monotonic clock may stand still during sleep. Round drops it.
+		if time.Now().Round(0).Sub(paused.Round(0)) > napping {
+			n.Wake()
 		}
 	}
 }

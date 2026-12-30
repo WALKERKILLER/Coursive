@@ -307,3 +307,25 @@ func TestRunNoticesADeviceThatStopsCalling(t *testing.T) {
 		t.Fatal("nothing said the device went offline")
 	}
 }
+
+func TestRunTriesAgainWhenTheLearnerComesBack(t *testing.T) {
+	desk, phone := device(t, "Desk"), device(t, "Phone")
+	pair(t, desk, phone, Grants{})
+	port := desk.port
+	desk.stop()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go phone.Run(ctx)
+	online := func() bool { return phone.Devices().Paired[0].State == "online" }
+	until(t, "the computer to be missed", func() bool { return !online() })
+	time.Sleep(1500 * time.Millisecond) // The next attempt is 20 seconds away.
+	desk.port = port
+	if err := desk.Listen(); err != nil {
+		t.Skip("the port was taken", err)
+	}
+	if time.Sleep(1500 * time.Millisecond); online() {
+		t.Fatal("the attempts did not slow down")
+	}
+	phone.Wake()
+	until(t, "the computer", online)
+}

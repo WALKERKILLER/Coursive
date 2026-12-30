@@ -132,6 +132,7 @@ type Node struct {
 	places   map[string]heldPlace
 	handlers []handler
 	moved    atomic.Bool
+	woken    atomic.Bool
 }
 
 // Open reads the identity and the peers below the private data directory.

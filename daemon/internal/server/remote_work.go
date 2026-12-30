@@ -367,6 +367,7 @@ func (s *Server) askForWork(n *devicelink.Node, r *http.Request) (any, error) {
 			return nil, err
 		}
 	}
+	n.Wake()
 	s.work.poke()
 	s.Bus.Publish("device_work", nil)
 	return s.workElsewhere(r.Context(), n)
