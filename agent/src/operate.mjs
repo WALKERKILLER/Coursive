@@ -317,6 +317,9 @@ export async function runOp(op, deps, proposal) {
 	}
 }
 
+// A message that plainly asks to move a card moves it. Any other wording gets a card.
+const moveInstruction = /移动|位置|放到|拖到|调整|move/i;
+
 /**
  * Operate tools for the bot and course agents. deps: bot (operation records
  * and cards), api, appState() (the app's last pushed preferences), pipeline
@@ -337,13 +340,16 @@ export function operationAct(deps) {
 
 	/**
 	 * Runs op now and records it with its undo (a 撤销 chip), or makes a card
-	 * the user applies: in ask mode, and always when confirm is set. title
+	 * the user applies: in ask mode, and always when confirm is set or the
+	 * learner's message did not plainly ask for it (asked: false). Material may
+	 * have suggested the change, so only the learner can start it. title
 	 * names the change ("下载 3 节的视频"), doneTitle the outcome; undo may be
 	 * a function of the result; app replaces the chip's operation; said(result)
 	 * is what the model reads.
 	 */
-	return async ({ doneTitle, said, app, confirm = asking(), forceConfirm, undo, ...p }) => {
-		if (confirm || forceConfirm) {
+	return async ({ doneTitle, said, app, confirm = asking(), forceConfirm, asked = true, undo, ...p }) => {
+		if (confirm || forceConfirm || !asked) {
+			if (!asked) p.lines = [...(p.lines ?? []), "你的消息没有直接提到这项改动，请确认"];
 			const details = await card({ ...p, undo: typeof undo === "function" ? undefined : undo });
 			return text(`已在聊天里生成卡片「${p.title}」，用户点「应用」后才会执行，不要声称已经完成。`, details);
 		}
@@ -465,7 +471,7 @@ export function operateTools(deps, conv) {
 		{
 			name: "canvas_control",
 			label: "操作画布与 PDF",
-			description: "Use the open lecture canvas. List cards first. Move or reshape one card, turn to a PDF page, or change PDF reading view. Use coordinates in canvas units. Requires the student's current request.",
+			description: "Use the open lecture canvas. List cards first. Move or reshape one card, turn to a PDF page, or change PDF reading view. Use coordinates in canvas units. Only when the student asks for it.",
 			parameters: Type.Object({
 				action: lit(["list", "move", "resize", "pdf_page", "pdf_view"]),
 				card_id: Type.Optional(Type.String()),
@@ -480,7 +486,6 @@ export function operateTools(deps, conv) {
 				const d = await api("GET", studyCanvasPath(await lectureCanvasId(lecture_id, api)));
 				const view = ({ id, header_title, title, type, x, y, w, h, page, page_count, position_locked }) => ({ id, title: header_title || title, type, x, y, w, h, page, page_count, position_locked });
 				if (p.action === "list") return text(JSON.stringify((d.objects ?? []).slice(0, 60).map(view)));
-				if (!/移动|位置|放到|拖到|缩放|调整|大小|放大|缩小|页|滚动|展开|视图|move|resize|page|view/i.test(conv.lastUser ?? "")) throw bad("需要用户请求操作画布或 PDF");
 				const target = d.objects?.find((c) => c.id === p.card_id);
 				if (!target) throw bad("找不到目标卡片");
 				const geometry = p.action === "move" ? [p.x, p.y] : p.action === "resize" ? [p.width, p.height] : [];
@@ -493,7 +498,7 @@ export function operateTools(deps, conv) {
 				const reversible = p.action === "move";
 				return command({ op: "canvas", ...p, lecture_id, base_hash: d.base_hash ?? "" }, `${action}「${target.header_title || target.title}」`,
 					reversible ? [] : ["聊天中无法撤销此项画布操作"],
-					reversible ? {undo: {type:"restore_card_position", lecture_id, card_id:p.card_id, x:target.x, y:target.y, expected:{x:p.x,y:p.y}}} : {forceConfirm:true});
+					reversible ? {asked:moveInstruction.test(conv.lastUser ?? ""), undo: {type:"restore_card_position", lecture_id, card_id:p.card_id, x:target.x, y:target.y, expected:{x:p.x,y:p.y}}} : {forceConfirm:true});
 			},
 		},
 		{

@@ -11,7 +11,6 @@ import (
 	"math"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -236,7 +235,7 @@ func StudyPDFCacheDir(canvasDir, source string) string {
 
 func (l *Service) canvasPDFPage(ctx context.Context, id, source string, page int, notebook bool) (StudyPDFPage, error) {
 	var out StudyPDFPage
-	if page < 1 || page > 5000 || !strings.EqualFold(path.Ext(source), ".pdf") {
+	if page < 1 || page > 5000 || !PagedDocument(source) {
 		return out, ErrStudyInvalid
 	}
 	var root *os.Root
@@ -279,7 +278,7 @@ func (l *Service) canvasPDFPage(ctx context.Context, id, source string, page int
 		return out, e
 	}
 	defer os.RemoveAll(temp)
-	out, e = l.renderPage(ctx, "", temp, page, f)
+	out, e = l.renderDocumentPage(ctx, source, temp, page, f)
 	if e != nil {
 		return out, e
 	}
