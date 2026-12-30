@@ -1,7 +1,8 @@
 name: Pull request
 
-# Checks the title and points out pull requests that are hard to review
-# (CONTRIBUTING.md#commits-and-pull-requests). Neither is a required check.
+# Checks the title, asks for consent before settled controls change
+# (app/AGENTS.md#settled-controls) and points out pull requests that are hard to
+# review (CONTRIBUTING.md#commits-and-pull-requests). None is a required check.
 
 on:
   pull_request:
@@ -21,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       pull-requests: read
     steps:
       - name: Size
@@ -42,5 +44,20 @@ jobs:
           pattern='^(feat|fix|perf|docs|ci|refactor|test|chore)(\([a-z0-9-]+\))?!?: [^ ].*'
           if ! [[ $TITLE =~ $pattern ]]; then
             echo "::error title=Pull request title::Use 'type(scope): summary', for example 'fix(daemon): resume transcription chunks after restart'."
+            exit 1
+          fi
+      - name: Settled controls
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/contents/app/AGENTS.md?ref=$BASE" > rules.md || exit 0
+          sed -n '/^## Settled controls/,/^## [^S]/s/^- `\([^`]*\)`.*/\1/p' rules.md | sort > settled.txt
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)' | sort -u > changed.txt
+          touched="$(comm -12 settled.txt changed.txt)"
+          if [ -n "$touched" ] && ! grep -qE '^Settled controls: *[^ ]' <<< "$BODY"; then
+            echo "::error title=Settled controls::This changes $(paste -sd ' ' <<< "$touched"). Add a line 'Settled controls: what changes and who agreed' to the description, or leave them out."
             exit 1
           fi
