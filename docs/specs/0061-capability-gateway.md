@@ -93,4 +93,6 @@ Each step keeps the previous tool names working. The write guards in the assista
 
 ## Evidence
 
-Pending until implementation.
+Step 1: the [capability registry](../../agent/src/tool-registry/capabilities.json) classifies every changing route, tool and canvas action. The architecture gate runs [its check](../../scripts/check-capabilities.mjs) and fails on anything unclassified; `node scripts/check-capabilities.mjs --report` prints what each assistant surface cannot do yet. The existing external policy is still generated from its own file and moves here with the gateway.
+
+Steps 2 to 5 are pending.
