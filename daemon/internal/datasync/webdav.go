@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"sort"
@@ -14,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // Client speaks the part of WebDAV (RFC 4918) the sync needs: PROPFIND to
@@ -78,18 +80,88 @@ var (
 	ErrChanged = errors.New("remote changed")
 )
 
-func (c *Client) url(p string) string {
-	segs := strings.Split(strings.Trim(p, "/"), "/")
-	for i, s := range segs {
-		segs[i] = url.PathEscape(s)
+var errSyncURL = errors.New("同步地址或路径不正确")
+
+func validSyncPath(p string) bool {
+	if strings.Contains(p, "\\") || strings.IndexFunc(p, unicode.IsControl) >= 0 {
+		return false
 	}
-	return strings.TrimSuffix(c.Base.String(), "/") + "/" + strings.Join(segs, "/")
+	for part := range strings.SplitSeq(p, "/") {
+		if part == "." || part == ".." {
+			return false
+		}
+	}
+	return true
+}
+
+// Rebuild the authority of a configured endpoint. DAV collections may
+// contain escaped slashes that must stay within one path segment.
+func syncBase(u *url.URL) (*url.URL, error) {
+	if u == nil || u.User != nil || u.Opaque != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" ||
+		u.Hostname() == "" || strings.ContainsAny(u.Host, "/\\@?#") || strings.HasSuffix(u.Host, ":") ||
+		strings.IndexFunc(u.Host, unicode.IsSpace) >= 0 || strings.IndexFunc(u.Host, unicode.IsControl) >= 0 ||
+		!validSyncPath(u.Path) {
+		return nil, errSyncURL
+	}
+	var scheme string
+	switch u.Scheme {
+	case "https":
+		scheme = "https"
+	case "http":
+		scheme = "http"
+	default:
+		return nil, errSyncURL
+	}
+	host := u.Hostname()
+	if strings.ContainsAny(host, ":[]") || strings.HasPrefix(u.Host, "[") {
+		addr, err := netip.ParseAddr(host)
+		if err != nil || !addr.Is6() || !strings.HasPrefix(u.Host, "[") {
+			return nil, errSyncURL
+		}
+		host = "[" + host + "]"
+	}
+	if port := u.Port(); port != "" {
+		n, err := strconv.ParseUint(port, 10, 16)
+		if err != nil || n == 0 {
+			return nil, errSyncURL
+		}
+		host += ":" + port
+	}
+	if host != u.Host {
+		return nil, errSyncURL
+	}
+	return &url.URL{Scheme: scheme, Host: host, Path: u.Path, RawPath: u.EscapedPath()}, nil
+}
+
+func (c *Client) targetURL(p string) (string, error) {
+	target, err := syncBase(c.Base)
+	if err != nil || strings.HasPrefix(p, "/") || !validSyncPath(p) {
+		return "", errSyncURL
+	}
+	basePath := strings.TrimSuffix(target.EscapedPath(), "/") + "/"
+	// Split retains the empty last segment for a collection or the base itself.
+	parts := strings.Split(p, "/")
+	for i, part := range parts {
+		parts[i] = url.PathEscape(part)
+	}
+	target.RawPath = basePath + strings.Join(parts, "/")
+	target.Path, err = url.PathUnescape(target.RawPath)
+	if err != nil {
+		return "", errSyncURL
+	}
+	return target.String(), nil
+}
+
+// MOVE callers build their Destination header before do validates both paths.
+func (c *Client) url(p string) string {
+	target, _ := c.targetURL(p)
+	return target
 }
 
 func (c *Client) do(ctx context.Context, method, p string, body io.Reader, size int64, hdr map[string]string) (*http.Response, error) {
-	target := c.url(p)
-	if p == "" {
-		target = c.Base.String()
+	target, err := c.targetURL(p)
+	if err != nil || method == "MOVE" && hdr["Destination"] == "" {
+		return nil, errSyncURL
 	}
 	req, err := http.NewRequestWithContext(ctx, method, target, body)
 	if err != nil {
@@ -109,9 +181,24 @@ func (c *Client) do(ctx context.Context, method, p string, body io.Reader, size 
 	if hc == nil {
 		hc = http.DefaultClient
 	}
+	// A collection redirect may add a slash, but cannot select another server.
+	client := *hc
+	client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
+		first := via[0].URL
+		if next.URL.User != nil || next.URL.Scheme != first.Scheme || next.URL.Host != first.Host {
+			return http.ErrUseLastResponse
+		}
+		if hc.CheckRedirect != nil {
+			return hc.CheckRedirect(next, via)
+		}
+		if len(via) >= 10 {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}
 	// Another device creating the same collection can hold a short DAV lock.
 	for attempt := 0; ; attempt++ {
-		res, err := hc.Do(req)
+		res, err := client.Do(req)
 		if err != nil || res.StatusCode != http.StatusLocked || body != nil || attempt >= 5 {
 			return res, err
 		}

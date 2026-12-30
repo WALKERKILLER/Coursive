@@ -116,6 +116,9 @@ func TestMarketRefusesBadArtifacts(t *testing.T) {
 		"tampered":      {append(append([]byte{}, good[:len(good)-1]...), good[len(good)-1]^1), good, "^2.0.0", "校验失败"},
 		"escape":        {tgz(t, map[string]string{"../evil": "x"}), nil, "^2.0.0", "越出"},
 		"link":          {tgz(t, map[string]string{"package.json@": "/etc/passwd"}), nil, "^2.0.0", "链接"},
+		"relative link": {tgz(t, map[string]string{"package.json@": "manifest.json"}), nil, "^2.0.0", "链接"},
+		"backslash":     {tgz(t, map[string]string{"dir\\file": "x"}), nil, "^2.0.0", "越出"},
+		"dot segment":   {tgz(t, map[string]string{"dir/../file": "x"}), nil, "^2.0.0", "越出"},
 		"wrong version": {tgz(t, fakePackage(t, "1.0.1")), nil, "^2.0.0", "目录登记的是"},
 		"engine":        {good, good, "^1.0.0", "没有适用于本机"},
 	} {

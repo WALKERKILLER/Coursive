@@ -1,7 +1,6 @@
 package asr
 
 import (
-	"archive/tar"
 	"compress/bzip2"
 	"context"
 	"crypto/sha256"
@@ -16,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 var ErrLocalRunning = errors.New("正在下载本地模型")
@@ -458,84 +459,13 @@ func extractTarBz2(archivePath, dest string) error {
 		return err
 	}
 	defer f.Close()
-	tr := tar.NewReader(bzip2.NewReader(f))
-	for {
-		h, err := tr.Next()
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		rel, err := inside(h.Name)
-		if err != nil {
-			return err
-		}
-		if rel == "" || !wanted(rel) {
-			continue
-		}
-		p := filepath.Join(dest, filepath.FromSlash(rel))
-		switch h.Typeflag {
-		case tar.TypeDir:
-			err = os.MkdirAll(p, 0o755)
-		case tar.TypeReg:
-			err = writeFile(p, tr, h.FileInfo().Mode().Perm()|0o600)
-		case tar.TypeSymlink:
-			err = symlinkInside(dest, p, h.Linkname)
-		default:
-			continue
-		}
-		if err != nil {
-			return err
-		}
-	}
+	return vault.ExtractTar(bzip2.NewReader(f), dest, vault.ExtractOptions{
+		StripComponents: 1, Filter: wanted, AllowRelativeSymlinks: true,
+	})
 }
 
-// inside drops the archive's top folder and refuses paths that escape it.
 func inside(name string) (string, error) {
-	name = strings.ReplaceAll(name, "\\", "/")
-	if strings.HasPrefix(name, "/") || filepath.IsAbs(name) || filepath.VolumeName(name) != "" {
-		return "", fmt.Errorf("绝对路径 %q", name)
-	}
-	for _, part := range strings.Split(name, "/") {
-		if part == ".." {
-			return "", fmt.Errorf("越界路径 %q", name)
-		}
-	}
-	_, rest, ok := strings.Cut(strings.TrimPrefix(name, "./"), "/")
-	if !ok {
-		return "", nil
-	}
-	return rest, nil
-}
-
-func writeFile(p string, r io.Reader, perm os.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		return err
-	}
-	f, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, perm)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(f, r); err != nil {
-		f.Close()
-		return err
-	}
-	return f.Close()
-}
-
-func symlinkInside(dest, p, target string) error {
-	if filepath.IsAbs(target) || strings.HasPrefix(target, "/") {
-		return fmt.Errorf("链接指向绝对路径 %q", target)
-	}
-	resolved := filepath.Join(filepath.Dir(p), filepath.FromSlash(target))
-	if rel, err := filepath.Rel(dest, resolved); err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return fmt.Errorf("链接越界 %q", target)
-	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		return err
-	}
-	return os.Symlink(target, p)
+	return vault.ArchivePath(name, 1)
 }
 
 // Remove deletes a model. The engine and shared models stay.

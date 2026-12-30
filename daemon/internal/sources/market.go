@@ -1,7 +1,6 @@
 package sources
 
 import (
-	"archive/tar"
 	"bytes"
 	"compress/gzip"
 	"context"
@@ -23,6 +22,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 // Source plugins listed in a plugin index, installed by downloading the
@@ -666,57 +667,14 @@ func untar(b []byte, dir string) error {
 	if err != nil {
 		return err
 	}
-	tr := tar.NewReader(gz)
-	var total int64
-	for {
-		h, err := tr.Next()
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		name := strings.TrimPrefix(h.Name, "./")
-		if name == "" || name == "." {
-			continue
-		}
-		clean := path.Clean(name)
-		if path.IsAbs(name) || strings.Contains(name, "\\") || clean == ".." || strings.HasPrefix(clean, "../") {
-			return fmt.Errorf("路径 %q 越出插件目录", h.Name)
-		}
-		target := filepath.Join(dir, filepath.FromSlash(clean))
-		switch h.Typeflag {
-		case tar.TypeDir:
-			if err := os.MkdirAll(target, 0o700); err != nil {
-				return err
-			}
-		case tar.TypeReg:
-			total += h.Size
-			if total > maxArtifact {
-				return errors.New("解包后超过 256 MiB")
-			}
-			if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
-				return err
-			}
-			mode := os.FileMode(0o600)
-			if h.Mode&0o111 != 0 {
-				mode = 0o700
-			}
-			f, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_EXCL, mode)
-			if err != nil {
-				return err
-			}
-			if _, err := io.Copy(f, io.LimitReader(tr, h.Size)); err != nil {
-				f.Close()
-				return err
-			}
-			if err := f.Close(); err != nil {
-				return err
-			}
-		default:
-			return fmt.Errorf("%q 是链接或特殊文件，插件不能包含", h.Name)
-		}
+	defer gz.Close()
+	err = vault.ExtractTar(gz, dir, vault.ExtractOptions{
+		MaxFileBytes: maxArtifact, MaxTotalBytes: maxArtifact, Private: true,
+	})
+	if errors.Is(err, vault.ErrArchiveSize) {
+		return errors.New("解包后超过 256 MiB")
 	}
+	return err
 }
 
 // compareVersions orders semver strings by their numeric core; a

@@ -155,3 +155,82 @@ func TestRelaySubstitutesOnlyAuthorizedCredentials(t *testing.T) {
 		t.Fatal("unexpected upstream requests", hits)
 	}
 }
+
+func TestRelayOnlyContactsGrantedTargetsAndReturnsData(t *testing.T) {
+	const body = "data: <script>alert(1)</script>\n\n"
+	types := map[string]string{
+		"/html": "text/html", "/svg": "image/svg+xml", "/xml": "application/xhtml+xml", "/missing": "",
+		"/v1/models": "application/json; charset=us-ascii", "/stream": "text/event-stream", "/text": "text/plain",
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		media, found := types[r.URL.Path]
+		if !found || r.URL.Query().Get("key") != "a+b&c" {
+			t.Error("unexpected path or missing substituted key")
+		}
+		if r.URL.Path == "/stream" && r.URL.Query().Get("alt") != "sse" {
+			t.Error("missing SSE query")
+		}
+		w.Header().Set("Content-Type", media)
+		w.Header().Set("X-Request-ID", "<script>")
+		w.Header().Set("Request-ID", "abc.DEF_12:3-4")
+		w.Header().Set("Retry-After", strings.Repeat("1", 129))
+		w.Write([]byte(body))
+	}))
+	defer server.Close()
+	host := WebHost{
+		WebTransport: &WebTransport{HostKey: "host", Origin: "http://127.0.0.1:12345"},
+		Grants: &ProviderGrants{
+			saved:     map[string]providerGrant{"sample": {Reference: "saved", Origins: []string{server.URL}, Secret: "a+b&c"}},
+			discovery: map[string]providerGrant{"list": {ListURLs: []string{server.URL + "/v1/models"}, Secret: "a+b&c"}},
+		},
+	}
+	call := func(raw string) *httptest.ResponseRecorder {
+		data, _ := json.Marshal(map[string]string{"url": raw, "method": "GET"})
+		r := httptest.NewRequest("POST", "/_ipad/provider", bytes.NewReader(data))
+		r.Header.Set("X-Coursive-Host-Key", "host")
+		w := httptest.NewRecorder()
+		host.fetch(w, r)
+		return w
+	}
+	for _, raw := range []string{
+		"http://127.0.0.1:9999/admin", "http://169.254.169.254/latest/meta-data/",
+		"http://127.0.0.1:9999/admin?key=saved", "http://169.254.169.254/latest/meta-data/?key=saved",
+		server.URL + "/v1/../admin?key=saved", server.URL + "/%2e%2e/admin?key=saved",
+		server.URL + "/v1%2fadmin?key=saved", server.URL + "/bad%5Cpath?key=saved", server.URL + "/bad%0Apath?key=saved",
+		server.URL + "/stream?key=list", server.URL + "/html?key=saved&key=list", server.URL + "/html?key=saved&q=%00",
+	} {
+		if got := call(raw).Code; got != http.StatusForbidden {
+			t.Errorf("%s returned %d", raw, got)
+		}
+	}
+	for route, want := range map[string]string{
+		"/html?key=saved": "application/octet-stream", "/svg?key=saved": "application/octet-stream",
+		"/xml?key=saved": "application/octet-stream", "/missing?key=saved": "application/octet-stream",
+		"/stream?key=saved&alt=sse": "text/event-stream; charset=utf-8",
+		"/v1/models?key=list":       "application/json; charset=utf-8", "/text?key=saved": "text/plain; charset=utf-8",
+	} {
+		w := call(server.URL + route)
+		if w.Code != http.StatusOK || !w.Flushed || w.Body.String() != body || w.Header().Get("Content-Type") != want ||
+			w.Header().Get("X-Content-Type-Options") != "nosniff" || w.Header().Get("Retry-After") != "" ||
+			w.Header().Get("Request-ID") != "abc.DEF_12:3-4" || w.Header().Get("X-Request-ID") != "" {
+			t.Errorf("%s: status %d, headers %v, body %q", route, w.Code, w.Header(), w.Body.String())
+		}
+	}
+}
+
+func TestWebHostAssetCookieFollowsTransport(t *testing.T) {
+	for _, scheme := range []string{"http", "https"} {
+		host := WebHost{
+			WebTransport: &WebTransport{Origin: scheme + "://127.0.0.1:12345"},
+			AssetKey:     "loader", Assets: fstest.MapFS{"host.html": {Data: []byte("entry")}},
+		}
+		r := httptest.NewRequest("GET", host.Origin+"/_ipad/assets/host.html", nil)
+		r.Header.Set("X-Coursive-Assets", "loader")
+		w := httptest.NewRecorder()
+		host.Handler().ServeHTTP(w, r)
+		cookies := w.Result().Cookies()
+		if w.Code != 200 || len(cookies) != 1 || cookies[0].Secure != (scheme == "https") {
+			t.Errorf("invalid %s bootstrap cookie, status %d", scheme, w.Code)
+		}
+	}
+}
