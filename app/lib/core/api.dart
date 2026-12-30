@@ -71,6 +71,13 @@ typedef ApiCall = Future<dynamic> Function(
   Object? body,
 ]);
 
+extension DaemonEvent on Map<String, dynamic> {
+  static const resync = 'resync';
+
+  /// Whether state that changes with one of [types] must be read again.
+  bool concerns(Set<String> types) => this['type'] == resync || types.contains(this['type']);
+}
+
 /// HTTP client for daemon (and the agent host behind /agent).
 class Api {
   Api(this.baseUrl, this.token, {this.providerSettingsKey,this.session=const LibrarySession('',0)});
@@ -725,6 +732,54 @@ class Api {
 
   /// Server-Sent Events as decoded JSON objects. Cancel the subscription to
   /// close the connection.
+  /// Daemon events for as long as someone listens. A dropped connection
+  /// resumes after the last event received, or after [after] at first.
+  ///
+  /// A `resync` event means that some events are gone. Whoever shows daemon
+  /// state then reads it again; see [DaemonEvent.concerns].
+  Stream<Map<String, dynamic>> daemonEvents({String? after}) {
+    var last = after;
+    var interrupted = false;
+    var delay = const Duration(milliseconds: 500);
+    StreamSubscription<Map<String, dynamic>>? connection;
+    Timer? retry;
+    late final StreamController<Map<String, dynamic>> events;
+
+    void open() {
+      final from = last;
+      var gap = interrupted && from == null;
+      void reopen() {
+        if (events.isClosed || !events.hasListener || retry?.isActive == true) return;
+        interrupted = true;
+        retry = Timer(delay, open);
+        if (delay < const Duration(seconds: 4)) delay *= 2;
+      }
+
+      connection = sse(from == null ? '/api/events' : '/api/events?after=${Uri.encodeQueryComponent(from)}').listen(
+        (event) {
+          delay = const Duration(milliseconds: 500);
+          if (event['id'] case final String id) last = id;
+          events.add(event);
+          if (!gap) return;
+          gap = false;
+          events.add(const {'type': DaemonEvent.resync});
+        },
+        onError: (_) => reopen(),
+        onDone: reopen,
+        cancelOnError: true,
+      );
+    }
+
+    events = StreamController(
+      onListen: open,
+      onCancel: () {
+        retry?.cancel();
+        unawaited(connection?.cancel());
+      },
+    );
+    return events.stream;
+  }
+
   Stream<Map<String, dynamic>> sse(
     String path, {
     String method = 'GET',

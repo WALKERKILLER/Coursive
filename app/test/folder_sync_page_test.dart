@@ -52,6 +52,10 @@ void main() {
   testWidgets('tablet keeps background sync alive until the final event', (tester) async {
     final api = _ResumeSyncApi();
     final app = _ConnectedApp(api);
+    app.daemon
+      ..state = DaemonState.ready
+      ..token = 'fixture';
+    await app.init();
     final transitions = <bool>[];
     BackgroundWork(
       app,
@@ -66,8 +70,16 @@ void main() {
     api.events.add({'type': 'sync_done'});
     await tester.pump();
     expect(transitions, [true, false]);
-    await api.events.close();
+
+    // The final event can be lost. The service must not outlive the sync.
+    api.events.add({'type': 'sync_progress'});
+    await tester.pump();
+    expect(transitions, [true, false, true]);
+    api.events.add({'type': 'resync'});
+    await tester.pumpAndSettle();
+    expect(transitions, [true, false, true, false]);
     app.dispose();
+    await api.events.close();
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   for (final platform in [TargetPlatform.windows, TargetPlatform.macOS]) {

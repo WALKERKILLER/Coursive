@@ -1,4 +1,4 @@
-import '../../core/api.dart' show errorText;
+import '../../core/api.dart' show DaemonEvent, errorText;
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -21,7 +21,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
     FocusManager.instance.addListener(_onRouteActivity);
     _events = app.events.listen((event) {
       final data = event['data'];
-      if (event['type'] == 'desk_action') unawaited(refresh());
+      if (event.concerns(const {'desk_action'})) unawaited(refresh());
       if (event['type'] == 'desk_receipt' && data is Map && data['receipt_id'] is String) {
         _offerScheduleUndo(data['receipt_id'] as String, task: true);
       }

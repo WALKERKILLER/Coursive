@@ -91,7 +91,7 @@ class _LocalAsrPageState extends State<LocalAsrPage> {
         final p = _map(e['data']);
         setState(() => _map(_st?['status'])['install'] = p);
         if (p['state'] != 'running') _load();
-      } else if (e['type'] == 'settings_changed') {
+      } else if (e.concerns(const {'settings_changed'})) {
         _load();
       }
     });

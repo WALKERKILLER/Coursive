@@ -1,4 +1,4 @@
-import '../../core/api.dart' show errorText;
+import '../../core/api.dart' show DaemonEvent, errorText;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -96,7 +96,7 @@ class _TasksPageState extends State<TasksPage> {
     _load();
     if (widget.api == null) {
       _sub = context.read<AppState>().events.listen((e) {
-        if (e['type'] == 'agent_task') _load();
+        if (e.concerns(const {'agent_task'})) _load();
       });
     }
   }
@@ -602,7 +602,7 @@ class _TaskDetailViewState extends State<TaskDetailView> {
     _load();
     if (widget.api == null) {
       _sub = context.read<AppState>().events.listen((e) {
-        if (e['type'] == 'agent_task' && (e['data'] as Map?)?['task_id'] == widget.taskId) _load();
+        if (e['type'] == DaemonEvent.resync || e['type'] == 'agent_task' && (e['data'] as Map?)?['task_id'] == widget.taskId) _load();
       });
     }
   }

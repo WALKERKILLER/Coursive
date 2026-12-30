@@ -74,7 +74,7 @@ class _CoursePageState extends State<CoursePage> {
     });
     _sub = context.read<AppState>().events.listen((e) {
       final d = e['data'];
-      if (e['type'] == 'library_changed' ||
+      if (e.concerns(const {'library_changed'}) ||
           e['type'] == 'lecture_changed' &&
               d is Map &&
               d['course_id'] == widget.courseId) {

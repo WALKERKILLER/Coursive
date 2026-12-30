@@ -60,7 +60,7 @@ class _LocalViewState extends State<DownloadLocalView> {
     _pick.addListener(() => setState(() {}));
     _load();
     _sub = context.read<AppState>().events.listen((e) {
-      if (e['type'] == 'lecture_changed') _load();
+      if (e.concerns(const {'lecture_changed'})) _load();
     });
   }
 

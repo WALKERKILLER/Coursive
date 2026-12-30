@@ -101,7 +101,7 @@ class _LmsCourseSectionState extends State<LmsCourseSection> {
     super.initState();
     _load();
     _sub = (widget.events ?? context.read<AppState>().events).listen((e) {
-      if (e['type'] == 'lms_changed' && lmsMap(e['data'])['what'] != 'syncing') {
+      if (e.concerns(const {'lms_changed'}) && lmsMap(e['data'])['what'] != 'syncing') {
         _load();
       }
     });

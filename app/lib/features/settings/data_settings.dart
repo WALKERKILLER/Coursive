@@ -63,7 +63,7 @@ class _DataSettingsState extends State<DataSettings> {
     _load();
     _sub = (widget.events ?? context.read<AppState>().events).listen((e) {
       final t = '${e['type']}';
-      if (t == 'sync_done' || t == 'sync_changed') _load();
+      if (e.concerns(const {'sync_done', 'sync_changed'})) _load();
       if (t == 'sync_progress' && mounted && _sync['running'] != true) {
         setState(() => _sync = {..._sync, 'running': true});
       }

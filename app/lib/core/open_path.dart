@@ -77,6 +77,24 @@ const _viewableOriginals = {
   '.heic', '.tiff', '.mp4', '.mov', '.mkv', '.webm', '.mp3', '.m4a', '.wav',
 };
 
+/// Resolves an original the library keeps for its canvases. Returns null for an
+/// address outside a workspace's materials or a canvas's own assets, including
+/// one that a symbolic link leads out of them.
+Future<String?> libraryOriginal(String library, String source) async {
+  final parts = p.posix.split(source);
+  final depth = switch (parts) {
+    ['spaces', _, 'materials', _, ...] => 3,
+    ['spaces', _, 'canvases', _, 'study-assets', _, ...] => 5,
+    _ => 0,
+  };
+  if (depth == 0 || p.posix.normalize(source) != source) return null;
+  final root = await Directory(library).resolveSymbolicLinks();
+  final folder = p.joinAll([root, ...parts.take(depth)]);
+  final file = await File(p.joinAll([root, ...parts])).resolveSymbolicLinks();
+  final contained = p.equals(await Directory(folder).resolveSymbolicLinks(), folder);
+  return contained && p.isWithin(folder, file) ? file : null;
+}
+
 Future<bool> openStudyOriginal(String file) =>
     Platform.isAndroid || _viewableOriginals.contains(p.extension(file).toLowerCase())
         ? openPath(file)
