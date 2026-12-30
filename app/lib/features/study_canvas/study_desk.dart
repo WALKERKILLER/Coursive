@@ -11,12 +11,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'readers/reading_glow.dart';
 import 'model/study_document.dart';
+import 'model/study_history.dart' show HistorySnapshot, PatchUndo;
 import 'model/study_transform.dart';
 
 class DeskController extends DeskBase with CanvasRichDeskPreview {
@@ -36,7 +36,6 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
   @override
   String? changingDraft;
   final _undoneFolderReceipts = <String>{};
-  final _deskBaselines = <String, String>{};
   int _deskListGeneration = 0;
 
   @override
@@ -140,6 +139,21 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
     await loadDeskDrafts();
     if (mounted && ['accepted', 'undone'].contains(event['state'])) {
       await canvasScope.repository.refreshFromSync();
+    }
+  }
+
+  @override
+  void batchesShown(Map<String, String> batches, {required HistorySnapshot before, required PatchUndo inverse}) {
+    final d = document!;
+    for (final MapEntry(key: task, value: state) in batches.entries) {
+      final key = 'draft/$task';
+      if (state == 'undone') {
+        // Several batches at once cannot be told apart in one step.
+        d.receiptUndone(key, batches.length == 1 ? inverse : null);
+      } else {
+        final now = DateTime.now().microsecondsSinceEpoch;
+        d.addReceiptUndo(key, now, () => decideDesk(task, 'undone'), before: before);
+      }
     }
   }
 
@@ -315,14 +329,6 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
     }
   }
 
-  String _deskContent(StudyDocument d) {
-    final data = d.json(includeView: false)
-      ..remove('base_hash')
-      ..remove('revision')
-      ..remove('version');
-    return sha256.convert(utf8.encode(jsonEncode(data))).toString();
-  }
-
   @override
   Future<void> restoreFolderUndo() async {
     try {
@@ -390,38 +396,19 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
         return;
       }
       changingDraft = task;
-      final before = document;
-      final baseline = action == 'accepted' && before != null && before.canUndo ? _deskContent(before) : null;
       final receipt = await widget.api.post('$deskPath/drafts/$task/$action', {});
       await canvasScope.repository.refreshFromSync();
       await loadDeskDrafts();
       if (!mounted) return;
       final kept = (receipt['retained'] as List?)?.length ?? 0;
       if (action == 'accepted') {
-        if (baseline != null) _deskBaselines[task] = baseline;
-        update(
-          () => document?.addReceiptUndo(
-            'draft/$task',
-            receipt['history_at'] as int? ?? DateTime.now().microsecondsSinceEpoch,
-            () => decideDesk(task, 'undone'),
-          ),
-        );
         unawaited(canvasScope.drawer.drawerSignal('proposal_accepted', task, quiet: true));
       } else if (action == 'undone') {
-        final d = document;
-        if (d != null) {
-          final original = _deskBaselines.remove(task);
-          if (kept != 0 || original != null && _deskContent(d) != original) {
-            d.discardSnapshotUndo();
-          }
-          update(() => d.removeReceiptUndo('draft/$task'));
-        }
         toast(kept == 0 ? l10n.deskUndoDone : l10n.deskUndoneKept(kept));
       }
     } catch (e) {
       if (mounted) {
         if (action == 'undone') {
-          _deskBaselines.remove(task);
           update(() => document?.removeReceiptUndo('draft/$task'));
         }
         toast(l10n.deskUpdateFailed(errorText(e)), kind: ToastKind.error);

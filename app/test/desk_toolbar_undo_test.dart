@@ -48,6 +48,9 @@ class _Api extends fixture.FixtureApi {
         ...doc,
         'base_hash': action,
         'revision': (doc['revision'] as int) + 1,
+        'desk_decisions': [
+          {'id': 'batch', 'state': action},
+        ],
         'objects': [
           if (action == 'accepted') {...(draft['operations'] as List).first as Map, 'type': 'text', 'w': 480, 'h': 280},
         ],

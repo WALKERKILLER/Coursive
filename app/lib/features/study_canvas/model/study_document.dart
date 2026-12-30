@@ -18,6 +18,7 @@ import 'study_document_index.dart';
 import 'study_geometry.dart';
 import 'study_history.dart';
 import 'study_history_target.dart';
+import 'study_merge.dart';
 import 'widget_sandbox.dart';
 import 'study_ink.dart';
 import 'ink_beautify.dart';
@@ -60,6 +61,10 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
   @override
   int pluginRevision = 0;
   String baseHash = "";
+
+  /// What became of each assistant batch, by task. The daemon owns this record
+  /// and keeps it when the canvas is saved.
+  Map<String, String> decisions = const {};
   // Historical receipts survive saves but do not participate in canvas edits.
   Set<String> _legacyAppliedRuns = const {};
   Offset _savedCamera = const Offset(40, 70);
@@ -233,10 +238,10 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
     _redo.clear();
   }
 
-  void addReceiptUndo(String key, int time, Future<void> Function() apply) {
+  void addReceiptUndo(String key, int time, Future<void> Function() apply, {HistorySnapshot? before}) {
     endNudge();
     if (_undo.whereType<ReceiptUndo>().any((s) => s.key == key)) return;
-    final step = ReceiptUndo(key, apply, time);
+    final step = ReceiptUndo(key, apply, time, before: before);
     final next = _undo.indexWhere((s) => s.time > time);
     _undo.insert(next < 0 ? _undo.length : next, step);
     if (_undo.length > 40) _undo.removeAt(0);
@@ -247,6 +252,22 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
     endNudge();
     _undo.removeWhere((s) => s is ReceiptUndo && s.key == key);
     _redo.clear();
+  }
+
+  /// The daemon undid the change behind [key] and the canvas shows it.
+  /// [inverse] brings it back as an ordinary edit.
+  void receiptUndone(String key, PatchUndo? inverse) {
+    endNudge();
+    final last = _undo.lastOrNull;
+    final step = _undo.whereType<ReceiptUndo>().where((s) => s.key == key).firstOrNull;
+    if (step == null) return;
+    _undo.remove(step);
+    if (step.before case final before? when !sameContent(HistorySnapshot(this), before, without: step.undoneInk)) {
+      discardSnapshotUndo();
+    } else if (!identical(step, last)) {
+      _redo.clear();
+    }
+    if (identical(step, last) && inverse != null && !inverse.isEmpty) _redo.add(inverse);
   }
 
   /// Used by the interaction benchmark as well as undo regression tests.
@@ -303,6 +324,10 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
     d._legacyAppliedRuns = Set.unmodifiable([
       for (final id in items('applied_runs', optional: true)) id is String ? id : invalid(),
     ]);
+    d.decisions = {
+      for (final decision in m['desk_decisions'] as List? ?? const [])
+        if (decision case {'id': final String id, 'state': final String state}) id: state,
+    };
     if (m['camera'] case final Map c) {
       d.camera = Offset(studyNumber(c['x']), studyNumber(c['y']));
       d.zoom = studyNumber(c['z'], 1).clamp(.05, 8);
@@ -387,7 +412,29 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
 
   /// Detach mutable records at one revision. Pack samples for transfer, then
   /// defer row projection and JSON allocation to the background encoder.
-  Map<String, dynamic> saveSnapshot({bool includeView = false}) => _payload(includeView, HistorySnapshot(this));
+  Map<String, dynamic> saveSnapshot({bool includeView = false, HistorySnapshot? of}) =>
+      _payload(includeView, of ?? HistorySnapshot(this));
+
+  /// The content that the daemon has under [baseHash]. Null while a recovered
+  /// draft has not been compared with it.
+  HistorySnapshot? synced;
+
+  /// Works a newer saved document into this one. Rows that are equal keep
+  /// their instance. Throws [MergeOverlap] and changes nothing when an
+  /// unsaved edit and the newer document disagree.
+  DocumentMerge mergeSaved(DocumentModel newer, {required bool unsaved}) {
+    if (unsaved && synced == null) throw const MergeOverlap();
+    endNudge();
+    final merge = DocumentMerge(this, newer, unsaved ? synced : null);
+    if (merge.objects > _maxObjects) throw const MergeOverlap();
+    synced = HistorySnapshot(newer);
+    revision = newer.revision;
+    baseHash = newer.baseHash;
+    formatVersion = math.max(formatVersion, newer.formatVersion);
+    decisions = newer.decisions;
+    _legacyAppliedRuns = newer._legacyAppliedRuns;
+    return merge;
+  }
 
   Map<String, dynamic> json({bool includeView = true}) => _payload(includeView, null);
 

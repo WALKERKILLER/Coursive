@@ -1089,6 +1089,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyCanvasEditCancelled => 'Edit cancelled';
 
   @override
+  String get studyCardChangedElsewhere => 'This card changed elsewhere. What you typed is kept.';
+
+  @override
+  String get studyCardKeepMine => 'Use mine';
+
+  @override
   String get studyCanvasRecoverDraft => 'Restore draft';
 
   @override
