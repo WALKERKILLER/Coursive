@@ -101,3 +101,43 @@ test("declared and chunked UTF-8 requests share the exact default byte limit", a
 test("invalid UTF-8 is rejected before replacement characters can enter saved text", async () => {
 	await assert.rejects(readJson(req([Buffer.from([34, 0xff, 34])])), { status: 400 });
 });
+
+test("replyError sends a bounded first line and never stringifies a thrown value or exposes frames", () => {
+	const failure = "请求处理失败";
+	for (const [error, status, message] of [
+		[Object.assign(new Error("  bad input\r\n    at private (/tmp/hidden:1:2)"), { status: 422 }), 422, "bad input"],
+		[Object.assign(new Error("x".repeat(501)), { status: 600 }), 500, "x".repeat(500)],
+		[Object.assign(new Error("failed\rsecret"), { status: "404" }), 500, "failed"],
+		[new Error("  at /tmp/secret.js:1:1"), 500, failure],
+		[new Error("bad at f (/secret.js:1:2)"), 500, failure],
+		[new Error(""), 500, failure],
+		[{ message: "private", stack: "private", status: 399 }, 500, failure],
+		[
+			{
+				stack: "private",
+				toString() {
+					throw new Error("coerced");
+				},
+			},
+			500,
+			failure,
+		],
+		["private", 500, failure],
+	]) {
+		let code, body;
+		replyError(
+			{},
+			{
+				writeHead(value) {
+					code = value;
+				},
+				end(value) {
+					body = value;
+				},
+			},
+			error,
+		);
+		assert.equal(code, status);
+		assert.deepEqual(JSON.parse(body), { error: message });
+	}
+});

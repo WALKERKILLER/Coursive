@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -310,7 +311,7 @@ func TestALinkLostDuringARequestIsAnAbsentDevice(t *testing.T) {
 		}
 		return nil, io.ErrUnexpectedEOF
 	}
-	link := &CloudTransport{linked: true, endpoint: "https://id/v1/x/", client: &http.Client{Transport: roundTrip(lost)}}
+	link := &CloudTransport{linked: true, endpoint: &url.URL{Scheme: "https", Host: "id", Path: "/v1/x/"}, client: &http.Client{Transport: roundTrip(lost)}}
 	if _, err := link.request(t.Context(), "GET", "library.json", nil, ""); err != devicelink.ErrUnreachable {
 		t.Fatalf("a read: %v", err)
 	}
