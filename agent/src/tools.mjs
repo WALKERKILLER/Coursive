@@ -366,8 +366,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 			}),
 			execute: async (_id, p) => {
 				const old = p.note_id ? await get(`/api/notes/${enc(p.note_id)}`) : null;
-				if (!/笔记|讲义|记录|整理|保存|note|handout|save/i.test(conv.lastUser ?? "") && extra.act) throw Error("需要用户请求保存或修改笔记");
-				if (p.note_id && (!extra.act || !p.replace || !/改|编辑|覆盖|重写|edit|rewrite|replace/i.test(conv.lastUser ?? ""))) {
+				if (p.note_id && (!extra.act || !p.replace)) {
 					throw Error("覆盖笔记需要用户提出修改，并通过确认卡应用");
 				}
 				const active = conv.course_id || conv.context?.course_id;
