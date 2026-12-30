@@ -12,7 +12,7 @@ const read = (path) => readFile(new URL(path, root), "utf8");
 const sources = async (dir, keep) =>
 	(await Promise.all((await readdir(new URL(dir, root))).filter(keep).map((name) => read(dir + name)))).join("\n");
 const matches = (text, pattern) => [...text.matchAll(pattern)].map((m) => m[1] ?? m[2]);
-const TOOL = /\bname: ?"([a-z]+(?:_[a-z]+)*)"|\btool\("([a-z]+(?:_[a-z]+)*)"/g;
+const TOOL = /\bname:\s*"([a-z]+(?:_[a-z]+)*)"|\btool\(\s*"([a-z]+(?:_[a-z]+)*)"/g;
 
 const EFFECTS = ["read", "navigate", "reversible", "confirm", "human"];
 const CHANGES = /^(POST|PUT|PATCH|DELETE) /;
