@@ -12,6 +12,7 @@ import (
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/courses"
+	"github.com/walkerkiller/coursive/daemon/internal/datasync"
 	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
 )
 
@@ -44,6 +45,7 @@ var clientTypes = []struct {
 	{of: reflect.TypeFor[inviteDevice](), app: "sends"},
 	{of: reflect.TypeFor[joinDevice](), app: "sends"},
 	{of: reflect.TypeFor[answerDevice](), app: "sends"},
+	{of: reflect.TypeFor[datasync.Unsent](), app: "receives"},
 }
 
 const contractHeader = "// Generated from the daemon's Go types by contracts_test.go. Do not edit.\n" +

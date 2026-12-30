@@ -512,3 +512,18 @@ class AnswerDevice {
     'grants': grants.toJson(),
   };
 }
+
+class Unsent {
+  const Unsent({
+    required this.known,
+    required this.items,
+  });
+
+  factory Unsent.fromJson(Map json) => Unsent(
+    known: json['known'] as bool,
+    items: json['items'] as int,
+  );
+
+  final bool known;
+  final int items;
+}
