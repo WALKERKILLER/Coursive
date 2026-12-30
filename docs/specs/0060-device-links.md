@@ -1,0 +1,96 @@
+# Device links
+
+Artifact-Version: 1
+Status: Approved
+Approved-By: maintainer, explicit approval of 2026-12-30
+
+## Intent
+
+A learner pairs a phone, tablet or second computer once and then stops thinking about the connection. Each device keeps its own complete library and works offline. Paired devices find each other again after an address change, show which edits have arrived, continue the same study position, and let a phone start work or answer a question on the computer.
+
+The [replication contract](0051-replication-v5.md) and [live study](0056-live-study.md) move library data between replicas. They leave four gaps. A pairing code names one address, so a learner chooses an interface and re-enters a connection after the address changes. The dialog draws a QR code that the app cannot scan. Every client redeems the same host token, so one lost device cannot be revoked alone. The event stream discards messages for a slow subscriber without telling it.
+
+Non-goals: a hosted account, mirrored screens, a thin client without a library, sharing a library between owners, and publication of presence or device authority through sync.
+
+## Contract
+
+### Two planes
+
+- The **data plane** is replication v5. Every durable change reaches another device through it, including the results of remote work.
+- The **control plane** is a device link. It carries wakeups, presence, handoff, approvals and capability requests. It never carries a library write outside a capability and never advances a sync cursor.
+
+The local daemon owns every link. The app and the assistant host speak only to their local daemon. A remote peer never receives the daemon owner token, the host key or a general proxy to the local HTTP API.
+
+### Identity and pairing
+
+- Each installation holds one device key and certificate under its private data directory. Backups, sync and copied libraries exclude them. The peer record holds a device ID, name, platform, certificate digest, grants, address candidates and last contact. It stays on the device that stores it.
+- An invitation is one QR code and one short link. It carries a version, all current address candidates, the certificate digest and a single-use code valid for five minutes. The app scans it on devices with a camera and accepts paste elsewhere.
+- The joining device proves the code over TLS that pins the certificate in the invitation, and enrols its own certificate. The inviting device shows the name and platform and asks its owner to accept and select grants. Every later session requires both certificates.
+- Pairing a device and joining its library are separate confirmations. A foreign library keeps the [staged join](../decisions/0137-live-library-join.md).
+- Removing a device closes its sessions immediately and refuses its certificate. Other peers keep working. The learner is told that files already copied to the removed device remain there.
+
+### Reaching a peer
+
+- Peers exchange address candidates while connected: LAN addresses, USB loopback, overlay-network or manual addresses, and an optional relay route. A connection attempt races direct candidates and starts the relay after a short delay. The certificate identifies the peer. The address never does.
+- A relayed session keeps probing for a direct path after a network change, on resume and with bounded backoff. Traffic in progress does not cancel the probe, and an active VPN does not disqualify a local address. Migration drains requests on the old path.
+- Heartbeats detect a dead path within 30 seconds. Every request has a deadline.
+- One device ID has one active session per peer. A duplicate installation receives `replaced` and stops redialing until its owner chooses which copy keeps the identity.
+- The relay forwards the same mutually authenticated TLS bytes between two outbound connections. It sees routing identifiers, timing, sizes and network addresses. It cannot read or alter content. It holds no queue, library object or device certificate. It is off by default and self-hosted from the [cloud command](../../daemon/cmd/coursive-cloud/README.md).
+
+### Grants
+
+| Grant | Allows | Default at pairing |
+| --- | --- | --- |
+| `sync` | Replication v5 over the link | On after the library join |
+| `presence` | Last canvas or lecture position, handoff | On |
+| `approve` | Answer pending cards of the other device | Off |
+| `run` | Request capabilities listed as remote | Off |
+
+A remote approval names the card and the digest of its operation. A changed, answered or expired card refuses it. No grant permits a peer to change trust policy, approval mode, pairings, credentials, provider sign-in or remembered cloud consent. These stay on the device they affect.
+
+### Handoff
+
+- Presence holds device, space, canvas or lecture, position, camera and time. It is held in memory, expires, and is excluded from files, logs and sync. The learner can turn it off per device.
+- **Continue here** waits for the revision that the other device reported. If it has not arrived, the app names the device and offers to open the version already present. Two devices may keep the same canvas open. Concurrent edits follow replication v5.
+
+### Remote work
+
+- A request carries a stable `request_id`, capability, target, arguments and expiry. The executing device resolves its own grants and policy through the [capability gateway](0061-capability-gateway.md). Repeating an ID returns the recorded outcome.
+- `accepted` means that the executor stored the request. A lost reply is `unknown` and is resolved by reading the ID, never by a new request.
+- A request for an unreachable device waits visibly on the requesting device until its expiry. The learner can cancel it. An expired request never runs.
+- The requesting device reports completion only after the resulting files arrive through sync.
+
+### Events
+
+Each event carries the daemon run ID and a sequence. A client resumes with its last sequence. The daemon replays from a bounded buffer or sends `resync` when the gap exceeds it, the run changed or the subscriber fell behind. `resync` refreshes affected readers and preserves the current view and unsaved edits. A device publishes a setting only when its learner changes it, never in response to receiving a different value.
+
+### Interface
+
+One Devices page replaces the separate host and join controls. Each device shows one state: up to date, syncing with a remaining count, offline with the number of edits waiting, or needs attention with one action. Transport names, ports, certificate digests and cursors appear only under details.
+
+### Compatibility
+
+Existing shared-token connections continue until the learner pairs the device again. The host then rotates the shared token once no unpaired client depends on it, after a confirmation that names the devices last seen using it. Folder and WebDAV transports are unchanged.
+
+## Plan
+
+1. Sequence events and add `resync` with no link dependency.
+2. Add device identity, invitations, per-device revocation, candidate racing and the Devices page. Carry replication v5 over the link.
+3. Add presence and handoff, then remote approval and remote capabilities.
+4. Add the relay mode and re-probing. Consider push delivery separately because it needs a third-party service.
+
+Desktop devices accept connections first. Android and iPadOS dial out and accept them only while the operating system keeps the app running. Mutual TLS over a relayed stream uses the Go standard library. Prove HTTP/2 over that stream on every platform before step 2 fixes the wire format.
+
+## Verification
+
+- Fill and stall an event subscriber, restart the daemon and drop the connection between two events. The reader converges without losing an unsaved edit.
+- Pair three daemons, remove one and confirm that only it is refused. Reject an expired, reused or altered invitation, an unknown certificate and a peer that presents the shared token on a control route.
+- Change the host address, sleep and resume both ends, and switch from relay to LAN during an upload. Edits arrive once. Measure time to reconnect and time from save to visible against a recorded baseline before setting targets.
+- Clone a data directory and start both copies. Neither enters a reconnect loop.
+- Cut the link before and after acceptance of a remote request. The operation runs at most once and the requester reads the true outcome.
+- Capture relay traffic in a test and confirm that names, paths, titles and content are absent.
+- Exercise pairing, camera permission, background suspension and local-network permission on real Android and iPadOS devices.
+
+## Evidence
+
+Pending until implementation.
