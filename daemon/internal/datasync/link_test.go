@@ -1,13 +1,16 @@
 package datasync
 
 import (
+	"context"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
@@ -134,5 +137,98 @@ func TestPairedDevicesSyncWithoutTheSharedToken(t *testing.T) {
 	}
 	if strings.Contains(tablet.Status().Last.Error, filepath.Base(address)) {
 		t.Fatal("the message names an address")
+	}
+}
+
+// The other device may be away for days. What waits for it is known here.
+func TestUnsentCountsWhatChangedWithoutAConnection(t *testing.T) {
+	host, phone, tablet := newDevice(t), newDevice(t), newDevice(t)
+	desk, address := linkNode(t, host.Service)
+	if _, err := phone.Unsent(t.Context()); !errors.Is(err, ErrNotConfigured) {
+		t.Fatalf("without a connection: %v", err)
+	}
+	token := strings.Repeat("a", 40)
+	if _, err := host.listen(token); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(host.StopHost)
+	settings := Settings{Kind: "cloud", URL: "https://" + address, TLSPin: desk.ID(), User: "owner", Pass: &token, Folder: "Coursive"}
+	awaitSwitch(t, phone.Service, settings)
+
+	expect := func(when string, want Unsent) {
+		t.Helper()
+		if got, err := phone.Unsent(t.Context()); err != nil || got != want {
+			t.Fatalf("%s: %+v %v", when, got, err)
+		}
+	}
+	const notes, slides = "library/" + testContent + "notes/", "library/" + testContent + "slides/"
+	phone.write(t, notes+"one.md", "one", time.Hour)
+	phone.write(t, notes+"two.md", "two", time.Hour)
+	phone.write(t, slides+"a.md", "a", time.Hour)
+	phone.write(t, slides+"b.md", "b", time.Hour)
+	phone.sync(t)
+	const received = "library/" + testContent + "tablet/c.md"
+	awaitSwitch(t, tablet.Service, settings)
+	tablet.write(t, received, "c", 2*time.Hour)
+	tablet.sync(t)
+	phone.sync(t)
+	if phone.read(received) != "c" {
+		t.Fatal("the other device's file did not arrive")
+	}
+	desk.Close()
+	expect("after a sync", Unsent{Known: true})
+
+	touched, _ := phone.Roots.Abs(slides + "a.md")
+	if err := os.Chtimes(touched, time.Now(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	expect("the same bytes with another time", Unsent{Known: true})
+	phone.write(t, notes+"one.md", "1ne", time.Minute)
+	expect("an edit of the same size", Unsent{Known: true, Items: 1})
+	phone.write(t, notes+"three.md", "three", time.Minute)
+	expect("a second file of the same entry", Unsent{Known: true, Items: 1})
+	phone.write(t, notes+"clip.mp4", "video", time.Minute)
+	if err := os.Remove(touched); err != nil {
+		t.Fatal(err)
+	}
+	expect("a removed file", Unsent{Known: true, Items: 2})
+	phone.write(t, "library/"+testContent+"films/clip.mp4", "video", time.Minute)
+	expect("a video that stays on this device", Unsent{Known: true, Items: 2})
+	if _, err := phone.Sync(t.Context()); err == nil {
+		t.Fatal("the closed device answered")
+	}
+	expect("after a failed round", Unsent{Known: true, Items: 2})
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// A computer that closes during a request is away like any other. The
+// network's own words say nothing to a learner and name the device's ID.
+func TestALinkLostDuringARequestIsAnAbsentDevice(t *testing.T) {
+	lost := func(r *http.Request) (*http.Response, error) {
+		if r.Body != nil {
+			if _, err := io.Copy(io.Discard, r.Body); err != nil {
+				return nil, err
+			}
+		}
+		return nil, io.ErrUnexpectedEOF
+	}
+	link := &CloudTransport{linked: true, endpoint: "https://id/v1/x/", client: &http.Client{Transport: roundTrip(lost)}}
+	if _, err := link.request(t.Context(), "GET", "library.json", nil, ""); err != devicelink.ErrUnreachable {
+		t.Fatalf("a read: %v", err)
+	}
+	if _, err := link.request(t.Context(), "PUT", "objects/a", strings.NewReader("a"), "*"); err != devicelink.ErrUnreachable {
+		t.Fatalf("a write: %v", err)
+	}
+	unreadable := io.MultiReader(strings.NewReader("a"), iotest.ErrReader(os.ErrPermission))
+	if _, err := link.request(t.Context(), "PUT", "objects/a", unreadable, "*"); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("a local file that cannot be read: %v", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := link.request(ctx, "GET", "library.json", nil, ""); errors.Is(err, devicelink.ErrUnreachable) {
+		t.Fatalf("a round that was stopped: %v", err)
 	}
 }

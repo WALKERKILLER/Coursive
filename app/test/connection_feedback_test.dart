@@ -2,7 +2,6 @@ import 'package:coursive/app.dart';
 import 'package:coursive/core/api.dart';
 import 'package:coursive/features/home/canvas_preview.dart';
 import 'package:coursive/features/home/canvas_start.dart';
-import 'package:coursive/features/settings/library_sync_page.dart';
 import 'package:coursive/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,36 +46,6 @@ void main() {
     await t.tap(find.text(l10n.commonRetry));
     expect((taps, retry), (1, 1));
     expect(t.takeException(), isNull);
-  });
-
-  testWidgets('narrow dark pairing instructions can scroll and close', (t) async {
-    t.view.physicalSize = const Size(350, 530);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    await t.pumpWidget(
-      MaterialApp(
-        theme: ThemeData.dark(),
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) =>
-                    const PairingDialog(codes: ['{"url":"https://192.0.2.1:8787","code":"fixture"}'], usb: false),
-              ),
-              child: const Text('pair'),
-            ),
-          ),
-        ),
-      ),
-    );
-    await t.tap(find.text('pair'));
-    await t.pumpAndSettle();
-    expect(find.text(l10n.syncScanHint), findsOneWidget);
-    expect(t.takeException(), isNull);
-    await t.tap(find.text(l10n.commonClose));
-    await t.pumpAndSettle();
-    expect(find.byType(PairingDialog), findsNothing);
   });
 
   testWidgets('empty rename stays in the dialog and makes no write', (t) async {

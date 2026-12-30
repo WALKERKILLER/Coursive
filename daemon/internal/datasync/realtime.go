@@ -123,6 +123,12 @@ func (s *Service) listen(token string) (*replicaHost, error) {
 	mux.Handle("/", replica)
 	// A paired device proves itself with its certificate and never sees the token.
 	linked := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A client that arrives before this computer has published its own
+		// library would make the client's library the shared one.
+		if _, err := h.root.Stat(sum([]byte("owner\x00Coursive")) + "/library.json"); err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		r.Header.Set("Authorization", "Bearer "+token)
 		replica.ServeHTTP(w, r)
 	})
@@ -174,8 +180,13 @@ func (s *Service) ResumeHost() error {
 
 var errOtherConnection = errors.New("此设备已连接其他同步方式。请先断开当前连接，再开启实时主机。")
 
-// Only expiring, single-use invites reach the settings surface.
-func (s *Service) Host(ctx context.Context, usb bool) ([]string, error) {
+// HostReplica makes this computer the one that other devices sync with.
+func (s *Service) HostReplica(ctx context.Context) error {
+	_, err := s.startReplica(ctx)
+	return err
+}
+
+func (s *Service) startReplica(ctx context.Context) (*replicaHost, error) {
 	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" && runtime.GOOS != "linux" {
 		return nil, errors.New("请在桌面端开启同步主机")
 	}
@@ -195,6 +206,15 @@ func (s *Service) Host(ctx context.Context, usb bool) ([]string, error) {
 			s.stopHost()
 			return nil, e
 		}
+	}
+	return h, nil
+}
+
+// Only expiring, single-use invites reach the settings surface.
+func (s *Service) Host(ctx context.Context, usb bool) ([]string, error) {
+	h, e := s.startReplica(ctx)
+	if e != nil {
+		return nil, e
 	}
 	if usb {
 		if e = ReverseUSB(ctx); e != nil {

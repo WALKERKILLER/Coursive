@@ -15,6 +15,8 @@ type Invitation struct {
 // Joining is the progress of using another device's invitation: connecting,
 // waiting for its owner, accepted, declined or failed.
 type Joining struct {
+	// ID is the other device's.
+	ID    string `json:"id"`
 	State string `json:"state"`
 	Name  string `json:"name"`
 	Error string `json:"error"`
@@ -24,6 +26,8 @@ type Joining struct {
 type LinkedDevice struct {
 	Device
 	Grants Grants `json:"grants"`
+	// Offers are the grants that the other device gave this one.
+	Offers Grants `json:"offers"`
 	// State is online, offline, or removed when the other device no longer
 	// accepts this one.
 	State     string   `json:"state"`
@@ -58,7 +62,7 @@ func (n *Node) Devices() Devices {
 			state = "online"
 		}
 		out.Paired = append(out.Paired, LinkedDevice{
-			Device: p.Device, Grants: p.Grants, State: state, PairedAt: p.PairedAt, LastSeen: p.LastSeen,
+			Device: p.Device, Grants: p.Grants, Offers: p.Offers, State: state, PairedAt: p.PairedAt, LastSeen: p.LastSeen,
 			Addresses: append([]string{}, p.Addresses...),
 		})
 	}

@@ -14,6 +14,7 @@ import '../../widgets/states.dart';
 import '../../l10n/l10n.dart';
 import 'download_job.dart';
 import 'local_downloads.dart';
+import 'remote_work.dart';
 export 'file_actions.dart' show confirmDeleteFiles, revealLecture;
 
 class DownloadsPage extends StatefulWidget {
@@ -29,6 +30,21 @@ class _DownloadsPageState extends State<DownloadsPage> {
   /// on the picked jobs only.
   bool _selecting = false;
   final _picked = <String>{};
+
+  late final RemoteWork _elsewhere;
+
+  @override
+  void initState() {
+    super.initState();
+    final app = context.read<AppState>();
+    _elsewhere = RemoteWork((method, path, [body]) => app.api.call(method, path, body), app.events);
+  }
+
+  @override
+  void dispose() {
+    _elsewhere.dispose();
+    super.dispose();
+  }
 
   static bool _pickable(Job j) => j.active || j.state == 'paused' || j.state == 'failed';
 
@@ -241,6 +257,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                       ),
                     ),
                   ),
+                RemoteWorkSection(work: _elsewhere, pad: pad),
                 if (jobs.isEmpty)
                   SliverFillRemaining(
                     hasScrollBody: false,

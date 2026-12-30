@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
+import '../courses/download_sheet.dart' show startTranscript;
 import 'lecture_player.dart';
 import '../../l10n/l10n.dart';
 
@@ -132,10 +132,7 @@ class _OutlineTabState extends State<OutlineTab> with AutomaticKeepAliveClientMi
           title: l10n.outlineNeedsTranscript,
           body: l10n.outlineNeedsTranscriptBody,
           action: FilledButton.tonalIcon(
-            onPressed: () async {
-              await context.read<AppState>().enqueue([ctl.lectureId], ['transcript']);
-              if (context.mounted) showToast(context, l10n.asrQueued);
-            },
+            onPressed: () => startTranscript(context, ctl.lectureId, queued: l10n.asrQueued),
             icon: const Icon(Icons.subject_rounded),
             label: Text(l10n.asrStart),
           ),

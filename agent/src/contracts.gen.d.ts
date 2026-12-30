@@ -42,6 +42,7 @@ export interface UiOutcome {
 	state: string;
 	reason?: string;
 	views?: LeasedView[];
+	values?: any;
 }
 
 export interface LectureMaterials {

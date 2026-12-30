@@ -40,6 +40,7 @@ dependencies:
   archive: ^4.5.1
   pdf: ^3.14.0
   ffi: ^2.2.0
+  qr_code_scanner_plus: ^2.5.0
 
 dev_dependencies:
   flutter_test:

@@ -39,11 +39,7 @@
   "restoreVideo": "恢复视频到本地",
   "drawerSee": "看图",
   "drawerApply": "自动落盘",
-  "syncHostStart": "开启实时主机",
-  "syncHostPair": "无线配对",
-  "syncHostUsb": "USB 直连",
   "syncJoin": "输入配对码",
-  "syncHostHint": "选择本机与另一设备能互通的地址。配对码仅可使用一次，5 分钟内有效。",
   "syncAdopt": "备份并加入",
   "syncForeign": "资料库不同。将本机原库保留在同级目录，切换至备份中的空间和画布。设备设置保留在本机。",
   "syncPin": "TLS 证书指纹（可选）",
@@ -844,7 +840,7 @@
   "deskTrustCourse": "也信任课程「{name}」中的画布",
   "@deskTrustCourse": {"placeholders": {"name": {"type": "String"}}},
   "deskTrustFull": "完全信任已配对的本机助手",
-  "deskTrustFullHelp": "助手可在后台查看本机画布、手写、批注、课件、测验成绩和学习记忆。配对后可直接建课、建课时、将选定文件复制入库、创建或打开画布、编辑卡片与连线、出题、记学习进度、加日程、离线转写、切换应用页面和控制播放，并在配额内下载课时资料。任何完全信任的已配对会话都可凭回执撤销该任务。你也可在操作记录中撤销。",
+  "deskTrustFullHelp": "助手可在后台查看本机画布、手写、批注、课件、测验成绩和学习记忆。配对后可直接建课、建课时、将选定文件复制入库、创建或打开画布、编辑卡片与连线、出题、记学习进度、加日程、离线转写、切换应用页面、控制播放和调整显示与播放设置，并在配额内下载课时资料。任何完全信任的已配对会话都可凭回执撤销该任务。你也可在操作记录中撤销。",
   "deskTrustConsentHelp": "云端解析需你同意。按课程记住的授权仅在完全信任时生效。切换到逐次确认或撤销权限会清除记住的授权，凭据变化后也需再次同意。撤销会保留后续编辑、手写和作答。",
   "deskTrustRevoke": "撤销已有授权，切回每次确认",
   "deskTrustRecent": "近期外部操作",
@@ -6236,8 +6232,6 @@
   "drawerModelMissing": "请先在设置中选择可用的模型。",
   "drawerModelFailed": "回答未完成，请检查模型连接后重试。",
   "canvasNameRequired": "请输入画布名称",
-  "syncScanHint": "用另一台设备扫码，或在同步设置中输入下方配对码。",
-  "syncManualCode": "查看配对码",
   "syncCheckConnection": "同步未完成，请检查连接和资料库访问权限。",
   "actionPermission": "当前没有访问权限，请检查账号或资料库权限。",
   "actionMissing": "找不到这项内容，请刷新后重试。",
@@ -6250,5 +6244,261 @@
   "canvasNoPrevious": "没有更早的视图",
   "canvasNoNext": "没有更新的视图",
   "proposalCardExpired": "这张卡片已过期，请让助手重新生成。",
-  "syncAccountRejected": "WebDAV 账号或应用密码不正确"
+  "syncAccountRejected": "WebDAV 账号或应用密码不正确",
+  "devicesTitle": "我的设备",
+  "devicesPairTile": "配对手机、平板或另一台电脑",
+  "devicesPairHint": "扫码一次，之后自动连接和同步",
+  "devicesIntro": "配对的设备各自保存完整的资料库，离线也能学习，连上后自动同步。",
+  "devicesSelf": "本机：{name}",
+  "@devicesSelf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesAdd": "添加设备",
+  "devicesScan": "扫描配对码",
+  "devicesEnterHint": "在另一台设备的「我的设备」中选择「添加设备」，再复制配对码到这里。",
+  "devicesConnect": "连接",
+  "devicesPaired": "已配对",
+  "devicesNoneComputer": "还没有配对的设备。选择「添加设备」，再用手机或平板扫码。",
+  "devicesNonePhone": "还没有配对的设备。在电脑上打开「我的设备」并选择「添加设备」，再扫描显示的配对码。",
+  "devicesWaiting": "请在另一台设备上确认连接",
+  "devicesDeclined": "另一台设备拒绝了连接",
+  "devicesUnnamed": "未命名设备",
+  "devicesJoining": "正在加入资料库…",
+  "devicesRemovedHere": "对方已移除这台设备，请重新配对",
+  "devicesOffline": "离线 · 上次连接 {time}",
+  "@devicesOffline": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesOfflineUnsent": "离线 · {count} 项改动等待同步 · 上次连接 {time}",
+  "@devicesOfflineUnsent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesSyncingLeft": "正在同步 · 还剩 {count} 项",
+  "@devicesSyncingLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "devicesUpToDate": "已同步 · {time}",
+  "@devicesUpToDate": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesNotJoined": "已连接，尚未加入它的资料库",
+  "devicesJoin": "加入资料库",
+  "devicesShared": "已连接 · 共享资料库",
+  "devicesNotShared": "已连接 · 未共享资料库",
+  "devicesShare": "共享资料库",
+  "devicesShareHint": "这台设备可以读取和修改全部课程、笔记与对话",
+  "devicesAddresses": "地址：{value}",
+  "@devicesAddresses": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesFingerprint": "证书指纹：{value}",
+  "@devicesFingerprint": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesRemove": "移除设备",
+  "devicesRemoveTitle": "移除「{name}」？",
+  "@devicesRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesRemoveBody": "它将立即断开，重新配对前不能再连接。已经同步到那台设备的文件会保留在那里。",
+  "devicesReplaceTitle": "改为与「{name}」同步？",
+  "@devicesReplaceTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesReplaceBody": "当前同步：{current}。切换后只与「{name}」同步，两边已有的文件都会保留。",
+  "@devicesReplaceBody": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesReplace": "切换",
+  "devicesInviteNetwork": "让两台设备连接同一网络",
+  "devicesInviteUsb": "用 USB 连接平板，并在平板上允许 USB 调试",
+  "devicesInviteScan": "在另一台设备上打开 设置 › 数据与同步 › 我的设备，扫描配对码",
+  "devicesInviteLife": "配对码 5 分钟内有效，只能使用一次",
+  "devicesNewCode": "重新生成",
+  "devicesCode": "配对码",
+  "devicesCopyCode": "复制配对码",
+  "devicesUseUsb": "改用 USB",
+  "devicesUseNetwork": "改用网络",
+  "devicesRequest": "「{name}」请求连接",
+  "@devicesRequest": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesRequestHint": "请确认这是你自己的设备。",
+  "devicesAccept": "允许连接",
+  "devicesDecline": "拒绝",
+  "devicesScanHint": "将电脑上显示的配对码放入框内",
+  "devicesOtherCode": "这不是 Coursive 配对码，请扫描「添加设备」中显示的配对码",
+  "devicesCameraDenied": "没有相机权限。请在系统设置中允许 Coursive 使用相机，或返回并输入配对码。",
+  "continueHere": "在此继续",
+  "continueFrom": "在「{device}」上打开 · {ago}",
+  "@continueFrom": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      },
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "continueUnknown": "尚未同步到本机的内容",
+  "continueWait": "正在等待「{device}」的最新修改",
+  "@continueWait": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "continueWaitBody": "修改到达后会自动打开。也可以先打开本机已有的版本，之后仍会同步。",
+  "continueWaitNew": "这项内容还没有同步到本机，到达后会自动打开。",
+  "continueLocal": "打开本机版本",
+  "devicesPresence": "共享上次打开的位置",
+  "devicesPresenceHint": "这台设备可以接着打开我在本机看的画布或课程",
+  "remoteCardFrom": "来自「{device}」",
+  "@remoteCardFrom": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteCardLocal": "请在「{device}」上确认",
+  "@remoteCardLocal": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesApprove": "允许处理助手的请求",
+  "devicesApproveHint": "本机上等待确认的操作也会显示在这台设备，可以同意或忽略。授权设置、账号和云端上传仍需在本机确认",
+  "devicesRun": "允许交给本机处理任务",
+  "devicesRunHint": "这台设备可以让本机下载 PPT 截图或转写课程，完成后同步过去。使用本机的登录状态、转写设置和存储空间",
+  "remoteWorkHere": "在这台设备上",
+  "remoteWorkOn": "交给「{device}」",
+  "@remoteWorkOn": {
+    "placeholders": {
+      "device": {}
+    }
+  },
+  "remoteWorkOnOffline": "交给「{device}」（未连接）",
+  "@remoteWorkOnOffline": {
+    "placeholders": {
+      "device": {}
+    }
+  },
+  "remoteWorkSaved": "由所选设备处理，完成后同步到这里",
+  "remoteWorkNoVideo": "视频需要在那台设备上下载",
+  "remoteWorkAsrHint": "使用那台设备的转写设置",
+  "remoteWorkAsk": "交给「{device}」",
+  "@remoteWorkAsk": {
+    "placeholders": {
+      "device": {}
+    }
+  },
+  "remoteWorkAsked": "已交给「{device}」，可在「下载」中查看进度",
+  "@remoteWorkAsked": {
+    "placeholders": {
+      "device": {}
+    }
+  },
+  "remoteWorkAskedLater": "「{device}」24 小时内连接后会开始处理",
+  "@remoteWorkAskedLater": {
+    "placeholders": {
+      "device": {}
+    }
+  },
+  "remoteWorkSection": "其他设备上的任务",
+  "remoteWorkClear": "清除已结束",
+  "remoteWorkForget": "移除记录",
+  "remoteWorkWaiting": "等待「{device}」连接，{time}后失效",
+  "@remoteWorkWaiting": {
+    "placeholders": {
+      "device": {},
+      "time": {}
+    }
+  },
+  "remoteWorkUnknown": "正在确认「{device}」是否收到",
+  "@remoteWorkUnknown": {
+    "placeholders": {
+      "device": {}
+    }
+  },
+  "remoteWorkRunning": "「{device}」正在处理",
+  "@remoteWorkRunning": {
+    "placeholders": {
+      "device": {}
+    }
+  },
+  "remoteWorkProgress": "「{device}」正在处理 · {percent}%",
+  "@remoteWorkProgress": {
+    "placeholders": {
+      "device": {},
+      "percent": {}
+    }
+  },
+  "remoteWorkArriving": "「{device}」已完成，等待同步到这台设备",
+  "@remoteWorkArriving": {
+    "placeholders": {
+      "device": {}
+    }
+  },
+  "remoteWorkDone": "已同步到这台设备",
+  "remoteWorkExpired": "「{device}」一直没有连接，任务已过期",
+  "@remoteWorkExpired": {
+    "placeholders": {
+      "device": {}
+    }
+  }
 }

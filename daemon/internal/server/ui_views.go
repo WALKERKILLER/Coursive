@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"net/http"
+	"reflect"
 	"regexp"
 	"slices"
 	"sync"
@@ -95,6 +96,13 @@ type leasedView struct {
 type uiViews struct {
 	mu    sync.Mutex
 	items map[string]leasedView
+	last  lastView
+}
+
+// lastView is the lecture or canvas the learner last had in front of them.
+type lastView struct {
+	uiView
+	at time.Time
 }
 
 func (u *uiViews) report(id string, v uiView, now time.Time) (leasedView, error) {
@@ -111,9 +119,28 @@ func (u *uiViews) report(id string, v uiView, now time.Time) (leasedView, error)
 	if !ok || !current.sameTarget(v) {
 		current.Epoch = rand.Text()
 	}
+	// A renewal of an unchanged view says nothing about where the learner is.
+	if v.Foreground && (v.Canvas != "" || v.Lecture != "") && !reflect.DeepEqual(current.uiView, v) {
+		u.last = lastView{v, now}
+	}
 	current.id, current.uiView, current.until = id, v, now.Add(uiViewLease)
 	u.items[id] = current
 	return current, nil
+}
+
+// worked notes an edit, which can keep the learner in one place for long.
+func (u *uiViews) worked(canvas string, now time.Time) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.last.Canvas == canvas {
+		u.last.at = now
+	}
+}
+
+func (u *uiViews) lastView() lastView {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.last
 }
 
 func (u *uiViews) expire(now time.Time) {
@@ -173,9 +200,16 @@ func (s *Server) reportView(w http.ResponseWriter, r *http.Request) (any, error)
 	if !v.valid() {
 		return nil, badRequest("无效的窗口状态")
 	}
+	before := s.views.lastView()
 	leased, err := s.views.report(id, v, time.Now())
 	if err != nil {
 		return nil, err
+	}
+	if s.Data != nil && s.Data.Link != nil {
+		// Leaving a page passes on where it was left.
+		if last := s.views.lastView(); !last.sameTarget(before.uiView) || !v.Foreground {
+			s.Data.Link.Moved()
+		}
 	}
 	return uiLease{leased.Epoch}, nil
 }
