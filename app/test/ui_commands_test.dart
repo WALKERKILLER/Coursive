@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
@@ -7,9 +9,11 @@ import 'package:coursive/core/ui_views.dart';
 import 'package:coursive/features/assistant/bot_ops.dart';
 import 'package:coursive/features/assistant/ui_command_inbox.dart';
 import 'package:coursive/l10n/l10n.dart';
+import 'package:coursive/theme/prefs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/study_canvas.dart';
 
@@ -139,5 +143,67 @@ void main() {
     screen.dispose();
     players.dispose();
     await app.bus.close();
+  });
+
+  testWidgets('settings are read, replaced with their old values, and restored', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await UiPrefs.load();
+    late BuildContext context;
+    await t.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: prefs,
+        child: Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    Future<OpOutcome> run(Map<String, dynamic> op) => BotOps.run(context, {'op': 'settings', ...op});
+
+    // Every setting that assistants are told about exists here, with a value
+    // that its own description allows.
+    final registry = jsonDecode(File('../agent/src/tool-registry/capabilities.json').readAsStringSync()) as Map;
+    final change = (registry['capabilities'] as List).firstWhere((c) => (c as Map)['id'] == 'settings.change') as Map;
+    final properties = ((change['input'] as Map)['properties'] as Map).cast<String, Map>();
+    final read = await run({'read': properties.keys.toList()});
+    expect(read.state, 'done');
+    for (final MapEntry(:key, value: schema) in properties.entries) {
+      final value = read.values![key];
+      expect(
+        switch (schema['type']) {
+          'boolean' => value is bool,
+          'string' => (schema['enum'] as List).contains(value),
+          _ => value is num && value >= (schema['minimum'] as num) && value <= (schema['maximum'] as num),
+        },
+        isTrue,
+        reason: '$key: $value',
+      );
+    }
+
+    // JSON has no separate type for whole numbers.
+    final done = await run({
+      'set': {'textScale': 1.2, 'defaultSpeed': 2, 'seekStepSec': 15, 'chatBubbles': true},
+    });
+    expect(done.state, 'done');
+    expect(done.values, {'textScale': 1.0, 'defaultSpeed': 1.0, 'seekStepSec': 10});
+    expect((prefs.textScale, prefs.defaultSpeed, prefs.seekStepSec), (1.2, 2.0, 15));
+    final again = await run({
+      'set': {'textScale': 1.2},
+    });
+    expect(again.state, 'unchanged');
+    expect(again.values, isEmpty);
+
+    // The learner has moved one of them since.
+    prefs.update((p) => p.textScale = 1.3);
+    final undone = await run({
+      'set': done.values,
+      'expected': {'textScale': 1.2, 'defaultSpeed': 2, 'seekStepSec': 15},
+    });
+    expect(undone.state, 'done');
+    expect(undone.values, {'textScale': 1.3});
+    expect((prefs.textScale, prefs.defaultSpeed, prefs.seekStepSec), (1.3, 1.0, 10));
+    await t.pumpWidget(const SizedBox());
   });
 }

@@ -234,3 +234,17 @@ func TestWebHostAssetCookieFollowsTransport(t *testing.T) {
 		}
 	}
 }
+
+func TestGrantedPathKeepsItsSpelling(t *testing.T) {
+	g := &ProviderGrants{saved: map[string]providerGrant{"x": {Reference: "ref", Origins: []string{"https://models.test"}}}}
+	for _, p := range []string{"/v1beta/models/gemini:streamGenerateContent", "/v1/models/a,b;c!d*e(f)'g", "/v1/x@1/y/"} {
+		target, ok := g.lookup("ref", "POST", &url.URL{Scheme: "https", Host: "models.test", Path: p})
+		if !ok || target.URL.Path != p {
+			t.Fatalf("%s: got %v, %v", p, target.URL, ok)
+		}
+		sent, err := url.Parse(target.URL.String())
+		if err != nil || sent.Path != p {
+			t.Fatalf("%s: sent as %v, %v", p, sent, err)
+		}
+	}
+}

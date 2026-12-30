@@ -181,12 +181,20 @@ func (c *Client) do(ctx context.Context, method, p string, body io.Reader, size 
 	if hc == nil {
 		hc = http.DefaultClient
 	}
-	// A collection redirect may add a slash, but cannot select another server.
+	// Only this server may handle a change. Some servers answer a download with
+	// a link to their storage: follow it without the account and never down to
+	// plain HTTP.
 	client := *hc
 	client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
 		first := via[0].URL
-		if next.URL.User != nil || next.URL.Scheme != first.Scheme || next.URL.Host != first.Host {
+		if next.URL.User != nil || next.URL.Scheme != first.Scheme && next.URL.Scheme != "https" {
 			return http.ErrUseLastResponse
+		}
+		if next.URL.Scheme != first.Scheme || next.URL.Host != first.Host {
+			if method != http.MethodGet {
+				return http.ErrUseLastResponse
+			}
+			next.Header.Del("Authorization")
 		}
 		if hc.CheckRedirect != nil {
 			return hc.CheckRedirect(next, via)

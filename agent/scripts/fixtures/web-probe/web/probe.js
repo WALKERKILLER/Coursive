@@ -76,7 +76,7 @@
 	await attempt("iframeLoopback", () => {
 		const f = document.createElement("iframe");
 		const p = loads(f);
-		f.src = `https://127.0.0.1:${port}/api/health`;
+		f.src = `${daemon}/api/health`;
 		document.body.append(f);
 		return settle(p, 800).then(() => f.contentDocument?.body?.textContent || Promise.reject(new Error("blocked")));
 	});

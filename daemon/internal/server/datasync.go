@@ -296,6 +296,9 @@ func (s *Server) publishAgentTaskIndex(w http.ResponseWriter, r *http.Request) (
 }
 
 func (s *Server) syncRun(action string) (any, error) {
+	if action != "flush" && s.Data.Link != nil {
+		s.Data.Link.Wake() // The learner came back, or asked.
+	}
 	st := s.Data.Status()
 	run := s.Data.Sync
 	if action != "run" {

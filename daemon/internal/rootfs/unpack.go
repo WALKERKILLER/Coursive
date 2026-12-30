@@ -44,7 +44,7 @@ func Unpack(r io.Reader, dir, want string, progress func(int64)) error {
 	}
 	defer gz.Close()
 	if err := vault.ExtractTar(gz, dir, vault.ExtractOptions{
-		Overwrite: true, AllowRelativeSymlinks: true, CopyHardlinks: true, IgnoreSpecialFiles: true,
+		Overwrite: true, AllowGuestSymlinks: true, CopyHardlinks: true, IgnoreSpecialFiles: true,
 	}); err != nil {
 		return err
 	}

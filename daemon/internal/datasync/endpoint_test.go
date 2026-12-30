@@ -130,30 +130,62 @@ func TestCloudBuildsSeparateListAndObjectURLs(t *testing.T) {
 	resp.Body.Close()
 }
 
-func TestWebDAVRedirectStaysOnConfiguredOrigin(t *testing.T) {
-	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		t.Error("followed redirect to unconfigured server")
+func TestWebDAVRedirects(t *testing.T) {
+	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || r.Header.Get("Authorization") != "" {
+			t.Errorf("another server got %s with credentials %v", r.Method, r.Header.Get("Authorization") != "")
+		}
+		io.WriteString(w, "stored")
 	}))
-	defer other.Close()
+	defer storage.Close()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/dav":
 			http.Redirect(w, r, "/dav/", http.StatusTemporaryRedirect)
 		case "/dav/":
+			if _, _, ok := r.BasicAuth(); !ok {
+				t.Error("the same server lost the account")
+			}
 			io.WriteString(w, "ok")
 		default:
-			http.Redirect(w, r, other.URL, http.StatusTemporaryRedirect)
+			http.Redirect(w, r, storage.URL, http.StatusTemporaryRedirect)
 		}
 	}))
 	defer srv.Close()
 	base, _ := url.Parse(srv.URL)
-	dav := Client{Base: base, HC: srv.Client()}
-	body, _, err := dav.Get(t.Context(), "dav")
-	if err != nil {
-		t.Fatal(err)
+	dav := Client{Base: base, User: "user", Pass: "secret", HC: srv.Client()}
+	for p, want := range map[string]string{"dav": "ok", "elsewhere": "stored"} {
+		body, _, err := dav.Get(t.Context(), p)
+		if err != nil {
+			t.Fatal(p, err)
+		}
+		got, _ := io.ReadAll(body)
+		body.Close()
+		if string(got) != want {
+			t.Fatalf("%s: got %q", p, got)
+		}
 	}
-	body.Close()
-	if _, _, err := dav.Get(t.Context(), "elsewhere"); err == nil {
-		t.Fatal("accepted cross-origin redirect")
+	for _, method := range []string{"PUT", "DELETE", "MKCOL", "PROPFIND"} {
+		res, err := dav.do(t.Context(), method, "elsewhere", nil, 0, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusTemporaryRedirect {
+			t.Errorf("%s followed a redirect to another server", method)
+		}
+	}
+}
+
+func TestWebDAVRefusesRedirectDownToHTTP(t *testing.T) {
+	plain := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("followed an HTTPS redirect to plain HTTP")
+	}))
+	defer plain.Close()
+	srv := httptest.NewTLSServer(http.RedirectHandler(plain.URL, http.StatusFound))
+	defer srv.Close()
+	base, _ := url.Parse(srv.URL)
+	if _, _, err := (&Client{Base: base, HC: srv.Client()}).Get(t.Context(), "file"); err == nil {
+		t.Fatal("accepted a downgrade")
 	}
 }

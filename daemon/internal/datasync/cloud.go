@@ -13,6 +13,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/cloudsync"
@@ -93,6 +94,22 @@ func (s *Service) linkedStorage(c config) (*folderStorage, error) {
 	}}, nil
 }
 
+// sentBody tells a local file that could not be read from a lost connection.
+type sentBody struct {
+	io.ReadCloser
+	broken atomic.Bool
+}
+
+func (b *sentBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		b.broken.Store(true)
+	}
+	return n, err
+}
+
+func (b *sentBody) failed() bool { return b != nil && b.broken.Load() }
+
 func (f *CloudTransport) close() { f.client.CloseIdleConnections() }
 
 func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Reader, condition string) (*http.Response, error) {
@@ -130,6 +147,11 @@ func (f *CloudTransport) send(req *http.Request, condition string) (*http.Respon
 	} else if condition != "" {
 		req.Header.Set("If-Match", condition)
 	}
+	var body *sentBody
+	if f.linked && req.Body != nil {
+		body = &sentBody{ReadCloser: req.Body}
+		req.Body = body
+	}
 	resp, err := f.client.Do(req)
 	for _, known := range []error{devicelink.ErrUnreachable, devicelink.ErrRemoved} {
 		if errors.Is(err, known) {
@@ -137,6 +159,9 @@ func (f *CloudTransport) send(req *http.Request, condition string) (*http.Respon
 		}
 	}
 	if err != nil {
+		if f.linked && req.Context().Err() == nil && !body.failed() {
+			return nil, devicelink.ErrUnreachable // The other device went away during the request.
+		}
 		return nil, err
 	}
 	if conditionalRead && resp.StatusCode == http.StatusNotModified {

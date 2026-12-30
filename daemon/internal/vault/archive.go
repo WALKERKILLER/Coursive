@@ -25,6 +25,7 @@ type ExtractOptions struct {
 	MaxEntries            int
 	Overwrite             bool
 	AllowRelativeSymlinks bool
+	AllowGuestSymlinks    bool // a root file system: absolute targets are resolved inside it
 	CopyHardlinks         bool
 	IgnoreSpecialFiles    bool
 	Private               bool // owner-only permissions for plugin staging
@@ -205,6 +206,17 @@ func (x *extractor) file(rel string, mode os.FileMode, size int64, r io.Reader) 
 }
 
 func (x *extractor) symlink(rel, link string) error {
+	if x.AllowGuestSymlinks {
+		// The guest resolves its own links. Extraction never follows one, so
+		// a target outside dest cannot receive a later entry.
+		if link == "" || strings.ContainsRune(link, 0) {
+			return fmt.Errorf("非法链接目标 %q", link)
+		}
+		if err := x.prepare(rel); err != nil {
+			return err
+		}
+		return x.root.Symlink(link, filepath.FromSlash(rel))
+	}
 	if link == "" || strings.ContainsAny(link, "\x00\\:") || strings.HasPrefix(link, "/") ||
 		filepath.IsAbs(link) || filepath.VolumeName(link) != "" {
 		return fmt.Errorf("非法链接目标 %q", link)
@@ -303,7 +315,7 @@ func ExtractTar(r io.Reader, dest string, opts ExtractOptions) error {
 				}
 			}
 		case tar.TypeSymlink:
-			if !opts.AllowRelativeSymlinks {
+			if !opts.AllowRelativeSymlinks && !opts.AllowGuestSymlinks {
 				return fmt.Errorf("不允许符号链接 %q", h.Name)
 			}
 			if rel != "" {

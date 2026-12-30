@@ -191,9 +191,8 @@ func (g *ProviderGrants) lookup(reference, method string, u *url.URL) (providerT
 				for i, part := range rawParts {
 					escaped[i] = url.PathEscape(part)
 				}
-				joined := "/" + strings.Join(escaped, "/")
-				target.Path = joined
-				target.RawPath = joined
+				target.Path = "/" + strings.Join(rawParts, "/")
+				target.RawPath = "/" + strings.Join(escaped, "/")
 			}
 			return providerTarget{grant, target}, true
 		}
