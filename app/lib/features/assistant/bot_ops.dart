@@ -35,8 +35,9 @@ const _tabTargets = {
   'settings': Tabs.settings,
 };
 
-/// done, stale, refused or failed (docs/specs/0061-capability-gateway.md).
-typedef OpOutcome = ({String state, String reason});
+/// done, unchanged, stale, refused or failed, and the settings that were read
+/// or replaced (docs/specs/0061-capability-gateway.md).
+typedef OpOutcome = ({String state, String reason, Map<String, Object?>? values});
 
 /// Runs operations and remembers where the user was, for 返回.
 abstract final class BotOps {
@@ -50,7 +51,7 @@ abstract final class BotOps {
   static Future<OpOutcome> run(BuildContext context, Map<String, dynamic> op) async {
     OpOutcome failed(String state, String reason) {
       if (context.mounted) showToast(context, reason, kind: ToastKind.warning);
-      return (state: state, reason: reason);
+      return (state: state, reason: reason, values: null);
     }
 
     switch (op['op']) {
@@ -82,10 +83,37 @@ abstract final class BotOps {
       case 'prefs':
         final set = (op['set'] as Map?)?.cast<String, dynamic>();
         if (set != null && set.isNotEmpty) context.read<UiPrefs>().applyJson(set);
+      case 'settings':
+        return _settings(context.read<UiPrefs>(), op) ?? failed('failed', l10n.commonFailed);
       default:
-        return (state: 'refused', reason: '${op['op']}');
+        return (state: 'refused', reason: '${op['op']}', values: null);
     }
-    return (state: 'done', reason: '');
+    return (state: 'done', reason: '', values: null);
+  }
+
+  /// Reads the settings named in `read`, or replaces those in `set` and
+  /// returns what they were. With `expected`, an undo, a setting that has
+  /// another value by now stays and is returned instead.
+  static OpOutcome? _settings(UiPrefs prefs, Map<String, dynamic> op) {
+    final now = prefs.toJson();
+    if (op['read'] case final List keys) {
+      return (state: 'done', reason: '', values: {for (final key in keys) '$key': now[key]});
+    }
+    final set = (op['set'] as Map).cast<String, Object?>();
+    final expected = (op['expected'] as Map?)?.cast<String, Object?>();
+    final change = <String, Object?>{}, kept = <String, Object?>{};
+    for (final MapEntry(:key, :value) in set.entries) {
+      if (now[key] == value) continue;
+      final mine = expected == null || now[key] == expected[key];
+      (mine ? change : kept)[key] = value;
+    }
+    final before = {for (final key in change.keys) key: now[key]};
+    if (change.isNotEmpty && !prefs.applyJson(change)) return null;
+    return (
+      state: change.isEmpty ? 'unchanged' : 'done',
+      reason: '',
+      values: expected == null ? before : {for (final key in kept.keys) key: now[key]},
+    );
   }
 
   static bool _open(BuildContext context, Map<String, dynamic> op) {

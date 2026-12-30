@@ -118,16 +118,19 @@ class UiCommandReport {
     required this.view,
     required this.state,
     this.reason,
+    this.values,
   });
 
   final String view;
   final String state;
   final String? reason;
+  final Object? values;
 
   Map<String, Object?> toJson() => {
     'view': view,
     'state': state,
     'reason': ?reason,
+    'values': ?values,
   };
 }
 
