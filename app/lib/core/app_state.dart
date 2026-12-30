@@ -309,9 +309,27 @@ class AppState extends ChangeNotifier
           session: next,
         );
     _api = client;
+    _lastEvent = null;
     _connectEvents();
     _receiveStatus(status);
     if (migrating) return;
+    // The library identity is now confirmed. None of these reads needs to
+    // wait for another read, an agent connection or a folder grant renewal.
+    _restoringFolderBridge = defaultTargetPlatform == TargetPlatform.android;
+    await Future.wait([
+      _reload(client),
+      if (_restoringFolderBridge) () async {
+        try {
+          await _restoreFolderBridge();
+        } finally {
+          if (!_disposed && _api == client) _restoringFolderBridge = false;
+        }
+      }(),
+    ]);
+  }
+
+  /// Reads everything this object keeps from the daemon.
+  Future<void> _reload(Api client) async {
     bool current() => !_disposed && _api == client;
     Future<void> run(Future<void> Function() task) async {
       try {
@@ -320,19 +338,22 @@ class AppState extends ChangeNotifier
         debugPrint('init failed: ${e.runtimeType}');
       }
     }
-    // The library identity is now confirmed. None of these reads needs to
-    // wait for another read, an agent connection or a folder grant renewal.
-    _restoringFolderBridge = defaultTargetPlatform == TargetPlatform.android;
     await Future.wait([
       loadCourses(quiet: true),
       loadSources(),
       run(() async {
         final js = jsonList(await client.get('/api/jobs'));
         if (!current()) return;
+        final next = {
+          for (final e in js) '${(e as Map)['id']}': Job(e.cast<String, dynamic>()),
+        };
+        // An event may have been faster than this read.
+        for (final j in jobs.values) {
+          if ((next[j.id]?.updatedAt ?? j.updatedAt) < j.updatedAt) next[j.id] = j;
+        }
         jobs
           ..clear()
-          ..addEntries(js.map((e) => Job((e as Map).cast<String, dynamic>()))
-              .map((j) => MapEntry(j.id, j)));
+          ..addAll(next);
         notifyListeners();
       }),
       run(() async {
@@ -341,12 +362,12 @@ class AppState extends ChangeNotifier
         unreadNotifications = (notes['unread'] as num?)?.toInt() ?? 0;
         notifyListeners();
       }),
-      if (_restoringFolderBridge) run(() async {
-        try {
-          await _restoreFolderBridge();
-        } finally {
-          if (current()) _restoringFolderBridge = false;
-        }
+      run(() async {
+        final seen = _syncEvents;
+        final sync = await client.get('/api/sync') as Map;
+        if (!current() || seen != _syncEvents) return;
+        syncing = sync['running'] == true;
+        notifyListeners();
       }),
     ]);
   }
@@ -464,9 +485,7 @@ class AppState extends ChangeNotifier
 
   void _connectEvents() {
     _sse?.cancel();
-    _sse = api
-        .sse('/api/events')
-        .listen(_onEvent, onError: (_) => _reconnect(), onDone: _reconnect);
+    _sse = api.daemonEvents(after: _lastEvent).listen(_onEvent);
   }
 
   void _reconnect() {
@@ -477,9 +496,28 @@ class AppState extends ChangeNotifier
     });
   }
 
+  String? _lastEvent;
+  int _syncEvents = 0;
+
+  /// Reads the state again after events were lost.
+  Future<void> _recover() async {
+    parsing = 0;
+    await Future.wait([_reload(api), refreshHealth()]);
+    if (health['agent'] case final Map<String, Object?> description) {
+      agent = description;
+    }
+    if (health['upgrade'] case final Map<String, Object?> status) {
+      _receiveStatus(status);
+    }
+    if (!_disposed) notifyListeners();
+  }
+
   void _onEvent(Map<String, dynamic> e) {
+    if (e['id'] case final String id) _lastEvent = id;
     final Object? data = e['data'];
     switch (e['type']) {
+      case DaemonEvent.resync:
+        unawaited(_recover());
       case 'upgrade':
       case 'quiescing':
       case 'library_switched':
@@ -502,6 +540,7 @@ class AppState extends ChangeNotifier
         notifyListeners();
       case 'sync_progress':
       case 'sync_done':
+        _syncEvents++;
         final running = e['type'] == 'sync_progress';
         if (!running && data is Map && data['rebind'] == true &&
             defaultTargetPlatform == TargetPlatform.android) {

@@ -38,7 +38,7 @@ class _QuizCardState extends State<QuizCard> {
     if (!widget.live) return;
     _refresh();
     _sub = context.read<AppState>().events.listen((e) {
-      if (e['type'] == 'quizzes_changed' && (e['data'] as Map?)?['id'] == _quiz.id) _refresh();
+      if (e['type'] == DaemonEvent.resync || e['type'] == 'quizzes_changed' && (e['data'] as Map?)?['id'] == _quiz.id) _refresh();
     });
   }
 
@@ -147,7 +147,7 @@ class _QuizListState extends State<QuizList> {
     super.initState();
     _load();
     _sub = context.read<AppState>().events.listen((e) {
-      if (e['type'] == 'quizzes_changed') _load();
+      if (e.concerns(const {'quizzes_changed'})) _load();
     });
   }
 

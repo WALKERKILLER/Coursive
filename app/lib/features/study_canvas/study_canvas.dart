@@ -201,31 +201,19 @@ class StudyCanvasState extends State<StudyCanvas>
     _canvasScope.drawer.loadLayout();
   }
 
-  Timer? _eventRetry;
-  int _retryDelayMs = 500;
-
   void _listenForCanvasChanges() {
     final persistence = _canvasScope.repository.persistence;
-    _eventRetry?.cancel();
     unawaited(persistence.syncSubscription?.cancel());
-
-    void reconnect() {
-      if (!mounted || _eventRetry?.isActive == true) return;
-      _eventRetry = Timer(Duration(milliseconds: _retryDelayMs), () {
-        if (!mounted) return;
-        _listenForCanvasChanges();
-        // Events are live only. Recheck the open document for edits made
-        // while disconnected, using the same pen and unsaved-edit barrier.
-        unawaited(_canvasScope.repository.refreshFromSync(targeted: true, refreshNotes: true));
-      });
-      if (_retryDelayMs < 4000) _retryDelayMs *= 2;
-    }
-
-    persistence.syncSubscription = widget.api.sse('/api/events').listen((e) {
-      _retryDelayMs = 500;
+    persistence.syncSubscription = widget.api.daemonEvents().listen((e) {
       final data = e['data'] as Map?;
-      if(e['type']=='canvas_changed'||e['type']=='sync_done'||e['type']=='desk_changed'){
+      if (e.concerns(const {'canvas_changed', 'sync_done', 'desk_changed'})) {
         portalChanges(_canvasScope).value++;
+      }
+      if (e['type'] == DaemonEvent.resync) {
+        // Recheck the open document for missed edits, using the same pen
+        // and unsaved-edit barrier.
+        unawaited(_canvasScope.repository.refreshFromSync(targeted: true, refreshNotes: true));
+        unawaited(_canvasScope.desk.loadDeskDrafts());
       }
       if(e['type']=='canvas_transfer' && (data?['source']==widget.canvasId||data?['target']==widget.canvasId) &&
           !_canvasScope.edits.selectionBusy){
@@ -257,7 +245,7 @@ class StudyCanvasState extends State<StudyCanvas>
       } else if (e['type'] == 'sync_done' && data?['targeted'] != true && (data?['downloaded'] as num? ?? 0) > 0) {
         unawaited(_canvasScope.repository.refreshFromSync(refreshNotes: true));
       }
-    }, onError: (_) => reconnect(), onDone: reconnect, cancelOnError: true);
+    });
   }
 
   @override
@@ -363,7 +351,6 @@ class StudyCanvasState extends State<StudyCanvas>
     if (_canvasScope.repository.hasUnsavedEdits) {
       unawaited(_canvasScope.repository.checkpointRecoveryDraft(_canvasScope.document!));
     }
-    _eventRetry?.cancel();
     _canvasScope.repository.persistence.syncSubscription?.cancel();
     _canvasScope.edits.highlightTimer?.cancel();
     _canvasScope.input.resetShape();

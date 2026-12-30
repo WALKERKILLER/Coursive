@@ -30,12 +30,12 @@ class _CourseDocumentsState extends State<CourseDocuments> {
     super.initState();
     documents = load();
     events = context.read<AppState>().events.listen((e) {
-      if (const {
+      if (e.concerns(const {
         'canvas_changed',
         'notes_changed',
         'library_changed',
         'sync_done',
-      }.contains(e['type'])) {
+      })) {
         refresh();
       }
     });

@@ -52,7 +52,9 @@ class InterruptedCanvasApi extends fixture.FixtureApi {
     Object? body,
   }) {
     if (path != '/api/events') return super.sse(path, method: method, body: body);
-    return connections++ == 0 ? first.stream : syncEvents.stream;
+    if (connections++ == 0) return first.stream;
+    scheduleMicrotask(() => syncEvents.add({'type': 'hello', 'data': null, 'id': 'run-1'}));
+    return syncEvents.stream;
   }
 }
 

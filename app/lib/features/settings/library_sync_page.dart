@@ -323,7 +323,7 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
           } else {
             _progress.value = _map(e['data']);
           }
-        case 'sync_done' || 'sync_changed':
+        case 'sync_done' || 'sync_changed' || DaemonEvent.resync:
           _load();
       }
     });

@@ -61,7 +61,7 @@ class _RuntimeSetupCardState extends State<RuntimeSetupCard> {
         final install = (e['data'] as Map).cast<String, dynamic>();
         setState(() => _st = _st!.withInstall(install));
         if (install['state'] == 'done' || install['state'] == 'failed') _load();
-      } else if (e['type'] == 'agent') {
+      } else if (e.concerns(const {'agent'})) {
         _load();
       }
     });

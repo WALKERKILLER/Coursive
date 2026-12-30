@@ -9,22 +9,10 @@ import '../l10n/l10n.dart';
 class BackgroundWork {
   BackgroundWork(this.app, {Future<void> Function(bool on, String? text)? apply}) : _apply = apply ?? ((on, text) => AndroidBridge.keepAlive(on, text: text)) {
     app.addListener(_update);
-    app.events.listen((e) {
-      switch (e['type']) {
-        case 'sync_progress':
-          _syncing = true;
-        case 'sync_done':
-          _syncing = false;
-        default:
-          return;
-      }
-      _update();
-    });
   }
 
   final AppState app;
   final Future<void> Function(bool on, String? text) _apply;
-  bool _syncing = false;
   String? _shown;
 
   void _update() {
@@ -33,7 +21,7 @@ class BackgroundWork {
         ? l10n.upgradeInspect
         : active > 0
         ? l10n.backgroundJobs(active)
-        : _syncing
+        : app.syncing
             ? l10n.backgroundSyncing
             : null;
     if (text == _shown) return;

@@ -77,7 +77,7 @@ The host owns the canvas toolbar and command panel; plugins contribute to them w
 | `daemon/internal/datasync` | Backup archives, a WebDAV client and the three-way sync of the library and the assistant's portable data ([spec 0014](specs/0014-data-sync-and-backup.md), [decision 0012](decisions/0012-webdav-sync-with-a-shared-manifest.md)) |
 | `daemon/internal/datasync/folder*.go` | Course-scoped folder transport, immutable objects, device manifests and portable record merging ([contract](specs/0023-course-folder-sync.md)) |
 | `daemon/internal/store` | SQLite schema and FTS index ([schema.sql](../daemon/internal/store/schema.sql)); rebuildable from library files (schedule and activity via their JSON mirrors) |
-| `daemon/internal/events` | SSE event fan-out |
+| `daemon/internal/events` | Event fan-out over SSE. Numbered events and a bounded replay window let a client resume, or reload after a gap ([contract](specs/0060-device-links.md#events)) |
 | `daemon/internal/agent` | Supervises the Node agent host and proxies `/agent/*` |
 | `daemon/internal/agentenv` | Installs Node.js and the agent's npm dependencies into the data directory and prunes what they never read at run time ([spec 0008](specs/0008-assistant-runtime-setup.md)) |
 | `daemon/internal/rootfs` | Unpacks the Android workspace's Ubuntu base (`coursive-daemon unpack`), refusing entries that escape it |
