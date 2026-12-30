@@ -83,11 +83,11 @@ class _PluginSettingsFormState extends State<PluginSettingsForm> {
               : l10n.pluginsSettingNumber,
         );
       } else if (v is num &&
-          ((p['minimum'] is num && v < p['minimum']) ||
-              (p['maximum'] is num && v > p['maximum']))) {
+          ((p['minimum'] is num && v < (p['minimum'] as num)) ||
+              (p['maximum'] is num && v > (p['maximum'] as num)))) {
         _errors[key] = l10n.pluginsSettingRange(
-          p['minimum'] ?? '',
-          p['maximum'] ?? '',
+          (p['minimum'] ?? '') as Object,
+          (p['maximum'] ?? '') as Object,
         );
       } else {
         out[key] = v;

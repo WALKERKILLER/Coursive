@@ -19,12 +19,12 @@ bool isWorkdays(Map s) {
 String fmtSchedule(Map s) {
   switch (s['type']) {
     case 'daily':
-      return l10n.scheduleDaily(s['time']);
+      return l10n.scheduleDaily(s['time'] as Object);
     case 'weekly':
       final days = [for (final d in (s['days'] as List? ?? const [])) (d as num).toInt()];
-      if (days.length == 7) return l10n.scheduleDaily(s['time']);
-      if (isWorkdays(s)) return l10n.scheduleWorkdays(s['time']);
-      return l10n.scheduleWeekly(days.map((d) => weekdayNames[d - 1]).join(l10n.listSeparator), s['time']);
+      if (days.length == 7) return l10n.scheduleDaily(s['time'] as Object);
+      if (isWorkdays(s)) return l10n.scheduleWorkdays(s['time'] as Object);
+      return l10n.scheduleWeekly(days.map((d) => weekdayNames[d - 1]).join(l10n.listSeparator), s['time'] as Object);
     case 'once':
       final at = DateTime.tryParse('${s['at']}');
       return at == null ? l10n.scheduleOnce : l10n.scheduleOnceAt(at.month, at.day, taskTime(at));

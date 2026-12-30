@@ -288,7 +288,7 @@ class _PickerState extends State<_Picker> {
 
   void _loadCanvas(String id) => _load(_expanded[id]!, () async {
     final raw = await widget.api.studyCanvas(id);
-    final doc = StudyDocument.fromJson(raw);
+    final doc = StudyDocument.fromJson(raw as Map<dynamic, dynamic>);
     try {
       return doc.cards.where((c) => doc.visible(c.layer)).toList();
     } finally {
@@ -401,15 +401,15 @@ class _PickerState extends State<_Picker> {
       yield CanvasSearchEntry.header(l10n.canvasSearchCards, _hits.status);
       for (final h in _hits.rows) {
         final link = MarkdownLink(
-          h['title'] ?? h['card_id'],
-          CanvasRef(h['canvas_id'], h['card_id']).external.toString(),
+          (h['title'] ?? h['card_id']) as String,
+          CanvasRef(h['canvas_id'] as String, h['card_id'] as String).external.toString(),
         );
         yield CanvasSearchEntry(
           'hit/${link.url}',
           link.label,
           Icons.article_outlined,
           () => widget.close(link),
-          detail: h['canvas_title'] ?? '',
+          detail: (h['canvas_title'] ?? '') as String,
           trailing: (_) => drag(link) ?? const SizedBox.shrink(),
         );
       }
@@ -422,7 +422,7 @@ class _PickerState extends State<_Picker> {
       final contents = _expanded[id];
       yield CanvasSearchEntry(
         'canvas/$id',
-        row['title'] ?? id,
+        (row['title'] ?? id) as String,
         Icons.dashboard_outlined,
         () => _toggleCanvas(id),
         detail: contents?.status ?? '',

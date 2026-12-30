@@ -462,7 +462,7 @@ void main() {
       final saved = jsonEncode(d.json());
       expect(saved, isNot(contains('media.example')));
       expect(
-        StudyDocument.fromJson(jsonDecode(saved)).cards.single.transcript!
+        StudyDocument.fromJson(jsonDecode(saved) as Map<dynamic, dynamic>).cards.single.transcript!
             .json(),
         track,
       );

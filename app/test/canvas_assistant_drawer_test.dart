@@ -585,7 +585,7 @@ void main() {
         expect(parts[i]['x'], parts.first['x']);
         expect(
           parts[i]['y'],
-          greaterThan(parts[i - 1]['y'] + parts[i - 1]['height']),
+          greaterThan(parts[i - 1]['y'] + parts[i - 1]['height'] as Object),
         );
       }
       expect(api.signals, isEmpty);
@@ -1194,8 +1194,8 @@ void main() {
       expect(
         api.conversations.values.any(
           (c) =>
-              c['turns'].any((v) => v['id'] == firstTurnId) ||
-              (c['inactiveTurns'] ?? []).any((v) => v['id'] == firstTurnId),
+              c['turns'].any((v) => v['id'] == firstTurnId) as bool ||
+              (c['inactiveTurns'] ?? []).any((v) => v['id'] == firstTurnId) as bool,
         ),
         isTrue,
       );

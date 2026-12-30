@@ -385,7 +385,7 @@ mixin CanvasDrawerWorkspace<W extends StatefulWidget> on CanvasDrawerBase<W> {
             for (final row in _shortcuts)
               if ((row['scope'] == 'all' || row['scope'] == scope) &&
                   (row['outputMode'] != 'widget' || studyMode == 'propose' || studyMode == 'handout'))
-                button(row['label'], () {
+                button(row['label'] as String, () {
                   if (ink && (!visuals || snapshots.keys.any((id) => !approvedImages.contains(id)))) {
                     owner.toast(l10n.drawerApproveInk);
                     return;
@@ -402,11 +402,11 @@ mixin CanvasDrawerWorkspace<W extends StatefulWidget> on CanvasDrawerBase<W> {
                     'example',
                     'quiz',
                   }.contains(intent)) {
-                    send(preset: row['label'], intent: intent as String);
+                    send(preset: row['label'] as String?, intent: intent as String);
                   } else if (row['outputMode'] == 'transcribe') {
-                    send(preset: row['label'], intent: 'transcribe');
+                    send(preset: row['label'] as String?, intent: 'transcribe');
                   } else {
-                    send(preset: row['label'], intent: 'custom', shortcut: row);
+                    send(preset: row['label'] as String?, intent: 'custom', shortcut: row);
                   }
                 }, row),
           ],

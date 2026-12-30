@@ -165,7 +165,7 @@ class _KnowledgeSettingsState extends State<KnowledgeSettings> {
     if (root == null || root.isEmpty || !context.mounted) return;
     try {
       final r = await context.read<AppState>().api.post('/api/library/export', {'root': root}) as Map;
-      if (context.mounted) showToast(context, l10n.knowledgeExported(r['exported']), kind: ToastKind.success);
+      if (context.mounted) showToast(context, l10n.knowledgeExported(r['exported'] as Object), kind: ToastKind.success);
     } catch (e) {
       if (context.mounted) showToast(context, l10n.commonExportFailed(errorText(e)), kind: ToastKind.error);
     }

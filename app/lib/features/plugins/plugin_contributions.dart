@@ -257,7 +257,7 @@ class _PluginDeclarativeViewState extends State<PluginDeclarativeView> {
           final voice = OfflineSpeech(
             widget.call ?? context.read<AppState>().api.call,
           );
-          voice.speak(patch.patch['speech']).then((ok) {
+          voice.speak(patch.patch['speech'] as Map<dynamic, dynamic>).then((ok) {
             if (!ok && mounted) _say(l10n.studyVoiceUnavailable);
           });
         }

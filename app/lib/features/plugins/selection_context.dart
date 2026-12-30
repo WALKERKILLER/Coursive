@@ -35,7 +35,7 @@ class SelectionContext {
           !_ref(s['media_ref']) ||
           !_offset(start) ||
           !_offset(end) ||
-          start >= end) {
+          (start >= end) as bool) {
         return null;
       }
       s['start_ms'] = (start as num).toInt();

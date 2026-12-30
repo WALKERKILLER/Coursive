@@ -55,7 +55,7 @@ extension StudyLearning on StudyDocument {
           if (request['srs'] != null) 'srs': request['srs'],
         };
     final anchors = value['sourceAnchors'] as List? ?? [];
-    if (anchors.any((a) => a['kind'] == 'selection' && samePassage(a['selection'], raw))) {
+    if (anchors.any((a) => a['kind'] == 'selection' && samePassage(a['selection'] as Map<dynamic, dynamic>, raw))) {
       return null;
     }
     value['sourceAnchors'] = [

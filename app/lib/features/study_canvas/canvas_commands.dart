@@ -91,7 +91,7 @@ Future<void> openCanvasCommands(
                           Uri(
                             scheme: 'coursive',
                             host: 'canvas',
-                            pathSegments: [row['id']],
+                            pathSegments: [row['id'] as String],
                           ),
                         ),
                       );

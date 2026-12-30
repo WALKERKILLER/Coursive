@@ -73,12 +73,12 @@ class _ScheduleImportMenuState extends State<ScheduleImportMenu> {
       final yes = await showDialog<bool>(
         context: context,
         builder: (_) => ScheduleReview(
-          changes: List<Map>.from(preview['changes']),
+          changes: List<Map>.from(preview['changes'] as Iterable<Object?>),
           calendar: kind == 'ics',
         ),
       );
       if (yes != true || !mounted) return;
-      request['token'] = preview['token'];
+      request['token'] = preview['token'] as String;
       await run();
       if (mounted) await widget.store.load();
       if (mounted) {
@@ -176,12 +176,12 @@ class ScheduleReview extends StatelessWidget {
                   final change = changes[i];
                   final item = change['item'] ?? change;
                   final from = calendar
-                      ? date(change['before'] ?? {})
+                      ? date((change['before'] ?? {}) as Map<dynamic, dynamic>)
                       : change['previous'] ?? '';
-                  final to = calendar ? date(item) : change['due'] ?? '';
+                  final to = calendar ? date(item as Map<dynamic, dynamic>) : change['due'] ?? '';
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(item['title']),
+                    title: Text(item['title'] as String),
                     subtitle: Text(
                       [
                         if (from != '' && from != to) from,

@@ -193,7 +193,7 @@ class PlayerViewState extends State<PlayerView> {
                   errorBuilder: (_, _, _) => const SizedBox.shrink()),
             if (ctl.video != null) Video(
               controller: ctl.video!,
-              controls: NoVideoControls,
+              controls: NoVideoControls as VideoControlsBuilder?,
               fill: Colors.black,
               wakelock: true,
             ),
@@ -932,7 +932,7 @@ class _PipWindowState extends State<_PipWindow> {
               borderRadius: BorderRadius.circular(Corners.lg),
               clipBehavior: Clip.antiAlias,
               child: Stack(fit: StackFit.expand, children: [
-                Video(controller: widget.controller, controls: NoVideoControls, wakelock: false),
+                Video(controller: widget.controller, controls: NoVideoControls as VideoControlsBuilder?, wakelock: false),
                 Positioned(
                   left: 8,
                   top: 6,

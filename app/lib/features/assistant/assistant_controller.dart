@@ -64,7 +64,7 @@ class AssistantController extends ChangeNotifier {
       });
       if (id == sessionId && !_disposed) {
         core.store.restore(next as Map);
-        user.files = List<Map>.from(branchOf(user)?['files'] ?? []);
+        user.files = List<Map>.from((branchOf(user)?['files'] ?? []) as Iterable<Object?>);
       }
       return true;
     } finally {
@@ -301,7 +301,7 @@ class AssistantController extends ChangeNotifier {
     models = (r['models'] as Map).cast<String, dynamic>();
     notifyListeners();
     final imp = (r['imported'] as Map?) ?? const {};
-    return l10n.modelsImported(imp['providers'] ?? 0, imp['keys'] ?? 0);
+    return l10n.modelsImported((imp['providers'] ?? 0) as Object, (imp['keys'] ?? 0) as Object);
   }
 
   // ---- the resident bot (docs/specs/0007-resident-bot-and-course-agents.md) ----
@@ -657,7 +657,7 @@ class AssistantController extends ChangeNotifier {
       switch (m['role']) {
         case 'user':
           final user = ChatMessage.user('${m['text'] ?? ''}')..turnId = m['turnId'] as String?;
-          user.files = List<Map>.from(branchOf(user)?['files'] ?? []);
+          user.files = List<Map>.from((branchOf(user)?['files'] ?? []) as Iterable<Object?>);
           out.add(user);
         case 'assistant':
           // Consecutive assistant/tool messages render as one turn.

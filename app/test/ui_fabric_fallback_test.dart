@@ -15,9 +15,9 @@ void main() {
   ) as List;
   for (final c in cases) {
     test('portable Markdown ${c['name']}', () {
-      expect(portableFabricMarkdown(c['markdown']), c['plain']);
-      expect(MarkdownExporter.portableText(c['markdown']), c['plain']);
-      expect(studyPlainAnswer(c['markdown']), c['plain']);
+      expect(portableFabricMarkdown(c['markdown'] as String), c['plain']);
+      expect(MarkdownExporter.portableText(c['markdown'] as String), c['plain']);
+      expect(studyPlainAnswer(c['markdown'] as String), c['plain']);
     });
   }
   test(

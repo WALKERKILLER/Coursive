@@ -96,7 +96,7 @@ class _PluginsPageState extends State<PluginsPage> {
                 for (final row in _listings)
                   'host/${row['id']}': ?galleryHostListing(
                     row,
-                    store.byId(row['id']),
+                    store.byId(row['id'] as String),
                   ),
               },
               install: (id, source) async {

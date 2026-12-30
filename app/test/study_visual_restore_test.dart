@@ -203,7 +203,7 @@ void main() {
     final image = (api.request!['visuals'] as List).single as Map;
     expect(image['source_id'], 'object-page');
     await t.runAsync(() async {
-      final codec = await ui.instantiateImageCodec(base64Decode(image['data']));
+      final codec = await ui.instantiateImageCodec(base64Decode(image['data'] as String));
       final frame = await codec.getNextFrame();
       expect(frame.image.width, 50);
       expect(frame.image.height, 60);
@@ -240,7 +240,7 @@ void main() {
     expect(api.loads, 2);
     final image = (api.request!['visuals'] as List).single as Map;
     await t.runAsync(() async {
-      final codec = await ui.instantiateImageCodec(base64Decode(image['data']));
+      final codec = await ui.instantiateImageCodec(base64Decode(image['data'] as String));
       final frame = await codec.getNextFrame();
       // The region is in displayed coordinates: the right half of the turned
       // 60x100 page, not the stale 50x60 upright crop.
@@ -441,7 +441,7 @@ void main() {
         (_) => pageImage(),
         cardSize: const Size(200, 200),
       );
-      final codec = await ui.instantiateImageCodec(base64Decode(v['data']));
+      final codec = await ui.instantiateImageCodec(base64Decode(v['data'] as String));
       final frame = await codec.getNextFrame();
       expect(frame.image.width, 100);
       expect(frame.image.height, 120);
@@ -468,7 +468,7 @@ void main() {
           (_) => pageImage(),
           quarterTurns: 1,
         );
-        final codec = await ui.instantiateImageCodec(base64Decode(v['data']));
+        final codec = await ui.instantiateImageCodec(base64Decode(v['data'] as String));
         final frame = await codec.getNextFrame();
         expect(frame.image.width, 60);
         expect(frame.image.height, 50);

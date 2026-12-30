@@ -13,7 +13,7 @@ void main() {
   for (final c in cases) {
     test('golden ${c['name']}', () {
       expect([
-        for (final b in fabricBlocks(c['markdown']))
+        for (final b in fabricBlocks(c['markdown'] as String))
           {
             'kind': b.kind,
             'closed': b.closed,

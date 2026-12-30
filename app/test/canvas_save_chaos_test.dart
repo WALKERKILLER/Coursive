@@ -230,7 +230,7 @@ void main() {
           }
           final data = jsonEncode(d.saveSnapshot());
           final snapshot = jsonDecode(data) as Map;
-          for (final card in snapshot['objects']) {
+          for (final card in snapshot['objects'] as Iterable<dynamic>) {
             for (final axis in ['w', 'h']) {
               expect(card[axis], inInclusiveRange(24, 100000), reason: why);
             }
@@ -240,7 +240,7 @@ void main() {
               reason: why,
             );
           }
-          for (final stroke in snapshot['strokes']) {
+          for (final stroke in snapshot['strokes'] as Iterable<dynamic>) {
             expect(stroke['width'], inInclusiveRange(.1, 200), reason: why);
           }
           expect(

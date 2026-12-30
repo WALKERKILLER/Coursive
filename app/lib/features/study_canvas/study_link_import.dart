@@ -115,7 +115,7 @@ mixin CanvasLinkImport on ImportExportBase {
         format: 'text',
         generation: 'transcript',
         layer: d.activeLayer,
-        title: result['title'],
+        title: result['title'] as String,
         rect: Rect.fromCenter(
           center: canvasScope.viewport.toWorld(canvasScope.viewport.size.center(Offset.zero)),
           width: 520,
@@ -154,7 +154,7 @@ mixin CanvasLinkImport on ImportExportBase {
     if (card.type != 'video' && card.type != 'lecture') return null;
     final player = _nativeSession(card);
     if (player == null || player.lectureId != data['media_ref']) return null;
-    final i = player.segmentAt(data['start_ms']);
+    final i = player.segmentAt(data['start_ms'] as int);
     if (i < 0 || i >= player.segments.length) return null;
     final s = player.segments[i];
     final cue = StudyCue(s.startMs, s.endMs, s.text);
@@ -255,7 +255,7 @@ class _ImportLinkDialog extends StatefulWidget {
 class _ImportLinkDialogState extends State<_ImportLinkDialog> {
   late String provider =
       (widget.providers.where((p) => 'provider/${p["id"]}' == widget.selected).firstOrNull ??
-      widget.providers.first)['id'];
+      widget.providers.first)['id'] as String;
   late final input = TextEditingController(text: widget.initial);
   final cancel = Completer<void>();
   bool cloud = false, cache = false, busy = false;
@@ -282,7 +282,7 @@ class _ImportLinkDialogState extends State<_ImportLinkDialog> {
       }, cancel.future);
       if (mounted && !cancel.isCompleted) {
         final source=MediaRef.publicLink(Uri.tryParse(input.text.trim()));
-        Navigator.pop(context, {...result, 'public_ref':?source});
+        Navigator.pop(context, {...result as Map<dynamic, dynamic>, 'public_ref':?source});
       }
     } catch (e) {
       if (mounted) {
@@ -311,7 +311,7 @@ class _ImportLinkDialogState extends State<_ImportLinkDialog> {
                 value: provider,
                 items: [
                   for (final p in widget.providers)
-                    DropdownMenuItem<String>(value: p['id'], child: Text(p['title'])),
+                    DropdownMenuItem<String>(value: p['id'] as String?, child: Text(p['title'] as String)),
                 ],
                 onChanged: busy ? null : (id) => setState(() => provider = id!),
               ),

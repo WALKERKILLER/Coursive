@@ -425,7 +425,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       if (!mounted) return;
       setState(() {
         _testOk = true;
-        _test = '$head${l10n.providerTestOk(r['model'], r['latency_ms'])}';
+        _test = '$head${l10n.providerTestOk(r['model'] as Object, r['latency_ms'] as Object)}';
       });
     } catch (e) {
       if (!mounted) return;
@@ -756,7 +756,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
               decoration: InputDecoration(
                 labelText: 'API Key',
                 hintText: savedKey
-                    ? l10n.providerKeySaved(_registered?['key_hint'] ?? '')
+                    ? l10n.providerKeySaved((_registered?['key_hint'] ?? '') as Object)
                     : l10n.providerKeyHint,
                 prefixIcon: const Icon(Icons.key_outlined),
                 suffixIcon: Row(

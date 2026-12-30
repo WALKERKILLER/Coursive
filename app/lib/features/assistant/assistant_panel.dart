@@ -156,9 +156,9 @@ class _AssistantPanelState extends State<AssistantPanel> {
                   ExpansionTile(
                     title: Text(space.personal ? l10n.spacePersonal : space.title),
                     children: [
-                      for (final m in space.timelines) ref(m['id'], m['title']),
+                      for (final m in space.timelines) ref(m['id'] as String, m['title'] as String),
                       for (final row in canvases.where((m) => space.canvases.contains(m['id'])))
-                        ref(row['id'], row['title']),
+                        ref(row['id'] as String, row['title'] as String),
                       for (final root in space.roots)
                         FutureBuilder<Map>(
                           future: api.listCanvasFolder(root),
@@ -171,7 +171,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
                                 for (final f in (result.data?['items'] as List? ?? []).whereType<Map>())
                                   if (f['directory'] != true)
                                     ListTile(
-                                      title: Text(f['path']),
+                                      title: Text(f['path'] as String),
                                       onTap: () async {
                                         try {
                                           final file = await api.post('/api/attachments/reference', {

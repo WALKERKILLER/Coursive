@@ -313,7 +313,7 @@ class _ProbeState extends State<_DeviceProbe> {
     body: Row(
       children: [
         Expanded(
-          child: Video(controller: controller, controls: NoVideoControls),
+          child: Video(controller: controller, controls: NoVideoControls as VideoControlsBuilder?),
         ),
         Expanded(
           child: Stack(

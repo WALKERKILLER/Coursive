@@ -39,7 +39,7 @@ List<BenchMetric> benchMetrics(Map<String, dynamic> reference) => [
     label: l10n.benchTime,
     hint: l10n.benchTimeHint,
     format: (v) => l10n.benchMinutes(v < 10 ? v.toStringAsFixed(1) : v.round()),
-    source: l10n.benchTimeSource(reference['machine'] ?? l10n.benchReferenceMachine, reference['clip'] ?? ''),
+    source: l10n.benchTimeSource((reference['machine'] ?? l10n.benchReferenceMachine) as Object, (reference['clip'] ?? '') as Object),
   ),
   BenchMetric(label: l10n.benchMemory, hint: l10n.benchMemoryHint, format: (v) => '${v.toStringAsFixed(1)} GB', source: l10n.benchMemorySource),
 ];
@@ -151,7 +151,7 @@ class _LocalAsrPageState extends State<LocalAsrPage> {
       context: context,
       builder: (c) => AlertDialog(
         icon: const Icon(Icons.delete_outline_rounded),
-        title: Text(l10n.asrModelDeleteTitle(m['name'])),
+        title: Text(l10n.asrModelDeleteTitle(m['name'] as Object)),
         content: Text(l10n.asrModelDeleteBody(fmtBytes(m['size'] as num))),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.commonCancel)),
@@ -213,7 +213,7 @@ class _LocalAsrPageState extends State<LocalAsrPage> {
     final cs = Theme.of(context).colorScheme;
     final status = _map(st['status']);
     if (status['supported'] != true) {
-      return EmptyState(icon: Icons.memory_rounded, title: l10n.asrUnsupportedTitle, body: l10n.asrUnsupportedBody(status['platform']));
+      return EmptyState(icon: Icons.memory_rounded, title: l10n.asrUnsupportedTitle, body: l10n.asrUnsupportedBody(status['platform'] as Object));
     }
     final models = _maps(status['models']);
     final install = _map(status['install']);
@@ -457,9 +457,9 @@ class _Hero extends StatelessWidget {
     final (icon, title, body) = moving
         ? (Icons.drive_file_move_outline, l10n.asrMoving, l10n.asrMovingBody)
         : active != null
-        ? (Icons.offline_bolt_rounded, l10n.asrUsingModel(active!['name']), l10n.asrUsingModelBody)
+        ? (Icons.offline_bolt_rounded, l10n.asrUsingModel(active!['name'] as Object), l10n.asrUsingModelBody)
         : running
-        ? (Icons.downloading_rounded, l10n.asrDownloadingModel(name?['name'] ?? l10n.commonModel), l10n.asrDownloadingModelBody)
+        ? (Icons.downloading_rounded, l10n.asrDownloadingModel((name?['name'] ?? l10n.commonModel) as Object), l10n.asrDownloadingModelBody)
         : (Icons.computer_rounded, l10n.asrLocalHeroTitle, l10n.asrLocalHeroBody);
     return Container(
       padding: const EdgeInsets.all(Space.xl),
@@ -544,7 +544,7 @@ class _ModelCard extends StatelessWidget {
       l10n.commonDownloadSize(fmtBytes(size)),
       if ((measured['peak_mb'] as num? ?? 0) > 0) l10n.asrModelMemory(_gb(measured['peak_mb'] as num)),
       if (mins > 0) l10n.asrModelSpeed(mins < 10 ? mins.toStringAsFixed(1) : mins.round()),
-      l10n.asrModelCer(bench['cer']),
+      l10n.asrModelCer(bench['cer'] as Object),
     ];
     return AnimatedContainer(
       duration: Motion.durationOf(context, Motion.medium1),
@@ -603,12 +603,12 @@ class _ModelCard extends StatelessWidget {
                                   TextButton.icon(
                                     onPressed: () => openPlainLink(context, '${bench['source_url']}'),
                                     icon: const Icon(Icons.article_outlined, size: 18),
-                                    label: Text(l10n.asrModelCerSource(bench['source'])),
+                                    label: Text(l10n.asrModelCerSource(bench['source'] as Object)),
                                   ),
                                   TextButton.icon(
                                     onPressed: () => openPlainLink(context, '${m['license_url']}'),
                                     icon: const Icon(Icons.gavel_rounded, size: 18),
-                                    label: Text(l10n.commonLicense(m['license'])),
+                                    label: Text(l10n.commonLicense(m['license'] as Object)),
                                   ),
                                   TextButton.icon(
                                     onPressed: () => openPlainLink(context, '${m['upstream']}'),
@@ -625,7 +625,7 @@ class _ModelCard extends StatelessWidget {
                 if (running) ...[const SizedBox(height: Space.sm), _Progress(p: install!)],
                 if (failed) ...[
                   const SizedBox(height: Space.sm),
-                  Text(l10n.asrModelDownloadFailed(install!['error']), style: tt.bodySmall?.copyWith(color: cs.error)),
+                  Text(l10n.asrModelDownloadFailed(install!['error'] as Object), style: tt.bodySmall?.copyWith(color: cs.error)),
                 ],
                 const SizedBox(height: Space.sm),
                 Row(

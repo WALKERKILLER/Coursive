@@ -53,7 +53,7 @@ class FilesApi extends Api {
   @override
   Future<dynamic> post(String path, [Object? body, Duration? timeout]) async {
     final req = body as Map;
-    if (path.endsWith('draft')) return draft = req['files'];
+    if (path.endsWith('draft')) return draft = req['files'] as List<dynamic>;
     if (path.endsWith('save') || path.endsWith('place')) promotions++;
     if (missing) throw StateError('not here yet');
     return {

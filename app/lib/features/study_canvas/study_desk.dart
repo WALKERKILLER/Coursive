@@ -592,11 +592,11 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
                           onPressed: () => previewRichDesk(draft),
                         ),
                       TextButton(
-                        onPressed: _deskBusy ? null : () => decideDesk(draft['id'], 'accepted'),
+                        onPressed: _deskBusy ? null : () => decideDesk(draft['id'] as String, 'accepted'),
                         child: Text(l10n.deskAcceptAll),
                       ),
                       TextButton(
-                        onPressed: _deskBusy ? null : () => decideDesk(draft['id'], 'discarded'),
+                        onPressed: _deskBusy ? null : () => decideDesk(draft['id'] as String, 'discarded'),
                         child: Text(l10n.deskDiscard),
                       ),
                     ],

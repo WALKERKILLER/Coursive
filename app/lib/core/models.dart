@@ -302,7 +302,7 @@ class MediaRef {
   final int part,size;
   static MediaRef? read(Object? raw){
     if(raw is! Map || raw['id'] is! String || raw['kind'] is! String)return null;
-    return MediaRef(raw['kind'],raw['id'],provider:_s(raw['provider']),part:_i(raw['part']),
+    return MediaRef(raw['kind'] as String,raw['id'] as String,provider:_s(raw['provider']),part:_i(raw['part']),
       sha256:_s(raw['sha256']),sample:_s(raw['sample_sha256_v1']),size:_i(raw['size']));
   }
   Map<String, Object?> json()=>{'kind':kind,'id':id,if(provider!='')'provider':provider,

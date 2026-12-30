@@ -447,7 +447,7 @@ void main() {
       final chip = (api.request!['drawer']['chips'] as List).singleWhere(
         (c) => c['kind'] == 'region',
       );
-      final anchor = StudyAnchor.fromJson(chip['anchor']);
+      final anchor = StudyAnchor.fromJson(chip['anchor'] as Map<dynamic, dynamic>);
       expect(anchor.strokeIds, ['s']);
       expect(anchor.inkRegion!.right, lessThan(.8));
       final doc = key.currentState!.document!;

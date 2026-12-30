@@ -77,10 +77,10 @@ class StudyAnchor {
       objectId: '${m['objectId']}',
       kind: m['kind'] == 'pdfdoc' ? 'pdf' : '${m['kind']}',
       workspaceId: '${m['canvasId'] ?? ''}',
-      spaceId: m['spaceId'] ?? '',
-      materialId: m['materialId'] ?? '',
+      spaceId: (m['spaceId'] ?? '') as String,
+      materialId: (m['materialId'] ?? '') as String,
       snapshotPage: m['snapshotPage'] == true,
-      snapshotMaterialId: m['snapshotMaterialId'] ?? '',
+      snapshotMaterialId: (m['snapshotMaterialId'] ?? '') as String,
       documentId: '${m['document_id'] ?? ''}',
       sourceLectureId: '${m['source_lecture_id'] ?? ''}',
       originalPath: '${m['original_path'] ?? ''}',
@@ -122,7 +122,7 @@ class AnchorLink {
     final from = Locator.read(row['source']), to = Locator.read(row['target']);
     final kind = AnchorRelation.values.where((k) => k.name == row['relation']).firstOrNull;
     if (from == null || to == null || kind == null) return null;
-    return AnchorLink(row['id'], from, to, kind, row['preview'], extra: Map.unmodifiable(row.cast<String, dynamic>()));
+    return AnchorLink(row['id'] as String, from, to, kind, row['preview'] as String, extra: Map.unmodifiable(row.cast<String, dynamic>()));
   }
 
   AnchorLink retarget(String from, String to) => AnchorLink(
@@ -148,16 +148,16 @@ class AnchorLink {
 class Locator {
   Locator._(this._data);
   final Map<String, dynamic> _data;
-  String get card => _data['card'];
-  String get canvasId => _data['canvas_id'] ?? '';
-  String get kind => _data['kind'];
-  String get quote => _data['quote'] ?? '';
-  int get start => kind == 'text' ? _data['start'] : 0;
-  int get end => kind == 'text' ? _data['end'] : 0;
-  int get page => kind == 'pdf' ? _data['page'] : 0;
-  int get fromMs => kind == 'media' ? _data['from_ms'] : 0;
-  int get toMs => kind == 'media' ? _data['to_ms'] ?? 0 : 0;
-  int get itemIndex => kind == 'quiz_item' ? _data['item_index'] : 0;
+  String get card => _data['card'] as String;
+  String get canvasId => (_data['canvas_id'] ?? '') as String;
+  String get kind => _data['kind'] as String;
+  String get quote => (_data['quote'] ?? '') as String;
+  int get start => (kind == 'text' ? _data['start'] : 0) as int;
+  int get end => (kind == 'text' ? _data['end'] : 0) as int;
+  int get page => (kind == 'pdf' ? _data['page'] : 0) as int;
+  int get fromMs => (kind == 'media' ? _data['from_ms'] : 0) as int;
+  int get toMs => (kind == 'media' ? _data['to_ms'] ?? 0 : 0) as int;
+  int get itemIndex => (kind == 'quiz_item' ? _data['item_index'] : 0) as int;
   Rect? get region {
     if (!const {'image', 'pdf', 'ink'}.contains(kind)) return null;
     final box = _data['region'] as List?;
@@ -176,18 +176,18 @@ class Locator {
         data['canvas_id'] != null && data['canvas_id'] is! String) {
       return null;
     }
-    bool index(String key) => data[key] is int && data[key] >= 0;
-    bool range(String a, String b) => index(a) && index(b) && data[b] > data[a];
+    bool index(String key) => data[key] is int && (data[key] as num) >= 0;
+    bool range(String a, String b) => index(a) && index(b) && (data[b] as num) > (data[a] as num);
     final r = data['region'];
     final validRect =
         r == null ||
         r is List &&
             r.length == 4 &&
             r.every((n) => n is num && n >= 0 && n <= 1) &&
-            r[2] > 0 &&
-            r[3] > 0 &&
-            r[0] + r[2] <= 1.000001 &&
-            r[1] + r[3] <= 1.000001;
+            (r[2] as num) > 0 &&
+            (r[3] as num) > 0 &&
+            (r[0] as num) + (r[2] as num) <= 1.000001 &&
+            (r[1] as num) + (r[3] as num) <= 1.000001;
     final strokes = data['stroke_ids'];
     final valid = switch (data['kind']) {
       'card' => true,
@@ -201,7 +201,7 @@ class Locator {
             strokes.length <= 512 &&
             strokes.every((v) => v is String && v.isNotEmpty),
       'quiz_item' => index('item_index'),
-      'pdf' => index('page') && data['page'] > 0 && validRect,
+      'pdf' => index('page') && (data['page'] as num) > 0 && validRect,
       _ => false,
     };
     return valid ? Locator._(Map.unmodifiable(data.cast<String, dynamic>())) : null;
