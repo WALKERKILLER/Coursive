@@ -12045,6 +12045,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String devicesOfflineUnsent(int count, String time) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Offline · $count changed items waiting',
+      one: 'Offline · 1 changed item waiting',
+    );
+    return '$_temp0 · last connected $time';
+  }
+
+  @override
   String devicesSyncingLeft(int count) {
     return 'Syncing · $count left';
   }
