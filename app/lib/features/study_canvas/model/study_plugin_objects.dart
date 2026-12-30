@@ -324,9 +324,9 @@ String _anchorText(Map a) {
   };
 }
 
-/// A plugin batch the canvas checked and can commit as one undo entry
-/// (`pluginfabric.CanvasBatch`). [revision] is the plugin-object revision it
-/// was checked against; a commit after another change is refused.
+/// A plugin batch the canvas checked and can commit as one undo entry.
+/// [revision] is the plugin-object revision it was checked against; a commit
+/// after another change is refused.
 class StudyPluginBatch {
   StudyPluginBatch._({
     required this.pluginId,

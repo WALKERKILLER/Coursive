@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
-import { providerEnv } from "./desk-assistants.mjs";
 
 const exec = promisify(execFile);
 const windows = process.platform === "win32";
@@ -55,6 +54,26 @@ async function readLines(input, accept) {
 		}
 	}
 	if (size) accept(Buffer.concat(pieces, size).toString("utf8"));
+}
+
+function providerEnv(source = process.env) {
+	const allowed = new Set([
+		"HOME",
+		"USERPROFILE",
+		"PATH",
+		"LOCALAPPDATA",
+		"APPDATA",
+		"SYSTEMROOT",
+		"SystemRoot",
+		"TMP",
+		"TEMP",
+		"TMPDIR",
+		"LANG",
+		"HTTPS_PROXY",
+		"HTTP_PROXY",
+		"NO_PROXY",
+	]);
+	return Object.fromEntries(Object.entries(source).filter(([name]) => allowed.has(name)));
 }
 
 function signalGroup(pid, signal) {
@@ -129,7 +148,7 @@ export async function runAgy(binary, args, { env, signal, timeoutMs, input, onLi
 		/** @type {import("node:child_process").SpawnOptionsWithoutStdio} */
 		const options = {
 			cwd,
-			env: { ...providerEnv([], env), TERM: "dumb" },
+			env: { ...providerEnv(env), TERM: "dumb" },
 			windowsHide: true,
 			detached: !windows,
 			stdio: ["pipe", "pipe", "pipe"],

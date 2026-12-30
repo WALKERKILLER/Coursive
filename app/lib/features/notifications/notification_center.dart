@@ -13,7 +13,7 @@ import '../courses/course_page.dart';
 import '../player/player_page.dart';
 import '../../l10n/l10n.dart';
 
-/// Icon per notification kind (daemon/internal/notify).
+/// Icon per notification kind (daemon/internal/events/feed.go).
 IconData notificationIcon(String kind) => switch (kind) {
   'lecture_ready' => Icons.smart_display_outlined,
   'lecture_added' => Icons.event_available_outlined,

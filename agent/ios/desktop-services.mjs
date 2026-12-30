@@ -3,8 +3,6 @@ const unavailable = () => {
 };
 export const AGY_PROVIDER_ID = "antigravity-cli";
 export const registerAntigravityCliProvider = async () => false;
-export const runDeskCodex = unavailable,
-	runDeskDeepSeek = unavailable;
 export function chatGPTLogin() {
 	return { start: unavailable, status: () => ({ status: "unavailable" }) };
 }

@@ -1,6 +1,4 @@
-// Package calendar resolves a bounded iCalendar feed into local schedule rows.
-// Recurrences run on the source wall clock so DST never shifts a weekly class.
-package calendar
+package courses
 
 import (
 	"crypto/sha256"
@@ -146,12 +144,11 @@ func (z zone) instant(v time.Time) time.Time {
 	}
 	return time.Date(v.Year(), v.Month(), v.Day(), v.Hour(), v.Minute(), v.Second(), 0, loc)
 }
-func Parse(data string, local *time.Location) ([]store.ScheduleItem, error) {
-	return ParseInSpace(data, local, "personal", "")
-}
 
-// Empty course means Personal. The caller validates the canonical course ID.
-func ParseInSpace(data string, local *time.Location, spaceID, course string) (items []store.ScheduleItem, err error) {
+// ParseCalendar resolves a bounded iCalendar feed into local schedule rows.
+// Recurrences run on the source wall clock, so daylight saving never shifts a
+// weekly class. An empty course means Personal; the caller validates the ID.
+func ParseCalendar(data string, local *time.Location, spaceID, course string) (items []store.ScheduleItem, err error) {
 	eventNumber := 0
 	defer func() {
 		if err != nil && eventNumber > 0 {

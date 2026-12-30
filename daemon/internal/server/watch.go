@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/events"
 	"github.com/walkerkiller/coursive/daemon/internal/lms"
-	"github.com/walkerkiller/coursive/daemon/internal/notify"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -275,13 +275,17 @@ func (s *Server) watchCourse(ctx context.Context, c store.Course) error {
 		case !seen && len(before) > 0:
 			s.Bus.Publish("lecture_changed", map[string]string{"lecture_id": l.ID, "course_id": c.ID, "what": "added"})
 			if l.BeginAt > 0 && now.Sub(time.Unix(l.BeginAt, 0)).Abs() < 14*24*time.Hour {
-				s.Notes.Add(notify.Item{ID: "lecture_added:" + l.ID, Kind: "lecture_added", Title: name + " 新增了一节课",
-					Body: lectureLabel(l), CourseID: c.ID, LectureID: l.ID})
+				s.Notes.Add(events.Notification{
+					ID: "lecture_added:" + l.ID, Kind: "lecture_added",
+					Title: name + " 新增了一节课",
+					Body:  lectureLabel(l), CourseID: c.ID, LectureID: l.ID})
 			}
 		case seen && !prev.HasPlayback && l.HasPlayback:
 			s.Bus.Publish("lecture_changed", map[string]string{"lecture_id": l.ID, "course_id": c.ID, "what": "playback"})
-			s.Notes.Add(notify.Item{ID: "lecture_ready:" + l.ID, Kind: "lecture_ready", Title: name + " 有新回放",
-				Body: lectureLabel(l), CourseID: c.ID, LectureID: l.ID})
+			s.Notes.Add(events.Notification{
+				ID: "lecture_ready:" + l.ID, Kind: "lecture_ready",
+				Title: name + " 有新回放",
+				Body:  lectureLabel(l), CourseID: c.ID, LectureID: l.ID})
 		}
 	}
 	next, n := nextCheck(after, now)

@@ -1,7 +1,7 @@
 // Request helpers for the host's HTTP API.
 
-export const MAX_BODY = 1 << 20; // 1 MiB: chat messages, settings and tasks are far smaller
-export const BODY_TIMEOUT_MS = 30_000;
+const MAX_BODY = 1 << 20; // 1 MiB: chat messages, settings and tasks are far smaller
+const BODY_TIMEOUT_MS = 30_000;
 
 export const httpError = (status, message) => Object.assign(new Error(message), { status });
 

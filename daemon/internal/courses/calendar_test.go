@@ -1,4 +1,4 @@
-package calendar
+package courses
 
 import (
 	"strings"
@@ -41,15 +41,22 @@ END:VCALENDAR
 
 func TestTimezonesAndRecurrence(t *testing.T) {
 	for _, feed := range []string{daylight, strings.ReplaceAll(daylight, "TZID=Campus", "TZID=America/New_York")} {
-		rows, e := Parse(feed, time.UTC)
-		if e != nil || len(rows) != 3 || rows[0].Title != "Algebra" || rows[0].DueTime != "14:00" || rows[1].DueTime != "13:00" || rows[1].DueDate != "2026-03-09" || rows[2].DueTime != "" {
+		rows, e := ParseCalendar(feed, time.UTC, "personal", "")
+		if e != nil || len(rows) != 3 || rows[0].Title != "Algebra" ||
+			rows[0].DueTime != "14:00" || rows[1].DueTime != "13:00" ||
+			rows[1].DueDate != "2026-03-09" || rows[2].DueTime != "" {
 			t.Fatal(rows, e)
 		}
 	}
 }
+
 func TestInvalidOrExpensiveFeedFailsClosed(t *testing.T) {
-	for _, f := range []string{"no", strings.ReplaceAll(daylight, "TZID=Campus", "TZID=Missing"), strings.ReplaceAll(daylight, "WEEKLY", "SECONDLY")} {
-		if _, err := Parse(f, time.UTC); err == nil {
+	for _, f := range []string{
+		"no",
+		strings.ReplaceAll(daylight, "TZID=Campus", "TZID=Missing"),
+		strings.ReplaceAll(daylight, "WEEKLY", "SECONDLY"),
+	} {
+		if _, err := ParseCalendar(f, time.UTC, "personal", ""); err == nil {
 			t.Fatal(f)
 		}
 	}
@@ -59,16 +66,19 @@ func TestExceptionsCompareInstants(t *testing.T) {
 	feed := strings.Replace(daylight, "EXDATE;TZID=Campus:20260316T090000", "EXDATE;TZID=Asia/Tokyo:20260316T220000", 1)
 	extra := "BEGIN:VEVENT\nUID:algebra\nRECURRENCE-ID:20260309T130000Z\nSTATUS:CANCELLED\nEND:VEVENT\n"
 	feed = strings.Replace(feed, "END:VCALENDAR", extra+"END:VCALENDAR", 1)
-	rows, err := Parse(feed, time.UTC)
-	if err != nil || len(rows) != 2 || rows[0].DueTime != "14:00" {
+	rows, err := ParseCalendar(feed, time.UTC, "personal", "")
+	if err != nil || len(rows) != 2 ||
+		rows[0].DueTime != "14:00" {
 		t.Fatal(rows, err)
 	}
 	moved := strings.Replace(feed, "STATUS:CANCELLED", "DTSTART;TZID=Asia/Tokyo:20260309T230000", 1)
-	rows, err = Parse(moved, time.UTC)
+	rows, err = ParseCalendar(moved, time.UTC, "personal", "")
 	if err != nil || len(rows) != 3 || rows[1].DueTime != "14:00" {
 		t.Fatal(rows, err)
 	}
-	if _, err = Parse(strings.Replace(daylight, "SUMMARY:Holiday", "SUMMARY:", 1), time.UTC); err == nil || !strings.Contains(err.Error(), "2 个 VEVENT") {
+	invalidFeed := strings.Replace(daylight, "SUMMARY:Holiday", "SUMMARY:", 1)
+	_, err = ParseCalendar(invalidFeed, time.UTC, "personal", "")
+	if err == nil || !strings.Contains(err.Error(), "2 个 VEVENT") {
 		t.Fatal(err)
 	}
 }

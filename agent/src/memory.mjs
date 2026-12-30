@@ -13,9 +13,9 @@ import { dirname, join } from "node:path";
 import { Type } from "typebox";
 
 export const MAX_FILE = 16 * 1024;
-export const MAX_FILES = 200;
-export const MAX_TOTAL = 1024 * 1024;
-export const MAX_PINNED = 8 * 1024;
+const MAX_FILES = 200;
+const MAX_TOTAL = 1024 * 1024;
+const MAX_PINNED = 8 * 1024;
 const MAX_INDEX_LINES = 100;
 const PINNED = ["profile.md", "preferences.md"];
 const KINDS = ["routines", "courses", "canvases", "notes"];
@@ -90,7 +90,7 @@ function guard(text) {
 
 // ---- front matter ----
 
-export function frontMatter(content) {
+function frontMatter(content) {
 	const m = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(content);
 	if (!m) return {};
 	const out = {};

@@ -6,7 +6,7 @@ import { QUIZ_PLAYBOOK } from "./practice.mjs";
 
 export const CORE = ["current_context", "find_tools", "read_transcript", "search_library", "suggest_actions"];
 
-export const GROUPS = {
+const GROUPS = {
 	course: {
 		label: "课程与节次",
 		tools: ["list_courses", "list_lectures", "lecture_info"],

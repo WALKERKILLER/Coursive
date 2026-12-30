@@ -1,4 +1,4 @@
-package agentenv
+package agent
 
 import (
 	"io/fs"
