@@ -277,12 +277,12 @@ class StudyCard {
   bool get onCanvas => !hiddenBySection && (type != 'conversation' || canvasAside);
   bool get duplicable => type != 'lecture' && type != 'conversation';
   bool get readerCard => generated || markdownReader;
+  bool get pdfSheet => type == 'pdf' || type == 'pdfdoc';
   bool get readingSurface =>
       readerCard ||
       canvasAside ||
       type == 'text' ||
-      type == 'pdf' ||
-      type == 'pdfdoc';
+      pdfSheet;
   bool get pinnedAnswer =>
       (type == 'text' || type == 'practice') &&
       generation.startsWith('canvas-turn:');

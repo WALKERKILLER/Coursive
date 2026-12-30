@@ -79,7 +79,11 @@ mixin StudyInteraction on EditingBase {
       }
     }
     setSelectionCrop(r, polygon);
-    if (keepCrop || captureLasso) {
+    // A frame inside one PDF asks about that passage. Around or across its
+    // edge, it still picks the card.
+    final sheet = selection.length == 1 && detail.strokeIds.isEmpty ? d.cardById(selection.single) : null;
+    final inPage = sheet != null && sheet.pdfSheet && polygon.every(sheet.containsWorld);
+    if (keepCrop || captureLasso || inPage) {
       cropOnly = true;
       return;
     }

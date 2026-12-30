@@ -3,6 +3,7 @@ package library
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"strings"
@@ -80,6 +81,45 @@ func TestStudyContextSelectionTimesAndVisibility(t *testing.T) {
 	q.Revision--
 	if _, e = l.StudyContext(ctx, "one", q); !errors.Is(e, canvas.ErrStudyConflict) {
 		t.Fatal("stale context accepted", e)
+	}
+}
+
+// Regions on a page card are relative to the card, header included. The words
+// under the crop are read, a crop over a figure asks for vision.
+func TestStudyContextCropsAPageCard(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	sheet, _ := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j8l8AAAAASUVORK5CYII=")
+	asset, err := l.ImportStudyAsset(ctx, "one", "page.png", bytes.NewReader(sheet))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, _ := l.StudyCanvas(ctx, "one")
+	d.Objects = append(d.Objects, canvas.StudyObject{ID: "page", Type: "pdf", Path: asset.Objects[0].Path, Layer: "main", W: 400, H: 236, Page: 3, PageCount: 5, PageAspect: 2, Text: "Alpha Omega", TextBoxes: []canvas.StudyTextBox{
+		{Start: 0, End: 5, X: .1, Y: 0, W: .2, H: .1}, {Start: 6, End: 11, X: .1, Y: .8, W: .2, H: .1},
+	}})
+	d, err = l.SaveStudyCanvas(ctx, "one", d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(top, bottom float64) canvas.StudyContextSource {
+		t.Helper()
+		region := []float64{0, top / 236, 1, (bottom - top) / 236}
+		c, err := l.StudyContext(ctx, "one", canvas.StudyContextRequest{Revision: d.Revision, Objects: []string{"page"}, Selections: map[string]canvas.StudySelection{"page": {ObjectID: "page", Region: region}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.Sources[0]
+	}
+	// The first line occupies 36 to 56 on the card, the last one 196 to 216.
+	if s := read(34, 60); s.Text != "Alpha" || s.Anchor.Start != 0 || s.Anchor.End != 5 {
+		t.Fatalf("first line: %+v", s)
+	}
+	if s := read(190, 220); s.Text != "Omega" {
+		t.Fatalf("last line: %+v", s)
+	}
+	if s := read(90, 160); s.Text != "" {
+		t.Fatalf("a figure read the page's text: %+v", s)
 	}
 }
 
