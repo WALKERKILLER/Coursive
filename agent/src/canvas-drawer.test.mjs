@@ -22,6 +22,14 @@ test("explicit chips take priority when ambient focus reaches the 16-chip limit"
  assert.deepEqual(merge(chips, { ...ambient, object_id: chips[0].object_id }).drawer.chips, chips);
 });
 
+test("a crop of a PDF page binds that area instead of the page", () => {
+ const region = [.2, .3, .4, .1];
+ const chip = { id: "crop", kind: "card", label: "Slides · P3", object_id: "pdf", anchor: { id: "a", objectId: "pdf", kind: "pdf", page: 3, region } };
+ const { selection } = drawerRequest({ ...request, drawer: { ...request.drawer, chips: [chip] } });
+ assert.deepEqual(selection.selections, { pdf: { object_id: "pdf", region } });
+ assert.deepEqual(selection.object_pages, { pdf: 3 });
+});
+
 test("drawer runs send only this turn's chips and lazy evidence, even when an earlier turn had an image",async()=>{
  const calls=[];
  const manifest={canvas_id:canvas,title:"canvas",course_id:"course",cards:[],edges:[],files:["reading.md"],truncated:false};

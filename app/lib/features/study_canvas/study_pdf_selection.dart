@@ -99,6 +99,7 @@ mixin CanvasPaperSelection on MaterialReaderBase {
             }
             return PdfTextGeometry(text, boxes);
           },
+          onFrame: focusedMaterial == null ? _framePage : null,
           unavailable: (empty) {
             if (mounted) {
               toast(empty ? l10n.studyPdfScanHint : l10n.studyEvidenceMissing);
@@ -133,6 +134,24 @@ mixin CanvasPaperSelection on MaterialReaderBase {
         );
       },
     );
+  }
+
+  /// A scan has no words to select. Continue with the region tool, so its
+  /// handles and question bar work on the framed part.
+  void _framePage(Offset from, Offset to) {
+    final surface = canvasScope.input.inputSurface.currentContext?.findRenderObject() as RenderBox?;
+    final d = document;
+    if (!mounted || surface == null || d == null) return;
+    final viewport = canvasScope.viewport;
+    final r = Rect.fromPoints(
+      viewport.toWorld(surface.globalToLocal(from)),
+      viewport.toWorld(surface.globalToLocal(to)),
+    );
+    if (r.width * d.zoom < 5 || r.height * d.zoom < 5) return;
+    canvasScope.tools.chooseTool(StudyTool.region);
+    canvasScope.edits.setRegionSelection(r, canvasScope.edits.rectCorners(r), keepCrop: true);
+    canvasScope.scene.invalidateScene();
+    update(() {});
   }
 
   Future<void> _applyPdfSelection(StudyCard card, SelectionContext selection, _PaperAction action) async {

@@ -12,7 +12,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart' hide DrawerController;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'study_card.dart';
+import 'study_agent_ui.dart' show normalizeRegion, sourceBounds;
 import 'study_conversation_card.dart';
 import 'study_document.dart';
 import 'study_edge_dock.dart';
@@ -28,16 +28,13 @@ mixin StudyModules on DrawerBase {
       for (final card in document!.cards)
         if (selected.contains(card.id) && document!.visible(card.layer)) card.id,
     ];
+    final detail = _pageCrop() ?? canvasScope.edits.detail;
     return {
       'revision': document!.revision,
       'objects': ids,
-      'selection': canvasScope.edits.detail.objectId != null || canvasScope.edits.detail.strokeIds.isNotEmpty
-          ? canvasScope.edits.detail.json()
-          : <String, dynamic>{},
+      'selection': detail.objectId != null || detail.strokeIds.isNotEmpty ? detail.json() : <String, dynamic>{},
       'selections': {
-        if (canvasScope.edits.detail.objectId?.isNotEmpty == true &&
-            canvasScope.edits.detail.strokeIds.isEmpty)
-          canvasScope.edits.detail.objectId!: canvasScope.edits.detail.json(),
+        if (detail.objectId?.isNotEmpty == true && detail.strokeIds.isEmpty) detail.objectId!: detail.json(),
       },
       'object_pages': {
         for (final card in document!.cards)
@@ -51,6 +48,26 @@ mixin StudyModules on DrawerBase {
           if (canvasScope.media.localVideoTimes.containsKey(id)) id: canvasScope.media.localVideoTimes[id],
       },
     };
+  }
+
+  /// A crop inside one PDF, relative to its page. The daemon then reads the
+  /// words under it, or asks for vision, and never widens to the page.
+  StudySelection? _pageCrop() {
+    final edits = canvasScope.edits, region = edits.regionSelection;
+    if (region == null ||
+        !edits.selectionReady ||
+        !edits.cropOnly ||
+        edits.selection.length != 1 ||
+        edits.detail.strokeIds.isNotEmpty) {
+      return null;
+    }
+    final card = document!.cardById(edits.selection.single);
+    if (card == null || !card.pdfSheet) return null;
+    final page = sourceBounds(card);
+    if (!page.overlaps(region)) return null;
+    return StudySelection()
+      ..objectId = card.id
+      ..region = normalizeRegion(region.intersect(page), page);
   }
 
   @override
