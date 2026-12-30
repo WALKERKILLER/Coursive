@@ -138,19 +138,43 @@ class EditingController extends EditingBase with StudyInteraction, StudyTransfor
 
   @override
   StudyPaperLease acquirePaper(StudyCard root) {
-    final base = file_path.normalize(widget.pdfLibraryRoot!);
-    final source = file_path.normalize(file_path.join(base, root.source));
-    final scope = widget.standalone ? 'notebooks/${widget.notebookId}' : widget.ctl.lecture!.dir;
-    final folder = file_path.normalize(file_path.join(base, scope, 'courseware'));
-    if (!file_path.isWithin(base, source) || !file_path.isWithin(base, folder)) {
-      throw StateError(l10n.pdfDockChanged);
-    }
-    final title = file_path.basenameWithoutExtension(root.title);
-    final output = file_path.join(folder, '$title${l10n.pdfDockSuffix}.pdf');
-    return canvasScope.reader.papers.acquire(source, output, () async {
-      await Directory(folder).create(recursive: true);
+    final name = '${file_path.basenameWithoutExtension(root.title)}${l10n.pdfDockSuffix}.pdf';
+    return canvasScope.reader.papers.acquire(root.source, name, () async {
+      final (source, output) = await _paperFiles(root.source, name);
+      await Directory(file_path.dirname(output)).create(recursive: true);
+      await _adoptEarlierCopy(name, output);
       return widget.openCanvasPDF(source, output);
     });
+  }
+
+  /// The original PDF and its annotated copy, which belongs to this canvas.
+  Future<(String, String)> _paperFiles(String source, String name) async {
+    final shared = source.startsWith('materials/');
+    final assets = source.indexOf('/study-assets/');
+    var dir = widget.player?.lecture?.dir ?? (assets < 0 ? null : source.substring(0, assets));
+    if (shared || dir == null) {
+      final folder = await widget.api.listCanvasFolder(widget.canvasId);
+      // Shared materials are addressed inside the workspace that owns this canvas.
+      if (shared) {
+        source = file_path.posix.join(file_path.posix.dirname(folder['library_dir'] as String), source);
+      }
+      dir ??= folder['canvas_dir'] as String;
+    }
+    final base = file_path.normalize(widget.pdfLibraryRoot!);
+    final original = file_path.normalize(file_path.join(base, source));
+    final folder = file_path.normalize(file_path.join(base, dir, 'courseware'));
+    if (!file_path.isWithin(base, original) || !file_path.isWithin(base, folder)) {
+      throw StateError(l10n.pdfDockChanged);
+    }
+    return (original, file_path.join(folder, name));
+  }
+
+  /// Versions up to 0.2.1-beta.10 kept the copies of standalone canvases here.
+  Future<void> _adoptEarlierCopy(String name, String output) async {
+    final id = widget.notebookId;
+    if (id == null || await File(output).exists()) return;
+    final earlier = File(file_path.join(widget.pdfLibraryRoot!, 'notebooks', id, 'courseware', name));
+    if (await earlier.exists()) await earlier.rename(output);
   }
 
   @override
