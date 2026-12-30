@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {reviewInput, beautifyInk} from "./ink-beautify.mjs";
 import {compactUiBlocks, fabricSourceIds, quotationText, uiFabricPrompt} from "./ui-fabric.mjs";
 import {skillPrompt} from "./builtin-skills.mjs";
@@ -37,7 +36,7 @@ function isWholeSourceImage(source) {
  return ["image","pdf","pdfdoc"].includes(source.kind) && !source.anchor?.region?.length;
 }
 
-export function canvasContextKey(context,{allow_images=false,allow_source_images=false,visuals=[],context_scope="selected",drawer}={}) {
+export function canvasContextKey(context,/** @type {any} */ {allow_images=false,allow_source_images=false,visuals=[],context_scope="selected",drawer}={}) {
  const sources=context.sources.map(s=>({id:s.id,anchor:s.anchor,image_path:s.image_path})).sort((a,b)=>a.id.localeCompare(b.id));
  // Restored text history must not reintroduce pixels the user has revoked or
  // an earlier image that shared an empty scanned-page text fingerprint.
@@ -130,12 +129,14 @@ const plain=v=>JSON.parse(JSON.stringify(v,(k,x)=>typeof x==="string"?neutralize
 function requireText(v,max=240){if(typeof v!=="string"||!v.trim()||v.length>max)throw new Error("字段缺失或过长");return v;}
 /** Read access is restricted to the explicit sources of one conversation turn. */
 export class CanvasToolScope {
- constructor(context,{visual=async()=>({mode:"unavailable",content:[{type:"text",text:"视觉能力不可用"}]}),trace=()=>{},prepareVideo=async()=>{},readPage=null,course=null,snapshots=[],excerpt=null,recall=null,previous=[],cardMemory=null}={}){
+ constructor(context,/** @type {any} */ {visual=async()=>({mode:"unavailable",content:[{type:"text",text:"视觉能力不可用"}]}),trace=()=>{},prepareVideo=async()=>{},readPage=null,course=null,snapshots=[],excerpt=null,recall=null,previous=[],cardMemory=null}={}){
   this.readPage=readPage;this.cardMemory=cardMemory;this.excerpt=excerpt;this.recall=recall;this.previous=previous;
   this.course=course;this.context=context;this.prepareVideo=prepareVideo;this.visual=visual;this.trace=trace;this.seen=new Set();
   this.sources=new Map(context.sources.map(s=>[s.id,s]));this.objects=new Set(context.object_ids);
   this.evidence=new Map();this.keys=new Map();this.texts=new Map();
   this.snapshots=new Map(snapshots.map(s=>[s.source_id,s]));
+  /** @type {CanvasWorkspace | null} */
+  this.workspace=null;
  }
  source(id){const s=this.sources.get(id);if(!s)throw new Error("来源不在本次用户批准的上下文中");return s;}
  /** Registers a passage the host actually returned; re-reads reuse the same ID. */
@@ -363,7 +364,7 @@ async function canvasCompletion(runtime, model, context, options, preview, onThi
  return stream.result();
 }
 export class CanvasRunner {
- constructor(pipeline,{call=api,workspaceCall=call===api?hostApi:call,loadImage=fetchBytes,vision=seeCanvasImages,bindSession=bindCanvasSession,drawerMemory=async()=>"",learningContext=async()=>null,timeoutMs=180000}={}){this.bindSession=bindSession;this.drawerMemory=drawerMemory;this.pipeline=pipeline;this.learningContext=learningContext;this.call=call;this.workspaceCall=workspaceCall;this.loadImage=loadImage;this.vision=vision;this.timeoutMs=timeoutMs;this.jobs=new Map();}
+ constructor(pipeline,/** @type {any} */ {call=api,workspaceCall=call===api?hostApi:call,loadImage=fetchBytes,vision=seeCanvasImages,bindSession=bindCanvasSession,drawerMemory=async()=>"",learningContext=async()=>null,timeoutMs=180000}={}){this.bindSession=bindSession;this.drawerMemory=drawerMemory;this.pipeline=pipeline;this.learningContext=learningContext;this.call=call;this.workspaceCall=workspaceCall;this.loadImage=loadImage;this.vision=vision;this.timeoutMs=timeoutMs;this.jobs=new Map();}
  status(id){const j=this.jobs.get(id);if(!j)throw Object.assign(new Error("画布任务已过期，请重新提问"),{status:404});return structuredClone(j.view);}
  async start(request){
   requireText(request.canvas_id,1024);
@@ -576,7 +577,7 @@ export class CanvasRunner {
    const registry=new ToolRegistry(new ExecutionContext("drawer",{identity:view.id,target:{canvasId:request.canvas_id},evidence:scope,receiptScope:view.id}),definitions,async(name,args={},signal)=>{
       const t={name,arguments:args};
       if(workspace?.tools.some(tool=>tool.name===t.name))return workspace.execute(t.name,t.arguments,scope,signal);
-      if(drawer && t.name===originalTool.name)return workspace.policy.edit || !drawer.files.has(t.arguments.path)?workspace.execute(t.name,t.arguments,scope,signal):drawer.read(t.arguments,scope);
+      if(drawer && workspace && t.name===originalTool.name)return workspace.policy.edit || !drawer.files.has(t.arguments.path)?workspace.execute(t.name,t.arguments,scope,signal):drawer.read(t.arguments,scope);
       if(workspace && t.name==="inspect_canvas_region"){
        const src=scope.sources.get(t.arguments.source_id);
        if(src && isWholeSourceImage(src))return workspace.execute("read_canvas_card",{card_id:src.anchor.objectId,page:src.anchor.page||undefined,include_image:true},scope,signal);
@@ -657,7 +658,7 @@ export class CanvasRunner {
      }
      const delivery=drawer ? drawerDelivery(raw) : {text:raw};
      const assembled=assembleAnswer(playbackLinks(boundRefs,scope.evidence)+delivery.text,scope.evidence);
-     if (drawer) {
+     if (drawer && workspace) {
       for(const s of context.sources)if(scope.seen.has(s.id))workspace.remember(s);
       for(const e of scope.evidence.values())if(e.anchor?.objectId || e.anchor?.original_path)workspace.remember(e);
       view.keep_intent=delivery.intent;

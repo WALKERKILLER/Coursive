@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { CORE, discoveryTool } from "./tool-discovery.mjs";
 export { CORE, GROUPS } from "./tool-discovery.mjs";
 import {ExecutionContext,ToolRegistry} from "./tool-registry/index.mjs";
@@ -74,7 +73,7 @@ const squash = (s) => (s ?? "").toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
 
 const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
 const weekday = (iso) => `周${WEEK[new Date(`${iso}T00:00:00`).getDay()]}`;
-const dayDiff = (a, b) => Math.round((new Date(`${a}T00:00:00`) - new Date(`${b}T00:00:00`)) / 86400000);
+const dayDiff = (a, b) => Math.round((Date.parse(`${a}T00:00:00`) - Date.parse(`${b}T00:00:00`)) / 86400000);
 const today = () => new Date().toLocaleDateString("sv-SE");
 
 async function groundQuote(p, conv) {
@@ -155,10 +154,10 @@ async function unread(conv, lectureId) {
 // ---- tool definitions ----
 
 /**
- * @param {object} conv the conversation (see host.mjs)
+ * @param {any} conv the conversation (see host.mjs)
  * @param {Record<string, {label: string, tools: string[], descriptions: Record<string, string>, playbook: string, words: string}>} [pluginGroups]
  *   groups of the plugins loaded when the conversation opened (plugins.mjs)
- * @param {{tools?: any[], groups?: Record<string, any>, core?: string[]}} [extra]
+ * @param {{tools?: any[], groups?: Record<string, any>, core?: string[], act?: (change: any) => Promise<any>}} [extra]
  *   the bot's tools (operate.mjs, memory.mjs): more groups and core tools
  */
 export function createTools(conv, pluginGroups = {}, extra = {}) {
@@ -178,6 +177,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 			said: (r) => `已保存 ${r.timeline.length} 个章节`,
 		});
 	};
+	/** @type {any[]} */
 	const tools = [
 		{
 			name: "app_guide",
@@ -528,7 +528,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 					if(it.source!=="lms"||Object.keys(patch).length!==1||typeof patch.local_note!=="string"||Buffer.byteLength(patch.local_note)>8000)throw Error("本地备注仅适用于平台作业，请单独修改");
 					const before=it.local_note??"", after=patch.local_note.trim()?patch.local_note:"";
 					const edit=(from,to)=>({type:"edit_schedule",id,patch:{local_note:to},expected:{local_note:from}});
-					return extra.act({forceConfirm:true,kind:"schedule",title:`修改「${it.title}」本地备注`,doneTitle:"已保存本地备注",
+					return extra.act?.({forceConfirm:true,kind:"schedule",title:`修改「${it.title}」本地备注`,doneTitle:"已保存本地备注",
 					  lines:[`${before} → ${after}`],op:edit(before,after),undo:edit(after,before),said:()=>"本地备注已更新"});
 				}
 				if (it.source === "lms" && Object.keys(patch).some(key => key !== "done")) throw Error("平台作业仅可单独修改完成状态或本地备注");
