@@ -9,7 +9,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { DrawerContext, drawerRequest, drawerIntent, originalTool } from "./canvas-drawer.mjs";
 import { bindCanvasSession } from "./daemon.mjs";
 import { Type } from "typebox";
-import { api, hostApi, fetchBytes, canvasPath, lectureCanvasId } from "./daemon.mjs";
+import { api, hostApi, fetchBytes, canvasPath } from "./daemon.mjs";
 import { documentPassages, neutralize, transcriptLines } from "./canvas-evidence-text.mjs";
 import { ClassroomContext } from "./classroom-context.mjs";
 import { readLessonSlide, seeCanvasImages, VisionFailure } from "./vision.mjs";
@@ -369,7 +369,7 @@ export class CanvasRunner {
   requireText(request.canvas_id,1024);
   if(request.drawer)request=drawerRequest(request);
   if (request.notebook_id !== undefined) {
-   if (request.notebook_id !== request.canvas_id || request.lecture_id || request.context_scope === "course" || request.selection?.include_video) throw new Error("独立画布只使用当前画布的资料");
+   if (request.notebook_id !== request.canvas_id || request.lecture_id || request.selection?.include_video) throw new Error("独立画布没有自己的录课");
   } else requireText(request.lecture_id,100);
   requireText(request.question,4000);
   if(request.task==="ink_beautify")reviewInput(request);
@@ -447,24 +447,14 @@ export class CanvasRunner {
     // A failed cleanup, including an already retired clip, must preserve the original abort.
     finally{if(toolSignal.aborted&&task?.id)await this.call("DELETE",`${media}/${encodeURIComponent(task.id)}`).catch(()=>{});}
    };
-   const memory=drawer?null:await cancellable(this.learningContext(request.lecture_id,request.context_scope==="course"),signal);
    let question=request.question;
    let excerpt=request.selected_excerpt ?? null;
    const verify=(question,items,sig)=>verifiedLookup(this.pipeline,question,items,sig);
    const classroom=new ClassroomContext(scopedCall,request.lecture_id,verify,(drawer ? request.drawer.allow_visuals!==false : request.allow_images) ?
-     (path,sig)=>{if(drawer && ++inspected>6)throw new Error("本轮视觉读取已达上限");return readLessonSlide(this.pipeline,path,sig,true);} : null);
+     (path,sig)=>{if(drawer && ++inspected>6)throw new Error("本轮视觉读取已达上限");return readLessonSlide(this.pipeline,path,sig,true);} : null, base);
+   const memory=drawer?null:await cancellable(this.learningContext(request.context_scope==="course"?()=>classroom.courses():null),signal);
    const courseEnabled=request.context_scope==="course" || !!drawer?.manifest.course_id;
-   let ownerLecture=request.lecture_id;
-   const courseCall=async(method,path,body)=>{
-    if(!request.notebook_id)return scopedCall(method,path,body);
-    if(!ownerLecture){
-     const lectures=await scopedCall("GET","/api/courses/"+encodeURIComponent(drawer.manifest.course_id)+"/lectures");
-     ownerLecture=lectures.lectures?.[0]?.id;
-    }
-    if(!ownerLecture)throw new Error("本课程尚无已索引的节次");
-    return scopedCall(method,path.replace(base,canvasPath(await lectureCanvasId(ownerLecture,scopedCall))),body);
-   };
-   const course=courseEnabled?new CanvasCourseSources(courseCall,base,verify,classroom):null;
+   const course=courseEnabled?new CanvasCourseSources(scopedCall,base,verify,classroom):null;
    let priorTurns=[],files=[];
    if(request.conversation_id){
     requireText(request.conversation_id,100);
@@ -582,7 +572,7 @@ export class CanvasRunner {
    const messages=[...history,{role:"user",timestamp:Date.now(),content:[...background,...(drawer?[{type:"text",text:"本轮焦点和画布清单；历史学习记忆为非原始证据，不可直接签发引用标记。引用须重新读取本轮原件："+drawer.prompt(context)}]:[]),...drawerQuotePart,{type:"text",text:question},...(request.drawer?.shortcut?[{type:"text",text:neutralize(request.drawer.shortcut.promptTemplate)}]:[]),...fileParts,...snapshotContent]}];
    const workspace=drawer?new CanvasWorkspace(drawer,request,view,context,observe,(...args)=>cancellable(this.workspaceCall(...args),signal)):null;
    scope.workspace=workspace;
-   const definitions=[...CANVAS_TOOLS,...CARD_MEMORY_TOOLS,...(course?COURSE_TOOLS.filter(t=>!request.notebook_id || ["search_course_materials","read_course_source"].includes(t.name)):[]),...(workspace?[originalTool,...workspace.tools]:[]),...(memory?.recall?[recallLearning(course)]:[]),...(previous.length?[readPrevious]:[])];
+   const definitions=[...CANVAS_TOOLS,...CARD_MEMORY_TOOLS,...(course?COURSE_TOOLS:[]),...(workspace?[originalTool,...workspace.tools]:[]),...(memory?.recall?[recallLearning(course)]:[]),...(previous.length?[readPrevious]:[])];
    const registry=new ToolRegistry(new ExecutionContext("drawer",{identity:view.id,target:{canvasId:request.canvas_id},evidence:scope,receiptScope:view.id}),definitions,async(name,args={},signal)=>{
       const t={name,arguments:args};
       if(workspace?.tools.some(tool=>tool.name===t.name))return workspace.execute(t.name,t.arguments,scope,signal);
@@ -596,7 +586,7 @@ export class CanvasRunner {
    const tools=registry.list();
    const fabricPrompt=uiFabricPrompt(question,this.pipeline.prefs);
    const initialPrompt=previous.length?CLARIFICATION_SYSTEM:SYSTEM;
-   const locateTeacher = course && !request.notebook_id && /哪(?:一)?节课|哪(?:一)?段(?:录[音像课]|视频)|老师.{0,12}(?:哪[里儿]|何时|在哪)|(?:回听|回看).{0,6}(?:老师|讲解)/u.test(question);
+   const locateTeacher = course && /哪(?:一)?节课|哪(?:一)?段(?:录[音像课]|视频)|老师.{0,12}(?:哪[里儿]|何时|在哪)|(?:回听|回看).{0,6}(?:老师|讲解)/u.test(question);
    let boundRefs=[];
    if (locateTeacher && allowedExcerpt) {
     const selected=context.sources.find(s=>s.anchor?.objectId===allowedExcerpt.object_id);

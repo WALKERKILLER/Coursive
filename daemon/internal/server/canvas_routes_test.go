@@ -17,7 +17,7 @@ import (
 )
 
 func TestCanvasRouteContract(t *testing.T) {
-	var fixture struct{ Shared, LectureOnly []string }
+	var fixture struct{ Operations []string }
 	raw, err := os.ReadFile("testdata/canvas-routes.json")
 	if err != nil {
 		t.Fatal(err)
@@ -40,11 +40,9 @@ func TestCanvasRouteContract(t *testing.T) {
 		}
 		delete(routes, key)
 	}
-	for _, rows := range [][]string{fixture.Shared, fixture.LectureOnly} {
-		for _, op := range rows {
-			method, name, _ := strings.Cut(op, " ")
-			check(method, "/api/canvases/{id}/"+name)
-		}
+	for _, op := range fixture.Operations {
+		method, name, _ := strings.Cut(op, " ")
+		check(method, "/api/canvases/{id}/"+name)
 	}
 	if len(routes) != 0 {
 		t.Fatal("undocumented registrations", routes)
@@ -124,7 +122,11 @@ func TestCanvasIDsKeepIdenticalExternalIDsSeparate(t *testing.T) {
 		}
 	}
 	call("GET", "/api/canvases/no-kind/document", "", 404)
-	call("POST", "/api/canvases/"+nb.ID+"/sources/search", "{}", 404)
+	call("POST", "/api/canvases/"+nb.ID+"/sources/search", "{}", 400)
+	if _, err := lib.PatchCanvas(ctx, nb.ID, board.CanvasPatch{PackIDs: &[]string{"c"}}); err != nil {
+		t.Fatal(err)
+	}
+	call("POST", "/api/canvases/"+nb.ID+"/sources/search", "{}", 200)
 }
 
 func lectureBoardPath(t *testing.T, l *library.Library, id string) string {

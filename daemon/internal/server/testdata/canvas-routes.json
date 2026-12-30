@@ -1,5 +1,5 @@
 {
-  "shared": [
+  "operations": [
     "GET document",
     "PUT document",
     "POST context",
@@ -18,9 +18,7 @@
     "POST media",
     "GET media/{media}",
     "DELETE media/{media}",
-    "GET media-file/{object}"
-  ],
-  "lectureOnly": [
+    "GET media-file/{object}",
     "POST sources/search",
     "POST sources/read",
     "POST sources/resolve",

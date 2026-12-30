@@ -53,8 +53,8 @@ func (l *Service) identifyVideo(ctx context.Context, root *os.Root, ref canvasRe
 		f, e = l.Native.Snapshot().OpenMaterial(root, ref.id, c.Path)
 	case c.Path != "":
 		f, e = OpenStudySource(root, ref.Dir, c.Path)
-	case c.OriginalPath != "" && ref.kind == "lecture":
-		f, e = l.StudyCourseSource(ctx, ref.raw, c.OriginalPath)
+	case c.OriginalPath != "":
+		f, e = l.StudyCourseSource(ref.scope(ctx), ref.raw, c.OriginalPath)
 	case c.Type == "lecture":
 		assets, _ := l.Store.Assets(ctx, ref.raw)
 		for _, a := range assets {
