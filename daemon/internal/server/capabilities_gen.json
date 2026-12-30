@@ -596,6 +596,12 @@
 		"where": "canvas"
 	},
 	{
+		"id": "canvas.deleted_cards",
+		"title": "See and restore deleted cards",
+		"effect": "human",
+		"where": "canvas"
+	},
+	{
 		"id": "media.record",
 		"title": "Record sound or speech",
 		"effect": "human",

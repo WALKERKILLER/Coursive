@@ -312,6 +312,8 @@ func (s *Server) Handler() http.Handler {
 	})
 	h("POST /api/canvases/{id}/transfer", s.transferSelection)
 	h("POST /api/canvases/{id}/fork-card", s.forkCard)
+	h("GET /api/canvases/{id}/deleted", s.deletedCards)
+	h("POST /api/canvases/{id}/deleted/{card}/restore", s.restoreDeletedCard)
 	mux.Handle("POST /api/canvases/{id}/signals", s.Agent)
 	mux.Handle("GET /api/canvases/{id}/signals/{receipt}", s.Agent)
 	h("POST /api/canvases/{id}/workspace/{tool}", s.hostOnly(s.drawerTool))
