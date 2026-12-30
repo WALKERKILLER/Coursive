@@ -48,7 +48,7 @@ Future<CanvasScope> _open(WidgetTester t, Brightness brightness) async {
         type: 'pdfdoc',
         layer: 'main',
         title: 'Lecture.pdf',
-        source: 'slides.pdf',
+        source: 'spaces/personal/canvases/fixture/study-assets/slides.pdf',
         path: 'page.png',
         page: 1,
         pageCount: 4,

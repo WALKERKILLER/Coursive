@@ -24,7 +24,15 @@ func TestPersonalIsWritableWithoutCourses(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := l.CanvasFolder(ctx, l.PersonalSpace(), "")
-	if err != nil || len(items.Items) != 1 || items.Items[0].Size != 7 {
+	if err != nil || len(items.Items) != 1 || items.Items[0].Size != 7 || items.CanvasDir != "" {
+		t.Fatal(items, err)
+	}
+	board, err := l.CreateCanvas(ctx, "PDF", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err = l.CanvasFolder(ctx, board.ID, "")
+	if err != nil || items.CanvasDir != boardDir(t, l, board.ID) {
 		t.Fatal(items, err)
 	}
 }
