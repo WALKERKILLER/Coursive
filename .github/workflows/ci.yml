@@ -283,6 +283,8 @@ jobs:
         run: |
           dart pub get --enforce-lockfile
           dart run check.dart
+      - name: dart format
+        run: dart format --output=none --set-exit-if-changed lib test benchmark tool
       - run: flutter analyze --no-fatal-infos
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:

@@ -1,6 +1,6 @@
 # AGENTS.md — Flutter app
 
-Rules for changes under `app/`. The root [AGENTS.md](../AGENTS.md) still applies.
+Rules for changes under `app/`. The root [AGENTS.md](../AGENTS.md) still applies. Run `dart format lib test benchmark tool` before a commit; CI checks it.
 
 ## Look
 
