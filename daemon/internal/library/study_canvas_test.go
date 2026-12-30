@@ -400,3 +400,44 @@ func TestSpaceRelativeImageUsesOnlyCataloguedFile(t *testing.T) {
 	}
 	t.Fatal("fixture missing image")
 }
+
+func TestCanvasSavesWhileAMaterialIsMissing(t *testing.T) {
+	lib, ctx := newTestLibrary(t)
+	nb, err := lib.CreateCanvas(ctx, "缺少素材", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := strings.TrimPrefix(nb.ID, "nb:")
+	graph := lib.Native.Snapshot()
+	folder := filepath.Join(lib.Root, filepath.FromSlash(graph.Spaces[graph.Canvases[nb.ID].SpaceID].Dir()), "materials")
+	if err = os.MkdirAll(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(folder, "图.png"), []byte("png"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	image := func(id, name string) canvas.StudyObject {
+		return canvas.StudyObject{ID: id, Type: "image", Layer: "main", Path: "materials/" + name, W: 200, H: 100}
+	}
+	save := func(card canvas.StudyObject) error {
+		d, err := lib.NotebookCanvas(ctx, raw, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d.Objects = append(d.Objects, card)
+		_, err = lib.NotebookCanvas(ctx, raw, &d)
+		return err
+	}
+	if err = save(image("image", "图.png")); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.RemoveAll(folder); err != nil {
+		t.Fatal(err)
+	}
+	if err = save(canvas.StudyObject{ID: "note", Type: "text", Layer: "main", Text: "继续写", W: 200, H: 100}); err != nil {
+		t.Fatal("the canvas cannot be saved:", err)
+	}
+	if err = save(image("other", "没有.png")); !errors.Is(err, canvas.ErrStudyInvalid) {
+		t.Fatal("a card names a file that was never there:", err)
+	}
+}
