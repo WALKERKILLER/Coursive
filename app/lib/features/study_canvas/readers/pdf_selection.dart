@@ -192,7 +192,7 @@ class _PdfTextSurfaceState extends State<PdfTextSurface> {
         behavior: HitTestBehavior.translucent,
         gestures: {
           PanGestureRecognizer: GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
-            () => PanGestureRecognizer(supportedDevices: CanvasPointerPolicy.precise),
+            () => PanGestureRecognizer(supportedDevices: CanvasPointerPolicy.pointing),
             (r) {
               r.dragStartBehavior = DragStartBehavior.down;
               r.onStart = (d) => unawaited(_start(d.localPosition));

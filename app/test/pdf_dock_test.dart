@@ -549,6 +549,37 @@ fi
     expect(pdf.strokes, isEmpty);
     await t.pumpWidget(const SizedBox());
   });
+  testWidgets('eraser end erases while the page is being read, a pen still selects its text', (t) async {
+    final pdf = TestPDF();
+    addTearDown(() => pdf.cache.delete(recursive: true));
+    pdf.strokes.add(StudyStroke.pdf(1, [const Offset(.2, .5), const Offset(.8, .5)]));
+    var text = 0;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PDFDock(
+            pdf: pdf,
+            horizontal: true,
+            allowMouseInk: false,
+            textLayer: (_) => GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanStart: (_) => text++,
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    final center = t.getCenter(find.byType(PageView));
+    await t.dragFrom(center - const Offset(0, 40), const Offset(0, 80), kind: ui.PointerDeviceKind.stylus);
+    await t.pumpAndSettle();
+    expect((pdf.strokes.length, text), (1, 1));
+    await t.dragFrom(center - const Offset(0, 40), const Offset(0, 80), kind: ui.PointerDeviceKind.invertedStylus);
+    await t.pumpAndSettle();
+    expect((pdf.strokes.length, text), (0, 1));
+    await t.pumpWidget(const SizedBox());
+  });
   testWidgets('finger scrolls the dock; pen writes to the later page and commits on close', (tester) async {
     final pdf = TestPDF();
     addTearDown(() => pdf.cache.delete(recursive: true));

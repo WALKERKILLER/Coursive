@@ -168,6 +168,45 @@ void main() {
       });
     }
   }
+  for (final tool in ['pan', 'select', 'region', 'pen', 'eraser']) {
+    testWidgets('eraser end erases with the $tool tool and moves nothing', (t) async {
+      final d = sheet()
+        ..strokes.add(stroke('blank'))
+        ..strokes.add(stroke('header', y: 518))
+        ..cards.add(
+          StudyCard.fromJson({...pdf.pdf().json(), 'type': 'note', 'text': 'Words under the ink'})
+            ..rect = const Rect.fromLTWH(300, 500, 400, 200),
+        );
+      final key = await fixture.open(t, fixture.FixtureApi(d.json()));
+      final actual = key.currentState!.document!;
+      final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+      final rect = actual.cards.single.rect;
+      await t.tap(find.byKey(ValueKey('study-tool-$tool')));
+      await t.pumpAndSettle();
+      for (final (id, y) in [('blank', 350.0), ('header', 518.0)]) {
+        expect(actual.strokes.any((s) => s.id == id), true);
+        final g = await t.startGesture(origin + Offset(400, y - 15), kind: ui.PointerDeviceKind.invertedStylus);
+        for (var i = 0; i < 6; i++) {
+          await g.moveBy(const Offset(0, 5));
+          await t.pump(const Duration(milliseconds: 16));
+        }
+        await g.up();
+        await t.pumpAndSettle();
+        expect(actual.strokes.any((s) => s.id == id), false, reason: '$id was not cut');
+        expect(actual.canUndo, true);
+      }
+      // Holding still over a card's words must not select one of them.
+      final hold = await t.startGesture(origin + const Offset(340, 560), kind: ui.PointerDeviceKind.invertedStylus);
+      await t.pump(const Duration(seconds: 1));
+      await hold.up();
+      await t.pumpAndSettle();
+      expect(actual.cards.single.rect, rect);
+      expect(actual.camera, Offset.zero);
+      expect(find.byKey(const ValueKey('study-resize-handle-2')), findsNothing);
+      expect(find.byType(AdaptiveTextSelectionToolbar), findsNothing);
+      await fixture.close(t);
+    });
+  }
   testWidgets('PDF pinch, paging and header drag retain text without selection UI', (t) async {
     final d = sheet()..cards.add(pdf.pdf());
     final api = pdf.PDFApi(d.json());
