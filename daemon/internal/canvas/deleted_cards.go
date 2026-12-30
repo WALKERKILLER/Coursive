@@ -17,6 +17,8 @@ const (
 	deletedCardPage = 50
 )
 
+var ErrCardOnCanvas = errors.New("这张卡片已在画布上")
+
 type DeletedCards struct {
 	Cards []canvasfiles.DeletedCard `json:"cards"`
 	More  bool                      `json:"more"`
@@ -113,20 +115,26 @@ func (l *Service) RestoreCard(ctx context.Context, id, card string, q RestoreCar
 		return RestoredCard{}, err
 	}
 	if slices.ContainsFunc(b.Objects, func(o StudyObject) bool { return o.ID == card }) {
-		return RestoredCard{}, DeskError("这张卡片已在画布上")
+		return RestoredCard{}, ErrCardOnCanvas
 	}
 	old, err := studyAt(r, b.Dir, q.Revision)
 	if err != nil {
 		return RestoredCard{}, err
 	}
-	if !putBack(&b.StudyDocument, old, card, q.Layer) {
+	at := slices.IndexFunc(old.Objects, func(o StudyObject) bool { return o.ID == card })
+	if at < 0 {
 		return RestoredCard{}, os.ErrNotExist
 	}
-	base, err := l.publishTransfer(ctx, r, b)
+	putBack(&b.StudyDocument, old, at, q.Layer)
+	lecture := ""
+	if b.kind == "lecture" {
+		lecture = b.raw
+	}
+	saved, err := l.saveStudyDecision(ctx, r, b.Dir, lecture, b.StudyDocument, old.Objects[at:at+1], nil)
 	if err != nil {
 		return RestoredCard{}, err
 	}
-	done := RestoredCard{Card: card, BaseHash: base}
+	done := RestoredCard{Card: card, BaseHash: saved.BaseHash}
 	l.restored.remember(key, done)
 	return done, nil
 }
@@ -150,11 +158,11 @@ func studyAt(r *os.Root, dir, revision string) (StudyDocument, error) {
 	return d, json.Unmarshal(view.Document, &d)
 }
 
-func putBack(d *StudyDocument, old StudyDocument, card, layer string) bool {
-	at := slices.IndexFunc(old.Objects, func(o StudyObject) bool { return o.ID == card })
-	if at < 0 {
-		return false
-	}
+// putBack adds the card at an index of old to d. Anything whose own layer is
+// gone goes to layer, or to the top one.
+func putBack(d *StudyDocument, old StudyDocument, at int, layer string) {
+	object := old.Objects[at]
+	card := object.ID
 	layers := map[string]bool{}
 	for _, a := range d.Layers {
 		layers[a.ID] = true
@@ -180,7 +188,6 @@ func putBack(d *StudyDocument, old StudyDocument, card, layer string) bool {
 		ends[s.ID], present[s.ID] = true, true
 	}
 
-	object := old.Objects[at]
 	object.Layer = place(object.Layer)
 	if _, ok := slots[object.SectionID]; !ok {
 		object.SectionID = ""
@@ -220,5 +227,4 @@ func putBack(d *StudyDocument, old StudyDocument, card, layer string) bool {
 		}
 	}
 	d.Version = max(d.Version, old.Version)
-	return true
 }

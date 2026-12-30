@@ -1053,6 +1053,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyInkMissing => 'No usable ink in this card. Try a smaller region.';
 
   @override
+  String get studyDeletedCards => 'Deleted cards';
+
+  @override
+  String get studyDeletedNone => 'No cards were deleted in the last 30 days';
+
+  @override
+  String get studyDeletedHint => 'Cards deleted in the last 30 days. Older ones stay in the canvas history.';
+
+  @override
+  String studyRestoredHidden(String layer) {
+    return 'The card is back on the hidden layer “$layer”';
+  }
+
+  @override
   String get studyCanvasFindCards => 'Find a card by title or text';
 
   @override

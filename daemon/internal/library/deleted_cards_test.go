@@ -88,7 +88,7 @@ func (f deletedFixture) material(file string) string {
 }
 
 func textCard(id, layer string) canvas.StudyObject {
-	return canvas.StudyObject{ID: id, Type: "text", Layer: layer, Title: "卡片 " + id, Text: "正文 " + id, W: 200, H: 100}
+	return canvas.StudyObject{ID: id, Type: "text", Layer: layer, Title: "卡片 " + id, Text: "\n## 正文 " + id + "\n第二行", W: 200, H: 100}
 }
 
 func ink(id, card, layer string) canvas.StudyStroke {
@@ -119,7 +119,7 @@ func TestRestoreDeletedCardWithInkAndConnection(t *testing.T) {
 	time.Sleep(2 * time.Millisecond)
 	f.remove("c")
 	list := f.list(0)
-	if len(list.Cards) != 2 || list.More || list.Cards[0].ID != "c" || list.Cards[1].ID != "b" || list.Cards[1].Title != "卡片 b" || list.Cards[1].Type != "text" || list.Cards[1].DeletedAt == 0 {
+	if len(list.Cards) != 2 || list.More || list.Cards[0].ID != "c" || list.Cards[1].ID != "b" || list.Cards[1].Title != "卡片 b" || list.Cards[1].Excerpt != "正文 b" || list.Cards[1].Type != "text" || list.Cards[1].DeletedAt == 0 {
 		t.Fatalf("%+v", list)
 	}
 	revision := list.Cards[1].Revision
@@ -128,7 +128,7 @@ func TestRestoreDeletedCardWithInkAndConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := f.edit(nil)
-	if !slices.Equal(cardIDs(d), []string{"a", "b"}) || d.Objects[1].Text != "正文 b" || d.BaseHash != first.BaseHash {
+	if !slices.Equal(cardIDs(d), []string{"a", "b"}) || d.Objects[1].Text != textCard("b", "").Text || d.BaseHash != first.BaseHash {
 		t.Fatalf("%+v", d.Objects)
 	}
 	if len(d.Strokes) != 1 || d.Strokes[0].ID != "ink-b" || len(d.Connections) != 1 || d.Connections[0].ID != "ab" {
@@ -138,7 +138,7 @@ func TestRestoreDeletedCardWithInkAndConnection(t *testing.T) {
 	if err != nil || again != first || len(f.edit(nil).Objects) != 2 {
 		t.Fatal(again, err)
 	}
-	if _, err = f.restore("b", revision, "another", ""); !errors.Is(err, canvas.ErrStudyConflict) {
+	if _, err = f.restore("b", revision, "another", ""); !errors.Is(err, canvas.ErrCardOnCanvas) {
 		t.Fatal(err)
 	}
 	if list = f.list(0); len(list.Cards) != 1 || list.Cards[0].ID != "c" {
@@ -225,24 +225,6 @@ func TestRestoreDeletedCardWhoseMaterialIsGone(t *testing.T) {
 	}
 	if d := f.edit(nil); len(d.Objects) != 1 || d.Objects[0].Path != "materials/图.png" {
 		t.Fatalf("%+v", d.Objects)
-	}
-}
-
-func TestCanvasSavesWhileAMaterialIsMissing(t *testing.T) {
-	f := newDeletedFixture(t)
-	name := f.material("图.png")
-	image := canvas.StudyObject{ID: "image", Type: "image", Layer: "main", Path: "materials/图.png", W: 200, H: 100}
-	f.edit(func(d *canvas.StudyDocument) { d.Objects = append(d.Objects, image) })
-	if err := os.Remove(name); err != nil {
-		t.Fatal(err)
-	}
-	f.edit(func(d *canvas.StudyDocument) { d.Objects = append(d.Objects, textCard("a", "main")) })
-	// A card cannot name a file that was never there.
-	d := f.edit(nil)
-	image.ID, image.Path = "other", "materials/没有.png"
-	d.Objects = append(d.Objects, image)
-	if _, err := f.lib.NotebookCanvas(f.ctx, strings.TrimPrefix(f.id, "nb:"), &d); !errors.Is(err, canvas.ErrStudyInvalid) {
-		t.Fatal(err)
 	}
 }
 

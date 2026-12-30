@@ -122,6 +122,7 @@ abstract class DocumentRepositoryBase extends CanvasComponent {
   });
   Future<void> refreshFromSync({bool refreshNotes = false, bool targeted = false});
   Future<void> resolveRemote(bool keepLocal);
+  Future<void> showDeletedCards();
   Future<bool> checkpointRecoveryDraft(StudyDocument d);
   void showSaveError(Object error);
   void changed();

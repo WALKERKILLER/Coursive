@@ -565,10 +565,12 @@ func (l *Service) SaveStudyCanvas(ctx context.Context, id string, d StudyDocumen
 }
 
 func (l *Service) SaveStudy(ctx context.Context, r *os.Root, dir, id string, d StudyDocument) (StudyDocument, error) {
-	return l.saveStudyDecision(ctx, r, dir, id, d, nil)
+	return l.saveStudyDecision(ctx, r, dir, id, d, nil, nil)
 }
 
-func (l *Service) saveStudyDecision(ctx context.Context, r *os.Root, dir, id string, d StudyDocument, decision *DeskDecision, patches ...canvasfiles.DeskPatch) (StudyDocument, error) {
+// saveStudyDecision takes cards that come back from an earlier revision in
+// restored. What they refer to may be gone, as for cards still on the canvas.
+func (l *Service) saveStudyDecision(ctx context.Context, r *os.Root, dir, id string, d StudyDocument, restored []StudyObject, decision *DeskDecision, patches ...canvasfiles.DeskPatch) (StudyDocument, error) {
 	var boardMeta spaces.Canvas
 	if e := spaces.Read(r, dir+"/canvas.json", &boardMeta); e != nil {
 		return d, e
@@ -580,6 +582,8 @@ func (l *Service) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 	if old.Revision != d.Revision || d.BaseHash != "" && d.BaseHash != old.BaseHash {
 		return d, ErrStudyConflict
 	}
+	known := old
+	known.Objects = slices.Concat(old.Objects, restored)
 	// Decisions are daemon-owned. Ordinary card edits cannot erase or forge receipts.
 	d.DeskDecisions = old.DeskDecisions
 	if decision == nil {
@@ -601,7 +605,7 @@ func (l *Service) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 		}
 	}
 	if id == "" {
-		if e := l.checkCourseReferences(ctx, boardMeta, old, d); e != nil {
+		if e := l.checkCourseReferences(ctx, boardMeta, known, d); e != nil {
 			return d, e
 		}
 	}
@@ -609,7 +613,7 @@ func (l *Service) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 		if object.Origin != nil {
 			if _, exists := l.Native.Snapshot().Canvases[object.Origin.CanvasID]; !exists {
 				retained := false
-				for _, prior := range old.Objects {
+				for _, prior := range known.Objects {
 					if prior.ID == object.ID && prior.Origin != nil && *prior.Origin == *object.Origin {
 						retained = true
 						break
@@ -639,7 +643,7 @@ func (l *Service) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 			}
 		}
 	}
-	if e = validateStudy(d, r, dir, id == "", nil, materialPaths(old)); e != nil {
+	if e = validateStudy(d, r, dir, id == "", nil, materialPaths(known)); e != nil {
 		return d, e
 	}
 	if old.Version > d.Version {

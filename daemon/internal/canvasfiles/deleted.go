@@ -9,12 +9,16 @@ import (
 	"strings"
 )
 
+const excerptLength = 80
+
 // DeletedCard is a card that an earlier revision has and the current canvas
 // does not.
 type DeletedCard struct {
-	ID        string `json:"id"`
-	Type      string `json:"type"`
-	Title     string `json:"title"`
+	ID    string `json:"id"`
+	Type  string `json:"type"`
+	Title string `json:"title"`
+	// Excerpt is the first line of the text. Most text cards share one title.
+	Excerpt   string `json:"excerpt"`
 	DeletedAt int64  `json:"deleted_at"`
 	// Revision is the last one that still contains the card.
 	Revision string `json:"revision"`
@@ -120,8 +124,26 @@ func deletedCard(root *os.Root, key, hash string) (DeletedCard, error) {
 	if json.Unmarshal(data, &r) != nil || r.Value == nil {
 		return DeletedCard{}, ErrInvalid
 	}
-	return DeletedCard{
+	card := DeletedCard{
 		ID: stringField(r.Value, "id"), Type: stringField(r.Value, "type"),
-		Title: cmp.Or(stringField(r.Value, "title"), stringField(r.Value, "header_title")),
-	}, nil
+		Title: cmp.Or(stringField(r.Value, "header_title"), stringField(r.Value, "title")),
+	}
+	if r.Body == "" {
+		return card, nil
+	}
+	if !validHash(r.Body) {
+		return DeletedCard{}, ErrInvalid
+	}
+	body, err := readVerifiedPart(root, "bodies/"+strings.TrimPrefix(key, "cards/"), r.Body)
+	if err != nil {
+		return DeletedCard{}, err
+	}
+	for line := range strings.Lines(string(body)) {
+		if line = strings.TrimSpace(strings.TrimLeft(line, "#>-*+ \t")); line != "" {
+			runes := []rune(line)
+			card.Excerpt = string(runes[:min(len(runes), excerptLength)])
+			break
+		}
+	}
+	return card, nil
 }

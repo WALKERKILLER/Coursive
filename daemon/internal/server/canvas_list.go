@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -73,6 +74,9 @@ func (s *Server) restoreDeletedCard(_ http.ResponseWriter, r *http.Request) (any
 		return nil, err
 	}
 	v, err := s.Lib.Boards.RestoreCard(r.Context(), r.PathValue("id"), r.PathValue("card"), q)
+	if errors.Is(err, board.ErrCardOnCanvas) {
+		return nil, apiError{http.StatusConflict, err.Error()}
+	}
 	if err == nil {
 		s.canvasChanged(r.PathValue("id"))
 	}

@@ -161,6 +161,7 @@ void main() {
       'fork',
       'brush',
       'links',
+      'deleted',
       'export',
       'new-canvas',
     ]);
