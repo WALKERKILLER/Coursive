@@ -35,6 +35,7 @@ type Service struct {
 	materialParses  sync.Map
 	Keys            materialKeyCache
 	cardCache       map[string]canvasCards
+	tips            lastTips
 }
 
 func NewService(root string, st *store.Store, native *spaces.Catalog, courses CourseQueries) *Service {

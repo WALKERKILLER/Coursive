@@ -33,6 +33,7 @@ var clientTypes = []struct {
 	{of: reflect.TypeFor[courses.LocalMaterials](), agent: true},
 	{of: reflect.TypeFor[devicelink.Devices](), app: "receives"},
 	{of: reflect.TypeFor[devicelink.Invitation](), app: "receives"},
+	{of: reflect.TypeFor[placesElsewhere](), app: "receives"},
 	{of: reflect.TypeFor[inviteDevice](), app: "sends"},
 	{of: reflect.TypeFor[joinDevice](), app: "sends"},
 	{of: reflect.TypeFor[answerDevice](), app: "sends"},

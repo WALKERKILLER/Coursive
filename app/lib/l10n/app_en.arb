@@ -978,5 +978,14 @@
   "devicesDecline": "Decline",
   "devicesScanHint": "Point the camera at the code on the computer",
   "devicesOtherCode": "This is not a Coursive pairing code. Scan the one shown under Add a device",
-  "devicesCameraDenied": "Camera access is off. Allow it for Coursive in system settings, or go back and enter the code."
+  "devicesCameraDenied": "Camera access is off. Allow it for Coursive in system settings, or go back and enter the code.",
+  "continueHere": "Continue here",
+  "continueFrom": "Open on {device} · {ago}",
+  "continueUnknown": "Not on this device yet",
+  "continueWait": "Waiting for the latest changes from {device}",
+  "continueWaitBody": "It opens as soon as they arrive. You can also open the version on this device now. It keeps syncing.",
+  "continueWaitNew": "This is not on this device yet. It opens as soon as it arrives.",
+  "continueLocal": "Open this version",
+  "devicesPresence": "Share where I left off",
+  "devicesPresenceHint": "This device can continue the canvas or lecture I last had open here"
 }

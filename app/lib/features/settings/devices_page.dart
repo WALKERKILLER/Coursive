@@ -326,12 +326,12 @@ class _DevicesPageState extends State<DevicesPage> {
                   enabled: !_busy,
                   syncNow: () => _syncWith(device),
                   retry: () => _call('POST', '/api/sync/run').ignore(),
-                  share: (on) => _do(
+                  allow: ({sync, presence}) => _do(
                     'PATCH',
                     '/api/devices/${device.id}',
                     Grants(
-                      sync: on,
-                      presence: device.grants.presence,
+                      sync: sync ?? device.grants.sync,
+                      presence: presence ?? device.grants.presence,
                       approve: device.grants.approve,
                       run: device.grants.run,
                     ).toJson(),
@@ -419,7 +419,7 @@ class _DeviceTile extends StatelessWidget {
     required this.enabled,
     required this.syncNow,
     required this.retry,
-    required this.share,
+    required this.allow,
     required this.remove,
   });
 
@@ -430,7 +430,7 @@ class _DeviceTile extends StatelessWidget {
   final bool canShare;
   final bool joining, enabled;
   final VoidCallback syncNow, retry, remove;
-  final ValueChanged<bool> share;
+  final void Function({bool? sync, bool? presence}) allow;
 
   /// One state, whether it needs attention, and at most one action for it.
   (String, bool, (String, VoidCallback)?) _state() {
@@ -490,8 +490,15 @@ class _DeviceTile extends StatelessWidget {
             title: Text(l10n.devicesShare),
             subtitle: Text(l10n.devicesShareHint),
             value: device.grants.sync,
-            onChanged: enabled ? share : null,
+            onChanged: enabled ? (on) => allow(sync: on) : null,
           ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.devicesPresence),
+          subtitle: Text(l10n.devicesPresenceHint),
+          value: device.grants.presence,
+          onChanged: enabled ? (on) => allow(presence: on) : null,
+        ),
         if (device.addresses.isNotEmpty) Text(l10n.devicesAddresses(device.addresses.join('  ')), style: small),
         SelectableText(l10n.devicesFingerprint(device.id), style: small),
         const SizedBox(height: Space.sm),

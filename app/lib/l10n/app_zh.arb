@@ -6360,5 +6360,31 @@
   "devicesDecline": "拒绝",
   "devicesScanHint": "将电脑上显示的配对码放入框内",
   "devicesOtherCode": "这不是 Coursive 配对码，请扫描「添加设备」中显示的配对码",
-  "devicesCameraDenied": "没有相机权限。请在系统设置中允许 Coursive 使用相机，或返回并输入配对码。"
+  "devicesCameraDenied": "没有相机权限。请在系统设置中允许 Coursive 使用相机，或返回并输入配对码。",
+  "continueHere": "在此继续",
+  "continueFrom": "在「{device}」上打开 · {ago}",
+  "@continueFrom": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      },
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "continueUnknown": "尚未同步到本机的内容",
+  "continueWait": "正在等待「{device}」的最新修改",
+  "@continueWait": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "continueWaitBody": "修改到达后会自动打开。也可以先打开本机已有的版本，之后仍会同步。",
+  "continueWaitNew": "这项内容还没有同步到本机，到达后会自动打开。",
+  "continueLocal": "打开本机版本",
+  "devicesPresence": "共享上次打开的位置",
+  "devicesPresenceHint": "这台设备可以接着打开我在本机看的画布或课程"
 }

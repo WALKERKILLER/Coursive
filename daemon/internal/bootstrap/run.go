@@ -277,6 +277,8 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 	} else {
 		link.Name = datasync.DeviceName
 		link.Changed = func() { bus.Publish("devices_changed", nil) }
+		link.Here = srv.Here
+		link.Elsewhere = func() { bus.Publish("places_changed", nil) }
 		g.closeWith(link.Close)
 	}
 	srv.Data = &datasync.Service{Link: link, Adopt: h.adopt, Cloud: st, Launch: g.Go, AcquireFolder: g.folder(opts.AcquireFolder), Roots: datasync.Roots{Library: cfg.LibraryRoot, Data: dataDir}, App: server.Version,
