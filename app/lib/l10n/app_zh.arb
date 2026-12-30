@@ -6279,6 +6279,17 @@
       }
     }
   },
+  "devicesOfflineUnsent": "离线 · {count} 项改动等待同步 · 上次连接 {time}",
+  "@devicesOfflineUnsent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "devicesSyncingLeft": "正在同步 · 还剩 {count} 项",
   "@devicesSyncingLeft": {
     "placeholders": {

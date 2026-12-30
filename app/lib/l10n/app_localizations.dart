@@ -21707,6 +21707,12 @@ abstract class AppLocalizations {
   /// **'离线 · 上次连接 {time}'**
   String devicesOffline(String time);
 
+  /// No description provided for @devicesOfflineUnsent.
+  ///
+  /// In zh, this message translates to:
+  /// **'离线 · {count} 项改动等待同步 · 上次连接 {time}'**
+  String devicesOfflineUnsent(int count, String time);
+
   /// No description provided for @devicesSyncingLeft.
   ///
   /// In zh, this message translates to:

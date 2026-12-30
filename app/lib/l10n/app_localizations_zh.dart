@@ -11956,6 +11956,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String devicesOfflineUnsent(int count, String time) {
+    return '离线 · $count 项改动等待同步 · 上次连接 $time';
+  }
+
+  @override
   String devicesSyncingLeft(int count) {
     return '正在同步 · 还剩 $count 项';
   }

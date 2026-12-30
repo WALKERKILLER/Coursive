@@ -105,7 +105,7 @@ Devices page: [app tests](../../app/test/devices_page_test.dart) cover the code,
 
 Copied data: [a test](../../daemon/internal/devicelink/node_test.go) starts two copies of one device. The peer serves the newer one. The earlier one stops calling, says so on the Devices page and works again once its owner chooses it. Restarts are not mistaken for copies. A copy cannot become a device of its own yet, and two copies of the computer that shares the library are not told apart.
 
-Known gaps: a device that is away while the computer's only address changes cannot learn the new one and has to scan again. The page shows an offline device without the number of edits waiting. The shared token is not rotated yet. The camera, USB and background behaviour have not been tried on real devices.
+Known gaps: a device that is away while the computer's only address changes cannot learn the new one and has to scan again. The number of changed items waiting for an offline device appears only on the device that syncs with it, not yet on the computer that shares the library. The shared token is not rotated yet. The camera, USB and background behaviour have not been tried on real devices.
 
 The rest is pending.
 

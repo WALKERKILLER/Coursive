@@ -36,6 +36,7 @@ class FakeDaemon {
   final calls = <(String, String, Object?)>[];
   final events = StreamController<Map<String, dynamic>>.broadcast();
   final switching = <Map<String, Object?>>[];
+  Map<String, Object?> unsent = {'known': true, 'items': 0};
   Object? failure;
 
   Map<String, Object?> get devices => {
@@ -69,6 +70,8 @@ class FakeDaemon {
         return {...sync, 'switching': result};
       case ('GET', '/api/sync') || ('POST', '/api/sync/run'):
         return sync;
+      case ('GET', '/api/sync/unsent'):
+        return unsent;
       case ('DELETE', _):
         paired.removeWhere((d) => path.endsWith(d['id']! as String));
       case ('POST', _):
@@ -232,7 +235,10 @@ void main() {
       'last': {'at': now, 'error': '同步出错'},
     });
     expect(find.text(l10n.commonRetry), findsOneWidget);
+    expect(daemon.calls.where((c) => c.$2 == '/api/sync/unsent'), isEmpty);
     await shows(l10n.devicesOffline(l10n.timeJustNow), {}, state: 'offline');
+    daemon.unsent = {'known': true, 'items': 3};
+    await shows(l10n.devicesOfflineUnsent(3, l10n.timeJustNow), {}, state: 'offline');
     await shows(l10n.devicesRemovedHere, {}, state: 'removed');
     await shows(l10n.devicesCopied, {}, state: 'replaced');
     await tester.tap(find.text(l10n.devicesUseCopy));

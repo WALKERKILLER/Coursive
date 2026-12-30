@@ -49,6 +49,9 @@ class DevicesPage extends StatefulWidget {
 class _DevicesPageState extends State<DevicesPage> {
   final _devices = ValueNotifier<Devices?>(null);
   Map<String, dynamic> _sync = {};
+
+  /// How many changed items wait for the offline device this one syncs with.
+  int _unsent = 0;
   Object? _error;
   bool _busy = false;
 
@@ -90,10 +93,23 @@ class _DevicesPageState extends State<DevicesPage> {
       final (devices, sync) = await (_call('GET', '/api/devices'), _call('GET', '/api/sync')).wait;
       if (!mounted) return;
       _show(Devices.fromJson(devices as Map), (sync as Map).cast());
+      unawaited(_countUnsent());
     } on ParallelWaitError<Object?, (AsyncError?, AsyncError?)> catch (e) {
       final error = e.errors.$1?.error ?? e.errors.$2?.error;
       if (mounted) setState(() => _error = error);
     }
+  }
+
+  Future<void> _countUnsent() async {
+    var items = 0;
+    if (_devices.value!.paired.any((d) => d.id == _sync['peer'] && d.state == 'offline')) {
+      try {
+        items = Unsent.fromJson(await _call('GET', '/api/sync/unsent') as Map).items;
+      } on Object {
+        // The page still says that the device is offline.
+      }
+    }
+    if (mounted && items != _unsent) setState(() => _unsent = items);
   }
 
   void _show(Devices devices, [Map<String, dynamic>? sync]) {
@@ -321,6 +337,7 @@ class _DevicesPageState extends State<DevicesPage> {
                   key: ValueKey(device.id),
                   device: device,
                   sync: _sync,
+                  unsent: _unsent,
                   canShare: devices.canInvite && _sync['peer'] != device.id,
                   canRun: devices.canInvite,
                   joining: _joining == device.id,
@@ -416,6 +433,7 @@ class _DeviceTile extends StatelessWidget {
     super.key,
     required this.device,
     required this.sync,
+    required this.unsent,
     required this.canShare,
     required this.canRun,
     required this.joining,
@@ -429,6 +447,7 @@ class _DeviceTile extends StatelessWidget {
 
   final LinkedDevice device;
   final Map<String, dynamic> sync;
+  final int unsent;
 
   /// Whether this computer can be the one that [device] syncs with.
   final bool canShare;
@@ -444,20 +463,21 @@ class _DeviceTile extends StatelessWidget {
     if (joining) return (l10n.devicesJoining, false, null);
     if (device.state == 'removed') return (l10n.devicesRemovedHere, true, null);
     if (device.state == 'replaced') return (l10n.devicesCopied, true, (l10n.devicesUseCopy, claim));
-    final seen = l10n.devicesOffline(fmtRelative(DateTime.fromMillisecondsSinceEpoch(device.lastSeen)));
+    final last = fmtRelative(DateTime.fromMillisecondsSinceEpoch(device.lastSeen));
+    final seen = l10n.devicesOffline(last);
     final online = device.state == 'online';
     if (sync['peer'] == device.id) {
-      final last = (sync['last'] as Map?) ?? const {};
+      final result = (sync['last'] as Map?) ?? const {};
       if (sync['running'] == true) {
         final progress = (sync['progress'] as Map?) ?? const {};
         final left = (progress['total'] as num? ?? 0).toInt() - (progress['done'] as num? ?? 0).toInt();
         return (left > 0 ? l10n.devicesSyncingLeft(left) : l10n.commonSyncing, false, null);
       }
-      if (!online) return (seen, false, null);
-      final error = '${last['error'] ?? ''}';
+      if (!online) return (unsent > 0 ? l10n.devicesOfflineUnsent(unsent, last) : seen, false, null);
+      final error = '${result['error'] ?? ''}';
       if (error.isNotEmpty) return (errorText(ApiError(0, error)), true, (l10n.commonRetry, retry));
-      if (last['phase'] == 'waiting' || last['partial'] == true) return (l10n.syncWaitingObjects, false, null);
-      final at = (last['at'] as num?)?.toInt() ?? 0;
+      if (result['phase'] == 'waiting' || result['partial'] == true) return (l10n.syncWaitingObjects, false, null);
+      final at = (result['at'] as num?)?.toInt() ?? 0;
       if (at == 0) return (l10n.commonSyncing, false, null);
       return (l10n.devicesUpToDate(fmtRelative(DateTime.fromMillisecondsSinceEpoch(at))), false, null);
     }
