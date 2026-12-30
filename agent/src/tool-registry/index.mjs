@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {deskTools} from "./scoped.mjs";
 import {appTools} from "./app.mjs";
 
@@ -14,7 +13,7 @@ export const policy = Object.freeze(Object.fromEntries(publicTools.map(({name,in
 })));
 
 export class ExecutionContext {
- constructor(surface,{identity="",target={},grant,receiptScope="",evidence}={}){
+ constructor(surface,/** @type {{identity?: string, target?: any, grant?: any, receiptScope?: string, evidence?: any}} */ {identity="",target={},grant,receiptScope="",evidence}={}){
   this.surface=surface;
   this.identity=identity;
   this.target=Object.freeze({...target});

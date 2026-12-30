@@ -14,15 +14,17 @@ function directories() {
   const system = windows
     ? [process.env.APPDATA && join(process.env.APPDATA, "npm")]
     : ["/opt/homebrew/bin", "/usr/local/bin"];
-  return [...new Set([
+  return /** @type {string[]} */ ([...new Set([
     ...(process.env.PATH ?? "").split(delimiter),
     join(homedir(), ".local", "bin"),
     ...system,
-  ].filter(Boolean))];
+  ].filter(Boolean))]);
 }
 
+/** @param {(string | undefined)[]} paths */
 async function executable(paths) {
-  for (const path of paths.filter(Boolean)) {
+  for (const path of paths) {
+    if (!path) continue;
     try {
       await access(path, windows ? constants.F_OK : constants.X_OK);
       return path;

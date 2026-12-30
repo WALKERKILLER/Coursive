@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {watchRegistry} from "./desk-modules.mjs";
 // Local stdio MCP transport. The process never receives the application's owner token.
 import { readFile } from "node:fs/promises";

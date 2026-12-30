@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Process boundary shared by model discovery and headless turns.
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
@@ -88,7 +87,7 @@ async function signalGroupAfterExit(child, signal) {
 async function stopTree(child) {
 	if (!child.pid) return;
 	if (windows) {
-		const taskkill = join(process.env.SystemRoot, "System32", "taskkill.exe");
+		const taskkill = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe");
 		await exec(taskkill, ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, timeout: 5000 }).catch(
 			() => child.kill("SIGKILL"),
 		);
@@ -122,6 +121,7 @@ export async function runAgy(binary, args, { env, signal, timeoutMs, input, onLi
 	};
 	const abort = () => stop(signal.reason);
 	try {
+		/** @type {import("node:child_process").SpawnOptionsWithoutStdio} */
 		const options = {
 			cwd,
 			env: { ...providerEnv([], env), TERM: "dumb" },

@@ -352,7 +352,8 @@ export class Consolidator {
 		this.deps = deps;
 		this.idleMs = idleMs;
 		this.turns = turns;
-		this.timer = null;
+		/** @type {NodeJS.Timeout | undefined} */
+		this.timer = undefined;
 		this.running = null;
 		this.queuedTrigger = null;
 		this.stopped = false;
@@ -403,6 +404,7 @@ export class Consolidator {
 	async once(trigger) {
 		const convs = await this.deps.candidates();
 		if (trigger === "auto" && !await this.bot.serial(() => this.bot.state.memory.auto)) return;
+		/** @type {{id: string, at: number, sessions: number, turns: number, changes: any[], cost: number, status: string, summary: string, error?: string}} */
 		const run = { id: newId(), at: Date.now(), sessions: 0, turns: 0, changes: [], cost: 0, status: "empty", summary: "没有新的对话" };
 		const summaries = [];
 		let hasBatches = false;

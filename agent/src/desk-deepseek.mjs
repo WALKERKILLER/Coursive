@@ -28,7 +28,7 @@ export async function deepSeekLauncher() {
       candidates.push({ command: join(root, "DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"), prefix: [] });
     }
   } else if (process.platform === "win32") {
-    for (const root of [process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "Programs"), process.env.ProgramFiles].filter(Boolean)) {
+    for (const root of /** @type {string[]} */ ([process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "Programs"), process.env.ProgramFiles].filter(Boolean))) {
       const app = join(root, "DeepSeek Harness");
       candidates.push({command: join(app, "DeepSeek Harness.exe"), electron: true,
         prefix: ["--expose-internals", join(app, "resources", "app.asar", "dsh", "node_modules", "@deepseek-ai", "dsh-desktop-host", "lib", "cli.js")]});

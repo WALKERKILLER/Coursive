@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The bot's memory: Markdown files it reads in every conversation and edits
 // when told to remember, plus during consolidation. File layout, limits and
 // the content guard: docs/specs/0007-resident-bot-and-course-agents.md
@@ -221,11 +220,11 @@ export class MemoryStore {
         if (!/^(?:courses|canvases)\//.test(path)) throw bad("需要课程或画布记忆");
         return this.serial(async () => {
             const old = await this.current(path);
-            const hash = value => value === null ? null : createHash("sha256").update(value).digest("hex");
+            const hash = (/** @type {string | null} */ value) => value === null ? null : createHash("sha256").update(value).digest("hex");
             if (hash(old) !== expected) throw bad("学习记忆已被修改", 409);
             if (content === null) {
                 if (old !== null) {
-                    const backup = join(this.dir, ".recovery", hash(old));
+                    const backup = join(this.dir, ".recovery", String(hash(old)));
                     await mkdir(dirname(backup), {recursive: true, mode: 0o700});
                     await rename(join(this.dir, path), backup + "-" + randomUUID());
                 }
@@ -254,7 +253,7 @@ export class MemoryStore {
 	 * full (MAX_PINNED together, cut at a line), then an index of the rest
 	 * unless pinnedOnly.
 	 */
-	async prompt({ pinnedOnly = false, courseId } = {}) {
+	async prompt(/** @type {{pinnedOnly?: boolean, courseId?: string}} */ { pinnedOnly = false, courseId } = {}) {
 		const files = pinnedOnly ? [] : await this.list();
 		let pinned = "";
 		for (const p of PINNED) {
@@ -316,7 +315,7 @@ const text = (t, details = {}) => ({ content: [{ type: "text", text: t }], detai
  * Memory tools over store. onChange receives each change ({path, action});
  * without allowDelete there is no memory_delete (consolidation).
  */
-export function memoryTools(store, { allowDelete = true, onChange = () => {}, evidenceSince, onDelete } = {}) {
+export function memoryTools(store, /** @type {{allowDelete?: boolean, onChange?: (result: any) => void, evidenceSince?: number, onDelete?: (path: string) => any}} */ { allowDelete = true, onChange = () => {}, evidenceSince, onDelete } = {}) {
 	const changed = (r) => {
 		onChange(r);
 		return text(`已${{ created: "新建", updated: "更新", appended: "追加到", deleted: "删除" }[r.action]} ${r.path}${r.hash ? `（版本 ${r.hash}）` : ""}`, { memory: r });

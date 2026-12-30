@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { digest } from "./teaching-evidence.mjs";
 import { Type } from "typebox";
 import { documentPassages, neutralize } from "./canvas-evidence-text.mjs";
@@ -98,6 +97,7 @@ export class CanvasCourseSources {
 		scope.seen.add(id);
 		// Each passage keeps its own UTF-16 range, so a click re-reads exactly the
 		// cited sentence and the daemon can recover its page or transcript time.
+		/** @type {{start: number, end?: number, text: string}[]} */
 		let ranges=documentPassages(text);
 		if (this.verify && args.classroom_question) {
 			const candidates=ranges.map((p,i)=>({id:id+"-"+i,text:p.text,fingerprint:digest(p.text),kind:"excerpt",

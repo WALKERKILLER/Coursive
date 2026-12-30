@@ -154,7 +154,7 @@ const TEXT_ONLY = [
 ];
 
 export function familyVision(id) {
-	const model = String(id).toLowerCase().split("/").at(-1);
+	const model = String(id).toLowerCase().split("/").at(-1) ?? "";
 	return !TEXT_ONLY.some((name) => name.test(model));
 }
 
