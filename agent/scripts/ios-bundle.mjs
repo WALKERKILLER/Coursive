@@ -44,7 +44,7 @@ const plugin = {
 		b.onResolve({ filter: /.*/ }, (args) => {
 			const spec = args.path.replace(/^node:/, "");
 			if (spec === "@earendil-works/pi-coding-agent") return { path: "sdk", namespace: "ios" };
-			if (args.importer.startsWith(root + "/src/") && /^\.\/(antigravity-cli|desk-acp|chatgpt-login)\.mjs$/.test(spec))
+			if (args.importer.startsWith(root + "/src/") && /^\.\/(antigravity-cli|chatgpt-login)\.mjs$/.test(spec))
 				return { path: local("desktop-services") };
 			if (args.importer === join(root, "src/plugins.mjs") && spec === "./plugin-module.mjs")
 				return { path: local("plugin-module") };

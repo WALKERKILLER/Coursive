@@ -31,7 +31,11 @@ func (h *WebHost) Handler() http.Handler {
 		name := r.PathValue("name")
 		cookie, _ := r.Cookie("coursive-assets")
 		if name == "host.html" && h.AssetKey != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Coursive-Assets")), []byte(h.AssetKey)) == 1 {
-			http.SetCookie(w, &http.Cookie{Name: "coursive-assets", Value: cookieKey, Path: "/_ipad/assets/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+			http.SetCookie(w, &http.Cookie{
+				Name: "coursive-assets", Value: cookieKey, Path: "/_ipad/assets/",
+				HttpOnly: true, SameSite: http.SameSiteStrictMode,
+				Secure: r.TLS != nil || strings.HasPrefix(h.Origin, "https://"),
+			})
 		} else if cookie == nil || subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(cookieKey)) != 1 {
 			http.NotFound(w, r)
 			return
@@ -69,7 +73,11 @@ func (h *WebHost) Handler() http.Handler {
 		json.NewEncoder(w).Encode(value)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if "http://"+r.Host != h.Origin {
+		scheme := "http://"
+		if r.TLS != nil {
+			scheme = "https://"
+		}
+		if scheme+r.Host != h.Origin {
 			http.Error(w, "forbidden", 403)
 			return
 		}

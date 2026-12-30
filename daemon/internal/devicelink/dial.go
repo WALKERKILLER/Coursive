@@ -23,7 +23,10 @@ const (
 	dialLimit    = 8 * time.Second
 	helloLimit   = 10 * time.Second
 	probeOnline  = 20 * time.Second
-	probeSlowest = 5 * time.Minute
+	probeSlowest = time.Minute
+	lookEvery    = 5 * time.Second  // for another network
+	napping      = 25 * time.Second // longer than one round of attempts
+	maxAnswer    = 2 << 20
 )
 
 var ErrUnreachable = errors.New("暂时找不到这台设备，请确认两台设备在同一网络且 Coursive 已打开")
@@ -81,14 +84,15 @@ func (n *Node) race(ctx context.Context, addresses []string, config *tls.Config)
 // end it for the others.
 type dialer struct {
 	http *http.Transport
+	send func(*http.Request) (*http.Response, error)
 	dial func(context.Context) (net.Conn, error)
 	// removed runs when the other device turned this one away.
 	removed func()
 }
 
 func (d *dialer) RoundTrip(r *http.Request) (*http.Response, error) {
-	resp, err := d.http.RoundTrip(r)
-	if err != nil && !errors.Is(err, ErrUnreachable) && d.refused(r.Context()) {
+	resp, err := d.send(r)
+	if err != nil && !errors.Is(err, ErrUnreachable) && !errors.Is(err, ErrReplaced) && d.refused(r.Context()) {
 		err = ErrRemoved
 		d.removed()
 	}
@@ -127,6 +131,7 @@ func (n *Node) dialer(id string, addresses func() []string, found func(string)) 
 		}
 		return conn, err
 	}}
+	d.send = func(r *http.Request) (*http.Response, error) { return n.send(id, t, r) }
 	t.ForceAttemptHTTP2 = true
 	t.MaxIdleConnsPerHost = 1
 	// Notices a dead path without waiting for the next request to time out.
@@ -204,7 +209,7 @@ func (n *Node) Hello(ctx context.Context, id string) error {
 	}
 	news := false
 	switch {
-	case errors.Is(err, ErrRemoved): // Already noted.
+	case errors.Is(err, ErrRemoved), errors.Is(err, ErrReplaced): // Already noted.
 	case err == nil && status == http.StatusOK:
 		news = n.seenLocked(p)
 		news = news || p.Offers != in.Grants
@@ -229,6 +234,15 @@ func (n *Node) Hello(ctx context.Context, id string) error {
 	return err
 }
 
+// Call asks a paired device and reads a 200 answer into out.
+func (n *Node) Call(ctx context.Context, id, method, path string, in, out any) (int, error) {
+	t, err := n.Transport(id)
+	if err != nil {
+		return 0, err
+	}
+	return call(ctx, t, method, path, in, out)
+}
+
 func call(ctx context.Context, t http.RoundTripper, method, path string, body, into any) (int, error) {
 	var content io.Reader
 	if body != nil {
@@ -248,22 +262,44 @@ func call(ctx context.Context, t http.RoundTripper, method, path string, body, i
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if into != nil && resp.StatusCode == http.StatusOK {
-		err = json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(into)
+		err = json.NewDecoder(io.LimitReader(resp.Body, maxAnswer)).Decode(into)
 	}
 	return resp.StatusCode, err
 }
 
+// Wake makes Run try every device now, because something suggests that one may
+// be in reach again.
+func (n *Node) Wake() { n.woken.Store(true) }
+
 // Run keeps in contact with the devices this one can dial and notices when a
-// device stops calling.
+// device stops calling. A device that does not answer is tried less often, up
+// to once a minute, until Wake, another network or the end of sleep.
 func (n *Node) Run(ctx context.Context) {
 	next, wait := map[string]time.Time{}, map[string]time.Duration{}
+	networks, looked, last := n.networks(), time.Now(), time.Now()
 	for {
 		now := time.Now()
+		// The monotonic clock may stand still during sleep. Round drops it.
+		if now.Round(0).Sub(last.Round(0)) > napping {
+			n.Wake()
+		}
+		last = now
+		if now.Sub(looked) >= lookEvery {
+			looked = now
+			if here := n.networks(); !slices.Equal(here, networks) {
+				networks = here
+				n.Wake()
+			}
+		}
+		if n.woken.Swap(false) {
+			clear(next)
+			clear(wait)
+		}
 		var due []string
 		quiet := false
 		n.mu.Lock()
 		for id, p := range n.peers {
-			if len(p.Addresses) > 0 && !p.Refused && !now.Before(next[id]) {
+			if len(p.Addresses) > 0 && !p.Refused && !n.replaced[id] && !now.Before(next[id]) {
 				due = append(due, id)
 			}
 		}
@@ -280,9 +316,16 @@ func (n *Node) Run(ctx context.Context) {
 		results := make([]error, len(due))
 		var calls sync.WaitGroup
 		for i, id := range due {
-			calls.Go(func() { results[i] = n.Hello(ctx, id) })
+			calls.Go(func() {
+				if results[i] = n.Hello(ctx, id); results[i] == nil {
+					_ = n.meet(ctx, id)
+				}
+			})
 		}
 		calls.Wait()
+		if n.moved.Swap(false) {
+			n.Meet(ctx)
+		}
 		for i, id := range due {
 			if results[i] == nil {
 				wait[id] = probeOnline
@@ -308,6 +351,12 @@ func (n *Node) Join(ctx context.Context, link string) error {
 	}
 	if invite.digest == n.id {
 		return errors.New("这是本机生成的配对码，请在另一台设备上使用")
+	}
+	n.mu.Lock()
+	replaced := n.replaced[invite.digest]
+	n.mu.Unlock()
+	if replaced {
+		n.Claim() // Pairing here again is a choice for this copy.
 	}
 	ctx, cancel := context.WithTimeout(ctx, inviteLife)
 	j := &joining{Joining{ID: invite.digest, State: "connecting"}, cancel}

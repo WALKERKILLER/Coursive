@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../theme/tokens.dart';
 import '../camera/canvas_snap.dart';
 import '../model/study_document.dart';
 import '../model/study_document_index.dart';
@@ -468,7 +469,7 @@ mixin StudyTransforms on EditingBase {
 
   Widget _angleLabel(String label) => IgnorePointer(
     child: Material(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: Corners.all(Corners.sm),
       color: chrome.accent,
       child: Padding(
         padding: const EdgeInsets.all(6),

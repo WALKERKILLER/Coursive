@@ -35,6 +35,12 @@ mixin StudySelectionExport on ImportExportBase {
     if (CoursiveRef.parse(id) case final CanvasRef ref when ref.canvasId == widget.canvasId) {
       return canvasScope.evidence.followCanvasReference(ref, widget.player?.lectureId ?? '');
     }
+    if (canvasRegion(id) case final region?) {
+      final size = canvasScope.viewport.size;
+      final zoom = math.min(size.width / region.width, size.height / region.height).clamp(.05, 8).toDouble();
+      canvasScope.viewport.flyTo(size.center(Offset.zero) - region.center * zoom, zoom);
+      return true;
+    }
     if (id.startsWith('ink/')) {
       final stroke = d.strokes.where((s) => s.id == id.substring(4) && d.visible(s.layer)).firstOrNull;
       if (stroke == null || stroke.points.isEmpty) return false;

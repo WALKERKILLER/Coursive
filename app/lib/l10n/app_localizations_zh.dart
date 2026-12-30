@@ -1974,7 +1974,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskTrustFullHelp =>
-      '助手可在后台查看本机画布、手写、批注、课件、测验成绩和学习记忆。配对后可直接建课、建课时、将选定文件复制入库、创建或打开画布、编辑卡片与连线、出题、记学习进度、加日程、离线转写、切换应用页面和控制播放，并在配额内下载课时资料。任何完全信任的已配对会话都可凭回执撤销该任务。你也可在操作记录中撤销。';
+      '助手可在后台查看本机画布、手写、批注、课件、测验成绩和学习记忆。配对后可直接建课、建课时、将选定文件复制入库、创建或打开画布、编辑卡片与连线、出题、记学习进度、加日程、离线转写、切换应用页面、控制播放和调整显示与播放设置，并在配额内下载课时资料。任何完全信任的已配对会话都可凭回执撤销该任务。你也可在操作记录中撤销。';
 
   @override
   String get deskTrustConsentHelp => '云端解析需你同意。按课程记住的授权仅在完全信任时生效。切换到逐次确认或撤销权限会清除记住的授权，凭据变化后也需再次同意。撤销会保留后续编辑、手写和作答。';
@@ -11948,8 +11948,55 @@ class AppLocalizationsZh extends AppLocalizations {
   String get devicesRemovedHere => '对方已移除这台设备，请重新配对';
 
   @override
+  String get devicesOldTitle => '旧版连接';
+
+  @override
+  String get devicesOldBody => '这台电脑仍接受旧版应用共用的连接码。所有设备都重新配对后，可以停用它。';
+
+  @override
+  String devicesOldSeen(String name, String time) {
+    return '$name · 上次使用 $time';
+  }
+
+  @override
+  String devicesOldNone(String time) {
+    return '自 $time 开始记录以来，没有设备使用过它。';
+  }
+
+  @override
+  String get devicesOldUsb => '通过 USB 连接的设备';
+
+  @override
+  String get devicesOldRetire => '停用旧连接码';
+
+  @override
+  String get devicesOldRetireTitle => '停用旧连接码？';
+
+  @override
+  String devicesOldRetireNamed(String names) {
+    return '这些设备需要重新配对才能继续同步：$names。它们已有的资料会保留。';
+  }
+
+  @override
+  String get devicesOldRetireBody => '仍在使用它的设备需要重新配对才能继续同步，已有的资料会保留。';
+
+  @override
+  String get devicesOldRetired => '旧连接码已停用';
+
+  @override
+  String get devicesCopied => '应用资料的另一份副本正在连接，这一份已停止同步';
+
+  @override
+  String get devicesUseCopy => '改用这一份';
+
+  @override
   String devicesOffline(String time) {
     return '离线 · 上次连接 $time';
+  }
+
+  @override
+  String devicesOfflineUnsent(int count, String time) {
+    return '离线 · $count 项改动等待同步 · 上次连接 $time';
   }
 
   @override
@@ -12063,4 +12110,136 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get devicesCameraDenied => '没有相机权限。请在系统设置中允许 Coursive 使用相机，或返回并输入配对码。';
+
+  @override
+  String get continueHere => '在此继续';
+
+  @override
+  String continueFrom(String device, String ago) {
+    return '在「$device」上打开 · $ago';
+  }
+
+  @override
+  String get continueUnknown => '尚未同步到本机的内容';
+
+  @override
+  String continueWait(String device) {
+    return '正在等待「$device」的最新修改';
+  }
+
+  @override
+  String get continueWaitBody => '修改到达后会自动打开。也可以先打开本机已有的版本，之后仍会同步。';
+
+  @override
+  String get continueWaitNew => '这项内容还没有同步到本机，到达后会自动打开。';
+
+  @override
+  String get continueLocal => '打开本机版本';
+
+  @override
+  String get devicesPresence => '共享上次打开的位置';
+
+  @override
+  String get devicesPresenceHint => '这台设备可以接着打开我在本机看的画布或课程';
+
+  @override
+  String remoteCardFrom(String device) {
+    return '来自「$device」';
+  }
+
+  @override
+  String remoteCardLocal(String device) {
+    return '请在「$device」上确认';
+  }
+
+  @override
+  String get devicesApprove => '允许处理助手的请求';
+
+  @override
+  String get devicesApproveHint => '本机上等待确认的操作也会显示在这台设备，可以同意或忽略。授权设置、账号和云端上传仍需在本机确认';
+
+  @override
+  String get devicesRun => '允许交给本机处理任务';
+
+  @override
+  String get devicesRunHint => '这台设备可以让本机下载 PPT 截图或转写课程，完成后同步过去。使用本机的登录状态、转写设置和存储空间';
+
+  @override
+  String get remoteWorkHere => '在这台设备上';
+
+  @override
+  String remoteWorkOn(Object device) {
+    return '交给「$device」';
+  }
+
+  @override
+  String remoteWorkOnOffline(Object device) {
+    return '交给「$device」（未连接）';
+  }
+
+  @override
+  String get remoteWorkSaved => '由所选设备处理，完成后同步到这里';
+
+  @override
+  String get remoteWorkNoVideo => '视频需要在那台设备上下载';
+
+  @override
+  String get remoteWorkAsrHint => '使用那台设备的转写设置';
+
+  @override
+  String remoteWorkAsk(Object device) {
+    return '交给「$device」';
+  }
+
+  @override
+  String remoteWorkAsked(Object device) {
+    return '已交给「$device」，可在「下载」中查看进度';
+  }
+
+  @override
+  String remoteWorkAskedLater(Object device) {
+    return '「$device」24 小时内连接后会开始处理';
+  }
+
+  @override
+  String get remoteWorkSection => '其他设备上的任务';
+
+  @override
+  String get remoteWorkClear => '清除已结束';
+
+  @override
+  String get remoteWorkForget => '移除记录';
+
+  @override
+  String remoteWorkWaiting(Object device, Object time) {
+    return '等待「$device」连接，$time后失效';
+  }
+
+  @override
+  String remoteWorkUnknown(Object device) {
+    return '正在确认「$device」是否收到';
+  }
+
+  @override
+  String remoteWorkRunning(Object device) {
+    return '「$device」正在处理';
+  }
+
+  @override
+  String remoteWorkProgress(Object device, Object percent) {
+    return '「$device」正在处理 · $percent%';
+  }
+
+  @override
+  String remoteWorkArriving(Object device) {
+    return '「$device」已完成，等待同步到这台设备';
+  }
+
+  @override
+  String get remoteWorkDone => '已同步到这台设备';
+
+  @override
+  String remoteWorkExpired(Object device) {
+    return '「$device」一直没有连接，任务已过期';
+  }
 }

@@ -557,7 +557,7 @@ class DeskController extends DeskBase with CanvasRichDeskPreview {
                 child: Material(
                   key: canvasScope.bars.draftBarKey,
                   color: colors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: Corners.all(Corners.lgIncreased),
                   elevation: 2,
                   child: Wrap(
                     alignment: WrapAlignment.center,

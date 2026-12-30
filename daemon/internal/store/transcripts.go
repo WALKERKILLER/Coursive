@@ -103,6 +103,8 @@ func (s *Store) DisorderedTranscripts(ctx context.Context) ([]string, error) {
 
 // ---- search ----
 
+const maxSearchLimit = 200
+
 type Hit struct {
 	Kind        string `json:"kind"` // segment | note
 	CourseID    string `json:"course_id"`
@@ -123,6 +125,8 @@ func (s *Store) Search(ctx context.Context, q, courseID string, limit int) ([]Hi
 	}
 	if limit <= 0 {
 		limit = 50
+	} else if limit > maxSearchLimit {
+		limit = maxSearchLimit
 	}
 	var segSQL, noteSQL string
 	var segArgs, noteArgs []any

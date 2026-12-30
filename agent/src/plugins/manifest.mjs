@@ -42,7 +42,7 @@ const str = (v, max, what) => {
 	if (typeof v !== "string" || !v.trim() || v.length > max) throw bad(`${what} 应为 1–${max} 字的文本`);
 	return v.trim();
 };
-export const list = (v, what) => {
+const list = (v, what) => {
 	if (v === undefined) return [];
 	if (!Array.isArray(v)) throw bad(`${what} 应为数组`);
 	return v;
@@ -61,7 +61,7 @@ const relPath = (p, what) => {
 };
 
 /** Validates a settings schema (the JSON Schema subset in the spec). */
-export function validateSettingsSchema(schema) {
+function validateSettingsSchema(schema) {
 	if (schema === undefined) return { type: "object", properties: {} };
 	if (schema?.type !== "object" || typeof schema.properties !== "object")
 		throw bad("settings 应为 {type: object, properties}");

@@ -37,14 +37,19 @@ func TestRelocationScratchAndDestinationAreExclusive(t *testing.T) {
 	put(t, src, "source")
 	put(t, dst+".moving", "other")
 	tr := &moveTracker{m: &LocalManager{Dir: dir}, total: 6, start: time.Now()}
-	if err := copyFile(src, dst, 0600, tr); err != nil {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if err := copyFile(root, "a", root, "b", 0600, tr); err != nil {
 		t.Fatal(err)
 	}
 	if b, err := os.ReadFile(dst + ".moving"); err != nil || string(b) != "other" {
 		t.Errorf("overwrote other file: %v", err)
 	}
 	put(t, src, "conflict")
-	if err := copyFile(src, dst, 0600, tr); !errors.Is(err, os.ErrExist) {
+	if err := copyFile(root, "a", root, "b", 0600, tr); !errors.Is(err, os.ErrExist) {
 		t.Errorf("lost conflict: %v", err)
 	}
 	if b, err := os.ReadFile(dst); err != nil || string(b) != "source" {

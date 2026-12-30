@@ -22,7 +22,7 @@ export async function generateCapabilities() {
 	const registry = JSON.parse(
 		await readFile(new URL("../src/tool-registry/capabilities.json", import.meta.url), "utf8"),
 	);
-	const rows = registry.capabilities.map(({ id, title, effect, where, external: tools, op, input }) => ({
+	const rows = registry.capabilities.map(({ id, title, effect, where, external: tools, op, input, remote }) => ({
 		id,
 		title,
 		effect,
@@ -30,6 +30,7 @@ export async function generateCapabilities() {
 		tools,
 		op,
 		input,
+		remote,
 	}));
 	return JSON.stringify(rows, null, "\t") + "\n";
 }

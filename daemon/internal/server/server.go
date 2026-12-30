@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/agent"
-	"github.com/walkerkiller/coursive/daemon/internal/agentenv"
 	"github.com/walkerkiller/coursive/daemon/internal/asr"
 	canvaspkg "github.com/walkerkiller/coursive/daemon/internal/canvas"
 	coursepkg "github.com/walkerkiller/coursive/daemon/internal/courses"
@@ -30,7 +29,6 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/lms"
 	"github.com/walkerkiller/coursive/daemon/internal/mineru"
-	"github.com/walkerkiller/coursive/daemon/internal/notify"
 	"github.com/walkerkiller/coursive/daemon/internal/notion"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginbridge"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
@@ -66,7 +64,7 @@ type Server struct {
 	EmbeddedHost      http.Handler
 	studyMediaWorkers sync.WaitGroup
 	// Runtime installs Node.js and the agent's dependencies.
-	Runtime *agentenv.Manager
+	Runtime *agent.EnvManager
 	// Ctx lives as long as the daemon; background work started by a request uses it.
 	Ctx context.Context
 	// MinerU parses uploaded courseware.
@@ -74,7 +72,7 @@ type Server struct {
 	// Local installs and runs on-device speech recognition models.
 	Local *asr.LocalManager
 	// Notes is the in-app notification feed.
-	Notes *notify.Feed
+	Notes *events.Feed
 	// LMS keeps learning-platform data from sources that announce lms.
 	LMS *lms.Service
 	// Notion syncs notes and transcripts into a Notion workspace.
@@ -95,6 +93,8 @@ type Server struct {
 	desk                     deskSessions
 	bridge                   appBridge
 	views                    uiViews
+	remote                   remoteCards
+	work                     remoteWork
 	commands                 uiCommands
 	syncMu                   sync.Mutex
 	courseDone               chan struct{}
@@ -420,10 +420,10 @@ func (s *Server) Handler() http.Handler {
 		if err := decode(r, &in); err != nil {
 			return nil, err
 		}
-		if _, ok := agentenv.Mirrors[in.Mirror]; !ok {
+		if _, ok := agent.EnvMirrors[in.Mirror]; !ok {
 			return nil, badRequest("mirror 只能是 npmmirror 或 official")
 		}
-		if err := s.Runtime.Start(s.Ctx, in.Mirror); errors.Is(err, agentenv.ErrRunning) {
+		if err := s.Runtime.Start(s.Ctx, in.Mirror); errors.Is(err, agent.ErrEnvRunning) {
 			return nil, apiError{http.StatusConflict, err.Error()}
 		} else if err != nil {
 			return nil, err
@@ -489,6 +489,10 @@ func (s *Server) Handler() http.Handler {
 		return ok(), nil
 	})
 	h("GET /api/sync", func(http.ResponseWriter, *http.Request) (any, error) { return s.Data.Status(), nil })
+	h("GET /api/sync/unsent", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		unsent, err := s.Data.Unsent(r.Context())
+		return unsent, dataErr(err)
+	})
 	h("PUT /api/sync", s.syncConfigure)
 	h("POST /api/sync/host", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		var in struct {

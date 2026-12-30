@@ -122,7 +122,7 @@ class _CoursewareReaderPageState extends State<_CoursewareReaderPage> {
                         child: Row(
                           children: [
                             ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: Corners.all(Corners.xs),
                               child: Image.asset('assets/brands/mineru.png', width: 18, height: 18),
                             ),
                             if (!context.isCompact) ...[

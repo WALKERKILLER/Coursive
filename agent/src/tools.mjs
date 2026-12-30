@@ -1,5 +1,4 @@
 import { CORE, discoveryTool } from "./tool-discovery.mjs";
-export { CORE, GROUPS } from "./tool-discovery.mjs";
 import { ExecutionContext, ToolRegistry } from "./tool-registry/index.mjs";
 // Tools the resident assistant can call. All data comes from daemon; the
 // assistant reads and organizes here, and operates the app with the tools in
@@ -15,7 +14,6 @@ import {
 	get,
 	lectureCanvasId,
 	readStudyCanvas,
-	readNotebookCanvas,
 	withScheduledAccess,
 	saveConfirmedTimeline,
 	scheduleItemPath,
@@ -27,7 +25,7 @@ import { draftTimeline } from "./timeline.mjs";
 import { noteRevision, resolveWorkspaceCourse } from "./course-files.mjs";
 import { seeImages } from "./vision.mjs";
 
-export const clock = (ms) => {
+const clock = (ms) => {
 	const s = Math.floor(ms / 1000);
 	const h = Math.floor(s / 3600);
 	const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
@@ -955,8 +953,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				text: Type.String(),
 			}),
 			execute: async (callId, { kind, id, title, text: body }) => {
-				const board =
-					kind === "lecture" ? await readStudyCanvas(await lectureCanvasId(id)) : await readNotebookCanvas(id);
+				const board = await readStudyCanvas(kind === "lecture" ? await lectureCanvasId(id) : id);
 				const layer = board.layers.find((layer) => layer.visible && !layer.locked);
 				if (!layer) throw Error("画布没有可放置草稿的图层");
 				const task = createHash("sha256")
@@ -990,7 +987,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 export const TURN_TOOL_BUDGET = 24;
 
 /** Tools that change the library, by the task permission (TASK_WRITES) allowing them. */
-export const WRITE_TOOLS = {
+const WRITE_TOOLS = {
 	save_note: "notes",
 	save_timeline: "notes",
 	generate_timeline: "notes",

@@ -48,22 +48,6 @@ async function judgment(pipeline, model, prompt, data, signal, field) {
 	throw Error("出处复核格式无效，可重试。");
 }
 
-export const claimPrompt =
-	'逐项判断给定原文是否直接支持正文中归给课堂的具体论断。要求原文与主题、条件和结论吻合。老师强调须有明确强调措辞。不能从原句判断就舍弃。仅返回 {"supported":[成立的整数编号]}。';
-
-export async function supportedClaims(pipeline, claims, signal, cache = cached) {
-	if (!claims.length) return [];
-	const model = await pipeline.currentModel();
-	if (!model) throw Error("请先选择可用模型");
-	return cache(
-		["classroom-claims", claimPrompt, model.provider, model.id, digest(JSON.stringify(claims))],
-		async () => {
-			const result = await judgment(pipeline, model, claimPrompt, { claims }, signal, "supported");
-			return [...new Set(result.supported)].filter((i) => Number.isInteger(i) && i >= 0 && i < claims.length);
-		},
-	);
-}
-
 export async function verifiedLookup(pipeline, query, candidates, signal, cache = cached) {
 	if (!candidates.length) return [];
 	const model = await pipeline.currentModel();

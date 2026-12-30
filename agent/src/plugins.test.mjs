@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { DefaultResourceLoader } from "@earendil-works/pi-coding-agent";
 import { applySettings, bundledPluginsDir, daemonRoute, PluginHost, validateManifest } from "./plugins.mjs";
+import { PluginActions } from "./plugins/actions.mjs";
 
 const pkg = (coursive, extra = {}) => ({
 	name: `p-${coursive.id}`,
@@ -569,6 +570,36 @@ test("a v3 package installs and publishes its page, slot and action", async (t) 
 	assert.deepEqual(await host.bridgeAction("template", "hello", { args: { from: "page" } }), {
 		notification: { text: "Hello from the template (page)" },
 	});
+});
+
+test("the action bridge bounds oversized, fractional and nonnumeric deadlines", async (t) => {
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	for (const [actionTimeoutMs, deadlineMs, expected] of [
+		[1e12, 1e12, 60_000],
+		[500, 0.2, 1],
+		[500, 10.9, 10],
+		[500, "3", 500],
+		[Infinity, NaN, 5_000],
+	]) {
+		let signal;
+		const wait = (_, context) => {
+			signal = context.signal;
+			return new Promise(() => {});
+		};
+		const actions = new PluginActions({
+			actionTimeoutMs,
+			enabled: () => ({
+				manifest: { contributes: { actions: [{ id: "wait", action: "wait", write: false }] } },
+				actions: new Map([["wait", wait]]),
+			}),
+		});
+		const result = actions.bridgeAction("sample", "wait", { deadlineMs });
+		t.mock.timers.tick(expected - 1);
+		assert.equal(signal.aborted, false);
+		t.mock.timers.tick(1);
+		assert.equal(signal.aborted, true);
+		await assert.rejects(result, { status: 504 });
+	}
 });
 
 test("the action bridge runs v3 read actions with their view state and nothing else", async (t) => {

@@ -286,7 +286,7 @@ class _MinerUSettingsState extends State<MinerUSettings> {
           LinearProgressIndicator(
             value: (used / daily).clamp(0.0, 1.0),
             minHeight: 8,
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: Corners.all(Corners.xs),
             color: used >= daily ? cs.error : null,
           ),
           const SizedBox(height: Space.xs),

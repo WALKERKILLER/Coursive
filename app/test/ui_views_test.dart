@@ -1,5 +1,6 @@
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
+import 'package:coursive/core/study_reference.dart' show canvasRegionId;
 import 'package:coursive/core/ui_views.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:coursive/features/study_canvas/selection/study_widget_card.dart';
@@ -99,6 +100,26 @@ void main() {
     expect(await views.flush(), isNull);
 
     views.dispose();
+    await close(t);
+  });
+
+  testWidgets('a canvas opens where another device left it', (t) async {
+    final doc = StudyDocument()
+      ..cards.add(StudyCard(id: 'a', type: 'text', layer: 'main', rect: const Rect.fromLTWH(0, 0, 200, 100)));
+    final api = _Api(doc.json());
+    doc.dispose();
+    const left = Rect.fromLTWH(4000, -900, 600, 300);
+    await open(
+      t,
+      api,
+      notebookId: 'board',
+      initialCardId: canvasRegionId([left.left, left.top, left.width, left.height]),
+    );
+    final seen = t.widget<WidgetWorkbench>(find.byType(WidgetWorkbench)).owner.viewport.visibleWorld;
+    expect(seen.center.dx, moreOrLessEquals(left.center.dx, epsilon: 1));
+    expect(seen.center.dy, moreOrLessEquals(left.center.dy, epsilon: 1));
+    expect(seen.inflate(1).contains(left.topLeft) && seen.inflate(1).contains(left.bottomRight), isTrue);
+    expect(seen.width < left.width * 3, isTrue, reason: 'the region fills the window: $seen');
     await close(t);
   });
 }

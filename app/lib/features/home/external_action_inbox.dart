@@ -1,4 +1,4 @@
-import '../../core/api.dart' show DaemonEvent, errorText;
+import '../../core/api.dart' show ApiError, DaemonEvent, errorText;
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -6,7 +6,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/app_state.dart';
+import '../../core/contracts.g.dart' show CardAnswer, CardOutcome, PendingCard, PendingCards;
 import '../../l10n/app_localizations.dart';
+import '../../theme/tokens.dart';
 import '../library/canvas_navigation.dart';
 import '../study_canvas/scope/canvas_toolbar_layout.dart';
 import '../../widgets/states.dart';
@@ -18,7 +20,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
     FocusManager.instance.addListener(_onRouteActivity);
     _events = app.events.listen((event) {
       final data = event['data'];
-      if (event.concerns(const {'desk_action'})) unawaited(refresh());
+      if (event.concerns(const {'desk_action', 'device_cards'})) unawaited(refresh());
       if (event['type'] == 'desk_receipt' && data is Map && data['receipt_id'] is String) {
         _offerScheduleUndo(data['receipt_id'] as String, task: true);
       }
@@ -37,6 +39,8 @@ class ExternalActionInbox with WidgetsBindingObserver {
       _connectionChanged();
     });
   }
+
+  static final _controlCorners = Corners.all(Corners.sm + Space.xxs);
 
   final Future<void> Function(BuildContext, Map) navigate;
   String? _opening;
@@ -57,7 +61,10 @@ class ExternalActionInbox with WidgetsBindingObserver {
   bool _deciding = false;
   Timer? _undoExpiry;
 
-  String _requestKey(Map r) => '${r['request_id']}/${r['challenge'] ?? ''}';
+  String _requestKey(Map r) => '${_remote(r)?.deviceId ?? ''}/${r['request_id']}/${r['challenge'] ?? ''}';
+
+  /// The card of another device that a request shows, or null for this one's.
+  static PendingCard? _remote(Map request) => request['remote'] as PendingCard?;
 
   void _attachSecondaryAnimation() {
     if (_closed || !context.mounted) return;
@@ -196,7 +203,11 @@ class ExternalActionInbox with WidgetsBindingObserver {
             }),
           );
         }
-        final reviews = requests.whereType<Map>().where((r) => r['approved'] != true).toList();
+        final reviews = [
+          ...requests.whereType<Map>().where((r) => r['approved'] != true),
+          for (final card in await _elsewhere()) {...card.request as Map, 'request_id': card.id, 'remote': card},
+        ];
+        if (_closed || !context.mounted) return;
         if (_shown != null && !reviews.any((r) => _requestKey(r) == _shown)) {
           _clearBanner();
         }
@@ -207,6 +218,15 @@ class ExternalActionInbox with WidgetsBindingObserver {
       debugPrint('External action inbox unavailable: ${error.runtimeType}');
     } finally {
       _loading = false;
+    }
+  }
+
+  /// Cards of other devices that let this one answer them.
+  Future<List<PendingCard>> _elsewhere() async {
+    try {
+      return PendingCards.fromJson(await app.api.get('/api/devices/cards') as Map).cards;
+    } catch (_) {
+      return const []; // They never hold up this device's own requests.
     }
   }
 
@@ -233,9 +253,12 @@ class ExternalActionInbox with WidgetsBindingObserver {
     final tt = theme.textTheme;
     final id = request['request_id'] as String;
     final cloud = request['challenge'] is String && const {'provider', 'upload'}.contains(request['phase']);
+    final remote = _remote(request);
+    // What a device trusts is only chosen there.
     final canTrust =
-        request['action'] == 'open_canvas' ||
-        (request['action'] == 'create_canvas' && request['input']?['open_in_app'] != false);
+        remote == null &&
+        (request['action'] == 'open_canvas' ||
+            (request['action'] == 'create_canvas' && request['input']?['open_in_app'] != false));
 
     void toggle() {
       _collapsed = !_collapsed;
@@ -259,7 +282,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                     elevation: 6,
                     shadowColor: cs.shadow.withValues(alpha: 0.14),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: Corners.all(Corners.full),
                       side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.65)),
                     ),
                     clipBehavior: Clip.antiAlias,
@@ -294,7 +317,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                       elevation: 8,
                       shadowColor: cs.shadow.withValues(alpha: 0.15),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: Corners.all(Corners.lg),
                         side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.65)),
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -312,7 +335,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                                   height: 30,
                                   decoration: BoxDecoration(
                                     color: cs.primaryContainer.withValues(alpha: 0.75),
-                                    borderRadius: BorderRadius.circular(10),
+                                    borderRadius: _controlCorners,
                                   ),
                                   child: Icon(
                                     cloud ? Icons.cloud_upload_outlined : Icons.verified_user_outlined,
@@ -326,7 +349,20 @@ class ExternalActionInbox with WidgetsBindingObserver {
                                     mainAxisSize: MainAxisSize.min,
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
+                                      if (remote != null)
+                                        Text(
+                                          l.remoteCardFrom(remote.deviceName),
+                                          style: tt.labelLarge?.copyWith(color: cs.primary),
+                                        ),
                                       ExternalActionDetails(request: request),
+                                      if (remote != null && remote.local)
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 4),
+                                          child: Text(
+                                            l.remoteCardLocal(remote.deviceName),
+                                            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                                          ),
+                                        ),
                                       if (canTrust && request['remember_canvas'] == true)
                                         Padding(
                                           padding: const EdgeInsets.only(top: 4),
@@ -344,7 +380,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                               Padding(
                                 padding: const EdgeInsets.only(top: 10),
                                 child: InkWell(
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: _controlCorners,
                                   onTap: () {
                                     _trusted = !_trusted;
                                     _bannerEntry?.markNeedsBuild();
@@ -353,7 +389,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                     decoration: BoxDecoration(
                                       color: cs.surfaceContainerLow,
-                                      borderRadius: BorderRadius.circular(10),
+                                      borderRadius: _controlCorners,
                                     ),
                                     child: Row(
                                       children: [
@@ -405,15 +441,16 @@ class ExternalActionInbox with WidgetsBindingObserver {
                                     style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                                     child: Text(l.commonIgnore),
                                   ),
-                                  FilledButton(
-                                    onPressed: () =>
-                                        cloud ? _reviewCloud(request) : _decide(id, 'accept', trust: _trusted),
-                                    style: FilledButton.styleFrom(
-                                      visualDensity: VisualDensity.compact,
-                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                  if (remote == null || !remote.local)
+                                    FilledButton(
+                                      onPressed: () =>
+                                          cloud ? _reviewCloud(request) : _decide(id, 'accept', trust: _trusted),
+                                      style: FilledButton.styleFrom(
+                                        visualDensity: VisualDensity.compact,
+                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                      ),
+                                      child: Text(cloud ? l.bridgeCloudReview : l.bridgeConfirm),
                                     ),
-                                    child: Text(cloud ? l.bridgeCloudReview : l.bridgeConfirm),
-                                  ),
                                 ],
                               ),
                             ),
@@ -480,6 +517,19 @@ class ExternalActionInbox with WidgetsBindingObserver {
     _deciding = true;
     final shown = _shown;
     try {
+      if (_remote(_activeRequest ?? const {}) case final card?) {
+        final outcome = CardOutcome.fromJson(
+          await app.api.post(
+            '/api/devices/${card.deviceId}/cards/${card.id}',
+            CardAnswer(digest: card.digest, accept: action == 'accept').toJson(),
+          ) as Map,
+        );
+        if (_closed || !context.mounted) return;
+        if (_shown == shown) _clearBanner();
+        if (outcome.reason.isNotEmpty) _error(ApiError(0, outcome.reason));
+        await refresh();
+        return;
+      }
       final result = await app.api.post(
         '/api/desk-actions/$id/$action',
         challenge != null
@@ -545,7 +595,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                     elevation: 6,
                     shadowColor: cs.shadow.withValues(alpha: 0.14),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: Corners.all(Corners.lg),
                       side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.65)),
                     ),
                     clipBehavior: Clip.antiAlias,
@@ -633,6 +683,12 @@ class ExternalActionDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    if (request['remote'] case PendingCard(source: 'resident')) {
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 180),
+        child: SingleChildScrollView(child: Text(['${request['title']}', ...?request['lines'] as List?].join('\n'))),
+      );
+    }
     final input = request['input'] as Map;
     final name = request['action'];
     final upload = request['upload_destination'] as String?;

@@ -3,11 +3,9 @@ package server
 import (
 	"errors"
 	"net/http"
-
 	"time"
 
-	"github.com/walkerkiller/coursive/daemon/internal/calendar"
-
+	"github.com/walkerkiller/coursive/daemon/internal/courses"
 	"github.com/walkerkiller/coursive/daemon/internal/lms"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
@@ -45,7 +43,7 @@ func (s *Server) importSchedule(_ http.ResponseWriter, r *http.Request) (any, er
 	if !known {
 		return nil, badRequest("未知空间")
 	}
-	rows, e := calendar.ParseInSpace(req.Data, time.Local, req.Space, course)
+	rows, e := courses.ParseCalendar(req.Data, time.Local, req.Space, course)
 	if e != nil {
 		return nil, badRequest(e.Error())
 	}

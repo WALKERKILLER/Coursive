@@ -218,16 +218,17 @@ class UiPrefs extends ChangeNotifier {
   Map<String, dynamic> toJson() => _toJson();
 
   /// Applies stored-form values (the bot's setting changes and their undo);
-  /// an invalid value leaves every preference as it was.
-  void applyJson(Map<String, dynamic> patch) {
+  /// an invalid value leaves every preference as it was and returns false.
+  bool applyJson(Map<String, dynamic> patch) {
     final before = _toJson();
     try {
       _fromJson({...before, ...patch});
     } catch (_) {
       _fromJson(before);
-      return;
+      return false;
     }
     update((_) {});
+    return true;
   }
 
   /// Apply a mutation, notify listeners and persist.

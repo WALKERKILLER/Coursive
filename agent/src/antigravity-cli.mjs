@@ -8,8 +8,7 @@ import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import { replaceFile } from "./atomic-file.mjs";
 
 export const AGY_PROVIDER_ID = "antigravity-cli";
-export const AGY_API = "antigravity-cli";
-export const AGY_DISPLAY_NAME = "Antigravity CLI";
+const AGY_DISPLAY_NAME = "Antigravity CLI";
 const CACHE_FILENAME = "agy-models.json";
 const DISCOVER_TIMEOUT_MS = 15_000;
 const RUN_TIMEOUT_MS = 5 * 60_000;
@@ -65,7 +64,7 @@ export function parseAgyModels(stdout) {
 		models.push({
 			id,
 			name: name || id,
-			api: AGY_API,
+			api: AGY_PROVIDER_ID,
 			reasoning: /high|xhigh|opus|pro|thinking/i.test(id),
 			input: ["text"],
 			contextWindow: 1_000_000,
@@ -88,7 +87,7 @@ function validModel(m) {
 		/^[a-z0-9][a-z0-9._-]{1,80}$/i.test(m.id) &&
 		typeof m.id === "string" &&
 		validName(m.name) &&
-		m.api === AGY_API &&
+		m.api === AGY_PROVIDER_ID &&
 		typeof m.reasoning === "boolean" &&
 		Array.isArray(m.input) &&
 		m.input.length === 1 &&
@@ -125,7 +124,7 @@ async function readCachedModels(path) {
 	}
 }
 
-export async function discoverAgyModels(
+async function discoverAgyModels(
 	binary,
 	/** @type {{cachePath?: string | null, env?: NodeJS.ProcessEnv, timeoutMs?: number}} */ {
 		cachePath,
@@ -246,7 +245,7 @@ export function streamAntigravityCli(binary, model, context, options = {}) {
 	const partial = {
 		role: "assistant",
 		content: [],
-		api: model.api ?? AGY_API,
+		api: model.api ?? AGY_PROVIDER_ID,
 		provider: model.provider ?? AGY_PROVIDER_ID,
 		model: model.id,
 		usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { ...ZERO_COST } },
@@ -354,7 +353,7 @@ export async function registerAntigravityCliProvider(
 		if (!models.length) return false;
 		runtime.registerProvider(AGY_PROVIDER_ID, {
 			name: AGY_DISPLAY_NAME,
-			api: AGY_API,
+			api: AGY_PROVIDER_ID,
 			apiKey: "antigravity-cli-local",
 			baseUrl: "local://antigravity-cli",
 			streamSimple: (model, context, options) => streamAntigravityCli(binary, model, context, { ...options, env }),

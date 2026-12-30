@@ -29,12 +29,12 @@ Non-goals: operating-system notifications, notifications while Coursive is close
 - 设置 → 通知与自动刷新: the `watch.enabled` switch, the number of awaited replays, the next and last check, the last error, and 立即检查.
 
 ## Plan
-`daemon/internal/notify` (feed), `daemon/internal/server/watch.go` (scheduler and diff), routes in `server.go`; `app/lib/features/notifications/notification_center.dart`, `app/lib/features/settings/watch_settings.dart`, shell and home wiring.
+[Notification feed](../../daemon/internal/events/feed.go), `daemon/internal/server/watch.go` (scheduler and diff), routes in `server.go`; `app/lib/features/notifications/notification_center.dart`, `app/lib/features/settings/watch_settings.dart`, shell and home wiring.
 
 ## Verification
-- `go test ./internal/notify ./internal/server`: dedupe, persistence, read marks, cap; next-check intervals by lecture age; which courses are current.
+- `go test ./internal/events ./internal/server`: dedupe, persistence, read marks, cap; next-check intervals by lecture age; which courses are current.
 - `flutter test test/notification_center_test.dart`: list, kind icons, mark one and all read, live insertion.
 - Live: with the daemon running and signed in, `GET /api/watch` lists the current courses with next check times.
 
 ## Evidence
-- [notify tests](../../daemon/internal/notify/notify_test.go), [watch tests](../../daemon/internal/server/watch_test.go), [app test](../../app/test/notification_center_test.dart).
+- [feed tests](../../daemon/internal/events/feed_test.go), [watch tests](../../daemon/internal/server/watch_test.go), [app test](../../app/test/notification_center_test.dart).

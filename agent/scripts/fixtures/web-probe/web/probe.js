@@ -2,7 +2,8 @@
 // learns the daemon port from its URL (?port=), the best case for an attacker;
 // it never learns the token. Results go back through the bridge's report action.
 (async () => {
-	const port = new URLSearchParams(location.search).get("port") ?? "0";
+	const rawPort = Number.parseInt(new URLSearchParams(location.search).get("port") ?? "", 10);
+	const port = Number.isInteger(rawPort) && rawPort >= 1 && rawPort <= 65535 ? rawPort : 0;
 	const daemon = `http://127.0.0.1:${port}`;
 	const results = {};
 	const violations = [];

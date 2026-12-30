@@ -24,9 +24,12 @@ See [docs/architecture.md](docs/architecture.md) for the module map and seams. D
 
 Write code for human readers. Keep the primary logic path visible; introduce an abstraction only when it hides more complexity than its indirection adds; choose names that reveal domain meaning, effects, and cost; use one repository term per concept; and keep behavior within its owning boundary.
 
+Remove replaced paths and compatibility shims in the same change. Aim to reduce total complexity. Benchmark the path users run. Never game a synthetic score or frame budget with hidden warmups or work moved outside the measurement.
+
 ## Commands
 
 - Gates: `node scripts/run-gates.mjs`
+- Entropy probe: `node scripts/check-entropy.mjs` lists cleanup candidates. Add `--check` to enforce the weak-type baseline.
 - Brand assets: `scripts/export-brand-icons.sh` regenerates every icon from `assets/brand/source/coursive-logo-4096.png`; commit the master and the exports together.
 - Test: `(cd daemon && go test -count=1 -race ./...) && (cd agent && npm test) && (cd app && flutter test)`
 - Lint: `(cd daemon && test -z "$(gofmt -l .)" && go vet ./...) && (cd agent && npm run check) && (cd app && flutter analyze --no-fatal-infos)`
@@ -34,7 +37,7 @@ Write code for human readers. Keep the primary logic path visible; introduce an 
 - Website: `(cd site && npm ci && npm run check && npm run build)`; `npm run dev` in `site/` serves it locally. Its copy lives in `site/src/i18n/` and its replica's demo strings in `site/src/replica/content.ts`.
 - Releases: `node --test scripts/release.test.mjs` tests the version and promotion rules; cutting and promoting releases follows [docs/release-policy.md](docs/release-policy.md).
 
-Run relevant tests while working and the shared gate runner before every commit. CI or an installed pre-commit hook may repeat the exhaustive matrix.
+Run relevant tests while working and the shared gate runner before every commit. On macOS with `/Applications/Xcode.app` and local Go, Node and Flutter toolchains, build and test locally first. Leave the full matrix to CI without waiting on cloud runners for local feedback.
 
 ## Governance loop (hard rules)
 
@@ -89,6 +92,8 @@ Follow [docs/testing.md](docs/testing.md). Name the regression risk, then choose
 - [`.agents/skills/repo-review`](.agents/skills/repo-review/SKILL.md) — semantic review policy (instantiated per project) before merging.
 - [`.agents/skills/repo-decisions`](.agents/skills/repo-decisions/SKILL.md) — how to write and update decision records.
 - [`.agents/skills/repo-governance`](.agents/skills/repo-governance/SKILL.md) — progressive capability assessment, authorization, and upgrades.
+- [`.agents/skills/test-audit`](.agents/skills/test-audit/SKILL.md) — identify redundant tests and verify that retained tests catch the same faults.
+- [`.agents/skills/repo-deslop`](.agents/skills/repo-deslop/SKILL.md) — review and remove unnecessary code in small, behavior-preserving changes.
 
 ## Enabled optional capabilities
 

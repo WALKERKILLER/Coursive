@@ -9,6 +9,7 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/courses"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 func TestObsidianPlaces(t *testing.T) {
@@ -36,7 +37,7 @@ func TestObsidianWritesStayInsideAfterSwap(t *testing.T) {
 	if err := os.WriteFile(victim, []byte("outside"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	dir, err := openExportRoot(vault, out)
+	dir, err := openTestExportRoot(t, vault, out)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +75,7 @@ func TestOpenExportRootRefusesSwappedFolder(t *testing.T) {
 	if err := os.Symlink(real, link); err != nil {
 		t.Fatal(err)
 	}
-	if dir, err := openExportRoot(base, link); err == nil {
+	if dir, err := openTestExportRoot(t, base, link); err == nil {
 		dir.Close()
 		t.Fatal("opened an export folder that is a symbolic link")
 	}
@@ -93,7 +94,7 @@ func TestOpenExportRootCreatesInsideVault(t *testing.T) {
 	if err := os.Symlink(elsewhere, filepath.Join(vault, "课程")); err != nil {
 		t.Fatal(err)
 	}
-	if dir, err := openExportRoot(vault, root); err == nil {
+	if dir, err := openTestExportRoot(t, vault, root); err == nil {
 		dir.Close()
 		t.Fatal("created the export folder through a swapped-in symlink")
 	}
@@ -115,7 +116,7 @@ func TestOpenExportRootNoCreateInLibraryInsideVault(t *testing.T) {
 	if err := os.Symlink("library", filepath.Join(vault, "export")); err != nil {
 		t.Fatal(err)
 	}
-	if dir, err := openExportRoot(vault, root); err == nil {
+	if dir, err := openTestExportRoot(t, vault, root); err == nil {
 		dir.Close()
 		t.Fatal("opened an export folder through a link into the library")
 	}
@@ -135,5 +136,44 @@ func canonicalExportVault(t *testing.T) string {
 	return dir
 }
 
-// A file in the library that is a symbolic link to something outside it is
-// not copied into the vault.
+func openTestExportRoot(t *testing.T, base, out string) (*os.Root, error) {
+	t.Helper()
+	parent, err := vault.OpenExternalRoot(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer parent.Close()
+	return openExportRoot(parent, out)
+}
+
+func TestObsidianExternalNoteAndAssetContainment(t *testing.T) {
+	base := t.TempDir()
+	lib := &Service{Courses: &courses.Service{Boards: &canvas.Service{Root: t.TempDir()}}}
+	for _, folder := range []string{"notes/../hidden", "notes\\..\\hidden"} {
+		if _, err := lib.ObsidianRoot(base, folder); err == nil {
+			t.Fatalf("accepted %q", folder)
+		}
+	}
+	out, err := lib.ObsidianRoot(base, "reading/Coursive")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := openTestExportRoot(t, base, out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dir.Close()
+	e := obsidianExport{dir: dir, files: map[string]string{}}
+	for _, rel := range []string{"../keep.md", "notes/../keep.md", "images\\..\\x.png"} {
+		if e.put(rel, "bad") == nil || e.copy(rel) == nil {
+			t.Errorf("accepted %q", rel)
+		}
+	}
+	if err := e.put("notes/lecture.md", "hello"); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(base, "reading", "Coursive", "notes", "lecture.md"))
+	if err != nil || string(b) != "hello" {
+		t.Fatalf("external note: %s %v", b, err)
+	}
+}

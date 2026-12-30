@@ -7,6 +7,7 @@ import '../../../core/api.dart';
 import '../../../core/reference_navigation.dart';
 import '../../../core/study_reference.dart';
 import '../../../l10n/l10n.dart';
+import '../../../theme/tokens.dart';
 import '../../../widgets/states.dart';
 import '../model/markdown_passage_locator.dart';
 import '../model/study_document.dart';
@@ -241,7 +242,7 @@ mixin StudyAnchorNavigation on EvidenceBase {
             key: ValueKey(peek.drawer ? 'anchor-drawer' : 'anchor-preview'),
             color: colors.surfaceContainerHigh,
             elevation: 6,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: Corners.all(Corners.lg + Space.xxs),
             clipBehavior: Clip.antiAlias,
             child: SingleChildScrollView(
               primary: false,

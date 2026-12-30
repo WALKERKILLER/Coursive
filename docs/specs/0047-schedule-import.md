@@ -28,4 +28,4 @@ Check local edits between preview and confirmation, repeated imports, daylight s
 
 ## Evidence
 
-[Calendar](../../daemon/internal/calendar/calendar_test.go), [mirror](../../daemon/internal/library/calendar_test.go), [simulated LMS](../../daemon/internal/lms/assignment_review_test.go) and [empty page](../../app/test/schedule_import_test.dart).
+[Calendar](../../daemon/internal/courses/calendar_test.go), [mirror](../../daemon/internal/library/calendar_test.go), [simulated LMS](../../daemon/internal/lms/assignment_review_test.go) and [empty page](../../app/test/schedule_import_test.dart).

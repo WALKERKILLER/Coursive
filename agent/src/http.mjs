@@ -1,7 +1,7 @@
 // Request helpers for the host's HTTP API.
 
-export const MAX_BODY = 1 << 20; // 1 MiB: chat messages, settings and tasks are far smaller
-export const BODY_TIMEOUT_MS = 30_000;
+const MAX_BODY = 1 << 20; // 1 MiB: chat messages, settings and tasks are far smaller
+const BODY_TIMEOUT_MS = 30_000;
 
 export const httpError = (status, message) => Object.assign(new Error(message), { status });
 
@@ -61,8 +61,17 @@ export function replyError(req, res, e) {
 		headers.Connection = "close";
 		res.on("finish", () => req.destroy());
 	}
-	res.writeHead(e?.status ?? 500, headers);
-	res.end(JSON.stringify({ error: String(e?.message ?? e) }));
+	const status = Number.isInteger(e?.status) && e.status >= 400 && e.status < 600 ? e.status : 500;
+	const summary =
+		e instanceof Error && typeof e?.message === "string"
+			? e.message
+					.split(/[\r\n\u2028\u2029]/, 1)[0]
+					.trim()
+					.slice(0, 500)
+			: "";
+	const safeMessage = summary && !/^at\s|\sat\s+.*(?:\(|:\d+)/.test(summary) ? summary : "请求处理失败";
+	res.writeHead(status, headers);
+	res.end(JSON.stringify({ error: safeMessage }));
 }
 
 /** Bind upstream work to the response before the first asynchronous preparation. */

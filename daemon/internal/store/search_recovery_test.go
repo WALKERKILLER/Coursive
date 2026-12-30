@@ -59,3 +59,22 @@ func BenchmarkTranscriptSearch(b *testing.B) {
 		}
 	}
 }
+
+func TestSearchClampsLimits(t *testing.T) {
+	s := openSearchFixture(t)
+	segs := make([]Segment, 201)
+	for i := range segs {
+		segs[i] = Segment{Idx: i, Text: "bounded search"}
+	}
+	if err := s.ReplaceSegments(t.Context(), "l", segs); err != nil {
+		t.Fatal(err)
+	}
+	for limit, want := range map[int]int{-1: 50, 0: 50, 17: 17, 1 << 30: 200} {
+		for _, query := range []string{"bo", "bounded"} {
+			hits, err := s.Search(t.Context(), query, "c", limit)
+			if err != nil || len(hits) != want {
+				t.Errorf("Search(%q, %d) returned %d hits, %v", query, limit, len(hits), err)
+			}
+		}
+	}
+}

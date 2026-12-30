@@ -48,6 +48,13 @@ func (s *Server) deviceRoutes(h func(string, func(http.ResponseWriter, *http.Req
 		}
 	}
 	h("GET /api/devices", device(func(*devicelink.Node, *http.Request) (any, error) { return nil, nil }))
+	h("GET /api/devices/places", device(s.placesElsewhere))
+	h("GET /api/devices/cards", device(func(*devicelink.Node, *http.Request) (any, error) { return s.remote.list(), nil }))
+	h("POST /api/devices/{id}/cards/{card}", device(s.answerRemoteCard))
+	h("GET /api/devices/work", device(func(n *devicelink.Node, r *http.Request) (any, error) { return s.workElsewhere(r.Context(), n) }))
+	h("POST /api/devices/work", device(s.askForWork))
+	h("DELETE /api/devices/work", device(s.forgetWork))
+	h("DELETE /api/devices/work/{id}", device(s.forgetWork))
 	h("POST /api/devices/invitations", device(func(n *devicelink.Node, r *http.Request) (any, error) {
 		var in inviteDevice
 		if err := decode(r, &in); err != nil {
@@ -62,12 +69,23 @@ func (s *Server) deviceRoutes(h func(string, func(http.ResponseWriter, *http.Req
 		}
 		return n.Invite(usb...)
 	}))
+	h("GET /api/devices/shared-token", func(http.ResponseWriter, *http.Request) (any, error) { return s.Data.SharedToken(), nil })
+	h("DELETE /api/devices/shared-token", func(http.ResponseWriter, *http.Request) (any, error) {
+		if err := s.Data.RetireSharedToken(); err != nil {
+			return nil, dataErr(err)
+		}
+		return s.Data.SharedToken(), nil
+	})
 	h("POST /api/devices/join", device(func(n *devicelink.Node, r *http.Request) (any, error) {
 		var in joinDevice
 		if err := decode(r, &in); err != nil {
 			return nil, err
 		}
 		return nil, n.Join(s.Ctx, in.Link)
+	}))
+	h("POST /api/devices/claim", device(func(n *devicelink.Node, _ *http.Request) (any, error) {
+		n.Claim()
+		return nil, nil
 	}))
 	h("DELETE /api/devices/join", device(func(n *devicelink.Node, _ *http.Request) (any, error) {
 		n.CancelJoin()

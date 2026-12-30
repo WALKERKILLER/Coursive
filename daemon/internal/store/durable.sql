@@ -118,3 +118,19 @@ CREATE TABLE IF NOT EXISTS device.library_checks (
   verified_version TEXT NOT NULL DEFAULT '',
   pending_rebuild INTEGER NOT NULL DEFAULT 0
 );
+
+-- Work that another device of the same owner runs for this one (mine=1), or
+-- that this one runs for it (mine=0). Times are in milliseconds.
+CREATE TABLE IF NOT EXISTS device.remote_work (
+  mine INTEGER NOT NULL,
+  device_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  capability TEXT NOT NULL,
+  args TEXT NOT NULL,
+  state TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  progress REAL NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  PRIMARY KEY (mine, device_id, id)
+);

@@ -40,11 +40,15 @@ func TestSchemaParity(t *testing.T) {
 		}
 	}
 	for _, tool := range contract.App {
-		if _, ok := deskPolicies[tool.Name]; !ok {
+		policy, ok := deskPolicies[tool.Name]
+		if !ok {
 			t.Errorf("%s has no policy", tool.Name)
 		}
 		n, p := tool.Name, tool.InputSchema.Properties
-		if (n != "locate" && toolCapability(n) == 0) || (p["task_id"] != nil) != trackedWrite(n) || (trackedWrite(n) && p["request_id"] == nil) || (toolCapability(n) == workspaceContent && p["canvas_id"] == nil) {
+		if (n != "locate" && toolCapability(n) == 0) ||
+			(p["task_id"] != nil) != policy.receipt ||
+			(policy.receipt && p["request_id"] == nil) ||
+			(toolCapability(n) == workspaceContent && p["canvas_id"] == nil) {
 			t.Errorf("capability or receipt mismatch: %s", n)
 		}
 		for _, arg := range tool.InputSchema.Required {

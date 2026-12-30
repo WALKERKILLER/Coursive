@@ -3,14 +3,19 @@ package agent
 import (
 	"bytes"
 	"encoding/json"
+	"mime"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 )
 
+var safeResponseToken = regexp.MustCompile("^[A-Za-z0-9._:-]{1,128}$")
+
 // Only packaged provider origins and explicitly configured model endpoints
 // can receive requests. The host credential stays on this loopback request.
 func (h *WebHost) fetch(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if !h.authorized(r) {
 		http.Error(w, "forbidden", 403)
 		return
@@ -37,7 +42,11 @@ func (h *WebHost) fetch(w http.ResponseWriter, r *http.Request) {
 	for k, v := range envelope.Headers {
 		headers.Set(k, v)
 	}
-	query := dest.Query()
+	query, valid := modelQuery(dest.RawQuery)
+	if !valid {
+		http.Error(w, "invalid provider query", 403)
+		return
+	}
 	type credential struct{ header, prefix string }
 	var cred credential
 	reference := query.Get("key")
@@ -51,20 +60,32 @@ func (h *WebHost) fetch(w http.ResponseWriter, r *http.Request) {
 			reference = strings.TrimPrefix(value, c.prefix)
 		}
 	}
-	grant, ok := h.Grants.lookup(reference, envelope.Method, dest)
 	catalog := dest.String() == "https://models.dev/api.json" && envelope.Method == "GET" && reference == ""
-	if (!ok && !catalog) || (envelope.Method != "POST" && len(envelope.Body) != 0) {
-		http.Error(w, "请在设置中重新保存该模型服务的地址和密钥", 403)
+	if envelope.Method != "POST" && len(envelope.Body) != 0 {
+		http.Error(w, "invalid provider request", 403)
 		return
 	}
-	if query.Has("key") {
-		query.Del("key")
-		if grant.Secret != "" {
-			query.Set("key", grant.Secret)
+	var req *http.Request
+	var grant providerGrant
+	if catalog {
+		req, err = http.NewRequestWithContext(r.Context(), "GET", "https://models.dev/api.json", nil)
+	} else {
+		target, ok := h.Grants.lookup(reference, envelope.Method, dest)
+		if !ok {
+			http.Error(w, "请在设置中重新保存该模型服务的地址和密钥", 403)
+			return
 		}
-		dest.RawQuery = query.Encode()
+		grant = target.providerGrant
+		if query.Has("key") {
+			query.Del("key")
+			if grant.Secret != "" {
+				query.Set("key", grant.Secret)
+			}
+		}
+		target.URL.RawQuery = query.Encode()
+		body := bytes.NewReader(envelope.Body)
+		req, err = http.NewRequestWithContext(r.Context(), envelope.Method, target.URL.String(), body)
 	}
-	req, err := http.NewRequestWithContext(r.Context(), envelope.Method, dest.String(), bytes.NewReader(envelope.Body))
 	if err != nil {
 		http.Error(w, "invalid provider request", 400)
 		return
@@ -87,8 +108,22 @@ func (h *WebHost) fetch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer resp.Body.Close()
-	for _, key := range []string{"Content-Type", "Retry-After", "X-Request-ID", "Request-ID"} {
-		if value := resp.Header.Get(key); value != "" {
+	mediaType, _, parseErr := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if parseErr != nil {
+		mediaType = ""
+	}
+	switch mediaType {
+	case "application/json":
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	case "text/event-stream":
+		w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+	case "text/plain":
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	default:
+		w.Header().Set("Content-Type", "application/octet-stream")
+	}
+	for _, key := range []string{"Retry-After", "X-Request-ID", "Request-ID"} {
+		if value := resp.Header.Get(key); safeResponseToken.MatchString(value) {
 			w.Header().Set(key, value)
 		}
 	}

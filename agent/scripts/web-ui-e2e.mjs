@@ -117,6 +117,8 @@ async function main() {
 	}
 }
 
+const ALLOWED_EVENTS = new Set(["Page.frameNavigated", "Fetch.requestPaused", "Runtime.bindingCalled"]);
+
 /** One DevTools page connection: commands by id, events by method. */
 async function devtools(profile, browser) {
 	let active = "";
@@ -145,7 +147,10 @@ async function devtools(profile, browser) {
 			const w = waiting.get(m.id);
 			waiting.delete(m.id);
 			m.error ? w.fail(new Error(`${w.method}: ${m.error.message}`)) : w.ok(m.result);
-		} else if (m.method) handlers.get(m.method)?.(m.params);
+		} else if (typeof m.method === "string" && ALLOWED_EVENTS.has(m.method)) {
+			const fn = handlers.get(m.method);
+			if (typeof fn === "function") fn(m.params);
+		}
 	};
 	const send = (method, params = {}) =>
 		new Promise((ok, fail) => {

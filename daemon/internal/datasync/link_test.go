@@ -1,13 +1,18 @@
 package datasync
 
 import (
+	"context"
 	"errors"
+	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
@@ -134,5 +139,192 @@ func TestPairedDevicesSyncWithoutTheSharedToken(t *testing.T) {
 	}
 	if strings.Contains(tablet.Status().Last.Error, filepath.Base(address)) {
 		t.Fatal("the message names an address")
+	}
+}
+
+// The other device may be away for days. What waits for it is known here.
+func TestUnsentCountsWhatChangedWithoutAConnection(t *testing.T) {
+	host, phone, tablet := newDevice(t), newDevice(t), newDevice(t)
+	desk, address := linkNode(t, host.Service)
+	if _, err := phone.Unsent(t.Context()); !errors.Is(err, ErrNotConfigured) {
+		t.Fatalf("without a connection: %v", err)
+	}
+	token := strings.Repeat("a", 40)
+	if _, err := host.listen(token); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(host.StopHost)
+	settings := Settings{Kind: "cloud", URL: "https://" + address, TLSPin: desk.ID(), User: "owner", Pass: &token, Folder: "Coursive"}
+	awaitSwitch(t, phone.Service, settings)
+
+	expect := func(when string, want Unsent) {
+		t.Helper()
+		if got, err := phone.Unsent(t.Context()); err != nil || got != want {
+			t.Fatalf("%s: %+v %v", when, got, err)
+		}
+	}
+	const notes, slides = "library/" + testContent + "notes/", "library/" + testContent + "slides/"
+	phone.write(t, notes+"one.md", "one", time.Hour)
+	phone.write(t, notes+"two.md", "two", time.Hour)
+	phone.write(t, slides+"a.md", "a", time.Hour)
+	phone.write(t, slides+"b.md", "b", time.Hour)
+	phone.sync(t)
+	const received = "library/" + testContent + "tablet/c.md"
+	awaitSwitch(t, tablet.Service, settings)
+	tablet.write(t, received, "c", 2*time.Hour)
+	tablet.sync(t)
+	phone.sync(t)
+	if phone.read(received) != "c" {
+		t.Fatal("the other device's file did not arrive")
+	}
+	desk.Close()
+	expect("after a sync", Unsent{Known: true})
+
+	touched, _ := phone.Roots.Abs(slides + "a.md")
+	if err := os.Chtimes(touched, time.Now(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	expect("the same bytes with another time", Unsent{Known: true})
+	phone.write(t, notes+"one.md", "1ne", time.Minute)
+	expect("an edit of the same size", Unsent{Known: true, Items: 1})
+	phone.write(t, notes+"three.md", "three", time.Minute)
+	expect("a second file of the same entry", Unsent{Known: true, Items: 1})
+	phone.write(t, notes+"clip.mp4", "video", time.Minute)
+	if err := os.Remove(touched); err != nil {
+		t.Fatal(err)
+	}
+	expect("a removed file", Unsent{Known: true, Items: 2})
+	phone.write(t, "library/"+testContent+"films/clip.mp4", "video", time.Minute)
+	expect("a video that stays on this device", Unsent{Known: true, Items: 2})
+	if _, err := phone.Sync(t.Context()); err == nil {
+		t.Fatal("the closed device answered")
+	}
+	expect("after a failed round", Unsent{Known: true, Items: 2})
+}
+
+// Every client of the shared token stays named until the learner retires it.
+func TestRetiringTheSharedTokenKeepsPairedDevices(t *testing.T) {
+	host, phone, tablet := newDevice(t), newDevice(t), newDevice(t)
+	desk, address := linkNode(t, host.Service)
+	phoneLink, _ := linkNode(t, phone.Service)
+	if err := host.HostReplica(t.Context()); err != nil {
+		if runtime.GOOS != "linux" && runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
+			t.Skip("only a computer shares its library")
+		}
+		t.Fatal(err)
+	}
+	t.Cleanup(host.StopHost)
+	host.sync(t)
+	if got := host.SharedToken(); got.Active || len(got.Clients) != 0 {
+		t.Fatalf("a token that never left: %+v", got)
+	}
+	if err := phone.RetireSharedToken(); !errors.Is(err, ErrNotConfigured) {
+		t.Fatalf("a device that shares nothing: %v", err)
+	}
+
+	old := host.host.token
+	shared := Settings{Kind: "cloud", URL: "https://" + address, TLSPin: desk.ID(), User: "owner", Pass: &old, Folder: "Coursive"}
+	const kept = "library/" + testContent + "notes/kept.md"
+	for _, d := range []*device{phone, tablet} {
+		awaitSwitch(t, d.Service, shared)
+	}
+	phone.write(t, kept, "kept", time.Hour)
+	phone.sync(t)
+	tablet.sync(t)
+	clients := host.SharedToken()
+	if !clients.Active || len(clients.Clients) != 2 || clients.Clients[0].Name != DeviceName() || clients.Clients[0].LastSeen == 0 {
+		t.Fatalf("two clients: %+v", clients)
+	}
+
+	pairDevices(t, desk, address, phoneLink, devicelink.Grants{Sync: true})
+	awaitSwitch(t, phone.Service, Settings{Kind: "cloud", Peer: desk.ID()})
+	phone.sync(t)
+	if got := host.SharedToken(); !got.Active || len(got.Clients) != 1 {
+		t.Fatalf("after pairing one: %+v", got)
+	}
+
+	if err := host.RetireSharedToken(); err != nil {
+		t.Fatal(err)
+	}
+	if got := host.SharedToken(); got.Active || len(got.Clients) != 0 {
+		t.Fatalf("after retiring: %+v", got)
+	}
+	if _, err := tablet.Sync(t.Context()); !errors.Is(err, errRetired) {
+		t.Fatalf("the retired token: %v", err)
+	}
+	phone.write(t, kept, "edited", 0)
+	phone.sync(t)
+	host.sync(t)
+	if host.read(kept) != "edited" {
+		t.Fatalf("the host has %q", host.read(kept))
+	}
+	host.StopHost()
+	if err := host.ResumeHost(); err != nil {
+		t.Fatal(err)
+	}
+	host.sync(t)
+	if _, err := tablet.Sync(t.Context()); err == nil {
+		t.Fatal("a restart brought the retired token back")
+	}
+}
+
+func TestTokenClients(t *testing.T) {
+	path := filepath.Join(t.TempDir(), sharedTokenFile)
+	u := &tokenUse{path: path}
+	if got := u.status(); !got.Active || got.Since == 0 {
+		t.Fatalf("a computer from before the record: %+v", got)
+	}
+	client := func(id, name, address string) tokenClient {
+		return tokenClient{ID: id, TokenClient: TokenClient{Name: name, Address: address}}
+	}
+	if !u.seen(client("", "", "192.0.2.7")) || u.seen(client("", "", "192.0.2.7")) {
+		t.Fatal("one address is one client")
+	}
+	if u.seen(client("aa", "Phone", "192.0.2.7")) || u.seen(client("aa", "Phone", "192.0.2.8")) || !u.seen(client("bb", "Tablet", "192.0.2.8")) {
+		t.Fatal("a name follows its device")
+	}
+	u.seen(client("", "", "127.0.0.1"))
+	if u.paired(client("cc", "Cable", "127.0.0.1")) {
+		t.Fatal("a cable is shared by every device on it")
+	}
+	if !u.paired(client("aa", "Phone", "192.0.2.9")) {
+		t.Fatal("a paired device is still listed")
+	}
+	again := &tokenUse{path: path}
+	if got := again.status(); len(got.Clients) != 2 {
+		t.Fatalf("after a restart: %+v", got)
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// A computer that closes during a request is away like any other. The
+// network's own words say nothing to a learner and name the device's ID.
+func TestALinkLostDuringARequestIsAnAbsentDevice(t *testing.T) {
+	lost := func(r *http.Request) (*http.Response, error) {
+		if r.Body != nil {
+			if _, err := io.Copy(io.Discard, r.Body); err != nil {
+				return nil, err
+			}
+		}
+		return nil, io.ErrUnexpectedEOF
+	}
+	link := &CloudTransport{linked: true, endpoint: &url.URL{Scheme: "https", Host: "id", Path: "/v1/x/"}, client: &http.Client{Transport: roundTrip(lost)}}
+	if _, err := link.request(t.Context(), "GET", "library.json", nil, ""); err != devicelink.ErrUnreachable {
+		t.Fatalf("a read: %v", err)
+	}
+	if _, err := link.request(t.Context(), "PUT", "objects/a", strings.NewReader("a"), "*"); err != devicelink.ErrUnreachable {
+		t.Fatalf("a write: %v", err)
+	}
+	unreadable := io.MultiReader(strings.NewReader("a"), iotest.ErrReader(os.ErrPermission))
+	if _, err := link.request(t.Context(), "PUT", "objects/a", unreadable, "*"); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("a local file that cannot be read: %v", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := link.request(ctx, "GET", "library.json", nil, ""); errors.Is(err, devicelink.ErrUnreachable) {
+		t.Fatalf("a round that was stopped: %v", err)
 	}
 }

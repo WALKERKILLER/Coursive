@@ -353,7 +353,7 @@ class JobProgressLine extends StatelessWidget {
           duration: Motion.durationOf(context, Motion.medium2),
           curve: Motion.standard,
           builder: (_, v, _) =>
-              LinearProgressIndicator(value: job.state == 'queued' ? null : v, borderRadius: BorderRadius.circular(4)),
+              LinearProgressIndicator(value: job.state == 'queued' ? null : v, borderRadius: Corners.all(Corners.xs)),
         ),
         const SizedBox(height: 4),
         Text(

@@ -10,10 +10,8 @@ import {
 	CATEGORIES,
 	GROUPS,
 	PERMISSIONS,
-	REQUIRED_FIELDS,
 	RUNTIME_KINDS,
 	V1_HOMES,
-	firstProblem,
 	hostSupportsApi,
 	insidePackage,
 	problems,
@@ -30,9 +28,9 @@ test("shared fixtures validate the same way as the daemon", async () => {
 	assert.equal(index.schema, "coursive/plugin-manifest@3");
 	for (const c of index.cases) {
 		const pkg = await readJSON(`${FIXTURES}${c.file}`);
-		const first = firstProblem(pkg);
+		const [first] = problems(pkg);
 		if (c.code === undefined) {
-			assert.equal(first, null, `${c.file}: ${JSON.stringify(first)}`);
+			assert.equal(first, undefined, `${c.file}: ${JSON.stringify(first)}`);
 			continue;
 		}
 		assert.ok(first, `${c.file}: expected ${c.code}, got a valid manifest`);
@@ -50,12 +48,20 @@ test("shared fixtures validate the same way as the daemon", async () => {
 test("the schema and this validator agree on the closed sets", async () => {
 	const schema = await readJSON(SCHEMA);
 	const defs = schema.$defs;
-	const enums = (v) => [...v];
-	assert.deepEqual(enums(defs.plugin.properties.permissions.items.enum).sort(), [...PERMISSIONS].sort());
-	assert.deepEqual(enums(defs.runtime.properties.kind.enum).sort(), [...RUNTIME_KINDS].sort());
-	assert.deepEqual(enums(defs.plugin.properties.categories.items.enum).sort(), [...CATEGORIES].sort());
+	assert.deepEqual(defs.plugin.properties.permissions.items.enum.toSorted(), [...PERMISSIONS].sort());
+	assert.deepEqual(defs.runtime.properties.kind.enum.toSorted(), [...RUNTIME_KINDS].sort());
+	assert.deepEqual(defs.plugin.properties.categories.items.enum.toSorted(), [...CATEGORIES].sort());
 	assert.deepEqual(Object.keys(defs.contributes.properties).sort(), [...GROUPS].sort());
-	assert.deepEqual(enums(defs.plugin.required).sort(), [...REQUIRED_FIELDS].sort());
+	assert.deepEqual(defs.plugin.required.toSorted(), ["api", "id", "summary", "title"]);
+	const valid = await readJSON(FIXTURES + "valid-full.json");
+	for (const field of defs.plugin.required) {
+		const coursive = { ...valid.coursive };
+		delete coursive[field];
+		assert.ok(
+			problems({ ...valid, coursive }).some((p) => p.path === "coursive." + field),
+			field,
+		);
+	}
 });
 
 test("a manifest with an unknown field names the field", async () => {
@@ -63,7 +69,7 @@ test("a manifest with an unknown field names the field", async () => {
 		version: "1.0.0",
 		coursive: { id: "demo", title: "演示", summary: "演示插件", api: "^3.0.0", engine: "^1.0.0" },
 	};
-	const first = firstProblem(pkg);
+	const [first] = problems(pkg);
 	assert.equal(first.code, "field-unknown");
 	assert.equal(first.path, "coursive.engine");
 	assert.match(first.hint, /coursive\.api/);
@@ -107,13 +113,6 @@ test("a valid manifest has no problems", async () => {
 	assert.equal(pkg.coursive.runtime[0].entry, "./agent/index.mjs");
 	assert.equal(insidePackage("agent/index.mjs"), true);
 	assert.equal(insidePackage("./agent/index.mjs"), false);
-});
-
-test("selection contexts accept only the current passage and its coordinates", async () => {
-	const { validSelection } = await import("./selection-context.mjs");
-	for (const c of await readJSON(FIXTURES + "selection/cases.json")) {
-		assert.equal(validSelection(c.value), c.valid, c.name);
-	}
 });
 
 test("host normalizes service ranges and namespaces renderer keys", async () => {

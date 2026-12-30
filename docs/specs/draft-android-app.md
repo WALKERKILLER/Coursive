@@ -21,15 +21,14 @@ Constraints: no code from AGPL projects (RikkaHub, Kelivo) — only their publis
 
 ## Plan
 
-1. `daemon/internal/rootfs` and the `unpack` command; `prepare.py`; Gradle packaging and signing.
+1. [Root filesystem extraction](../../daemon/internal/agent/rootfs.go) and the `unpack` command; `prepare.py`; Gradle packaging and signing.
 2. App: `core/workspace.dart`, `core/android_bridge.dart`, `core/daemon_service.dart` (workspace launch), `features/setup/workspace_setup_page.dart`, `core/background_work.dart`, Android guards in pickers and file actions; `MainActivity.kt`, `WorkspaceService.kt`, manifest and resources.
 3. CI: an Android job in the release workflow.
 4. Docs: overview, architecture, testing; decision [0013](../decisions/0013-android-runs-coursive-daemon-in-a-proot-ubuntu-workspace.md).
 
 ## Verification
 
-- `cd daemon && go test ./internal/rootfs` — unpacking, escapes, links, checksum.
-- `cd daemon && go test ./internal/agentenv` — `TestPruneKeepsCode`.
+- `cd daemon && go test ./internal/agent` covers [unpacking, escapes, links and checksums](../../daemon/internal/agent/rootfs_test.go) and [dependency pruning](../../daemon/internal/agent/env_test.go).
 - `cd app && flutter analyze && flutter test` — `test/workspace_test.dart` (proot command line, phone-size setup page), `test/webdav_page_test.dart` (phone widths).
 - Manual on an emulator or phone: install the APK, prepare the workspace from a mirror, reach the login page; install the assistant runtime and run a chat with a tool call; sync to a WebDAV server both ways; export a backup; check times are local.
 

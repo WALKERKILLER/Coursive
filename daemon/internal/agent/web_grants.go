@@ -11,9 +11,10 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
+	"regexp"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
@@ -132,18 +133,91 @@ func freshReference(secret string) string {
 	return ref
 }
 
-func (g *ProviderGrants) lookup(reference, method string, u *url.URL) (providerGrant, bool) {
-	g.mu.RLock()
-	defer g.mu.RUnlock()
-	if d, ok := g.discovery[reference]; ok {
-		return d, method == "GET" && slices.Contains(d.ListURLs, modelOrigin(u)+u.EscapedPath())
+// providerTarget binds the selected credentials to a fresh URL whose
+// authority comes exclusively from native settings.
+type providerTarget struct {
+	providerGrant
+	URL *url.URL
+}
+
+var modelSegment = regexp.MustCompile("^[A-Za-z0-9._~!$&'()*+,;=:@-]+$")
+
+func validModelPath(u *url.URL) bool {
+	if strings.Contains(strings.ToLower(u.EscapedPath()), "%2f") || strings.HasPrefix(u.Path, "//") {
+		return false
 	}
-	for _, grant := range g.saved {
-		if grant.Reference == reference && slices.Contains(grant.Origins, modelOrigin(u)) {
-			return grant, true
+	for part := range strings.SplitSeq(u.Path, "/") {
+		if part == "." || part == ".." || part != "" && !modelSegment.MatchString(part) {
+			return false
 		}
 	}
-	return providerGrant{}, false
+	return true
+}
+
+func (g *ProviderGrants) lookup(reference, method string, u *url.URL) (providerTarget, bool) {
+	if reference == "" || !validModelPath(u) {
+		return providerTarget{}, false
+	}
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	origin := modelOrigin(u)
+	if d, ok := g.discovery[reference]; ok {
+		if method != "GET" {
+			return providerTarget{}, false
+		}
+		for _, storedListURL := range d.ListURLs {
+			if storedListURL == origin+u.EscapedPath() {
+				target, err := providerURL(storedListURL)
+				return providerTarget{d, target}, err == nil
+			}
+		}
+		return providerTarget{}, false
+	}
+	for _, grant := range g.saved {
+		if grant.Reference != reference {
+			continue
+		}
+		for _, storedOrigin := range grant.Origins {
+			if storedOrigin != origin {
+				continue
+			}
+			target, err := providerURL(storedOrigin)
+			if err != nil {
+				return providerTarget{}, false
+			}
+			if u.Path != "" {
+				rawParts := strings.Split(strings.TrimPrefix(u.Path, "/"), "/")
+				escaped := make([]string, len(rawParts))
+				for i, part := range rawParts {
+					escaped[i] = url.PathEscape(part)
+				}
+				target.Path = "/" + strings.Join(rawParts, "/")
+				target.RawPath = "/" + strings.Join(escaped, "/")
+			}
+			return providerTarget{grant, target}, true
+		}
+	}
+	return providerTarget{}, false
+}
+
+var modelParam = regexp.MustCompile("^[A-Za-z0-9._~-]{1,128}$")
+
+func modelQuery(raw string) (url.Values, bool) {
+	q, err := url.ParseQuery(raw)
+	if err != nil || len(q["key"]) > 1 || q.Has("key") && q.Get("key") == "" {
+		return nil, false
+	}
+	for name, values := range q {
+		if !modelParam.MatchString(name) {
+			return nil, false
+		}
+		for _, value := range values {
+			if strings.IndexFunc(value, unicode.IsControl) >= 0 {
+				return nil, false
+			}
+		}
+	}
+	return q, true
 }
 
 func safeModelHeader(k string) bool {

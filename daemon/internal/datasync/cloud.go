@@ -7,28 +7,34 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/walkerkiller/coursive/daemon/internal/cloudsync"
-	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"strings"
+	"sync/atomic"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/cloudsync"
+	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
 )
 
 var errPreparing = errors.New("对方正在准备资料库，完成后会自动继续")
 var errNotShared = errors.New("对方没有与这台设备共享资料库，请在那台设备上打开同步")
+var errRetired = errors.New("那台电脑已停用旧连接码，请在「我的设备」中重新配对")
 
 // CloudTransport uses the same immutable object and causal manifest model
 // as folder replicas. Each instance belongs to a single attempt.
 type CloudTransport struct {
-	endpoint, token string
-	pinCompression  bool
-	linked          bool // A certificate, not a token, names this device.
-	client          *http.Client
-	revisions       map[string]string
-	round           *cloudRound
+	endpoint       *url.URL
+	token          string
+	device         string // Names this device to a computer that shares its library.
+	pinCompression bool
+	linked         bool // A certificate, not a token, names this device.
+	client         *http.Client
+	revisions      map[string]string
+	round          *cloudRound
 }
 
 func (s *Service) cloudStorage(c config, token string) (*folderStorage, error) {
@@ -36,7 +42,9 @@ func (s *Service) cloudStorage(c config, token string) (*folderStorage, error) {
 		return s.linkedStorage(c)
 	}
 	u, err := url.Parse(c.URL)
-	if err != nil || token == "" || c.User == "" || strings.ContainsAny(token, "\r\n") || (u.Scheme != "https" && u.Hostname() != "127.0.0.1" && u.Hostname() != "localhost" && u.Hostname() != "::1") {
+	base, baseErr := syncBase(u)
+	if err != nil || baseErr != nil || token == "" || c.User == "" || strings.ContainsAny(token, "\r\n") ||
+		(u.Scheme != "https" && u.Hostname() != "127.0.0.1" && u.Hostname() != "localhost" && u.Hostname() != "::1") {
 		return nil, errors.New("请填写 HTTPS 云服务地址、账号和访问令牌")
 	}
 	hc := http.Client{Timeout: 30 * time.Minute}
@@ -53,8 +61,16 @@ func (s *Service) cloudStorage(c config, token string) (*folderStorage, error) {
 		}
 	}
 	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	device := ""
+	if c.TLSPin != "" {
+		device = c.label()
+	}
 	key := sum([]byte(c.User + "\x00" + c.Folder))
-	return &folderStorage{&CloudTransport{pinCompression: c.TLSPin != "", endpoint: c.URL + "v1/" + key + "/", token: token, client: &hc, revisions: map[string]string{}}}, nil
+	base.Path = path.Join("/", path.Clean(u.Path), "v1", key) + "/"
+	base.RawPath = ""
+	return &folderStorage{&CloudTransport{
+		device: device, pinCompression: c.TLSPin != "", endpoint: base, token: token, client: &hc, revisions: map[string]string{},
+	}}, nil
 }
 
 // linkedStorage talks to a paired device. Its certificate replaces the token.
@@ -62,29 +78,54 @@ func (s *Service) linkedStorage(c config) (*folderStorage, error) {
 	if s.Link == nil {
 		return nil, devicelink.ErrUnknown
 	}
+	u, err := url.Parse(c.URL)
+	base, baseErr := syncBase(u)
+	if err != nil || baseErr != nil || u.Scheme != "https" {
+		return nil, errSyncURL
+	}
 	link, err := s.Link.Transport(c.TLSPin)
 	if err != nil {
 		return nil, err
 	}
-	client := &http.Client{Timeout: 30 * time.Minute, Transport: link, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{
+		Timeout:       30 * time.Minute,
+		Transport:     link,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 	key := sum([]byte(c.User + "\x00" + c.Folder))
-	return &folderStorage{&CloudTransport{linked: true, pinCompression: true, endpoint: c.URL + "v1/" + key + "/", client: client, revisions: map[string]string{}}}, nil
+	base.Path = path.Join("/", path.Clean(u.Path), "v1", key) + "/"
+	base.RawPath = ""
+	return &folderStorage{&CloudTransport{
+		device: c.label(), linked: true, pinCompression: true, endpoint: base, client: client, revisions: map[string]string{},
+	}}, nil
 }
 
+// sentBody tells a local file that could not be read from a lost connection.
+type sentBody struct {
+	io.ReadCloser
+	broken atomic.Bool
+}
+
+func (b *sentBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		b.broken.Store(true)
+	}
+	return n, err
+}
+
+func (b *sentBody) failed() bool { return b != nil && b.broken.Load() }
+
 func (f *CloudTransport) close() { f.client.CloseIdleConnections() }
+
 func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Reader, condition string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, method, f.endpoint+p, r)
+	if !validFolderPath(p) || !validSyncPath(p) || strings.ContainsAny(p, "?#%") {
+		return nil, errLineage
+	}
+	targetURL := f.endpoint.JoinPath(p)
+	req, err := http.NewRequestWithContext(ctx, method, targetURL.String(), r)
 	if err != nil {
 		return nil, err
-	}
-	if !f.linked {
-		req.Header.Set("Authorization", "Bearer "+f.token)
-	}
-	conditionalRead := method == "GET" && condition != ""
-	if condition == "*" || conditionalRead {
-		req.Header.Set("If-None-Match", condition)
-	} else if condition != "" {
-		req.Header.Set("If-Match", condition)
 	}
 	if method == "PUT" && strings.HasPrefix(p, "devices/") && f.pinCompression {
 		var compressed bytes.Buffer
@@ -99,13 +140,37 @@ func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Rea
 		req.ContentLength = int64(compressed.Len())
 		req.Header.Set("Content-Encoding", "gzip")
 	}
+	return f.send(req, condition)
+}
+
+func (f *CloudTransport) send(req *http.Request, condition string) (*http.Response, error) {
+	if !f.linked {
+		req.Header.Set("Authorization", "Bearer "+f.token)
+	}
+	if f.device != "" {
+		req.Header.Set(deviceHeader, f.device)
+	}
+	conditionalRead := req.Method == "GET" && condition != ""
+	if condition == "*" || conditionalRead {
+		req.Header.Set("If-None-Match", condition)
+	} else if condition != "" {
+		req.Header.Set("If-Match", condition)
+	}
+	var body *sentBody
+	if f.linked && req.Body != nil {
+		body = &sentBody{ReadCloser: req.Body}
+		req.Body = body
+	}
 	resp, err := f.client.Do(req)
-	for _, known := range []error{devicelink.ErrUnreachable, devicelink.ErrRemoved} {
+	for _, known := range []error{devicelink.ErrUnreachable, devicelink.ErrRemoved, devicelink.ErrReplaced} {
 		if errors.Is(err, known) {
 			return nil, known // Without the addresses that were tried.
 		}
 	}
 	if err != nil {
+		if f.linked && req.Context().Err() == nil && !body.failed() {
+			return nil, devicelink.ErrUnreachable // The other device went away during the request.
+		}
 		return nil, err
 	}
 	if conditionalRead && resp.StatusCode == http.StatusNotModified {
@@ -131,6 +196,9 @@ func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Rea
 		if f.linked {
 			return nil, errNotShared
 		}
+		if f.device != "" {
+			return nil, errRetired
+		}
 		return nil, errors.New("云端授权无效，请更新访问令牌")
 	case http.StatusServiceUnavailable:
 		if f.linked {
@@ -141,8 +209,24 @@ func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Rea
 		return nil, fmt.Errorf("云端暂时不可用（HTTP %d）", resp.StatusCode)
 	}
 }
-func (f *CloudTransport) list(ctx context.Context, name string) ([]string, error) {
-	resp, err := f.request(ctx, "GET", "?list="+name, nil, "")
+
+func (f *CloudTransport) list(ctx context.Context, kind string) ([]string, error) {
+	targetURL := *f.endpoint
+	switch kind {
+	case "root":
+		targetURL.RawQuery = "list=root"
+	case "devices":
+		targetURL.RawQuery = "list=devices"
+	case "objects": // preflight checks live references before joining a library
+		targetURL.RawQuery = "list=objects"
+	default:
+		return nil, errLineage
+	}
+	req, err := http.NewRequestWithContext(ctx, "GET", targetURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := f.send(req, "")
 	if err != nil {
 		return nil, err
 	}

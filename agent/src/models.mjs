@@ -72,6 +72,52 @@ function endpointOrigin(raw) {
 const invalidEndpoint = () => httpError(400, "请填写 http(s) 服务地址，去掉登录信息、查询参数和片段。");
 const changedEndpoint = () => httpError(400, "模型服务地址已改变，请重新填写对应的密钥和请求头。");
 
+function buildDiscoverEndpoint(rawBase, api, apiKey) {
+	// URL parsing silently removes dot segments and translates backslashes.
+	if (
+		typeof rawBase !== "string" ||
+		!/^https?:\/\/[^/@\s]+(?:\/|$)/.test(rawBase) ||
+		/[\\?#\x00-\x1f\x7f]|%2e|\/\.\.?(?:\/|$)/i.test(rawBase)
+	)
+		throw invalidEndpoint();
+	let parsed;
+	try {
+		parsed = new URL(rawBase);
+	} catch {
+		throw invalidEndpoint();
+	}
+	const { protocol, hostname, port } = parsed;
+	if (
+		(protocol !== "https:" && protocol !== "http:") ||
+		parsed.username ||
+		parsed.password ||
+		parsed.search ||
+		parsed.hash ||
+		!hostname ||
+		/[@\s\x00-\x1f\x7f]/.test(hostname) ||
+		(port && (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535))
+	)
+		throw invalidEndpoint();
+	const segments = parsed.pathname.split("/").filter(Boolean);
+	for (const segment of segments) {
+		let decoded;
+		try {
+			decoded = decodeURIComponent(segment);
+		} catch {
+			throw invalidEndpoint();
+		}
+		if (decoded === "." || decoded === ".." || /[\\/\x00-\x1f\x7f]|%2e/i.test(decoded)) throw invalidEndpoint();
+	}
+	const scheme = protocol === "https:" ? "https:" : "http:";
+	const target = new URL(scheme + "//" + hostname);
+	target.port = port;
+	if (api === "anthropic-messages" && segments.at(-1) !== "v1") segments.push("v1");
+	segments.push("models");
+	target.pathname = "/" + segments.join("/");
+	if (api === "google-generative-ai" && apiKey) target.searchParams.set("key", apiKey);
+	return target;
+}
+
 function keyHint(key) {
 	if (typeof key !== "string" || !key) return "";
 	return key.length > 4 ? "…" + key.slice(-4) : "…";
@@ -566,7 +612,12 @@ export class ModelPipeline {
 		if (provider) {
 			const custom = providerEntries(await readStoredJSON(MODELS, {}))[provider];
 			const saved = custom?.baseUrl ?? this.runtime?.getProviders().find((p) => p.id === provider)?.baseUrl;
-			baseUrl ||= saved;
+			if (
+				endpointOrigin(saved) &&
+				(!baseUrl || (typeof baseUrl === "string" && baseUrl.replace(/\/+$/, "") === saved.replace(/\/+$/, "")))
+			) {
+				baseUrl = saved;
+			}
 			api ||= custom?.api;
 			if (!apiKey && (provider !== "openai" || this.openaiMethod === "api_key")) {
 				const keys = await providerKeys();
@@ -579,17 +630,12 @@ export class ModelPipeline {
 				}
 			}
 		}
-		if (!endpointOrigin(baseUrl)) throw invalidEndpoint();
-		const base = baseUrl.replace(/\/+$/, "");
-		let url = `${base}/models`;
+		const url = buildDiscoverEndpoint(baseUrl, api, apiKey);
 		const headers = { Accept: "application/json" };
 		if (api === "anthropic-messages") {
-			url = /\/v1$/.test(base) ? `${base}/models` : `${base}/v1/models`;
 			if (apiKey) headers["x-api-key"] = apiKey;
 			headers["anthropic-version"] = "2023-06-01";
-		} else if (api === "google-generative-ai") {
-			if (apiKey) url += `?key=${encodeURIComponent(apiKey)}`;
-		} else if (apiKey && apiKey !== "none") {
+		} else if (api !== "google-generative-ai" && apiKey && apiKey !== "none") {
 			headers.Authorization = `Bearer ${apiKey}`;
 		}
 		const res = await fetch(url, { headers, redirect: "error", signal: AbortSignal.timeout(20_000) }).catch(() => {

@@ -41,7 +41,7 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 | Canvas | Revisioned documents, study assets and conversation sidecars | A host-rendered card retains content and source anchors. Plugin renderers are optional. |
 | Conversation | Parent-linked session entries and a selected leaf, or active and inactive turns in a canvas sidecar | [Chat controls](../app/lib/features/chat/chat_turn_actions.dart) share navigation. [Session projection](../agent/src/conversation-tree.mjs) selects the visible path. The run marker carries portable references. |
 | Attachment | Content-addressed chat blobs, canvas assets or a reference to a library original | [Attachment ownership](decisions/0118-chat-attachment-ownership.md) separates preview and promotion. Only temporary provider requests hydrate file contents. |
-| Schedule | Mirrored schedule rows and platform snapshots with local completion and note overrides | [Calendar parsing](../daemon/internal/calendar/calendar.go) and [assignment review](../daemon/internal/lms/assignment_review.go) generate revalidated previews. |
+| Schedule | Mirrored schedule rows and platform snapshots with local completion and note overrides | [Calendar parsing](../daemon/internal/courses/calendar.go) and [assignment review](../daemon/internal/lms/assignment_review.go) generate revalidated previews. |
 | Discovery | Bundled examples, published signed metadata and installed manifests | [Offline discovery](specs/0048-plugin-discovery.md) describes a package. The existing platform-specific installer verifies and grants access. |
 
 The course capability adds teaching weeks, schedule links and optional platform bindings. The [ownership contract](specs/0043-space-ownership.md) keeps materials, canvases and conversations at the same level. The plugin adapter translates a legacy course grant to the corresponding space. Cross-space links carry no implicit rights.
@@ -64,22 +64,19 @@ The host owns the canvas toolbar and command panel; plugins contribute to them w
 | `daemon/internal/jobs` | Download, transcription and parse jobs with per-kind concurrency and persistence |
 | `daemon/internal/dl` | Segmented, resumable downloader |
 | `daemon/internal/asr` | Cloud ASR channels (bcut, JianYing), chunk pool with cooldowns and retries, and the optional `local` channel: model catalog with digests and benchmarks, verified resumable installs, sherpa-onnx runner and punctuation realignment ([spec 0009](specs/0009-local-asr-models.md), [decision 0007](decisions/0007-sherpa-onnx-command-line-for-local-asr.md)) |
-| `daemon/internal/notify` | In-app notification feed (`notifications.json`), deduplicated by id and published as `notification` events |
 | `daemon/internal/mineru` | MinerU courseware parsing client and sealed token |
 | `daemon/internal/library` | Assembles services in [dependency order](decisions/0127-domain-ownership.md) |
 | `daemon/internal/vault` and `spaces` | Safe publication and receipts, native Space ownership and readable paths |
 | `daemon/internal/canvas` | Canvas documents, reading, search, drafts, materials, attachments and scoped conversations ([study workspace](study-canvas.md)) |
-| `daemon/internal/courses` | Courses, lectures, parsing, schedules, transcripts, timelines and mirror recovery |
+| `daemon/internal/courses` | Courses, lectures, parsing, schedules and [calendar imports](specs/0047-schedule-import.md), transcripts, timelines and mirror recovery |
 | `daemon/internal/export` | Bundle publication, Markdown, PDF, skills and knowledge exports |
 | `daemon/internal/portable` | [Lowers teaching blocks](../daemon/internal/portable/ui_fallback.go) before converting links, timestamps and math for export. Ordinary code stays byte-identical. |
 | `daemon/internal/notion` | Notion API client (pacing, retries) and the one-way sync of `export.KnowledgeDocs` with edit detection ([spec 0013](specs/0013-notion-sync.md), [decision 0011](decisions/0011-notion-sync-through-an-internal-integration.md)) |
 | `daemon/internal/datasync` | Backup archives, a WebDAV client and the three-way sync of the library and the assistant's portable data ([spec 0014](specs/0014-data-sync-and-backup.md), [decision 0012](decisions/0012-webdav-sync-with-a-shared-manifest.md)) |
 | `daemon/internal/datasync/folder*.go` | Course-scoped folder transport, immutable objects, device manifests and portable record merging ([contract](specs/0023-course-folder-sync.md)) |
 | `daemon/internal/store` | SQLite schema and FTS index ([schema.sql](../daemon/internal/store/schema.sql)); rebuildable from library files (schedule and activity via their JSON mirrors) |
-| `daemon/internal/events` | Event fan-out over SSE. Numbered events and a bounded replay window let a client resume, or reload after a gap ([contract](specs/0060-device-links.md#events)) |
-| `daemon/internal/agent` | Supervises the Node agent host and proxies `/agent/*` |
-| `daemon/internal/agentenv` | Installs Node.js and the agent's npm dependencies into the data directory and prunes what they never read at run time ([spec 0008](specs/0008-assistant-runtime-setup.md)) |
-| `daemon/internal/rootfs` | Unpacks the Android workspace's Ubuntu base (`coursive-daemon unpack`), refusing entries that escape it |
+| `daemon/internal/events` | Event fan-out over SSE. Numbered events and a bounded replay window let a client resume, or reload after a gap ([contract](specs/0060-device-links.md#events)). The [notification feed](../daemon/internal/events/feed.go) deduplicates by ID, persists to `notifications.json` and publishes `notification` events. |
+| `daemon/internal/agent` | Supervises the Node host, proxies `/agent/*`, [installs and prunes its runtime](specs/0008-assistant-runtime-setup.md) and [unpacks the Android workspace](../daemon/internal/agent/rootfs.go) |
 | `agent/src/ui-fabric.mjs` | Six lines of assistant guidance, intent examples, older-turn compaction and fence-aware evidence checks ([protocol](specs/0053-intelligent-ui-fabric-protocol.md)) |
 | `agent/src/host.mjs` | Agent host: HTTP endpoints, system prompt, sessions |
 | `agent/src/sessions.mjs` | Finds and opens conversations whatever library path they recorded, so ones synced from another device open here |

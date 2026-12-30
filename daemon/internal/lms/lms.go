@@ -23,9 +23,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/walkerkiller/coursive/daemon/internal/notify"
+	"github.com/walkerkiller/coursive/daemon/internal/events"
 	"github.com/walkerkiller/coursive/daemon/internal/sources"
-	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 const (
@@ -83,7 +83,7 @@ type Service struct {
 	// Path is the state file (lms.json in the data directory).
 	Path    string
 	Sources func() []Source
-	Notify  func(notify.Item) bool
+	Notify  func(events.Notification) bool
 	Publish func(kind string, data any)
 	// Fetch downloads an address to a file.
 	Fetch func(ctx context.Context, a sources.Address, dest string) error
@@ -111,12 +111,9 @@ func (s *Service) loadLocked() error {
 		return nil
 	}
 	var state stateFile
-	b, err := os.ReadFile(s.Path)
+	b, err := vault.ReadExternalFile(s.Path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		if _, entryErr := os.Lstat(s.Path); !errors.Is(entryErr, os.ErrNotExist) {
-			return errStateUnavailable
-		}
 		state = stateFile{Version: stateVersion, Sources: map[string]*platformState{}}
 	case err != nil:
 		slog.Debug("lms: state read failed", "err", err)
@@ -143,7 +140,7 @@ func (s *Service) loadLocked() error {
 func (s *Service) saveLocked() error {
 	b, err := json.MarshalIndent(s.st, "", "  ")
 	if err == nil {
-		err = filecommit.WriteFile(s.Path, b, 0o600)
+		err = vault.PublishExternal(s.Path, b)
 	}
 	if err != nil {
 		slog.Warn("lms: save failed", "err", err)
@@ -342,18 +339,18 @@ func itemID(source, assignment string) string { return "lms:" + source + ":" + a
 // newsLocked lists notifications for unseen assignments, assignments due
 // within a day and unseen announcements. The first sync only marks
 // everything seen, except deadlines within a day.
-func (s *Service) newsLocked(source string, ps *platformState, first bool) []notify.Item {
+func (s *Service) newsLocked(source string, ps *platformState, first bool) []events.Notification {
 	if ps.Seen == nil {
 		ps.Seen = map[string]bool{}
 	}
 	seen := map[string]bool{}
-	var out []notify.Item
+	var out []events.Notification
 	now := time.Now()
 	names := map[string]string{}
 	for _, co := range ps.Courses {
 		names[co.ID] = co.Title
 	}
-	mark := func(key string, it notify.Item) {
+	mark := func(key string, it events.Notification) {
 		seen[key] = true
 		if !ps.Seen[key] && !first {
 			it.ID, it.At = "lms:"+source+":"+key, now.UnixMilli()
@@ -370,19 +367,22 @@ func (s *Service) newsLocked(source string, ps *platformState, first bool) []not
 			if a.DueAt != nil {
 				body += " · 截止 " + a.DueAt.In(time.Local).Format("1月2日 15:04")
 			}
-			mark("a:"+a.ID, notify.Item{Kind: "assignment_new", Title: "新作业：" + a.Title, Body: body, CourseID: lib, URL: a.URL})
+			mark("a:"+a.ID, events.Notification{Kind: "assignment_new", Title: "新作业：" + a.Title,
+				Body: body, CourseID: lib, URL: a.URL})
 			if a.DueAt != nil && !doneLocked(ps, source, a) && a.DueAt.After(now) && a.DueAt.Sub(now) < dueSoon {
 				key := "due:" + a.ID
 				seen[key] = true
 				if !ps.Seen[key] {
-					out = append(out, notify.Item{ID: "lms:" + source + ":" + key, Kind: "assignment_due", Title: "作业即将截止：" + a.Title,
-						Body: body, CourseID: lib, URL: a.URL, At: now.UnixMilli()})
+					out = append(out, events.Notification{
+						ID: "lms:" + source + ":" + key, Kind: "assignment_due",
+						Title: "作业即将截止：" + a.Title,
+						Body:  body, CourseID: lib, URL: a.URL, At: now.UnixMilli()})
 				}
 			}
 		}
 	}
 	for _, an := range ps.Announcements {
-		mark("n:"+an.ID, notify.Item{Kind: "announcement", Title: "课程公告：" + an.Title,
+		mark("n:"+an.ID, events.Notification{Kind: "announcement", Title: "课程公告：" + an.Title,
 			Body: names[an.Course] + " · " + Plain(an.HTML, 80), CourseID: ps.Links[an.Course].Course, URL: an.URL})
 	}
 	ps.Seen = seen
@@ -790,9 +790,9 @@ func (s *Service) Files(ctx context.Context, source, course string) ([]sources.F
 	return fs, err
 }
 
-// Download saves one file into dir and returns its path. An existing file of
+// Download saves one file into dir and returns its name. An existing file of
 // the same name is kept unless the platform reports another size.
-func (s *Service) Download(ctx context.Context, source, course, fileID, dir string) (string, error) {
+func (s *Service) Download(ctx context.Context, source, course, fileID string, dir *os.Root) (string, error) {
 	src, ok := s.source(source)
 	if !ok {
 		return "", ErrNoSource
@@ -805,21 +805,35 @@ func (s *Service) Download(ctx context.Context, source, course, fileID, dir stri
 		if f.ID != fileID {
 			continue
 		}
-		path := filepath.Join(dir, SafeName(f.Name, "file-"+f.ID))
-		if fi, err := os.Stat(path); err == nil {
-			if f.Size <= 0 || fi.Size() == f.Size {
-				return path, nil
+		name := SafeName(f.Name, "file-"+f.ID)
+		if !vault.ValidSegment(name) {
+			return "", os.ErrInvalid
+		}
+		if fi, err := dir.Lstat(name); err == nil {
+			if !fi.Mode().IsRegular() {
+				return "", os.ErrInvalid
 			}
-			os.Remove(path) // the platform has another version
+			if f.Size <= 0 || fi.Size() == f.Size {
+				return name, nil
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return "", err
 		}
 		a, err := src.Platform.LMSFileAddress(ctx, f)
 		if err != nil {
 			return "", err
 		}
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+		// The engine takes a host path and keeps its progress beside it, so a
+		// hidden name on the same disk lets a large file resume and keeps the
+		// old version until the new one is complete.
+		pending := "." + name
+		if err := vault.At(dir).Remove(pending); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return "", err
 		}
-		return path, s.Fetch(ctx, a, path)
+		if err := s.Fetch(ctx, a, filepath.Join(dir.Name(), pending)); err != nil {
+			return "", err
+		}
+		return name, vault.At(dir).Rename(pending, name)
 	}
 	return "", ErrNotFound
 }

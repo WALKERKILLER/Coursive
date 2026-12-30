@@ -47,6 +47,9 @@ type Service struct {
 	joinRetry *Settings
 	hostMu    sync.Mutex
 	host      *replicaHost
+
+	sharedOnce sync.Once
+	shared     *tokenUse
 	// Link accepts connections from other devices.
 	Link         *devicelink.Node
 	Adopt        func(Candidate) error

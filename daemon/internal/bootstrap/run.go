@@ -16,7 +16,6 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
 
 	"github.com/walkerkiller/coursive/daemon/internal/agent"
-	"github.com/walkerkiller/coursive/daemon/internal/agentenv"
 	"github.com/walkerkiller/coursive/daemon/internal/asr"
 	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/datasync"
@@ -27,7 +26,6 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/lms"
 	"github.com/walkerkiller/coursive/daemon/internal/mineru"
-	"github.com/walkerkiller/coursive/daemon/internal/notify"
 	"github.com/walkerkiller/coursive/daemon/internal/notion"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginbridge"
 	"github.com/walkerkiller/coursive/daemon/internal/server"
@@ -195,8 +193,8 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 	os.RemoveAll(market.Staging)
 	mgr := jobs.New(st, lib, nil, eng, asr.NewPool(filepath.Join(dataDir, "asr-usage.json")), bus)
 
-	rt := &agentenv.Manager{Dir: filepath.Join(dataDir, "runtime"), FlagNode: node,
-		Publish: func(in agentenv.Install) { bus.Publish("runtime", in) }}
+	rt := &agent.EnvManager{Dir: filepath.Join(dataDir, "runtime"), FlagNode: node,
+		Publish: func(in agent.EnvInstall) { bus.Publish("runtime", in) }}
 	if agentScript != "" {
 		rt.AgentDir = filepath.Dir(filepath.Dir(agentScript)) // agent/src/host.mjs → agent
 	}
@@ -257,7 +255,9 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 		lib.PublishInk = pluginfabric.InkBus(ctx, nodeHost.PublishInk)
 	}
 	srv.PluginWebPreview = os.Getenv("COURSIVE_WEBUI_PREVIEW") == "1"
-	srv.Notes = notify.Open(filepath.Join(dataDir, "notifications.json"), func(it notify.Item) { bus.Publish("notification", it) })
+	srv.Notes = events.OpenFeed(filepath.Join(dataDir, "notifications.json"), func(it events.Notification) {
+		bus.Publish("notification", it)
+	})
 	srv.ApplySettings(ctx)
 	mgr.Source = srv.Source
 	mgr.ASR.Media = opts.Media
@@ -277,6 +277,10 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 	} else {
 		link.Name = datasync.DeviceName
 		link.Changed = func() { bus.Publish("devices_changed", nil) }
+		link.Here = srv.Here
+		srv.ServeCards(link)
+		srv.ServeWork(link)
+		link.Elsewhere = func() { bus.Publish("places_changed", nil) }
 		g.closeWith(link.Close)
 	}
 	srv.Data = &datasync.Service{Link: link, Adopt: h.adopt, Cloud: st, Launch: g.Go, AcquireFolder: g.folder(opts.AcquireFolder), Roots: datasync.Roots{Library: cfg.LibraryRoot, Data: dataDir}, App: server.Version,
@@ -294,6 +298,8 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 			slog.Warn("paired devices cannot connect", "err", e)
 		}
 		g.Go(func() { link.Run(ctx) })
+		g.Go(func() { srv.FollowCards(ctx, link) })
+		g.Go(func() { srv.FollowWork(ctx, link) })
 	}
 	g.handler = srv.Handler()
 	g.Go(func() { reg.Refresh(ctx) })

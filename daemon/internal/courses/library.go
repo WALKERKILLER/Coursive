@@ -7,7 +7,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
@@ -183,13 +182,6 @@ func (l *Service) writeCourseJSON(c store.Course) error {
 	})
 }
 
-func timelineFile(dir string) string {
-	if _, err := os.Stat(filepath.Join(dir, "timeline.txt")); err == nil {
-		return "timeline.txt"
-	}
-	return ""
-}
-
 // Reindex rebuilds lectures copied from another device, transcript segments
 // and notes from files on disk, so the database can always be deleted and
 // regenerated.
@@ -276,11 +268,4 @@ func (l *Service) DiskUsage(rel string) int64 {
 		return nil
 	})
 	return total
-}
-
-// SortedKinds is a stable order for asset chips.
-func SortedKinds(k []string) []string {
-	order := map[string]int{"video": 0, "slides": 1, "courseware": 2, "transcript": 3, "audio": 4, "material": 5}
-	sort.Slice(k, func(i, j int) bool { return order[k[i]] < order[k[j]] })
-	return k
 }
