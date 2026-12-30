@@ -266,6 +266,8 @@ class LinkedDevice {
     required this.pairedAt,
     required this.lastSeen,
     required this.addresses,
+    required this.relay,
+    required this.relayed,
   });
 
   factory LinkedDevice.fromJson(Map json) => LinkedDevice(
@@ -278,6 +280,8 @@ class LinkedDevice {
     pairedAt: json['paired_at'] as int,
     lastSeen: json['last_seen'] as int,
     addresses: [for (final e in json['addresses'] as List) e as String],
+    relay: json['relay'] as String,
+    relayed: json['relayed'] as bool,
   );
 
   final String id;
@@ -289,6 +293,8 @@ class LinkedDevice {
   final int pairedAt;
   final int lastSeen;
   final List<String> addresses;
+  final String relay;
+  final bool relayed;
 }
 
 class Joining {
@@ -312,6 +318,24 @@ class Joining {
   final String error;
 }
 
+class Relay {
+  const Relay({
+    required this.url,
+    required this.state,
+    required this.problem,
+  });
+
+  factory Relay.fromJson(Map json) => Relay(
+    url: json['url'] as String,
+    state: json['state'] as String,
+    problem: json['problem'] as String,
+  );
+
+  final String url;
+  final String state;
+  final String problem;
+}
+
 class Devices {
   const Devices({
     required this.self,
@@ -319,6 +343,7 @@ class Devices {
     required this.paired,
     required this.requests,
     this.joining,
+    this.relay,
   });
 
   factory Devices.fromJson(Map json) => Devices(
@@ -327,6 +352,7 @@ class Devices {
     paired: [for (final e in json['paired'] as List) LinkedDevice.fromJson(e as Map)],
     requests: [for (final e in json['requests'] as List) Device.fromJson(e as Map)],
     joining: json['joining'] == null ? null : Joining.fromJson(json['joining'] as Map),
+    relay: json['relay'] == null ? null : Relay.fromJson(json['relay'] as Map),
   );
 
   final Device self;
@@ -334,6 +360,7 @@ class Devices {
   final List<LinkedDevice> paired;
   final List<Device> requests;
   final Joining? joining;
+  final Relay? relay;
 }
 
 class Invitation {
@@ -564,6 +591,21 @@ class AnswerDevice {
   Map<String, Object?> toJson() => {
     'accept': accept,
     'grants': grants.toJson(),
+  };
+}
+
+class UseRelay {
+  const UseRelay({
+    required this.url,
+    required this.key,
+  });
+
+  final String url;
+  final String key;
+
+  Map<String, Object?> toJson() => {
+    'url': url,
+    'key': key,
   };
 }
 

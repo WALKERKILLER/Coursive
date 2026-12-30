@@ -6537,5 +6537,25 @@
     "placeholders": {
       "device": {}
     }
-  }
+  },
+  "devicesRelay": "不在同一网络时",
+  "devicesRelayIntro": "使用你自己部署的中继，配对的设备在别的网络也能连接这台电脑。数据在设备之间加密，中继看不到内容。",
+  "devicesRelayUse": "使用中继",
+  "devicesRelayGuide": "如何部署",
+  "devicesRelayAddress": "中继地址",
+  "devicesRelayKey": "访问密钥",
+  "devicesRelayKeyHint": "部署中继时设置的密钥",
+  "devicesRelayKeyKeep": "留空则继续使用已保存的密钥",
+  "devicesRelayReady": "已连接。之前配对的设备需要先在同一网络连接一次，之后才会使用中继。",
+  "devicesRelayChange": "更改",
+  "devicesRelayStop": "停用中继",
+  "devicesRelayStopTitle": "停用中继？",
+  "devicesRelayStopBody": "配对的设备之后只能在同一网络连接这台电脑。本机保存的访问密钥会被删除。",
+  "devicesRelayed": "当前通过中继连接",
+  "devicesInviteOnline": "让另一台设备连接互联网",
+  "devicesRelayNeedsKey": "请填写部署中继时设置的访问密钥",
+  "devicesRelayRefused": "中继拒绝了这个访问密钥，请检查后重试",
+  "devicesRelayBadAddress": "请填写以 https:// 开头的中继地址",
+  "devicesRelayUnknown": "这个地址不是 Coursive 中继，请检查后重试",
+  "devicesRelayUnreachable": "无法连接中继，请检查地址和网络"
 }

@@ -20,6 +20,13 @@ type joinDevice struct {
 	Link string `json:"link"`
 }
 
+// useRelay names the relay that other devices can come through. An empty key
+// keeps the one for the same address.
+type useRelay struct {
+	URL string `json:"url"`
+	Key string `json:"key"`
+}
+
 type answerDevice struct {
 	Accept bool              `json:"accept"`
 	Grants devicelink.Grants `json:"grants"`
@@ -33,6 +40,7 @@ func (s *Server) deviceRoutes(h func(string, func(http.ResponseWriter, *http.Req
 			}
 			out, err := do(s.Data.Link, r)
 			var known apiError
+			var relay devicelink.RelayProblem
 			switch {
 			case err == nil:
 				if out == nil {
@@ -41,6 +49,8 @@ func (s *Server) deviceRoutes(h func(string, func(http.ResponseWriter, *http.Req
 				return out, nil
 			case errors.As(err, &known):
 				return nil, err
+			case errors.As(err, &relay):
+				return nil, apiError{http.StatusUnprocessableEntity, relay.Error()}
 			case errors.Is(err, devicelink.ErrUnknown):
 				return nil, apiError{http.StatusNotFound, err.Error()}
 			}
@@ -82,6 +92,16 @@ func (s *Server) deviceRoutes(h func(string, func(http.ResponseWriter, *http.Req
 			return nil, err
 		}
 		return nil, n.Join(s.Ctx, in.Link)
+	}))
+	h("PUT /api/devices/relay", device(func(n *devicelink.Node, r *http.Request) (any, error) {
+		var in useRelay
+		if err := decode(r, &in); err != nil {
+			return nil, err
+		}
+		return nil, n.UseRelay(r.Context(), in.URL, in.Key)
+	}))
+	h("DELETE /api/devices/relay", device(func(n *devicelink.Node, _ *http.Request) (any, error) {
+		return nil, n.ForgetRelay()
 	}))
 	h("POST /api/devices/claim", device(func(n *devicelink.Node, _ *http.Request) (any, error) {
 		n.Claim()

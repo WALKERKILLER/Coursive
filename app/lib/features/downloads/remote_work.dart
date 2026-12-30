@@ -21,7 +21,7 @@ Future<List<LinkedDevice>> workDevices(ApiCall call) async {
     final devices = Devices.fromJson(await call('GET', '/api/devices') as Map);
     return [
       for (final d in devices.paired)
-        if (d.offers.run && d.addresses.isNotEmpty && d.state != 'removed') d,
+        if (d.offers.run && (d.addresses.isNotEmpty || d.relay.isNotEmpty) && d.state != 'removed') d,
     ];
   } catch (_) {
     return const []; // This device can still do the work.

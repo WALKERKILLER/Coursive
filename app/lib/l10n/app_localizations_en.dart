@@ -12350,4 +12350,67 @@ class AppLocalizationsEn extends AppLocalizations {
   String remoteWorkExpired(Object device) {
     return '$device did not connect in time';
   }
+
+  @override
+  String get devicesRelay => 'On different networks';
+
+  @override
+  String get devicesRelayIntro =>
+      'With a relay that you run yourself, paired devices can reach this computer from other networks. Data is encrypted between your devices, and the relay cannot read it.';
+
+  @override
+  String get devicesRelayUse => 'Use a relay';
+
+  @override
+  String get devicesRelayGuide => 'How to set one up';
+
+  @override
+  String get devicesRelayAddress => 'Relay address';
+
+  @override
+  String get devicesRelayKey => 'Relay key';
+
+  @override
+  String get devicesRelayKeyHint => 'The key you chose when you set up the relay';
+
+  @override
+  String get devicesRelayKeyKeep => 'Leave empty to keep the saved key';
+
+  @override
+  String get devicesRelayReady =>
+      'Connected. Devices that you paired earlier need to connect once on the same network before they can use it.';
+
+  @override
+  String get devicesRelayChange => 'Change';
+
+  @override
+  String get devicesRelayStop => 'Stop using the relay';
+
+  @override
+  String get devicesRelayStopTitle => 'Stop using the relay?';
+
+  @override
+  String get devicesRelayStopBody =>
+      'Paired devices can then reach this computer only on the same network. The relay key saved here is deleted.';
+
+  @override
+  String get devicesRelayed => 'Connected through a relay';
+
+  @override
+  String get devicesInviteOnline => 'Connect the other device to the Internet';
+
+  @override
+  String get devicesRelayNeedsKey => 'Enter the relay key that you chose when you set up the relay';
+
+  @override
+  String get devicesRelayRefused => 'The relay refused this key. Check it and try again.';
+
+  @override
+  String get devicesRelayBadAddress => 'Enter a relay address that starts with https://';
+
+  @override
+  String get devicesRelayUnknown => 'This address is not a Coursive relay. Check it and try again.';
+
+  @override
+  String get devicesRelayUnreachable => 'Cannot reach the relay. Check the address and your network.';
 }

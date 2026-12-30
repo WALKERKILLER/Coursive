@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:coursive/core/api.dart';
 import 'package:coursive/core/contracts.g.dart';
 import 'package:coursive/features/settings/device_scan.dart';
 import 'package:coursive/features/settings/devices_page.dart';
@@ -25,6 +26,8 @@ Map<String, Object?> linked(
   'paired_at': 1,
   'last_seen': DateTime.now().millisecondsSinceEpoch,
   'addresses': ['192.0.2.7:7742'],
+  'relay': '',
+  'relayed': false,
 };
 
 class FakeDaemon {
@@ -39,6 +42,7 @@ class FakeDaemon {
   Map<String, Object?> unsent = {'known': true, 'items': 0};
   Map<String, Object?> old = {'active': false, 'since': 1, 'clients': <Object?>[]};
   Object? failure;
+  Map<String, Object?>? relay;
 
   Map<String, Object?> get devices => {
     'self': {'id': 'me', 'name': 'Study desk', 'platform': 'linux'},
@@ -46,6 +50,7 @@ class FakeDaemon {
     'paired': paired,
     'requests': requests,
     'joining': ?joining,
+    'relay': ?relay,
   };
 
   void changed() => events.add({'type': 'devices_changed'});
@@ -63,6 +68,10 @@ class FakeDaemon {
         joining = {'id': 'desk', 'state': 'waiting', 'name': '', 'error': ''};
       case ('POST', '/api/devices/claim'):
         break;
+      case ('PUT', '/api/devices/relay'):
+        relay = {'url': (body! as Map)['url'], 'state': 'ready', 'problem': ''};
+      case ('DELETE', '/api/devices/relay'):
+        relay = null;
       case ('DELETE', '/api/devices/join'):
         joining = null;
       case ('PUT', '/api/sync'):
@@ -341,5 +350,56 @@ void main() {
       expect(DeviceScan.pairs(other), isFalse);
     }
     expect(const Grants(sync: true, presence: true, approve: false, run: false).toJson()['sync'], isTrue);
+  });
+
+  testWidgets('a computer uses a relay once it answers, and stops on request', (tester) async {
+    final daemon = FakeDaemon()..paired = [linked('phone', 'Phone')..['relayed'] = true];
+    await open(tester, daemon);
+    await tester.ensureVisible(find.text(l10n.devicesRelayUse));
+    await tester.tap(find.text(l10n.devicesRelayUse));
+    await tester.pumpAndSettle();
+    final fields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+    await tester.enterText(fields.first, ' https://relay.example.com ');
+    await tester.enterText(fields.last, 'wrong');
+    daemon.failure = ApiError(422, 'relay: key');
+    await tester.tap(find.text(l10n.devicesConnect));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byType(AlertDialog), matching: find.text(l10n.devicesRelayRefused)),
+      findsOneWidget,
+    );
+    daemon.failure = null;
+    await tester.enterText(fields.last, 'k3y-4-tests');
+    await tester.tap(find.text(l10n.devicesConnect));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    final (method, path, body) = daemon.writes.last;
+    expect((method, path), ('PUT', '/api/devices/relay'));
+    expect(body, {'url': 'https://relay.example.com', 'key': 'k3y-4-tests'});
+    expect(find.text(l10n.devicesRelayReady), findsOneWidget);
+    expect(find.textContaining('k3y-4-tests'), findsNothing, reason: 'the key is never shown');
+
+    await tester.ensureVisible(find.text('Phone'));
+    await tester.tap(find.text('Phone'));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.devicesRelayed), findsOneWidget);
+
+    await tester.ensureVisible(find.text(l10n.devicesRelayStop));
+    await tester.tap(find.text(l10n.devicesRelayStop));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, l10n.devicesRelayStop));
+    await tester.pumpAndSettle();
+    expect(daemon.writes.last.$1, 'DELETE');
+    expect(find.text(l10n.devicesRelayIntro), findsOneWidget);
+  });
+
+  testWidgets('a phone has no relay to set up, and a relay that fails says why', (tester) async {
+    await open(tester, FakeDaemon(computer: false));
+    expect(find.text(l10n.devicesRelay), findsNothing);
+    final daemon = FakeDaemon()
+      ..relay = {'url': 'https://relay.example.com', 'state': 'failed', 'problem': 'unreachable'};
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, daemon);
+    expect(find.text(l10n.devicesRelayUnreachable), findsOneWidget);
   });
 }

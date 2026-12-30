@@ -22174,6 +22174,126 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'「{device}」一直没有连接，任务已过期'**
   String remoteWorkExpired(Object device);
+
+  /// No description provided for @devicesRelay.
+  ///
+  /// In zh, this message translates to:
+  /// **'不在同一网络时'**
+  String get devicesRelay;
+
+  /// No description provided for @devicesRelayIntro.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用你自己部署的中继，配对的设备在别的网络也能连接这台电脑。数据在设备之间加密，中继看不到内容。'**
+  String get devicesRelayIntro;
+
+  /// No description provided for @devicesRelayUse.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用中继'**
+  String get devicesRelayUse;
+
+  /// No description provided for @devicesRelayGuide.
+  ///
+  /// In zh, this message translates to:
+  /// **'如何部署'**
+  String get devicesRelayGuide;
+
+  /// No description provided for @devicesRelayAddress.
+  ///
+  /// In zh, this message translates to:
+  /// **'中继地址'**
+  String get devicesRelayAddress;
+
+  /// No description provided for @devicesRelayKey.
+  ///
+  /// In zh, this message translates to:
+  /// **'访问密钥'**
+  String get devicesRelayKey;
+
+  /// No description provided for @devicesRelayKeyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'部署中继时设置的密钥'**
+  String get devicesRelayKeyHint;
+
+  /// No description provided for @devicesRelayKeyKeep.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空则继续使用已保存的密钥'**
+  String get devicesRelayKeyKeep;
+
+  /// No description provided for @devicesRelayReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'已连接。之前配对的设备需要先在同一网络连接一次，之后才会使用中继。'**
+  String get devicesRelayReady;
+
+  /// No description provided for @devicesRelayChange.
+  ///
+  /// In zh, this message translates to:
+  /// **'更改'**
+  String get devicesRelayChange;
+
+  /// No description provided for @devicesRelayStop.
+  ///
+  /// In zh, this message translates to:
+  /// **'停用中继'**
+  String get devicesRelayStop;
+
+  /// No description provided for @devicesRelayStopTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'停用中继？'**
+  String get devicesRelayStopTitle;
+
+  /// No description provided for @devicesRelayStopBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'配对的设备之后只能在同一网络连接这台电脑。本机保存的访问密钥会被删除。'**
+  String get devicesRelayStopBody;
+
+  /// No description provided for @devicesRelayed.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前通过中继连接'**
+  String get devicesRelayed;
+
+  /// No description provided for @devicesInviteOnline.
+  ///
+  /// In zh, this message translates to:
+  /// **'让另一台设备连接互联网'**
+  String get devicesInviteOnline;
+
+  /// No description provided for @devicesRelayNeedsKey.
+  ///
+  /// In zh, this message translates to:
+  /// **'请填写部署中继时设置的访问密钥'**
+  String get devicesRelayNeedsKey;
+
+  /// No description provided for @devicesRelayRefused.
+  ///
+  /// In zh, this message translates to:
+  /// **'中继拒绝了这个访问密钥，请检查后重试'**
+  String get devicesRelayRefused;
+
+  /// No description provided for @devicesRelayBadAddress.
+  ///
+  /// In zh, this message translates to:
+  /// **'请填写以 https:// 开头的中继地址'**
+  String get devicesRelayBadAddress;
+
+  /// No description provided for @devicesRelayUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个地址不是 Coursive 中继，请检查后重试'**
+  String get devicesRelayUnknown;
+
+  /// No description provided for @devicesRelayUnreachable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法连接中继，请检查地址和网络'**
+  String get devicesRelayUnreachable;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

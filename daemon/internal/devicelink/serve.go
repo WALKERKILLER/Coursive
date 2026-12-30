@@ -9,6 +9,8 @@ import (
 	"net"
 	"net/http"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/relay"
 )
 
 type (
@@ -29,6 +31,11 @@ var errStranger = errors.New("unknown device")
 func (n *Node) greet(hello *tls.ClientHelloInfo) (*tls.Config, error) {
 	base := &tls.Config{MinVersion: tls.VersionTLS13, Certificates: n.identity.Certificates}
 	if hello.ServerName != serverName {
+		// The shared token has to work without pairing, so it stays off the
+		// open Internet.
+		if relay.Carries(hello.Conn) {
+			return nil, errStranger
+		}
 		n.mu.Lock()
 		defer n.mu.Unlock()
 		if n.legacy == nil {
@@ -73,9 +80,9 @@ func (n *Node) routes() http.Handler {
 	link.HandleFunc("GET /link/v1/hello", n.paired(func(w http.ResponseWriter, r *http.Request) {
 		_, grants, _ := Peer(r)
 		n.mu.Lock()
-		port := n.port
+		port, route := n.port, n.routeLocked()
 		n.mu.Unlock()
-		reply(w, http.StatusOK, welcome{Device: n.Self(), Grants: grants, Addresses: candidates(port)})
+		reply(w, http.StatusOK, welcome{Device: n.Self(), Grants: grants, Addresses: candidates(port), Relay: route})
 	}))
 	link.HandleFunc("POST /link/v1/presence", n.paired(n.presence))
 	link.HandleFunc("/v1/", n.paired(func(w http.ResponseWriter, r *http.Request) {
@@ -127,6 +134,7 @@ func (n *Node) paired(next http.HandlerFunc) http.HandlerFunc {
 		}
 		if c, ok := r.Context().Value(connKey{}).(net.Conn); ok {
 			n.conns[c] = id
+			n.relayed[id] = relay.Carries(c)
 		}
 		seen := n.runs[id]
 		current := seen.admit(r.Header.Get(runHeader))
@@ -156,16 +164,18 @@ func (n *Node) seenLocked(p *peer) bool {
 }
 
 type enrolment struct {
-	Code      string   `json:"code"`
-	Name      string   `json:"name"`
-	Platform  string   `json:"platform"`
-	Addresses []string `json:"addresses,omitempty"`
+	Code      string       `json:"code"`
+	Name      string       `json:"name"`
+	Platform  string       `json:"platform"`
+	Addresses []string     `json:"addresses,omitempty"`
+	Relay     *relay.Route `json:"relay,omitempty"`
 }
 
 type welcome struct {
 	Device
-	Grants    Grants   `json:"grants"`
-	Addresses []string `json:"addresses,omitempty"`
+	Grants    Grants       `json:"grants"`
+	Addresses []string     `json:"addresses,omitempty"`
+	Relay     *relay.Route `json:"relay,omitempty"`
 }
 
 func reply(w http.ResponseWriter, status int, body any) {
@@ -201,7 +211,7 @@ func (n *Node) enrol(w http.ResponseWriter, r *http.Request) {
 	}
 	n.requests[id] = &request{
 		Device:    Device{ID: id, Name: label(in.Name), Platform: label(in.Platform)},
-		addresses: usable(in.Addresses), at: now, answered: make(chan struct{}),
+		addresses: usable(in.Addresses), relay: known(in.Relay), at: now, answered: make(chan struct{}),
 	}
 	n.mu.Unlock()
 	n.changed()
@@ -232,7 +242,7 @@ func (n *Node) awaitAnswer(w http.ResponseWriter, r *http.Request) {
 	n.mu.Lock()
 	p := n.peers[id]
 	accepted := waiting.accepted && p != nil
-	port := n.port
+	port, route := n.port, n.routeLocked()
 	var grants Grants
 	if accepted {
 		grants = p.Grants
@@ -242,5 +252,5 @@ func (n *Node) awaitAnswer(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 		return
 	}
-	reply(w, http.StatusOK, welcome{Device: n.Self(), Grants: grants, Addresses: candidates(port)})
+	reply(w, http.StatusOK, welcome{Device: n.Self(), Grants: grants, Addresses: candidates(port), Relay: route})
 }

@@ -69,6 +69,7 @@ jobs:
           curl -fsS --retry 60 --retry-delay 1 --retry-all-errors "$COURSIVE_RELAY_URL"
           cd ../../daemon
           go test -v -count=1 ./internal/relay || { cat "$RUNNER_TEMP/relay.log"; exit 1; }
+          go test -v -count=1 ./internal/devicelink -run Relay || { cat "$RUNNER_TEMP/relay.log"; exit 1; }
       - name: The server image passes them too
         env:
           COURSIVE_RELAY_URL: http://127.0.0.1:8788

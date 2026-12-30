@@ -24,6 +24,8 @@ Map<String, Object?> _device(String id, {String state = 'online', bool runs = tr
   'paired_at': 1,
   'last_seen': 1,
   'addresses': [if (dials) '192.0.2.7:7742'],
+  'relay': '',
+  'relayed': false,
 };
 
 Map<String, Object?> _item(

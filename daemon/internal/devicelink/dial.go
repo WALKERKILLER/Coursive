@@ -12,29 +12,39 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/cloudsync"
+	"github.com/walkerkiller/coursive/daemon/internal/relay"
 )
 
 const (
-	origin       = "https://" + serverName
-	dialSpacing  = 100 * time.Millisecond
-	dialLimit    = 8 * time.Second
-	helloLimit   = 10 * time.Second
-	probeOnline  = 20 * time.Second
-	probeSlowest = time.Minute
-	lookEvery    = 5 * time.Second  // for another network
-	napping      = 25 * time.Second // longer than one round of attempts
-	maxAnswer    = 2 << 20
+	origin        = "https://" + serverName
+	dialSpacing   = 100 * time.Millisecond
+	dialLimit     = 8 * time.Second
+	helloLimit    = 10 * time.Second
+	probeOnline   = 20 * time.Second
+	probeSlowest  = time.Minute
+	directSlowest = 5 * time.Minute
+	lookEvery     = 5 * time.Second  // for another network
+	napping       = 25 * time.Second // longer than one round of attempts
+	maxAnswer     = 2 << 20
 )
 
-var ErrUnreachable = errors.New("暂时找不到这台设备，请确认两台设备在同一网络且 Coursive 已打开")
+var ErrUnreachable = errors.New("暂时找不到这台设备，请确认它已联网且 Coursive 已打开。没有使用中继时，两台设备需要在同一网络")
+
+// whereabouts are where to look for a device: addresses, and a relay if it has one.
+type whereabouts struct {
+	addresses []string
+	relay     *relay.Route
+}
 
 // race tries every address at once, a little apart, and keeps the first that
 // answers with the expected certificate. Another machine may have taken an
-// address, so a connection alone proves nothing.
-func (n *Node) race(ctx context.Context, addresses []string, config *tls.Config) (net.Conn, string, error) {
+// address, so a connection alone proves nothing. The relay starts after a
+// moment, or as soon as no address is left.
+func race(ctx context.Context, to whereabouts, config *tls.Config) (*tls.Conn, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, dialLimit)
 	defer cancel()
 	type result struct {
@@ -42,33 +52,65 @@ func (n *Node) race(ctx context.Context, addresses []string, config *tls.Config)
 		address string
 		err     error
 	}
-	results := make(chan result, len(addresses))
-	for i, address := range addresses {
-		go func() {
-			select {
-			case <-time.After(time.Duration(i) * dialSpacing):
-			case <-ctx.Done():
+	total := len(to.addresses)
+	if to.relay != nil {
+		total++
+	}
+	results := make(chan result, total)
+	secure := func(raw net.Conn, err error) (*tls.Conn, error) {
+		if err != nil {
+			return nil, err
+		}
+		conn := tls.Client(raw, config)
+		if err = conn.HandshakeContext(ctx); err != nil {
+			_ = raw.Close()
+			return nil, err
+		}
+		return conn, nil
+	}
+	after := func(wait time.Duration, sooner <-chan struct{}) bool {
+		timer := time.NewTimer(wait)
+		defer timer.Stop()
+		select {
+		case <-timer.C:
+		case <-sooner:
+		case <-ctx.Done():
+		}
+		return ctx.Err() == nil
+	}
+	var direct sync.WaitGroup
+	for i, address := range to.addresses {
+		direct.Go(func() {
+			if !after(time.Duration(i)*dialSpacing, nil) {
 				results <- result{err: ctx.Err()}
 				return
 			}
-			dialer := tls.Dialer{NetDialer: &net.Dialer{KeepAlive: 15 * time.Second}, Config: config}
-			conn, err := dialer.DialContext(ctx, "tcp", address)
-			if err != nil {
-				results <- result{err: err}
+			dialer := net.Dialer{KeepAlive: 15 * time.Second}
+			conn, err := secure(dialer.DialContext(ctx, "tcp", address))
+			results <- result{conn, address, err}
+		})
+	}
+	if to.relay != nil {
+		none := make(chan struct{})
+		go func() { direct.Wait(); close(none) }()
+		go func() {
+			if !after(relayDelay, none) {
+				results <- result{err: ctx.Err()}
 				return
 			}
-			results <- result{conn.(*tls.Conn), address, nil}
+			conn, err := secure(relay.Dial(ctx, *to.relay))
+			results <- result{conn, "", err}
 		}()
 	}
 	var failed error
-	for i := range addresses {
+	for i := range total {
 		r := <-results
 		if r.err != nil {
 			failed = errors.Join(failed, r.err)
 			continue
 		}
 		go func() {
-			for range len(addresses) - i - 1 {
+			for range total - i - 1 {
 				if late := <-results; late.conn != nil {
 					_ = late.conn.Close()
 				}
@@ -83,11 +125,46 @@ func (n *Node) race(ctx context.Context, addresses []string, config *tls.Config)
 // It does not offer CloseIdleConnections, because one user of a link must not
 // end it for the others.
 type dialer struct {
-	http *http.Transport
-	send func(*http.Request) (*http.Response, error)
-	dial func(context.Context) (net.Conn, error)
+	http  atomic.Pointer[http.Transport]
+	fresh func(first *tls.Conn) (*http.Transport, error)
+	send  func(*http.Request) (*http.Response, error)
+	dial  func(context.Context, bool) (*tls.Conn, error)
 	// removed runs when the other device turned this one away.
 	removed func()
+	// relayed is the connection in use if it runs through a relay.
+	relayed atomic.Pointer[tls.Conn]
+}
+
+// goDirect moves a link off the relay if the device answers at an address.
+// New requests use the new path. Those on the old one end there.
+func (d *dialer) goDirect(ctx context.Context) {
+	old := d.relayed.Load()
+	if old == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, directFor)
+	defer cancel()
+	conn, err := d.dial(ctx, false)
+	if err != nil {
+		return
+	}
+	t, err := d.fresh(conn)
+	if err != nil {
+		_ = conn.Close()
+		return
+	}
+	left := d.http.Swap(t)
+	go func() {
+		ended := old.NetConn().(interface{ Done() <-chan struct{} }).Done()
+		for {
+			left.CloseIdleConnections() // Spares a connection with requests.
+			select {
+			case <-ended:
+				return
+			case <-time.After(time.Second):
+			}
+		}
+	}()
 }
 
 func (d *dialer) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -103,7 +180,7 @@ func (d *dialer) RoundTrip(r *http.Request) (*http.Response, error) {
 // TLS 1.3 says so only after the handshake, and a request already on its way
 // can lose that answer. So this connects again and only listens.
 func (d *dialer) refused(ctx context.Context) bool {
-	conn, err := d.dial(ctx)
+	conn, err := d.dial(ctx, true)
 	if err != nil {
 		return false
 	}
@@ -113,31 +190,65 @@ func (d *dialer) refused(ctx context.Context) bool {
 	return err != nil && strings.Contains(err.Error(), "remote error: tls: bad certificate")
 }
 
-// dialer reaches a certificate at any of its addresses. found receives the
-// address that worked.
-func (n *Node) dialer(id string, addresses func() []string, found func(string)) (*dialer, error) {
-	t, err := cloudsync.Pinned(id)
+// dialer reaches a certificate at any of its places. found receives the
+// address that worked, or nothing for the relay.
+func (n *Node) dialer(id string, where func() whereabouts, found func(string)) (*dialer, error) {
+	d := &dialer{removed: func() { n.refusedBy(id) }}
+	d.fresh = func(first *tls.Conn) (*http.Transport, error) {
+		t, err := cloudsync.Pinned(id)
+		if err != nil {
+			return nil, err
+		}
+		n.present(t.TLSClientConfig)
+		t.ForceAttemptHTTP2 = true
+		t.MaxIdleConnsPerHost = 1
+		// Notices a dead path without waiting for the next request to time out.
+		t.HTTP2 = &http.HTTP2Config{SendPingTimeout: 15 * time.Second, PingTimeout: 10 * time.Second}
+		var ready atomic.Pointer[tls.Conn]
+		ready.Store(first)
+		t.DialTLSContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+			if conn := ready.Swap(nil); conn != nil {
+				return conn, nil
+			}
+			conn, err := d.dial(ctx, true)
+			if err != nil {
+				return nil, err // Not a typed nil.
+			}
+			return conn, nil
+		}
+		return t, nil
+	}
+	t, err := d.fresh(nil)
 	if err != nil {
 		return nil, err
 	}
-	config := t.TLSClientConfig
+	d.http.Store(t)
+	d.dial = func(ctx context.Context, any bool) (*tls.Conn, error) {
+		to := where()
+		if !any {
+			to.relay = nil
+		}
+		conn, address, err := race(ctx, to, t.TLSClientConfig)
+		if err != nil {
+			return nil, err
+		}
+		if address == "" {
+			d.relayed.Store(conn)
+		} else {
+			d.relayed.Store(nil)
+		}
+		found(address)
+		return conn, nil
+	}
+	d.send = func(r *http.Request) (*http.Response, error) { return n.send(id, d.http.Load(), r) }
+	return d, nil
+}
+
+// present shows this device's certificate and speaks the link's protocol.
+func (n *Node) present(config *tls.Config) {
 	config.ServerName = serverName
 	config.Certificates = n.identity.Certificates
 	config.NextProtos = []string{"h2"}
-	d := &dialer{http: t, removed: func() { n.refusedBy(id) }, dial: func(ctx context.Context) (net.Conn, error) {
-		conn, address, err := n.race(ctx, addresses(), config)
-		if err == nil {
-			found(address)
-		}
-		return conn, err
-	}}
-	d.send = func(r *http.Request) (*http.Response, error) { return n.send(id, t, r) }
-	t.ForceAttemptHTTP2 = true
-	t.MaxIdleConnsPerHost = 1
-	// Notices a dead path without waiting for the next request to time out.
-	t.HTTP2 = &http.HTTP2Config{SendPingTimeout: 15 * time.Second, PingTimeout: 10 * time.Second}
-	t.DialTLSContext = func(ctx context.Context, _, _ string) (net.Conn, error) { return d.dial(ctx) }
-	return d, nil
 }
 
 // refusedBy notes that a peer no longer accepts this device.
@@ -166,18 +277,26 @@ func (n *Node) Transport(id string) (http.RoundTripper, error) {
 	if d := n.dialers[id]; d != nil {
 		return d, nil
 	}
-	d, err := n.dialer(id, func() []string {
+	d, err := n.dialer(id, func() whereabouts {
 		n.mu.Lock()
 		defer n.mu.Unlock()
 		if p := n.peers[id]; p != nil {
-			return slices.Clone(p.Addresses)
+			return whereabouts{slices.Clone(p.Addresses), p.Relay}
 		}
-		return nil
+		return whereabouts{}
 	}, func(address string) {
 		n.mu.Lock()
-		defer n.mu.Unlock()
-		if p := n.peers[id]; p != nil {
-			p.Addresses = usable(append([]string{address}, p.Addresses...))
+		p := n.peers[id]
+		news := p != nil && n.relayed[id] != (address == "")
+		if p != nil {
+			n.relayed[id] = address == ""
+			if address != "" {
+				p.Addresses = usable(append([]string{address}, p.Addresses...))
+			}
+		}
+		n.mu.Unlock()
+		if news {
+			n.changed()
 		}
 	})
 	if err != nil {
@@ -212,8 +331,9 @@ func (n *Node) Hello(ctx context.Context, id string) error {
 	case errors.Is(err, ErrRemoved), errors.Is(err, ErrReplaced): // Already noted.
 	case err == nil && status == http.StatusOK:
 		news = n.seenLocked(p)
-		news = news || p.Offers != in.Grants
-		p.Offers = in.Grants
+		route := known(in.Relay)
+		news = news || p.Offers != in.Grants || !sameRoute(p.Relay, route)
+		p.Offers, p.Relay = in.Grants, route
 		if name := label(in.Name); name != "" {
 			p.Name = name
 		}
@@ -276,6 +396,7 @@ func (n *Node) Wake() { n.woken.Store(true) }
 // to once a minute, until Wake, another network or the end of sleep.
 func (n *Node) Run(ctx context.Context) {
 	next, wait := map[string]time.Time{}, map[string]time.Duration{}
+	look, pause := map[string]time.Time{}, map[string]time.Duration{} // for a direct path
 	networks, looked, last := n.networks(), time.Now(), time.Now()
 	for {
 		now := time.Now()
@@ -294,12 +415,19 @@ func (n *Node) Run(ctx context.Context) {
 		if n.woken.Swap(false) {
 			clear(next)
 			clear(wait)
+			clear(look)
+			clear(pause)
+			n.mu.Lock()
+			if n.relay != nil {
+				n.relay.Wake()
+			}
+			n.mu.Unlock()
 		}
 		var due []string
 		quiet := false
 		n.mu.Lock()
 		for id, p := range n.peers {
-			if len(p.Addresses) > 0 && !p.Refused && !n.replaced[id] && !now.Before(next[id]) {
+			if (len(p.Addresses) > 0 || p.Relay != nil) && !p.Refused && !n.replaced[id] && !now.Before(next[id]) {
 				due = append(due, id)
 			}
 		}
@@ -316,9 +444,17 @@ func (n *Node) Run(ctx context.Context) {
 		results := make([]error, len(due))
 		var calls sync.WaitGroup
 		for i, id := range due {
+			direct := !now.Before(look[id])
+			if direct {
+				pause[id] = min(max(2*pause[id], probeOnline), directSlowest)
+				look[id] = now.Add(pause[id])
+			}
 			calls.Go(func() {
 				if results[i] = n.Hello(ctx, id); results[i] == nil {
 					_ = n.meet(ctx, id)
+					if direct {
+						n.goDirect(ctx, id)
+					}
 				}
 			})
 		}
@@ -339,6 +475,17 @@ func (n *Node) Run(ctx context.Context) {
 			return
 		case <-time.After(time.Second):
 		}
+	}
+}
+
+// goDirect looks for a way to a device that is linked through a relay. The
+// peer has just said where it is now.
+func (n *Node) goDirect(ctx context.Context, id string) {
+	n.mu.Lock()
+	d := n.dialers[id]
+	n.mu.Unlock()
+	if d != nil {
+		d.goDirect(ctx)
 	}
 }
 
@@ -398,7 +545,7 @@ func (n *Node) CancelJoin() {
 
 func (n *Node) enter(ctx context.Context, invite invitation, j *joining) (string, error) {
 	reached := ""
-	t, err := n.dialer(invite.digest, func() []string { return invite.addresses }, func(address string) {
+	t, err := n.dialer(invite.digest, func() whereabouts { return whereabouts{invite.addresses, invite.relay} }, func(address string) {
 		n.mu.Lock()
 		defer n.mu.Unlock()
 		reached = address
@@ -406,12 +553,12 @@ func (n *Node) enter(ctx context.Context, invite invitation, j *joining) (string
 	if err != nil {
 		return "failed", ErrInvitation
 	}
-	defer t.http.CloseIdleConnections()
+	defer func() { t.http.Load().CloseIdleConnections() }()
 	self := n.Self()
 	n.mu.Lock()
-	listening, port := n.server != nil, n.port
+	listening, port, route := n.server != nil, n.port, n.routeLocked()
 	n.mu.Unlock()
-	in := enrolment{Code: invite.code, Name: self.Name, Platform: self.Platform}
+	in := enrolment{Code: invite.code, Name: self.Name, Platform: self.Platform, Relay: route}
 	if listening || n.desktop {
 		in.Addresses = candidates(port)
 	}
@@ -457,8 +604,9 @@ func (n *Node) enter(ctx context.Context, invite invitation, j *joining) (string
 		}
 		n.peers[invite.digest] = &peer{
 			Device: Device{ID: invite.digest, Name: label(out.Name), Platform: label(out.Platform)}, Grants: grants, Offers: out.Grants,
-			Addresses: usable(append(append([]string{reached}, out.Addresses...), invite.addresses...)), PairedAt: now, LastSeen: now,
+			Addresses: usable(append(append([]string{reached}, out.Addresses...), invite.addresses...)), Relay: known(out.Relay), PairedAt: now, LastSeen: now,
 		}
+		n.relayed[invite.digest] = reached == ""
 		n.online[invite.digest] = time.Now()
 		j.Name = label(out.Name)
 		err = n.saveLocked()
