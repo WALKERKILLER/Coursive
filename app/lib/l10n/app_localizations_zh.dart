@@ -109,9 +109,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get drawerSee => '看图';
 
   @override
-  String get drawerReview => '预览待确认草稿';
-
-  @override
   String get drawerApply => '自动落盘';
 
   @override
@@ -9880,6 +9877,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get drawerPaste => '贴到画布';
 
   @override
+  String get drawerReview => '预览待确认草稿';
+
+  @override
   String get drawerContinue => '在右侧小 C 继续';
 
   @override
@@ -11560,6 +11560,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get canvasEditLinks => '管理知识关联';
+
+  @override
+  String get canvasNoCourse => '这个画布还没有关联课程';
+
+  @override
+  String get canvasLinkCourse => '关联课程';
+
+  @override
+  String get studyShelfNoCoursePractice => '关联的课程还没有练习';
+
+  @override
+  String get studyShelfNoCourseNotes => '关联的课程还没有笔记';
 
   @override
   String get canvasCourseFiles => '课程资料';

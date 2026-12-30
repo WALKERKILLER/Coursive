@@ -127,19 +127,12 @@ mixin StudyCardActions on EditingBase {
       final cropped = await _renderCardCrop(image, points, free: free);
       checkSelectionEdit(d, edit);
       final filename = 'crop-${studyId()}.png';
-      final out = widget.standalone
-          ? await widget.api.upload(
-              '${widget.canvasPath}/assets',
-              {'name': filename},
-              Stream.value(cropped),
-              cropped.length,
-            )
-          : await widget.api.importStudyAsset(
-              widget.canvasId,
-              filename,
-              Stream.value(cropped),
-              cropped.length,
-            );
+      final out = await widget.api.importStudyAsset(
+        widget.canvasId,
+        filename,
+        Stream.value(cropped),
+        cropped.length,
+      );
       checkSelectionEdit(d, edit);
       final copy = StudyCard.fromJson((out['objects'] as List).single as Map);
       copy

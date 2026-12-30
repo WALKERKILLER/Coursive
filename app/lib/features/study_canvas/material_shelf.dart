@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/api.dart';
@@ -38,7 +39,25 @@ class StudyAsset {
   final Size size;
 }
 
-enum ShelfTab { transcript, files, practice, notes, threads }
+enum ShelfTab {
+  transcript,
+  files,
+  practice,
+  notes,
+  threads;
+
+  /// Only a lecture has subtitles of its own.
+  static List<ShelfTab> of(LecturePlayer? player) =>
+      player == null ? values.sublist(1) : values;
+}
+
+/// Every file of [courses], in order.
+Future<List<Map>> courseCatalog(Api api, List<String> courses) async => [
+  for (final files in await Future.wait([
+    for (final id in courses) api.libraryCatalog(courseId: id),
+  ]))
+    ...(files as List).cast<Map>(),
+];
 
 /// What a dragged shelf item looks like under the pointer.
 class _AssetChip extends StatelessWidget {
@@ -89,6 +108,7 @@ class MaterialShelf extends StatefulWidget {
     super.key,
     required this.api,
     required this.ctl,
+    required this.courses,
     required this.side,
     required this.tab,
     required this.select,
@@ -101,7 +121,8 @@ class MaterialShelf extends StatefulWidget {
   });
 
   final Api api;
-  final LecturePlayer ctl;
+  final LecturePlayer? ctl;
+  final List<String> courses;
   final bool side;
   final ValueChanged<ShelfTab?> select;
   final ValueChanged<StudyAsset> place;
@@ -117,10 +138,11 @@ class MaterialShelf extends StatefulWidget {
 }
 
 class _ShelfState extends State<MaterialShelf> {
-  LecturePlayer get ctl => widget.ctl;
+  LecturePlayer? get ctl => widget.ctl;
   List<Map>? _files;
   List<Quiz>? _quizzes;
-  Object? _filesError, _quizError;
+  List<Note>? _notes;
+  Object? _filesError, _quizError, _notesError;
   String? _openGroup;
   final _transcript = ScrollController();
   final _nowKey = GlobalKey();
@@ -128,6 +150,11 @@ class _ShelfState extends State<MaterialShelf> {
   @override
   void didUpdateWidget(MaterialShelf old) {
     super.didUpdateWidget(old);
+    if (!listEquals(old.courses, widget.courses)) {
+      _files = _quizzes = _notes = null;
+      _filesError = _quizError = _notesError = null;
+      _openGroup = null;
+    }
     _load();
   }
 
@@ -143,37 +170,42 @@ class _ShelfState extends State<MaterialShelf> {
     super.dispose();
   }
 
-  /// Reads files and practice the first time their tab shows.
+  Future<List<T>> _rows<T>(
+    String path,
+    T Function(Map<String, dynamic>) read,
+  ) async => [
+    for (final rows in await Future.wait([
+      if (ctl case final player?)
+        widget.api.get(path, {'lecture_id': player.lectureId})
+      else
+        for (final id in widget.courses) widget.api.get(path, {'course_id': id}),
+    ]))
+      for (final row in jsonList(rows)) read((row as Map).cast<String, dynamic>()),
+  ];
+
+  /// Reads a section the first time its tab shows. A lecture already has its notes.
   void _load() {
-    if (widget.tab == ShelfTab.files && _files == null && _filesError == null) {
-      final course = ctl.lecture?.courseId;
-      if (course == null) return;
-      widget.api
-          .libraryCatalog(courseId: course)
-          .then((v) {
-            if (mounted) setState(() => _files = (v as List).cast<Map>());
-          })
-          .catchError((Object e) {
-            if (mounted) setState(() => _filesError = e);
-          });
+    final courses = widget.courses;
+    void read<T>(Future<T> rows, ValueChanged<T> done, ValueChanged<Object> failed) {
+      bool current() => mounted && listEquals(courses, widget.courses);
+      rows.then<void>(
+        (v) {
+          if (current()) setState(() => done(v));
+        },
+        onError: (Object e) {
+          if (current()) setState(() => failed(e));
+        },
+      );
     }
-    if (widget.tab == ShelfTab.practice &&
-        _quizzes == null &&
-        _quizError == null) {
-      widget.api
-          .get('/api/quizzes', {'lecture_id': ctl.lectureId})
-          .then((v) {
-            if (!mounted) return;
-            setState(
-              () => _quizzes = [
-                for (final q in jsonList(v))
-                  Quiz((q as Map).cast<String, dynamic>()),
-              ],
-            );
-          })
-          .catchError((Object e) {
-            if (mounted) setState(() => _quizError = e);
-          });
+
+    switch (widget.tab) {
+      case ShelfTab.files when courses.isNotEmpty && _files == null && _filesError == null:
+        read(courseCatalog(widget.api, courses), (v) => _files = v, (e) => _filesError = e);
+      case ShelfTab.practice when _quizzes == null && _quizError == null:
+        read(_rows('/api/quizzes', Quiz.new), (v) => _quizzes = v, (e) => _quizError = e);
+      case ShelfTab.notes when ctl == null && _notes == null && _notesError == null:
+        read(_rows('/api/notes', Note.new), (v) => _notes = v, (e) => _notesError = e);
+      default:
     }
   }
 
@@ -234,11 +266,12 @@ class _ShelfState extends State<MaterialShelf> {
             child: Row(
               children: [
                 Expanded(child: Text(l10n.studyShelf, style: tt.titleMedium)),
-                IconButton(
-                  tooltip: l10n.studyShelfPanel,
-                  onPressed: widget.openPanel,
-                  icon: const Icon(Icons.view_sidebar_outlined, size: 20),
-                ),
+                if (ctl != null)
+                  IconButton(
+                    tooltip: l10n.studyShelfPanel,
+                    onPressed: widget.openPanel,
+                    icon: const Icon(Icons.view_sidebar_outlined, size: 20),
+                  ),
                 IconButton(
                   tooltip: l10n.commonClose,
                   onPressed: () => widget.select(null),
@@ -261,11 +294,11 @@ class _ShelfState extends State<MaterialShelf> {
               Space.md,
               Space.sm,
             ),
-            // Five sections side by side, styled like the navigation dock.
+            // The sections side by side, styled like the navigation dock.
             child: Row(
               children: [
-                for (final MapEntry(key: tab, value: (label, icon))
-                    in labels.entries)
+                for (final tab in ShelfTab.of(ctl))
+                  if (labels[tab] case (final label, final icon)?)
                   Expanded(
                     child: Semantics(
                       selected: widget.tab == tab,
@@ -324,7 +357,10 @@ class _ShelfState extends State<MaterialShelf> {
               child: KeyedSubtree(
                 key: ValueKey(widget.tab),
                 child: switch (widget.tab) {
-                  ShelfTab.transcript => _transcriptList(context),
+                  ShelfTab.transcript => switch (ctl) {
+                    final player? => _transcriptList(context, player),
+                    null => const SizedBox.shrink(),
+                  },
                   ShelfTab.files => _fileStacks(context),
                   ShelfTab.practice => _practiceList(context),
                   ShelfTab.notes => _noteList(context),
@@ -361,7 +397,7 @@ class _ShelfState extends State<MaterialShelf> {
     );
   }
 
-  Widget _transcriptList(BuildContext context) {
+  Widget _transcriptList(BuildContext context, LecturePlayer ctl) {
     final segments = ctl.segments;
     if (segments.isEmpty) return _empty(l10n.studyShelfNoTranscript);
     final chapters = ctl.chapters;
@@ -527,7 +563,7 @@ class _ShelfState extends State<MaterialShelf> {
   }
 
   Widget _fileStacks(BuildContext context) {
-    if (ctl.lecture?.courseId == null) return _empty(l10n.studyShelfNoCourse);
+    if (widget.courses.isEmpty) return _empty(l10n.studyShelfNoCourse);
     if (_filesError != null) {
       return _empty(
         l10n.studyShelfLoadFailed('$_filesError'),
@@ -543,7 +579,7 @@ class _ShelfState extends State<MaterialShelf> {
     // This lecture's files first, then one stack per kind of material.
     final groups = <String, List<Map>>{};
     for (final f in files) {
-      final key = f['lecture_id'] == ctl.lectureId
+      final key = ctl != null && f['lecture_id'] == ctl!.lectureId
           ? l10n.studyShelfThisLecture
           : '${f['category'] ?? ''}'.isEmpty
           ? l10n.studyShelfFiles
@@ -686,7 +722,11 @@ class _ShelfState extends State<MaterialShelf> {
     if (quizzes == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (quizzes.isEmpty) return _empty(l10n.studyShelfNoPractice);
+    if (quizzes.isEmpty) {
+      return _empty(
+        ctl == null ? l10n.studyShelfNoCoursePractice : l10n.studyShelfNoPractice,
+      );
+    }
     return ListView(
       padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.lg),
       children: [
@@ -714,8 +754,22 @@ class _ShelfState extends State<MaterialShelf> {
   }
 
   Widget _noteList(BuildContext context) {
-    final notes = ctl.notes;
-    if (notes.isEmpty) return _empty(l10n.studyShelfNoNotes);
+    if (_notesError != null) {
+      return _empty(
+        l10n.studyShelfLoadFailed('$_notesError'),
+        retry: () => setState(() {
+          _notesError = null;
+          _load();
+        }),
+      );
+    }
+    final notes = ctl?.notes ?? _notes;
+    if (notes == null) return const Center(child: CircularProgressIndicator());
+    if (notes.isEmpty) {
+      return _empty(
+        ctl == null ? l10n.studyShelfNoCourseNotes : l10n.studyShelfNoNotes,
+      );
+    }
     return ListView(
       padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.lg),
       children: [

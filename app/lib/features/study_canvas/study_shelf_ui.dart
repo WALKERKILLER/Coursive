@@ -103,7 +103,7 @@ mixin StudyShelf on CanvasChromeBase {
 
   @override
   void toggleShelf() => update(() {
-    shelfTab = shelfTab == null ? shelfShown ?? ShelfTab.transcript : null;
+    shelfTab = shelfTab == null ? shelfShown ?? ShelfTab.of(widget.player).first : null;
     shelfShown = shelfTab ?? shelfShown;
   });
 
@@ -129,7 +129,8 @@ mixin StudyShelf on CanvasChromeBase {
         child: MaterialShelf(
           key: shelfKey,
           api: widget.api,
-          ctl: widget.ctl,
+          ctl: widget.player,
+          courses: canvasScope.drawer.courses,
           side: side,
           tab: shown,
           select: (value) => update(() {
@@ -313,8 +314,8 @@ mixin StudyShelf on CanvasChromeBase {
     );
     if (!mounted || document != d) return null;
     final center = at ?? Offset.zero;
-    if (!widget.standalone && note.courseId == widget.ctl.course?.id) {
-      final lesson = note.lectureId == widget.ctl.lectureId && RegExp(r'^lesson-[a-f0-9]{32}$').hasMatch(id);
+    if (canvasScope.drawer.courses.contains(note.courseId)) {
+      final lesson = note.lectureId == widget.player?.lectureId && RegExp(r'^lesson-[a-f0-9]{32}$').hasMatch(id);
       return StudyCard(
         id: studyId(),
         type: 'text',

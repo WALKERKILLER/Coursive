@@ -199,7 +199,7 @@ func TestNotebookPagedPDFImportSaveAndReopen(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer f.Close()
-	imported, e := l.ImportNotebookAsset(ctx, book.ID, "sample.pdf", f, true)
+	imported, e := l.ImportStudyModule(canvas.StandaloneContext(ctx, book.ID), book.ID, "sample.pdf", f)
 	if e != nil {
 		t.Fatal(e)
 	}

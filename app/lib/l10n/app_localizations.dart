@@ -290,12 +290,6 @@ abstract class AppLocalizations {
   /// **'看图'**
   String get drawerSee;
 
-  /// No description provided for @drawerReview.
-  ///
-  /// In zh, this message translates to:
-  /// **'预览待确认草稿'**
-  String get drawerReview;
-
   /// No description provided for @drawerApply.
   ///
   /// In zh, this message translates to:
@@ -17677,6 +17671,12 @@ abstract class AppLocalizations {
   /// **'贴到画布'**
   String get drawerPaste;
 
+  /// No description provided for @drawerReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览待确认草稿'**
+  String get drawerReview;
+
   /// No description provided for @drawerContinue.
   ///
   /// In zh, this message translates to:
@@ -20772,6 +20772,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'管理知识关联'**
   String get canvasEditLinks;
+
+  /// No description provided for @canvasNoCourse.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个画布还没有关联课程'**
+  String get canvasNoCourse;
+
+  /// No description provided for @canvasLinkCourse.
+  ///
+  /// In zh, this message translates to:
+  /// **'关联课程'**
+  String get canvasLinkCourse;
+
+  /// No description provided for @studyShelfNoCoursePractice.
+  ///
+  /// In zh, this message translates to:
+  /// **'关联的课程还没有练习'**
+  String get studyShelfNoCoursePractice;
+
+  /// No description provided for @studyShelfNoCourseNotes.
+  ///
+  /// In zh, this message translates to:
+  /// **'关联的课程还没有笔记'**
+  String get studyShelfNoCourseNotes;
 
   /// No description provided for @canvasCourseFiles.
   ///

@@ -17,27 +17,16 @@ import (
 
 // ImportStudyAsset converts in a private temporary directory and publishes the entire asset set with one rename.
 func (l *Service) ImportStudyAsset(ctx context.Context, id, name string, reader io.Reader) (StudyImport, error) {
-	return l.importStudyAsset(ctx, id, name, reader, false, false)
+	return l.importStudyAsset(ctx, id, name, reader, false)
 }
 
 func (l *Service) ImportStudyModule(ctx context.Context, id, name string, reader io.Reader) (StudyImport, error) {
-	return l.importStudyAsset(ctx, id, name, reader, true, false)
+	return l.importStudyAsset(ctx, id, name, reader, true)
 }
 
-func (l *Service) ImportNotebookAsset(ctx context.Context, id, name string, reader io.Reader, paged bool) (StudyImport, error) {
-	return l.importStudyAsset(ctx, id, name, reader, paged, true)
-}
-
-func (l *Service) importStudyAsset(ctx context.Context, id, name string, reader io.Reader, paged, standalone bool) (StudyImport, error) {
+func (l *Service) importStudyAsset(ctx context.Context, id, name string, reader io.Reader, paged bool) (StudyImport, error) {
 	l.Entities.Lock()
-	var r *os.Root
-	var dir string
-	var e error
-	if standalone {
-		r, dir, e = l.notebookRoot(id)
-	} else {
-		r, dir, e = l.StudyRoot(ctx, id)
-	}
+	r, dir, e := l.StudyRoot(ctx, id)
 	l.Entities.Unlock()
 	if e != nil {
 		return StudyImport{}, e
