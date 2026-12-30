@@ -49,6 +49,8 @@ func (s *Server) deviceRoutes(h func(string, func(http.ResponseWriter, *http.Req
 	}
 	h("GET /api/devices", device(func(*devicelink.Node, *http.Request) (any, error) { return nil, nil }))
 	h("GET /api/devices/places", device(s.placesElsewhere))
+	h("GET /api/devices/cards", device(func(*devicelink.Node, *http.Request) (any, error) { return s.remote.list(), nil }))
+	h("POST /api/devices/{id}/cards/{card}", device(s.answerRemoteCard))
 	h("POST /api/devices/invitations", device(func(n *devicelink.Node, r *http.Request) (any, error) {
 		var in inviteDevice
 		if err := decode(r, &in); err != nil {

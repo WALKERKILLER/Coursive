@@ -230,7 +230,7 @@
       "routes": ["PUT /api/desk-bridge/trust", "DELETE /api/desk-bridge/sessions/{id}"],
       "host": ["PUT /prefs"] },
     { "id": "assistant.answer_card", "title": "Approve or decline a pending change", "effect": "human", "where": "app",
-      "routes": ["POST /api/desk-actions/{id}/{decision}", "POST /api/desk/{kind}/{id}/drafts/{task}/{action}", "POST /api/plugin-actions/proposals/{id}/apply", "POST /api/plugin-actions/proposals/{id}/reject"],
+      "routes": ["POST /api/desk-actions/{id}/{decision}", "POST /api/devices/{id}/cards/{card}", "POST /api/desk/{kind}/{id}/drafts/{task}/{action}", "POST /api/plugin-actions/proposals/{id}/apply", "POST /api/plugin-actions/proposals/{id}/reject"],
       "host": ["POST /proposals/([^/]+)/apply", "POST /proposals/([^/]+)/dismiss"] },
     { "id": "plugin.install", "title": "Install, configure or remove a plugin", "effect": "human", "where": "plugins",
       "routes": ["POST /api/sources/install", "POST /api/sources/preview", "POST /api/sources/market/install", "POST /api/sources/market/{plugin}/stage", "POST /api/plugins/index/{plugin}/stage", "DELETE /api/plugins/index/staged/{token}", "PUT /api/sources/{plugin}", "DELETE /api/sources/{plugin}", "PUT /api/sources/market/mirrors", "POST /api/sources/market/mirrors/test"],
