@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/api.dart' show DaemonEvent;
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../theme/tokens.dart';
@@ -116,7 +117,7 @@ mixin _LiveActivity<T extends StatefulWidget> on State<T> {
 
   void listenActivity() {
     _sub = context.read<AppState>().events.listen((e) {
-      if (e['type'] == 'activity_changed' || e['type'] == 'notes_changed') {
+      if (e.concerns(const {'activity_changed', 'notes_changed'})) {
         _debounce?.cancel();
         _debounce = Timer(const Duration(seconds: 2), reload);
       }

@@ -1,4 +1,4 @@
-import '../../core/api.dart' show errorText;
+import '../../core/api.dart' show DaemonEvent, errorText;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -38,7 +38,7 @@ class _KnowledgeSettingsState extends State<KnowledgeSettings> {
     widget.settings.addListener(_fill);
     _loadNotion();
     _sub = context.read<AppState>().events.listen((e) {
-      if ('${e['type']}'.startsWith('notion_') && e['type'] != 'notion_progress') _loadNotion();
+      if (e['type'] == DaemonEvent.resync || '${e['type']}'.startsWith('notion_') && e['type'] != 'notion_progress') _loadNotion();
     });
   }
 

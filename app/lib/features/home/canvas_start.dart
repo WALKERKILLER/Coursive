@@ -94,13 +94,13 @@ class _CanvasGridState extends State<CanvasGrid> {
   void initState() {
     super.initState();
     events = context.read<AppState>().events.listen((e) {
-      if ([
+      if (e.concerns(const {
         'canvas_changed',
         'canvas_opened',
         'sync_done',
         'notes_changed',
         'lecture_changed',
-      ].contains(e['type'])) {
+      })) {
         refresh();
       }
     });

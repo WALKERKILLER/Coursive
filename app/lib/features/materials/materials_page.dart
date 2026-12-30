@@ -51,13 +51,13 @@ class _MaterialsPageState extends State<MaterialsPage> {
   void initState() {
     super.initState();
     events = context.read<AppState>().events.listen((event) {
-      if (const {
+      if (event.concerns(const {
         'sync_done',
         'courses_changed',
         'canvas_folder_changed',
         'canvas_changed',
         'library_changed',
-      }.contains(event['type'])) {
+      })) {
         _refresh();
       }
     });
