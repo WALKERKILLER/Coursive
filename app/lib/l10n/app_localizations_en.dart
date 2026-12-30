@@ -12200,4 +12200,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devicesPresenceHint => 'This device can continue the canvas or lecture I last had open here';
+
+  @override
+  String remoteCardFrom(String device) {
+    return 'From $device';
+  }
+
+  @override
+  String remoteCardLocal(String device) {
+    return 'Confirm this on $device';
+  }
+
+  @override
+  String get devicesApprove => 'Answer assistant requests';
+
+  @override
+  String get devicesApproveHint =>
+      'Changes that wait for confirmation here also appear on that device, where you can approve or ignore them. Trust settings, accounts and cloud uploads still need this device';
 }

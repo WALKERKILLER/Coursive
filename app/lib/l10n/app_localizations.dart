@@ -21946,6 +21946,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'这台设备可以接着打开我在本机看的画布或课程'**
   String get devicesPresenceHint;
+
+  /// No description provided for @remoteCardFrom.
+  ///
+  /// In zh, this message translates to:
+  /// **'来自「{device}」'**
+  String remoteCardFrom(String device);
+
+  /// No description provided for @remoteCardLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'请在「{device}」上确认'**
+  String remoteCardLocal(String device);
+
+  /// No description provided for @devicesApprove.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许处理助手的请求'**
+  String get devicesApprove;
+
+  /// No description provided for @devicesApproveHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机上等待确认的操作也会显示在这台设备，可以同意或忽略。授权设置、账号和云端上传仍需在本机确认'**
+  String get devicesApproveHint;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

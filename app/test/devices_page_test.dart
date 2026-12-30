@@ -240,6 +240,23 @@ void main() {
     await shows(l10n.devicesRemovedHere, {}, state: 'removed');
   });
 
+  testWidgets('each permission changes alone', (tester) async {
+    final daemon = FakeDaemon()..paired = [linked('phone', 'Phone', shares: true)];
+    await open(tester, daemon);
+    await tester.tap(find.text('Phone'));
+    await tester.pumpAndSettle();
+    for (final (label, grants) in [
+      (l10n.devicesPresence, {'sync': true, 'presence': false, 'approve': false, 'run': false}),
+      (l10n.devicesApprove, {'sync': true, 'presence': true, 'approve': true, 'run': false}),
+    ]) {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(daemon.writes.last.$1, 'PATCH');
+      expect(daemon.writes.last.$3, grants);
+    }
+  });
+
   testWidgets('removing a device says that its copy stays', (tester) async {
     final daemon = FakeDaemon()..paired = [linked('phone', 'Phone', shares: true)];
     await open(tester, daemon);

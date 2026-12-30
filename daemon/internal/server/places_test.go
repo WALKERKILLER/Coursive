@@ -9,7 +9,7 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
 )
 
-func linkServer(t *testing.T, s *Server) string {
+func linkNode(t *testing.T, s *Server, data string) (*devicelink.Node, string) {
 	t.Helper()
 	free, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -18,14 +18,42 @@ func linkServer(t *testing.T, s *Server) string {
 	address := free.Addr().String()
 	_ = free.Close()
 	_, port, _ := net.SplitHostPort(address)
-	n, err := devicelink.Open(s.Data.Roots.Data, port)
+	n, err := devicelink.Open(data, port)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(n.Close)
 	n.Here = s.Here
-	s.Data.Link = n
-	return address
+	n.Changed = func() { s.Bus.Publish("devices_changed", nil) }
+	s.ServeCards(n)
+	return n, address
+}
+
+func pairNodes(t *testing.T, host *devicelink.Node, address string, guest *devicelink.Node, grants devicelink.Grants) {
+	t.Helper()
+	invitation, err := host.Invite(address)
+	if errors.Is(err, devicelink.ErrPlatform) {
+		t.Skip("only a computer invites")
+	}
+	if err == nil {
+		err = guest.Join(t.Context(), invitation.Link)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the pairing", func() bool {
+		_ = host.Answer(guest.ID(), true, grants)
+		return guest.Devices().Joining.State == "accepted"
+	})
+}
+
+func eventually(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for end := time.Now().Add(10 * time.Second); !ok(); time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("timed out: %s", what)
+		}
+	}
 }
 
 func TestContinueWhatAnotherDeviceShows(t *testing.T) {
@@ -51,24 +79,10 @@ func TestContinueWhatAnotherDeviceShows(t *testing.T) {
 	syncIntegrated(t, desk)
 	syncIntegrated(t, phone)
 
-	address := linkServer(t, desk)
-	linkServer(t, phone)
-	invitation, err := desk.Data.Link.Invite(address)
-	if errors.Is(err, devicelink.ErrPlatform) {
-		t.Skip("only a computer invites")
-	}
-	if err == nil {
-		err = phone.Data.Link.Join(t.Context(), invitation.Link)
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	for end := time.Now().Add(10 * time.Second); phone.Data.Link.Devices().Joining.State != "accepted"; time.Sleep(5 * time.Millisecond) {
-		if time.Now().After(end) {
-			t.Fatal("not paired")
-		}
-		_ = desk.Data.Link.Answer(phone.Data.Link.ID(), true, devicelink.Grants{Presence: true})
-	}
+	deskLink, address := linkNode(t, desk, desk.Data.Roots.Data)
+	phoneLink, _ := linkNode(t, phone, phone.Data.Roots.Data)
+	desk.Data.Link, phone.Data.Link = deskLink, phoneLink
+	pairNodes(t, deskLink, address, phoneLink, devicelink.Grants{Presence: true})
 
 	show := func(s *Server, view map[string]any) {
 		t.Helper()

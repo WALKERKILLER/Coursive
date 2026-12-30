@@ -399,6 +399,78 @@ class PlacesElsewhere {
   final List<PlaceElsewhere> places;
 }
 
+class PendingCard {
+  const PendingCard({
+    required this.deviceId,
+    required this.deviceName,
+    required this.id,
+    required this.digest,
+    required this.request,
+    required this.local,
+    required this.expiresMs,
+  });
+
+  factory PendingCard.fromJson(Map json) => PendingCard(
+    deviceId: json['device_id'] as String,
+    deviceName: json['device_name'] as String,
+    id: json['id'] as String,
+    digest: json['digest'] as String,
+    request: json['request'],
+    local: json['local'] as bool,
+    expiresMs: json['expires_ms'] as int,
+  );
+
+  final String deviceId;
+  final String deviceName;
+  final String id;
+  final String digest;
+  final Object? request;
+  final bool local;
+  final int expiresMs;
+}
+
+class PendingCards {
+  const PendingCards({
+    required this.cards,
+  });
+
+  factory PendingCards.fromJson(Map json) => PendingCards(
+    cards: [for (final e in json['cards'] as List) PendingCard.fromJson(e as Map)],
+  );
+
+  final List<PendingCard> cards;
+}
+
+class CardAnswer {
+  const CardAnswer({
+    required this.digest,
+    required this.accept,
+  });
+
+  final String digest;
+  final bool accept;
+
+  Map<String, Object?> toJson() => {
+    'digest': digest,
+    'accept': accept,
+  };
+}
+
+class CardOutcome {
+  const CardOutcome({
+    required this.state,
+    required this.reason,
+  });
+
+  factory CardOutcome.fromJson(Map json) => CardOutcome(
+    state: json['state'] as String,
+    reason: json['reason'] as String,
+  );
+
+  final String state;
+  final String reason;
+}
+
 class InviteDevice {
   const InviteDevice({
     required this.usb,

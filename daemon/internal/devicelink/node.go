@@ -94,6 +94,12 @@ type joining struct {
 	cancel context.CancelFunc
 }
 
+type handler struct {
+	pattern string
+	allow   func(Grants) bool
+	serve   http.HandlerFunc
+}
+
 // Node is this device's end of every link.
 type Node struct {
 	// Name labels this device on the others.
@@ -124,6 +130,7 @@ type Node struct {
 	replica  http.Handler
 	dialers  map[string]*dialer
 	places   map[string]heldPlace
+	handlers []handler
 	moved    atomic.Bool
 }
 
@@ -397,6 +404,12 @@ func (n *Node) Resume() error {
 	return n.Listen()
 }
 
+// Handle adds a route for peers with the grant that allow checks. Call it
+// before this device listens.
+func (n *Node) Handle(pattern string, allow func(Grants) bool, serve http.HandlerFunc) {
+	n.handlers = append(n.handlers, handler{pattern, allow, serve})
+}
+
 // Listen accepts connections. It does nothing if this device already does.
 func (n *Node) Listen() error {
 	n.mu.Lock()
@@ -459,6 +472,16 @@ func (n *Node) PeerName(id string) string {
 		return p.Name
 	}
 	return ""
+}
+
+// Allowed is what a device may do here now.
+func (n *Node) Allowed(id string) Grants {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if p := n.peers[id]; p != nil {
+		return p.Grants
+	}
+	return Grants{}
 }
 
 // ID is the digest of this device's certificate.

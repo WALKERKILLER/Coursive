@@ -995,5 +995,9 @@
   "continueWaitNew": "This is not on this device yet. It opens as soon as it arrives.",
   "continueLocal": "Open this version",
   "devicesPresence": "Share where I left off",
-  "devicesPresenceHint": "This device can continue the canvas or lecture I last had open here"
+  "devicesPresenceHint": "This device can continue the canvas or lecture I last had open here",
+  "remoteCardFrom": "From {device}",
+  "remoteCardLocal": "Confirm this on {device}",
+  "devicesApprove": "Answer assistant requests",
+  "devicesApproveHint": "Changes that wait for confirmation here also appear on that device, where you can approve or ignore them. Trust settings, accounts and cloud uploads still need this device"
 }

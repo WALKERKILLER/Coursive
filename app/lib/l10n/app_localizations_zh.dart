@@ -12096,4 +12096,20 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get devicesPresenceHint => '这台设备可以接着打开我在本机看的画布或课程';
+
+  @override
+  String remoteCardFrom(String device) {
+    return '来自「$device」';
+  }
+
+  @override
+  String remoteCardLocal(String device) {
+    return '请在「$device」上确认';
+  }
+
+  @override
+  String get devicesApprove => '允许处理助手的请求';
+
+  @override
+  String get devicesApproveHint => '本机上等待确认的操作也会显示在这台设备，可以同意或忽略。授权设置、账号和云端上传仍需在本机确认';
 }

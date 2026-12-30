@@ -88,6 +88,15 @@ func (n *Node) routes() http.Handler {
 		}
 		replica.ServeHTTP(w, r)
 	}))
+	for _, h := range n.handlers {
+		link.HandleFunc(h.pattern, n.paired(func(w http.ResponseWriter, r *http.Request) {
+			if _, grants, _ := Peer(r); !h.allow(grants) {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			h.serve(w, r)
+		}))
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if r.TLS.ServerName == serverName {
