@@ -12,7 +12,7 @@
 
 ## Proposed actions awaiting approval
 
-The [anchor contract](../specs/0059-unified-anchors.md) describes these actions. They are exercise cases for review. The public MCP registry remains at the [approved 34 tools](../specs/0052-tool-registry.md).
+The [anchor contract](../specs/0059-unified-anchors.md) describes these actions. They are exercise cases for review. The public MCP registry remains at the [approved tools](../specs/0052-tool-registry.md).
 
 | Proposed action | What the learner reviews | Result |
 | --- | --- | --- |

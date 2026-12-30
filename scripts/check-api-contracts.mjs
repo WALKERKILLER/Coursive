@@ -8,14 +8,9 @@ import { audit } from './check-capabilities.mjs';
 const read = file => readFile(new URL('../' + file, import.meta.url), 'utf8');
 const contract = JSON.parse(await read('daemon/internal/server/testdata/canvas-routes.json'));
 const source = await read('daemon/internal/server/canvas_routes.go');
-const operations = {shared: [], lectureOnly: []};
-for (const match of source.matchAll(/register\("([A-Z]+)", "([^"]+)", s\.\w+, (true|false)\)/g)) {
-  operations[match[3] === 'true' ? 'lectureOnly' : 'shared'].push(match[1] + ' ' + match[2]);
-}
-for (const family of Object.keys(operations)) {
-  assert.deepEqual(operations[family].sort(), contract[family].toSorted(), family);
-}
-console.log('Canvas contract verified for ' + (operations.shared.length + operations.lectureOnly.length) + ' canonical operations.');
+const operations = [...source.matchAll(/register\("([A-Z]+)", "([^"]+)", s\.\w+\)/g)].map(match => match[1] + ' ' + match[2]);
+assert.deepEqual(operations.sort(), contract.operations.toSorted());
+console.log('Canvas contract verified for ' + operations.length + ' canonical operations.');
 
 const host = await read('daemon/internal/bootstrap/control.go');
 const node = await read('agent/src/daemon.mjs');

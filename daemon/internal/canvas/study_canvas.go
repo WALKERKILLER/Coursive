@@ -586,6 +586,11 @@ func (l *Service) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 			d.DeskDecisions = append(d.DeskDecisions, *decision)
 		}
 	}
+	if id == "" {
+		if e := l.checkCourseReferences(ctx, boardMeta, old, d); e != nil {
+			return d, e
+		}
+	}
 	for _, object := range d.Objects {
 		if object.Origin != nil {
 			if _, exists := l.Native.Snapshot().Canvases[object.Origin.CanvasID]; !exists {
@@ -601,26 +606,7 @@ func (l *Service) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 				}
 			}
 		}
-		if id == "" {
-			switch object.Type {
-			case "widget", "text", "pdf", "pdfdoc", "image", "video", "conversation":
-			case "practice":
-				if object.Generation != "desk-quiz" || !ValidStudyID(object.DocumentID) {
-					return d, ErrStudyInvalid
-				}
-			default:
-				return d, ErrStudyInvalid
-			}
-			if object.OriginalPath != "" || object.SourceLectureID != "" || object.Generation == "linked-note" {
-				return d, ErrStudyInvalid
-			}
-			for _, a := range object.Sources {
-				if (a.WorkspaceID != "" && a.WorkspaceID != boardMeta.ID) || a.SourceLectureID != "" || a.OriginalPath != "" {
-					return d, ErrStudyInvalid
-				}
-			}
-		}
-		if object.Type == "video" && object.OriginalPath != "" && object.Path == "" {
+		if id != "" && object.Type == "video" && object.OriginalPath != "" && object.Path == "" {
 			f, err := l.StudyCourseSource(ctx, id, object.OriginalPath)
 			if err != nil && !errors.Is(err, os.ErrNotExist) {
 				return d, err

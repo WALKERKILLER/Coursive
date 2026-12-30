@@ -219,3 +219,20 @@ test('quotes from bound material are checked against the text that was read',asy
  assert.deepEqual(invalidQuotations('“调度器在时钟中断时检查就绪队列”[[e:e1]]',scope),[]);
  assert.deepEqual(invalidQuotations('“调度器每秒都会重新排序全部进程”[[e:e1]]',scope),['e1']);
 });
+
+test('a standalone canvas searches its linked courses under its own ID', async () => {
+ const calls=[];let round=0;
+ const runner=new CanvasRunner({
+  currentModel:async()=>({id:'fixture'}),
+  runtime:{completeSimple:async(_model,request)=>{
+   if(++round===1)return {content:[{type:'toolCall',id:'find',name:'search_course_materials',arguments:{query:'缓存'}}],stopReason:'toolUse'};
+   assert.equal(request.messages.at(-1).isError,false);
+   return {content:[{type:'text',text:'已检索'}],stopReason:'stop'};
+  }},
+ },{call:async(method,path)=>{calls.push(method+' '+path);return path.endsWith('/context')?{...context,workspace_id:'nb'}:[];}});
+ const job=await runner.start({canvas_id:'nb',notebook_id:'nb',question:'缓存是什么',selection:{},context_scope:'course'});
+ const result=await finish(runner,job.id);
+ assert.equal(result.state,'done',result.error);
+ assert(calls.includes('POST /api/canvases/nb/sources/search'),calls.join());
+ await runner.close();
+});

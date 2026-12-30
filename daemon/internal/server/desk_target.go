@@ -71,7 +71,7 @@ func (s *Server) resolveDeskTarget(w http.ResponseWriter, r *http.Request, g app
 					}
 				} else if course != "" {
 					name := r.PathValue("tool")
-					courseScope = body["card_id"] == nil && (name == "list_quizzes" || name == "read_learning_memory" || name == "note_learning_progress") && s.trustedDeskTarget(r.Context(), s.courseTarget(course))
+					courseScope = body["card_id"] == nil && (name == "list_local_materials" || name == "list_quizzes" || name == "read_learning_memory" || name == "note_learning_progress") && s.trustedDeskTarget(r.Context(), s.courseTarget(course))
 					if courseScope {
 						if _, e := s.St.Course(r.Context(), course); e != nil {
 							return g, apiError{404, "课程不存在"}

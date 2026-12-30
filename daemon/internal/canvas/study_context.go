@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -410,15 +411,12 @@ func (l *Service) StudyContext(ctx context.Context, id string, q StudyContextReq
 			return out, ErrStudyInvalid
 		}
 		if o.Type == "text" && o.Generation == "linked-note" {
-			if IsStandalone(ctx, id) {
-				return out, ErrStudyInvalid
-			}
 			note, err := l.Store.Note(ctx, o.DocumentID)
 			if err != nil {
 				return out, err
 			}
-			lecture, err := l.Store.Lecture(ctx, id)
-			if err != nil || note.CourseID != lecture.CourseID {
+			courses, err := l.canvasCourses(ctx, id)
+			if err != nil || !slices.Contains(courses, note.CourseID) {
 				return out, ErrStudyInvalid
 			}
 			o.Text, o.Title = note.Body, note.Title

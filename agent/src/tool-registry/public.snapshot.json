@@ -824,6 +824,50 @@
       }
     },
     {
+      "name": "list_local_materials",
+      "description": "List what this device holds for a course or lesson: recordings, slides, transcripts and files with size, pages, parse state and usable reads. how names the tool for each use.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "canvas_id": {
+            "type": "string"
+          },
+          "course_id": {
+            "type": "string"
+          },
+          "lecture_id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "video",
+              "audio",
+              "slides",
+              "transcript",
+              "document",
+              "text",
+              "image",
+              "note",
+              "archive"
+            ]
+          },
+          "query": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "list_schedule",
       "description": "Read schedule entries for courses in the authorized canvas, within an optional inclusive date range.",
       "inputSchema": {

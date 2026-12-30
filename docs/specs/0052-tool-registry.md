@@ -10,7 +10,7 @@ Give every assistant surface the same evidence semantics and enforce its own gra
 
 ## Contract
 
-Project Pi, drawer, desk runs and external MCP from one registry. ExecutionContext carries identity, target, grant and receipt scope. Freeze the four scoped tools canvas_map, source_slice, locate and propose and all 34 app tool contracts. Keep external course vocabulary over Space metadata. Exclude settings mutation and file deletion. Expired leases invalidate bindings immediately. After authentication failure reconcile writes by pinned Space, canvas and request ID against receipts before any retry.
+Project Pi, drawer, desk runs and external MCP from one registry. ExecutionContext carries identity, target, grant and receipt scope. Freeze the four scoped tools canvas_map, source_slice, locate and propose and all 34 app tool contracts. [0061](0061-capability-gateway.md#local-materials) adds `list_local_materials`. Keep external course vocabulary over Space metadata. Exclude settings mutation and file deletion. Expired leases invalidate bindings immediately. After authentication failure reconcile writes by pinned Space, canvas and request ID against receipts before any retry.
 
 Daemon-verified reads issue StudyAnchor and source_token bound to the source revision. Validate tokens again in propose. Use half-open UTF-16 spans, integer milliseconds and one-based PDF pages end to end.
 

@@ -104,7 +104,7 @@ func TestForkCardCopiesIntoANotebookWithItsOrigin(t *testing.T) {
 	if b, err := os.ReadFile(l.Abs(got["doc"].Source)); err != nil || string(b) != "%PDF" {
 		t.Fatal(err)
 	}
-	if c := got["summary"]; c.Type != "text" || c.Text != "要点" || c.Blocks != nil {
+	if c := got["summary"]; c.Type != "knowledge" || len(c.Blocks) != 1 || c.Blocks[0].Text != "要点" {
 		t.Fatal(c)
 	}
 	if c := got["linked"]; c.Type != "text" || c.Text != "页表笔记正文" || c.Generation != "" {

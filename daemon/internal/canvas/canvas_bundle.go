@@ -161,8 +161,8 @@ func (l *Service) portableCard(ctx context.Context, root *os.Root, ref canvasRef
 			}
 		}
 	case "video":
-		if c.Path == "" && c.OriginalPath != "" && withMedia && ref.kind == "lecture" {
-			lecture, rel := ref.raw, c.OriginalPath
+		if c.Path == "" && c.OriginalPath != "" && withMedia {
+			ctx, lecture, rel := ref.scope(ctx), ref.raw, c.OriginalPath
 			f, err := l.StudyCourseSource(ctx, lecture, rel)
 			if err == nil {
 				f.Close()
