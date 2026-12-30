@@ -24,8 +24,8 @@ const (
 	helloLimit   = 10 * time.Second
 	probeOnline  = 20 * time.Second
 	probeSlowest = time.Minute
-	lookEvery    = 5 * time.Second // for another network
-	napping      = 10 * time.Second
+	lookEvery    = 5 * time.Second  // for another network
+	napping      = 25 * time.Second // longer than one round of attempts
 	maxAnswer    = 2 << 20
 )
 
@@ -274,12 +274,17 @@ func (n *Node) Wake() { n.woken.Store(true) }
 // to once a minute, until Wake, another network or the end of sleep.
 func (n *Node) Run(ctx context.Context) {
 	next, wait := map[string]time.Time{}, map[string]time.Duration{}
-	networks, looked := candidates(n.port), time.Now()
+	networks, looked, last := n.networks(), time.Now(), time.Now()
 	for {
 		now := time.Now()
+		// The monotonic clock may stand still during sleep. Round drops it.
+		if now.Round(0).Sub(last.Round(0)) > napping {
+			n.Wake()
+		}
+		last = now
 		if now.Sub(looked) >= lookEvery {
 			looked = now
-			if here := candidates(n.port); !slices.Equal(here, networks) {
+			if here := n.networks(); !slices.Equal(here, networks) {
 				networks = here
 				n.Wake()
 			}
@@ -327,15 +332,10 @@ func (n *Node) Run(ctx context.Context) {
 			}
 			next[id] = time.Now().Add(wait[id])
 		}
-		paused := time.Now()
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(time.Second):
-		}
-		// The monotonic clock may stand still during sleep. Round drops it.
-		if time.Now().Round(0).Sub(paused.Round(0)) > napping {
-			n.Wake()
 		}
 	}
 }

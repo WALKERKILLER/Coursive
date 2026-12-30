@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -321,11 +322,31 @@ func TestRunTriesAgainWhenTheLearnerComesBack(t *testing.T) {
 	time.Sleep(1500 * time.Millisecond) // The next attempt is 20 seconds away.
 	desk.port = port
 	if err := desk.Listen(); err != nil {
-		t.Skip("the port was taken", err)
+		t.Fatal(err)
 	}
 	if time.Sleep(1500 * time.Millisecond); online() {
 		t.Fatal("the attempts did not slow down")
 	}
 	phone.Wake()
 	until(t, "the computer", online)
+}
+
+func TestRunTriesAgainOnAnotherNetwork(t *testing.T) {
+	desk, phone := device(t, "Desk"), device(t, "Phone")
+	pair(t, desk, phone, Grants{})
+	var here atomic.Value
+	here.Store("192.0.2.7")
+	phone.networks = func() []string { return []string{here.Load().(string)} }
+	go phone.Run(t.Context())
+	offered := func() bool { return phone.Devices().Paired[0].Offers.Presence }
+	until(t, "the first contact", func() bool { return phone.Devices().Paired[0].State == "online" })
+	time.Sleep(200 * time.Millisecond)
+	if err := desk.Allow(phone.id, Grants{Presence: true}); err != nil {
+		t.Fatal(err)
+	}
+	if time.Sleep(1500 * time.Millisecond); offered() {
+		t.Fatal("asked again without a reason")
+	}
+	here.Store("198.51.100.7")
+	until(t, "contact from the other network", offered) // Otherwise after 20 seconds.
 }

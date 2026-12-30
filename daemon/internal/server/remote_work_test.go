@@ -252,3 +252,30 @@ func TestARequestWaitsForAnUnreachableDevice(t *testing.T) {
 		t.Fatalf("after removing the device: %+v", got)
 	}
 }
+
+// Coming back to the app and handing over work both look for the devices at
+// once. The next regular attempt is 20 seconds away.
+func TestComingBackLooksForTheDevices(t *testing.T) {
+	f := newWorkFixture(t)
+	go f.phoneLink.Run(t.Context())
+	offers := func() devicelink.Grants { return f.phoneLink.Devices().Paired[0].Offers }
+	settled := func(grants devicelink.Grants, signal func()) {
+		t.Helper()
+		if err := f.deskLink.Allow(f.phoneLink.ID(), grants); err != nil {
+			t.Fatal(err)
+		}
+		if time.Sleep(1200 * time.Millisecond); offers() == grants {
+			t.Fatal("learned without a signal")
+		}
+		signal()
+		eventually(t, "the new grants", func() bool { return offers() == grants })
+	}
+	eventually(t, "the first contact", func() bool { return f.phoneLink.Devices().Paired[0].State == "online" })
+	time.Sleep(200 * time.Millisecond)
+	resume := func(action string) func() {
+		return func() { homeJSON(t, f.phone, "POST", "/api/sync/"+action, nil, nil) }
+	}
+	settled(devicelink.Grants{Run: true}, resume("resume"))
+	settled(devicelink.Grants{Run: true, Presence: true}, resume("run"))
+	settled(devicelink.Grants{Run: true, Approve: true}, func() { f.ask("slides") })
+}
