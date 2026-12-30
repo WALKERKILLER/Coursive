@@ -49,7 +49,7 @@ var (
 	ErrUnknown  = errors.New("没有这台设备")
 	ErrPlatform = errors.New("请在电脑上生成配对码，再用这台设备扫描")
 	errTooMany  = errors.New("已配对的设备过多，请先移除不用的设备")
-	errRemoved  = errors.New("对方已移除这台设备，请重新配对")
+	ErrRemoved  = errors.New("对方已移除这台设备，请重新配对")
 )
 
 // Grants say what a peer may do on this device.
@@ -114,13 +114,14 @@ type Node struct {
 	server   *http.Server
 	conns    map[net.Conn]string
 	legacy   http.Handler
-	dialers  map[string]*http.Transport
+	replica  http.Handler
+	dialers  map[string]*dialer
 }
 
 // Open reads the identity and the peers below the private data directory.
 // The certificate keeps the name it had before links existed, so clients that
-// pinned it stay connected.
-func Open(dataDir string) (*Node, error) {
+// pinned it stay connected. port is Port outside tests.
+func Open(dataDir, port string) (*Node, error) {
 	keys := filepath.Join(dataDir, "realtime")
 	if err := os.MkdirAll(keys, 0o700); err != nil {
 		return nil, err
@@ -135,10 +136,10 @@ func Open(dataDir string) (*Node, error) {
 		return nil, err
 	}
 	n := &Node{
-		port: Port, desktop: runtime.GOOS == "darwin" || runtime.GOOS == "windows" || runtime.GOOS == "linux" && os.Getenv("COURSIVE_DEVICE") == "",
+		port: port, desktop: runtime.GOOS == "darwin" || runtime.GOOS == "windows" || runtime.GOOS == "linux" && os.Getenv("COURSIVE_DEVICE") == "",
 		root: root, data: data,
 		peers: map[string]*peer{}, online: map[string]time.Time{}, invites: map[string]time.Time{},
-		requests: map[string]*request{}, conns: map[net.Conn]string{}, dialers: map[string]*http.Transport{},
+		requests: map[string]*request{}, conns: map[net.Conn]string{}, dialers: map[string]*dialer{},
 	}
 	if n.identity, n.id, err = cloudsync.Identity(root); err == nil {
 		err = n.load()
@@ -349,20 +350,22 @@ func (n *Node) Remove(id string) error {
 		_ = c.Close()
 	}
 	if transport != nil {
-		transport.CloseIdleConnections()
+		transport.http.CloseIdleConnections()
 	}
 	n.changed()
 	return nil
 }
 
-// Legacy serves clients that share one token until they are paired. Nil stops
-// serving them.
-func (n *Node) Legacy(h http.Handler) error {
+// Serve offers this device's replica to paired devices with the sync grant.
+// legacy serves clients that share one token until they are paired. Nil stops
+// both.
+func (n *Node) Serve(replica, legacy http.Handler) error {
 	n.mu.Lock()
-	n.legacy = h
-	idle := h == nil && len(n.peers) == 0 && len(n.invites) == 0
+	n.replica, n.legacy = replica, legacy
+	hosting := replica != nil || legacy != nil
+	idle := !hosting && len(n.peers) == 0 && len(n.invites) == 0
 	n.mu.Unlock()
-	if h != nil {
+	if hosting {
 		return n.Listen()
 	}
 	if idle {
@@ -423,11 +426,11 @@ func (n *Node) Close() {
 	n.stop()
 	n.mu.Lock()
 	dialers := n.dialers
-	n.dialers = map[string]*http.Transport{}
+	n.dialers = map[string]*dialer{}
 	_ = n.saveLocked() // Keeps when each device was last seen.
 	n.mu.Unlock()
 	for _, t := range dialers {
-		t.CloseIdleConnections()
+		t.http.CloseIdleConnections()
 	}
 	_ = n.root.Close()
 	_ = n.data.Close()

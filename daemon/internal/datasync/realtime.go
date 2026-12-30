@@ -119,8 +119,14 @@ func (s *Service) listen(token string) (*replicaHost, error) {
 	h := &replicaHost{link: s.Link, root: s.Link.Root(), token: token, pin: s.Link.ID(), codes: map[string]time.Time{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /pair", h.redeem)
-	mux.Handle("/", &cloudsync.Handler{Root: h.root, Token: token})
-	if e := s.Link.Legacy(mux); e != nil {
+	replica := &cloudsync.Handler{Root: h.root, Token: token}
+	mux.Handle("/", replica)
+	// A paired device proves itself with its certificate and never sees the token.
+	linked := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set("Authorization", "Bearer "+token)
+		replica.ServeHTTP(w, r)
+	})
+	if e := s.Link.Serve(linked, mux); e != nil {
 		return nil, e
 	}
 	s.host = h
@@ -134,7 +140,7 @@ func (s *Service) StopHost() {
 }
 func (s *Service) stopHost() {
 	if h := s.host; h != nil {
-		_ = h.link.Legacy(nil)
+		_ = h.link.Serve(nil, nil)
 		s.host = nil
 	}
 }

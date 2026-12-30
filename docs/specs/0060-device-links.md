@@ -97,4 +97,6 @@ Transport for step 2: [a test](../../daemon/internal/cloudsync/relay_test.go) ru
 
 Identity, invitations, enrolment and removal: [node tests](../../daemon/internal/devicelink/node_test.go) pair three devices and remove one, refuse a used, expired or altered invitation, an unknown certificate and a token client on a link route, and find a device again after a restart at another address. No route or page uses them yet. The shared-token host now listens on the same port. Paired by hand on Linux, a daemon built before this change and one built after it sync in both roles.
 
+Replication over the link: [a test](../../daemon/internal/datasync/link_test.go) moves a client from the shared token to its certificate without a second first sync, refuses a device without the `sync` grant, and names a removed and an unreachable device.
+
 The rest is pending.

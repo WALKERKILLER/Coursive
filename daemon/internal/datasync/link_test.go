@@ -1,0 +1,138 @@
+package datasync
+
+import (
+	"errors"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
+)
+
+func linkNode(t *testing.T, s *Service) (*devicelink.Node, string) {
+	t.Helper()
+	free, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := free.Addr().String()
+	_ = free.Close()
+	_, port, _ := net.SplitHostPort(address)
+	n, err := devicelink.Open(s.Roots.Data, port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(n.Close)
+	s.Link = n
+	return n, address
+}
+
+func pairDevices(t *testing.T, host *devicelink.Node, address string, guest *devicelink.Node, grants devicelink.Grants) {
+	t.Helper()
+	invitation, err := host.Invite(address)
+	if errors.Is(err, devicelink.ErrPlatform) {
+		t.Skip("only a computer invites")
+	}
+	if err == nil {
+		err = guest.Join(t.Context(), invitation.Link)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		if j := guest.Devices().Joining; j.State == "accepted" {
+			return
+		} else if j.State == "failed" || time.Now().After(end) {
+			t.Fatalf("%+v", j)
+		}
+		if len(host.Devices().Requests) == 1 {
+			if err = host.Answer(guest.ID(), true, grants); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
+// A client moves from the shared token to its own certificate without a
+// second first sync, which would bring back what it deleted meanwhile.
+func TestPairedDevicesSyncWithoutTheSharedToken(t *testing.T) {
+	host, phone, tablet := newDevice(t), newDevice(t), newDevice(t)
+	desk, address := linkNode(t, host.Service)
+	phoneLink, _ := linkNode(t, phone.Service)
+	tabletLink, _ := linkNode(t, tablet.Service)
+	token := strings.Repeat("a", 40)
+	if _, err := host.listen(token); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(host.StopHost)
+
+	const kept, gone, added = "library/" + testContent + "notes/kept.md", "library/" + testContent + "notes/gone.md", "library/" + testContent + "notes/added.md"
+	awaitSwitch(t, phone.Service, Settings{Kind: "cloud", URL: "https://" + address, TLSPin: desk.ID(), User: "owner", Pass: &token, Folder: "Coursive"})
+	phone.write(t, kept, "kept", time.Hour)
+	phone.write(t, gone, "gone", time.Hour)
+	phone.sync(t)
+	path, _ := phone.Roots.Abs(gone)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+
+	pairDevices(t, desk, address, phoneLink, devicelink.Grants{Sync: true})
+	st := awaitSwitch(t, phone.Service, Settings{Kind: "cloud", Peer: desk.ID()})
+	if st.Peer != desk.ID() || st.HasPassword {
+		t.Fatalf("status: %+v", st)
+	}
+	phone.write(t, added, "added", time.Minute)
+	phone.sync(t)
+	if phone.read(gone) != "<missing>" {
+		t.Fatal("pairing brought a deleted file back")
+	}
+
+	// Pairing alone shares nothing.
+	pairDevices(t, desk, address, tabletLink, devicelink.Grants{Presence: true})
+	if _, err := tablet.Configure(t.Context(), Settings{Kind: "cloud", Peer: desk.ID()}); !errors.Is(err, errNotShared) {
+		t.Fatalf("without the grant: %v", err)
+	}
+	if err := desk.Allow(tabletLink.ID(), devicelink.Grants{Sync: true}); err != nil {
+		t.Fatal(err)
+	}
+	awaitSwitch(t, tablet.Service, Settings{Kind: "cloud", Peer: desk.ID()})
+	tablet.sync(t)
+	if tablet.read(kept) != "kept" || tablet.read(added) != "added" || tablet.read(gone) != "<missing>" {
+		t.Fatalf("tablet: %q %q %q", tablet.read(kept), tablet.read(added), tablet.read(gone))
+	}
+
+	// The token still belongs to older clients, but not to a link.
+	link, err := tabletLink.Transport(desk.ID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := http.NewRequest(http.MethodPost, "https://"+desk.ID()+"/pair", nil)
+	resp, err := link.RoundTrip(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("the token route answered a link: %d", resp.StatusCode)
+	}
+
+	if err = desk.Remove(phoneLink.ID()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = phone.Sync(t.Context()); !errors.Is(err, devicelink.ErrRemoved) {
+		t.Fatalf("a removed device: %v", err)
+	}
+	tablet.write(t, kept, "changed", 0)
+	tablet.sync(t)
+	desk.Close()
+	if _, err = tablet.Sync(t.Context()); !errors.Is(err, devicelink.ErrUnreachable) {
+		t.Fatalf("a closed device: %v", err)
+	}
+	if strings.Contains(tablet.Status().Last.Error, filepath.Base(address)) {
+		t.Fatal("the message names an address")
+	}
+}

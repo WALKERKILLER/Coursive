@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/walkerkiller/coursive/daemon/internal/cloudsync"
+	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
 	"io"
 	"net/http"
 	"net/url"
@@ -16,17 +17,23 @@ import (
 	"time"
 )
 
+var errNotShared = errors.New("对方没有与这台设备共享资料库，请在那台设备上打开同步")
+
 // CloudTransport uses the same immutable object and causal manifest model
 // as folder replicas. Each instance belongs to a single attempt.
 type CloudTransport struct {
 	endpoint, token string
 	pinCompression  bool
+	linked          bool // A certificate, not a token, names this device.
 	client          *http.Client
 	revisions       map[string]string
 	round           *cloudRound
 }
 
 func (s *Service) cloudStorage(c config, token string) (*folderStorage, error) {
+	if c.Linked {
+		return s.linkedStorage(c)
+	}
 	u, err := url.Parse(c.URL)
 	if err != nil || token == "" || c.User == "" || strings.ContainsAny(token, "\r\n") || (u.Scheme != "https" && u.Hostname() != "127.0.0.1" && u.Hostname() != "localhost" && u.Hostname() != "::1") {
 		return nil, errors.New("请填写 HTTPS 云服务地址、账号和访问令牌")
@@ -49,13 +56,29 @@ func (s *Service) cloudStorage(c config, token string) (*folderStorage, error) {
 	return &folderStorage{&CloudTransport{pinCompression: c.TLSPin != "", endpoint: c.URL + "v1/" + key + "/", token: token, client: &hc, revisions: map[string]string{}}}, nil
 }
 
+// linkedStorage talks to a paired device. Its certificate replaces the token.
+func (s *Service) linkedStorage(c config) (*folderStorage, error) {
+	if s.Link == nil {
+		return nil, devicelink.ErrUnknown
+	}
+	link, err := s.Link.Transport(c.TLSPin)
+	if err != nil {
+		return nil, err
+	}
+	client := &http.Client{Timeout: 30 * time.Minute, Transport: link, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	key := sum([]byte(c.User + "\x00" + c.Folder))
+	return &folderStorage{&CloudTransport{linked: true, pinCompression: true, endpoint: c.URL + "v1/" + key + "/", client: client, revisions: map[string]string{}}}, nil
+}
+
 func (f *CloudTransport) close() { f.client.CloseIdleConnections() }
 func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Reader, condition string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, method, f.endpoint+p, r)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+f.token)
+	if !f.linked {
+		req.Header.Set("Authorization", "Bearer "+f.token)
+	}
 	conditionalRead := method == "GET" && condition != ""
 	if condition == "*" || conditionalRead {
 		req.Header.Set("If-None-Match", condition)
@@ -76,6 +99,11 @@ func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Rea
 		req.Header.Set("Content-Encoding", "gzip")
 	}
 	resp, err := f.client.Do(req)
+	for _, known := range []error{devicelink.ErrUnreachable, devicelink.ErrRemoved} {
+		if errors.Is(err, known) {
+			return nil, known // Without the addresses that were tried.
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -99,6 +127,9 @@ func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Rea
 		}
 		return nil, ErrChanged
 	case 401, 403:
+		if f.linked {
+			return nil, errNotShared
+		}
 		return nil, errors.New("云端授权无效，请更新访问令牌")
 	default:
 		return nil, fmt.Errorf("云端暂时不可用（HTTP %d）", resp.StatusCode)

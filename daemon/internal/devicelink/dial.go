@@ -26,7 +26,7 @@ const (
 	probeSlowest = 5 * time.Minute
 )
 
-var errUnreachable = errors.New("暂时找不到这台设备，请确认两台设备在同一网络且 Coursive 已打开")
+var ErrUnreachable = errors.New("暂时找不到这台设备，请确认两台设备在同一网络且 Coursive 已打开")
 
 // race tries every address at once, a little apart, and keeps the first that
 // answers with the expected certificate. Another machine may have taken an
@@ -73,12 +73,42 @@ func (n *Node) race(ctx context.Context, addresses []string, config *tls.Config)
 		}()
 		return r.conn, r.address, nil
 	}
-	return nil, "", errors.Join(errUnreachable, failed)
+	return nil, "", errors.Join(ErrUnreachable, failed)
 }
 
-// transport reaches the device with this certificate wherever it is now.
-// found receives the address that worked.
-func (n *Node) transport(id string, addresses func() []string, found func(string)) (*http.Transport, error) {
+// dialer sends requests to the device with one certificate, wherever it is now.
+// It does not offer CloseIdleConnections, because one user of a link must not
+// end it for the others.
+type dialer struct {
+	http *http.Transport
+	dial func(context.Context) (net.Conn, error)
+}
+
+func (d *dialer) RoundTrip(r *http.Request) (*http.Response, error) {
+	resp, err := d.http.RoundTrip(r)
+	if err != nil && !errors.Is(err, ErrUnreachable) && d.refused(r.Context()) {
+		err = ErrRemoved
+	}
+	return resp, err
+}
+
+// refused tells whether the other side turns this device's certificate away.
+// TLS 1.3 says so only after the handshake, and a request already on its way
+// can lose that answer. So this connects again and only listens.
+func (d *dialer) refused(ctx context.Context) bool {
+	conn, err := d.dial(ctx)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = conn.Close() }()
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_, err = conn.Read(make([]byte, 1))
+	return err != nil && strings.Contains(err.Error(), "remote error: tls: bad certificate")
+}
+
+// dialer reaches a certificate at any of its addresses. found receives the
+// address that worked.
+func (n *Node) dialer(id string, addresses func() []string, found func(string)) (*dialer, error) {
 	t, err := cloudsync.Pinned(id)
 	if err != nil {
 		return nil, err
@@ -87,18 +117,19 @@ func (n *Node) transport(id string, addresses func() []string, found func(string
 	config.ServerName = serverName
 	config.Certificates = n.identity.Certificates
 	config.NextProtos = []string{"h2"}
+	d := &dialer{http: t, dial: func(ctx context.Context) (net.Conn, error) {
+		conn, address, err := n.race(ctx, addresses(), config)
+		if err == nil {
+			found(address)
+		}
+		return conn, err
+	}}
 	t.ForceAttemptHTTP2 = true
 	t.MaxIdleConnsPerHost = 1
 	// Notices a dead path without waiting for the next request to time out.
 	t.HTTP2 = &http.HTTP2Config{SendPingTimeout: 15 * time.Second, PingTimeout: 10 * time.Second}
-	t.DialTLSContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
-		conn, address, err := n.race(ctx, addresses(), config)
-		if err == nil && found != nil {
-			found(address)
-		}
-		return conn, err
-	}
-	return t, nil
+	t.DialTLSContext = func(ctx context.Context, _, _ string) (net.Conn, error) { return d.dial(ctx) }
+	return d, nil
 }
 
 // Transport sends requests to a paired device. Any host in a URL reaches it.
@@ -108,10 +139,10 @@ func (n *Node) Transport(id string) (http.RoundTripper, error) {
 	if n.peers[id] == nil {
 		return nil, ErrUnknown
 	}
-	if t := n.dialers[id]; t != nil {
-		return t, nil
+	if d := n.dialers[id]; d != nil {
+		return d, nil
 	}
-	t, err := n.transport(id, func() []string {
+	d, err := n.dialer(id, func() []string {
 		n.mu.Lock()
 		defer n.mu.Unlock()
 		if p := n.peers[id]; p != nil {
@@ -128,14 +159,8 @@ func (n *Node) Transport(id string) (http.RoundTripper, error) {
 	if err != nil {
 		return nil, err
 	}
-	n.dialers[id] = t
-	return t, nil
-}
-
-// refused tells whether the other side turned the certificate away, as it does
-// after the learner removed this device there.
-func refused(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "remote error: tls: bad certificate")
+	n.dialers[id] = d
+	return d, nil
 }
 
 // Hello asks a peer how to reach it from now on.
@@ -156,8 +181,8 @@ func (n *Node) Hello(ctx context.Context, id string) error {
 	}
 	news := false
 	switch {
-	case refused(err) || err == nil && status == http.StatusForbidden:
-		err = errRemoved
+	case errors.Is(err, ErrRemoved) || err == nil && status == http.StatusForbidden:
+		err = ErrRemoved
 		news = !p.Refused
 		p.Refused = true
 		delete(n.online, id)
@@ -171,7 +196,7 @@ func (n *Node) Hello(ctx context.Context, id string) error {
 	default:
 		_, news = n.online[id]
 		delete(n.online, id)
-		err = errors.Join(errUnreachable, err)
+		err = errors.Join(ErrUnreachable, err)
 	}
 	if news {
 		_ = n.saveLocked()
@@ -303,7 +328,7 @@ func (n *Node) CancelJoin() {
 
 func (n *Node) enter(ctx context.Context, invite invitation, j *joining) (string, error) {
 	reached := ""
-	t, err := n.transport(invite.digest, func() []string { return invite.addresses }, func(address string) {
+	t, err := n.dialer(invite.digest, func() []string { return invite.addresses }, func(address string) {
 		n.mu.Lock()
 		defer n.mu.Unlock()
 		reached = address
@@ -311,7 +336,7 @@ func (n *Node) enter(ctx context.Context, invite invitation, j *joining) (string
 	if err != nil {
 		return "failed", ErrInvitation
 	}
-	defer t.CloseIdleConnections()
+	defer t.http.CloseIdleConnections()
 	self := n.Self()
 	n.mu.Lock()
 	listening, port := n.server != nil, n.port
@@ -322,10 +347,10 @@ func (n *Node) enter(ctx context.Context, invite invitation, j *joining) (string
 	}
 	status, err := call(ctx, t, http.MethodPost, "/link/v1/enrol", in, nil)
 	switch {
-	case refused(err) || err == nil && status == http.StatusForbidden:
+	case errors.Is(err, ErrRemoved) || err == nil && status == http.StatusForbidden:
 		return "failed", ErrInvitation
 	case err != nil:
-		return "failed", errUnreachable
+		return "failed", ErrUnreachable
 	case status != http.StatusAccepted:
 		return "failed", ErrInvitation
 	}
@@ -340,7 +365,7 @@ func (n *Node) enter(ctx context.Context, invite invitation, j *joining) (string
 			return "failed", errors.New("对方没有在五分钟内确认，请重新配对")
 		}
 		switch {
-		case refused(err) || err == nil && status == http.StatusForbidden:
+		case errors.Is(err, ErrRemoved) || err == nil && status == http.StatusForbidden:
 			return "declined", nil
 		case err != nil: // A lost connection does not lose the answer.
 			select {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -17,11 +18,11 @@ import (
 
 func device(t *testing.T, name string) *Node {
 	t.Helper()
-	n, err := Open(t.TempDir())
+	n, err := Open(t.TempDir(), "0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	n.port, n.desktop = "0", true
+	n.desktop = true
 	n.Name = func() string { return name }
 	t.Cleanup(n.Close)
 	return n
@@ -92,10 +93,9 @@ func TestRemovingOneDeviceRefusesOnlyThatDevice(t *testing.T) {
 	if err := desk.Remove(phone.id); err != nil {
 		t.Fatal(err)
 	}
-	until(t, "the phone to learn it was removed", func() bool {
-		_ = phone.Hello(t.Context(), desk.id)
-		return phone.Devices().Paired[0].State == "removed"
-	})
+	if err := phone.Hello(t.Context(), desk.id); !errors.Is(err, ErrRemoved) || phone.Devices().Paired[0].State != "removed" {
+		t.Fatalf("a removed device: %v %+v", err, phone.Devices().Paired)
+	}
 	if err := tablet.Hello(t.Context(), desk.id); err != nil {
 		t.Fatalf("the other device was cut off too: %v", err)
 	}
@@ -202,7 +202,7 @@ func TestATokenClientCannotReachALink(t *testing.T) {
 	if _, err := get("/v1/"); err == nil {
 		t.Fatal("answered a token client without hosting one")
 	}
-	if err = desk.Legacy(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "legacy "+r.URL.Path) })); err != nil {
+	if err = desk.Serve(nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "legacy "+r.URL.Path) })); err != nil {
 		t.Fatal(err)
 	}
 	if body, err := get("/link/v1/hello"); err != nil || body != "legacy /link/v1/hello" {
@@ -221,7 +221,7 @@ func TestATokenClientCannotReachALink(t *testing.T) {
 		_ = conn.Close()
 	}
 	// Hosting ends without ending the link.
-	if err = desk.Legacy(nil); err != nil {
+	if err = desk.Serve(nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err = phone.Hello(t.Context(), desk.id); err != nil {
@@ -233,11 +233,11 @@ func TestATokenClientCannotReachALink(t *testing.T) {
 // the certificate tells which one is right.
 func TestADeviceIsFoundAtItsNewAddress(t *testing.T) {
 	data := t.TempDir()
-	desk, err := Open(data)
+	desk, err := Open(data, "0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	desk.port, desk.desktop = "0", true
+	desk.desktop = true
 	phone, impostor := device(t, "Phone"), device(t, "Desk")
 	pair(t, desk, phone, Grants{Presence: true})
 	id := desk.id
@@ -246,11 +246,11 @@ func TestADeviceIsFoundAtItsNewAddress(t *testing.T) {
 		t.Fatalf("a closed device answered: %v", err)
 	}
 	// The same computer after a restart, elsewhere.
-	if desk, err = Open(data); err != nil {
+	if desk, err = Open(data, "0"); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(desk.Close)
-	desk.port, desk.desktop = "0", true
+	desk.desktop = true
 	if err = desk.Resume(); err != nil || desk.id != id || len(desk.Devices().Paired) != 1 {
 		t.Fatalf("after a restart: %v %+v", err, desk.Devices())
 	}

@@ -225,8 +225,10 @@ func (s *Service) controlAvailable() bool {
 }
 
 type config struct {
-	TLSPin      string `json:"tls_pin,omitempty"`
-	Embedded    bool   `json:"embedded,omitempty"`
+	TLSPin   string `json:"tls_pin,omitempty"`
+	Embedded bool   `json:"embedded,omitempty"`
+	// Linked reaches the paired device whose certificate is TLSPin.
+	Linked      bool   `json:"linked,omitempty"`
 	BoundTarget string `json:"bound_target,omitempty"`
 	BackupOnly  bool   `json:"backup_only,omitempty"`
 	FullLibrary bool   `json:"full_library_confirmed,omitempty"`
@@ -263,18 +265,27 @@ func (c config) configured() bool {
 	return c.URL != "" || c.Kind == "folder" && (c.LocalFolder != "" || c.BridgeURL != "")
 }
 
+func (c config) peer() string {
+	if c.Linked {
+		return c.TLSPin
+	}
+	return ""
+}
+
 // Settings are the user-editable part of the sync configuration.
 type Settings struct {
 	ConfirmGeneration uint64 `json:"confirm_generation,omitempty"`
 	TLSPin            string `json:"tls_pin,omitempty"`
 	Pair              string `json:"pair,omitempty"`
-	embedded          bool
-	Adopt             bool   `json:"adopt,omitempty"`
-	Switch            bool   `json:"switch,omitempty"`
-	Cancel            uint64 `json:"cancel_switch,omitempty"`
-	RestoreBridge     bool   `json:"restore_bridge,omitempty"`
-	Kind              string `json:"kind,omitempty"`
-	LocalFolder       string `json:"local_folder,omitempty"`
+	// Peer is the ID of a paired device that hosts the library.
+	Peer          string `json:"peer,omitempty"`
+	embedded      bool
+	Adopt         bool   `json:"adopt,omitempty"`
+	Switch        bool   `json:"switch,omitempty"`
+	Cancel        uint64 `json:"cancel_switch,omitempty"`
+	RestoreBridge bool   `json:"restore_bridge,omitempty"`
+	Kind          string `json:"kind,omitempty"`
+	LocalFolder   string `json:"local_folder,omitempty"`
 
 	BridgeURL   string  `json:"bridge_url,omitempty"`
 	BridgeToken string  `json:"bridge_token,omitempty"`
@@ -312,8 +323,10 @@ type Result struct {
 }
 
 type Status struct {
-	TLSPin                   string     `json:"tls_pin,omitempty"`
-	Embedded                 bool       `json:"embedded,omitempty"`
+	TLSPin   string `json:"tls_pin,omitempty"`
+	Embedded bool   `json:"embedded,omitempty"`
+	// Peer is the paired device this one syncs with.
+	Peer                     string     `json:"peer,omitempty"`
 	Switching                *Switching `json:"switching,omitempty"`
 	BackupOnly               bool       `json:"backup_only,omitempty"`
 	FolderVersion            int        `json:"folderVersion"`
@@ -615,7 +628,7 @@ func (s *Service) Status() Status {
 	if kind == "" {
 		kind = "webdav"
 	}
-	return Status{TLSPin: c.TLSPin, Embedded: c.Embedded, Switching: s.switching, BackupOnly: c.BackupOnly, FolderVersion: folderVersion, Kind: kind, LocalFolder: c.LocalFolder, Configured: c.configured(), URL: c.URL, User: c.User, HasPassword: c.Pass != "", Folder: c.Folder,
+	return Status{TLSPin: c.TLSPin, Embedded: c.Embedded, Peer: c.peer(), Switching: s.switching, BackupOnly: c.BackupOnly, FolderVersion: folderVersion, Kind: kind, LocalFolder: c.LocalFolder, Configured: c.configured(), URL: c.URL, User: c.User, HasPassword: c.Pass != "", Folder: c.Folder,
 		ScopeConfirmationPending: c.configured() && !c.FullLibrary, Auto: c.Auto && c.FullLibrary, Media: c.Media, Video: c.Video, Device: s.deviceName(), Files: len(c.Base), Running: s.running,
 		Progress: s.progress, Last: c.Last}
 }

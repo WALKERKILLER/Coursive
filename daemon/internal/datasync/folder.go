@@ -44,6 +44,14 @@ func (s *Service) configureFolder(ctx context.Context, in Settings, epoch uint64
 			return Status{}, err
 		}
 	}
+	if in.Peer != "" {
+		if in.Kind != "cloud" || in.Pair != "" {
+			return Status{}, errLineage
+		}
+		// The address names the device, so a new network address is still the
+		// same exchange.
+		in.URL, in.User, in.Folder, in.TLSPin, in.Pass = "https://"+in.Peer+"/", "owner", "Coursive", in.Peer, new(string)
+	}
 	kind := "folder"
 	if in.URL != "" {
 		kind = "webdav"
@@ -54,7 +62,7 @@ func (s *Service) configureFolder(ctx context.Context, in Settings, epoch uint64
 	if in.Kind == "cloud" && strings.TrimSpace(in.URL) == "" {
 		return Status{}, errors.New("请填写云服务地址")
 	}
-	c := config{TLSPin: in.TLSPin, Embedded: in.embedded, FullLibrary: true, Kind: kind, BridgeURL: in.BridgeURL, Auto: in.Auto, Video: s.folderVideo(in.Video)}
+	c := config{TLSPin: in.TLSPin, Embedded: in.embedded, Linked: in.Peer != "", FullLibrary: true, Kind: kind, BridgeURL: in.BridgeURL, Auto: in.Auto, Video: s.folderVideo(in.Video)}
 	pass := ""
 	// Verify the destination before replacing the active configuration.
 	if addr := strings.TrimSpace(in.URL); addr != "" {
@@ -159,7 +167,15 @@ func (s *Service) configureFolder(ctx context.Context, in Settings, epoch uint64
 	}
 	c.PendingSave = s.cfg.PendingSave
 	c.refreshState = s.cfg.refreshState
-	if s.cfg.configured() && s.cfg.targetID() == c.targetID() {
+	same := s.cfg.configured() && s.cfg.targetID() == c.targetID()
+	if !same {
+		var err error
+		if same, err = s.keepBaseline(s.cfg, c); err != nil {
+			s.mu.Unlock()
+			return Status{}, err
+		}
+	}
+	if same {
 		c.Base, c.Last, c.PendingSave = s.cfg.Base, s.cfg.Last, s.cfg.PendingSave
 		if in.RestoreBridge {
 			c.FullLibrary, c.Auto, c.Video = s.cfg.FullLibrary, s.cfg.Auto, s.cfg.Video

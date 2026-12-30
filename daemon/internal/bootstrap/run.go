@@ -270,7 +270,7 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 	g.closeWith(func() { mgr.WaitActive(); srv.WaitStudyMedia() })
 	srv.Notion = &notion.Service{Path: filepath.Join(dataDir, "notion.json"), Docs: srv.NotionDocs, Publish: bus.Publish,
 		HC: &http.Client{Timeout: 2 * time.Minute, Transport: transport}}
-	link, err := devicelink.Open(dataDir)
+	link, err := devicelink.Open(dataDir, devicelink.Port)
 	if err != nil {
 		// Only sync between devices needs it. The library stays usable.
 		slog.Warn("device links unavailable", "err", err)
