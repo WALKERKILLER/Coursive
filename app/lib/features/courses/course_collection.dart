@@ -759,7 +759,7 @@ class CourseRowState extends State<CourseRow> {
                                 color: s.primary,
                                 backgroundColor: s.primaryContainer.withValues(alpha: 0.5),
                                 minHeight: 3,
-                                borderRadius: BorderRadius.circular(2),
+                                borderRadius: Corners.all(Corners.xxs),
                               ),
                             ),
                             const SizedBox(width: Space.sm),

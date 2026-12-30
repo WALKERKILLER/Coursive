@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_state.dart';
 import '../../l10n/app_localizations.dart';
+import '../../theme/tokens.dart';
 import '../library/canvas_navigation.dart';
 import '../study_canvas/scope/canvas_toolbar_layout.dart';
 import '../../widgets/states.dart';
@@ -37,6 +38,8 @@ class ExternalActionInbox with WidgetsBindingObserver {
       _connectionChanged();
     });
   }
+
+  static final _controlCorners = Corners.all(Corners.sm + Space.xxs);
 
   final Future<void> Function(BuildContext, Map) navigate;
   String? _opening;
@@ -259,7 +262,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                     elevation: 6,
                     shadowColor: cs.shadow.withValues(alpha: 0.14),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: Corners.all(Corners.full),
                       side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.65)),
                     ),
                     clipBehavior: Clip.antiAlias,
@@ -294,7 +297,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                       elevation: 8,
                       shadowColor: cs.shadow.withValues(alpha: 0.15),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: Corners.all(Corners.lg),
                         side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.65)),
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -312,7 +315,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                                   height: 30,
                                   decoration: BoxDecoration(
                                     color: cs.primaryContainer.withValues(alpha: 0.75),
-                                    borderRadius: BorderRadius.circular(10),
+                                    borderRadius: _controlCorners,
                                   ),
                                   child: Icon(
                                     cloud ? Icons.cloud_upload_outlined : Icons.verified_user_outlined,
@@ -344,7 +347,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                               Padding(
                                 padding: const EdgeInsets.only(top: 10),
                                 child: InkWell(
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: _controlCorners,
                                   onTap: () {
                                     _trusted = !_trusted;
                                     _bannerEntry?.markNeedsBuild();
@@ -353,7 +356,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                     decoration: BoxDecoration(
                                       color: cs.surfaceContainerLow,
-                                      borderRadius: BorderRadius.circular(10),
+                                      borderRadius: _controlCorners,
                                     ),
                                     child: Row(
                                       children: [
@@ -545,7 +548,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                     elevation: 6,
                     shadowColor: cs.shadow.withValues(alpha: 0.14),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: Corners.all(Corners.lg),
                       side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.65)),
                     ),
                     clipBehavior: Clip.antiAlias,

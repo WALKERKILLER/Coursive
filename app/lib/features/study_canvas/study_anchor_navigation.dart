@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import 'model/anchor_graph.dart';
 import '../../core/reference_navigation.dart';
@@ -240,7 +241,7 @@ mixin StudyAnchorNavigation on EvidenceBase {
             key: ValueKey(peek.drawer ? 'anchor-drawer' : 'anchor-preview'),
             color: colors.surfaceContainerHigh,
             elevation: 6,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: Corners.all(Corners.lg + Space.xxs),
             clipBehavior: Clip.antiAlias,
             child: SingleChildScrollView(
               primary: false,

@@ -459,7 +459,7 @@ class _SettingsPageState extends State<SettingsPage> {
         SettingsGroup(
           title: l10n.assetParse,
           leading: ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: Corners.all(Corners.xs),
             child: Image.asset('assets/brands/mineru.png', width: 18, height: 18),
           ),
           children: const [MinerUSettings()],

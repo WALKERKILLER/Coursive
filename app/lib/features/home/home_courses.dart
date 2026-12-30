@@ -239,7 +239,7 @@ class _CourseBannerState extends State<_CourseBanner> {
                 color: s.primary,
                 backgroundColor: s.primaryContainer.withValues(alpha: 0.5),
                 minHeight: 4,
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: Corners.all(Corners.xs),
               ),
             ),
             const SizedBox(width: Space.sm),
