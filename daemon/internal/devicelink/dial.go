@@ -280,9 +280,16 @@ func (n *Node) Run(ctx context.Context) {
 		results := make([]error, len(due))
 		var calls sync.WaitGroup
 		for i, id := range due {
-			calls.Go(func() { results[i] = n.Hello(ctx, id) })
+			calls.Go(func() {
+				if results[i] = n.Hello(ctx, id); results[i] == nil {
+					_ = n.meet(ctx, id)
+				}
+			})
 		}
 		calls.Wait()
+		if n.moved.Swap(false) {
+			n.Meet(ctx)
+		}
 		for i, id := range due {
 			if results[i] == nil {
 				wait[id] = probeOnline

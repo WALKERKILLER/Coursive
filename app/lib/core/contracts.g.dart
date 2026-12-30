@@ -348,6 +348,57 @@ class Invitation {
   final int expiresAt;
 }
 
+class PlaceElsewhere {
+  const PlaceElsewhere({
+    required this.deviceId,
+    required this.deviceName,
+    required this.platform,
+    required this.title,
+    this.lectureId,
+    required this.positionMs,
+    this.canvasId,
+    this.viewport,
+    required this.ageMs,
+    required this.arrived,
+  });
+
+  factory PlaceElsewhere.fromJson(Map json) => PlaceElsewhere(
+    deviceId: json['device_id'] as String,
+    deviceName: json['device_name'] as String,
+    platform: json['platform'] as String,
+    title: json['title'] as String,
+    lectureId: json['lecture_id'] == null ? null : json['lecture_id'] as String,
+    positionMs: json['position_ms'] as int,
+    canvasId: json['canvas_id'] == null ? null : json['canvas_id'] as String,
+    viewport: json['viewport'] == null ? null : [for (final e in json['viewport'] as List) (e as num).toDouble()],
+    ageMs: json['age_ms'] as int,
+    arrived: json['arrived'] as bool,
+  );
+
+  final String deviceId;
+  final String deviceName;
+  final String platform;
+  final String title;
+  final String? lectureId;
+  final int positionMs;
+  final String? canvasId;
+  final List<double>? viewport;
+  final int ageMs;
+  final bool arrived;
+}
+
+class PlacesElsewhere {
+  const PlacesElsewhere({
+    required this.places,
+  });
+
+  factory PlacesElsewhere.fromJson(Map json) => PlacesElsewhere(
+    places: [for (final e in json['places'] as List) PlaceElsewhere.fromJson(e as Map)],
+  );
+
+  final List<PlaceElsewhere> places;
+}
+
 class InviteDevice {
   const InviteDevice({
     required this.usb,

@@ -77,6 +77,7 @@ func (n *Node) routes() http.Handler {
 		n.mu.Unlock()
 		reply(w, http.StatusOK, welcome{Device: n.Self(), Grants: grants, Addresses: candidates(port)})
 	}))
+	link.HandleFunc("POST /link/v1/presence", n.paired(n.presence))
 	link.HandleFunc("/v1/", n.paired(func(w http.ResponseWriter, r *http.Request) {
 		n.mu.Lock()
 		replica := n.replica

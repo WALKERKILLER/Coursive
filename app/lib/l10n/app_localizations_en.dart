@@ -12168,4 +12168,36 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get devicesCameraDenied =>
       'Camera access is off. Allow it for Coursive in system settings, or go back and enter the code.';
+
+  @override
+  String get continueHere => 'Continue here';
+
+  @override
+  String continueFrom(String device, String ago) {
+    return 'Open on $device · $ago';
+  }
+
+  @override
+  String get continueUnknown => 'Not on this device yet';
+
+  @override
+  String continueWait(String device) {
+    return 'Waiting for the latest changes from $device';
+  }
+
+  @override
+  String get continueWaitBody =>
+      'It opens as soon as they arrive. You can also open the version on this device now. It keeps syncing.';
+
+  @override
+  String get continueWaitNew => 'This is not on this device yet. It opens as soon as it arrives.';
+
+  @override
+  String get continueLocal => 'Open this version';
+
+  @override
+  String get devicesPresence => 'Share where I left off';
+
+  @override
+  String get devicesPresenceHint => 'This device can continue the canvas or lecture I last had open here';
 }

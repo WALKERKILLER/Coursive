@@ -27,6 +27,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -99,6 +100,10 @@ type Node struct {
 	Name func() string
 	// Changed runs after pairing or reachability changed.
 	Changed func()
+	// Here is where the learner last was on this device, or nil.
+	Here func() *Place
+	// Elsewhere runs after a peer reported another lecture or canvas.
+	Elsewhere func()
 
 	port     string
 	desktop  bool
@@ -118,6 +123,8 @@ type Node struct {
 	legacy   http.Handler
 	replica  http.Handler
 	dialers  map[string]*dialer
+	places   map[string]heldPlace
+	moved    atomic.Bool
 }
 
 // Open reads the identity and the peers below the private data directory.
@@ -141,7 +148,7 @@ func Open(dataDir, port string) (*Node, error) {
 		port: port, desktop: runtime.GOOS == "darwin" || runtime.GOOS == "windows" || runtime.GOOS == "linux" && os.Getenv("COURSIVE_DEVICE") == "",
 		root: root, data: data,
 		peers: map[string]*peer{}, online: map[string]time.Time{}, invites: map[string]time.Time{},
-		requests: map[string]*request{}, conns: map[net.Conn]string{}, dialers: map[string]*dialer{},
+		requests: map[string]*request{}, conns: map[net.Conn]string{}, dialers: map[string]*dialer{}, places: map[string]heldPlace{},
 	}
 	if n.identity, n.id, err = cloudsync.Identity(root); err == nil {
 		err = n.load()
@@ -300,7 +307,9 @@ func (n *Node) Answer(id string, accept bool, grants Grants) error {
 
 // Allow changes what a peer may do here.
 func (n *Node) Allow(id string, grants Grants) error {
-	return n.edit(id, func(p *peer) { p.Grants = grants })
+	err := n.edit(id, func(p *peer) { p.Grants = grants })
+	n.Moved() // Shares or withdraws this device's place.
+	return err
 }
 
 func (n *Node) edit(id string, change func(*peer)) error {
@@ -338,6 +347,7 @@ func (n *Node) Remove(id string) error {
 		return err
 	}
 	delete(n.online, id)
+	delete(n.places, id)
 	delete(n.requests, id)
 	transport := n.dialers[id]
 	delete(n.dialers, id)

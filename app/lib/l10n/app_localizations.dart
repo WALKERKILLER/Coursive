@@ -21892,6 +21892,60 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'没有相机权限。请在系统设置中允许 Coursive 使用相机，或返回并输入配对码。'**
   String get devicesCameraDenied;
+
+  /// No description provided for @continueHere.
+  ///
+  /// In zh, this message translates to:
+  /// **'在此继续'**
+  String get continueHere;
+
+  /// No description provided for @continueFrom.
+  ///
+  /// In zh, this message translates to:
+  /// **'在「{device}」上打开 · {ago}'**
+  String continueFrom(String device, String ago);
+
+  /// No description provided for @continueUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'尚未同步到本机的内容'**
+  String get continueUnknown;
+
+  /// No description provided for @continueWait.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在等待「{device}」的最新修改'**
+  String continueWait(String device);
+
+  /// No description provided for @continueWaitBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改到达后会自动打开。也可以先打开本机已有的版本，之后仍会同步。'**
+  String get continueWaitBody;
+
+  /// No description provided for @continueWaitNew.
+  ///
+  /// In zh, this message translates to:
+  /// **'这项内容还没有同步到本机，到达后会自动打开。'**
+  String get continueWaitNew;
+
+  /// No description provided for @continueLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开本机版本'**
+  String get continueLocal;
+
+  /// No description provided for @devicesPresence.
+  ///
+  /// In zh, this message translates to:
+  /// **'共享上次打开的位置'**
+  String get devicesPresence;
+
+  /// No description provided for @devicesPresenceHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台设备可以接着打开我在本机看的画布或课程'**
+  String get devicesPresenceHint;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -50,7 +50,7 @@ A remote approval names the card and the digest of its operation. A changed, ans
 
 ### Handoff
 
-- Presence holds device, space, canvas or lecture, position, camera and time. It is held in memory, expires, and is excluded from files, logs and sync. The learner can turn it off per device.
+- Presence holds device, canvas or lecture, position, camera, age and the newest changes of the canvas. It is held in memory, expires, and is excluded from files, logs and sync. The learner can turn it off per device.
 - **Continue here** waits for the revision that the other device reported. If it has not arrived, the app names the device and offers to open the version already present. Two devices may keep the same canvas open. Concurrent edits follow replication v5.
 
 ### Remote work
@@ -104,3 +104,5 @@ Devices page: [app tests](../../app/test/devices_page_test.dart) cover the code,
 Known gaps: a device that is away while the computer's only address changes cannot learn the new one and has to scan again. The number of changed items waiting for an offline device appears only on the device that syncs with it, not yet on the computer that shares the library. The shared token is not rotated yet. The camera, USB and background behaviour have not been tried on real devices.
 
 The rest is pending.
+
+Presence and handoff: [node tests](../../daemon/internal/devicelink/presence_test.go) trade places only with the grant, take them back when it ends, expire them and refuse malformed ones. [A server test](../../daemon/internal/server/places_test.go) follows a canvas between two libraries: offered as not arrived after an edit, as arrived after the sync, and not at all once the other device was used later. Between two daemons on one Linux machine, an edit counted as arrived 260 ms after its save. [Page tests](../../app/test/continue_elsewhere_test.dart) cover the card on Home and the wait. Two real devices were not tried. A place is lost when the daemon restarts.

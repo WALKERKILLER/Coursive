@@ -12065,4 +12065,35 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get devicesCameraDenied => '没有相机权限。请在系统设置中允许 Coursive 使用相机，或返回并输入配对码。';
+
+  @override
+  String get continueHere => '在此继续';
+
+  @override
+  String continueFrom(String device, String ago) {
+    return '在「$device」上打开 · $ago';
+  }
+
+  @override
+  String get continueUnknown => '尚未同步到本机的内容';
+
+  @override
+  String continueWait(String device) {
+    return '正在等待「$device」的最新修改';
+  }
+
+  @override
+  String get continueWaitBody => '修改到达后会自动打开。也可以先打开本机已有的版本，之后仍会同步。';
+
+  @override
+  String get continueWaitNew => '这项内容还没有同步到本机，到达后会自动打开。';
+
+  @override
+  String get continueLocal => '打开本机版本';
+
+  @override
+  String get devicesPresence => '共享上次打开的位置';
+
+  @override
+  String get devicesPresenceHint => '这台设备可以接着打开我在本机看的画布或课程';
 }
