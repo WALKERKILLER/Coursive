@@ -100,7 +100,7 @@ func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Rea
 		req.Header.Set("Content-Encoding", "gzip")
 	}
 	resp, err := f.client.Do(req)
-	for _, known := range []error{devicelink.ErrUnreachable, devicelink.ErrRemoved} {
+	for _, known := range []error{devicelink.ErrUnreachable, devicelink.ErrRemoved, devicelink.ErrReplaced} {
 		if errors.Is(err, known) {
 			return nil, known // Without the addresses that were tried.
 		}

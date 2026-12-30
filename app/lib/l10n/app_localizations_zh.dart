@@ -11945,6 +11945,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get devicesRemovedHere => '对方已移除这台设备，请重新配对';
 
   @override
+  String get devicesCopied => '应用资料的另一份副本正在连接，这一份已停止同步';
+
+  @override
+  String get devicesUseCopy => '改用这一份';
+
+  @override
   String devicesOffline(String time) {
     return '离线 · 上次连接 $time';
   }

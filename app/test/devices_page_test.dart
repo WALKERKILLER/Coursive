@@ -59,6 +59,8 @@ class FakeDaemon {
         };
       case ('POST', '/api/devices/join'):
         joining = {'id': 'desk', 'state': 'waiting', 'name': '', 'error': ''};
+      case ('POST', '/api/devices/claim'):
+        break;
       case ('DELETE', '/api/devices/join'):
         joining = null;
       case ('PUT', '/api/sync'):
@@ -232,6 +234,10 @@ void main() {
     expect(find.text(l10n.commonRetry), findsOneWidget);
     await shows(l10n.devicesOffline(l10n.timeJustNow), {}, state: 'offline');
     await shows(l10n.devicesRemovedHere, {}, state: 'removed');
+    await shows(l10n.devicesCopied, {}, state: 'replaced');
+    await tester.tap(find.text(l10n.devicesUseCopy));
+    await tester.pumpAndSettle();
+    expect(daemon.calls.where((c) => c.$1 == 'POST').last.$2, '/api/devices/claim');
   });
 
   testWidgets('each permission changes alone', (tester) async {
