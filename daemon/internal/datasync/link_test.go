@@ -136,3 +136,63 @@ func TestPairedDevicesSyncWithoutTheSharedToken(t *testing.T) {
 		t.Fatal("the message names an address")
 	}
 }
+
+// The other device may be away for days. What waits for it is known here.
+func TestUnsentCountsWhatChangedWithoutAConnection(t *testing.T) {
+	host, phone, tablet := newDevice(t), newDevice(t), newDevice(t)
+	desk, address := linkNode(t, host.Service)
+	if _, err := phone.Unsent(t.Context()); !errors.Is(err, ErrNotConfigured) {
+		t.Fatalf("without a connection: %v", err)
+	}
+	token := strings.Repeat("a", 40)
+	if _, err := host.listen(token); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(host.StopHost)
+	settings := Settings{Kind: "cloud", URL: "https://" + address, TLSPin: desk.ID(), User: "owner", Pass: &token, Folder: "Coursive"}
+	awaitSwitch(t, phone.Service, settings)
+
+	expect := func(when string, want Unsent) {
+		t.Helper()
+		if got, err := phone.Unsent(t.Context()); err != nil || got != want {
+			t.Fatalf("%s: %+v %v", when, got, err)
+		}
+	}
+	const notes, slides = "library/" + testContent + "notes/", "library/" + testContent + "slides/"
+	phone.write(t, notes+"one.md", "one", time.Hour)
+	phone.write(t, notes+"two.md", "two", time.Hour)
+	phone.write(t, slides+"a.md", "a", time.Hour)
+	phone.write(t, slides+"b.md", "b", time.Hour)
+	phone.sync(t)
+	const received = "library/" + testContent + "tablet/c.md"
+	awaitSwitch(t, tablet.Service, settings)
+	tablet.write(t, received, "c", 2*time.Hour)
+	tablet.sync(t)
+	phone.sync(t)
+	if phone.read(received) != "c" {
+		t.Fatal("the other device's file did not arrive")
+	}
+	desk.Close()
+	expect("after a sync", Unsent{Known: true})
+
+	touched, _ := phone.Roots.Abs(slides + "a.md")
+	if err := os.Chtimes(touched, time.Now(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	expect("the same bytes with another time", Unsent{Known: true})
+	phone.write(t, notes+"one.md", "1ne", time.Minute)
+	expect("an edit of the same size", Unsent{Known: true, Items: 1})
+	phone.write(t, notes+"three.md", "three", time.Minute)
+	expect("a second file of the same entry", Unsent{Known: true, Items: 1})
+	phone.write(t, notes+"clip.mp4", "video", time.Minute)
+	if err := os.Remove(touched); err != nil {
+		t.Fatal(err)
+	}
+	expect("a removed file", Unsent{Known: true, Items: 2})
+	phone.write(t, "library/"+testContent+"films/clip.mp4", "video", time.Minute)
+	expect("a video that stays on this device", Unsent{Known: true, Items: 2})
+	if _, err := phone.Sync(t.Context()); err == nil {
+		t.Fatal("the closed device answered")
+	}
+	expect("after a failed round", Unsent{Known: true, Items: 2})
+}
