@@ -95,6 +95,8 @@ type Server struct {
 	desk                     deskSessions
 	bridge                   appBridge
 	views                    uiViews
+	remote                   remoteCards
+	work                     remoteWork
 	commands                 uiCommands
 	syncMu                   sync.Mutex
 	courseDone               chan struct{}

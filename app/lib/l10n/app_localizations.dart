@@ -21952,6 +21952,210 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'没有相机权限。请在系统设置中允许 Coursive 使用相机，或返回并输入配对码。'**
   String get devicesCameraDenied;
+
+  /// No description provided for @continueHere.
+  ///
+  /// In zh, this message translates to:
+  /// **'在此继续'**
+  String get continueHere;
+
+  /// No description provided for @continueFrom.
+  ///
+  /// In zh, this message translates to:
+  /// **'在「{device}」上打开 · {ago}'**
+  String continueFrom(String device, String ago);
+
+  /// No description provided for @continueUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'尚未同步到本机的内容'**
+  String get continueUnknown;
+
+  /// No description provided for @continueWait.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在等待「{device}」的最新修改'**
+  String continueWait(String device);
+
+  /// No description provided for @continueWaitBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改到达后会自动打开。也可以先打开本机已有的版本，之后仍会同步。'**
+  String get continueWaitBody;
+
+  /// No description provided for @continueWaitNew.
+  ///
+  /// In zh, this message translates to:
+  /// **'这项内容还没有同步到本机，到达后会自动打开。'**
+  String get continueWaitNew;
+
+  /// No description provided for @continueLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开本机版本'**
+  String get continueLocal;
+
+  /// No description provided for @devicesPresence.
+  ///
+  /// In zh, this message translates to:
+  /// **'共享上次打开的位置'**
+  String get devicesPresence;
+
+  /// No description provided for @devicesPresenceHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台设备可以接着打开我在本机看的画布或课程'**
+  String get devicesPresenceHint;
+
+  /// No description provided for @remoteCardFrom.
+  ///
+  /// In zh, this message translates to:
+  /// **'来自「{device}」'**
+  String remoteCardFrom(String device);
+
+  /// No description provided for @remoteCardLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'请在「{device}」上确认'**
+  String remoteCardLocal(String device);
+
+  /// No description provided for @devicesApprove.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许处理助手的请求'**
+  String get devicesApprove;
+
+  /// No description provided for @devicesApproveHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机上等待确认的操作也会显示在这台设备，可以同意或忽略。授权设置、账号和云端上传仍需在本机确认'**
+  String get devicesApproveHint;
+
+  /// No description provided for @devicesRun.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许交给本机处理任务'**
+  String get devicesRun;
+
+  /// No description provided for @devicesRunHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台设备可以让本机下载 PPT 截图或转写课程，完成后同步过去。使用本机的登录状态、转写设置和存储空间'**
+  String get devicesRunHint;
+
+  /// No description provided for @remoteWorkHere.
+  ///
+  /// In zh, this message translates to:
+  /// **'在这台设备上'**
+  String get remoteWorkHere;
+
+  /// No description provided for @remoteWorkOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'交给「{device}」'**
+  String remoteWorkOn(Object device);
+
+  /// No description provided for @remoteWorkOnOffline.
+  ///
+  /// In zh, this message translates to:
+  /// **'交给「{device}」（未连接）'**
+  String remoteWorkOnOffline(Object device);
+
+  /// No description provided for @remoteWorkSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'由所选设备处理，完成后同步到这里'**
+  String get remoteWorkSaved;
+
+  /// No description provided for @remoteWorkNoVideo.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频需要在那台设备上下载'**
+  String get remoteWorkNoVideo;
+
+  /// No description provided for @remoteWorkAsrHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用那台设备的转写设置'**
+  String get remoteWorkAsrHint;
+
+  /// No description provided for @remoteWorkAsk.
+  ///
+  /// In zh, this message translates to:
+  /// **'交给「{device}」'**
+  String remoteWorkAsk(Object device);
+
+  /// No description provided for @remoteWorkAsked.
+  ///
+  /// In zh, this message translates to:
+  /// **'已交给「{device}」，可在「下载」中查看进度'**
+  String remoteWorkAsked(Object device);
+
+  /// No description provided for @remoteWorkAskedLater.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{device}」24 小时内连接后会开始处理'**
+  String remoteWorkAskedLater(Object device);
+
+  /// No description provided for @remoteWorkSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他设备上的任务'**
+  String get remoteWorkSection;
+
+  /// No description provided for @remoteWorkClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除已结束'**
+  String get remoteWorkClear;
+
+  /// No description provided for @remoteWorkForget.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除记录'**
+  String get remoteWorkForget;
+
+  /// No description provided for @remoteWorkWaiting.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待「{device}」连接，{time}后失效'**
+  String remoteWorkWaiting(Object device, Object time);
+
+  /// No description provided for @remoteWorkUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在确认「{device}」是否收到'**
+  String remoteWorkUnknown(Object device);
+
+  /// No description provided for @remoteWorkRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{device}」正在处理'**
+  String remoteWorkRunning(Object device);
+
+  /// No description provided for @remoteWorkProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{device}」正在处理 · {percent}%'**
+  String remoteWorkProgress(Object device, Object percent);
+
+  /// No description provided for @remoteWorkArriving.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{device}」已完成，等待同步到这台设备'**
+  String remoteWorkArriving(Object device);
+
+  /// No description provided for @remoteWorkDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已同步到这台设备'**
+  String get remoteWorkDone;
+
+  /// No description provided for @remoteWorkExpired.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{device}」一直没有连接，任务已过期'**
+  String remoteWorkExpired(Object device);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

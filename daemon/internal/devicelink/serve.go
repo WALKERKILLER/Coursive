@@ -77,6 +77,7 @@ func (n *Node) routes() http.Handler {
 		n.mu.Unlock()
 		reply(w, http.StatusOK, welcome{Device: n.Self(), Grants: grants, Addresses: candidates(port)})
 	}))
+	link.HandleFunc("POST /link/v1/presence", n.paired(n.presence))
 	link.HandleFunc("/v1/", n.paired(func(w http.ResponseWriter, r *http.Request) {
 		n.mu.Lock()
 		replica := n.replica
@@ -87,6 +88,15 @@ func (n *Node) routes() http.Handler {
 		}
 		replica.ServeHTTP(w, r)
 	}))
+	for _, h := range n.handlers {
+		link.HandleFunc(h.pattern, n.paired(func(w http.ResponseWriter, r *http.Request) {
+			if _, grants, _ := Peer(r); !h.allow(grants) {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			h.serve(w, r)
+		}))
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if r.TLS.ServerName == serverName {

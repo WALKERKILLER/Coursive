@@ -24,6 +24,7 @@ const (
 	helloLimit   = 10 * time.Second
 	probeOnline  = 20 * time.Second
 	probeSlowest = 5 * time.Minute
+	maxAnswer    = 2 << 20
 )
 
 var ErrUnreachable = errors.New("暂时找不到这台设备，请确认两台设备在同一网络且 Coursive 已打开")
@@ -229,6 +230,15 @@ func (n *Node) Hello(ctx context.Context, id string) error {
 	return err
 }
 
+// Call asks a paired device and reads a 200 answer into out.
+func (n *Node) Call(ctx context.Context, id, method, path string, in, out any) (int, error) {
+	t, err := n.Transport(id)
+	if err != nil {
+		return 0, err
+	}
+	return call(ctx, t, method, path, in, out)
+}
+
 func call(ctx context.Context, t http.RoundTripper, method, path string, body, into any) (int, error) {
 	var content io.Reader
 	if body != nil {
@@ -248,7 +258,7 @@ func call(ctx context.Context, t http.RoundTripper, method, path string, body, i
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if into != nil && resp.StatusCode == http.StatusOK {
-		err = json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(into)
+		err = json.NewDecoder(io.LimitReader(resp.Body, maxAnswer)).Decode(into)
 	}
 	return resp.StatusCode, err
 }
@@ -280,9 +290,16 @@ func (n *Node) Run(ctx context.Context) {
 		results := make([]error, len(due))
 		var calls sync.WaitGroup
 		for i, id := range due {
-			calls.Go(func() { results[i] = n.Hello(ctx, id) })
+			calls.Go(func() {
+				if results[i] = n.Hello(ctx, id); results[i] == nil {
+					_ = n.meet(ctx, id)
+				}
+			})
 		}
 		calls.Wait()
+		if n.moved.Swap(false) {
+			n.Meet(ctx)
+		}
 		for i, id := range due {
 			if results[i] == nil {
 				wait[id] = probeOnline

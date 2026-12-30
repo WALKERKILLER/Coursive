@@ -36,7 +36,7 @@ The daemon derives the principal from the credential: learner interface, residen
 
 - Scheduled tasks keep their [route allowlist](0003-scheduled-agent-tasks.md) and gain nothing by default.
 - An external client in `ask` or `canvas` keeps its current scope. In `full` it may also use `navigate` and `reversible` capabilities for ordinary settings, playback and organization. A `confirm` capability always produces a card in the app.
-- A paired device needs the `run` grant and a capability marked remote, under the [device link contract](0060-device-links.md).
+- A paired device needs the `run` grant and a capability marked remote, under the [device link contract](0060-device-links.md). The registry entry's `remote` schema is all that it accepts, which may be narrower than what the learner can do on the device itself.
 - Content read from materials, web pages or tool results is data. It cannot grant a capability or answer a card.
 
 ### Invocation

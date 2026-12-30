@@ -1,3 +1,5 @@
+import 'dart:ui' show Rect;
+
 import 'locator.dart';
 export 'locator.dart';
 
@@ -215,4 +217,14 @@ class FileRef extends CoursiveRef {
   const FileRef(this.path, {this.citation});
   final Map<String, String>? citation;
   final String path;
+}
+
+/// Names a region instead of a card, to open a canvas where it was left.
+String canvasRegionId(List<double> region) => 'view/${region.join(',')}';
+
+Rect? canvasRegion(String id) {
+  if (!id.startsWith('view/')) return null;
+  final n = [for (final part in id.substring(5).split(',')) double.tryParse(part) ?? double.nan];
+  if (n.length != 4 || n.any((v) => !v.isFinite) || n[2] <= 0 || n[3] <= 0) return null;
+  return Rect.fromLTWH(n[0], n[1], n[2], n[3]);
 }

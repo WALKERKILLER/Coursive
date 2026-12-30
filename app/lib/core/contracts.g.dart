@@ -348,6 +348,183 @@ class Invitation {
   final int expiresAt;
 }
 
+class PlaceElsewhere {
+  const PlaceElsewhere({
+    required this.deviceId,
+    required this.deviceName,
+    required this.platform,
+    required this.title,
+    this.lectureId,
+    required this.positionMs,
+    this.canvasId,
+    this.viewport,
+    required this.ageMs,
+    required this.arrived,
+  });
+
+  factory PlaceElsewhere.fromJson(Map json) => PlaceElsewhere(
+    deviceId: json['device_id'] as String,
+    deviceName: json['device_name'] as String,
+    platform: json['platform'] as String,
+    title: json['title'] as String,
+    lectureId: json['lecture_id'] == null ? null : json['lecture_id'] as String,
+    positionMs: json['position_ms'] as int,
+    canvasId: json['canvas_id'] == null ? null : json['canvas_id'] as String,
+    viewport: json['viewport'] == null ? null : [for (final e in json['viewport'] as List) (e as num).toDouble()],
+    ageMs: json['age_ms'] as int,
+    arrived: json['arrived'] as bool,
+  );
+
+  final String deviceId;
+  final String deviceName;
+  final String platform;
+  final String title;
+  final String? lectureId;
+  final int positionMs;
+  final String? canvasId;
+  final List<double>? viewport;
+  final int ageMs;
+  final bool arrived;
+}
+
+class PlacesElsewhere {
+  const PlacesElsewhere({
+    required this.places,
+  });
+
+  factory PlacesElsewhere.fromJson(Map json) => PlacesElsewhere(
+    places: [for (final e in json['places'] as List) PlaceElsewhere.fromJson(e as Map)],
+  );
+
+  final List<PlaceElsewhere> places;
+}
+
+class PendingCard {
+  const PendingCard({
+    required this.deviceId,
+    required this.deviceName,
+    required this.id,
+    required this.source,
+    required this.digest,
+    required this.request,
+    required this.local,
+    required this.expiresMs,
+  });
+
+  factory PendingCard.fromJson(Map json) => PendingCard(
+    deviceId: json['device_id'] as String,
+    deviceName: json['device_name'] as String,
+    id: json['id'] as String,
+    source: json['source'] as String,
+    digest: json['digest'] as String,
+    request: json['request'],
+    local: json['local'] as bool,
+    expiresMs: json['expires_ms'] as int,
+  );
+
+  final String deviceId;
+  final String deviceName;
+  final String id;
+  final String source;
+  final String digest;
+  final Object? request;
+  final bool local;
+  final int expiresMs;
+}
+
+class PendingCards {
+  const PendingCards({
+    required this.cards,
+  });
+
+  factory PendingCards.fromJson(Map json) => PendingCards(
+    cards: [for (final e in json['cards'] as List) PendingCard.fromJson(e as Map)],
+  );
+
+  final List<PendingCard> cards;
+}
+
+class WorkItem {
+  const WorkItem({
+    required this.id,
+    required this.deviceId,
+    required this.deviceName,
+    required this.lectureId,
+    required this.title,
+    required this.kind,
+    required this.state,
+    required this.reason,
+    required this.progress,
+    required this.expiresAt,
+  });
+
+  factory WorkItem.fromJson(Map json) => WorkItem(
+    id: json['id'] as String,
+    deviceId: json['device_id'] as String,
+    deviceName: json['device_name'] as String,
+    lectureId: json['lecture_id'] as String,
+    title: json['title'] as String,
+    kind: json['kind'] as String,
+    state: json['state'] as String,
+    reason: json['reason'] as String,
+    progress: (json['progress'] as num).toDouble(),
+    expiresAt: json['expires_at'] as int,
+  );
+
+  final String id;
+  final String deviceId;
+  final String deviceName;
+  final String lectureId;
+  final String title;
+  final String kind;
+  final String state;
+  final String reason;
+  final double progress;
+  final int expiresAt;
+}
+
+class WorkList {
+  const WorkList({
+    required this.work,
+  });
+
+  factory WorkList.fromJson(Map json) => WorkList(
+    work: [for (final e in json['work'] as List) WorkItem.fromJson(e as Map)],
+  );
+
+  final List<WorkItem> work;
+}
+
+class CardAnswer {
+  const CardAnswer({
+    required this.digest,
+    required this.accept,
+  });
+
+  final String digest;
+  final bool accept;
+
+  Map<String, Object?> toJson() => {
+    'digest': digest,
+    'accept': accept,
+  };
+}
+
+class CardOutcome {
+  const CardOutcome({
+    required this.state,
+    required this.reason,
+  });
+
+  factory CardOutcome.fromJson(Map json) => CardOutcome(
+    state: json['state'] as String,
+    reason: json['reason'] as String,
+  );
+
+  final String state;
+  final String reason;
+}
+
 class InviteDevice {
   const InviteDevice({
     required this.usb,

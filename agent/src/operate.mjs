@@ -137,7 +137,7 @@ async function taskChange(run) {
 export function applyOperationProposal(
 	id,
 	deps,
-	/** @type {{automatic?: {op: any, title: string}}} */ { automatic } = {},
+	/** @type {{automatic?: {op: any, title: string}, digest?: string}} */ { automatic, digest } = {},
 ) {
 	return deps.bot.transition(
 		id,
@@ -158,10 +158,11 @@ export function applyOperationProposal(
 			return result;
 		},
 		proposalRefusal,
+		digest,
 	);
 }
 
-export function dismissOperationProposal(id, deps) {
+export function dismissOperationProposal(id, deps, /** @type {{digest?: string}} */ { digest } = {}) {
 	return deps.bot.transition(
 		id,
 		["pending"],
@@ -202,6 +203,7 @@ export function dismissOperationProposal(id, deps) {
 			}
 		},
 		proposalRefusal,
+		digest,
 	);
 }
 

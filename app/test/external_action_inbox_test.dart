@@ -23,8 +23,11 @@ class _Actions extends Api {
   final decisions = <String>[];
   final bodies = <Object?>[];
   bool failOnce = false;
+  final elsewhere = <Map>[];
+  Map outcome = {'state': 'accepted', 'reason': ''};
   @override
-  Future<dynamic> get(String path, [Map<String, String>? query]) async => List.of(pending);
+  Future<dynamic> get(String path, [Map<String, String>? query]) async =>
+      path == '/api/devices/cards' ? {'cards': List.of(elsewhere)} : List.of(pending);
   @override
   Future<dynamic> post(String path, [Object? body, Duration? timeout]) async {
     decisions.add(path);
@@ -34,6 +37,10 @@ class _Actions extends Api {
       throw StateError("下载队列不可用");
     }
     if (path.endsWith('/undo')) return {'undone': true};
+    if (path.startsWith('/api/devices/')) {
+      elsewhere.clear();
+      return outcome;
+    }
     if (pending.first['action'] == 'propose_schedule' && path.endsWith('/accept')) {
       pending.clear();
       return {
@@ -168,6 +175,97 @@ void main() {
     await t.tap(find.text('撤销'));
     await t.pumpAndSettle();
     expect(app.api.decisions, ['/api/desk-actions/receipt-test/undo']);
+    inbox.dispose();
+    await app.stream.close();
+  });
+
+  Map remote(String id, {bool local = false}) => {
+    'device_id': 'desk',
+    'device_name': 'Study desk',
+    'id': id,
+    'source': 'external',
+    'digest': 'digest-$id',
+    'local': local,
+    'expires_ms': 200000,
+    'request': {
+      'request_id': id,
+      'action': 'open_canvas',
+      'state': 'pending',
+      'approved': false,
+      'caller': 'Agent',
+      'remember_canvas': true,
+      'challenge': local ? 'nonce' : null,
+      'phase': local ? 'upload' : null,
+      'input': {'title': 'Proofs', 'canvas_id': 'board'},
+    },
+  };
+
+  testWidgets('answers the card of another device by its digest and without trust', (t) async {
+    final app = _App()..api.elsewhere.add(remote('one'));
+    final boundary = GlobalKey();
+    await loadDeskCaptureFonts(t);
+    await t.pumpWidget(
+      RepaintBoundary(
+        key: boundary,
+        child: const MaterialApp(
+          debugShowCheckedModeBanner: false,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: Locale('zh'),
+          home: Scaffold(),
+        ),
+      ),
+    );
+    final inbox = ExternalActionInbox(app, t.element(find.byType(Scaffold)));
+    await t.pumpAndSettle();
+    expect(find.text('来自「Study desk」'), findsOneWidget);
+    expect(find.byType(Checkbox), findsNothing);
+    await captureDeskWidget(t, boundary, 'COURSIVE_REMOTE_CARD');
+    await t.tap(find.text('确认执行'));
+    await t.pumpAndSettle();
+    expect(app.api.decisions, ['/api/devices/desk/cards/one']);
+    expect(app.api.bodies, [
+      {'digest': 'digest-one', 'accept': true},
+    ]);
+    expect(find.text('来自「Study desk」'), findsNothing);
+
+    // Another device may have been faster.
+    app.api
+      ..elsewhere.add(remote('two'))
+      ..outcome = {'state': 'refused', 'reason': '这项请求已处理或已过期'};
+    app.stream.add({'type': 'device_cards'});
+    await t.pumpAndSettle();
+    await t.tap(find.text('确认执行'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('这项请求已处理或已过期'), findsOneWidget);
+    await t.pumpAndSettle(const Duration(seconds: 1));
+
+    // Consent to an upload can only be declined from here.
+    app.api.elsewhere.add(remote('three', local: true));
+    app.stream.add({'type': 'device_cards'});
+    await t.pumpAndSettle();
+    expect(find.text('请在「Study desk」上确认'), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
+    await t.tap(find.text('忽略'));
+    await t.pumpAndSettle();
+    expect(app.api.bodies.last, {'digest': 'digest-three', 'accept': false});
+    // A card that the assistant left in a conversation there.
+    app.api.elsewhere.add({
+      ...remote('four'),
+      'source': 'resident',
+      'request': {
+        'title': '下载 3 节的视频',
+        'lines': ['第 1 节', '第 2 节'],
+      },
+    });
+    app.stream.add({'type': 'device_cards'});
+    await t.pumpAndSettle();
+    expect(find.text('下载 3 节的视频\n第 1 节\n第 2 节'), findsOneWidget);
+    app.api.outcome = {'state': 'accepted', 'reason': ''};
+    await t.tap(find.text('确认执行'));
+    await t.pumpAndSettle();
+    expect(app.api.decisions.last, '/api/devices/desk/cards/four');
     inbox.dispose();
     await app.stream.close();
   });

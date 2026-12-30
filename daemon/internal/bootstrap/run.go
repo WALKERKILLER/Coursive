@@ -277,6 +277,10 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 	} else {
 		link.Name = datasync.DeviceName
 		link.Changed = func() { bus.Publish("devices_changed", nil) }
+		link.Here = srv.Here
+		srv.ServeCards(link)
+		srv.ServeWork(link)
+		link.Elsewhere = func() { bus.Publish("places_changed", nil) }
 		g.closeWith(link.Close)
 	}
 	srv.Data = &datasync.Service{Link: link, Adopt: h.adopt, Cloud: st, Launch: g.Go, AcquireFolder: g.folder(opts.AcquireFolder), Roots: datasync.Roots{Library: cfg.LibraryRoot, Data: dataDir}, App: server.Version,
@@ -294,6 +298,8 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 			slog.Warn("paired devices cannot connect", "err", e)
 		}
 		g.Go(func() { link.Run(ctx) })
+		g.Go(func() { srv.FollowCards(ctx, link) })
+		g.Go(func() { srv.FollowWork(ctx, link) })
 	}
 	g.handler = srv.Handler()
 	g.Go(func() { reg.Refresh(ctx) })

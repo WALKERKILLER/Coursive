@@ -9,7 +9,7 @@ import { commitSessionKind } from "./daemon.mjs";
 import { createSerialQueue } from "./serial-queue.mjs";
 import { readStoredJSON } from "./stored-json.mjs";
 import { replaceFile } from "./atomic-file.mjs";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { chmod, mkdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -19,6 +19,8 @@ export const COLORS = ["theme", "blue", "teal", "green", "amber", "red", "rose",
 const MAX_PROPOSALS = 200;
 const MAX_RUNS = 100;
 export const PROPOSAL_TTL_MS = 7 * 86_400_000;
+// An older card is history in its conversation, not something that waits.
+const WAITING_MS = 86_400_000;
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
 const newId = () => `${Date.now().toString(36)}${randomBytes(3).toString("hex")}`;
@@ -85,7 +87,19 @@ export function hasOperationReceipt(op) {
 	return op?.type === "task" || op?.type === "course_files" || creationKind(op) !== undefined;
 }
 
+// The app of this device carries these out, so another device cannot.
+const APP_OPS = new Set(["app", "settings"]);
+
+/** Names the exact operation of a card. */
+const cardDigest = (p) =>
+	createHash("sha256")
+		.update(JSON.stringify([p.id, p.kind, p.title, p.lines, p.op]))
+		.digest("hex");
+
 export class Bot {
+	/** Runs after a card was added, answered or undone. */
+	cardChanged = (/** @type {any} */ _p) => {};
+
 	constructor(dataDir, commitKind = commitSessionKind) {
 		this.dir = join(dataDir, "bot");
 		this.file = join(this.dir, "bot.json");
@@ -257,6 +271,7 @@ export class Bot {
 			const proposals = [...this.proposals, p].slice(-MAX_PROPOSALS);
 			await writePrivate(this.proposalsFile, proposals);
 			this.proposals = proposals;
+			this.cardChanged(p);
 			return p;
 		});
 	}
@@ -264,11 +279,12 @@ export class Bot {
 	/**
 	 * Moves a proposal from one of states `from` to `to` around run, which
 	 * performs it. A failing run leaves state "failed" (from pending) or
-	 * keeps "applied" (undo).
+	 * keeps "applied" (undo). digest, if given, names the exact operation.
 	 */
-	transition(id, from, to, run, refusal) {
+	transition(id, from, to, run, refusal, digest = "") {
 		return this.serial(async () => {
 			const current = this.proposal(id);
+			if (digest && digest !== cardDigest(current)) throw bad("这张卡片已变更，请重新查看", 409);
 			// Keep the original card available until the transition is durable.
 			const hasReceipt = hasOperationReceipt(current.op);
 			const p = { ...current };
@@ -292,9 +308,18 @@ export class Bot {
 					const proposals = this.proposals.map((item) => (item === current ? p : item));
 					await writePrivate(this.proposalsFile, proposals);
 					this.proposals = proposals;
+					this.cardChanged(p);
 				}
 			}
 		});
+	}
+
+	/** Cards that wait for an answer, the newest first, for the learner's other devices. */
+	waiting(now = Date.now()) {
+		return this.proposals
+			.filter((p) => p.state === "pending" && now - p.created < WAITING_MS)
+			.map((p) => ({ ...this.view(p), digest: cardDigest(p), local: APP_OPS.has(p.op?.type) }))
+			.reverse();
 	}
 
 	view(p) {
