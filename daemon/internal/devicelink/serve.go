@@ -77,6 +77,16 @@ func (n *Node) routes() http.Handler {
 		n.mu.Unlock()
 		reply(w, http.StatusOK, welcome{Device: n.Self(), Grants: grants, Addresses: candidates(port)})
 	}))
+	link.HandleFunc("/v1/", n.paired(func(w http.ResponseWriter, r *http.Request) {
+		n.mu.Lock()
+		replica := n.replica
+		n.mu.Unlock()
+		if _, grants, _ := Peer(r); !grants.Sync || replica == nil {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		replica.ServeHTTP(w, r)
+	}))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if r.TLS.ServerName == serverName {

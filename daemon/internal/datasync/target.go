@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 // The device, app process, loopback listener and credentials may all
@@ -55,4 +57,25 @@ func (c config) readBase(dir, library string) ([]byte, error) {
 		}
 	}
 	return prior, nil
+}
+
+// keepBaseline carries what both sides last agreed on when next reaches the
+// same host replica another way, such as after pairing a device that used the
+// shared token. The certificate proves that it is the same one.
+func (s *Service) keepBaseline(prior, next config) (bool, error) {
+	if prior.Kind != "cloud" || next.Kind != "cloud" || prior.Embedded || prior.TLSPin == "" || prior.TLSPin != next.TLSPin || prior.User != next.User || prior.Folder != next.Folder {
+		return false, nil
+	}
+	library, err := s.Roots.archiveLibraryID()
+	if err != nil {
+		return false, err
+	}
+	raw, err := prior.readBase(s.Roots.Data, library)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err == nil {
+		err = filecommit.WriteFile(filepath.Join(s.Roots.Data, next.baseName(library)), raw, 0o600)
+	}
+	return err == nil, err
 }
