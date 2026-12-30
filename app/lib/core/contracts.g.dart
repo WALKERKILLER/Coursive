@@ -1,5 +1,6 @@
 // Generated from the daemon's Go types by contracts_test.go. Do not edit.
 // cd daemon && go test ./internal/server -run TestClientContracts -update-contracts
+// dart format off
 
 class UiDocument {
   const UiDocument({

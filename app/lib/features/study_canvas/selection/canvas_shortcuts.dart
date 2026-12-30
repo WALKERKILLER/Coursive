@@ -9,21 +9,13 @@ import '../scope/canvas_config.dart';
 import '../scope/canvas_ports.dart';
 import 'study_widget_card.dart';
 
-bool canvasShortcut(
-  CanvasScope scope,
-  LogicalKeyboardKey key, {
-  bool early = false,
-}) {
+bool canvasShortcut(CanvasScope scope, LogicalKeyboardKey key, {bool early = false}) {
   final e = scope.edits;
-  if (scope.input.contacts.active ||
-      e.textCard != null ||
-      scope.reader.focusedMaterial != null) {
+  if (scope.input.contacts.active || e.textCard != null || scope.reader.focusedMaterial != null) {
     return false;
   }
   final focus = FocusManager.instance.primaryFocus?.context;
-  if (focus != null &&
-      (focus.widget is EditableText ||
-          focus.findAncestorWidgetOfExactType<EditableText>() != null)) {
+  if (focus != null && (focus.widget is EditableText || focus.findAncestorWidgetOfExactType<EditableText>() != null)) {
     return false;
   }
   final pressed = LogicalKeyboardKey.collapseSynonyms({
@@ -35,8 +27,7 @@ bool canvasShortcut(
       ctrl = pressed.contains(LogicalKeyboardKey.control),
       shift = pressed.contains(LogicalKeyboardKey.shift),
       alt = pressed.contains(LogicalKeyboardKey.alt);
-  if (alt && key == LogicalKeyboardKey.arrowLeft ||
-      meta && key == LogicalKeyboardKey.bracketLeft) {
+  if (alt && key == LogicalKeyboardKey.arrowLeft || meta && key == LogicalKeyboardKey.bracketLeft) {
     return scope.evidence.goBack();
   }
   if (alt || ctrl && meta) return false;
@@ -44,16 +35,10 @@ bool canvasShortcut(
   if (early && !modified) return false;
   if (modified &&
       (e.detail.objectId != null || widgetSessionActive(scope)) &&
-      [
-        LogicalKeyboardKey.keyC,
-        LogicalKeyboardKey.keyX,
-        LogicalKeyboardKey.keyV,
-      ].contains(key)) {
+      [LogicalKeyboardKey.keyC, LogicalKeyboardKey.keyX, LogicalKeyboardKey.keyV].contains(key)) {
     return false;
   }
-  if (modified &&
-      (!shift && key == LogicalKeyboardKey.keyK ||
-          shift && key == LogicalKeyboardKey.keyP)) {
+  if (modified && (!shift && key == LogicalKeyboardKey.keyK || shift && key == LogicalKeyboardKey.keyP)) {
     unawaited(openCanvasCommands(scope, canvasActions));
     return true;
   }
@@ -69,10 +54,7 @@ bool canvasShortcut(
       }[key];
     }
   } else if (shift) {
-    id = {
-      LogicalKeyboardKey.digit1: 'fit',
-      LogicalKeyboardKey.digit2: 'focus',
-    }[key];
+    id = {LogicalKeyboardKey.digit1: 'fit', LogicalKeyboardKey.digit2: 'focus'}[key];
   } else {
     id = {
       LogicalKeyboardKey.keyV: 'select',
@@ -87,22 +69,14 @@ bool canvasShortcut(
     }[key];
     if (e.selectionReady &&
         scope.tools.activeTool == StudyTool.region &&
-        (key == LogicalKeyboardKey.enter ||
-            key == LogicalKeyboardKey.numpadEnter)) {
+        (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter)) {
       id = 'ask';
     }
   }
-  if ([
-    LogicalKeyboardKey.equal,
-    LogicalKeyboardKey.add,
-    LogicalKeyboardKey.numpadAdd,
-  ].contains(key)) {
+  if ([LogicalKeyboardKey.equal, LogicalKeyboardKey.add, LogicalKeyboardKey.numpadAdd].contains(key)) {
     id = 'zoom-in';
   }
-  if ([
-    LogicalKeyboardKey.minus,
-    LogicalKeyboardKey.numpadSubtract,
-  ].contains(key)) {
+  if ([LogicalKeyboardKey.minus, LogicalKeyboardKey.numpadSubtract].contains(key)) {
     id = 'zoom-out';
   }
   if (id == null) return false;

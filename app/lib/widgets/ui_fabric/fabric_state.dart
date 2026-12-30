@@ -3,10 +3,7 @@ import 'fabric_parser.dart';
 const transientFabricKeys = {'raw', 'expanded', 'filter', 'sort', 'desc'};
 final fabricStateKey = RegExp(r'^_ui\.[0-9a-f]{16}\.[a-z][a-z0-9_]{0,31}$');
 
-Map<String, String> savedFabricResponses(
-  Map<String, String> values,
-  Iterable<String> sources,
-) {
+Map<String, String> savedFabricResponses(Map<String, String> values, Iterable<String> sources) {
   if (!values.keys.any((k) => k.startsWith('_ui.'))) return values;
   final counts = <String, int>{};
   final hashes = {

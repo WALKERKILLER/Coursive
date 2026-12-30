@@ -90,8 +90,7 @@ mixin CanvasLinkImport on ImportExportBase {
       }
       final result = await showDialog<Map>(
         context: context,
-        builder: (_) =>
-            _ImportLinkDialog(widget.api, providers, initial: pasted?.toString(), selected: selected),
+        builder: (_) => _ImportLinkDialog(widget.api, providers, initial: pasted?.toString(), selected: selected),
         barrierDismissible: false,
       );
       if (!mounted || result == null || document != d || !d.editable(d.activeLayer)) {
@@ -123,8 +122,9 @@ mixin CanvasLinkImport on ImportExportBase {
         ),
         text: timeline.cues.map((c) => c.text).join('\n'),
         transcript: timeline,
-        mediaRef: result['public_ref'] as MediaRef? ?? MediaRef('provider', timeline.ref,
-            provider: timeline.provider, sha256: timeline.digest ?? ''),
+        mediaRef:
+            result['public_ref'] as MediaRef? ??
+            MediaRef('provider', timeline.ref, provider: timeline.provider, sha256: timeline.digest ?? ''),
       );
       d.checkpoint();
       d.cards.add(card);
@@ -163,16 +163,15 @@ mixin CanvasLinkImport on ImportExportBase {
 
   @override
   Future<void> replaySubtitle(StudyCard card, StudyCue cue) async {
-    if (card.type=='video' && card.mediaRef!=null) {
-      await canvasScope.reader.openVideo(card, expanded:false,at:cue.start);
+    if (card.type == 'video' && card.mediaRef != null) {
+      await canvasScope.reader.openVideo(card, expanded: false, at: cue.start);
       return;
     }
     final timeline = card.transcript;
     final imported = timeline != null && timeline.provider.isNotEmpty;
     final player = imported ? null : _nativeSession(card);
     if (!imported && player == null) {
-      if (timeline == null ||
-          !canvasScope.evidence.showCanvasRecording(timeline.ref, cue.start, play: true)) {
+      if (timeline == null || !canvasScope.evidence.showCanvasRecording(timeline.ref, cue.start, play: true)) {
         toast(l10n.studyVideoUnavailable, kind: ToastKind.warning);
       }
       return;
@@ -255,7 +254,8 @@ class _ImportLinkDialog extends StatefulWidget {
 class _ImportLinkDialogState extends State<_ImportLinkDialog> {
   late String provider =
       (widget.providers.where((p) => 'provider/${p["id"]}' == widget.selected).firstOrNull ??
-      widget.providers.first)['id'] as String;
+              widget.providers.first)['id']
+          as String;
   late final input = TextEditingController(text: widget.initial);
   final cancel = Completer<void>();
   bool cloud = false, cache = false, busy = false;
@@ -281,8 +281,8 @@ class _ImportLinkDialogState extends State<_ImportLinkDialog> {
         'cache_video': cache,
       }, cancel.future);
       if (mounted && !cancel.isCompleted) {
-        final source=MediaRef.publicLink(Uri.tryParse(input.text.trim()));
-        Navigator.pop(context, {...result as Map<dynamic, dynamic>, 'public_ref':?source});
+        final source = MediaRef.publicLink(Uri.tryParse(input.text.trim()));
+        Navigator.pop(context, {...result as Map<dynamic, dynamic>, 'public_ref': ?source});
       }
     } catch (e) {
       if (mounted) {
@@ -480,10 +480,7 @@ class _SegmentDialogState extends State<_SegmentDialog> {
                     key: video,
                     api: widget.api,
                     title: widget.card.title,
-                    url: widget.api.uri('$_linksPath/stream', {
-                      ...t!.media,
-                      'token': widget.api.token,
-                    }).toString(),
+                    url: widget.api.uri('$_linksPath/stream', {...t!.media, 'token': widget.api.token}).toString(),
                     initialMs: widget.cue.start,
                     prepare: () async => true,
                     linked: () async => null,

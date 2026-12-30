@@ -59,8 +59,7 @@ class CanvasFolderBrowser extends StatefulWidget {
   State<CanvasFolderBrowser> createState() => _CanvasFolderBrowserState();
 }
 
-class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
-    with WidgetsBindingObserver {
+class _CanvasFolderBrowserState extends State<CanvasFolderBrowser> with WidgetsBindingObserver {
   String _dir = '', _libraryDir = '', _query = '';
   final _selected = <String>{};
   final _search = TextEditingController();
@@ -92,9 +91,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
   @override
   void didUpdateWidget(CanvasFolderBrowser old) {
     super.didUpdateWidget(old);
-    if (old.canvas != widget.canvas ||
-        old.api != widget.api ||
-        old.initialQuery != widget.initialQuery) {
+    if (old.canvas != widget.canvas || old.api != widget.api || old.initialQuery != widget.initialQuery) {
       _request++;
       _watch.stop();
       _events?.cancel();
@@ -109,8 +106,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
     } else if (old.active && !widget.active) {
       _request++;
       _watch.stop();
-    } else if (!old.active && widget.active ||
-        old.libraryRoot != widget.libraryRoot) {
+    } else if (!old.active && widget.active || old.libraryRoot != widget.libraryRoot) {
       unawaited(_load());
     }
   }
@@ -130,11 +126,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
     if (!mounted || !widget.active) return;
     final ticket = ++_request;
     try {
-      final result = await widget.api.listCanvasFolder(
-        widget.canvas,
-        _dir,
-        _query,
-      );
+      final result = await widget.api.listCanvasFolder(widget.canvas, _dir, _query);
       if (!mounted || ticket != _request) return;
       setState(() {
         _libraryDir = result['library_dir'] as String;
@@ -180,14 +172,8 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
           onFieldSubmitted: (v) => Navigator.pop(ctx, v.trim()),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, text.trim()),
-            child: Text(l10n.commonSave),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, text.trim()), child: Text(l10n.commonSave)),
         ],
       ),
     );
@@ -218,8 +204,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
     }
   }
 
-  void _report(String message) =>
-      showToast(context, message, kind: ToastKind.error);
+  void _report(String message) => showToast(context, message, kind: ToastKind.error);
 
   Future<void> _mkdir() async {
     final canvas = widget.canvas, dir = _dir;
@@ -235,11 +220,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
   Future<void> _move(String source) async {
     final canvas = widget.canvas;
     final target = await _prompt(l10n.folderMovePath, source);
-    if (target == null ||
-        target.isEmpty ||
-        target == source ||
-        !mounted ||
-        widget.canvas != canvas) {
+    if (target == null || target.isEmpty || target == source || !mounted || widget.canvas != canvas) {
       return;
     }
     await _work(() async {
@@ -252,11 +233,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
   Future<void> _upload([List<XFile>? provided]) => _work(() async {
     final failures = <String>[];
     final dir = _dir, canvas = widget.canvas, api = widget.api;
-    Future<void> add(
-      String name,
-      Stream<List<int>> Function() read,
-      Future<int> Function() length,
-    ) async {
+    Future<void> add(String name, Stream<List<int>> Function() read, Future<int> Function() length) async {
       try {
         if (path.posix.basename(name) != name || name.contains('\\')) {
           throw FormatException(l10n.folderInvalidName);
@@ -269,10 +246,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
     }
 
     if (provided == null && defaultTargetPlatform == TargetPlatform.android) {
-      final picked = await AndroidBridge.pickCanvasMaterials(
-        const [],
-        multiple: true,
-      );
+      final picked = await AndroidBridge.pickCanvasMaterials(const [], multiple: true);
       try {
         for (final item in picked) {
           await add(item.name, item.openRead, () async => item.length ?? -1);
@@ -287,21 +261,15 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
       for (final f in files) {
         Uint8List? access;
         try {
-          if (Platform.isMacOS &&
-              f is DropItemFile &&
-              f.extraAppleBookmark != null) {
-            if (await DesktopDrop.instance.startAccessingSecurityScopedResource(
-              bookmark: f.extraAppleBookmark!,
-            )) {
+          if (Platform.isMacOS && f is DropItemFile && f.extraAppleBookmark != null) {
+            if (await DesktopDrop.instance.startAccessingSecurityScopedResource(bookmark: f.extraAppleBookmark!)) {
               access = f.extraAppleBookmark;
             }
           }
           await add(f.name, f.openRead, f.length);
         } finally {
           if (access != null) {
-            await DesktopDrop.instance.stopAccessingSecurityScopedResource(
-              bookmark: access,
-            );
+            await DesktopDrop.instance.stopAccessingSecurityScopedResource(bookmark: access);
           }
         }
       }
@@ -317,14 +285,8 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
         title: Text(l10n.folderParsePDF),
         content: Text(l10n.folderParseDescription),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l10n.folderParsePDF),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.folderParsePDF)),
         ],
       ),
     );
@@ -334,18 +296,8 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
       result = await api.parseFolderPDF(canvas, relative);
     });
     if (!mounted || widget.canvas != canvas || result == null) return;
-    final file = CoursewareFile({
-      'name': path.posix.basename(relative),
-      'path': relative,
-      'parse': result,
-    });
-    await openCoursewareReader(
-      context,
-      file,
-      lectureId: '',
-      preparedBy: api,
-      onRef: openRef,
-    );
+    final file = CoursewareFile({'name': path.posix.basename(relative), 'path': relative, 'parse': result});
+    await openCoursewareReader(context, file, lectureId: '', preparedBy: api, onRef: openRef);
   }
 
   bool _owns(String canvas) => mounted && widget.canvas == canvas;
@@ -388,36 +340,27 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
     );
   }
 
-  void _up() => _navigate(
-    path.posix.dirname(_dir) == '.' ? '' : path.posix.dirname(_dir),
-  );
+  void _up() => _navigate(path.posix.dirname(_dir) == '.' ? '' : path.posix.dirname(_dir));
 
-  void _toggle(String rel) => setState(
-    () => _selected.contains(rel) ? _selected.remove(rel) : _selected.add(rel),
-  );
+  void _toggle(String rel) => setState(() => _selected.contains(rel) ? _selected.remove(rel) : _selected.add(rel));
 
   List<PopupMenuEntry<String>> _actions(String rel, bool isDir) {
-    PopupMenuItem<String> item(String value, IconData icon, String label) =>
-        PopupMenuItem(
-          value: value,
-          child: Row(
-            children: [
-              Icon(icon, size: 20),
-              const SizedBox(width: Space.md),
-              Flexible(child: Text(label)),
-            ],
-          ),
-        );
+    PopupMenuItem<String> item(String value, IconData icon, String label) => PopupMenuItem(
+      value: value,
+      child: Row(
+        children: [
+          Icon(icon, size: 20),
+          const SizedBox(width: Space.md),
+          Flexible(child: Text(label)),
+        ],
+      ),
+    );
     final kind = MaterialKind.of(rel, directory: isDir);
     return [
-      if (!isDir && widget.onPlace != null)
-        item('place', Icons.add_to_photos_rounded, l10n.studyShelfPlace),
-      if (!isDir && widget.onAddToCanvas != null)
-        item('canvas', Icons.add_to_photos_rounded, l10n.coursePlaceItems),
-      if (!isDir && widget.moveToCourse != null)
-        item('course', Icons.drive_file_move_rounded, l10n.shelfMove),
-      if (kind == MaterialKind.pdf)
-        item('parse', Icons.auto_awesome_rounded, l10n.folderParsePDF),
+      if (!isDir && widget.onPlace != null) item('place', Icons.add_to_photos_rounded, l10n.studyShelfPlace),
+      if (!isDir && widget.onAddToCanvas != null) item('canvas', Icons.add_to_photos_rounded, l10n.coursePlaceItems),
+      if (!isDir && widget.moveToCourse != null) item('course', Icons.drive_file_move_rounded, l10n.shelfMove),
+      if (kind == MaterialKind.pdf) item('parse', Icons.auto_awesome_rounded, l10n.folderParsePDF),
       if (!isDir && (kind.readable || kind == MaterialKind.image))
         item('system', Icons.open_in_new_rounded, l10n.folderOpenSystem),
       item('move', Icons.drive_file_rename_outline_rounded, l10n.folderMove),
@@ -445,10 +388,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final action = await showMenu<String>(
       context: context,
-      position: RelativeRect.fromRect(
-        at & const Size(1, 1),
-        Offset.zero & overlay.size,
-      ),
+      position: RelativeRect.fromRect(at & const Size(1, 1), Offset.zero & overlay.size),
       items: _actions(rel, isDir),
     );
     if (action != null && mounted) _act(action, rel);
@@ -477,8 +417,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
       _imageUrl(rel),
       fit: BoxFit.cover,
       cacheWidth: (width * dpr).round(),
-      errorBuilder: (_, _, _) =>
-          const Center(child: MaterialBadge(kind: MaterialKind.image, size: 36)),
+      errorBuilder: (_, _, _) => const Center(child: MaterialBadge(kind: MaterialKind.image, size: 36)),
     );
   }
 
@@ -522,11 +461,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
             duration: Motion.durationOf(context, Motion.short4),
             child: _dir.isEmpty
                 ? const SizedBox(width: Space.xs)
-                : IconButton(
-                    tooltip: l10n.folderUp,
-                    onPressed: _up,
-                    icon: const Icon(Icons.arrow_upward_rounded),
-                  ),
+                : IconButton(tooltip: l10n.folderUp, onPressed: _up, icon: const Icon(Icons.arrow_upward_rounded)),
           ),
           Expanded(
             child: SingleChildScrollView(
@@ -534,17 +469,10 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
               reverse: true,
               child: Row(
                 children: [
-                  crumb(
-                    l10n.folderAll,
-                    parts.isEmpty ? null : '',
-                    icon: Icons.home_rounded,
-                  ),
+                  crumb(l10n.folderAll, parts.isEmpty ? null : '', icon: Icons.home_rounded),
                   for (var i = 0; i < parts.length; i++) ...[
                     chevron,
-                    crumb(
-                      materialDisplayName(parts[i]),
-                      i == parts.length - 1 ? null : parts.take(i + 1).join('/'),
-                    ),
+                    crumb(materialDisplayName(parts[i]), i == parts.length - 1 ? null : parts.take(i + 1).join('/')),
                   ],
                 ],
               ),
@@ -605,9 +533,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
                       // A folder already named for its role says what it is.
                       kind.label == materialDisplayName(rel) ? l10n.folderKindFolder : kind.label,
                       maxLines: 1,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -630,9 +556,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
       shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(Corners.md)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: select != null && _selected.isNotEmpty
-            ? select
-            : () => _open(rel, images: gallery),
+        onTap: select != null && _selected.isNotEmpty ? select : () => _open(rel, images: gallery),
         // Touch has no secondary click: a long press opens the actions.
         onLongPress: select ?? () => _menuAtTile(rel),
         onSecondaryTapUp: (d) => _menuAt(rel, false, d.globalPosition),
@@ -666,9 +590,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
             if (selected)
               ColoredBox(
                 color: cs.primary.withValues(alpha: .35),
-                child: Center(
-                  child: MaterialBadge(kind: MaterialKind.image, size: 36, selected: true),
-                ),
+                child: Center(child: MaterialBadge(kind: MaterialKind.image, size: 36, selected: true)),
               ),
             if (widget.onPlace != null)
               PositionedDirectional(
@@ -701,15 +623,10 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
       meta: materialMeta(
         kind,
         item,
-        place: searching && parent != '.'
-            ? parent.split('/').map(materialDisplayName).join(' › ')
-            : null,
+        place: searching && parent != '.' ? parent.split('/').map(materialDisplayName).join(' › ') : null,
       ),
       leading: kind == MaterialKind.image
-          ? ClipRRect(
-              borderRadius: BorderRadius.circular(Corners.sm),
-              child: _thumbnail(rel, 44),
-            )
+          ? ClipRRect(borderRadius: BorderRadius.circular(Corners.sm), child: _thumbnail(rel, 44))
           : null,
       selected: _selected.contains(rel),
       selectKey: ValueKey('material-select-$rel'),
@@ -748,8 +665,14 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
               ),
             );
     }
-    final folders = [for (final i in items) if (i['directory'] == true) i];
-    final files = [for (final i in items) if (i['directory'] != true) i];
+    final folders = [
+      for (final i in items)
+        if (i['directory'] == true) i,
+    ];
+    final files = [
+      for (final i in items)
+        if (i['directory'] != true) i,
+    ];
     final images = [
       for (final f in files)
         if (MaterialKind.of(f['path'] as String) == MaterialKind.image) f['path'] as String,
@@ -821,8 +744,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
             ),
           SliverPadding(
             padding: EdgeInsets.only(
-              bottom: (_selected.isEmpty ? Space.lg : Space.huge + Space.xl) +
-                  MediaQuery.paddingOf(context).bottom,
+              bottom: (_selected.isEmpty ? Space.lg : Space.huge + Space.xl) + MediaQuery.paddingOf(context).bottom,
             ),
           ),
         ],
@@ -865,9 +787,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
         children: [
           Align(
             alignment: Alignment.centerLeft,
-            child: BackButton(
-              onPressed: () => setState(() => _showLegacy = false),
-            ),
+            child: BackButton(onPressed: () => setState(() => _showLegacy = false)),
           ),
           Expanded(child: widget.legacy!),
         ],
@@ -894,12 +814,8 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
             Column(
               children: [
                 _header(),
-                if (!widget.externalSearch)
-                  MaterialFolderSearch(controller: _search, onChanged: _searchChanged),
-                SizedBox(
-                  height: 6,
-                  child: _busy ? const WavyProgress(strokeWidth: 3, amplitude: 2) : null,
-                ),
+                if (!widget.externalSearch) MaterialFolderSearch(controller: _search, onChanged: _searchChanged),
+                SizedBox(height: 6, child: _busy ? const WavyProgress(strokeWidth: 3, amplitude: 2) : null),
                 if (widget.legacy != null)
                   Align(
                     alignment: AlignmentDirectional.centerStart,
@@ -926,8 +842,10 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
                 child: AnimatedSwitcher(
                   duration: Motion.durationOf(context, Motion.medium1),
                   transitionBuilder: (child, a) => SlideTransition(
-                    position: Tween(begin: const Offset(0, .6), end: Offset.zero)
-                        .animate(CurvedAnimation(parent: a, curve: Motion.emphasized)),
+                    position: Tween(
+                      begin: const Offset(0, .6),
+                      end: Offset.zero,
+                    ).animate(CurvedAnimation(parent: a, curve: Motion.emphasized)),
                     child: FadeTransition(opacity: a, child: child),
                   ),
                   child: _selected.isEmpty ? const SizedBox.shrink() : _selectionBar(),
@@ -956,9 +874,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
                           const SizedBox(height: Space.sm),
                           Text(
                             l10n.folderDropHint,
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              color: cs.onPrimaryContainer,
-                            ),
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(color: cs.onPrimaryContainer),
                           ),
                         ],
                       ),

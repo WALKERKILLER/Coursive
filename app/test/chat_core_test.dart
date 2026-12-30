@@ -68,10 +68,7 @@ void main() {
   });
   test('Enter during composition cannot send', () {
     final core = ChatCoreController();
-    expect(
-      core.canSend(const TextEditingValue(text: 'zhong', composing: TextRange(start: 0, end: 5))),
-      false,
-    );
+    expect(core.canSend(const TextEditingValue(text: 'zhong', composing: TextRange(start: 0, end: 5))), false);
     expect(core.canSend(const TextEditingValue(text: '中')), true);
   });
 }

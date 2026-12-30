@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { Catalog } from "./catalog.mjs";
 
-test("invalid catalog refreshes preserve the last readable offline snapshot", async t => {
+test("invalid catalog refreshes preserve the last readable offline snapshot", async (t) => {
 	const dir = await mkdtemp(join(tmpdir(), "offline-catalog-"));
 	t.after(() => rm(dir, { recursive: true, force: true }));
 	const catalog = new Catalog(dir);

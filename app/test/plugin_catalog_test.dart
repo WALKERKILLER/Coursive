@@ -49,10 +49,7 @@ class _Upgrade extends PluginStore {
     },
   };
   @override
-  Future<Map<String, dynamic>> confirm(
-    String token, {
-    List<String> added = const [],
-  }) async {
+  Future<Map<String, dynamic>> confirm(String token, {List<String> added = const []}) async {
     approved = added;
     return {'state': 'enabled', 'title': '复习卡'};
   }
@@ -64,10 +61,8 @@ Widget _page(_Upgrade store) => ChangeNotifierProvider<PluginStore>.value(
     debugShowCheckedModeBanner: false,
     home: Scaffold(
       body: Builder(
-        builder: (context) => TextButton(
-          onPressed: () => installPlugin(context, 'fixture'),
-          child: const Text('upgrade'),
-        ),
+        builder: (context) =>
+            TextButton(onPressed: () => installPlugin(context, 'fixture'), child: const Text('upgrade')),
       ),
     ),
   ),
@@ -75,44 +70,39 @@ Widget _page(_Upgrade store) => ChangeNotifierProvider<PluginStore>.value(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test(
-    'only the latest resolved catalog can mount plugins, loss clears grants',
-    () async {
-      final app = _App();
-      final store = PluginStore(app);
-      addTearDown(store.dispose);
-      final stale = store.load();
-      final live = store.load();
-      app.api.pending.last.complete({
-        'plugins': [
-          {'id': 'words', 'state': 'disabled', 'granted': <dynamic>[]},
-        ],
-        'services': [
-          {'id': 'document.parse'},
-        ],
-      });
-      await live;
-      app.api.pending.first.complete({
-        'plugins': [
-          {'id': 'words', 'state': 'enabled'},
-        ],
-      });
-      await stale;
-      expect(store.active, isEmpty);
-      expect(store.services.single['id'], 'document.parse');
-      expect(store.byId('words')!['state'], 'disabled');
-      final failed = store.load();
-      app.api.pending.last.completeError(StateError('offline'));
-      await failed;
-      expect(store.error, isA<StateError>());
-      expect(store.installed, isEmpty);
-      expect(store.services, isEmpty);
-    },
-  );
+  test('only the latest resolved catalog can mount plugins, loss clears grants', () async {
+    final app = _App();
+    final store = PluginStore(app);
+    addTearDown(store.dispose);
+    final stale = store.load();
+    final live = store.load();
+    app.api.pending.last.complete({
+      'plugins': [
+        {'id': 'words', 'state': 'disabled', 'granted': <dynamic>[]},
+      ],
+      'services': [
+        {'id': 'document.parse'},
+      ],
+    });
+    await live;
+    app.api.pending.first.complete({
+      'plugins': [
+        {'id': 'words', 'state': 'enabled'},
+      ],
+    });
+    await stale;
+    expect(store.active, isEmpty);
+    expect(store.services.single['id'], 'document.parse');
+    expect(store.byId('words')!['state'], 'disabled');
+    final failed = store.load();
+    app.api.pending.last.completeError(StateError('offline'));
+    await failed;
+    expect(store.error, isA<StateError>());
+    expect(store.installed, isEmpty);
+    expect(store.services, isEmpty);
+  });
 
-  testWidgets('an expanded grant requires a separate decision before confirm', (
-    t,
-  ) async {
+  testWidgets('an expanded grant requires a separate decision before confirm', (t) async {
     final store = _Upgrade();
     addTearDown(store.dispose);
     await t.pumpWidget(_page(store));
@@ -124,9 +114,7 @@ void main() {
       expect(store.approved, isNull);
       expect(find.textContaining('写入笔记、练习和日程'), findsOneWidget);
       expect(find.textContaining('读取课程资料'), findsNothing);
-      await t.tap(
-        find.text(allow ? l10n.pluginsReviewGrant : l10n.commonCancel).last,
-      );
+      await t.tap(find.text(allow ? l10n.pluginsReviewGrant : l10n.commonCancel).last);
       await t.pumpAndSettle();
     }
     expect(store.approved, ['library.write']);

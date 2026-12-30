@@ -20,8 +20,7 @@ export '../model/study_card_transform.dart' show cardHeaderHeight;
 export '../model/study_citations.dart';
 export '../readers/study_canvas_local_video.dart' show CanvasVideoPlayerBuilder;
 export 'study_canvas_paint.dart' show studyPaperTone;
-export 'study_edge_dock.dart'
-    show StudyDockEdge, studyDockMargin, StudyDockPlacement, StudyEdgeDock, studyDockRect;
+export 'study_edge_dock.dart' show StudyDockEdge, studyDockMargin, StudyDockPlacement, StudyEdgeDock, studyDockRect;
 export '../model/study_theme.dart' show StudyChrome;
 
 const studyZoomInset = Space.md;
@@ -32,7 +31,7 @@ enum RecoveryBaseRead { reopenedDraft, rejectedSave }
 
 enum CanvasEdgePanel { label, color, direction }
 
-typedef CanvasMarkdownMark = ({StudyAnchor anchor, bool highlight, String? term,String? style});
+typedef CanvasMarkdownMark = ({StudyAnchor anchor, bool highlight, String? term, String? style});
 
 // At less than half a touch target, offer the selected card's actions at
 // screen scale as well. This affects only input and floating controls.
@@ -61,10 +60,7 @@ class StudyImportFile {
 Uri? webAddress(String? raw) {
   if (raw == null || raw.length > 8192) return null;
   final uri = Uri.tryParse(raw.trim());
-  return uri != null &&
-          const {'https', 'http'}.contains(uri.scheme) &&
-          uri.host.isNotEmpty &&
-          uri.userInfo.isEmpty
+  return uri != null && const {'https', 'http'}.contains(uri.scheme) && uri.host.isNotEmpty && uri.userInfo.isEmpty
       ? uri
       : null;
 }

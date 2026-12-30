@@ -14,10 +14,7 @@ String drawerFailure(String message) {
   ].contains(message)) {
     return message;
   }
-  if (RegExp(
-    r'\b(401|403|unauthorized|oauth)\b|auth expired|鉴权|授权过期',
-    caseSensitive: false,
-  ).hasMatch(message)) {
+  if (RegExp(r'\b(401|403|unauthorized|oauth)\b|auth expired|鉴权|授权过期', caseSensitive: false).hasMatch(message)) {
     return l10n.drawerModelAuth;
   }
   if (RegExp(r'\b429\b|rate limit|限流', caseSensitive: false).hasMatch(message)) {

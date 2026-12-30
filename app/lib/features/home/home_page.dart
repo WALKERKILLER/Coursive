@@ -94,11 +94,7 @@ class _HomePageState extends State<HomePage> {
     // Show where it landed.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
-        _scroll.animateTo(
-          _scroll.position.maxScrollExtent,
-          duration: Motion.long2,
-          curve: Motion.emphasized,
-        );
+        _scroll.animateTo(_scroll.position.maxScrollExtent, duration: Motion.long2, curve: Motion.emphasized);
       }
     });
   }
@@ -111,7 +107,8 @@ class _HomePageState extends State<HomePage> {
       context,
       l10n.homeLayoutReset,
       action: l10n.commonUndo,
-      onAction: () => prefs.update((p) => p.homeTiles = before), kind: ToastKind.success,
+      onAction: () => prefs.update((p) => p.homeTiles = before),
+      kind: ToastKind.success,
     );
   }
 
@@ -130,80 +127,78 @@ class _HomePageState extends State<HomePage> {
           if (!popped) _edit(false);
         },
         child: CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.escape): () => _edit(false),
-          },
+          bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => _edit(false)},
           child: Focus(
             focusNode: _focus,
             child: Stack(
-            children: [
-              RefreshIndicator(
-                onRefresh: () async {
-                  await context.read<AppState>().loadCourses(sync: true);
-                  if (mounted) setState(() => _revision++);
-                },
-                child: CustomScrollView(
-                  controller: _scroll,
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: ContentWidth(
-                        max: 1280,
-                        child: Padding(
-                          // On wide windows the shell's assistant pill sits
-                          // in the top-right corner; the dashboard starts below it.
-                          padding: EdgeInsets.fromLTRB(pad, compact ? Space.lg : 60, pad, 0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              AnimatedSize(
-                                duration: Motion.medium4,
-                                curve: Motion.emphasized,
-                                child: editing
-                                    ? Padding(
-                                        padding: const EdgeInsets.only(bottom: Space.lg),
-                                        child: _EditHint(compact: compact),
-                                      )
-                                    : const SizedBox(width: double.infinity),
-                              ),
-                              const FirstCourseGuide(),
-                              if (tiles.isEmpty)
-                                _NoTiles(onAdd: () => _add(tiles))
-                              else
-                                DashboardGrid(
-                                  cellHeight: compact ? 120 : 128,
-                                  tiles: tiles,
-                                  editing: editing,
-                                  onEdit: () => _edit(true),
-                                  onChanged: _save,
-                                  builder: (context, t) => KeyedSubtree(
-                                    key: ValueKey('${t.module.name}-$_revision'),
-                                    child: buildHomeModule(context, t, onCustomize: () => _edit(!editing)),
-                                  ),
+              children: [
+                RefreshIndicator(
+                  onRefresh: () async {
+                    await context.read<AppState>().loadCourses(sync: true);
+                    if (mounted) setState(() => _revision++);
+                  },
+                  child: CustomScrollView(
+                    controller: _scroll,
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: ContentWidth(
+                          max: 1280,
+                          child: Padding(
+                            // On wide windows the shell's assistant pill sits
+                            // in the top-right corner; the dashboard starts below it.
+                            padding: EdgeInsets.fromLTRB(pad, compact ? Space.lg : 60, pad, 0),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                AnimatedSize(
+                                  duration: Motion.medium4,
+                                  curve: Motion.emphasized,
+                                  child: editing
+                                      ? Padding(
+                                          padding: const EdgeInsets.only(bottom: Space.lg),
+                                          child: _EditHint(compact: compact),
+                                        )
+                                      : const SizedBox(width: double.infinity),
                                 ),
-                            ],
+                                const FirstCourseGuide(),
+                                if (tiles.isEmpty)
+                                  _NoTiles(onAdd: () => _add(tiles))
+                                else
+                                  DashboardGrid(
+                                    cellHeight: compact ? 120 : 128,
+                                    tiles: tiles,
+                                    editing: editing,
+                                    onEdit: () => _edit(true),
+                                    onChanged: _save,
+                                    builder: (context, t) => KeyedSubtree(
+                                      key: ValueKey('${t.module.name}-$_revision'),
+                                      child: buildHomeModule(context, t, onCustomize: () => _edit(!editing)),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    SliverToBoxAdapter(
-                      child: SizedBox(
-                        height: (editing ? Space.huge * 2 : Space.huge) + MediaQuery.paddingOf(context).bottom,
+                      SliverToBoxAdapter(
+                        child: SizedBox(
+                          height: (editing ? Space.huge * 2 : Space.huge) + MediaQuery.paddingOf(context).bottom,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              _EditBar(
-                visible: editing,
-                compact: compact,
-                canAdd: tiles.length < HomeModule.values.length,
-                onAdd: () => _add(tiles),
-                onNav: () => showNavEditor(context, compact ? NavTarget.dock : NavTarget.rail),
-                onReset: _reset,
-                onDone: () => _edit(false),
-              ),
-            ],
-          ),
+                _EditBar(
+                  visible: editing,
+                  compact: compact,
+                  canAdd: tiles.length < HomeModule.values.length,
+                  onAdd: () => _add(tiles),
+                  onNav: () => showNavEditor(context, compact ? NavTarget.dock : NavTarget.rail),
+                  onReset: _reset,
+                  onDone: () => _edit(false),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -406,10 +401,7 @@ class _AddSheet extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(m.title, style: tt.titleSmall),
-                                    Text(
-                                      m.description,
-                                      style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                                    ),
+                                    Text(m.description, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                                     const SizedBox(height: Space.sm),
                                     // Or added straight at one of its sizes.
                                     Wrap(
@@ -461,10 +453,8 @@ class _Shape extends CustomPainter {
   final int i;
   static const _shapes = [OrganicShape.cookie6, OrganicShape.clover4, OrganicShape.cookie9, OrganicShape.sunny];
   @override
-  void paint(Canvas canvas, Size size) => canvas.drawPath(
-    shapePath(shapeRadii(_shapes[i % _shapes.length]), Offset.zero & size),
-    Paint()..color = color,
-  );
+  void paint(Canvas canvas, Size size) =>
+      canvas.drawPath(shapePath(shapeRadii(_shapes[i % _shapes.length]), Offset.zero & size), Paint()..color = color);
   @override
   bool shouldRepaint(_Shape o) => o.color != color || o.i != i;
 }

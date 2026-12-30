@@ -1,4 +1,5 @@
 import '../l10n/l10n.dart';
+
 String fmtBytes(num b) {
   if (b < 1024) return '${b.toInt()} B';
   const units = ['KB', 'MB', 'GB', 'TB'];
@@ -30,7 +31,15 @@ String fmtDuration(int seconds) {
   return l10n.durationMinutes(m);
 }
 
-final _weekdays = [l10n.weekdayShort1, l10n.weekdayShort2, l10n.weekdayShort3, l10n.weekdayShort4, l10n.weekdayShort5, l10n.weekdayShort6, l10n.weekdayShort7];
+final _weekdays = [
+  l10n.weekdayShort1,
+  l10n.weekdayShort2,
+  l10n.weekdayShort3,
+  l10n.weekdayShort4,
+  l10n.weekdayShort5,
+  l10n.weekdayShort6,
+  l10n.weekdayShort7,
+];
 
 String fmtLectureDate(DateTime? d) {
   if (d == null) return '';
@@ -65,9 +74,17 @@ String fmtUntil(DateTime t) {
 }
 
 /// Time of day, `14:05:30`.
-String fmtClockTime(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
+String fmtClockTime(DateTime t) =>
+    '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
 
-final kindLabels = {'video': l10n.assetVideo, 'slides': 'PPT', 'courseware': l10n.assetCourseware, 'transcript': l10n.assetTranscript, 'audio': l10n.assetAudio, 'parse': l10n.assetParse};
+final kindLabels = {
+  'video': l10n.assetVideo,
+  'slides': 'PPT',
+  'courseware': l10n.assetCourseware,
+  'transcript': l10n.assetTranscript,
+  'audio': l10n.assetAudio,
+  'parse': l10n.assetParse,
+};
 
 final weekdayNames = _weekdays;
 
@@ -88,7 +105,15 @@ String fmtUsd(num v) {
   return '\$${v.toStringAsFixed(0)}';
 }
 
-final kWeekdays = [l10n.weekdayShort1, l10n.weekdayShort2, l10n.weekdayShort3, l10n.weekdayShort4, l10n.weekdayShort5, l10n.weekdayShort6, l10n.weekdayShort7];
+final kWeekdays = [
+  l10n.weekdayShort1,
+  l10n.weekdayShort2,
+  l10n.weekdayShort3,
+  l10n.weekdayShort4,
+  l10n.weekdayShort5,
+  l10n.weekdayShort6,
+  l10n.weekdayShort7,
+];
 
 /// "10月14日 周二"
 String fmtDayLabel(DateTime d) => l10n.dateMonthDayWeek(d.month, d.day, kWeekdays[d.weekday - 1]);

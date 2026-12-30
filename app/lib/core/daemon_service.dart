@@ -84,9 +84,11 @@ class DaemonService extends ChangeNotifier {
       }
     }
     // Apps started from Finder or the Start menu get a minimal PATH.
-    candidates.addAll(win
-        ? [p.join(Platform.environment['ProgramFiles'] ?? r'C:\Program Files', 'nodejs', 'node.exe')]
-        : ['/usr/bin/node', '/usr/local/bin/node', '/opt/homebrew/bin/node']);
+    candidates.addAll(
+      win
+          ? [p.join(Platform.environment['ProgramFiles'] ?? r'C:\Program Files', 'nodejs', 'node.exe')]
+          : ['/usr/bin/node', '/usr/local/bin/node', '/opt/homebrew/bin/node'],
+    );
     for (final c in candidates) {
       if (File(c).existsSync()) return c;
     }
@@ -117,33 +119,40 @@ class DaemonService extends ChangeNotifier {
     if (!Platform.isMacOS) return {};
     try {
       final result = await Process.run('/usr/sbin/scutil', ['--proxy']);
-      final values = <String,String>{};
+      final values = <String, String>{};
       for (final line in result.stdout.toString().split('\n')) {
         final m = RegExp(r'^\s*(HTTPS?\w+)\s*:\s*(.+)$').firstMatch(line);
         if (m != null) values[m[1]!] = m[2]!.trim();
       }
-      final env = <String,String>{};
+      final env = <String, String>{};
       for (final protocol in ['HTTP', 'HTTPS']) {
         final host = values['${protocol}Proxy'];
         final port = int.tryParse(values['${protocol}Port'] ?? '');
         if (values['${protocol}Enable'] != '1' || host == null || port == null) continue;
-        final url = Uri(scheme:'http', host:host, port:port).toString();
+        final url = Uri(scheme: 'http', host: host, port: port).toString();
         env['${protocol}_PROXY'] = url;
         env['${protocol.toLowerCase()}_proxy'] = url;
       }
       if (env.isNotEmpty || Platform.environment.containsKey('HTTPS_PROXY')) {
         env['NODE_USE_ENV_PROXY'] = '1';
-        final bypass = ['127.0.0.1','localhost','::1',Platform.environment['NO_PROXY'] ?? Platform.environment['no_proxy'] ?? ''].where((v)=>v.isNotEmpty).join(',');
+        final bypass = [
+          '127.0.0.1',
+          'localhost',
+          '::1',
+          Platform.environment['NO_PROXY'] ?? Platform.environment['no_proxy'] ?? '',
+        ].where((v) => v.isNotEmpty).join(',');
         env['NO_PROXY'] = env['no_proxy'] = bypass;
       }
       return env;
-    } catch (_) { return {}; }
+    } catch (_) {
+      return {};
+    }
   }
 
   Future<void> _spawn() async {
     if (MobilePlatform.embedded) {
       try {
-        final ready = await MobilePlatform.iosChannel.invokeMapMethod<String,dynamic>('start');
+        final ready = await MobilePlatform.iosChannel.invokeMapMethod<String, dynamic>('start');
         if (ready == null) throw const FormatException('Missing daemon connection');
         if (!_disposed) _connected(ready);
       } catch (e) {
@@ -160,7 +169,11 @@ class DaemonService extends ChangeNotifier {
       return;
     }
     // A macOS app keeps the agent in Contents/Resources, beside Contents/MacOS.
-    final agent = _find('COURSIVE_AGENT', ['agent/src/host.mjs', '../Resources/agent/src/host.mjs'], ['coursive/agent/src/host.mjs', 'agent/src/host.mjs']);
+    final agent = _find(
+      'COURSIVE_AGENT',
+      ['agent/src/host.mjs', '../Resources/agent/src/host.mjs'],
+      ['coursive/agent/src/host.mjs', 'agent/src/host.mjs'],
+    );
     final node = _findNode();
     // Without Node.js daemon still gets the agent, so the in-app runtime
     // install (docs/specs/0008-assistant-runtime-setup.md) can set it up.
@@ -193,16 +206,19 @@ class DaemonService extends ChangeNotifier {
     } catch (e) {
       _log('agent sources: $e');
     }
-    final (exe, args, env) = ws.guest([
-      '${Workspace.guestNative}/libcoursive_daemon.so',
-      '-exit-on-stdin-eof',
-      '-data', ws.dataDir,
-      '-library', ws.library,
-      '-agent', '${ws.agentDir}/src/host.mjs',
-    ], env: {
-      'COURSIVE_TOKEN': token,
-      if (ws.device.isNotEmpty) 'COURSIVE_DEVICE': ws.device,
-    });
+    final (exe, args, env) = ws.guest(
+      [
+        '${Workspace.guestNative}/libcoursive_daemon.so',
+        '-exit-on-stdin-eof',
+        '-data',
+        ws.dataDir,
+        '-library',
+        ws.library,
+        '-agent',
+        '${ws.agentDir}/src/host.mjs',
+      ],
+      env: {'COURSIVE_TOKEN': token, if (ws.device.isNotEmpty) 'COURSIVE_DEVICE': ws.device},
+    );
     await _launch(exe, args, env);
   }
 
@@ -226,28 +242,27 @@ class DaemonService extends ChangeNotifier {
         _log(line);
       }
     });
-    unawaited(proc.exitCode.then((code) async {
-      if (_disposed) return;
-      if (_proc == proc) _proc = null;
-      _log('daemon exited with code $code');
-      state = DaemonState.starting;
-      notifyListeners();
-      _restarts++;
-      if (_restarts > 5) {
-        _fail(l10n.daemonKeepsExiting(code));
-        return;
-      }
-      final retry = _retry = Completer<void>();
-      await retry.future.timeout(
-        Duration(milliseconds: 400 * _restarts * _restarts),
-        onTimeout: () {},
-      );
-      _retry = null;
-      if (!_disposed) {
-        _ready = Completer();
-        await _spawn();
-      }
-    }));
+    unawaited(
+      proc.exitCode.then((code) async {
+        if (_disposed) return;
+        if (_proc == proc) _proc = null;
+        _log('daemon exited with code $code');
+        state = DaemonState.starting;
+        notifyListeners();
+        _restarts++;
+        if (_restarts > 5) {
+          _fail(l10n.daemonKeepsExiting(code));
+          return;
+        }
+        final retry = _retry = Completer<void>();
+        await retry.future.timeout(Duration(milliseconds: 400 * _restarts * _restarts), onTimeout: () {});
+        _retry = null;
+        if (!_disposed) {
+          _ready = Completer();
+          await _spawn();
+        }
+      }),
+    );
   }
 
   String? providerSettingsKey;
@@ -303,9 +318,11 @@ class DaemonService extends ChangeNotifier {
     _disposed = true;
     if (MobilePlatform.embedded) {
       MobilePlatform.iosChannel.setMethodCallHandler(null);
-      unawaited(MobilePlatform.iosChannel.invokeMethod<void>('stop').catchError((Object error) {
-        _log('Embedded daemon shutdown: $error');
-      }));
+      unawaited(
+        MobilePlatform.iosChannel.invokeMethod<void>('stop').catchError((Object error) {
+          _log('Embedded daemon shutdown: $error');
+        }),
+      );
     }
     _proc?.stdin.close(); // daemon exits on stdin EOF
     _proc?.kill(ProcessSignal.sigterm);

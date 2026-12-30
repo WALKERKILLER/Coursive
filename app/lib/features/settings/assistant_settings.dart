@@ -30,10 +30,7 @@ class SettingsAssistantSettings extends StatelessWidget {
           contentPadding: EdgeInsets.zero,
           leading: a.selected == null
               ? const Icon(Icons.memory_rounded)
-              : ProviderLogo(
-                  providerId: '${a.selected!['provider']}',
-                  size: 28,
-                ),
+              : ProviderLogo(providerId: '${a.selected!['provider']}', size: 28),
           title: Text(l10n.settingsModels),
           subtitle: Text(
             a.selected == null
@@ -49,27 +46,18 @@ class SettingsAssistantSettings extends StatelessWidget {
         _VisionModelTile(a: a),
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: BotAvatar(
-            size: 28,
-            shape: a.botShape,
-            color: a.botColor,
-            animate: false,
-          ),
+          leading: BotAvatar(size: 28, shape: a.botShape, color: a.botColor, animate: false),
           title: Text(a.botName),
           subtitle: Text(l10n.settingsBotHint),
           trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => Navigator.of(
-            context,
-            rootNavigator: true,
-          ).push(MaterialPageRoute<void>(builder: (_) => const BotPage())),
+          onTap: () =>
+              Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => const BotPage())),
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.terminal_rounded),
           title: Text(l10n.settingsRuntime),
-          subtitle: Text(
-            a.ready ? l10n.settingsRuntimeReady : l10n.settingsRuntimeMissing,
-          ),
+          subtitle: Text(a.ready ? l10n.settingsRuntimeReady : l10n.settingsRuntimeMissing),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => showRuntimeSetup(context),
         ),
@@ -162,9 +150,7 @@ class _VisionModelTile extends StatelessWidget {
     final direct = a.selected?['vision'] == true;
     final ready = a.models?['vision_ready'] == true;
     final subtitle = direct
-        ? l10n.visionNative(
-            vision.isEmpty ? '' : l10n.visionNativeFallback(vision),
-          )
+        ? l10n.visionNative(vision.isEmpty ? '' : l10n.visionNativeFallback(vision))
         : vision.isEmpty
         ? l10n.visionNeeded
         : ready
@@ -174,12 +160,7 @@ class _VisionModelTile extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.image_search_rounded),
       title: Text(l10n.settingsVisionModel),
-      subtitle: Text(
-        subtitle,
-        style: TextStyle(
-          color: !direct && (vision.isEmpty || !ready) ? cs.error : null,
-        ),
-      ),
+      subtitle: Text(subtitle, style: TextStyle(color: !direct && (vision.isEmpty || !ready) ? cs.error : null)),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: () => _pick(context, vision),
     );
@@ -190,11 +171,7 @@ class _VisionModelTile extends StatelessWidget {
     for (final p in a.providers) {
       for (final m in jsonList(p['models']).whereType<Map>()) {
         if (m['available'] == true && m['vision'] == true) {
-          options.add((
-            '${p['id']}/${m['id']}',
-            '${m['name'] ?? m['id']}',
-            '${p['name'] ?? p['id']}',
-          ));
+          options.add(('${p['id']}/${m['id']}', '${m['name'] ?? m['id']}', '${p['name'] ?? p['id']}'));
         }
       }
     }
@@ -208,28 +185,14 @@ class _VisionModelTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.xl,
-                0,
-                Space.xl,
-                Space.sm,
-              ),
-              child: Text(
-                l10n.settingsVisionModel,
-                style: Theme.of(c).textTheme.titleLarge,
-              ),
+              padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.sm),
+              child: Text(l10n.settingsVisionModel, style: Theme.of(c).textTheme.titleLarge),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.xl,
-                0,
-                Space.xl,
-                Space.md,
-              ),
+              padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.md),
               child: Text(
                 l10n.visionBody,
-                style: Theme.of(c).textTheme.bodySmall
-                    ?.copyWith(color: Theme.of(c).colorScheme.onSurfaceVariant),
+                style: Theme.of(c).textTheme.bodySmall?.copyWith(color: Theme.of(c).colorScheme.onSurfaceVariant),
               ),
             ),
             Expanded(
@@ -240,16 +203,8 @@ class _VisionModelTile extends StatelessWidget {
                   children: [
                     RadioListTile(value: '', title: Text(l10n.visionNone)),
                     for (final (id, name, provider) in options)
-                      RadioListTile(
-                        value: id,
-                        title: Text(name),
-                        subtitle: Text(provider),
-                      ),
-                    if (options.isEmpty)
-                      Padding(
-                        padding: EdgeInsets.all(Space.xl),
-                        child: Text(l10n.visionNoModels),
-                      ),
+                      RadioListTile(value: id, title: Text(name), subtitle: Text(provider)),
+                    if (options.isEmpty) Padding(padding: EdgeInsets.all(Space.xl), child: Text(l10n.visionNoModels)),
                   ],
                 ),
               ),

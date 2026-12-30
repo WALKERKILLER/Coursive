@@ -8,7 +8,9 @@ import '../../../widgets/states.dart' show showToast, ToastKind;
 import 'dart:async';
 import 'dart:convert' show utf8;
 import 'dart:collection' show LinkedHashMap;
+
 import 'package:flutter/foundation.dart' show listEquals;
+
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:ui';
@@ -40,12 +42,7 @@ Rect normalizeRegion(Rect r, Rect parent) => Rect.fromLTWH(
 
 Rect sourceBounds(StudyCard card) {
   if (card.type != 'pdfdoc') return card.rect;
-  final area = Rect.fromLTWH(
-    card.rect.left,
-    card.rect.top + 36,
-    card.rect.width,
-    math.max(1, card.rect.height - 72),
-  );
+  final area = Rect.fromLTWH(card.rect.left, card.rect.top + 36, card.rect.width, math.max(1, card.rect.height - 72));
   var width = area.width, height = width / card.pageAspect;
   if (height > area.height) {
     height = area.height;
@@ -185,6 +182,7 @@ class _ConnectionEditorState extends State<_ConnectionEditor> {
     final value = label.trim();
     if (checkCanvasLabel(context, value)) Navigator.of(context).pop(value);
   }
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -300,8 +298,7 @@ class _ConnectionSurfaceState extends State<CanvasConnectionSurface> with Single
           fit: StackFit.expand,
           children: [
             RepaintBoundary(child: CustomPaint(painter: base)),
-            for (final layer in base.passageLayers)
-              RepaintBoundary(child: CustomPaint(painter: layer)),
+            for (final layer in base.passageLayers) RepaintBoundary(child: CustomPaint(painter: layer)),
             RepaintBoundary(
               child: CustomPaint(
                 key: const ValueKey('study-connection-hover'),
@@ -316,9 +313,8 @@ class _ConnectionSurfaceState extends State<CanvasConnectionSurface> with Single
 }
 
 class _HoverStrokePainter extends CustomPainter {
-  _HoverStrokePainter(this.motion, this.base) : super(
-    repaint: Listenable.merge([motion.progress, base, ...base.passageLayers]),
-  );
+  _HoverStrokePainter(this.motion, this.base)
+    : super(repaint: Listenable.merge([motion.progress, base, ...base.passageLayers]));
   final _ConnectionSurfaceState motion;
   final CanvasConnectionPainter base;
 
@@ -380,25 +376,21 @@ class CanvasConnectionPainter extends CustomPainter {
     }
     // Group by the complete set of readers an edge follows. Revisions remain
     // local even when both ends of a link are attached to scrolling passages.
-    final groups = LinkedHashMap<List<StudyCard>, CanvasEdgeGroup>(
-      equals: listEquals,
-      hashCode: Object.hashAll,
-    );
+    final groups = LinkedHashMap<List<StudyCard>, CanvasEdgeGroup>(equals: listEquals, hashCode: Object.hashAll);
     CanvasEdgeGroup group(Set<StudyCard> readers) {
       if (readers.isEmpty) return _edges;
       final ordered = readers.toList()..sort((a, b) => a.id.compareTo(b.id));
       return groups.putIfAbsent(ordered, () => ([], []));
     }
+
     StudyCard? paper(String id) {
       final stroke = document.strokeById(id);
       return stroke?.space == InkSpace.markdown ? document.inkCard(stroke!) : null;
     }
+
     for (final edge in document.connectionsIn(stage)) {
       if (excluded?.edgeIds.contains(edge.id) == true) continue;
-      final readers = <StudyCard>{
-        ?paper(edge.from),
-        ?paper(edge.to),
-      };
+      final readers = <StudyCard>{?paper(edge.from), ?paper(edge.to)};
       final anchor = edge.anchorLink;
       if (anchor != null) {
         for (final locator in [anchor.source, anchor.target]) {
@@ -415,17 +407,20 @@ class CanvasConnectionPainter extends CustomPainter {
     for (final child in document.derivedCards) {
       if (excluded?.derived.contains(child.id) == true) continue;
       for (final anchor in child.sources) {
-        final readers = anchor.kind == 'ink'
-            ? anchor.strokeIds.map(paper).nonNulls.toSet()
-            : <StudyCard>{};
+        final readers = anchor.kind == 'ink' ? anchor.strokeIds.map(paper).nonNulls.toSet() : <StudyCard>{};
         group(readers).$2.add((child, anchor));
       }
     }
     for (final entry in groups.entries) {
       final layer = CanvasConnectionPainter(
-        document, stage, Listenable.merge([
-          for (final card in entry.key) document.passageRevision(card),
-        ]), paintZoom, chrome, editingId, editingLabel, draggingId,
+        document,
+        stage,
+        Listenable.merge([for (final card in entry.key) document.passageRevision(card)]),
+        paintZoom,
+        chrome,
+        editingId,
+        editingLabel,
+        draggingId,
         passages: entry.value,
       );
       passageLayers.add(layer);
@@ -445,6 +440,7 @@ class CanvasConnectionPainter extends CustomPainter {
       yield* layer.labelRects;
     }
   }
+
   static void Function(String)? debugOnPaintLink;
   final StudyTransformSession? excluded;
   final StudyTransformSession? moving;
@@ -472,8 +468,7 @@ class CanvasConnectionPainter extends CustomPainter {
       final b = endpoints.bounds(child.id);
       if (b == null) continue;
       final a = anchor.kind == 'ink'
-          ? (d.linkedInkBounds(anchor.strokeIds, region: anchor.inkRegion, project: moving?.inkBounds) ??
-                anchor.region)
+          ? (d.linkedInkBounds(anchor.strokeIds, region: anchor.inkRegion, project: moving?.inkBounds) ?? anchor.region)
           : endpoints.bounds(anchor.objectId);
       if (a == null || !a.expandToInclude(b).overlaps(viewport)) continue;
       final start = _edgeTowards(a, b.center), end = _edgeTowards(b, a.center);
@@ -497,9 +492,7 @@ class CanvasConnectionPainter extends CustomPainter {
     final links = moving?.links ?? _edges.$1;
     // Impeller uses MSAA for these paths. Skia's analytic coverage differs
     // for a multi-contour path, so preserve its individual draw calls.
-    final batch = ui.ImageFilter.isShaderFilterSupported
-        ? _StraightLinks(canvas, d.zoom)
-        : null;
+    final batch = ui.ImageFilter.isShaderFilterSupported ? _StraightLinks(canvas, d.zoom) : null;
     for (final curve in connectionPaths(d, endpoints, viewport, links: links)) {
       if (curve.link.id == draggingId) continue;
       assert(() {
@@ -521,13 +514,22 @@ class CanvasConnectionPainter extends CustomPainter {
         }
         batch.flush();
       }
-      if(curve.link.anchorLink case final a?){
-        for(final (p,end) in [(a.source,curve.geometry.start),(a.target,curve.geometry.end)]){
-          if(p.kind!='text')continue;
-          final line=d.passageViews[p.card]?.passageRect(p);
-          if(line==null||(line.center.dy-end.dy).abs()<1)continue;
-          final delta=Offset(0,line.center.dy<end.dy?-6/d.zoom:6/d.zoom);
-          canvas.drawPath(Path()..moveTo(end.dx-5/d.zoom,end.dy)..lineTo(end.dx,end.dy+delta.dy)..lineTo(end.dx+5/d.zoom,end.dy),Paint()..style=PaintingStyle.stroke..strokeWidth=2/d.zoom..color=color);
+      if (curve.link.anchorLink case final a?) {
+        for (final (p, end) in [(a.source, curve.geometry.start), (a.target, curve.geometry.end)]) {
+          if (p.kind != 'text') continue;
+          final line = d.passageViews[p.card]?.passageRect(p);
+          if (line == null || (line.center.dy - end.dy).abs() < 1) continue;
+          final delta = Offset(0, line.center.dy < end.dy ? -6 / d.zoom : 6 / d.zoom);
+          canvas.drawPath(
+            Path()
+              ..moveTo(end.dx - 5 / d.zoom, end.dy)
+              ..lineTo(end.dx, end.dy + delta.dy)
+              ..lineTo(end.dx + 5 / d.zoom, end.dy),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2 / d.zoom
+              ..color = color,
+          );
         }
       }
       final paint = Paint()
@@ -569,13 +571,8 @@ class CanvasConnectionPainter extends CustomPainter {
         canvas.translate(center.dx, center.dy);
         canvas.scale(1 / d.zoom);
         final rect = Rect.fromCenter(center: Offset.zero, width: text.width + 12, height: text.height + 4);
-        labelRects.add(
-          Rect.fromCenter(center: center, width: rect.width / d.zoom, height: rect.height / d.zoom),
-        );
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(rect, const Radius.circular(4)),
-          Paint()..color = chrome.paper,
-        );
+        labelRects.add(Rect.fromCenter(center: center, width: rect.width / d.zoom, height: rect.height / d.zoom));
+        canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(4)), Paint()..color = chrome.paper);
         text.paint(canvas, Offset(-text.width / 2, -text.height / 2));
         canvas.restore();
         text.dispose();
@@ -625,7 +622,7 @@ Iterable<ConnectionRoute> connectionPaths(
   final nodes = <String, (StudyCard?, Rect?)>{};
   (StudyCard?, Rect?) node(String id) => nodes.putIfAbsent(id, () {
     final card = endpoints.card(id);
-    return (card, card?.visualBounds ?? (d.strokeById(id)!=null?d.endpointBounds(id):d.pluginById(id)?.rect));
+    return (card, card?.visualBounds ?? (d.strokeById(id) != null ? d.endpointBounds(id) : d.pluginById(id)?.rect));
   });
   for (final link in links ?? d.connectionsIn(viewport)) {
     final (from, a) = node(link.from);
@@ -637,21 +634,25 @@ Iterable<ConnectionRoute> connectionPaths(
     var end = to != null && link.toEdge != null
         ? StudyCardTransform(to).edgeCenter(link.toEdge!)
         : _edgeTowards(b, a.center);
-    Offset attach(Locator p,StudyCard card,Offset other,Offset fallback){
-      final body=sourceBounds(card);
-      final r=p.region;
-      if(r!=null)return body.topLeft+Offset(body.width*r.center.dx,body.height*r.center.dy);
-      if(p.kind!='text')return fallback;
-      final line=d.passageViews[card.id]?.passageRect(p);
-      if(line==null)return fallback;
-      return Offset(other.dx<body.center.dx?body.left:body.right,line.center.dy.clamp(body.top+math.min(36,body.height),body.bottom));
+    Offset attach(Locator p, StudyCard card, Offset other, Offset fallback) {
+      final body = sourceBounds(card);
+      final r = p.region;
+      if (r != null) return body.topLeft + Offset(body.width * r.center.dx, body.height * r.center.dy);
+      if (p.kind != 'text') return fallback;
+      final line = d.passageViews[card.id]?.passageRect(p);
+      if (line == null) return fallback;
+      return Offset(
+        other.dx < body.center.dx ? body.left : body.right,
+        line.center.dy.clamp(body.top + math.min(36, body.height), body.bottom),
+      );
     }
-    final anchor=link.anchorLink;
-    if(anchor!=null){
-      if(from!=null)start=attach(anchor.source,from,b.center,start);
-      if(to!=null)end=attach(anchor.target,to,a.center,end);
-      if(anchor.source.kind=='ink')start=d.linkedInkBounds(anchor.source.strokeIds)?.center??start;
-      if(anchor.target.kind=='ink')end=d.linkedInkBounds(anchor.target.strokeIds)?.center??end;
+
+    final anchor = link.anchorLink;
+    if (anchor != null) {
+      if (from != null) start = attach(anchor.source, from, b.center, start);
+      if (to != null) end = attach(anchor.target, to, a.center, end);
+      if (anchor.source.kind == 'ink') start = d.linkedInkBounds(anchor.source.strokeIds)?.center ?? start;
+      if (anchor.target.kind == 'ink') end = d.linkedInkBounds(anchor.target.strokeIds)?.center ?? end;
     }
     final fixed = link.fromEdge != null && link.toEdge != null;
     final x = fixed ? from?.rect.center : null, y = fixed ? to?.rect.center : null;
@@ -768,5 +769,4 @@ void drawConnectionArrows(Canvas canvas, ui.PathMetric metric, String direction,
   if (direction == 'both') arrow(0, -1);
 }
 
-Path cardLinkPath(Offset start, Offset end, Offset? from, Offset? to) =>
-    linkCurve(start, end, from, to).path;
+Path cardLinkPath(Offset start, Offset end, Offset? from, Offset? to) => linkCurve(start, end, from, to).path;

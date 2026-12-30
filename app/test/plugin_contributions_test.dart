@@ -99,11 +99,7 @@ void main() {
     final store = _Store();
     final pages = PluginNavigationRegistry();
     final slots = UiSlotRegistry();
-    final binder = PluginContributionBinder(
-      store: store,
-      pages: pages,
-      slots: slots,
-    );
+    final binder = PluginContributionBinder(store: store, pages: pages, slots: slots);
     addTearDown(binder.dispose);
 
     store.set([
@@ -120,12 +116,7 @@ void main() {
       },
     ]);
     expect(pages.pages.map((p) => p.routeId), ['plugin:cards:deck']);
-    expect(
-      slots
-          .contributions('course.detail.sections')
-          .map((s) => s.registrationKey),
-      ['cards/course-review'],
-    );
+    expect(slots.contributions('course.detail.sections').map((s) => s.registrationKey), ['cards/course-review']);
 
     store.set([_cards(state: 'disabled')]);
     expect(pages.pages, isEmpty);
@@ -136,11 +127,7 @@ void main() {
     final store = _Store();
     final pages = PluginNavigationRegistry();
     final slots = UiSlotRegistry();
-    final binder = PluginContributionBinder(
-      store: store,
-      pages: pages,
-      slots: slots,
-    );
+    final binder = PluginContributionBinder(store: store, pages: pages, slots: slots);
     addTearDown(binder.dispose);
 
     store.set([
@@ -151,15 +138,10 @@ void main() {
     ]);
     expect(pages.pages.map((p) => p.pluginId), ['first', 'third']);
     expect(binder.skipped, {'second': 'review.deck'});
-    expect(
-      slots.contributions('course.detail.sections').map((s) => s.pluginId),
-      ['first'],
-    );
+    expect(slots.contributions('course.detail.sections').map((s) => s.pluginId), ['first']);
   });
 
-  testWidgets('a page reads its state, applies a patch and shows a refusal', (
-    tester,
-  ) async {
+  testWidgets('a page reads its state, applies a patch and shows a refusal', (tester) async {
     final daemon = _Daemon({
       'next': {
         'ok': true,
@@ -189,8 +171,7 @@ void main() {
             body: PluginDeclarativeView(
               pluginId: 'cards',
               viewId: 'deck',
-              document: (_cards()['contributes']['pages'][0]['document'] as Map)
-                  .cast<String, dynamic>(),
+              document: (_cards()['contributes']['pages'][0]['document'] as Map).cast<String, dynamic>(),
               call: daemon.call,
             ),
           ),
@@ -225,16 +206,10 @@ void main() {
     final store = _Store();
     final pages = PluginNavigationRegistry();
     final slots = UiSlotRegistry();
-    final binder = PluginContributionBinder(
-      store: store,
-      pages: pages,
-      slots: slots,
-    );
+    final binder = PluginContributionBinder(store: store, pages: pages, slots: slots);
     addTearDown(binder.dispose);
     store.set([_cards()]);
-    final builders = PluginPageBuilderRegistry({
-      'declarative': (context, page) => Text('page:${page.title}'),
-    });
+    final builders = PluginPageBuilderRegistry({'declarative': (context, page) => Text('page:${page.title}')});
     final slot = slots.contributions('course.detail.sections').single;
     await tester.pumpWidget(
       MultiProvider(
@@ -276,9 +251,7 @@ void main() {
     expect(find.text('c-42'), findsOneWidget);
   });
 
-  testWidgets('a write asks first, and only an approval applies it', (
-    tester,
-  ) async {
+  testWidgets('a write asks first, and only an approval applies it', (tester) async {
     final daemon = _Daemon({
       'save': {
         'ok': true,
@@ -318,8 +291,7 @@ void main() {
             body: PluginDeclarativeView(
               pluginId: 'cards',
               viewId: 'deck',
-              document: (_cards()['contributes']['pages'][0]['document'] as Map)
-                  .cast<String, dynamic>(),
+              document: (_cards()['contributes']['pages'][0]['document'] as Map).cast<String, dynamic>(),
               call: daemon.call,
             ),
           ),
@@ -339,10 +311,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('批准写入'));
     await tester.pumpAndSettle();
-    expect(
-      daemon.settled.last,
-      '/api/plugin-actions/proposals/proposal-1/apply',
-    );
+    expect(daemon.settled.last, '/api/plugin-actions/proposals/proposal-1/apply');
     expect(find.text('已存为笔记'), findsOneWidget);
   });
 
@@ -363,11 +332,7 @@ void main() {
     });
     final store = _Store();
     final slots = UiSlotRegistry();
-    final binder = PluginContributionBinder(
-      store: store,
-      pages: PluginNavigationRegistry(),
-      slots: slots,
-    );
+    final binder = PluginContributionBinder(store: store, pages: PluginNavigationRegistry(), slots: slots);
     addTearDown(binder.dispose);
     store.set([_cards(slotTarget: 'canvas.toolbar.tools')]);
     final slot = slots.contributions('canvas.toolbar.tools').single;
@@ -378,13 +343,10 @@ void main() {
         child: MaterialApp(
           home: Scaffold(
             body: PluginViewPatchScope(
-              onPatch: (pluginId, patch) async =>
-                  patches.add('$pluginId ${patch.patch['canvas']}'),
+              onPatch: (pluginId, patch) async => patches.add('$pluginId ${patch.patch['canvas']}'),
               child: Builder(
                 builder: (context) {
-                  final v = slot.builder(context, {
-                    'course_id': 'c-1',
-                  }) as PluginDeclarativeView;
+                  final v = slot.builder(context, {'course_id': 'c-1'}) as PluginDeclarativeView;
                   return PluginDeclarativeView(
                     pluginId: v.pluginId,
                     viewId: v.viewId,

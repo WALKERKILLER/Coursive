@@ -6,10 +6,8 @@ import '../l10n/l10n.dart';
 
 class LibrarySession {
   const LibrarySession(this.libraryId, this.epoch);
-  factory LibrarySession.from(Map data) => LibrarySession(
-    data['libraryId'] as String? ?? '',
-    data['epoch'] as int? ?? 0,
-  );
+  factory LibrarySession.from(Map data) =>
+      LibrarySession(data['libraryId'] as String? ?? '', data['epoch'] as int? ?? 0);
   final String libraryId;
   final int epoch;
   String get key => '$libraryId:$epoch';
@@ -30,6 +28,7 @@ class LibraryLeaseRegistry {
     _retired = true;
     frozen = true;
   }
+
   Future<void>? _drain;
 
   void Function() register({LibraryDrain? flush, LibraryDrain? release}) {
@@ -60,8 +59,7 @@ class LibraryLeaseRegistry {
     }
   }
 
-  Future<void> quiesce(LibraryDrain drainReading) =>
-      _drain ??= _finish(drainReading);
+  Future<void> quiesce(LibraryDrain drainReading) => _drain ??= _finish(drainReading);
 
   /// Same epoch after a veto or an acknowledgement timeout. Never thaw a
   /// retired client, or allow another writer while its drain is still running.

@@ -314,11 +314,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
         if (lectureId.isEmpty) {
           return showToast(context, l10n.botNoDownload, kind: ToastKind.warning);
         }
-        showDownloadSheet(
-          context,
-          [lectureId],
-          kinds: [for (final k in (act['kinds'] as List?) ?? const []) '$k'],
-        );
+        showDownloadSheet(context, [lectureId], kinds: [for (final k in (act['kinds'] as List?) ?? const []) '$k']);
       case 'open_schedule':
         leaveFullscreenPanel();
         if (widget.placement == AssistantPlacement.embedded) root.maybePop();
@@ -332,7 +328,12 @@ class _AssistantPanelState extends State<AssistantPanel> {
   Widget build(BuildContext context) {
     final a = context.watch<AssistantController>();
     _bindDraft(a);
-    final session = AssistantSessionAdapter(a, onAction: runAction, prefill: (s) => _input.text = s, space: a.ready ? _space(a) : null);
+    final session = AssistantSessionAdapter(
+      a,
+      onAction: runAction,
+      prefill: (s) => _input.text = s,
+      space: a.ready ? _space(a) : null,
+    );
     final cs = Theme.of(context).colorScheme;
     return Column(
       children: [
@@ -389,10 +390,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
           Text(l10n.assistantNotStarted, style: Theme.of(context).textTheme.titleMedium),
           if (a.agentError.isNotEmpty) ...[
             const SizedBox(height: Space.xs),
-            Text(
-              a.agentError,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-            ),
+            Text(a.agentError, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
           ],
           const SizedBox(height: Space.lg),
           const Center(child: RuntimeSetupCard()),
@@ -424,9 +422,8 @@ class _AssistantPanelState extends State<AssistantPanel> {
     final prefs = context.watch<UiPrefs>();
 
     return MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(1) * prefs.chatTextScale),
-      ),
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(1) * prefs.chatTextScale)),
       child: SelectionArea(
         contextMenuBuilder: readingSelectionMenu,
         child: SharedChatSurface<ChatMessage>(
@@ -454,10 +451,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.md, Space.xs, Space.md, Space.md),
       child: Container(
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(Corners.xl),
-        ),
+        decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(Corners.xl)),
         padding: const EdgeInsets.fromLTRB(Space.xs, Space.sm, Space.sm, Space.sm),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

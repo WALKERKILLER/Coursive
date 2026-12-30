@@ -67,8 +67,7 @@ class ToastController extends ChangeNotifier {
   int get repeat => _repeat;
 
   void show(ToastMessage message) {
-    final again =
-        _current?.text == message.text && _current?.kind == message.kind;
+    final again = _current?.text == message.text && _current?.kind == message.kind;
     _repeat = again ? _repeat + 1 : 1;
     _current = message;
     _serial++;
@@ -101,27 +100,17 @@ abstract final class Toast {
     VoidCallback? onAction,
     IconData? icon,
     Duration? duration,
-  }) => of(context).show(
-    ToastMessage(
-      text,
-      kind: kind,
-      action: action,
-      onAction: onAction,
-      icon: icon,
-      duration: duration,
-    ),
-  );
+  }) =>
+      of(context)
+          .show(ToastMessage(text, kind: kind, action: action, onAction: onAction, icon: icon, duration: duration));
 }
 
 final _overlayHosts = Expando<ToastController>();
 
 ToastController _hostOn(OverlayState overlay) {
   final controller = ToastController();
-  void insert() => overlay.insert(
-    OverlayEntry(builder: (_) => ToastLayer(controller: controller)),
-  );
-  if (SchedulerBinding.instance.schedulerPhase ==
-      SchedulerPhase.persistentCallbacks) {
+  void insert() => overlay.insert(OverlayEntry(builder: (_) => ToastLayer(controller: controller)));
+  if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (overlay.mounted) insert();
     });
@@ -186,18 +175,10 @@ class ToastLayer extends StatefulWidget {
 class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
   /// The M3 Expressive spatial spring, a little looser: the pill lands with
   /// some give.
-  static final _arrive = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 420,
-    ratio: .72,
-  );
+  static final _arrive = SpringDescription.withDampingRatio(mass: 1, stiffness: 420, ratio: .72);
 
   /// Carries a released pill on with the speed of the finger.
-  static final _release = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 520,
-    ratio: .86,
-  );
+  static final _release = SpringDescription.withDampingRatio(mass: 1, stiffness: 520, ratio: .86);
 
   ToastMessage? _shown;
   int _serial = 0;
@@ -217,10 +198,10 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
 
   /// Carries a released drag from where it was let go (0) to rest or off
   /// screen (1).
-  late final AnimationController _settle =
-      AnimationController.unbounded(vsync: this)..addListener(() {
-        setState(() => _drag = Offset.lerp(_dragFrom, _dragTo, _settle.value)!);
-      });
+  late final AnimationController _settle = AnimationController.unbounded(vsync: this)
+    ..addListener(() {
+      setState(() => _drag = Offset.lerp(_dragFrom, _dragTo, _settle.value)!);
+    });
 
   Offset _drag = Offset.zero, _dragFrom = Offset.zero, _dragTo = Offset.zero;
 
@@ -342,8 +323,7 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
   }
 
   void _dismiss() {
-    if (widget.controller.current != null &&
-        widget.controller.serial == _serial) {
+    if (widget.controller.current != null && widget.controller.serial == _serial) {
       widget.controller.dismiss();
     }
   }
@@ -374,8 +354,7 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
       setState(() => _drag = target);
       return;
     }
-    final along =
-        (velocity.dx * span.dx + velocity.dy * span.dy) / span.distanceSquared;
+    final along = (velocity.dx * span.dx + velocity.dy * span.dy) / span.distanceSquared;
     _settle.value = 0;
     _settle.animateWith(SpringSimulation(_release, 0, 1, along));
   }
@@ -423,18 +402,14 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
     if (message == null) return const SizedBox.shrink();
     final mq = MediaQuery.of(context);
     final compact = context.isCompact;
-    final maxWidth = math.min(
-      compact ? 560.0 : 480.0,
-      mq.size.width - Space.md * 2,
-    );
+    final maxWidth = math.min(compact ? 560.0 : 480.0, mq.size.width - Space.md * 2);
     // Pulling down meets resistance; pushing up and sideways follows the
     // finger.
     final pull = _drag.dy > 0 ? 28 * (1 - math.exp(-_drag.dy / 56)) : _drag.dy;
     return Stack(
       children: [
         Positioned(
-          top: mq.padding.top + math.min(message.topClearance, mq.size.height * .4) +
-              (compact ? Space.sm : Space.md),
+          top: mq.padding.top + math.min(message.topClearance, mq.size.height * .4) + (compact ? Space.sm : Space.md),
           left: 0,
           right: 0,
           child: Align(
@@ -459,10 +434,7 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
                     child: Transform(
                       alignment: Alignment.topCenter,
                       transform: grow,
-                      child: Opacity(
-                        opacity: ((p * 1.8).clamp(0.0, 1.0) * fade).toDouble(),
-                        child: child,
-                      ),
+                      child: Opacity(opacity: ((p * 1.8).clamp(0.0, 1.0) * fade).toDouble(), child: child),
                     ),
                   ),
                 );
@@ -486,16 +458,9 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
     final tt = Theme.of(context).textTheme;
     final tone = ToastTone.of(cs, m.kind);
     final dark = cs.brightness == Brightness.dark;
-    final base = dark
-        ? Color.lerp(cs.surfaceContainerHigh, cs.surfaceBright, .35)!
-        : cs.surfaceContainerLowest;
-    final tint = m.kind == ToastKind.error
-        ? Color.lerp(base, cs.errorContainer, dark ? .3 : .22)
-        : null;
-    final closable =
-        _hover ||
-        _expanded ||
-        MediaQuery.maybeAccessibleNavigationOf(context) == true;
+    final base = dark ? Color.lerp(cs.surfaceContainerHigh, cs.surfaceBright, .35)! : cs.surfaceContainerLowest;
+    final tint = m.kind == ToastKind.error ? Color.lerp(base, cs.errorContainer, dark ? .3 : .22) : null;
+    final closable = _hover || _expanded || MediaQuery.maybeAccessibleNavigationOf(context) == true;
     final trailing = m.action != null || closable || _repeat > 1;
     final duration = Motion.durationOf(context, Motion.medium4);
     return MouseRegion(
@@ -524,12 +489,7 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
               depth: GlassDepth.float,
               radius: radius,
               tint: tint,
-              padding: EdgeInsetsDirectional.fromSTEB(
-                Space.sm,
-                Space.sm,
-                trailing ? Space.xs : Space.lg,
-                Space.sm,
-              ),
+              padding: EdgeInsetsDirectional.fromSTEB(Space.sm, Space.sm, trailing ? Space.xs : Space.lg, Space.sm),
               child: child!,
             ),
             child: _SizeMorph(
@@ -540,10 +500,8 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
                 duration: Motion.durationOf(context, Motion.medium2),
                 switchInCurve: Motion.emphasizedDecelerate,
                 switchOutCurve: Motion.emphasizedAccelerate,
-                layoutBuilder: (current, previous) => Stack(
-                  alignment: AlignmentDirectional.centerStart,
-                  children: [...previous, ?current],
-                ),
+                layoutBuilder: (current, previous) =>
+                    Stack(alignment: AlignmentDirectional.centerStart, children: [...previous, ?current]),
                 // The new message rolls up into place as the old one
                 // rolls away above it.
                 transitionBuilder: (child, a) {
@@ -551,10 +509,7 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
                   return FadeTransition(
                     opacity: a,
                     child: SlideTransition(
-                      position: Tween(
-                        begin: Offset(0, incoming ? .5 : -.5),
-                        end: Offset.zero,
-                      ).animate(a),
+                      position: Tween(begin: Offset(0, incoming ? .5 : -.5), end: Offset.zero).animate(a),
                       child: child,
                     ),
                   );
@@ -562,28 +517,16 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
                 child: Row(
                   key: ValueKey(_serial),
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: _expanded
-                      ? CrossAxisAlignment.start
-                      : CrossAxisAlignment.center,
+                  crossAxisAlignment: _expanded ? CrossAxisAlignment.start : CrossAxisAlignment.center,
                   children: [
-                    ToastBadge(
-                      kind: m.kind,
-                      icon: m.icon,
-                      tone: tone,
-                      still: _still,
-                    ),
+                    ToastBadge(kind: m.kind, icon: m.icon, tone: tone, still: _still),
                     const SizedBox(width: Space.md),
                     Flexible(
                       child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          vertical: _expanded ? Space.sm : 0,
-                        ),
+                        padding: EdgeInsets.symmetric(vertical: _expanded ? Space.sm : 0),
                         child: LayoutBuilder(
                           builder: (context, c) {
-                            final style = tt.bodyMedium?.copyWith(
-                              color: cs.onSurface,
-                              height: 1.35,
-                            );
+                            final style = tt.bodyMedium?.copyWith(color: cs.onSurface, height: 1.35);
                             final painter = TextPainter(
                               text: TextSpan(text: m.text, style: style),
                               maxLines: 2,
@@ -602,10 +545,7 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
                         ),
                       ),
                     ),
-                    if (_repeat > 1) ...[
-                      const SizedBox(width: Space.sm),
-                      _Count(count: _repeat, tone: tone),
-                    ],
+                    if (_repeat > 1) ...[const SizedBox(width: Space.sm), _Count(count: _repeat, tone: tone)],
                     if (m.action != null) ...[
                       const SizedBox(width: Space.xs),
                       TextButton(
@@ -613,15 +553,12 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
                           foregroundColor: tone.strong,
                           shape: const StadiumBorder(),
                           visualDensity: VisualDensity.compact,
-                          textStyle: tt.labelLarge?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                          textStyle: tt.labelLarge?.copyWith(fontWeight: FontWeight.w600),
                         ),
                         onPressed: () {
                           // Ignore a second tap before the next frame. A callback
                           // may synchronously publish a new message of its own.
-                          if (widget.controller.serial != messageSerial ||
-                              widget.controller.current != m) {
+                          if (widget.controller.serial != messageSerial || widget.controller.current != m) {
                             return;
                           }
                           _dismiss();
@@ -670,25 +607,14 @@ class _ToastLayerState extends State<ToastLayer> with TickerProviderStateMixin {
 /// pill takes its new size at once: a zero-length AnimatedSize would relayout
 /// itself inside its own layout.
 class _SizeMorph extends StatelessWidget {
-  const _SizeMorph({
-    required this.still,
-    required this.duration,
-    required this.alignment,
-    required this.child,
-  });
+  const _SizeMorph({required this.still, required this.duration, required this.alignment, required this.child});
   final bool still;
   final Duration duration;
   final Alignment alignment;
   final Widget child;
   @override
-  Widget build(BuildContext context) => still
-      ? child
-      : AnimatedSize(
-          duration: duration,
-          curve: Motion.emphasized,
-          alignment: alignment,
-          child: child,
-        );
+  Widget build(BuildContext context) =>
+      still ? child : AnimatedSize(duration: duration, curve: Motion.emphasized, alignment: alignment, child: child);
 }
 
 /// The same message again while it is still on screen: ×2, ×3…
@@ -704,20 +630,12 @@ class _Count extends StatelessWidget {
     curve: Curves.elasticOut,
     builder: (context, s, child) => Transform.scale(scale: s, child: child),
     child: Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.sm,
-        vertical: Space.xxs,
-      ),
-      decoration: BoxDecoration(
-        color: tone.container,
-        borderRadius: BorderRadius.circular(Corners.full),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xxs),
+      decoration: BoxDecoration(color: tone.container, borderRadius: BorderRadius.circular(Corners.full)),
       child: Text(
         '×$count',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: tone.onContainer,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: tone.onContainer, fontFeatures: const [FontFeature.tabularFigures()]),
       ),
     ),
   );

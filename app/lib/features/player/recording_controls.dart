@@ -99,9 +99,7 @@ class RecordingControls extends StatelessWidget {
                         IconButton(
                           tooltip: l10n.playerSubtitlesTooltip,
                           onPressed: onCaptions,
-                          icon: Icon(
-                            enabled ? Icons.closed_caption_rounded : Icons.closed_caption_off_outlined,
-                          ),
+                          icon: Icon(enabled ? Icons.closed_caption_rounded : Icons.closed_caption_off_outlined),
                         ),
                       if (onBookmark != null)
                         IconButton(
@@ -177,8 +175,7 @@ class _VolumeControlState extends State<VolumeControl> {
                   return const SizedBox.shrink();
                 }
                 return SliderTheme(
-                  data: SliderTheme.of(context)
-                      .copyWith(trackHeight: 4, overlayShape: SliderComponentShape.noOverlay),
+                  data: SliderTheme.of(context).copyWith(trackHeight: 4, overlayShape: SliderComponentShape.noOverlay),
                   child: Slider(value: v.clamp(0, 100), max: 100, onChanged: widget.ctl.setVolume),
                 );
               },

@@ -92,14 +92,17 @@ class _MirrorsPageState extends State<MirrorsPage> {
     _apply('POST', '$_path/test');
   }
 
-  List<Map<String, dynamic>> get _mirrors => [for (final m in jsonList(_st?['mirrors'])) (m as Map).cast<String, dynamic>()];
+  List<Map<String, dynamic>> get _mirrors => [
+    for (final m in jsonList(_st?['mirrors'])) (m as Map).cast<String, dynamic>(),
+  ];
 
   List<Map<String, dynamic>> get _custom => [
-        for (final m in _mirrors)
-          if (m['custom'] == true) {'id': m['id'], 'name': m['name'], 'template': m['template'], 'kinds': m['kinds']},
-      ];
+    for (final m in _mirrors)
+      if (m['custom'] == true) {'id': m['id'], 'name': m['name'], 'template': m['template'], 'kinds': m['kinds']},
+  ];
 
-  Future<bool> _put(String mode, List<Map<String, dynamic>> custom) => _apply('PUT', _path, {'mode': mode, 'custom': custom});
+  Future<bool> _put(String mode, List<Map<String, dynamic>> custom) =>
+      _apply('PUT', _path, {'mode': mode, 'custom': custom});
 
   void _pick(String? id) {
     if (id != null && id != _st?['mode']) _put(id, _custom);
@@ -126,7 +129,10 @@ class _MirrorsPageState extends State<MirrorsPage> {
 
   void _remove(String id) {
     final mode = '${_st?['mode']}';
-    _put(mode == id ? 'auto' : mode, [for (final m in _custom) if (m['id'] != id) m]);
+    _put(mode == id ? 'auto' : mode, [
+      for (final m in _custom)
+        if (m['id'] != id) m,
+    ]);
   }
 
   @override
@@ -141,9 +147,7 @@ class _MirrorsPageState extends State<MirrorsPage> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final test = (st['test'] as Map?)?.cast<String, dynamic>();
-    final results = {
-      for (final r in jsonList(test?['results'])) '${(r as Map)['id']}': r.cast<String, dynamic>(),
-    };
+    final results = {for (final r in jsonList(test?['results'])) '${(r as Map)['id']}': r.cast<String, dynamic>()};
     final at = DateTime.tryParse('${test?['at'] ?? ''}');
     final names = {for (final m in _mirrors) '${m['id']}': '${m['name']}'};
     final mode = '${st['mode'] ?? 'auto'}';
@@ -175,46 +179,54 @@ class _MirrorsPageState extends State<MirrorsPage> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.lg, Space.sm),
-              child: Row(children: [
-                Expanded(
-                  child: Text(at == null ? l10n.sourcesMirrorsUntested : l10n.sourcesMirrorsTestedAt(fmtRelative(at.toLocal())),
-                      style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: _busy ? null : _test,
-                  icon: _testing
-                      ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.speed_rounded),
-                  label: Text(_testing ? l10n.sourcesMirrorsTesting : l10n.sourcesMirrorsTest),
-                ),
-              ]),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      at == null ? l10n.sourcesMirrorsUntested : l10n.sourcesMirrorsTestedAt(fmtRelative(at.toLocal())),
+                      style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: _busy ? null : _test,
+                    icon: _testing
+                        ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.speed_rounded),
+                    label: Text(_testing ? l10n.sourcesMirrorsTesting : l10n.sourcesMirrorsTest),
+                  ),
+                ],
+              ),
             ),
             RadioGroup<String>(
               groupValue: mode,
               onChanged: _busy ? (_) {} : _pick,
-              child: Column(children: [
-                RadioListTile<String>(
-                  value: 'auto',
-                  enabled: !_busy,
-                  title: Text(l10n.sourcesMirrorsAuto),
-                  subtitle: Text(mode == 'auto' && using != null ? l10n.sourcesMirrorsUsing(using) : l10n.sourcesMirrorsAutoBody),
-                ),
-                for (final m in _mirrors)
+              child: Column(
+                children: [
                   RadioListTile<String>(
-                    value: '${m['id']}',
+                    value: 'auto',
                     enabled: !_busy,
-                    title: Text('${m['name']}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: status('${m['id']}', m['custom'] == true),
-                    secondary: m['custom'] == true
-                        ? IconButton(
-                            tooltip: l10n.commonRemove,
-                            onPressed: _busy ? null : () => _remove('${m['id']}'),
-                            icon: const Icon(Icons.delete_outline_rounded),
-                          )
-                        : null,
-                    controlAffinity: ListTileControlAffinity.leading,
+                    title: Text(l10n.sourcesMirrorsAuto),
+                    subtitle: Text(
+                      mode == 'auto' && using != null ? l10n.sourcesMirrorsUsing(using) : l10n.sourcesMirrorsAutoBody,
+                    ),
                   ),
-              ]),
+                  for (final m in _mirrors)
+                    RadioListTile<String>(
+                      value: '${m['id']}',
+                      enabled: !_busy,
+                      title: Text('${m['name']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: status('${m['id']}', m['custom'] == true),
+                      secondary: m['custom'] == true
+                          ? IconButton(
+                              tooltip: l10n.commonRemove,
+                              onPressed: _busy ? null : () => _remove('${m['id']}'),
+                              icon: const Icon(Icons.delete_outline_rounded),
+                            )
+                          : null,
+                      controlAffinity: ListTileControlAffinity.leading,
+                    ),
+                ],
+              ),
             ),
           ],
         ),

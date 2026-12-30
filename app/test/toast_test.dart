@@ -24,14 +24,10 @@ Future<BuildContext> _host(WidgetTester t, Size size) async {
   return context;
 }
 
-Finder get _pill => find
-    .ancestor(of: toastText.first, matching: find.byType(MouseRegion))
-    .first;
+Finder get _pill => find.ancestor(of: toastText.first, matching: find.byType(MouseRegion)).first;
 
 void main() {
-  testWidgets('the toast hangs from the top of phones and wide windows alike', (
-    t,
-  ) async {
+  testWidgets('the toast hangs from the top of phones and wide windows alike', (t) async {
     var context = await _host(t, const Size(400, 800));
     Toast.show(context, '已保存', kind: ToastKind.success);
     await t.pumpAndSettle();
@@ -49,9 +45,7 @@ void main() {
     expect(find.byIcon(Icons.system_update_alt_rounded), findsOneWidget);
   });
 
-  testWidgets('a new toast replaces the one on screen and counts repeats', (
-    t,
-  ) async {
+  testWidgets('a new toast replaces the one on screen and counts repeats', (t) async {
     final context = await _host(t, const Size(400, 800));
     Toast.show(context, '第一条');
     await t.pump(const Duration(milliseconds: 100));
@@ -67,10 +61,15 @@ void main() {
   testWidgets('a follow-up toast survives its parent action and cannot run the old action twice', (t) async {
     final context = await _host(t, const Size(400, 800));
     var calls = 0;
-    Toast.show(context, '已取消', action: '恢复草稿', onAction: () {
-      calls++;
-      Toast.show(context, '图层已锁定', kind: ToastKind.warning);
-    });
+    Toast.show(
+      context,
+      '已取消',
+      action: '恢复草稿',
+      onAction: () {
+        calls++;
+        Toast.show(context, '图层已锁定', kind: ToastKind.warning);
+      },
+    );
     await t.pumpAndSettle();
     await t.tap(toastAction);
     await t.tap(toastAction);
@@ -90,9 +89,7 @@ void main() {
     expect(toastText, findsNothing);
   });
 
-  testWidgets('swiping toward the edge dismisses; a timeout does too', (
-    t,
-  ) async {
+  testWidgets('swiping toward the edge dismisses; a timeout does too', (t) async {
     final context = await _host(t, const Size(400, 800));
     Toast.show(context, '向上滑走');
     await t.pumpAndSettle();
@@ -107,9 +104,7 @@ void main() {
     expect(toastText, findsNothing);
   });
 
-  testWidgets('hovering pauses the countdown and offers a close button', (
-    t,
-  ) async {
+  testWidgets('hovering pauses the countdown and offers a close button', (t) async {
     final context = await _host(t, const Size(1200, 800));
     Toast.show(context, '读一下');
     await t.pumpAndSettle();
@@ -127,9 +122,7 @@ void main() {
     expect(toastText, findsNothing);
   });
 
-  testWidgets('pulling a long message inward opens it in full and holds it', (
-    t,
-  ) async {
+  testWidgets('pulling a long message inward opens it in full and holds it', (t) async {
     final context = await _host(t, const Size(400, 800));
     final long = List.filled(12, '一段很长的同步说明').join('，');
     Toast.show(context, long, kind: ToastKind.warning);

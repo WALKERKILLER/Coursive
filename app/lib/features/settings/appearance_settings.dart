@@ -34,11 +34,7 @@ class SettingsAppearance extends StatelessWidget {
                   icon: Icon(Icons.light_mode_outlined),
                   label: Text(l10n.themeLight),
                 ),
-                ButtonSegment(
-                  value: ThemeMode.dark,
-                  icon: Icon(Icons.dark_mode_outlined),
-                  label: Text(l10n.themeDark),
-                ),
+                ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode_outlined), label: Text(l10n.themeDark)),
               ],
               selected: {p.themeMode},
               onSelectionChanged: (s) => p.update((x) => x.themeMode = s.first),
@@ -74,32 +70,22 @@ class SettingsAppearance extends StatelessWidget {
                               x.dynamicColor = false;
                             }),
                             child: AnimatedContainer(
-                              duration: Motion.durationOf(
-                                context,
-                                Motion.medium1,
-                              ),
+                              duration: Motion.durationOf(context, Motion.medium1),
                               curve: Motion.emphasized,
                               width: 44,
                               height: 44,
                               decoration: BoxDecoration(
                                 color: c,
                                 borderRadius: BorderRadius.circular(
-                                  p.seed.toARGB32() == c.toARGB32()
-                                      ? Corners.md
-                                      : 22,
+                                  p.seed.toARGB32() == c.toARGB32() ? Corners.md : 22,
                                 ),
                                 border: Border.all(
-                                  color: p.seed.toARGB32() == c.toARGB32()
-                                      ? cs.onSurface
-                                      : Colors.transparent,
+                                  color: p.seed.toARGB32() == c.toARGB32() ? cs.onSurface : Colors.transparent,
                                   width: 2,
                                 ),
                               ),
                               child: p.seed.toARGB32() == c.toARGB32()
-                                  ? const Icon(
-                                      Icons.check_rounded,
-                                      color: Colors.white,
-                                    )
+                                  ? const Icon(Icons.check_rounded, color: Colors.white)
                                   : null,
                             ),
                           ),
@@ -128,10 +114,7 @@ class SettingsAppearance extends StatelessWidget {
             Text(l10n.settingsContrast, style: tt.titleSmall),
             const SizedBox(height: Space.sm),
             SegmentedButton<ContrastLevel>(
-              segments: [
-                for (final c in ContrastLevel.values)
-                  ButtonSegment(value: c, label: Text(c.label)),
-              ],
+              segments: [for (final c in ContrastLevel.values) ButtonSegment(value: c, label: Text(c.label))],
               selected: {p.contrast},
               onSelectionChanged: (s) => p.update((x) => x.contrast = s.first),
             ),
@@ -140,10 +123,7 @@ class SettingsAppearance extends StatelessWidget {
               label: Text(l10n.settingsFont),
               initialSelection: p.fontFamily,
               expandedInsets: EdgeInsets.zero,
-              dropdownMenuEntries: [
-                for (final (l, f) in kFontChoices)
-                  DropdownMenuEntry(value: f, label: l),
-              ],
+              dropdownMenuEntries: [for (final (l, f) in kFontChoices) DropdownMenuEntry(value: f, label: l)],
               onSelected: (v) => p.update((x) => x.fontFamily = v),
             ),
             SettingsSliderTile(
@@ -170,14 +150,10 @@ class SettingsAppearance extends StatelessWidget {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: p.glass,
-              onChanged: p.contrast == ContrastLevel.high
-                  ? null
-                  : (v) => p.update((x) => x.glass = v),
+              onChanged: p.contrast == ContrastLevel.high ? null : (v) => p.update((x) => x.glass = v),
               title: Text(l10n.settingsGlass),
               subtitle: Text(
-                p.contrast == ContrastLevel.high
-                    ? l10n.settingsGlassHighContrast
-                    : l10n.settingsGlassHint,
+                p.contrast == ContrastLevel.high ? l10n.settingsGlassHighContrast : l10n.settingsGlassHint,
               ),
             ),
           ],

@@ -25,22 +25,9 @@ final _themes = <Object, ThemeData>{};
 /// rebuilt theme compares unequal, and MaterialApp would animate the whole
 /// app's theme under that motion.
 ThemeData themeFor(UiPrefs p, Brightness b, Color? accent) {
-  final key = (
-    b,
-    accent,
-    p.seed,
-    p.variant,
-    p.contrast,
-    p.dynamicColor,
-    p.fontFamily,
-    p.compactDensity,
-    p.glass,
-  );
+  final key = (b, accent, p.seed, p.variant, p.contrast, p.dynamicColor, p.fontFamily, p.compactDensity, p.glass);
   if (!_themes.containsKey(key) && _themes.length >= 8) _themes.clear();
-  return _themes[key] ??= buildTheme(
-    buildScheme(p, b, systemAccent: accent),
-    p,
-  );
+  return _themes[key] ??= buildTheme(buildScheme(p, b, systemAccent: accent), p);
 }
 
 /// Material 3 theme with component styling tuned to the M3 spec: tonal
@@ -71,13 +58,15 @@ ThemeData buildTheme(ColorScheme cs, UiPrefs p) {
     extensions: [GlassStyle(enabled: p.glass && p.contrast != ContrastLevel.high)],
     textTheme: text,
     scaffoldBackgroundColor: cs.surface,
-    pageTransitionsTheme: const _CoursiveTransitions(builders: {
-      TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.linux: _DesktopFade(),
-      TargetPlatform.windows: _DesktopFade(),
-      TargetPlatform.macOS: _DesktopFade(),
-    }),
+    pageTransitionsTheme: const _CoursiveTransitions(
+      builders: {
+        TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.linux: _DesktopFade(),
+        TargetPlatform.windows: _DesktopFade(),
+        TargetPlatform.macOS: _DesktopFade(),
+      },
+    ),
     appBarTheme: AppBarTheme(
       backgroundColor: cs.surface,
       surfaceTintColor: cs.surfaceTint,
@@ -93,10 +82,16 @@ ThemeData buildTheme(ColorScheme cs, UiPrefs p) {
       shape: RoundedRectangleBorder(borderRadius: Corners.all(Corners.md)),
       clipBehavior: Clip.antiAlias,
     ),
-    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: fullShape, padding: btnPadding)),
-    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(shape: fullShape, padding: btnPadding)),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(shape: fullShape, padding: btnPadding),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(shape: fullShape, padding: btnPadding),
+    ),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(shape: fullShape)),
-    elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(shape: fullShape, padding: btnPadding)),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(shape: fullShape, padding: btnPadding),
+    ),
     iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(shape: fullShape)),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       elevation: 3,
@@ -138,10 +133,12 @@ ThemeData buildTheme(ColorScheme cs, UiPrefs p) {
       indicatorColor: cs.secondaryContainer,
       indicatorShape: fullShape,
       height: 72,
-      labelTextStyle: WidgetStateProperty.resolveWith((s) => text.labelMedium?.copyWith(
-            fontWeight: s.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
-            color: s.contains(WidgetState.selected) ? cs.onSurface : cs.onSurfaceVariant,
-          )),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (s) => text.labelMedium?.copyWith(
+          fontWeight: s.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
+          color: s.contains(WidgetState.selected) ? cs.onSurface : cs.onSurfaceVariant,
+        ),
+      ),
     ),
     navigationDrawerTheme: NavigationDrawerThemeData(
       indicatorShape: fullShape,
@@ -207,8 +204,13 @@ class _CoursiveTransitions extends PageTransitionsTheme {
   const _CoursiveTransitions({required super.builders});
 
   @override
-  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context,
-      Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
     if (MediaQuery.disableAnimationsOf(context) && !route.popGestureInProgress) {
       // Keep the platform gesture recognizer mounted even when transitions are instant.
       return super.buildTransitions(route, context, kAlwaysCompleteAnimation, kAlwaysDismissedAnimation, child);
@@ -228,12 +230,19 @@ class _DesktopFade extends PageTransitionsBuilder {
   Duration get reverseTransitionDuration => Motion.medium1;
 
   static final _enter = CurveTween(curve: const Interval(0.35, 1, curve: Motion.emphasizedDecelerate));
-  static final _exit = Tween(begin: 1.0, end: 0.0)
-      .chain(CurveTween(curve: const Interval(0, 0.35, curve: Motion.standardAccelerate)));
+  static final _exit = Tween(
+    begin: 1.0,
+    end: 0.0,
+  ).chain(CurveTween(curve: const Interval(0, 0.35, curve: Motion.standardAccelerate)));
 
   @override
-  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context,
-      Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
     return FadeTransition(
       opacity: secondaryAnimation.drive(_exit),
       child: FadeTransition(opacity: animation.drive(_enter), child: child),

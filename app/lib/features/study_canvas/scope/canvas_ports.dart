@@ -22,16 +22,20 @@ import 'canvas_pointer_contacts.dart';
 import '../camera/canvas_selection_transform.dart';
 import '../camera/canvas_snap.dart';
 import 'canvas_toolbar_layout.dart';
+
 import 'dart:async';
+
 import '../model/document_lecture_links.dart';
 import '../model/evidence_navigation.dart';
 import '../readers/material_shelf.dart';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide DrawerController;
 import 'package:flutter/services.dart';
 import 'package:record/record.dart';
+
 import '../model/study_attachment.dart';
 import '../readers/study_canvas_local_video.dart';
 import 'study_canvas_papers.dart';
@@ -91,18 +95,30 @@ abstract class DocumentRepositoryBase extends CanvasComponent {
   CanvasPersistence get persistence;
   bool get remotePending;
   Object? get saveError;
-  bool get seedingMaterials; set seedingMaterials(bool value);
-  int? get initialMaterialsEdit; set initialMaterialsEdit(int? value);
-  String get status; set status(String value);
-  bool get importing; set importing(bool value);
-  bool get disposed; set disposed(bool value);
+  bool get seedingMaterials;
+  set seedingMaterials(bool value);
+  int? get initialMaterialsEdit;
+  set initialMaterialsEdit(int? value);
+  String get status;
+  set status(String value);
+  bool get importing;
+  set importing(bool value);
+  bool get disposed;
+  set disposed(bool value);
   bool get settled;
   bool get hasUnsavedEdits;
   String get externalView;
-  bool get externalAttached; set externalAttached(bool value);
+  bool get externalAttached;
+  set externalAttached(bool value);
   Map<String, Object>? get externalViewport;
   Future<void> touchExternalDesk();
-  Future<void> loadDocument({Map? synced, bool targeted = false, int? replacingSeed, bool adoptingRemote = false, bool preserveHistory = false});
+  Future<void> loadDocument({
+    Map? synced,
+    bool targeted = false,
+    int? replacingSeed,
+    bool adoptingRemote = false,
+    bool preserveHistory = false,
+  });
   Future<void> refreshFromSync({bool refreshNotes = false, bool targeted = false});
   Future<void> resolveRemote(bool keepLocal);
   Future<bool> checkpointRecoveryDraft(StudyDocument d);
@@ -120,7 +136,8 @@ abstract class ViewportBase extends CanvasComponent {
   ValueNotifier<int> get cameraRevision;
   AnimationController get fly;
   StudyViewportCulling get visibility;
-  Timer? get viewportTimer; set viewportTimer(Timer? value);
+  Timer? get viewportTimer;
+  set viewportTimer(Timer? value);
   ViewportTransform get transform;
   Offset toWorld(Offset p);
   Offset toScreen(Offset p);
@@ -147,27 +164,40 @@ abstract class InkInputBase extends CanvasComponent {
   List<Offset> get eraserLasso;
   List<Offset> get lasso;
   ValueNotifier<int> get cursor;
-  Offset? get eraserCursor; set eraserCursor(Offset? value);
-  double get cursorRadius; set cursorRadius(double value);
-  double get pressureThreshold; set pressureThreshold(double value);
-  bool get pressureEraser; set pressureEraser(bool value);
+  Offset? get eraserCursor;
+  set eraserCursor(Offset? value);
+  double get cursorRadius;
+  set cursorRadius(double value);
+  double get pressureThreshold;
+  set pressureThreshold(double value);
+  bool get pressureEraser;
+  set pressureEraser(bool value);
   bool get usingTemporaryEraser;
   GlobalKey get inputSurface;
-  StreamSubscription? get stylusEvents; set stylusEvents(StreamSubscription? value);
-  Timer? get predictionExpiry; set predictionExpiry(Timer? value);
-  bool get predictionEnabled; set predictionEnabled(bool value);
-  bool get penButtons; set penButtons(bool value);
-  List<InkPoint> get predicted; set predicted(List<InkPoint> value);
-  int get acceptedPredictions; set acceptedPredictions(int value);
-  int? get lastRealStylusTime; set lastRealStylusTime(int? value);
-  Offset get lastRealStylusPosition; set lastRealStylusPosition(Offset value);
+  StreamSubscription? get stylusEvents;
+  set stylusEvents(StreamSubscription? value);
+  Timer? get predictionExpiry;
+  set predictionExpiry(Timer? value);
+  bool get predictionEnabled;
+  set predictionEnabled(bool value);
+  bool get penButtons;
+  set penButtons(bool value);
+  List<InkPoint> get predicted;
+  set predicted(List<InkPoint> value);
+  int get acceptedPredictions;
+  set acceptedPredictions(int value);
+  int? get lastRealStylusTime;
+  set lastRealStylusTime(int? value);
+  Offset get lastRealStylusPosition;
+  set lastRealStylusPosition(Offset value);
   StudyShape? get pendingShape;
   StudyShape? get handleShape;
   bool get movingShapeHandle;
   List<InkPoint>? get shapePreview;
   ValueNotifier<bool> get pinching;
   bool get pdfPinching;
-  Rect? get marquee; set marquee(Rect? value);
+  Rect? get marquee;
+  set marquee(Rect? value);
   bool get erasing;
   int? get drawingPointer;
   bool overReader(Offset local);
@@ -199,42 +229,66 @@ abstract class EditingBase extends CanvasComponent {
   @override
   DocumentModel? get document;
   void attach(DocumentModel model);
-  StudyCard? get textCard; set textCard(StudyCard? value);
+  StudyCard? get textCard;
+  set textCard(StudyCard? value);
   TextEditingController get textInput;
   FocusNode get textFocus;
-  String get textBase; set textBase(String value);
-  bool get newText; set newText(bool value);
-  bool get textSaving; set textSaving(bool value);
-  String? get editingPassage; set editingPassage(String? value);
-  String? get passageEditCheckpoint; set passageEditCheckpoint(String? value);
+  String get textBase;
+  set textBase(String value);
+  bool get newText;
+  set newText(bool value);
+  bool get textSaving;
+  set textSaving(bool value);
+  String? get editingPassage;
+  set editingPassage(String? value);
+  String? get passageEditCheckpoint;
+  set passageEditCheckpoint(String? value);
   GlobalKey get selectionMenuKey;
   GlobalKey get cardActionsKey;
   GlobalKey get compactActionsKey;
-  Rect? get selectionBounds; set selectionBounds(Rect? value);
-  bool get draggingSnapshot; set draggingSnapshot(bool value);
-  bool get selectionReady; set selectionReady(bool value);
+  Rect? get selectionBounds;
+  set selectionBounds(Rect? value);
+  bool get draggingSnapshot;
+  set draggingSnapshot(bool value);
+  bool get selectionReady;
+  set selectionReady(bool value);
   bool get selectionDragging;
-  bool get selectionToolbarDocked; set selectionToolbarDocked(bool value);
-  bool get selectionMeasurePending; set selectionMeasurePending(bool value);
-  List<Rect> get selectionObstacles; set selectionObstacles(List<Rect> value);
-  bool get groupTransform; set groupTransform(bool value);
-  bool get cropOnly; set cropOnly(bool value);
+  bool get selectionToolbarDocked;
+  set selectionToolbarDocked(bool value);
+  bool get selectionMeasurePending;
+  set selectionMeasurePending(bool value);
+  List<Rect> get selectionObstacles;
+  set selectionObstacles(List<Rect> value);
+  bool get groupTransform;
+  set groupTransform(bool value);
+  bool get cropOnly;
+  set cropOnly(bool value);
   bool get groupSelected;
   bool insideGroup(Offset point);
-  bool get lassoRectangle; set lassoRectangle(bool value);
-  bool get captureLasso; set captureLasso(bool value);
+  bool get lassoRectangle;
+  set lassoRectangle(bool value);
+  bool get captureLasso;
+  set captureLasso(bool value);
   Set<StudySelectionKind> get selectionKinds;
-  bool get selectionBusy; set selectionBusy(bool value);
-  List<StudyAnchor>? get linkStart; set linkStart(List<StudyAnchor>? value);
+  bool get selectionBusy;
+  set selectionBusy(bool value);
+  List<StudyAnchor>? get linkStart;
+  set linkStart(List<StudyAnchor>? value);
   ConnectionGesture get links;
-  String? get editingConnectionId; set editingConnectionId(String? value);
-  CanvasEdgePanel? get edgePanel; set edgePanel(CanvasEdgePanel? value);
-  List<Offset> get selectionPolygon; set selectionPolygon(List<Offset> value);
+  String? get editingConnectionId;
+  set editingConnectionId(String? value);
+  CanvasEdgePanel? get edgePanel;
+  set edgePanel(CanvasEdgePanel? value);
+  List<Offset> get selectionPolygon;
+  set selectionPolygon(List<Offset> value);
   Set<String> get selection;
   StudySelection get detail;
-  Rect? get regionSelection; set regionSelection(Rect? value);
-  Timer? get highlightTimer; set highlightTimer(Timer? value);
-  Rect? get sourceHighlight; set sourceHighlight(Rect? value);
+  Rect? get regionSelection;
+  set regionSelection(Rect? value);
+  Timer? get highlightTimer;
+  set highlightTimer(Timer? value);
+  Rect? get sourceHighlight;
+  set sourceHighlight(Rect? value);
   bool get editingCanvas;
   bool get wholeCardSelected;
   StudyPaperLease acquirePaper(StudyCard root);
@@ -296,7 +350,7 @@ abstract class EditingBase extends CanvasComponent {
   Future<void> captureRegionCard();
   Future<void> linkSelection();
   Future<void> recognizeSelectedInk();
-  Future<void> beautifyInk({StudyCard? card,bool visible=false});
+  Future<void> beautifyInk({StudyCard? card, bool visible = false});
   bool keyboardTransform(LogicalKeyboardKey key, HardwareKeyboard keys);
   void refreshSelection();
   void finishTransform({bool cancel = false});
@@ -322,7 +376,8 @@ abstract class SceneBase extends CanvasComponent {
   void fitAsideHeight(StudyCard card, double bodyHeight);
   Widget plainCardText(StudyCard c);
   Widget buildCard(StudyCard c);
-  Set<String> get enabledPlugins; set enabledPlugins(Set<String> value);
+  Set<String> get enabledPlugins;
+  set enabledPlugins(Set<String> value);
   bool pdfPageCard(StudyCard c);
   Map<String, GlobalKey> get cardHeaderActions;
   ValueListenable<int> get revision;
@@ -336,7 +391,7 @@ abstract class SceneBase extends CanvasComponent {
   bool runningAside(StudyCard card);
   Set<String> activePlugins();
   Widget overlayPanel(StudyDocument d, String key);
-  Map<String,dynamic> pluginContext(String pluginId);
+  Map<String, dynamic> pluginContext(String pluginId);
   String get studyScope;
   Future<Uint8List?> inkPreview(Rect rect);
   Future<void> exportPluginObject(StudyPluginObject o);
@@ -346,19 +401,31 @@ abstract class SceneBase extends CanvasComponent {
 
 abstract class DrawingToolsBase extends CanvasComponent {
   DrawingToolsBase(super.canvasScope);
-  StudyTool get activeTool; set activeTool(StudyTool value);
-  int get penColor; set penColor(int value);
-  double get penWidth; set penWidth(double value);
+  StudyTool get activeTool;
+  set activeTool(StudyTool value);
+  int get penColor;
+  set penColor(int value);
+  double get penWidth;
+  set penWidth(double value);
   List<double> get widthSlots;
-  StudyBrush get brush; set brush(StudyBrush value);
-  double get eraserSize; set eraserSize(double value);
-  int get presetIndex; set presetIndex(int value);
-  List<StudyPenPreset> get presets; set presets(List<StudyPenPreset> value);
-  String get eraserMode; set eraserMode(String value);
-  String get paperStyle; set paperStyle(String value);
-  int get paperColor; set paperColor(int value);
-  StudyDockPlacement get penPlacement; set penPlacement(StudyDockPlacement value);
-  StudyDockPlacement get aiPlacement; set aiPlacement(StudyDockPlacement value);
+  StudyBrush get brush;
+  set brush(StudyBrush value);
+  double get eraserSize;
+  set eraserSize(double value);
+  int get presetIndex;
+  set presetIndex(int value);
+  List<StudyPenPreset> get presets;
+  set presets(List<StudyPenPreset> value);
+  String get eraserMode;
+  set eraserMode(String value);
+  String get paperStyle;
+  set paperStyle(String value);
+  int get paperColor;
+  set paperColor(int value);
+  StudyDockPlacement get penPlacement;
+  set penPlacement(StudyDockPlacement value);
+  StudyDockPlacement get aiPlacement;
+  set aiPlacement(StudyDockPlacement value);
   Map<int, GlobalKey> get penItemKeys;
   GlobalKey get eraserKey;
   Future<void> loadBrushSettings();
@@ -381,16 +448,22 @@ abstract class MaterialReaderBase extends CanvasComponent {
   void rebaseMarkdownNotes(StudyCard card, String next);
   Map<String, dynamic> passageQuery(StudyAnchor a);
   Widget passageEditor(StudyCard card, {required bool canvas});
-  StudyCard? get focusedMaterial; set focusedMaterial(StudyCard? value);
-  String? get readerAsideId; set readerAsideId(String? value);
+  StudyCard? get focusedMaterial;
+  set focusedMaterial(StudyCard? value);
+  String? get readerAsideId;
+  set readerAsideId(String? value);
   MdReaderController get focusedMarkdown;
   ValueNotifier<Map?> get readerEvidence;
   bool get readingDocument;
-  StudyCard? get returnToMaterial; set returnToMaterial(StudyCard? value);
+  StudyCard? get returnToMaterial;
+  set returnToMaterial(StudyCard? value);
   Map<String, GlobalKey> get documentReaders;
-  StudyDocument? get markdownMarksDocument; set markdownMarksDocument(StudyDocument? value);
-  int get markdownMarksEdit; set markdownMarksEdit(int value);
-  Map<String, Map<int?, List<CanvasMarkdownMark>>> get markdownMarks; set markdownMarks(Map<String, Map<int?, List<CanvasMarkdownMark>>> value);
+  StudyDocument? get markdownMarksDocument;
+  set markdownMarksDocument(StudyDocument? value);
+  int get markdownMarksEdit;
+  set markdownMarksEdit(int value);
+  Map<String, Map<int?, List<CanvasMarkdownMark>>> get markdownMarks;
+  set markdownMarks(Map<String, Map<int?, List<CanvasMarkdownMark>>> value);
   bool get inlinePDF;
   Map<String, GlobalKey<CanvasPdfBase>> get pdfBodies;
   StudyCanvasPapers get papers;
@@ -402,7 +475,7 @@ abstract class MaterialReaderBase extends CanvasComponent {
   bool readerHostsAside(StudyCard aside);
   void dismissReaderAside();
   void showPassageCard(StudyCard card);
-  Future<void> openVideo(StudyCard card, {required bool expanded, int? at, bool paused=false});
+  Future<void> openVideo(StudyCard card, {required bool expanded, int? at, bool paused = false});
   Widget readingScroll(StudyCard card, Widget body, {required bool canvas});
   Future<void> playReadingReference(String lecture, int? ms, {int? ticket});
   Widget paperReader(StudyDocument d, StudyCard card, Widget body);
@@ -422,13 +495,24 @@ abstract class DrawerBase extends CanvasComponent {
   Map<String, CanvasThreadSessionBase> get threadSessions;
   void endConversations();
   Map<String, Map> get initialConversations;
-  String? get activeConversation; set activeConversation(String? value);
+  String? get activeConversation;
+  set activeConversation(String? value);
   Map<String, Map> get threadSummary;
   ValueNotifier<int> get threadTick;
   Map<String?, ScrollController> get messageScroll;
   List<StudyCard> get threads;
   void adoptThreads(StudyDocument d);
-  Future<void> startConversation({String? send, bool bind = true, bool allowImages = false, bool captureRegion = true, StudySnapshot? snapshot, Map<String, dynamic>? sourceQuery, StudyCard? beside, StudyAnchor? passageAnchor, String? passageQuote});
+  Future<void> startConversation({
+    String? send,
+    bool bind = true,
+    bool allowImages = false,
+    bool captureRegion = true,
+    StudySnapshot? snapshot,
+    Map<String, dynamic>? sourceQuery,
+    StudyCard? beside,
+    StudyAnchor? passageAnchor,
+    String? passageQuote,
+  });
   Rect freeSpot(Size size);
   void pinAnswer(Map turn, String conversation, {String? text, String? title});
   Future<void> askAboutExercise(StudyCard card, int index, {required bool review});
@@ -439,6 +523,7 @@ abstract class DrawerBase extends CanvasComponent {
   Map<String, dynamic> selectedQuery();
   Future<void> openConversation({bool newConversation = false, bool bind = true});
   Future<void> chooseConversation(StudyCard source, {bool newConversation = false});
+
   /// Courses whose files, notes and practice this canvas may use.
   List<String> get courses;
   bool get usesCourses;
@@ -448,7 +533,15 @@ abstract class DrawerBase extends CanvasComponent {
   Future<void> loadLayout();
   Future<void> saveLayout();
   Future<void> videoModules();
-  Future<bool> drawerSignal(String kind, String source, {String? session, String? card, String summary = '', String? scope, bool quiet = false});
+  Future<bool> drawerSignal(
+    String kind,
+    String source, {
+    String? session,
+    String? card,
+    String summary = '',
+    String? scope,
+    bool quiet = false,
+  });
   Future<void> drawerCitation(Map evidence);
   Future<void> keepDrawerBlock(Map turn, String session, FabricBlock block, Map<String, String> localState);
   Future<void> keepDrawerTurn(Map turn, String session);
@@ -462,11 +555,16 @@ abstract class MediaBase extends CanvasComponent {
   Future<void> finishRecording();
   Widget recordingBody(StudyCard card);
   Future<void> transcribeClip(StudyDocument doc, StudyCard card);
-  AudioRecorder? get microphone; set microphone(AudioRecorder? value);
-  String? get recordingCard; set recordingCard(String? value);
-  bool get recordingTransition; set recordingTransition(bool value);
-  DateTime? get recordingStarted; set recordingStarted(DateTime? value);
-  String? get activeLocalVideo; set activeLocalVideo(String? value);
+  AudioRecorder? get microphone;
+  set microphone(AudioRecorder? value);
+  String? get recordingCard;
+  set recordingCard(String? value);
+  bool get recordingTransition;
+  set recordingTransition(bool value);
+  DateTime? get recordingStarted;
+  set recordingStarted(DateTime? value);
+  String? get activeLocalVideo;
+  set activeLocalVideo(String? value);
   Map<String, double> get videoRates;
   Map<String, GlobalKey<CanvasLocalVideoState>> get localVideoKeys;
   Map<(String, String), Future<LinkedRecording?>> get recordings;
@@ -474,7 +572,8 @@ abstract class MediaBase extends CanvasComponent {
   ValueNotifier<LecturePosition?> get lecturePosition;
   Map<String, String> get receiptLectures;
   Map<String, Future<void>> get receiptReads;
-  DocumentLectureLinks? get documentLinks; set documentLinks(DocumentLectureLinks? value);
+  DocumentLectureLinks? get documentLinks;
+  set documentLinks(DocumentLectureLinks? value);
   Map<String, int> get localVideoTimes;
   DocumentLectureLinks get lectureLinks;
   Future<void> readTimeSources(StudyCard card, TimeRef ref, {bool retry = false});
@@ -501,14 +600,18 @@ abstract class CanvasChromeBase extends CanvasComponent {
   bool hasChatCard(String id);
   void placeChatCards(List rows);
   bool get dark;
-  String? get openOverlay; set openOverlay(String? value);
-  bool get dockSmall; set dockSmall(bool value);
+  String? get openOverlay;
+  set openOverlay(String? value);
+  bool get dockSmall;
+  set dockSmall(bool value);
   GlobalKey get draftBarKey;
   GlobalKey get topBarKey;
   GlobalKey get moduleKey;
   GlobalKey get toolbarKey;
-  ShelfTab? get shelfTab; set shelfTab(ShelfTab? value);
-  ShelfTab? get shelfShown; set shelfShown(ShelfTab? value);
+  ShelfTab? get shelfTab;
+  set shelfTab(ShelfTab? value);
+  ShelfTab? get shelfShown;
+  set shelfShown(ShelfTab? value);
   GlobalKey get shelfKey;
   GlobalKey get dockKey;
   GlobalKey get zoomKey;
@@ -516,8 +619,16 @@ abstract class CanvasChromeBase extends CanvasComponent {
   void revealKeyboardComposer();
   KeyEventResult earlyCanvasKey(KeyEvent event);
   bool handleKey(KeyEvent e);
-  Widget buildAction(String label, IconData icon, VoidCallback? action, {Key? key, bool selected = false, bool compact = false});
+  Widget buildAction(
+    String label,
+    IconData icon,
+    VoidCallback? action, {
+    Key? key,
+    bool selected = false,
+    bool compact = false,
+  });
   Widget divider(bool vertical, {bool compact = false});
+
   /// Only the chrome yields to an expanded side panel. Panning, page
   /// coordinates and the viewport's zoom anchor must not move as it resizes.
   double get drawerInset {
@@ -545,15 +656,35 @@ abstract class ImportExportBase extends CanvasComponent {
   Future<void> chooseExport();
   Future<void> exportAnnotatedPdf(StudyCard card);
   Future<void> exportSelectionMarkdown();
-  Future<bool> saveCanvasText(String content, {required String name, required String mime, List<XTypeGroup> types = const []});
-  bool get snapshotting; set snapshotting(bool value);
-  bool get snapshotPreparing; set snapshotPreparing(bool value);
+  Future<bool> saveCanvasText(
+    String content, {
+    required String name,
+    required String mime,
+    List<XTypeGroup> types = const [],
+  });
+  bool get snapshotting;
+  set snapshotting(bool value);
+  bool get snapshotPreparing;
+  set snapshotPreparing(bool value);
   Map<String, Uint8List> get snapshotFrames;
   ValueNotifier<Rect?> get dropHint;
   Map<String, ValueNotifier<double?>> get importProgress;
-  Future<void> import({String? courseware, bool wholeCourse = false, bool fromClipboard = false, List<XFile> dropped = const [], Offset? at, StudyCard? retry});
+  Future<void> import({
+    String? courseware,
+    bool wholeCourse = false,
+    bool fromClipboard = false,
+    List<XFile> dropped = const [],
+    Offset? at,
+    StudyCard? retry,
+  });
   Future<void> insertPlainLink(StudyDocument d, Uri uri, Offset? at);
-  Future<void> fillImport(StudyDocument d, StudyCard placeholder, StudyImportFile? file, String? courseware, bool wholeCourse);
+  Future<void> fillImport(
+    StudyDocument d,
+    StudyCard placeholder,
+    StudyImportFile? file,
+    String? courseware,
+    bool wholeCourse,
+  );
   Widget importBody(StudyCard card);
   Future<void> openOffice(StudyCard card);
   Future<void> importDroppedFiles(List<DropItemFile> files, Offset at);
@@ -574,13 +705,18 @@ abstract class ImportExportBase extends CanvasComponent {
 
 abstract class DeskBase extends CanvasComponent {
   DeskBase(super.canvasScope);
-  List<Map> get deskDrafts; set deskDrafts(List<Map> value);
+  List<Map> get deskDrafts;
+  set deskDrafts(List<Map> value);
   Map<String, String> get deskReading;
   Map<String, Timer> get deskReadTimers;
-  String? get deskRun; set deskRun(String? value);
-  String? get deskPreview; set deskPreview(String? value);
-  Timer? get deskPoll; set deskPoll(Timer? value);
-  String? get changingDraft; set changingDraft(String? value);
+  String? get deskRun;
+  set deskRun(String? value);
+  String? get deskPreview;
+  set deskPreview(String? value);
+  Timer? get deskPoll;
+  set deskPoll(Timer? value);
+  String? get changingDraft;
+  set changingDraft(String? value);
   String get deskKind;
   String get deskPath;
   Map? get activeDeskDraft;
@@ -605,7 +741,8 @@ abstract class EvidenceBase extends CanvasComponent {
   EvidenceBase(super.canvasScope);
   Map<String, Future<void>> get sourceNavigations;
   List<EvidenceReturnPoint> get bookmarks;
-  Map? get locatedEvidence; set locatedEvidence(Map? value);
+  Map? get locatedEvidence;
+  set locatedEvidence(Map? value);
   ValueNotifier<Map?> get evidenceFocus;
   AnimationController get evidenceSweep;
   AnimationController get evidenceLanding;
@@ -645,16 +782,24 @@ abstract class CanvasDrawerBase<W extends StatefulWidget> extends State<W> {
   List<Map<String, dynamic>> get chips;
   Set<String> get approvedImages;
   Map<String, StudySnapshot> get snapshots;
-  List<Map<String, dynamic>> get turns; set turns(List<Map<String, dynamic>> value);
+  List<Map<String, dynamic>> get turns;
+  set turns(List<Map<String, dynamic>> value);
   List<Map<String, dynamic>> get copied;
-  List<String> get matches; set matches(List<String> value);
-  List<StudyCard> get cardMatches; set cardMatches(List<StudyCard> value);
-  List<Map> get lessonMatches; set lessonMatches(List<Map> value);
-  String? get ignoredFocus; set ignoredFocus(String? value);
-  String get studyMode; set studyMode(String value);
+  List<String> get matches;
+  set matches(List<String> value);
+  List<StudyCard> get cardMatches;
+  set cardMatches(List<StudyCard> value);
+  List<Map> get lessonMatches;
+  set lessonMatches(List<Map> value);
+  String? get ignoredFocus;
+  set ignoredFocus(String? value);
+  String get studyMode;
+  set studyMode(String value);
   void selectStudyMode(String mode);
-  bool get localVisuals; set localVisuals(bool value);
-  bool get localAutoApply; set localAutoApply(bool value);
+  bool get localVisuals;
+  set localVisuals(bool value);
+  bool get localAutoApply;
+  set localAutoApply(bool value);
   Set<String> get activityExpanded;
   bool get visuals;
   bool get autoApply;
@@ -663,16 +808,25 @@ abstract class CanvasDrawerBase<W extends StatefulWidget> extends State<W> {
   Future<void> undoQuiz(Map turn, Map quiz);
   void toggleActivity(String id);
   void ignoreFocus(String id);
-  bool get expanded; set expanded(bool value);
-  bool get pinned; set pinned(bool value);
-  bool get busy; set busy(bool value);
-  bool get loaded; set loaded(bool value);
-  double get prefWidth; set prefWidth(double value);
-  bool get resizing; set resizing(bool value);
-  bool get resizeHover; set resizeHover(bool value);
+  bool get expanded;
+  set expanded(bool value);
+  bool get pinned;
+  set pinned(bool value);
+  bool get busy;
+  set busy(bool value);
+  bool get loaded;
+  set loaded(bool value);
+  double get prefWidth;
+  set prefWidth(double value);
+  bool get resizing;
+  set resizing(bool value);
+  bool get resizeHover;
+  set resizeHover(bool value);
   Map<String, bool> get thinkingExpanded;
-  String? get anchorTurnId; set anchorTurnId(String? value);
-  bool get showScrollDown; set showScrollDown(bool value);
+  String? get anchorTurnId;
+  set anchorTurnId(String? value);
+  bool get showScrollDown;
+  set showScrollDown(bool value);
   GlobalKey turnKey(String id);
   double drawerWidth(double width);
   void setResizeHover(bool hover);
@@ -685,21 +839,33 @@ abstract class CanvasDrawerBase<W extends StatefulWidget> extends State<W> {
   ChatBranch versionControls(ChatTurn turn);
   Future<void> regenerate(Map<String, dynamic> turn);
   bool get dismissible;
-  int get revision; set revision(int value);
-  int get searchTicket; set searchTicket(int value);
-  int get binding; set binding(int value);
-  bool get cancelling; set cancelling(bool value);
+  int get revision;
+  set revision(int value);
+  int get searchTicket;
+  set searchTicket(int value);
+  int get binding;
+  set binding(int value);
+  bool get cancelling;
+  set cancelling(bool value);
   void beginFocus();
   void finishFocus();
   Future<void> stop();
-  String? get problem; set problem(String? value);
-  String? get run; set run(String? value);
-  Future<void>? get loading; set loading(Future<void>? value);
-  Timer? get debounce; set debounce(Timer? value);
-  Timer? get draftTimer; set draftTimer(Timer? value);
-  String? get pendingDraft; set pendingDraft(String? value);
-  String get observedText; set observedText(String value);
-  bool get restoringDraft; set restoringDraft(bool value);
+  String? get problem;
+  set problem(String? value);
+  String? get run;
+  set run(String? value);
+  Future<void>? get loading;
+  set loading(Future<void>? value);
+  Timer? get debounce;
+  set debounce(Timer? value);
+  Timer? get draftTimer;
+  set draftTimer(Timer? value);
+  String? get pendingDraft;
+  set pendingDraft(String? value);
+  String get observedText;
+  set observedText(String value);
+  bool get restoringDraft;
+  set restoringDraft(bool value);
   Map<String, Future<void>> get writes;
   void persistDraft();
   void open();
@@ -727,27 +893,39 @@ abstract class CanvasDrawerBase<W extends StatefulWidget> extends State<W> {
 
 abstract class CanvasThreadSessionBase extends ChangeNotifier {
   CanvasScope get owner;
-  StudyCard get threadCard; set threadCard(StudyCard value);
+  StudyCard get threadCard;
+  set threadCard(StudyCard value);
   Map? get initialData;
   bool get mounted;
   BuildContext get context;
   void change(VoidCallback mutation);
   TextEditingController get input;
-  Map<String, dynamic>? get data; set data(Map<String, dynamic>? value);
-  Map? get preview; set preview(Map? value);
-  Map? get live; set live(Map? value);
+  Map<String, dynamic>? get data;
+  set data(Map<String, dynamic>? value);
+  Map? get preview;
+  set preview(Map? value);
+  Map? get live;
+  set live(Map? value);
   List<StudySnapshot> get pendingSnapshots;
   List get attachments;
   Map<String, Map<String, dynamic>> get visuals;
   Map<String, String> get visualFingerprints;
-  String? get error; set error(String? value);
-  String? get runId; set runId(String? value);
-  String? get referenceNotice; set referenceNotice(String? value);
-  bool get busy; set busy(bool value);
-  bool get loading; set loading(bool value);
-  Timer? get saveTimer; set saveTimer(Timer? value);
-  Timer? get pollTimer; set pollTimer(Timer? value);
-  int get asideAnswerVersion; set asideAnswerVersion(int value);
+  String? get error;
+  set error(String? value);
+  String? get runId;
+  set runId(String? value);
+  String? get referenceNotice;
+  set referenceNotice(String? value);
+  bool get busy;
+  set busy(bool value);
+  bool get loading;
+  set loading(bool value);
+  Timer? get saveTimer;
+  set saveTimer(Timer? value);
+  Timer? get pollTimer;
+  set pollTimer(Timer? value);
+  int get asideAnswerVersion;
+  set asideAnswerVersion(int value);
   Map<String, dynamic> get query;
   ChatCoreController get core;
   List get turns;

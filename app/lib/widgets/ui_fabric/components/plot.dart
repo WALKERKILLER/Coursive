@@ -8,17 +8,10 @@ import '../math_eval.dart';
 
 String formatScalar(double? n) {
   if (n == null || !n.isFinite) return '—';
-  return double.parse(n.toStringAsPrecision(6))
-      .toString()
-      .replaceFirst(RegExp(r'\.0$'), '');
+  return double.parse(n.toStringAsPrecision(6)).toString().replaceFirst(RegExp(r'\.0$'), '');
 }
 
-List<Color> fabricPlotPalette(ColorScheme cs) => [
-  cs.primary,
-  cs.tertiary,
-  cs.secondary,
-  cs.error,
-];
+List<Color> fabricPlotPalette(ColorScheme cs) => [cs.primary, cs.tertiary, cs.secondary, cs.error];
 
 /// Numeric plugin series only. No script, expression or URL is evaluated.
 class FabricSeries extends StatelessWidget {
@@ -51,18 +44,9 @@ class PlotSamples {
     }
   }
 
-  PlotSamples(
-    List<MathExpression> functions,
-    Map<String, double> values,
-    String domain,
-    List<String> marks,
-  ) {
-    final limits = domain
-        .split('..')
-        .map((s) => double.tryParse(s.trim()))
-        .toList();
-    if (limits case [final double a, final double b]
-        when a < b && (b - a).isFinite) {
+  PlotSamples(List<MathExpression> functions, Map<String, double> values, String domain, List<String> marks) {
+    final limits = domain.split('..').map((s) => double.tryParse(s.trim())).toList();
+    if (limits case [final double a, final double b] when a < b && (b - a).isFinite) {
       left = a;
       right = b;
     }
@@ -79,22 +63,16 @@ class PlotSamples {
       curves.add(points);
     }
     for (final mark in marks) {
-      final pair = mark
-          .replaceAll(RegExp(r'[()]'), '')
-          .trim()
-          .split(RegExp(r'[\s,，]+'));
+      final pair = mark.replaceAll(RegExp(r'[()]'), '').trim().split(RegExp(r'[\s,，]+'));
       final x = double.tryParse(pair.first);
       if (x == null || !x.isFinite) continue;
       env['x'] = x;
-      final y =
-          double.tryParse(pair.elementAtOrNull(1) ?? '') ??
-          functions.firstOrNull?.evaluate(env);
+      final y = double.tryParse(pair.elementAtOrNull(1) ?? '') ?? functions.firstOrNull?.evaluate(env);
       if (y != null && y.isFinite) markers.add(Offset(x, y));
     }
     if (ys.isEmpty) return;
     ys.sort();
-    final lo = ys[((ys.length - 1) * .05).floor()],
-        hi = ys[((ys.length - 1) * .95).ceil()];
+    final lo = ys[((ys.length - 1) * .05).floor()], hi = ys[((ys.length - 1) * .95).ceil()];
     final spread = hi - lo;
     if (!spread.isFinite) return;
     final pad = spread == 0 ? math.max(1.0, lo.abs() * .1) : spread * .1;
@@ -112,26 +90,13 @@ class PlotSamples {
 }
 
 /// Round tick positions for a range, about [count] of them.
-({List<double> values, int digits}) plotTicks(
-  double lo,
-  double hi, [
-  int count = 5,
-]) {
+({List<double> values, int digits}) plotTicks(double lo, double hi, [int count = 5]) {
   final range = hi - lo;
   if (!range.isFinite || range <= 0) return (values: [lo], digits: 0);
   final raw = range / count;
   final power = math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
-  final step = [
-    1,
-    2,
-    2.5,
-    5,
-    10,
-  ].map((m) => m * power).firstWhere((s) => s >= raw);
-  final digits = math.max(
-    0,
-    -(math.log(step) / math.ln10).floor() + (step / power == 2.5 ? 1 : 0),
-  );
+  final step = [1, 2, 2.5, 5, 10].map((m) => m * power).firstWhere((s) => s >= raw);
+  final digits = math.max(0, -(math.log(step) / math.ln10).floor() + (step / power == 2.5 ? 1 : 0));
   final values = <double>[];
   for (var v = (lo / step).ceil() * step; v <= hi + step * 1e-9; v += step) {
     values.add(v);
@@ -141,9 +106,7 @@ class PlotSamples {
 }
 
 String _tick(double v, int digits) {
-  final s = v.abs() >= 1e6 || (v != 0 && v.abs() < 1e-4)
-      ? v.toStringAsExponential(1)
-      : v.toStringAsFixed(digits);
+  final s = v.abs() >= 1e6 || (v != 0 && v.abs() < 1e-4) ? v.toStringAsExponential(1) : v.toStringAsFixed(digits);
   return s == '-0' || RegExp(r'^-0\.0*$').hasMatch(s) ? s.substring(1) : s;
 }
 
@@ -189,12 +152,7 @@ class _PlotState extends State<FabricPlot> {
 
   @override
   Widget build(BuildContext context) {
-    final samples = PlotSamples(
-      widget.expressions,
-      widget.values,
-      widget.domain,
-      widget.marks,
-    );
+    final samples = PlotSamples(widget.expressions, widget.values, widget.domain, widget.marks);
     return RepaintBoundary(
       child: MouseRegion(
         onHover: (e) => _probe.value = e.localPosition.dx,
@@ -221,13 +179,7 @@ class _PlotState extends State<FabricPlot> {
 }
 
 class FabricPlotPainter extends CustomPainter {
-  FabricPlotPainter(
-    this.data,
-    this.colors,
-    this.probe,
-    this.labelStyle, {
-    this.inset = 0,
-  }) : super(repaint: probe);
+  FabricPlotPainter(this.data, this.colors, this.probe, this.labelStyle, {this.inset = 0}) : super(repaint: probe);
   final TextStyle labelStyle;
   final PlotSamples data;
   final ColorScheme colors;
@@ -250,57 +202,35 @@ class FabricPlotPainter extends CustomPainter {
     final muted = colors.onSurfaceVariant;
     final ys = plotTicks(data.bottom, data.top, 4);
     final xs = plotTicks(data.left, data.right, size.width < 320 ? 4 : 6);
-    final yLabels = [
-      for (final v in ys.values) (v, _text(_tick(v, ys.digits), muted)),
-    ];
-    final gutter =
-        yLabels.map((l) => l.$2.width).fold<double>(0, math.max) + Space.sm;
+    final yLabels = [for (final v in ys.values) (v, _text(_tick(v, ys.digits), muted))];
+    final gutter = yLabels.map((l) => l.$2.width).fold<double>(0, math.max) + Space.sm;
     final plot = Rect.fromLTRB(gutter, 0, size.width, size.height - 18);
-    double sx(double x) =>
-        plot.left + (x - data.left) / (data.right - data.left) * plot.width;
-    double sy(double y) =>
-        plot.top + (data.top - y) / (data.top - data.bottom) * plot.height;
+    double sx(double x) => plot.left + (x - data.left) / (data.right - data.left) * plot.width;
+    double sy(double y) => plot.top + (data.top - y) / (data.top - data.bottom) * plot.height;
     final grid = Paint()
       ..color = colors.outlineVariant.withValues(alpha: .55)
       ..strokeWidth = 1;
     for (final (v, label) in yLabels) {
       final y = sy(v);
       canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), grid);
-      label.paint(
-        canvas,
-        Offset(gutter - Space.sm - label.width, y - label.height / 2),
-      );
+      label.paint(canvas, Offset(gutter - Space.sm - label.width, y - label.height / 2));
       label.dispose();
     }
     for (final v in xs.values) {
       final x = sx(v);
       canvas.drawLine(Offset(x, plot.top), Offset(x, plot.bottom), grid);
       final label = _text(_tick(v, xs.digits), muted);
-      label.paint(
-        canvas,
-        Offset(
-          (x - label.width / 2).clamp(0, size.width - label.width),
-          plot.bottom + Space.xs,
-        ),
-      );
+      label.paint(canvas, Offset((x - label.width / 2).clamp(0, size.width - label.width), plot.bottom + Space.xs));
       label.dispose();
     }
     final axis = Paint()
       ..color = colors.outline
       ..strokeWidth = 1;
     if (data.left <= 0 && data.right >= 0) {
-      canvas.drawLine(
-        Offset(sx(0), plot.top),
-        Offset(sx(0), plot.bottom),
-        axis,
-      );
+      canvas.drawLine(Offset(sx(0), plot.top), Offset(sx(0), plot.bottom), axis);
     }
     if (data.bottom <= 0 && data.top >= 0) {
-      canvas.drawLine(
-        Offset(plot.left, sy(0)),
-        Offset(plot.right, sy(0)),
-        axis,
-      );
+      canvas.drawLine(Offset(plot.left, sy(0)), Offset(plot.right, sy(0)), axis);
     }
     final palette = fabricPlotPalette(colors);
     final yScale = data.top - data.bottom;
@@ -371,20 +301,11 @@ class FabricPlotPainter extends CustomPainter {
       for (final y in values) _text('y = ${formatScalar(y)}', ink),
     ];
     const pad = Space.sm, swatch = 8.0;
-    final width =
-        lines.map((l) => l.width).fold<double>(0, math.max) +
-        pad * 2 +
-        swatch +
-        Space.xs;
+    final width = lines.map((l) => l.width).fold<double>(0, math.max) + pad * 2 + swatch + Space.xs;
     final height = lines.fold<double>(0, (a, l) => a + l.height) + pad * 2;
     var left = x + Space.md;
     if (left + width > size.width) left = x - Space.md - width;
-    final box = Rect.fromLTWH(
-      left.clamp(0, math.max(0, size.width - width)),
-      plot.top + Space.xs,
-      width,
-      height,
-    );
+    final box = Rect.fromLTWH(left.clamp(0, math.max(0, size.width - width)), plot.top + Space.xs, width, height);
     canvas.drawRRect(
       RRect.fromRectAndRadius(box, const Radius.circular(Corners.sm)),
       Paint()..color = colors.inverseSurface,
@@ -394,12 +315,7 @@ class FabricPlotPainter extends CustomPainter {
       if (n > 0) {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromLTWH(
-              box.left + pad,
-              top + (line.height - swatch) / 2,
-              swatch,
-              swatch,
-            ),
+            Rect.fromLTWH(box.left + pad, top + (line.height - swatch) / 2, swatch, swatch),
             const Radius.circular(2),
           ),
           Paint()..color = palette[(n - 1) % palette.length],

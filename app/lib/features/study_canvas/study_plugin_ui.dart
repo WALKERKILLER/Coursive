@@ -59,9 +59,7 @@ mixin StudyPlugins on SceneBase {
         borderRadius: Corners.all(Corners.md),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: math.max(0, canvasScope.viewport.size.height - top - Space.md),
-          ),
+          constraints: BoxConstraints(maxHeight: math.max(0, canvasScope.viewport.size.height - top - Space.md)),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -193,7 +191,7 @@ mixin StudyPlugins on SceneBase {
                   child: PopupMenuButton<String>(
                     tooltip: l10n.commonMore,
                     icon: const Icon(Icons.more_horiz, size: 16),
-                    itemBuilder: (_) => pluginObjectMenu(canvasScope,o),
+                    itemBuilder: (_) => pluginObjectMenu(canvasScope, o),
                   ),
                 ),
               ],
@@ -219,9 +217,14 @@ mixin StudyPlugins on SceneBase {
       return _StudyPluginCard(object: object, plugin: _pluginTitle(object.pluginId));
     }
     if (matches.length != 1) return fallback;
-    final d=document!, edit=d.edit, rev=d.revision;
-    bool current()=>mounted && document==d && edit==d.edit && rev==d.revision &&
-        registry!.current(matches.single) && d.pluginById(object.id)==object;
+    final d = document!, edit = d.edit, rev = d.revision;
+    bool current() =>
+        mounted &&
+        document == d &&
+        edit == d.edit &&
+        rev == d.revision &&
+        registry!.current(matches.single) &&
+        d.pluginById(object.id) == object;
     return Material(
       color: Theme.of(context).colorScheme.surface,
       child: PluginRenderFallback(
@@ -230,7 +233,9 @@ mixin StudyPlugins on SceneBase {
           padding: const EdgeInsets.fromLTRB(Space.md, _pluginActionExtent, Space.md, Space.md),
           child: PluginViewPatchScope(
             current: current,
-            onFailure: () { if (current()) registry!.fail(object.pluginId); },
+            onFailure: () {
+              if (current()) registry!.fail(object.pluginId);
+            },
             inkPreview: () => inkPreview(object.rect),
             onPatch: (id, patch) async {
               if (id != object.pluginId || document?.pluginById(object.id) != object) {
@@ -239,7 +244,7 @@ mixin StudyPlugins on SceneBase {
               if (patch.patch['canvas'] != null && object.mode != 'edit') {
                 return;
               }
-              if(current()) await d.runAction(()=>pluginPatch(id, patch,current:current));
+              if (current()) await d.runAction(() => pluginPatch(id, patch, current: current));
             },
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -281,8 +286,7 @@ mixin StudyPlugins on SceneBase {
             listenable: d,
             builder: (route, _) {
               final object = d.pluginById(id);
-              final active =
-                  route.watch<PluginStore?>()?.active.any((p) => p['id'] == object?.pluginId) ?? false;
+              final active = route.watch<PluginStore?>()?.active.any((p) => p['id'] == object?.pluginId) ?? false;
               if (object != null && active) {
                 final page = route.watch<PluginNavigationRegistry?>()?.byRoute(
                   'plugin:${object.pluginId}:${object.rendererId}',
@@ -296,9 +300,7 @@ mixin StudyPlugins on SceneBase {
               }
               return Scaffold(
                 appBar: AppBar(title: Text(object?.title ?? l10n.studyEvidenceMissing)),
-                body: object == null
-                    ? Center(child: Text(l10n.studyEvidenceMissing))
-                    : _pluginBody(object, active),
+                body: object == null ? Center(child: Text(l10n.studyEvidenceMissing)) : _pluginBody(object, active),
               );
             },
           ),
@@ -332,8 +334,8 @@ mixin StudyPlugins on SceneBase {
   /// whole when the canvas changed in between.
   Future<void> pluginPatch(String pluginId, PluginViewPatch patch, {bool Function()? current}) async {
     final d = document, raw = patch.patch['canvas'];
-    final edit=d?.edit,revision=d?.revision;
-    if (current?.call()==false) return;
+    final edit = d?.edit, revision = d?.revision;
+    if (current?.call() == false) return;
     if (!mounted || d == null || !enabledPlugins.contains(pluginId)) return;
     try {
       if (patch.patch['jump'] case final Map jump) {
@@ -376,8 +378,12 @@ mixin StudyPlugins on SceneBase {
       }
       if (batch == null || !mounted || document != d) return;
       if (batch.needsApproval && !await _approvePluginBatch(batch)) return;
-      if (!mounted || d != document || !enabledPlugins.contains(pluginId) ||
-          d.edit!=edit || d.revision!=revision || current?.call()==false) {
+      if (!mounted ||
+          d != document ||
+          !enabledPlugins.contains(pluginId) ||
+          d.edit != edit ||
+          d.revision != revision ||
+          current?.call() == false) {
         return;
       }
       d.commitPluginBatch(batch);
@@ -408,11 +414,7 @@ mixin StudyPlugins on SceneBase {
           : card.contentText;
       final range = data['utf16_range'] as List;
       final start = range.first as int, end = range.last as int;
-      if (!mounted ||
-          document != d ||
-          d.edit != edit ||
-          end > text.length ||
-          text.substring(start, end) != sel.quote) {
+      if (!mounted || document != d || d.edit != edit || end > text.length || text.substring(start, end) != sel.quote) {
         throw FormatException(l10n.studySelectionChanged);
       }
       int left = start, right = end;
@@ -489,10 +491,7 @@ mixin StudyPlugins on SceneBase {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.pluginProposalReject)),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.studyPluginBatchApply),
-          ),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.studyPluginBatchApply)),
         ],
       ),
     );
@@ -510,10 +509,7 @@ mixin StudyPlugins on SceneBase {
       if (saved && mounted) toast(l10n.studyPluginObjectExported(o.title), kind: ToastKind.success);
     } catch (e) {
       if (mounted) {
-        toast(
-          l10n.studyExportError(errorText(e, fallback: l10n.studyCheckDestination)),
-          kind: ToastKind.error,
-        );
+        toast(l10n.studyExportError(errorText(e, fallback: l10n.studyCheckDestination)), kind: ToastKind.error);
       }
     }
   }
@@ -559,8 +555,7 @@ class _StudyPluginCard extends StatelessWidget {
             ),
           ] else
             const Spacer(),
-          if (object.source.isNotEmpty)
-            Text(object.source, style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
+          if (object.source.isNotEmpty) Text(object.source, style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
         ],
       ),
     );
@@ -577,10 +572,7 @@ class CanvasSlot extends StatelessWidget {
     final registered = context.watch<UiSlotRegistry?>()?.contributions(slot.target);
     if (registered == null || !registered.contains(slot)) return fallback;
     try {
-      return KeyedSubtree(
-        key: ValueKey(slot.registrationKey),
-        child: slot.builder(context, Map.unmodifiable(data)),
-      );
+      return KeyedSubtree(key: ValueKey(slot.registrationKey), child: slot.builder(context, Map.unmodifiable(data)));
     } catch (_) {
       context.read<UiSlotRegistry?>()?.builderFailed(slot);
       return fallback;

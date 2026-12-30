@@ -79,10 +79,7 @@ class _CourseHeaderState extends State<CourseHeader> with SingleTickerProviderSt
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          course.title,
-          style: (compact ? tt.headlineSmall : tt.headlineMedium)?.copyWith(color: scheme.onSurface),
-        ),
+        Text(course.title, style: (compact ? tt.headlineSmall : tt.headlineMedium)?.copyWith(color: scheme.onSurface)),
         if (course.alias.isNotEmpty)
           Text(course.rawTitle, style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
         const SizedBox(height: Space.sm),
@@ -99,16 +96,8 @@ class _CourseHeaderState extends State<CourseHeader> with SingleTickerProviderSt
           spacing: Space.sm,
           runSpacing: Space.sm,
           children: [
-            _Pill(
-              icon: Icons.play_lesson_outlined,
-              text: l10n.courseStatLectures(widget.lectures),
-              scheme: scheme,
-            ),
-            _Pill(
-              icon: Icons.download_done_rounded,
-              text: l10n.courseStatLocal(widget.local),
-              scheme: scheme,
-            ),
+            _Pill(icon: Icons.play_lesson_outlined, text: l10n.courseStatLectures(widget.lectures), scheme: scheme),
+            _Pill(icon: Icons.download_done_rounded, text: l10n.courseStatLocal(widget.local), scheme: scheme),
             _Pill(
               icon: Icons.trending_up_rounded,
               text: l10n.courseProgress((course.progress * 100).round()),
@@ -141,10 +130,7 @@ class _CourseHeaderState extends State<CourseHeader> with SingleTickerProviderSt
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(height: 150, child: art),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(Space.md, Space.lg, Space.md, Space.md),
-                  child: info,
-                ),
+                Padding(padding: const EdgeInsets.fromLTRB(Space.md, Space.lg, Space.md, Space.md), child: info),
               ],
             )
           : IntrinsicHeight(
@@ -176,10 +162,7 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(
-      color: scheme.secondaryContainer,
-      borderRadius: BorderRadius.circular(Corners.full),
-    ),
+    decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(Corners.full)),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [

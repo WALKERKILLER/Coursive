@@ -15,37 +15,17 @@ import 'support/study_ink.dart';
 void main() {
   test('screen speed controls smoothing, an abrupt stop and right turn reject extrapolation', () {
     final motion = PenMotion()..reset(Offset.zero, Duration.zero);
-    final slow = motion.response(
-      const Offset(1, 0),
-      const Duration(milliseconds: 24),
-      1,
-      .7,
-    );
+    final slow = motion.response(const Offset(1, 0), const Duration(milliseconds: 24), 1, .7);
     expect(motion.accepts(const Offset(5, 0), Offset.zero), false);
-    final fast = motion.response(
-      const Offset(21, 0),
-      const Duration(milliseconds: 32),
-      1,
-      .7,
-    );
+    final fast = motion.response(const Offset(21, 0), const Duration(milliseconds: 32), 1, .7);
     expect(fast, greaterThan(slow));
     expect(fast, greaterThan(.95));
     expect(motion.accepts(const Offset(10, 0), Offset.zero), true);
     expect(motion.accepts(const Offset(9, 0), const Offset(10, 0)), false);
     expect(motion.accepts(const Offset(-4, 0), Offset.zero), false);
-    motion.response(
-      const Offset(21, 20),
-      const Duration(milliseconds: 40),
-      1,
-      .7,
-    );
+    motion.response(const Offset(21, 20), const Duration(milliseconds: 40), 1, .7);
     expect(motion.accepts(const Offset(0, 5), Offset.zero), false);
-    motion.response(
-      const Offset(21, 20),
-      const Duration(milliseconds: 50),
-      1,
-      .7,
-    );
+    motion.response(const Offset(21, 20), const Duration(milliseconds: 50), 1, .7);
     expect(motion.accepts(const Offset(0, 1), Offset.zero), false);
   });
   test('a forecast never crosses the save, undo and redo boundaries', () async {
@@ -61,12 +41,7 @@ void main() {
       argb: 0xff111111,
       highlighter: false,
     );
-    g.append(
-      d,
-      const Offset(25, 5),
-      .6,
-      time: const Duration(milliseconds: 10),
-    );
+    g.append(d, const Offset(25, 5), .6, time: const Duration(milliseconds: 10));
     const forecast = InkPoint(Offset(48, 5), .7);
     expect(g.tail([forecast]).last, same(forecast));
     g.append(d, const Offset(25, 5), .6, lift: true);
@@ -78,32 +53,26 @@ void main() {
     await d.undo();
     expect(d.strokes, isEmpty);
     d.redo();
-    expect(
-      d.strokes.single.points.map((v) => v.p),
-      isNot(contains(forecast.p)),
-    );
+    expect(d.strokes.single.points.map((v) => v.p), isNot(contains(forecast.p)));
   });
 
-  testWidgets(
-    '128 erase hits publish once, cancel and disposal stop future refreshes',
-    (t) async {
-      final pictures = CanvasInkPictures();
-      for (int i = 0; i < 128; i++) {
-        pictures.scheduleErase();
-      }
-      expect(pictures.eraseRevision.value, 0);
-      await t.pump();
-      expect(pictures.eraseRevision.value, 1);
+  testWidgets('128 erase hits publish once, cancel and disposal stop future refreshes', (t) async {
+    final pictures = CanvasInkPictures();
+    for (int i = 0; i < 128; i++) {
       pictures.scheduleErase();
-      pictures.endErase();
-      await t.pump();
-      expect(pictures.eraseRevision.value, 1);
-      pictures.scheduleErase();
-      pictures.dispose();
-      await t.pump();
-      expect(t.takeException(), isNull);
-    },
-  );
+    }
+    expect(pictures.eraseRevision.value, 0);
+    await t.pump();
+    expect(pictures.eraseRevision.value, 1);
+    pictures.scheduleErase();
+    pictures.endErase();
+    await t.pump();
+    expect(pictures.eraseRevision.value, 1);
+    pictures.scheduleErase();
+    pictures.dispose();
+    await t.pump();
+    expect(t.takeException(), isNull);
+  });
 
   test('first-stroke deletion releases its batch, reuses both neighbors and resets across documents', () async {
     final c = StudyViewportCulling(), d = sheet(), other = sheet();
@@ -128,9 +97,7 @@ void main() {
     addTearDown(() => CanvasInkPictures.debugOnRecord = null);
     void paint() {
       final recorder = ui.PictureRecorder();
-      c.pictures.paint(Canvas(recorder), [
-        for (final s in d.strokes) (s, false),
-      ]);
+      c.pictures.paint(Canvas(recorder), [for (final s in d.strokes) (s, false)]);
       recorder.endRecording().dispose();
     }
 
@@ -158,31 +125,16 @@ void main() {
     (TargetPlatform.iOS, 74.0, true),
     (TargetPlatform.iOS, 75.0, false),
   ]) {
-    testWidgets('$platform contact at $radius respects palm boundaries', (
-      t,
-    ) async {
+    testWidgets('$platform contact at $radius respects palm boundaries', (t) async {
       final source = sheet();
       addTearDown(source.dispose);
       final key = await fixture.open(t, fixture.FixtureApi(source.json()));
       final d = key.currentState!.document!;
-      final at =
-          t.getTopLeft(find.byKey(const ValueKey('study-input'))) +
-          const Offset(630, 420);
+      final at = t.getTopLeft(find.byKey(const ValueKey('study-input'))) + const Offset(630, 420);
       const delta = Offset(80, 20);
-      await t.sendEventToBinding(
-        PointerDownEvent(
-          pointer: 91,
-          position: at,
-          radiusMajor: radius,
-          radiusMinor: 35,
-        ),
-      );
-      await t.sendEventToBinding(
-        PointerMoveEvent(pointer: 91, position: at + delta),
-      );
-      await t.sendEventToBinding(
-        PointerUpEvent(pointer: 91, position: at + delta),
-      );
+      await t.sendEventToBinding(PointerDownEvent(pointer: 91, position: at, radiusMajor: radius, radiusMinor: 35));
+      await t.sendEventToBinding(PointerMoveEvent(pointer: 91, position: at + delta));
+      await t.sendEventToBinding(PointerUpEvent(pointer: 91, position: at + delta));
       await t.pumpAndSettle();
       expect(d.camera, pans ? delta : Offset.zero);
       expect(d.zoom, 1);
@@ -210,15 +162,11 @@ void main() {
       await t.tap(find.byKey(const ValueKey('study-tool-pen')));
       await t.pumpAndSettle();
       final d = key.currentState!.document!;
-      final at =
-          t.getTopLeft(find.byKey(const ValueKey('study-input'))) +
-          const Offset(630, 420);
+      final at = t.getTopLeft(find.byKey(const ValueKey('study-input'))) + const Offset(630, 420);
       const penKind = PointerDeviceKind.stylus;
       var strokes = 0;
-      Future<TestGesture> finger(int id) =>
-          t.startGesture(at + Offset(id * 60, 80), pointer: id);
-      Future<TestGesture> write() =>
-          t.startGesture(at, kind: penKind, pointer: 24);
+      Future<TestGesture> finger(int id) => t.startGesture(at + Offset(id * 60, 80), pointer: id);
+      Future<TestGesture> write() => t.startGesture(at, kind: penKind, pointer: 24);
       switch (scenario) {
         case 'palm first':
         case 'pen first':
@@ -241,15 +189,11 @@ void main() {
               radiusMinor: 35,
             ),
           );
-          await t.sendEventToBinding(
-            PointerMoveEvent(pointer: 91, position: at + const Offset(80, 20)),
-          );
+          await t.sendEventToBinding(PointerMoveEvent(pointer: 91, position: at + const Offset(80, 20)));
           await t.sendEventToBinding(PointerUpEvent(pointer: 91, position: at));
           expect(d.zoom, 1);
         case 'hover':
-          await t.sendEventToBinding(
-            PointerHoverEvent(kind: penKind, position: at),
-          );
+          await t.sendEventToBinding(PointerHoverEvent(kind: penKind, position: at));
           final palm = await finger(1);
           await palm.moveBy(const Offset(50, 8));
           await t.pump(const Duration(milliseconds: 180));
@@ -271,9 +215,7 @@ void main() {
         case 'button':
           final eraser = await t.startGesture(
             at,
-            kind: scenario == 'tail'
-                ? PointerDeviceKind.invertedStylus
-                : penKind,
+            kind: scenario == 'tail' ? PointerDeviceKind.invertedStylus : penKind,
             buttons: scenario == 'tail' ? kPrimaryButton : kPrimaryStylusButton,
           );
           await eraser.moveBy(const Offset(33, 0));
@@ -288,9 +230,7 @@ void main() {
           if (scenario == 'cancel') {
             await pen.cancel();
           } else {
-            t.binding.handleAppLifecycleStateChanged(
-              AppLifecycleState.inactive,
-            );
+            t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
             await pen.up();
             t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
           }
@@ -302,7 +242,10 @@ void main() {
         expect(d.camera, scenario == 'palm first' ? const Offset(20, 16) : Offset.zero);
       }
       if (strokes == 1) {
-        expect(d.strokes.first.points.first.p, scenario == 'palm first' ? const Offset(610, 404) : const Offset(630, 420));
+        expect(
+          d.strokes.first.points.first.p,
+          scenario == 'palm first' ? const Offset(610, 404) : const Offset(630, 420),
+        );
       }
       await fixture.close(t);
       source.dispose();

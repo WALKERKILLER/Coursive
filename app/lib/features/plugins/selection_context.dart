@@ -13,22 +13,17 @@ class SelectionContext {
   static bool _offset(Object? v) => v is num && v >= 0 && v <= 9007199254740991 && v == v.truncate();
 
   static bool _box(Object? r) => switch (r) {
-    [num x, num y, num w, num h] =>
-      x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 1 && y + h <= 1,
+    [num x, num y, num w, num h] => x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 1 && y + h <= 1,
     _ => false,
   };
 
   static SelectionContext? parse(Map<String, dynamic> data) {
     final s = Map<String, dynamic>.of(data);
     final quote = s['quote'];
-    if (!_ref(s['card_id']) ||
-        quote is! String ||
-        quote.trim().isEmpty ||
-        quote.length > 8192) {
+    if (!_ref(s['card_id']) || quote is! String || quote.trim().isEmpty || quote.length > 8192) {
       return null;
     }
-    bool only(Set<String> keys) =>
-        s.keys.every({'kind', 'card_id', 'quote', ...keys}.contains);
+    bool only(Set<String> keys) => s.keys.every({'kind', 'card_id', 'quote', ...keys}.contains);
     if (s['kind'] == 'subtitle') {
       final start = s['start_ms'], end = s['end_ms'], sentence = s['sentence'];
       if (!only({'media_ref', 'start_ms', 'end_ms', 'sentence'}) ||
@@ -40,18 +35,12 @@ class SelectionContext {
       }
       s['start_ms'] = (start as num).toInt();
       s['end_ms'] = (end as num).toInt();
-      if (s.containsKey('sentence') &&
-          (sentence is! String ||
-              sentence.length > 8192 ||
-              !sentence.contains(quote))) {
+      if (s.containsKey('sentence') && (sentence is! String || sentence.length > 8192 || !sentence.contains(quote))) {
         return null;
       }
     } else {
       final r = s['utf16_range'];
-      if (r is! List ||
-          r.length != 2 ||
-          !r.every(_offset) ||
-          r[1] - r[0] != quote.length) {
+      if (r is! List || r.length != 2 || !r.every(_offset) || r[1] - r[0] != quote.length) {
         return null;
       }
       s['utf16_range'] = List<int>.unmodifiable(r.cast<num>().map((n) => n.toInt()));
@@ -67,9 +56,7 @@ class SelectionContext {
           return null;
         }
         s['page'] = (s['page'] as num).toInt();
-        s['rects'] = List<dynamic>.unmodifiable([
-          for (final box in boxes) List<num>.unmodifiable(box as List),
-        ]);
+        s['rects'] = List<dynamic>.unmodifiable([for (final box in boxes) List<num>.unmodifiable(box as List)]);
       } else if (s['kind'] != 'markdown' || !only({'utf16_range'})) {
         return null;
       }

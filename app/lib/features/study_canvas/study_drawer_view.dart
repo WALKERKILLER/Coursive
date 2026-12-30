@@ -59,8 +59,7 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
 
   // Keep widget tests free of an infinite ticker while animating live in-app.
   bool _animate(BuildContext context) =>
-      !(const bool.fromEnvironment('FLUTTER_TEST') ||
-          (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST'))) &&
+      !(const bool.fromEnvironment('FLUTTER_TEST') || (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST'))) &&
       !MediaQuery.disableAnimationsOf(context);
 
   Widget _botAvatar(
@@ -164,21 +163,13 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: assistant == null ? null : () => _openBotPage(context, assistant),
-                child: SizedBox.square(
-                  dimension: 36,
-                  child: Center(child: _botAvatar(context, assistant, size: 24)),
-                ),
+                child: SizedBox.square(dimension: 36, child: Center(child: _botAvatar(context, assistant, size: 24))),
               ),
             ),
             const SizedBox(width: Space.xs),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 80),
-              child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall,
-              ),
+              child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall),
             ),
             Expanded(
               child: assistant == null
@@ -335,8 +326,7 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
     canvas: canvas,
     turns: [...turns, ...copied],
     busy: busy,
-    send: (text, retry) =>
-        send(preset: retry == null ? null : text, retryTurn: retry?.cast<String, dynamic>()),
+    send: (text, retry) => send(preset: retry == null ? null : text, retryTurn: retry?.cast<String, dynamic>()),
     cancel: stop,
     remove: detachFile,
   );
@@ -465,11 +455,8 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
                       height: 36,
                       width: 56,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const SizedBox(
-                        width: 56,
-                        height: 36,
-                        child: Icon(Icons.broken_image_outlined, size: 18),
-                      ),
+                      errorBuilder: (_, _, _) =>
+                          const SizedBox(width: 56, height: 36, child: Icon(Icons.broken_image_outlined, size: 18)),
                     ),
                   ),
                   const SizedBox(width: Space.sm),
@@ -589,9 +576,7 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
     final assistant = context.watch<AssistantController?>();
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(
-        textScaler: TextScaler.linear(
-          MediaQuery.textScalerOf(context).scale(1) * (prefs?.chatTextScale ?? 1.0),
-        ),
+        textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(1) * (prefs?.chatTextScale ?? 1.0)),
       ),
       child: ListenableBuilder(
         listenable: scroll,
@@ -621,10 +606,7 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
           child: ValueListenableBuilder<int>(
             valueListenable: liveReply,
             builder: (context, _, _) => SharedChatSurface<Map>(
-              session: _adapter(
-                tail: busy && copied.isEmpty ? turns.lastOrNull : null,
-                height: minResponseHeight,
-              ),
+              session: _adapter(tail: busy && copied.isEmpty ? turns.lastOrNull : null, height: minResponseHeight),
               controller: scroll,
               anchored: true,
               padding: const EdgeInsets.fromLTRB(Space.lg, Space.xs, Space.lg, Space.xl),
@@ -672,8 +654,7 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
                     tween: Tween(begin: 1, end: 0),
                     duration: Motion.durationOf(context, Motion.short4),
                     curve: Motion.emphasizedDecelerate,
-                    builder: (context, t, child) =>
-                        FractionalTranslation(translation: Offset(t, 0), child: child),
+                    builder: (context, t, child) => FractionalTranslation(translation: Offset(t, 0), child: child),
                     child: _dropZone(
                       SizedBox(
                         key: const ValueKey('canvas-drawer'),
@@ -713,10 +694,7 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
                                                       visualDensity: VisualDensity.compact,
                                                       iconSize: 18,
                                                       onPressed: scrollToBottom,
-                                                      icon: Icon(
-                                                        Icons.arrow_downward_rounded,
-                                                        color: cs.onSurface,
-                                                      ),
+                                                      icon: Icon(Icons.arrow_downward_rounded, color: cs.onSurface),
                                                     ),
                                                   ),
                                                 ),
@@ -743,8 +721,7 @@ mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
                                           child: GestureDetector(
                                             key: const ValueKey('drawer-resize-handle'),
                                             behavior: HitTestBehavior.translucent,
-                                            onHorizontalDragUpdate: (d) =>
-                                                resizeDrawer(d.delta.dx, box.maxWidth),
+                                            onHorizontalDragUpdate: (d) => resizeDrawer(d.delta.dx, box.maxWidth),
                                             onHorizontalDragEnd: (_) => finishResizeDrawer(prefs),
                                             onHorizontalDragCancel: () => finishResizeDrawer(prefs),
                                             child: AnimatedContainer(
@@ -832,8 +809,7 @@ class _HistoricalAsideState extends State<CanvasHistoricalAside> {
             TextButton.icon(
               icon: const Icon(Icons.open_in_new, size: 16),
               label: Text(l10n.drawerContinue),
-              onPressed: () =>
-                  widget.owner.drawer.panelKey.currentState?.continueFrom(widget.card, turns, draft),
+              onPressed: () => widget.owner.drawer.panelKey.currentState?.continueFrom(widget.card, turns, draft),
             ),
             if (draft.isNotEmpty) ...[Text(l10n.drawerUnsentDraft), SelectableText(draft)],
             if (turns.isEmpty && draft.isEmpty) Text(l10n.drawerHistoricalEmpty),
@@ -848,9 +824,7 @@ class _HistoricalAsideState extends State<CanvasHistoricalAside> {
                     cite: owner.drawer.drawerCitation,
                     aside: !inReader,
                     reader: inReader,
-                    viewport: inReader
-                        ? null
-                        : owner.scene.settledScale,
+                    viewport: inReader ? null : owner.scene.settledScale,
                     enabled: inReader ? null : () => canvasFabricEnabled(owner),
                     scale: inReader ? null : () => canvasFabricScale(owner, widget.card),
                   ),

@@ -25,8 +25,7 @@ class UiSlotContribution {
   final int order, priority;
   final String? scope;
   final String? key;
-  final Widget Function(BuildContext context, Map<String, dynamic> context_)
-  builder;
+  final Widget Function(BuildContext context, Map<String, dynamic> context_) builder;
 
   String get registrationKey => '$pluginId/$id';
   String get slotKey => key ?? id;
@@ -38,8 +37,7 @@ class UiSlotRegistry extends ChangeNotifier {
   final Map<String, Map<String, UiSlotContribution>> _byTarget = {};
 
   List<UiSlotContribution> contributions(String target, {String? scope}) {
-    final all =
-        _byTarget[target]?.values.toList() ?? const <UiSlotContribution>[];
+    final all = _byTarget[target]?.values.toList() ?? const <UiSlotContribution>[];
     final out =
         all
             .where((c) => !_failures.contains(c.pluginId) && (scope == null || c.scope == null || c.scope == scope))
@@ -58,17 +56,12 @@ class UiSlotRegistry extends ChangeNotifier {
   VoidCallback register(UiSlotContribution contribution) {
     final target = _byTarget.putIfAbsent(contribution.target, () => {});
     if (target.containsKey(contribution.registrationKey)) {
-      throw ArgumentError(
-        'duplicate slot contribution: ${contribution.registrationKey}',
-      );
+      throw ArgumentError('duplicate slot contribution: ${contribution.registrationKey}');
     }
     target[contribution.registrationKey] = contribution;
     notifyListeners();
     return () {
-      if (identical(
-        _byTarget[contribution.target]?[contribution.registrationKey],
-        contribution,
-      )) {
+      if (identical(_byTarget[contribution.target]?[contribution.registrationKey], contribution)) {
         _byTarget[contribution.target]?.remove(contribution.registrationKey);
         if (_byTarget[contribution.target]?.isEmpty ?? false) {
           _byTarget.remove(contribution.target);
@@ -99,20 +92,29 @@ class UiSlotRegistry extends ChangeNotifier {
 
   /// Validate a plugin before publishing any of its slots. A conflict never
   /// removes a previously accepted provider with the same keyed outlet.
-  void replaceAll(Iterable<UiSlotContribution> contributions,{Iterable<String> invalid=const []}) {
+  void replaceAll(Iterable<UiSlotContribution> contributions, {Iterable<String> invalid = const []}) {
     final next = <String, Map<String, UiSlotContribution>>{};
     final claimed = <String>{};
-    final plugins = <String,List<UiSlotContribution>>{};
+    final plugins = <String, List<UiSlotContribution>>{};
     for (final c in contributions) {
       (plugins[c.pluginId] ??= []).add(c);
     }
-    _failures..clear()..addAll(invalid);
+    _failures
+      ..clear()
+      ..addAll(invalid);
     for (final entry in plugins.entries) {
       final keys = <String>{};
-      final valid = entry.key.isNotEmpty && entry.key != 'canvas' && !RegExp(r'[/\s]').hasMatch(entry.key) && entry.value.every((c) =>
-          c.id.isNotEmpty && !RegExp(r'[/\s]').hasMatch(c.id) &&
-          keys.add('id/${c.target.startsWith("canvas.") ? "canvas" : c.target}/${c.registrationKey}') &&
-          (c.mode != UiSlotMode.keyed || keys.add('key/${c.target}/${c.slotKey}')));
+      final valid =
+          entry.key.isNotEmpty &&
+          entry.key != 'canvas' &&
+          !RegExp(r'[/\s]').hasMatch(entry.key) &&
+          entry.value.every(
+            (c) =>
+                c.id.isNotEmpty &&
+                !RegExp(r'[/\s]').hasMatch(c.id) &&
+                keys.add('id/${c.target.startsWith("canvas.") ? "canvas" : c.target}/${c.registrationKey}') &&
+                (c.mode != UiSlotMode.keyed || keys.add('key/${c.target}/${c.slotKey}')),
+          );
       if (!valid || keys.any(claimed.contains) || _failures.contains(entry.key)) {
         _failures.add(entry.key);
         continue;
@@ -122,7 +124,9 @@ class UiSlotRegistry extends ChangeNotifier {
         (next[c.target] ??= {})[c.registrationKey] = c;
       }
     }
-    _byTarget..clear()..addAll(next);
+    _byTarget
+      ..clear()
+      ..addAll(next);
     notifyListeners();
   }
 
@@ -157,11 +161,7 @@ class UiSlotOutlet extends StatelessWidget {
   final String? scope;
   final String? slotKey;
   final Widget? fallback;
-  final Widget Function(
-    BuildContext context,
-    List<UiSlotContribution> contributions,
-  )?
-  listBuilder;
+  final Widget Function(BuildContext context, List<UiSlotContribution> contributions)? listBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -177,22 +177,11 @@ class UiSlotOutlet extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final c in contributions)
-              _SlotHost(
-                contribution: c,
-                context_: context_,
-                fallback: fallback,
-              ),
-          ],
+          children: [for (final c in contributions) _SlotHost(contribution: c, context_: context_, fallback: fallback)],
         );
       case UiSlotMode.single:
       case UiSlotMode.hoc:
-        return _SlotHost(
-          contribution: contributions.first,
-          context_: context_,
-          fallback: fallback,
-        );
+        return _SlotHost(contribution: contributions.first, context_: context_, fallback: fallback);
       case UiSlotMode.keyed:
         UiSlotContribution? match;
         for (final c in contributions) {
@@ -203,27 +192,15 @@ class UiSlotOutlet extends StatelessWidget {
         }
         return match == null
             ? (fallback ?? const SizedBox.shrink())
-            : _SlotHost(
-                contribution: match,
-                context_: context_,
-                fallback: fallback,
-              );
+            : _SlotHost(contribution: match, context_: context_, fallback: fallback);
       case UiSlotMode.chain:
-        return _ChainSlot(
-          contributions: contributions,
-          context_: context_,
-          fallback: fallback,
-        );
+        return _ChainSlot(contributions: contributions, context_: context_, fallback: fallback);
     }
   }
 }
 
 class _SlotHost extends StatelessWidget {
-  const _SlotHost({
-    required this.contribution,
-    required this.context_,
-    this.fallback,
-  });
+  const _SlotHost({required this.contribution, required this.context_, this.fallback});
 
   final UiSlotContribution contribution;
   final Map<String, dynamic> context_;
@@ -232,10 +209,7 @@ class _SlotHost extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     try {
-      return contribution.builder(
-        context,
-        Map<String, dynamic>.unmodifiable(context_),
-      );
+      return contribution.builder(context, Map<String, dynamic>.unmodifiable(context_));
     } catch (_) {
       _maybeRegistry(context)?.builderFailed(contribution);
       return fallback ?? const SizedBox.shrink();
@@ -244,11 +218,7 @@ class _SlotHost extends StatelessWidget {
 }
 
 class _ChainSlot extends StatelessWidget {
-  const _ChainSlot({
-    required this.contributions,
-    required this.context_,
-    this.fallback,
-  });
+  const _ChainSlot({required this.contributions, required this.context_, this.fallback});
 
   final List<UiSlotContribution> contributions;
   final Map<String, dynamic> context_;

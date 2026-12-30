@@ -171,9 +171,7 @@ class _ToolCardState extends State<ChatToolCard> {
             duration: Motion.durationOf(context, Motion.medium1),
             padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 6),
             decoration: BoxDecoration(
-              color: b.error
-                  ? cs.errorContainer
-                  : cs.secondaryContainer.withValues(alpha: b.running ? 1 : 0.55),
+              color: b.error ? cs.errorContainer : cs.secondaryContainer.withValues(alpha: b.running ? 1 : 0.55),
               borderRadius: BorderRadius.circular(Corners.full),
             ),
             child: Row(
@@ -189,9 +187,7 @@ class _ToolCardState extends State<ChatToolCard> {
                 const SizedBox(width: 6),
                 Text(
                   label,
-                  style: tt.labelMedium?.copyWith(
-                    color: b.error ? cs.onErrorContainer : cs.onSecondaryContainer,
-                  ),
+                  style: tt.labelMedium?.copyWith(color: b.error ? cs.onErrorContainer : cs.onSecondaryContainer),
                 ),
                 if (b.ms > 0)
                   Text(
@@ -264,9 +260,7 @@ class ChatActivityCard extends StatelessWidget {
           avatar: const Icon(Icons.manage_search, size: 16),
           onPressed: onToggle,
           label: Text(
-            pending
-                ? '${rows.last['summary']}…'
-                : l10n.workspaceSteps(rows.where((r) => r['status'] == 'done').length),
+            pending ? '${rows.last['summary']}…' : l10n.workspaceSteps(rows.where((r) => r['status'] == 'done').length),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

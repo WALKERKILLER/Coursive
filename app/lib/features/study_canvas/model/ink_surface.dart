@@ -77,18 +77,32 @@ mixin DocumentInkProjection {
     return c == null ? s : surfaceFor(c)?.project(s) ?? s;
   }
 
-  StudyStroke transformWorldSelection(StudyStroke s, Rect from, Rect to,double sx,double sy,double? width,int? color){
-    final card=inkCard(s);
-    final surface=s.space==InkSpace.world||card==null?null:surfaceFor(card);
-    if(s.space!=InkSpace.world&&surface==null)return s;
-    final scale=surface?.scale??1;
-    final points=from==to?s.points:s.mappedPoints((sample){
-      final p=surface?.world(sample)??sample;
-      final moved=Offset(to.left+(p.dx-from.left)*sx,to.top+(p.dy-from.top)*sy);
-      return surface?.local(moved)??moved;
-    });
-    final next=width!=null?width.clamp(.2,80.0)/scale:from==to?s.width:(s.width*scale*math.sqrt(sx*sy)).clamp(.1,200.0)/scale;
-    return s.withPoints(points,color:color,width:next);
+  StudyStroke transformWorldSelection(
+    StudyStroke s,
+    Rect from,
+    Rect to,
+    double sx,
+    double sy,
+    double? width,
+    int? color,
+  ) {
+    final card = inkCard(s);
+    final surface = s.space == InkSpace.world || card == null ? null : surfaceFor(card);
+    if (s.space != InkSpace.world && surface == null) return s;
+    final scale = surface?.scale ?? 1;
+    final points = from == to
+        ? s.points
+        : s.mappedPoints((sample) {
+            final p = surface?.world(sample) ?? sample;
+            final moved = Offset(to.left + (p.dx - from.left) * sx, to.top + (p.dy - from.top) * sy);
+            return surface?.local(moved) ?? moved;
+          });
+    final next = width != null
+        ? width.clamp(.2, 80.0) / scale
+        : from == to
+        ? s.width
+        : (s.width * scale * math.sqrt(sx * sy)).clamp(.1, 200.0) / scale;
+    return s.withPoints(points, color: color, width: next);
   }
 
   StudyStroke storeStroke(StudyStroke s, {bool historical = false}) {

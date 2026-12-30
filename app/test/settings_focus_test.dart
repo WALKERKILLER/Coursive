@@ -18,8 +18,7 @@ class _SettingsApi extends Api {
   _SettingsApi() : super('http://localhost', 'test');
 
   @override
-  Future<dynamic> get(String path, [Map<String, String>? query]) async =>
-      <String, dynamic>{};
+  Future<dynamic> get(String path, [Map<String, String>? query]) async => <String, dynamic>{};
 }
 
 class _SettingsApp extends AppState {
@@ -58,9 +57,7 @@ void main() {
     expect(transfer, findsOneWidget);
   });
 
-  testWidgets('the diagnostics transfer link opens before and after mounting', (
-    tester,
-  ) async {
+  testWidgets('the diagnostics transfer link opens before and after mounting', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final profile = await UserProfile.load();
     final prefs = await UiPrefs.load();
@@ -98,9 +95,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('playback settings choose what opening a lecture shows', (
-    tester,
-  ) async {
+  testWidgets('playback settings choose what opening a lecture shows', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final profile = await UserProfile.load();
     final prefs = await UiPrefs.load();
@@ -128,37 +123,28 @@ void main() {
     expect((await UiPrefs.load()).lectureCanvas, isFalse);
   });
 
-  testWidgets(
-    'assistant section requests belong to the invoking provider scope',
-    (tester) async {
-      final first = SettingsFocus();
-      final second = SettingsFocus();
-      const target = Key('assistant context');
-      await tester.pumpWidget(
-        Row(
-          textDirection: TextDirection.ltr,
-          children: [
-            ChangeNotifierProvider.value(value: first, child: const SizedBox()),
-            ChangeNotifierProvider.value(
-              value: second,
-              child: const SizedBox(key: target),
-            ),
-          ],
-        ),
-      );
-      await BotOps.run(tester.element(find.byKey(target)), {
-        'op': 'open',
-        'target': 'settings',
-        'section': 'models',
-      });
-      expect(second.value, 'models');
-      expect(first.value, isNull);
-    },
-  );
+  testWidgets('assistant section requests belong to the invoking provider scope', (tester) async {
+    final first = SettingsFocus();
+    final second = SettingsFocus();
+    const target = Key('assistant context');
+    await tester.pumpWidget(
+      Row(
+        textDirection: TextDirection.ltr,
+        children: [
+          ChangeNotifierProvider.value(value: first, child: const SizedBox()),
+          ChangeNotifierProvider.value(
+            value: second,
+            child: const SizedBox(key: target),
+          ),
+        ],
+      ),
+    );
+    await BotOps.run(tester.element(find.byKey(target)), {'op': 'open', 'target': 'settings', 'section': 'models'});
+    expect(second.value, 'models');
+    expect(first.value, isNull);
+  });
 
-  testWidgets('a wide pane centers its column beside an outline of groups', (
-    tester,
-  ) async {
+  testWidgets('a wide pane centers its column beside an outline of groups', (tester) async {
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -179,9 +165,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final pane = tester.getRect(
-      find.byKey(const PageStorageKey('settings-about')),
-    );
+    final pane = tester.getRect(find.byKey(const PageStorageKey('settings-about')));
     final groups = find.byType(SettingsGroup);
     final first = tester.getRect(groups.first);
     // 760 for the column, 48 + 200 for the outline, the rest shared evenly.

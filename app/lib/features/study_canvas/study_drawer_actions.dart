@@ -53,15 +53,12 @@ mixin CanvasDrawerActions on DrawerBase {
         (anchor['objectId'] ?? '') == '' &&
         anchor['original_path'] is String) {
       try {
-        final preview = await widget.api.get(
-          '${widget.api.canvasPath(canvasScope.edits.canvasId)}/folder/page',
-          {
-            if (anchor['source_lecture_id'] is String) 'lecture_id': anchor['source_lecture_id'] as String,
-            'path': anchor['original_path'] as String,
-            'page': '${anchor['page']}',
-            'fingerprint': anchor['fingerprint'] as String,
-          },
-        ) as Map;
+        final preview = await widget.api.get('${widget.api.canvasPath(canvasScope.edits.canvasId)}/folder/page', {
+          if (anchor['source_lecture_id'] is String) 'lecture_id': anchor['source_lecture_id'] as String,
+          'path': anchor['original_path'] as String,
+          'page': '${anchor['page']}',
+          'fingerprint': anchor['fingerprint'] as String,
+        }) as Map;
         if (!context.mounted) return;
         await showDialog<void>(
           context: context,
@@ -83,9 +80,7 @@ mixin CanvasDrawerActions on DrawerBase {
       return;
     }
     try {
-      final path = anchor['original_path'] as String,
-          start = anchor['start'] as int,
-          end = anchor['end'] as int;
+      final path = anchor['original_path'] as String, start = anchor['start'] as int, end = anchor['end'] as int;
       final part = await widget.api.verifyMaterialPassage(
         canvasScope.edits.canvasId,
         path,
@@ -135,8 +130,9 @@ mixin CanvasDrawerActions on DrawerBase {
     final id = turn['id'] as String, answer = turn['answer'] as String;
     final pinId = block == null ? id : '$id#${block.hash}';
     final name = block?.title.replaceAll(fabricMarkers, '').trim() ?? '';
-    final title = String.fromCharCodes((name.isEmpty ? '${turn['question'] ?? ''}' : name)
-        .replaceAll(RegExp(r'[\r\n]+'), ' ').runes.take(60));
+    final title = String.fromCharCodes(
+      (name.isEmpty ? '${turn['question'] ?? ''}' : name).replaceAll(RegExp(r'[\r\n]+'), ' ').runes.take(60),
+    );
     final text = studyCanvasAnswer(block == null ? answer : '# $title\n\n${block.source}');
     if (text.trim().isEmpty) return;
     final anchors = studyAnswerSources(turn, d.cards, widget.canvasId);
@@ -154,10 +150,7 @@ mixin CanvasDrawerActions on DrawerBase {
         await canvasScope.desk.loadDeskDrafts();
         if (!mounted || document != d) return;
         if (!canvasScope.desk.deskDrafts.any((draft) => draft['id'] == task)) {
-          final parts = text
-              .split(RegExp(r'\n(?=#{1,2} )'))
-              .where((s) => s.trim().isNotEmpty)
-              .toList();
+          final parts = text.split(RegExp(r'\n(?=#{1,2} )')).where((s) => s.trim().isNotEmpty).toList();
           if (parts.length > 80) {
             parts.replaceRange(79, parts.length, [parts.skip(79).join('\n')]);
           }

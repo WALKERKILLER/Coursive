@@ -43,6 +43,7 @@ class TestPDF extends Fake implements DockPDF {
     strokes.addAll(gesture);
     return freehand == null ? null : ShapeTail(strokes, strokes.length - 1);
   }
+
   @override
   void replace(DockPageErase cut) => cut.commit(strokes);
   @override

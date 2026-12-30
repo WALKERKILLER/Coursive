@@ -14,15 +14,19 @@ void main() {
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
     final profile = await UserProfile.load();
-    await tester.pumpWidget(MultiProvider(
-      providers: [
-        ChangeNotifierProvider.value(value: profile),
-        ChangeNotifierProvider(create: (_) => AppState(DaemonService())),
-      ],
-      child: MaterialApp(
-        home: Builder(builder: (context) => TextButton(onPressed: () => showProfileDialog(context), child: const Text('open'))),
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: profile),
+          ChangeNotifierProvider(create: (_) => AppState(DaemonService())),
+        ],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(onPressed: () => showProfileDialog(context), child: const Text('open')),
+          ),
+        ),
       ),
-    ));
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

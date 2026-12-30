@@ -19,9 +19,7 @@ Future<T?> showAdaptiveSheet<T>(
       useRootNavigator: true,
       barrierDismissible: dismissible,
       builder: (c) => Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Corners.xl),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corners.xl)),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
@@ -43,13 +41,12 @@ Future<T?> showAdaptiveSheet<T>(
 
 /// The padding of a sheet's scrollable body, clear of the keyboard. A sheet
 /// without a drag [handle] keeps the full top padding.
-EdgeInsets sheetPadding(BuildContext context, {bool handle = true}) =>
-    EdgeInsets.fromLTRB(
-      Space.xl,
-      context.isCompact && handle ? 0 : Space.xl,
-      Space.xl,
-      Space.xl + MediaQuery.viewInsetsOf(context).bottom,
-    );
+EdgeInsets sheetPadding(BuildContext context, {bool handle = true}) => EdgeInsets.fromLTRB(
+  Space.xl,
+  context.isCompact && handle ? 0 : Space.xl,
+  Space.xl,
+  Space.xl + MediaQuery.viewInsetsOf(context).bottom,
+);
 
 /// An inline failure message, next to the action that failed.
 class InlineError extends StatelessWidget {
@@ -59,29 +56,15 @@ class InlineError extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.lg,
-        vertical: Space.md,
-      ),
-      decoration: BoxDecoration(
-        color: cs.errorContainer,
-        borderRadius: BorderRadius.circular(Corners.md),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
+      decoration: BoxDecoration(color: cs.errorContainer, borderRadius: BorderRadius.circular(Corners.md)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.error_outline_rounded,
-            size: 20,
-            color: cs.onErrorContainer,
-          ),
+          Icon(Icons.error_outline_rounded, size: 20, color: cs.onErrorContainer),
           const SizedBox(width: Space.md),
           Expanded(
-            child: Text(
-              text,
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: cs.onErrorContainer),
-            ),
+            child: Text(text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.onErrorContainer)),
           ),
         ],
       ),

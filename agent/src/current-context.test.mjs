@@ -15,7 +15,14 @@ test("current_context keeps what the message was about and adds what is shown no
 	process.env.COURSIVE_URL = `http://127.0.0.1:${server.address().port}`;
 	try {
 		const { createTools } = await import("./tools.mjs");
-		const read = async (conv) => JSON.parse((await createTools(conv).find((t) => t.name === "current_context").execute("1", {})).content[0].text);
+		const read = async (conv) =>
+			JSON.parse(
+				(
+					await createTools(conv)
+						.find((t) => t.name === "current_context")
+						.execute("1", {})
+				).content[0].text,
+			);
 		const context = { page: "canvas", selected_cards: "paper", view_epoch: "a b" };
 		reply = { state: "stale", views: [{ page: "schedule", epoch: "next", foreground: true }] };
 		assert.deepEqual(await read({ context }), { ...context, live: reply });

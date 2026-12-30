@@ -48,23 +48,16 @@ class CanvasSelectionTransform {
   bool _showing = false;
   double get opacity => _guideFade?.value ?? 1;
 
-  bool presentGuides(
-    TickerProvider vsync,
-    ValueNotifier<int> cursor,
-    bool reduceMotion,
-  ) {
+  bool presentGuides(TickerProvider vsync, ValueNotifier<int> cursor, bool reduceMotion) {
     final next = drag?.marks ?? grip?.marks ?? const <Measure>[];
     if (next.isNotEmpty) guides = List.of(next);
     if (next.isNotEmpty == _showing) return false;
     _showing = next.isNotEmpty;
-    final fade = _guideFade ??=
-        AnimationController(
-          vsync: vsync,
-          duration: const Duration(milliseconds: 90),
-        )..addListener(() {
-          if (!_showing && opacity == 0) guides = const [];
-          cursor.value++;
-        });
+    final fade = _guideFade ??= AnimationController(vsync: vsync, duration: const Duration(milliseconds: 90))
+      ..addListener(() {
+        if (!_showing && opacity == 0) guides = const [];
+        cursor.value++;
+      });
     if (reduceMotion) {
       fade.value = _showing ? 1 : 0;
     } else if (_showing) {

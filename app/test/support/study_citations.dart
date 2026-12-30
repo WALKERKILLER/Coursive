@@ -88,5 +88,4 @@ Future<GlobalKey<StudyCanvasState>> openWith(
   return key;
 }
 
-Finder marks() =>
-    find.byType(CanvasCitationMark);
+Finder marks() => find.byType(CanvasCitationMark);

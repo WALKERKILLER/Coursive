@@ -49,13 +49,7 @@ class _Api extends fixture.FixtureApi {
         'base_hash': action,
         'revision': (doc['revision'] as int) + 1,
         'objects': [
-          if (action == 'accepted')
-            {
-              ...(draft['operations'] as List).first as Map,
-              'type': 'text',
-              'w': 480,
-              'h': 280,
-            },
+          if (action == 'accepted') {...(draft['operations'] as List).first as Map, 'type': 'text', 'w': 480, 'h': 280},
         ],
       };
       return {'retained': <dynamic>[]};
@@ -70,9 +64,7 @@ class _Api extends fixture.FixtureApi {
 }
 
 void main() {
-  testWidgets('a failed receipt leaves earlier ink reachable by Cmd+Z', (
-    t,
-  ) async {
+  testWidgets('a failed receipt leaves earlier ink reachable by Cmd+Z', (t) async {
     final api = _Api()..refuseUndo = true;
     api.responses['${api.canvasPath('fixture')}/document'] = api.doc;
     final key = await fixture.open(t, api, notebook: true);
@@ -83,19 +75,12 @@ void main() {
         layer: 'main',
         color: 0xff000000,
         width: 2,
-        points: const [
-          InkPoint(Offset(30, 30), .5),
-          InkPoint(Offset(80, 80), .5),
-        ],
+        points: const [InkPoint(Offset(30, 30), .5), InkPoint(Offset(80, 80), .5)],
       ),
     );
     api.syncEvents.add({
       'type': 'desk_folder_receipt',
-      'data': {
-        'canvas_id': 'fixture',
-        'request_id': 'folder',
-        'created_at': DateTime.now().microsecondsSinceEpoch,
-      },
+      'data': {'canvas_id': 'fixture', 'request_id': 'folder', 'created_at': DateTime.now().microsecondsSinceEpoch},
     });
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('撤销').first);
@@ -111,9 +96,7 @@ void main() {
     expect(api.actions, ['folder']);
     await fixture.close(t);
   });
-  testWidgets('accept, import, and undo both receipts in toolbar order', (
-    t,
-  ) async {
+  testWidgets('accept, import, and undo both receipts in toolbar order', (t) async {
     final api = _Api();
     final boundary = GlobalKey();
     await loadDeskCaptureFonts(t);
@@ -124,21 +107,14 @@ void main() {
     await t.tap(find.text('全部接受'));
     expect(beforeAccept.strokes, isEmpty);
     await t.pumpAndSettle();
-    expect(
-      key.currentState!.document!.cards.map((c) => c.id),
-      contains('handout'),
-    );
+    expect(key.currentState!.document!.cards.map((c) => c.id), contains('handout'));
     expect(toastText, findsNothing);
     if (Platform.environment.containsKey('COURSIVE_UNDO_CAPTURE')) {
       await captureDeskWidget(t, boundary, 'COURSIVE_UNDO_CAPTURE');
     }
     final event = {
       'type': 'desk_folder_receipt',
-      'data': {
-        'canvas_id': 'lec:fixture',
-        'request_id': 'folder',
-        'created_at': DateTime.now().microsecondsSinceEpoch,
-      },
+      'data': {'canvas_id': 'lec:fixture', 'request_id': 'folder', 'created_at': DateTime.now().microsecondsSinceEpoch},
     };
     api.syncEvents.add(event);
     api.syncEvents.add(event);
@@ -152,10 +128,7 @@ void main() {
         layer: 'main',
         color: 0xff000000,
         width: 2,
-        points: const [
-          InkPoint(Offset(50, 70), .5),
-          InkPoint(Offset(90, 80), .5),
-        ],
+        points: const [InkPoint(Offset(50, 70), .5), InkPoint(Offset(90, 80), .5)],
       ),
     );
     await t.pumpAndSettle();
@@ -169,10 +142,7 @@ void main() {
     await t.tap(undo.first);
     await t.pumpAndSettle();
     expect(api.actions, ['accepted', 'folder', 'undone']);
-    expect(
-      key.currentState!.document!.cards.where((c) => c.id == 'handout'),
-      isEmpty,
-    );
+    expect(key.currentState!.document!.cards.where((c) => c.id == 'handout'), isEmpty);
     expect(toastAction, findsNothing);
     await fixture.close(t);
   });

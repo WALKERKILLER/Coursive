@@ -21,26 +21,10 @@ class HomeQuickTile extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final actions = [
-      (
-        Icons.add_rounded,
-        l10n.canvasStartNew,
-        () => createDocument(context, ''),
-      ),
-      (
-        Icons.upload_file_rounded,
-        l10n.homeImportFiles,
-        () => pickCanvasFiles(context),
-      ),
-      (
-        Icons.auto_awesome_rounded,
-        l10n.commonAssistant,
-        () => openAssistantPanel(context),
-      ),
-      (
-        Icons.event_note_rounded,
-        l10n.commonSchedule,
-        () => homeGo(Tabs.schedule),
-      ),
+      (Icons.add_rounded, l10n.canvasStartNew, () => createDocument(context, '')),
+      (Icons.upload_file_rounded, l10n.homeImportFiles, () => pickCanvasFiles(context)),
+      (Icons.auto_awesome_rounded, l10n.commonAssistant, () => openAssistantPanel(context)),
+      (Icons.event_note_rounded, l10n.commonSchedule, () => homeGo(Tabs.schedule)),
     ];
     final labelled = form != TileForm.small;
     final beside = form == TileForm.banner;
@@ -71,19 +55,14 @@ class HomeQuickTile extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(Space.md),
         child: inRow
-            ? Row(
-                children: [
-                  for (var i = 0; i < 4; i++) Expanded(child: button(i)),
-                ],
-              )
+            ? Row(children: [for (var i = 0; i < 4; i++) Expanded(child: button(i))])
             : Column(
                 children: [
                   for (final r in [0, 2])
                     Expanded(
                       child: Row(
                         children: [
-                          for (final i in [r, r + 1])
-                            Expanded(child: button(i)),
+                          for (final i in [r, r + 1]) Expanded(child: button(i)),
                         ],
                       ),
                     ),
@@ -161,17 +140,13 @@ class _QuickButtonState extends State<_QuickButton> {
                     children: [
                       Icon(widget.icon, color: widget.onColor),
                       if (widget.showLabel) ...[
-                        SizedBox.square(
-                          dimension: widget.beside ? Space.sm : Space.xxs,
-                        ),
+                        SizedBox.square(dimension: widget.beside ? Space.sm : Space.xxs),
                         Flexible(
                           child: Text(
                             widget.label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: widget.labelStyle?.copyWith(
-                              color: widget.onColor,
-                            ),
+                            style: widget.labelStyle?.copyWith(color: widget.onColor),
                           ),
                         ),
                       ],

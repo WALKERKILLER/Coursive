@@ -179,12 +179,8 @@ class StudyCanvasState extends State<StudyCanvas>
       release: _canvasScope.reader.papers.releaseForLibrarySwitch,
     );
     WidgetsBinding.instance.addObserver(this);
-    _screen = context.read<ScreenContext?>()?..attachCanvas(
-      this,
-      widget.canvasId,
-      () => liveCanvasView(_canvasScope),
-      busy: () => canvasInUse(_canvasScope),
-    );
+    _screen = context.read<ScreenContext?>()
+      ?..attachCanvas(this, widget.canvasId, () => liveCanvasView(_canvasScope), busy: () => canvasInUse(_canvasScope));
     unawaited(ClipboardAvailability.refresh());
     widget.player?.position.addListener(_canvasScope.media.lessonPosition);
     if (widget.player?.playing == true || widget.playheadMs > 0) {
@@ -227,9 +223,10 @@ class StudyCanvasState extends State<StudyCanvas>
         unawaited(_canvasScope.repository.refreshFromSync(targeted: true, refreshNotes: true));
         unawaited(_canvasScope.desk.loadDeskDrafts());
       }
-      if(e['type']=='canvas_transfer' && (data?['source']==widget.canvasId||data?['target']==widget.canvasId) &&
-          !_canvasScope.edits.selectionBusy){
-        unawaited(_canvasScope.repository.refreshFromSync(targeted:true));
+      if (e['type'] == 'canvas_transfer' &&
+          (data?['source'] == widget.canvasId || data?['target'] == widget.canvasId) &&
+          !_canvasScope.edits.selectionBusy) {
+        unawaited(_canvasScope.repository.refreshFromSync(targeted: true));
       }
       if (e['type'] == 'desk_folder_receipt' && data?['canvas_id'] == (widget.canvasId)) {
         _canvasScope.desk.folderReceipt(data!);
@@ -414,10 +411,7 @@ class StudyCanvasState extends State<StudyCanvas>
       drawer.persistDraft();
       await drawer.writes[drawer.session];
     }
-    return _canvasScope.repository.flushCanvas(
-      commitEditor: commitEditor,
-      allowLocalRecovery: allowLocalRecovery,
-    );
+    return _canvasScope.repository.flushCanvas(commitEditor: commitEditor, allowLocalRecovery: allowLocalRecovery);
   }
 
   Future<void> exportRecovery() => _canvasScope.repository.exportRecovery();
@@ -430,8 +424,7 @@ class StudyCanvasState extends State<StudyCanvas>
     if (!widget.standalone) return workspace;
     return Focus(
       autofocus: true,
-      onKeyEvent: (_, event) =>
-          _canvasScope.bars.handleKey(event) ? KeyEventResult.handled : KeyEventResult.ignored,
+      onKeyEvent: (_, event) => _canvasScope.bars.handleKey(event) ? KeyEventResult.handled : KeyEventResult.ignored,
       child: workspace,
     );
   }

@@ -76,24 +76,11 @@ void main() {
       '1+' * 16 + '1',
       ' ' * 256 + '1',
     ]) {
-      expect(
-        () => MathExpression.compile(text),
-        throwsFormatException,
-        reason: text,
-      );
+      expect(() => MathExpression.compile(text), throwsFormatException, reason: text);
     }
   });
   test('non-finite intermediates remain gaps', () {
-    for (final text in [
-      '0/0',
-      '1/0',
-      'sqrt(-1)',
-      'exp(9999)',
-      'ln(-1)',
-      '(1/0)^0',
-      'clamp(1,3,2)',
-      'floor(1/0)',
-    ]) {
+    for (final text in ['0/0', '1/0', 'sqrt(-1)', 'exp(9999)', 'ln(-1)', '(1/0)^0', 'clamp(1,3,2)', 'floor(1/0)']) {
       expect(MathExpression.compile(text).evaluate(), isNull, reason: text);
     }
   });

@@ -61,10 +61,7 @@ void main() {
     d.redo();
     expect(d.cards.single.srs!.json(), facet);
     expect(() => d.setCardSrs('pdf', null, d.edit - 1), throwsFormatException);
-    expect(
-      () => d.cards.single.srs!.json()['state'] = 'bad',
-      throwsUnsupportedError,
-    );
+    expect(() => d.cards.single.srs!.json()['state'] = 'bad', throwsUnsupportedError);
   });
   test('invalid review state, rating and history order are rejected', () {
     for (final invalid in [
@@ -86,30 +83,16 @@ void main() {
       },
     ]) {
       expect(StudySrs.read(invalid), isNull);
-      expect(
-        () => StudyPluginObject.fromJson({...object('word'), 'srs': invalid}),
-        throwsFormatException,
-      );
+      expect(() => StudyPluginObject.fromJson({...object('word'), 'srs': invalid}), throwsFormatException);
     }
   });
   test('PDF 14 and subtitle 04:18 merge across reopen, retries and zoom are idempotent', () {
     final d = withObjects([]);
-    d.commitPluginBatch(
-      d.mergeSelection(
-        'words',
-        merge(fromPdf),
-        Offset.zero,
-        sentence: 'Page numbers',
-      )!,
-    );
+    d.commitPluginBatch(d.mergeSelection('words', merge(fromPdf), Offset.zero, sentence: 'Page numbers')!);
     final first = d.pluginObjects.single;
     expect(first.srs!.json(), facet);
     final saved = StudyDocument.fromJson(d.json());
-    final another = saved.mergeSelection(
-      'words',
-      merge(fromMedia),
-      const Offset(99, 100),
-    );
+    final another = saved.mergeSelection('words', merge(fromMedia), const Offset(99, 100));
     expect(another!.needsApproval, isTrue);
     saved.commitPluginBatch(another);
     final result = saved.pluginObjects.single;
@@ -132,58 +115,34 @@ void main() {
       ),
       isNull,
     );
-    expect(
-      saved.mergeSelection('words', merge(fromMedia), Offset.zero),
-      isNull,
-    );
+    expect(saved.mergeSelection('words', merge(fromMedia), Offset.zero), isNull);
     final other = saved.mergeSelection('other', merge(fromPdf), Offset.zero);
     expect(other!.created.single.pluginId, 'other');
     saved.undo();
     expect(saved.pluginObjects.single.anchors.length, 1);
   });
-  test(
-    'speech refuses invalid input and never falls through to a remote voice',
-    () async {
-      int calls = 0, plays = 0;
-      final speech = OfflineSpeech(
-        (method, path, [body]) async {
-          calls++;
-          expect(path, '/api/speech/speak');
-          expect(body, {'text': 'page', 'language': 'en-US'});
-          return calls == 1
-              ? {'status': 'ready', 'audio': base64Encode(List.filled(20, 1))}
-              : {'status': 'unavailable'};
-        },
-        play: (audio) async {
-          plays++;
-          expect(audio.length, 20);
-        },
-      );
-      expect(await speech.speak({'text': ' ', 'language': 'en-US'}), isFalse);
-      expect(
-        await speech.speak({'text': 'page', 'language': '--invalid'}),
-        isFalse,
-      );
-      expect(
-        await speech.speak({
-          'text': 'page',
-          'language': 'en-US',
-          'uri': 'ignored',
-        }),
-        isTrue,
-      );
-      expect(
-        await speech.speak({'text': 'page', 'language': 'en-US'}),
-        isFalse,
-      );
-      expect(plays, 1);
-      expect(calls, 2);
-      final mobile = OfflineSpeech(
-        speech.call,
-        native: (request) async => false,
-      );
-      expect(await mobile.speak({'text': 'page'}), isFalse);
-      expect(calls, 2);
-    },
-  );
+  test('speech refuses invalid input and never falls through to a remote voice', () async {
+    int calls = 0, plays = 0;
+    final speech = OfflineSpeech(
+      (method, path, [body]) async {
+        calls++;
+        expect(path, '/api/speech/speak');
+        expect(body, {'text': 'page', 'language': 'en-US'});
+        return calls == 1 ? {'status': 'ready', 'audio': base64Encode(List.filled(20, 1))} : {'status': 'unavailable'};
+      },
+      play: (audio) async {
+        plays++;
+        expect(audio.length, 20);
+      },
+    );
+    expect(await speech.speak({'text': ' ', 'language': 'en-US'}), isFalse);
+    expect(await speech.speak({'text': 'page', 'language': '--invalid'}), isFalse);
+    expect(await speech.speak({'text': 'page', 'language': 'en-US', 'uri': 'ignored'}), isTrue);
+    expect(await speech.speak({'text': 'page', 'language': 'en-US'}), isFalse);
+    expect(plays, 1);
+    expect(calls, 2);
+    final mobile = OfflineSpeech(speech.call, native: (request) async => false);
+    expect(await mobile.speak({'text': 'page'}), isFalse);
+    expect(calls, 2);
+  });
 }

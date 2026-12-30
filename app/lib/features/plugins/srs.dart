@@ -39,12 +39,7 @@ class StudySrs {
     for (final entry in history) {
       if (entry is! Map) return null;
       final at = entry['at_ms'], rating = entry['rating'];
-      if (at is! int ||
-          at < last ||
-          at > due ||
-          rating is! int ||
-          rating < 1 ||
-          rating > 4) {
+      if (at is! int || at < last || at > due || rating is! int || rating < 1 || rating > 4) {
         return null;
       }
       entries.add(Map.unmodifiable({'at_ms': at, 'rating': rating}));

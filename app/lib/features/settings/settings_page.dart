@@ -1,4 +1,5 @@
 import '../../core/api.dart' show errorText;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -30,128 +31,88 @@ import 'settings_tiles.dart';
 
 /// One row in the list pane and the pane it opens.
 final _categories = [
-  SettingsCategory(
-    'account',
-    l10n.settingsAccount,
-    Icons.account_circle_outlined,
-    l10n.settingsAccountHint,
-    [
-      l10n.onboardReopen,
-      l10n.settingsProfileKeyword,
-      l10n.sourcesTitle,
-      l10n.loginSignIn,
-      l10n.sourceSignOut,
-      l10n.lmsTitle,
-    ],
-  ),
-  SettingsCategory(
-    'appearance',
-    l10n.settingsAppearance,
-    Icons.palette_outlined,
-    l10n.settingsAppearanceHint,
-    [
-      l10n.settingsDarkMode,
-      l10n.settingsThemeColor,
-      l10n.settingsSystemAccent,
-      l10n.settingsSchemeStyle,
-      l10n.settingsContrast,
-      l10n.settingsFont,
-      l10n.settingsTextSize,
-      l10n.settingsCompact,
-      l10n.settingsReduceMotion, //
-      l10n.settingsLectureView,
-      l10n.settingsDefaultSpeed,
-      l10n.settingsBoostSpeed,
-      l10n.settingsSeekStepKeyword,
-      l10n.settingsSubtitleSize,
-      l10n.settingsResume,
-      l10n.settingsShowSubtitles,
-      l10n.settingsSlidesFollow,
-      l10n.settingsShortcuts,
-    ],
-  ),
-  SettingsCategory(
-    'assistant',
-    l10n.settingsAssistant,
-    Icons.auto_awesome_outlined,
-    l10n.settingsAssistantHint,
-    [
-      l10n.deskTrustTitle,
-      l10n.settingsModels,
-      l10n.settingsVisionModel,
-      l10n.settingsBotKeyword,
-      l10n.settingsRuntimeKeyword,
-      l10n.settingsUsage,
-      l10n.commonScheduledTasks, //
-      l10n.settingsDockKeyword,
-      l10n.settingsBubblesKeyword,
-      l10n.settingsShowThinking,
-      l10n.settingsStreamAnimation,
-      l10n.settingsChatTextSize,
-      l10n.commonPlugins,
-    ],
-  ),
-  SettingsCategory(
-    'transfer',
-    l10n.settingsTransfer,
-    Icons.download_outlined,
-    l10n.settingsTransferHint,
-    [
-      l10n.settingsConnectionsKeyword,
-      l10n.settingsVideoParallel,
-      l10n.settingsRateLimit,
-      l10n.settingsStream, //
-      l10n.assetAsr,
-      l10n.settingsAsrChannels,
-      l10n.settingsLocalModels,
-      l10n.asrDeleteVideo,
-      l10n.settingsMineru,
-    ],
-  ),
-  SettingsCategory(
-    'knowledge',
-    l10n.settingsKnowledge,
-    Icons.local_library_outlined,
-    l10n.settingsKnowledgeHint,
-    [
-      'Obsidian',
-      'Notion',
-      l10n.knowledgeScopeTitle,
-      l10n.knowledgeScopeTranscripts,
-      l10n.settingsLibraryLocation,
-      l10n.knowledgeFolderTemplates,
-      l10n.settingsSkillExport,
-    ],
-  ),
-  SettingsCategory(
-    'data',
-    l10n.settingsData,
-    Icons.cloud_sync_outlined,
-    l10n.settingsDataHint,
-    [
-      'WebDAV',
-      l10n.webdavJianguoyun,
-      'Nextcloud',
-      l10n.dataSyncTitle,
-      l10n.commonAutoSync,
-      l10n.settingsSyncMedia,
-      l10n.backupExport,
-      l10n.backupRestore,
-      l10n.storageTitle,
-      l10n.settingsCleanCache,
-      l10n.storageCompact,
-    ],
-  ),
+  SettingsCategory('account', l10n.settingsAccount, Icons.account_circle_outlined, l10n.settingsAccountHint, [
+    l10n.onboardReopen,
+    l10n.settingsProfileKeyword,
+    l10n.sourcesTitle,
+    l10n.loginSignIn,
+    l10n.sourceSignOut,
+    l10n.lmsTitle,
+  ]),
+  SettingsCategory('appearance', l10n.settingsAppearance, Icons.palette_outlined, l10n.settingsAppearanceHint, [
+    l10n.settingsDarkMode,
+    l10n.settingsThemeColor,
+    l10n.settingsSystemAccent,
+    l10n.settingsSchemeStyle,
+    l10n.settingsContrast,
+    l10n.settingsFont,
+    l10n.settingsTextSize,
+    l10n.settingsCompact,
+    l10n.settingsReduceMotion, //
+    l10n.settingsLectureView,
+    l10n.settingsDefaultSpeed,
+    l10n.settingsBoostSpeed,
+    l10n.settingsSeekStepKeyword,
+    l10n.settingsSubtitleSize,
+    l10n.settingsResume,
+    l10n.settingsShowSubtitles,
+    l10n.settingsSlidesFollow,
+    l10n.settingsShortcuts,
+  ]),
+  SettingsCategory('assistant', l10n.settingsAssistant, Icons.auto_awesome_outlined, l10n.settingsAssistantHint, [
+    l10n.deskTrustTitle,
+    l10n.settingsModels,
+    l10n.settingsVisionModel,
+    l10n.settingsBotKeyword,
+    l10n.settingsRuntimeKeyword,
+    l10n.settingsUsage,
+    l10n.commonScheduledTasks, //
+    l10n.settingsDockKeyword,
+    l10n.settingsBubblesKeyword,
+    l10n.settingsShowThinking,
+    l10n.settingsStreamAnimation,
+    l10n.settingsChatTextSize,
+    l10n.commonPlugins,
+  ]),
+  SettingsCategory('transfer', l10n.settingsTransfer, Icons.download_outlined, l10n.settingsTransferHint, [
+    l10n.settingsConnectionsKeyword,
+    l10n.settingsVideoParallel,
+    l10n.settingsRateLimit,
+    l10n.settingsStream, //
+    l10n.assetAsr,
+    l10n.settingsAsrChannels,
+    l10n.settingsLocalModels,
+    l10n.asrDeleteVideo,
+    l10n.settingsMineru,
+  ]),
+  SettingsCategory('knowledge', l10n.settingsKnowledge, Icons.local_library_outlined, l10n.settingsKnowledgeHint, [
+    'Obsidian',
+    'Notion',
+    l10n.knowledgeScopeTitle,
+    l10n.knowledgeScopeTranscripts,
+    l10n.settingsLibraryLocation,
+    l10n.knowledgeFolderTemplates,
+    l10n.settingsSkillExport,
+  ]),
+  SettingsCategory('data', l10n.settingsData, Icons.cloud_sync_outlined, l10n.settingsDataHint, [
+    'WebDAV',
+    l10n.webdavJianguoyun,
+    'Nextcloud',
+    l10n.dataSyncTitle,
+    l10n.commonAutoSync,
+    l10n.settingsSyncMedia,
+    l10n.backupExport,
+    l10n.backupRestore,
+    l10n.storageTitle,
+    l10n.settingsCleanCache,
+    l10n.storageCompact,
+  ]),
   SettingsCategory(
     'notifications',
     l10n.commonNotifications,
     Icons.notifications_outlined,
     l10n.settingsNotificationsHint,
-    [
-      l10n.settingsWatchKeyword,
-      l10n.watchCheckNow,
-      l10n.settingsRemindersKeyword,
-    ],
+    [l10n.settingsWatchKeyword, l10n.watchCheckNow, l10n.settingsRemindersKeyword],
   ),
   SettingsCategory(
     'diagnostics',
@@ -167,19 +128,13 @@ final _categories = [
       l10n.settingsRestartKeyword,
     ],
   ),
-  SettingsCategory(
-    'about',
-    l10n.settingsAbout,
-    Icons.info_outline_rounded,
-    l10n.settingsAboutHint,
-    [
-      l10n.aboutCheckUpdates,
-      l10n.aboutRepo,
-      l10n.aboutFeedback,
-      'GitHub',
-      'OTA',
-    ],
-  ),
+  SettingsCategory('about', l10n.settingsAbout, Icons.info_outline_rounded, l10n.settingsAboutHint, [
+    l10n.aboutCheckUpdates,
+    l10n.aboutRepo,
+    l10n.aboutFeedback,
+    'GitHub',
+    'OTA',
+  ]),
 ];
 
 /// The bot's section names (agent/src/operate.mjs) → categories.
@@ -282,35 +237,22 @@ class _SettingsPageState extends State<SettingsPage> {
             return Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(
-                  width: box.maxWidth >= 1200 ? 360 : 320,
-                  child: _list(context),
-                ),
+                SizedBox(width: box.maxWidth >= 1200 ? 360 : 320, child: _list(context)),
                 Expanded(
                   child: AnimatedSwitcher(
-                    duration: context.watch<UiPrefs>().reduceMotion
-                        ? Duration.zero
-                        : Motion.medium2,
+                    duration: context.watch<UiPrefs>().reduceMotion ? Duration.zero : Motion.medium2,
                     switchInCurve: Motion.emphasizedDecelerate,
                     switchOutCurve: Motion.emphasizedAccelerate,
                     transitionBuilder: (child, a) => FadeTransition(
                       opacity: a,
                       child: SlideTransition(
-                        position: Tween(
-                          begin: const Offset(0, 0.02),
-                          end: Offset.zero,
-                        ).animate(a),
+                        position: Tween(begin: const Offset(0, 0.02), end: Offset.zero).animate(a),
                         child: child,
                       ),
                     ),
-                    layoutBuilder: (current, previous) => Stack(
-                      alignment: Alignment.topLeft,
-                      children: [...previous, ?current],
-                    ),
-                    child: KeyedSubtree(
-                      key: ValueKey(c.id),
-                      child: _pane(c, header: true),
-                    ),
+                    layoutBuilder: (current, previous) =>
+                        Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
+                    child: KeyedSubtree(key: ValueKey(c.id), child: _pane(c, header: true)),
                   ),
                 ),
               ],
@@ -357,9 +299,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 controller: _query,
                 hintText: l10n.settingsSearch,
                 elevation: const WidgetStatePropertyAll(0),
-                backgroundColor: WidgetStatePropertyAll(
-                  cs.surfaceContainerHigh,
-                ),
+                backgroundColor: WidgetStatePropertyAll(cs.surfaceContainerHigh),
                 leading: const Icon(Icons.search_rounded),
                 trailing: [
                   if (q.isNotEmpty)
@@ -378,11 +318,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ],
               if (q.isEmpty)
                 for (final c in _categories)
-                  SettingsCategoryTile(
-                    category: c,
-                    selected: _twoPane && c.id == _selected,
-                    onTap: () => _open(c.id),
-                  )
+                  SettingsCategoryTile(category: c, selected: _twoPane && c.id == _selected, onTap: () => _open(c.id))
               else
                 ..._results(context, q),
             ],
@@ -403,10 +339,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (hits.isEmpty) {
       return [
         Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.lg,
-            vertical: Space.xl,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xl),
           child: Text(
             l10n.settingsNoMatch(_query.text.trim()),
             style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
@@ -444,10 +377,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               Padding(
                 padding: const EdgeInsets.only(left: Space.xs, top: Space.xs),
-                child: Text(
-                  c.summary,
-                  style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                ),
+                child: Text(c.summary, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
               ),
             ],
             ..._sections(context, c.id),
@@ -460,12 +390,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final pad = context.isCompact ? Space.lg : Space.xl;
     return ListView(
       key: key,
-      padding: EdgeInsets.fromLTRB(
-        pad,
-        Space.sm,
-        pad,
-        Space.huge + MediaQuery.paddingOf(context).bottom,
-      ),
+      padding: EdgeInsets.fromLTRB(pad, Space.sm, pad, Space.huge + MediaQuery.paddingOf(context).bottom),
       children: [ContentWidth(max: settingsColumnWidth, child: column)],
     );
   }
@@ -516,27 +441,16 @@ class _SettingsPageState extends State<SettingsPage> {
             ListTile(
               leading: const Icon(Icons.verified_user_outlined),
               title: Text(l10n.deskTrustTitle),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      DeskTrustPage(api: context.read<AppState>().api),
-                ),
-              ),
+              onTap: () =>
+                  Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: (_) => DeskTrustPage(api: context.read<AppState>().api))),
             ),
           ],
         ),
-        SettingsGroup(
-          title: l10n.commonPlugins,
-          icon: Icons.extension_outlined,
-          children: [PluginSettingsSection()],
-        ),
+        SettingsGroup(title: l10n.commonPlugins, icon: Icons.extension_outlined, children: [PluginSettingsSection()]),
       ],
       'transfer' => [
-        SettingsGroup(
-          title: l10n.commonDownload,
-          icon: Icons.download_outlined,
-          children: [_downloads(context)],
-        ),
+        SettingsGroup(title: l10n.commonDownload, icon: Icons.download_outlined, children: [_downloads(context)]),
         SettingsGroup(
           title: l10n.assetTranscript,
           icon: Icons.graphic_eq_rounded,
@@ -546,11 +460,7 @@ class _SettingsPageState extends State<SettingsPage> {
           title: l10n.assetParse,
           leading: ClipRRect(
             borderRadius: BorderRadius.circular(4),
-            child: Image.asset(
-              'assets/brands/mineru.png',
-              width: 18,
-              height: 18,
-            ),
+            child: Image.asset('assets/brands/mineru.png', width: 18, height: 18),
           ),
           children: const [MinerUSettings()],
         ),
@@ -619,11 +529,7 @@ class _SettingsPageState extends State<SettingsPage> {
               runSpacing: Space.sm,
               children: [
                 for (final (v, l) in limits)
-                  ChoiceChip(
-                    label: Text(l),
-                    selected: limit == v,
-                    onSelected: (_) => _put('download.rate_limit', v),
-                  ),
+                  ChoiceChip(label: Text(l), selected: limit == v, onSelected: (_) => _put('download.rate_limit', v)),
               ],
             ),
           ),
@@ -642,19 +548,12 @@ class _SettingsPageState extends State<SettingsPage> {
                   (l10n.streamTeacher, l10n.streamTeacher),
                   (l10n.streamStudent, l10n.streamStudent),
                 ])
-                  ChoiceChip(
-                    label: Text(l),
-                    selected: stream == v,
-                    onSelected: (_) => _put('download.stream', v),
-                  ),
+                  ChoiceChip(label: Text(l), selected: stream == v, onSelected: (_) => _put('download.stream', v)),
               ],
             ),
           ),
         ),
-        Text(
-          l10n.settingsStreamHint,
-          style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-        ),
+        Text(l10n.settingsStreamHint, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
       ],
     );
   }

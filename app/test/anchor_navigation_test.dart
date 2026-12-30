@@ -44,20 +44,8 @@ StudyCard note(
 fixture.FixtureApi chain({String format = 'markdown'}) => fixture.FixtureApi(
   (sheet()
         ..cards.addAll([
-          note(
-            'main',
-            'Read Seed here',
-            20,
-            links: [link('seed-link', 'main', 'Seed', 'side')],
-            format: format,
-          ),
-          note(
-            'side',
-            'See Growth here',
-            1820,
-            links: [link('grow-link', 'side', 'Growth', 'more')],
-            term: true,
-          ),
+          note('main', 'Read Seed here', 20, links: [link('seed-link', 'main', 'Seed', 'side')], format: format),
+          note('side', 'See Growth here', 1820, links: [link('grow-link', 'side', 'Growth', 'more')], term: true),
           note('more', 'A new plant', 3820),
         ]))
       .json(),
@@ -95,9 +83,7 @@ void main() {
     final api = _MemoryApi();
     final doc = (await fixture.open(t, api)).currentState!.document!;
     final revision = doc.edit;
-    final text = find.byWidgetPredicate(
-      (w) => w is SelectableText && w.textSpan?.toPlainText() == 'Read Seed here',
-    );
+    final text = find.byWidgetPredicate((w) => w is SelectableText && w.textSpan?.toPlainText() == 'Read Seed here');
     double opacity() => t
         .widget<SelectableText>(text)
         .textSpan!
@@ -109,10 +95,7 @@ void main() {
     final field = t.renderObject<RenderEditable>(
       find.byElementPredicate((e) => e is RenderObjectElement && e.renderObject is RenderEditable).first,
     );
-    final box = field
-        .getBoxesForSelection(const TextSelection(baseOffset: 5, extentOffset: 9))
-        .first
-        .toRect();
+    final box = field.getBoxesForSelection(const TextSelection(baseOffset: 5, extentOffset: 9)).first.toRect();
     await tapAt(t, field.localToGlobal(box.center));
     await t.tap(find.byKey(const ValueKey('anchor-read-term')));
     await t.pumpAndSettle();
@@ -155,12 +138,7 @@ void main() {
                   ),
                 ],
               ),
-              StudyCard(
-                id: 'lecture',
-                type: 'lecture',
-                layer: 'main',
-                rect: const Rect.fromLTWH(2100, 220, 640, 360),
-              ),
+              StudyCard(id: 'lecture', type: 'lecture', layer: 'main', rect: const Rect.fromLTWH(2100, 220, 640, 360)),
             ]))
           .json(),
     );
@@ -259,10 +237,7 @@ void main() {
     final field = t.renderObject<RenderEditable>(
       find.byElementPredicate((e) => e is RenderObjectElement && e.renderObject is RenderEditable).first,
     );
-    final box = field
-        .getBoxesForSelection(const TextSelection(baseOffset: 5, extentOffset: 9))
-        .first
-        .toRect();
+    final box = field.getBoxesForSelection(const TextSelection(baseOffset: 5, extentOffset: 9)).first.toRect();
     await tapAt(t, field.localToGlobal(box.center + const Offset(170, 0)));
     expect(find.byKey(preview), findsNothing);
     await tapAt(t, field.localToGlobal(box.center));

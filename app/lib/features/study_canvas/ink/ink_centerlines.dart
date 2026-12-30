@@ -22,11 +22,7 @@ class InkCenterlines {
   List<List<Offset>>? glyph(int rune) {
     final bytes = rune >= 0x3400 && rune <= 0x9fff ? _han : _simplex;
     int word(int at) => bytes.getUint32(at, Endian.little);
-    final start =
-        bytes.buffer
-            .asUint8List(bytes.offsetInBytes, bytes.lengthInBytes)
-            .indexOf(0) +
-        1;
+    final start = bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes).indexOf(0) + 1;
     var low = 0, high = word(start);
     while (low < high) {
       final mid = (low + high) ~/ 2;
@@ -41,11 +37,7 @@ class InkCenterlines {
         int byte() => bytes.getUint8(offset++);
         return List.generate(
           byte(),
-          (_) => List.generate(
-            byte(),
-            (_) => Offset(byte().toDouble(), byte().toDouble()),
-            growable: false,
-          ),
+          (_) => List.generate(byte(), (_) => Offset(byte().toDouble(), byte().toDouble()), growable: false),
           growable: false,
         );
       }

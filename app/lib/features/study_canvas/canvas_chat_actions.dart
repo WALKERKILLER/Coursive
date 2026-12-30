@@ -18,21 +18,17 @@ class CanvasChatActions implements ChatCanvasActions {
   bool hasChatCard(String path) => owner.bars.hasChatCard(path);
 
   @override
-  String attachmentUrl(String id) =>
-      owner.widget.api.studyAttachmentUrl(owner.widget.apiWorkspace, id);
+  String attachmentUrl(String id) => owner.widget.api.studyAttachmentUrl(owner.widget.apiWorkspace, id);
 
   @override
-  String? deskDraftState(String taskId) => owner.desk.deskDrafts
-      .where((d) => d['id'] == taskId)
-      .firstOrNull?['decision']?['state'] as String?;
+  String? deskDraftState(String taskId) =>
+      owner.desk.deskDrafts.where((d) => d['id'] == taskId).firstOrNull?['decision']?['state'] as String?;
 
   @override
-  bool hasCard(Object? cardId) =>
-      owner.document?.cards.any((c) => c.id == cardId) ?? false;
+  bool hasCard(Object? cardId) => owner.document?.cards.any((c) => c.id == cardId) ?? false;
 
   @override
-  void decideDesk(String taskId, String decision) =>
-      owner.desk.decideDesk(taskId, decision);
+  void decideDesk(String taskId, String decision) => owner.desk.decideDesk(taskId, decision);
 
   @override
   void revealCardById(Object? cardId) {
@@ -45,8 +41,7 @@ class CanvasChatActions implements ChatCanvasActions {
       owner.drawer.pinnedCard(turn, conversation, history);
 
   @override
-  void pinAnswer(Map turn, String conversation) =>
-      owner.drawer.pinAnswer(turn, conversation);
+  void pinAnswer(Map turn, String conversation) => owner.drawer.pinAnswer(turn, conversation);
 
   @override
   void revealCard(StudyCard card) => owner.drawer.revealCard(card);
@@ -67,8 +62,7 @@ class CanvasChatActions implements ChatCanvasActions {
   void focusSource(StudyAnchor anchor) => owner.evidence.focusSource(anchor);
 
   @override
-  Widget citationMark(Map evidence, int number) =>
-      CanvasCitationMark(owner: owner, evidence: evidence, number: number);
+  Widget citationMark(Map evidence, int number) => CanvasCitationMark(owner: owner, evidence: evidence, number: number);
 
   @override
   Widget provenance({

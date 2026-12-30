@@ -85,16 +85,10 @@ class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
   void _open(CoursiveRef ref, bool wide) {
     final play = widget.onPlay;
     if (play != null && ref is TimeRef && ref.quote == null) {
-      play(
-        ref.lectureId.isEmpty ? _lectureId : ref.lectureId,
-        ref.startMs ?? ref.seconds * 1000,
-      );
+      play(ref.lectureId.isEmpty ? _lectureId : ref.lectureId, ref.startMs ?? ref.seconds * 1000);
       return;
     }
-    if (ref is LectureRef ||
-        ref is FileRef ||
-        ref is NoteRef ||
-        ref is CanvasRef || ref is LibraryRef) {
+    if (ref is LectureRef || ref is FileRef || ref is NoteRef || ref is CanvasRef || ref is LibraryRef) {
       openRef(context, ref);
       return;
     }
@@ -128,11 +122,7 @@ class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
     showDragHandle: true,
     builder: (c) => SizedBox(
       height: MediaQuery.sizeOf(c).height * 0.6,
-      child: ReaderToc(
-        doc: _doc,
-        controller: _reader,
-        onPicked: () => Navigator.pop(c),
-      ),
+      child: ReaderToc(doc: _doc, controller: _reader, onPicked: () => Navigator.pop(c)),
     ),
   );
 
@@ -149,9 +139,7 @@ class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
           backgroundColor: widget.libraryNote ? Colors.transparent : cs.surface,
           appBar: AppBar(
             backgroundColor: Colors.transparent,
-            leading: widget.onBack == null
-                ? null
-                : BackButton(onPressed: widget.onBack),
+            leading: widget.onBack == null ? null : BackButton(onPressed: widget.onBack),
             title: Text(n.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
               IconButton(
@@ -161,11 +149,7 @@ class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
                 icon: const Icon(Icons.search_rounded),
               ),
               if (!tocPane && _doc.headings.isNotEmpty)
-                IconButton(
-                  tooltip: l10n.commonContents,
-                  onPressed: _showToc,
-                  icon: const Icon(Icons.toc_rounded),
-                ),
+                IconButton(tooltip: l10n.commonContents, onPressed: _showToc, icon: const Icon(Icons.toc_rounded)),
               if (widget.onOpenFull != null)
                 IconButton(
                   tooltip: l10n.readerOpen,
@@ -173,11 +157,7 @@ class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
                   icon: const Icon(Icons.open_in_full_rounded),
                 ),
               if (widget.onEdit != null)
-                IconButton(
-                  tooltip: l10n.commonEdit,
-                  onPressed: widget.onEdit,
-                  icon: const Icon(Icons.edit_outlined),
-                ),
+                IconButton(tooltip: l10n.commonEdit, onPressed: widget.onEdit, icon: const Icon(Icons.edit_outlined)),
               if (widget.libraryNote)
                 PluginMenuButton(
                   surface: 'note.toolbar',
@@ -225,11 +205,8 @@ class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
               preferredSize: const Size.fromHeight(2),
               child: ListenableBuilder(
                 listenable: _reader,
-                builder: (_, _) => LinearProgressIndicator(
-                  value: _reader.progress,
-                  minHeight: 2,
-                  backgroundColor: Colors.transparent,
-                ),
+                builder: (_, _) =>
+                    LinearProgressIndicator(value: _reader.progress, minHeight: 2, backgroundColor: Colors.transparent),
               ),
             ),
           ),
@@ -243,16 +220,10 @@ class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          Space.xl,
-                          Space.lg,
-                          Space.lg,
-                          Space.xs,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(Space.xl, Space.lg, Space.lg, Space.xs),
                         child: Text(
                           l10n.commonContents,
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(color: cs.onSurfaceVariant),
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ),
                       Expanded(
@@ -288,10 +259,7 @@ class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
                         lectureId: n.lectureId,
                         baseDir: p.posix.dirname(n.path),
                         onRef: widget.onRef ?? (r) => _open(r, sidePane),
-                        header: _NoteHeader(
-                          note: n,
-                          courseTitle: app?.course(n.courseId)?.title ?? '',
-                        ),
+                        header: _NoteHeader(note: n, courseTitle: app?.course(n.courseId)?.title ?? ''),
                       ),
                     ),
                   ],
@@ -303,12 +271,7 @@ class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
                 alignment: Alignment.centerLeft,
                 child: sidePane && _ref != null
                     ? Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          0,
-                          Space.sm,
-                          Space.lg,
-                          Space.lg,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(0, Space.sm, Space.lg, Space.lg),
                         child: SizedBox(
                           width: 400,
                           child: Material(
@@ -346,30 +309,53 @@ class _NoteHeader extends StatelessWidget {
     final agent = note.source == 'agent';
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.sm, Space.sm, Space.sm, Space.xl),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(note.title, style: tt.headlineSmall),
-        const SizedBox(height: Space.sm),
-        Wrap(spacing: Space.sm, runSpacing: Space.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          if (courseTitle.isNotEmpty) Text(courseTitle, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-          if (note.updatedAt > 0)
-            Text(l10n.noteUpdated(fmtRelative(DateTime.fromMillisecondsSinceEpoch(note.updatedAt * 1000))), style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(color: agent ? cs.tertiaryContainer : cs.secondaryContainer, borderRadius: BorderRadius.circular(Corners.sm)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(agent ? Icons.auto_awesome_outlined : Icons.edit_note_rounded, size: 14, color: agent ? cs.onTertiaryContainer : cs.onSecondaryContainer),
-              const SizedBox(width: 4),
-              Text(agent ? l10n.noteByAssistant : l10n.noteMine, style: tt.labelSmall?.copyWith(color: agent ? cs.onTertiaryContainer : cs.onSecondaryContainer)),
-            ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(note.title, style: tt.headlineSmall),
+          const SizedBox(height: Space.sm),
+          Wrap(
+            spacing: Space.sm,
+            runSpacing: Space.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (courseTitle.isNotEmpty) Text(courseTitle, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+              if (note.updatedAt > 0)
+                Text(
+                  l10n.noteUpdated(fmtRelative(DateTime.fromMillisecondsSinceEpoch(note.updatedAt * 1000))),
+                  style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: agent ? cs.tertiaryContainer : cs.secondaryContainer,
+                  borderRadius: BorderRadius.circular(Corners.sm),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      agent ? Icons.auto_awesome_outlined : Icons.edit_note_rounded,
+                      size: 14,
+                      color: agent ? cs.onTertiaryContainer : cs.onSecondaryContainer,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      agent ? l10n.noteByAssistant : l10n.noteMine,
+                      style: tt.labelSmall?.copyWith(color: agent ? cs.onTertiaryContainer : cs.onSecondaryContainer),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ]),
-        const SizedBox(height: Space.lg),
-        Divider(height: 1, color: cs.outlineVariant),
-      ]),
+          const SizedBox(height: Space.lg),
+          Divider(height: 1, color: cs.outlineVariant),
+        ],
+      ),
     );
   }
 }
-
 
 /// What a reference points to: the moment in the recording (slide on screen
 /// and what was said), a slide, or a courseware passage.
@@ -386,10 +372,31 @@ class SourcePane extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = ref;
     return switch (r) {
-      TimeRef() => _MomentSource(lectureId: r.lectureId.isNotEmpty ? r.lectureId : lectureId, ms: r.startMs ?? r.seconds * 1000, endMs: r.endMs, quote: r.quote, onClose: onClose, onPlay: onPlay),
-      SlideRef() => _MomentSource(lectureId: r.lectureId, slideIdx: r.idx, snapshotOnly: r.snapshotOnly, imageRevision: r.imageRevision, onClose: onClose),
-      CoursewareRef() when r.page!=null && r.indexRevision!=null => _ClassroomPage(ref:r,onClose:onClose),
-      CoursewareRef() => CoursewareSource(lectureId: r.lectureId, file: r.file, query: r.query, verified: r.verified, page: r.page, indexRevision:r.indexRevision, onClose: onClose),
+      TimeRef() => _MomentSource(
+        lectureId: r.lectureId.isNotEmpty ? r.lectureId : lectureId,
+        ms: r.startMs ?? r.seconds * 1000,
+        endMs: r.endMs,
+        quote: r.quote,
+        onClose: onClose,
+        onPlay: onPlay,
+      ),
+      SlideRef() => _MomentSource(
+        lectureId: r.lectureId,
+        slideIdx: r.idx,
+        snapshotOnly: r.snapshotOnly,
+        imageRevision: r.imageRevision,
+        onClose: onClose,
+      ),
+      CoursewareRef() when r.page != null && r.indexRevision != null => _ClassroomPage(ref: r, onClose: onClose),
+      CoursewareRef() => CoursewareSource(
+        lectureId: r.lectureId,
+        file: r.file,
+        query: r.query,
+        verified: r.verified,
+        page: r.page,
+        indexRevision: r.indexRevision,
+        onClose: onClose,
+      ),
       // Lectures and files open in place of a pane (openRef).
       LibraryRef() || LectureRef() || FileRef() || NoteRef() || CanvasRef() => const SizedBox.shrink(),
     };
@@ -407,19 +414,39 @@ class _PaneHeader extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.xs, Space.xs),
-      child: Row(children: [
-        Icon(icon, size: 20, color: cs.primary),
-        const SizedBox(width: Space.sm),
-        Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium)),
-        ?trailing,
-        if (onClose != null) IconButton(tooltip: l10n.commonClose, onPressed: onClose, icon: const Icon(Icons.close_rounded)),
-      ]),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: cs.primary),
+          const SizedBox(width: Space.sm),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          ?trailing,
+          if (onClose != null)
+            IconButton(tooltip: l10n.commonClose, onPressed: onClose, icon: const Icon(Icons.close_rounded)),
+        ],
+      ),
     );
   }
 }
 
 class _MomentSource extends StatefulWidget {
-  const _MomentSource({required this.lectureId, this.ms, this.endMs, this.slideIdx, this.quote, this.imageRevision, this.snapshotOnly = false, this.onClose, this.onPlay});
+  const _MomentSource({
+    required this.lectureId,
+    this.ms,
+    this.endMs,
+    this.slideIdx,
+    this.quote,
+    this.imageRevision,
+    this.snapshotOnly = false,
+    this.onClose,
+    this.onPlay,
+  });
   final String lectureId;
   final int? ms, endMs, slideIdx;
   final String? quote, imageRevision;
@@ -435,10 +462,12 @@ class _MomentSourceState extends State<_MomentSource> {
 
   Future<(Slide?, List<Segment>, int)> _load() async {
     final api = context.read<AppState>().api;
-    final slides = widget.quote != null ? <Slide>[] : (jsonList(await api.get('/api/lectures/${widget.lectureId}/slides').catchError((_) => <dynamic>[]))
-        .map((e) => Slide((e as Map).cast<String, dynamic>()))
-        .toList()
-      ..sort((a, b) => a.tSec.compareTo(b.tSec)));
+    final slides = widget.quote != null
+        ? <Slide>[]
+        : (jsonList(await api.get('/api/lectures/${widget.lectureId}/slides').catchError((_) => <dynamic>[]))
+              .map((e) => Slide((e as Map).cast<String, dynamic>()))
+              .toList()
+            ..sort((a, b) => a.tSec.compareTo(b.tSec)));
     final keys = slides.any((s) => s.isKey) ? slides.where((s) => s.isKey).toList() : slides;
     Slide? slide;
     var ms = widget.ms ?? 0;
@@ -453,7 +482,7 @@ class _MomentSourceState extends State<_MomentSource> {
     if (widget.snapshotOnly) {
       if (slide == null) throw Exception(l10n.studyCitationUnavailable);
       if (widget.imageRevision != null) {
-        final url = slideImageUrl(api.baseUrl,api.token,widget.lectureId,slide.idx);
+        final url = slideImageUrl(api.baseUrl, api.token, widget.lectureId, slide.idx);
         final response = await http.get(Uri.parse(url));
         if (response.statusCode != 200 || sha256.convert(response.bodyBytes).toString() != widget.imageRevision) {
           throw Exception(l10n.studyCitationUnavailable);
@@ -461,13 +490,23 @@ class _MomentSourceState extends State<_MomentSource> {
       }
       return (slide, <Segment>[], ms);
     }
-    final from = (ms - 30000).clamp(0, 1 << 40), to = (widget.endMs ?? (ms+90000)).clamp(ms+90000,ms+300000);
-    final segs = jsonList(await api.get('/api/lectures/${widget.lectureId}/transcript', {'from_ms': '$from', 'to_ms': '$to'}).catchError((_) => <dynamic>[]))
-        .map((e) => Segment((e as Map).cast<String, dynamic>()))
-        .toList();
+    final from = (ms - 30000).clamp(0, 1 << 40), to = (widget.endMs ?? (ms + 90000)).clamp(ms + 90000, ms + 300000);
+    final segs = jsonList(
+      await api
+          .get('/api/lectures/${widget.lectureId}/transcript', {'from_ms': '$from', 'to_ms': '$to'})
+          .catchError((_) => <dynamic>[]),
+    ).map((e) => Segment((e as Map).cast<String, dynamic>())).toList();
     if (widget.quote case final String quote) {
-      final start = segs.indexWhere((s) => s.startMs == ms || (widget.endMs == null && s.startMs ~/ 1000 == ms ~/ 1000));
-      if (start < 0 || !segs.skip(start).takeWhile((s) => widget.endMs == null || s.startMs < widget.endMs!).map((s)=>s.text.trim()).join('\n').contains(quote)) {
+      final start = segs.indexWhere(
+        (s) => s.startMs == ms || (widget.endMs == null && s.startMs ~/ 1000 == ms ~/ 1000),
+      );
+      if (start < 0 ||
+          !segs
+              .skip(start)
+              .takeWhile((s) => widget.endMs == null || s.startMs < widget.endMs!)
+              .map((s) => s.text.trim())
+              .join('\n')
+              .contains(quote)) {
         throw Exception(l10n.studyCitationUnavailable);
       }
     }
@@ -484,58 +523,83 @@ class _MomentSourceState extends State<_MomentSource> {
       builder: (context, snap) {
         final d = snap.data;
         final ms = d?.$3 ?? widget.ms ?? 0;
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _PaneHeader(
-            icon: widget.slideIdx != null ? Icons.slideshow_outlined : Icons.graphic_eq_rounded,
-            title: widget.snapshotOnly ? l10n.noteSnapshotNumber(widget.slideIdx!) : widget.slideIdx != null ? l10n.noteSlideRef(widget.slideIdx!, fmtClock(ms)) : l10n.noteAudioRef(fmtClock(ms)),
-            onClose: widget.onClose,
-          ),
-          Expanded(
-            child: snap.hasError ? ErrorState(error: snap.error!) : d == null
-                ? const CenteredLoader()
-                : ListView(padding: const EdgeInsets.fromLTRB(Space.lg, Space.xs, Space.lg, Space.lg), children: [
-                    if (d.$1 != null) ...[
-                      GestureDetector(
-                        onTap: () => showImageViewer(context, slideImageUrl(api.baseUrl, api.token, widget.lectureId, d.$1!.idx)),
-                        child: MouseRegion(
-                          cursor: SystemMouseCursors.zoomIn,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(Corners.lg),
-                            child: AspectRatio(
-                              aspectRatio: 16 / 9,
-                              child: Image.network(
-                                slideImageUrl(api.baseUrl, api.token, widget.lectureId, d.$1!.idx),
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => ColoredBox(color: cs.surfaceContainerHighest, child: const Icon(Icons.broken_image_outlined)),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _PaneHeader(
+              icon: widget.slideIdx != null ? Icons.slideshow_outlined : Icons.graphic_eq_rounded,
+              title: widget.snapshotOnly
+                  ? l10n.noteSnapshotNumber(widget.slideIdx!)
+                  : widget.slideIdx != null
+                  ? l10n.noteSlideRef(widget.slideIdx!, fmtClock(ms))
+                  : l10n.noteAudioRef(fmtClock(ms)),
+              onClose: widget.onClose,
+            ),
+            Expanded(
+              child: snap.hasError
+                  ? ErrorState(error: snap.error!)
+                  : d == null
+                  ? const CenteredLoader()
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(Space.lg, Space.xs, Space.lg, Space.lg),
+                      children: [
+                        if (d.$1 != null) ...[
+                          GestureDetector(
+                            onTap: () => showImageViewer(
+                              context,
+                              slideImageUrl(api.baseUrl, api.token, widget.lectureId, d.$1!.idx),
+                            ),
+                            child: MouseRegion(
+                              cursor: SystemMouseCursors.zoomIn,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(Corners.lg),
+                                child: AspectRatio(
+                                  aspectRatio: 16 / 9,
+                                  child: Image.network(
+                                    slideImageUrl(api.baseUrl, api.token, widget.lectureId, d.$1!.idx),
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => ColoredBox(
+                                      color: cs.surfaceContainerHighest,
+                                      child: const Icon(Icons.broken_image_outlined),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: Space.xs, bottom: Space.lg),
-                        child: Text(widget.snapshotOnly ? l10n.noteSnapshotNumber(d.$1!.idx) : l10n.noteSlideAt(d.$1!.idx, fmtClock(d.$1!.tSec * 1000)), style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
-                      ),
-                    ],
-                    if (!widget.snapshotOnly) FilledButton.tonalIcon(
-                      onPressed: () {
-                        if (widget.onPlay case final play?) {
-                          play(widget.lectureId, ms);
-                        } else {
-                          openRef(context, TimeRef(widget.lectureId, ms ~/ 1000));
-                        }
-                      },
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      label: Text(l10n.notePlayFrom(fmtClock(ms))),
+                          Padding(
+                            padding: const EdgeInsets.only(top: Space.xs, bottom: Space.lg),
+                            child: Text(
+                              widget.snapshotOnly
+                                  ? l10n.noteSnapshotNumber(d.$1!.idx)
+                                  : l10n.noteSlideAt(d.$1!.idx, fmtClock(d.$1!.tSec * 1000)),
+                              style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+                            ),
+                          ),
+                        ],
+                        if (!widget.snapshotOnly)
+                          FilledButton.tonalIcon(
+                            onPressed: () {
+                              if (widget.onPlay case final play?) {
+                                play(widget.lectureId, ms);
+                              } else {
+                                openRef(context, TimeRef(widget.lectureId, ms ~/ 1000));
+                              }
+                            },
+                            icon: const Icon(Icons.play_arrow_rounded),
+                            label: Text(l10n.notePlayFrom(fmtClock(ms))),
+                          ),
+                        const SizedBox(height: Space.lg),
+                        if (d.$2.isEmpty && !widget.snapshotOnly)
+                          Text(l10n.noteNoTranscriptHere, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant))
+                        else
+                          for (final s in d.$2)
+                            _SegmentLine(seg: s, current: s.startMs <= ms && ms < s.endMs, lectureId: widget.lectureId),
+                      ],
                     ),
-                    const SizedBox(height: Space.lg),
-                    if (d.$2.isEmpty && !widget.snapshotOnly)
-                      Text(l10n.noteNoTranscriptHere, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant))
-                    else
-                      for (final s in d.$2) _SegmentLine(seg: s, current: s.startMs <= ms && ms < s.endMs, lectureId: widget.lectureId),
-                  ]),
-          ),
-        ]);
+            ),
+          ],
+        );
       },
     );
   }
@@ -558,13 +622,28 @@ class _SegmentLine extends StatelessWidget {
         onTap: () => openRef(context, TimeRef(lectureId, seg.startMs ~/ 1000)),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: 6),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(
-              width: 48,
-              child: Text(fmtClock(seg.startMs), style: tt.labelSmall?.copyWith(color: current ? cs.onSecondaryContainer : cs.primary, height: 1.9, fontFeatures: const [FontFeature.tabularFigures()])),
-            ),
-            Expanded(child: Text(seg.text, style: tt.bodyMedium?.copyWith(height: 1.55, color: current ? cs.onSecondaryContainer : cs.onSurface))),
-          ]),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 48,
+                child: Text(
+                  fmtClock(seg.startMs),
+                  style: tt.labelSmall?.copyWith(
+                    color: current ? cs.onSecondaryContainer : cs.primary,
+                    height: 1.9,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  seg.text,
+                  style: tt.bodyMedium?.copyWith(height: 1.55, color: current ? cs.onSecondaryContainer : cs.onSurface),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -573,36 +652,60 @@ class _SegmentLine extends StatelessWidget {
 
 /// A courseware passage in the supporting pane, opened at [query].
 class _ClassroomPage extends StatefulWidget {
-  const _ClassroomPage({required this.ref,this.onClose});
+  const _ClassroomPage({required this.ref, this.onClose});
   final CoursewareRef ref;
   final VoidCallback? onClose;
   @override
-  State<_ClassroomPage> createState()=>_ClassroomPageState();
+  State<_ClassroomPage> createState() => _ClassroomPageState();
 }
+
 class _ClassroomPageState extends State<_ClassroomPage> {
   late final _page = _load();
   Future<Uint8List> _load() async {
-    final ref=widget.ref;
-    final result=await context.read<AppState>().api.get('/api/lectures/${Uri.encodeComponent(ref.lectureId)}/courseware/page-preview',{
-      'file':ref.file,'page':'${ref.page}','rev':ref.indexRevision!,
-    }) as Map;
+    final ref = widget.ref;
+    final result = await context.read<AppState>().api.get(
+      '/api/lectures/${Uri.encodeComponent(ref.lectureId)}/courseware/page-preview',
+      {'file': ref.file, 'page': '${ref.page}', 'rev': ref.indexRevision!},
+    ) as Map;
     return base64Decode(result['png'] as String);
   }
+
   @override
   Widget build(BuildContext context) {
-    final ref=widget.ref;
-    return Column(children:[
-      _PaneHeader(icon:Icons.picture_as_pdf_outlined,title:l10n.notePDFPage(p.posix.basename(ref.file),ref.page!),onClose:widget.onClose),
-      Expanded(child:FutureBuilder(future:_page,builder:(context,snapshot) {
-        if(snapshot.hasError)return ErrorState(error:snapshot.error!);
-        if(snapshot.data==null)return const CenteredLoader();
-        return InteractiveViewer(child:Image.memory(snapshot.data!,fit:BoxFit.contain));
-      })),
-    ]);
+    final ref = widget.ref;
+    return Column(
+      children: [
+        _PaneHeader(
+          icon: Icons.picture_as_pdf_outlined,
+          title: l10n.notePDFPage(p.posix.basename(ref.file), ref.page!),
+          onClose: widget.onClose,
+        ),
+        Expanded(
+          child: FutureBuilder(
+            future: _page,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) return ErrorState(error: snapshot.error!);
+              if (snapshot.data == null) return const CenteredLoader();
+              return InteractiveViewer(child: Image.memory(snapshot.data!, fit: BoxFit.contain));
+            },
+          ),
+        ),
+      ],
+    );
   }
 }
+
 class CoursewareSource extends StatefulWidget {
-  const CoursewareSource({super.key, required this.lectureId, required this.file, this.query = '', this.verified = false, this.page, this.indexRevision, this.onClose});
+  const CoursewareSource({
+    super.key,
+    required this.lectureId,
+    required this.file,
+    this.query = '',
+    this.verified = false,
+    this.page,
+    this.indexRevision,
+    this.onClose,
+  });
   final String lectureId, file, query;
   final bool verified;
   final int? page;
@@ -614,14 +717,15 @@ class CoursewareSource extends StatefulWidget {
 
 class _CoursewareSourceState extends State<CoursewareSource> {
   late final _data = _load();
-  Future<(CoursewareFile,String)> _load() async {
+  Future<(CoursewareFile, String)> _load() async {
     final api = context.read<AppState>().api;
-    final parsed = await loadParsedCourseware(api,widget.lectureId,widget.file);
+    final parsed = await loadParsedCourseware(api, widget.lectureId, widget.file);
     if (widget.verified && widget.query.isNotEmpty && !parsed.$2.contains(widget.query)) {
       throw Exception(l10n.studyCitationUnavailable);
     }
     return parsed;
   }
+
   final _reader = MdReaderController();
 
   @override
@@ -636,35 +740,48 @@ class _CoursewareSourceState extends State<CoursewareSource> {
       future: _data,
       builder: (context, snap) {
         final d = snap.data;
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _PaneHeader(
-            icon: Icons.description_outlined,
-            title: d == null ? l10n.assetCourseware : widget.page == null ? d.$1.name : l10n.notePDFPage(d.$1.name,widget.page!),
-            onClose: widget.onClose,
-            trailing: d == null
-                ? null
-                : IconButton(
-                    tooltip: l10n.readerFullscreen,
-                    onPressed: () => openCoursewareReader(context, d.$1, lectureId: widget.lectureId, query: widget.query, onRef: openRef),
-                    icon: const Icon(Icons.open_in_full_rounded),
-                  ),
-          ),
-          Expanded(
-            child: snap.hasError
-                ? ErrorState(error: snap.error!)
-                : d == null
-                    ? const CenteredLoader()
-                    : MarkdownReader(
-                        doc: MdDoc(d.$2),
-                        controller: _reader,
-                        baseDir: p.posix.dirname(d.$1.mdPath),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _PaneHeader(
+              icon: Icons.description_outlined,
+              title: d == null
+                  ? l10n.assetCourseware
+                  : widget.page == null
+                  ? d.$1.name
+                  : l10n.notePDFPage(d.$1.name, widget.page!),
+              onClose: widget.onClose,
+              trailing: d == null
+                  ? null
+                  : IconButton(
+                      tooltip: l10n.readerFullscreen,
+                      onPressed: () => openCoursewareReader(
+                        context,
+                        d.$1,
                         lectureId: widget.lectureId,
-                        initialQuery: widget.query,
-                        onRef: (r) => openRef(context, r, lectureId: widget.lectureId),
-                        padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.xl),
+                        query: widget.query,
+                        onRef: openRef,
                       ),
-          ),
-        ]);
+                      icon: const Icon(Icons.open_in_full_rounded),
+                    ),
+            ),
+            Expanded(
+              child: snap.hasError
+                  ? ErrorState(error: snap.error!)
+                  : d == null
+                  ? const CenteredLoader()
+                  : MarkdownReader(
+                      doc: MdDoc(d.$2),
+                      controller: _reader,
+                      baseDir: p.posix.dirname(d.$1.mdPath),
+                      lectureId: widget.lectureId,
+                      initialQuery: widget.query,
+                      onRef: (r) => openRef(context, r, lectureId: widget.lectureId),
+                      padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.xl),
+                    ),
+            ),
+          ],
+        );
       },
     );
   }
@@ -700,49 +817,72 @@ class _NoteInlineReaderState extends State<NoteInlineReader> {
     final n = widget.note;
     final tt = Theme.of(context).textTheme;
     // Reading beside the player counts like the full note page.
-    return ActivityRegion(kind: 'read', lectureId: n.lectureId, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(Space.xs, Space.xs, Space.xs, 0),
-        child: Row(children: [
-          IconButton(tooltip: l10n.commonBack, onPressed: widget.onBack, icon: const Icon(Icons.arrow_back_rounded)),
-          Expanded(child: Text(n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.titleMedium)),
-          if (_doc.headings.isNotEmpty)
-            MenuAnchor(
-              menuChildren: [
-                for (final h in _doc.headings)
-                  MenuItemButton(
-                    onPressed: () => _reader.jumpToHeading(h),
-                    child: Padding(
-                      padding: EdgeInsets.only(left: (h.level - 2).clamp(0, 3) * 12.0),
-                      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 260), child: Text(h.title, overflow: TextOverflow.ellipsis)),
+    return ActivityRegion(
+      kind: 'read',
+      lectureId: n.lectureId,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.xs, Space.xs, Space.xs, 0),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: l10n.commonBack,
+                  onPressed: widget.onBack,
+                  icon: const Icon(Icons.arrow_back_rounded),
+                ),
+                Expanded(
+                  child: Text(n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.titleMedium),
+                ),
+                if (_doc.headings.isNotEmpty)
+                  MenuAnchor(
+                    menuChildren: [
+                      for (final h in _doc.headings)
+                        MenuItemButton(
+                          onPressed: () => _reader.jumpToHeading(h),
+                          child: Padding(
+                            padding: EdgeInsets.only(left: (h.level - 2).clamp(0, 3) * 12.0),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 260),
+                              child: Text(h.title, overflow: TextOverflow.ellipsis),
+                            ),
+                          ),
+                        ),
+                    ],
+                    builder: (context, m, _) => IconButton(
+                      tooltip: l10n.commonContents,
+                      onPressed: () => m.isOpen ? m.close() : m.open(),
+                      icon: const Icon(Icons.toc_rounded),
                     ),
                   ),
+                IconButton(tooltip: l10n.commonEdit, onPressed: widget.onEdit, icon: const Icon(Icons.edit_outlined)),
+                IconButton(
+                  tooltip: l10n.readerOpen,
+                  onPressed: () => openRef(context, NoteRef(n.id)),
+                  icon: const Icon(Icons.open_in_full_rounded),
+                ),
               ],
-              builder: (context, m, _) => IconButton(tooltip: l10n.commonContents, onPressed: () => m.isOpen ? m.close() : m.open(), icon: const Icon(Icons.toc_rounded)),
             ),
-          IconButton(tooltip: l10n.commonEdit, onPressed: widget.onEdit, icon: const Icon(Icons.edit_outlined)),
-          IconButton(
-            tooltip: l10n.readerOpen,
-            onPressed: () => openRef(context, NoteRef(n.id)),
-            icon: const Icon(Icons.open_in_full_rounded),
           ),
-        ]),
+          ListenableBuilder(
+            listenable: _reader,
+            builder: (_, _) =>
+                LinearProgressIndicator(value: _reader.progress, minHeight: 2, backgroundColor: Colors.transparent),
+          ),
+          Expanded(
+            child: MarkdownReader(
+              doc: _doc,
+              allowRemoteImages: n.source != 'agent',
+              controller: _reader,
+              lectureId: n.lectureId,
+              baseDir: p.posix.dirname(n.path),
+              onRef: (r) => openRef(context, r, lectureId: n.lectureId, onSeek: widget.onSeek),
+              padding: const EdgeInsets.fromLTRB(Space.sm, Space.md, Space.sm, Space.xxl),
+            ),
+          ),
+        ],
       ),
-      ListenableBuilder(
-        listenable: _reader,
-        builder: (_, _) => LinearProgressIndicator(value: _reader.progress, minHeight: 2, backgroundColor: Colors.transparent),
-      ),
-      Expanded(
-        child: MarkdownReader(
-          doc: _doc,
-          allowRemoteImages: n.source != 'agent',
-          controller: _reader,
-          lectureId: n.lectureId,
-          baseDir: p.posix.dirname(n.path),
-          onRef: (r) => openRef(context, r, lectureId: n.lectureId, onSeek: widget.onSeek),
-          padding: const EdgeInsets.fromLTRB(Space.sm, Space.md, Space.sm, Space.xxl),
-        ),
-      ),
-    ]));
+    );
   }
 }

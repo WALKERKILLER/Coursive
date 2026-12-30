@@ -23,15 +23,27 @@ test("explicit selection never sends a prompt to the first available provider", 
 
 test("the automatic text probe ranks available lightweight models by known price across registry changes", async () => {
 	const pipeline = new ModelPipeline();
-	for (const [provider, version] of [["google", "2"], ["compatible", "19"]]) {
+	for (const [provider, version] of [
+		["google", "2"],
+		["compatible", "19"],
+	]) {
 		const model = (id, cost, name) => ({ provider, id, cost, name });
 		const chosen = model("chat-" + version + "-lite", { input: 0.1, output: 0.2 });
 		const rows = [
-			model("deep-research-max-preview-" + version), model("image-mini"), model("veo-5"),
-			model("embed-lite"), model("tts-flash"), model("mini-video"), model("audio-chat"),
-			model("special", undefined, "Deep Research"), model("chat", { input: 0, output: 0 }),
-			model("a-flash-unknown"), model("a-mini-partial", { input: 0 }), chosen,
-			model("chat-nano", { input: 0, output: 5 }), { ...model("free-mini"), available: false },
+			model("deep-research-max-preview-" + version),
+			model("image-mini"),
+			model("veo-5"),
+			model("embed-lite"),
+			model("tts-flash"),
+			model("mini-video"),
+			model("audio-chat"),
+			model("special", undefined, "Deep Research"),
+			model("chat", { input: 0, output: 0 }),
+			model("a-flash-unknown"),
+			model("a-mini-partial", { input: 0 }),
+			chosen,
+			model("chat-nano", { input: 0, output: 5 }),
+			{ ...model("free-mini"), available: false },
 		];
 		let calls = 0;
 		pipeline.runtime = {
@@ -56,7 +68,8 @@ test("an explicit missing model or an all-special list makes zero upstream reque
 	const pipeline = new ModelPipeline();
 	const special = { provider: "fixture", id: "image-generation" };
 	pipeline.runtime = {
-		getModel: () => undefined, getAvailable: async () => [special],
+		getModel: () => undefined,
+		getAvailable: async () => [special],
 		completeSimple: () => assert.fail("unexpected probe"),
 	};
 	for (const id of ["removed", null, ""]) {
@@ -94,7 +107,9 @@ test("legacy model choices migrate locally and ignore a peer across restarts and
 	const visual = { provider: "tablet", id: "visual", input: ["image"] };
 	const start = async () => {
 		const p = new ModelPipeline({ piDir: dir });
-		p.rebuild = async () => { p.runtime = { getAvailable: async () => [chat, visual] }; };
+		p.rebuild = async () => {
+			p.runtime = { getAvailable: async () => [chat, visual] };
+		};
 		await p.init();
 		return p;
 	};

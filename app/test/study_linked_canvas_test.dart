@@ -28,7 +28,12 @@ class CourseApi extends FixtureApi {
     }
     if (path == '/api/notes') {
       return [
-        {'id': 'n-${query!['course_id']}', 'title': '${query['course_id']} 笔记', 'body': '', 'course_id': query['course_id']},
+        {
+          'id': 'n-${query!['course_id']}',
+          'title': '${query['course_id']} 笔记',
+          'body': '',
+          'course_id': query['course_id'],
+        },
       ];
     }
     return super.get(path, query);

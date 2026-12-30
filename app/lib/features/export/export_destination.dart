@@ -31,10 +31,7 @@ String exportTitle(String title) {
       .toString()
       .replaceFirst(RegExp(r'[. ]+$'), '');
   if (value.isEmpty) value = 'Canvas';
-  if (RegExp(
-    r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])($|\.)',
-    caseSensitive: false,
-  ).hasMatch(value)) {
+  if (RegExp(r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])($|\.)', caseSensitive: false).hasMatch(value)) {
     value = '_$value';
   }
   return value;
@@ -54,11 +51,7 @@ class ExportDestination {
     final stem = exportTitle(title);
     final name = '$stem.${format.suffix}';
     if (mobile) {
-      return _share(
-        name,
-        format.mime,
-        (dir) => write(File(p.join(dir.path, name))),
-      );
+      return _share(name, format.mime, (dir) => write(File(p.join(dir.path, name))));
     }
     final target = await pickSavePath(
       context,
@@ -67,9 +60,7 @@ class ExportDestination {
         label: format.suffix.toUpperCase(),
         extensions: [format.suffix],
         mimeTypes: [format.mime],
-        uniformTypeIdentifiers: format == CanvasFormat.bundle
-            ? const ['app.coursive.canvas-bundle']
-            : null,
+        uniformTypeIdentifiers: format == CanvasFormat.bundle ? const ['app.coursive.canvas-bundle'] : null,
       ),
       confirm: l10n.commonExport,
     );
@@ -78,21 +69,13 @@ class ExportDestination {
     return target;
   }
 
-  Future<String?> markdown(
-    BuildContext context,
-    String title,
-    Future<void> Function(Directory, String) write,
-  ) async {
+  Future<String?> markdown(BuildContext context, String title, Future<void> Function(Directory, String) write) async {
     final stem = exportTitle(title);
     if (mobile) {
       return _share('$stem.zip', 'application/zip', (dir) async {
         final folder = await Directory(p.join(dir.path, stem)).create();
         await write(folder, stem);
-        await ZipFileEncoder().zipDirectory(
-          folder,
-          filename: p.join(dir.path, '$stem.zip'),
-          followLinks: false,
-        );
+        await ZipFileEncoder().zipDirectory(folder, filename: p.join(dir.path, '$stem.zip'), followLinks: false);
       });
     }
     final parent = await pickDirectory(context, confirm: l10n.commonExport);
@@ -100,11 +83,7 @@ class ExportDestination {
     return writeDirectory(Directory(parent), stem, write);
   }
 
-  Future<String> writeDirectory(
-    Directory parent,
-    String title,
-    Future<void> Function(Directory, String) write,
-  ) async {
+  Future<String> writeDirectory(Directory parent, String title, Future<void> Function(Directory, String) write) async {
     final stage = await parent.createTemp('.coursive-markdown-');
     var published = false;
     try {
@@ -112,8 +91,7 @@ class ExportDestination {
       var destination = p.join(parent.path, stem);
       for (
         var n = 2;
-        await FileSystemEntity.type(destination, followLinks: false) !=
-            FileSystemEntityType.notFound;
+        await FileSystemEntity.type(destination, followLinks: false) != FileSystemEntityType.notFound;
         n++
       ) {
         destination = p.join(parent.path, '$stem ($n)');
@@ -127,21 +105,13 @@ class ExportDestination {
     }
   }
 
-  Future<String?> _share(
-    String name,
-    String mime,
-    Future<void> Function(Directory) write,
-  ) async {
-    final root = android
-        ? Directory((await AndroidBridge.info())['cacheDir'] as String)
-        : Directory.systemTemp;
+  Future<String?> _share(String name, String mime, Future<void> Function(Directory) write) async {
+    final root = android ? Directory((await AndroidBridge.info())['cacheDir'] as String) : Directory.systemTemp;
     final stage = await root.createTemp('coursive-share-');
     try {
       await write(stage);
       final path = p.join(stage.path, name);
-      final ok = android
-          ? await AndroidBridge.saveAs(path, name: name, mime: mime)
-          : await MobilePlatform.share(path);
+      final ok = android ? await AndroidBridge.saveAs(path, name: name, mime: mime) : await MobilePlatform.share(path);
       return ok ? name : null;
     } finally {
       await stage.delete(recursive: true);

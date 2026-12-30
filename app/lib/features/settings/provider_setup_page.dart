@@ -26,25 +26,14 @@ final _apiLabels = {
 /// Steps 2–3 of the guided flow: connect (key, endpoint), choose models
 /// (pulled from the provider and enriched by models.dev), then save and test.
 class ProviderSetupPage extends StatefulWidget {
-  const ProviderSetupPage.preset({
-    super.key,
-    required ProviderPreset this.preset,
-  }) : entry = null,
-       provider = null;
-  const ProviderSetupPage.catalog({
-    super.key,
-    required Map<String, dynamic> this.entry,
-  }) : preset = null,
-       provider = null;
-  const ProviderSetupPage.existing({
-    super.key,
-    required Map<String, dynamic> this.provider,
-  }) : preset = null,
-       entry = null;
-  const ProviderSetupPage.blank({super.key})
+  const ProviderSetupPage.preset({super.key, required ProviderPreset this.preset}) : entry = null, provider = null;
+  const ProviderSetupPage.catalog({super.key, required Map<String, dynamic> this.entry})
     : preset = null,
-      entry = null,
       provider = null;
+  const ProviderSetupPage.existing({super.key, required Map<String, dynamic> this.provider})
+    : preset = null,
+      entry = null;
+  const ProviderSetupPage.blank({super.key}) : preset = null, entry = null, provider = null;
 
   final ProviderPreset? preset;
   final Map<String, dynamic>? entry; // models.dev provider
@@ -137,9 +126,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
           if (mounted) {
             showToast(
               context,
-              status['phase'] == 'callback_busy'
-                  ? l10n.gptLoginPortBusy
-                  : l10n.gptLoginFailed,
+              status['phase'] == 'callback_busy' ? l10n.gptLoginPortBusy : l10n.gptLoginFailed,
               kind: ToastKind.error,
             );
           }
@@ -153,9 +140,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       if (mounted) {
         showToast(
           context,
-          error.toString().contains('登录端口 1455')
-              ? l10n.gptLoginPortBusy
-              : l10n.gptLoginFailed,
+          error.toString().contains('登录端口 1455') ? l10n.gptLoginPortBusy : l10n.gptLoginFailed,
           kind: ToastKind.error,
         );
       }
@@ -164,10 +149,8 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
     }
   }
 
-  bool get _accountCapable =>
-      _builtin && _id.text.trim() == 'openai' && _registered?['custom'] != true;
-  bool get _account =>
-      _accountCapable && _registered?['access_method'] == 'oauth';
+  bool get _accountCapable => _builtin && _id.text.trim() == 'openai' && _registered?['custom'] != true;
+  bool get _account => _accountCapable && _registered?['access_method'] == 'oauth';
 
   Future<void> _switchAccess(String method) async {
     final assistant = _a;
@@ -212,9 +195,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       _base.text = '${x['base_url']}';
       if (_apiLabels.containsKey(x['api'])) _api = '${x['api']}';
       final catalog = x['catalog_id'] as String?;
-      _catalogId = catalog == null || catalog.isEmpty
-          ? presetFor('${x['id']}')?.catalog
-          : catalog;
+      _catalogId = catalog == null || catalog.isEmpty ? presetFor('${x['id']}')?.catalog : catalog;
       _keyUrl = presetFor('${x['id']}')?.keyUrl ?? '';
       _needsKey = presetFor('${x['id']}')?.needsKey ?? true;
       if (_catalogId != null) {
@@ -229,13 +210,8 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
     }
     // Pre-existing preset that was already added: open in edit mode.
     if (_isNew && p != null) {
-      final existing = context
-          .read<AssistantController>()
-          .providers
-          .where((m) => m['id'] == p.providerId)
-          .firstOrNull;
-      if (existing != null &&
-          (existing['configured'] == true || existing['custom'] == true)) {
+      final existing = context.read<AssistantController>().providers.where((m) => m['id'] == p.providerId).firstOrNull;
+      if (existing != null && (existing['configured'] == true || existing['custom'] == true)) {
         _isNew = false;
         for (final m in jsonList(existing['models']).whereType<Map>()) {
           if (!_builtin) _chosen['${m['id']}'] = m.cast<String, dynamic>();
@@ -255,14 +231,10 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
 
   AssistantController get _a => context.read<AssistantController>();
 
-  Map<String, dynamic>? get _registered =>
-      _a.providers.where((m) => m['id'] == _id.text.trim()).firstOrNull;
+  Map<String, dynamic>? get _registered => _a.providers.where((m) => m['id'] == _id.text.trim()).firstOrNull;
 
   List<Map<String, dynamic>> _piModels() =>
-      jsonList(_registered?['models'])
-          .whereType<Map>()
-          .map((e) => e.cast<String, dynamic>())
-          .toList();
+      jsonList(_registered?['models']).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
 
   bool get _configured => _registered?['configured'] == true;
 
@@ -272,10 +244,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
     _loadingModels = false;
   });
 
-  Future<void> _loadModels(
-    Future<List<Map<String, dynamic>>> Function() fetch,
-    String from,
-  ) async {
+  Future<void> _loadModels(Future<List<Map<String, dynamic>>> Function() fetch, String from) async {
     final request = ++_modelRequest;
     setState(() {
       _loadingModels = true;
@@ -319,12 +288,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
     final id = _manual.text.trim();
     if (id.isEmpty) return;
     setState(() {
-      _chosen[id] =
-          _offered?.firstWhere(
-            (m) => m['id'] == id,
-            orElse: () => {'id': id},
-          ) ??
-          {'id': id};
+      _chosen[id] = _offered?.firstWhere((m) => m['id'] == id, orElse: () => {'id': id}) ?? {'id': id};
       _manual.clear();
     });
   }
@@ -363,15 +327,13 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
         await _a.upsertProvider(id, {
           'base_url': _base.text.trim(),
           'api': _api,
-          if (key.isNotEmpty || _isNew)
-            'api_key': _needsKey ? key : (key.isEmpty ? 'local' : key),
+          if (key.isNotEmpty || _isNew) 'api_key': _needsKey ? key : (key.isEmpty ? 'local' : key),
           'catalog_id': ?_catalogId,
           'models': [
             for (final m in _chosen.values)
               {
                 'id': m['id'],
-                if (m['name'] != null && m['name'] != m['id'])
-                  'name': m['name'],
+                if (m['name'] != null && m['name'] != m['id']) 'name': m['name'],
                 'reasoning': m['reasoning'] == true,
                 if (m['vision'] is bool) 'vision': m['vision'],
                 'context_window': ?m['context_window'],
@@ -386,9 +348,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       _isNew = false;
       if (!mounted) return;
       final model = _registered?['test_model'] as String?;
-      final saved = key.isNotEmpty && _needsKey
-          ? l10n.providerCredentialSaved
-          : l10n.providerSaved(_name);
+      final saved = key.isNotEmpty && _needsKey ? l10n.providerCredentialSaved : l10n.providerSaved(_name);
       showToast(context, saved, kind: ToastKind.success);
       if (model == null) {
         setState(() {
@@ -403,11 +363,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       if (mounted && test) await _runTest(model, saved);
     } catch (e) {
       if (mounted) {
-        showToast(
-          context,
-          errorText(e),
-          kind: ToastKind.error,
-        );
+        showToast(context, errorText(e), kind: ToastKind.error);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -429,8 +385,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       });
     } catch (e) {
       if (!mounted) return;
-      final reason =
-          _account && e is ApiError && [401, 403, 429].contains(e.status)
+      final reason = _account && e is ApiError && [401, 403, 429].contains(e.status)
           ? l10n.accessQuota
           : switch (e is ApiError ? e.status : null) {
               401 => l10n.providerTestAuthentication,
@@ -466,23 +421,11 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       context: context,
       builder: (context) => AlertDialog(
         icon: const Icon(Icons.delete_outline_rounded),
-        title: Text(
-          _builtin
-              ? l10n.providerRemoveKeyTitle(_name)
-              : l10n.providerDeleteTitle(_name),
-        ),
-        content: Text(
-          _builtin ? l10n.providerRemoveKeyBody : l10n.providerDeleteBody,
-        ),
+        title: Text(_builtin ? l10n.providerRemoveKeyTitle(_name) : l10n.providerDeleteTitle(_name)),
+        content: Text(_builtin ? l10n.providerRemoveKeyBody : l10n.providerDeleteBody),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.commonDelete),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.commonDelete)),
         ],
       ),
     );
@@ -502,11 +445,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
     final tt = Theme.of(context).textTheme;
     final preset = widget.preset ?? presetFor(_id.text.trim());
     final inUse = _a.selected?['provider'] == _id.text.trim() && !_isNew;
-    final steps = [
-      _configured,
-      _builtin ? _configured : _chosen.isNotEmpty,
-      _testOk == true,
-    ];
+    final steps = [_configured, _builtin ? _configured : _chosen.isNotEmpty, _testOk == true];
     final current = steps.indexOf(false);
     ProviderStepState state(int i) => steps[i]
         ? ProviderStepState.done
@@ -519,23 +458,14 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
         title: Text(_isNew ? l10n.providerAddTitle(_name) : _name),
         actions: [
           if (!_isNew && !_account)
-            IconButton(
-              tooltip: l10n.commonDelete,
-              onPressed: _remove,
-              icon: const Icon(Icons.delete_outline_rounded),
-            ),
+            IconButton(tooltip: l10n.commonDelete, onPressed: _remove, icon: const Icon(Icons.delete_outline_rounded)),
           const SizedBox(width: Space.sm),
         ],
       ),
       bottomNavigationBar: _bottomBar(context),
       body: ListView(
         // The bottom inset clears the floating save bar.
-        padding: const EdgeInsets.fromLTRB(
-          Space.lg,
-          0,
-          Space.lg,
-          Space.huge * 2,
-        ),
+        padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.huge * 2),
         children: [
           ContentWidth(
             max: 760,
@@ -545,12 +475,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                 // Identity and where this connection stands.
                 Row(
                   children: [
-                    ProviderLogo(
-                      providerId: _id.text.trim(),
-                      name: _name,
-                      size: 64,
-                      networkLogo: _networkLogo,
-                    ),
+                    ProviderLogo(providerId: _id.text.trim(), name: _name, size: 64, networkLogo: _networkLogo),
                     const SizedBox(width: Space.lg),
                     Expanded(
                       child: Column(
@@ -564,9 +489,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                                 : _builtin
                                 ? l10n.providerBuiltIn
                                 : (_apiLabels[_api] ?? _api),
-                            style: tt.bodyMedium?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
+                            style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -579,9 +502,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                   runSpacing: Space.sm,
                   children: [
                     ProviderStatusChip(
-                      icon: _configured
-                          ? Icons.link_rounded
-                          : Icons.link_off_rounded,
+                      icon: _configured ? Icons.link_rounded : Icons.link_off_rounded,
                       text: _configured
                           ? '${l10n.accessConnected} · ${_account
                                 ? l10n.accessAccount
@@ -609,18 +530,14 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                 ProviderStep(
                   n: 1,
                   title: l10n.commonConnect,
-                  hint: _needsKey
-                      ? l10n.modelsStepKeyHint
-                      : l10n.providerLocalNoKey,
+                  hint: _needsKey ? l10n.modelsStepKeyHint : l10n.providerLocalNoKey,
                   state: state(0),
                   child: _connect(context),
                 ),
                 ProviderStep(
                   n: 2,
                   title: l10n.commonModel,
-                  hint: _builtin
-                      ? l10n.providerBuiltInHint
-                      : l10n.modelsStepModelsHint,
+                  hint: _builtin ? l10n.providerBuiltInHint : l10n.modelsStepModelsHint,
                   state: state(1),
                   child: ProviderModelPicker(
                     builtin: _builtin,
@@ -630,8 +547,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                     source: _offeredFrom,
                     chosen: _chosen,
                     manual: _manual,
-                    canFetch:
-                        !_needsKey || _key.text.trim().isNotEmpty || !_isNew,
+                    canFetch: !_needsKey || _key.text.trim().isNotEmpty || !_isNew,
                     busy: _loadingModels,
                     error: _modelsError,
                     onFetch: _fetchModels,
@@ -658,9 +574,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                     testing: _testing,
                     isNew: _isNew,
                     configured: _configured,
-                    onRetest: !_isNew && _configured && !_saving && !_testing && !_loggingIn
-                        ? _retest
-                        : null,
+                    onRetest: !_isNew && _configured && !_saving && !_testing && !_loggingIn ? _retest : null,
                   ),
                 ),
               ],
@@ -691,15 +605,10 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                 icon: const Icon(Icons.account_circle_outlined),
                 label: Text(l10n.accessAccount),
               ),
-              ButtonSegment(
-                value: false,
-                icon: const Icon(Icons.key_outlined),
-                label: Text(l10n.accessKey),
-              ),
+              ButtonSegment(value: false, icon: const Icon(Icons.key_outlined), label: Text(l10n.accessKey)),
             ],
             selected: {_useAccount},
-            onSelectionChanged: (v) =>
-                setState(() => _useAccountChoice = v.first),
+            onSelectionChanged: (v) => setState(() => _useAccountChoice = v.first),
           ),
           const SizedBox(height: Space.md),
         ],
@@ -722,11 +631,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
               child: FilledButton.tonalIcon(
                 onPressed: _a.ready && !busy ? _loginGPT : null,
                 icon: _loggingIn
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.login_rounded),
                 label: Text(l10n.gptLogin),
               ),
@@ -745,10 +650,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
           ],
         ] else ...[
           if (_needsKey) ...[
-            if (!_accountCapable) ...[
-              Text(l10n.accessKey, style: tt.titleSmall),
-              const SizedBox(height: Space.sm),
-            ],
+            if (!_accountCapable) ...[Text(l10n.accessKey, style: tt.titleSmall), const SizedBox(height: Space.sm)],
             TextField(
               controller: _key,
               obscureText: !_showKey,
@@ -775,11 +677,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                     IconButton(
                       tooltip: _showKey ? l10n.commonHide : l10n.commonShow,
                       onPressed: () => setState(() => _showKey = !_showKey),
-                      icon: Icon(
-                        _showKey
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                      ),
+                      icon: Icon(_showKey ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                     ),
                   ],
                 ),
@@ -801,15 +699,8 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
             Align(
               alignment: Alignment.centerLeft,
               child: ActionChip(
-                avatar: Icon(
-                  _needsKey ? Icons.vpn_key_outlined : Icons.download_rounded,
-                  size: 16,
-                ),
-                label: Text(
-                  _needsKey
-                      ? l10n.providerGetKey(_name)
-                      : l10n.providerDownloadApp(_name),
-                ),
+                avatar: Icon(_needsKey ? Icons.vpn_key_outlined : Icons.download_rounded, size: 16),
+                label: Text(_needsKey ? l10n.providerGetKey(_name) : l10n.providerDownloadApp(_name)),
                 onPressed: () => openPath(_keyUrl),
               ),
             ),
@@ -819,10 +710,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
             TextField(
               controller: _base,
               onChanged: (_) => _endpointChanged(),
-              decoration: const InputDecoration(
-                labelText: 'Base URL',
-                prefixIcon: Icon(Icons.link_rounded),
-              ),
+              decoration: const InputDecoration(labelText: 'Base URL', prefixIcon: Icon(Icons.link_rounded)),
             ),
             const SizedBox(height: Space.xs),
             InkWell(
@@ -834,10 +722,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                   children: [
                     Icon(Icons.tune_rounded, size: 18, color: cs.primary),
                     const SizedBox(width: Space.xs),
-                    Text(
-                      l10n.commonAdvanced,
-                      style: tt.labelLarge?.copyWith(color: cs.primary),
-                    ),
+                    Text(l10n.commonAdvanced, style: tt.labelLarge?.copyWith(color: cs.primary)),
                     AnimatedRotation(
                       turns: _advanced ? 0.5 : 0,
                       duration: Motion.durationOf(context, Motion.medium1),
@@ -856,15 +741,9 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                       children: [
                         DropdownButtonFormField<String>(
                           initialValue: _api,
-                          decoration: InputDecoration(
-                            labelText: l10n.providerApi,
-                          ),
+                          decoration: InputDecoration(labelText: l10n.providerApi),
                           items: [
-                            for (final e in _apiLabels.entries)
-                              DropdownMenuItem(
-                                value: e.key,
-                                child: Text(e.value),
-                              ),
+                            for (final e in _apiLabels.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
                           ],
                           onChanged: (v) {
                             _api = v ?? _api;
@@ -875,10 +754,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                         TextField(
                           controller: _id,
                           enabled: _isNew,
-                          decoration: InputDecoration(
-                            labelText: l10n.providerId,
-                            helperText: l10n.providerIdHelper,
-                          ),
+                          decoration: InputDecoration(labelText: l10n.providerId, helperText: l10n.providerIdHelper),
                         ),
                       ],
                     ),
@@ -905,19 +781,12 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
             child: GlassSurface(
               depth: GlassDepth.float,
               radius: Corners.xl,
-              padding: const EdgeInsets.fromLTRB(
-                Space.lg,
-                Space.sm,
-                Space.sm,
-                Space.sm,
-              ),
+              padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.sm, Space.sm),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
-                      _builtin
-                          ? l10n.providerTestsOnSave
-                          : l10n.providerChosenModels(_chosen.length),
+                      _builtin ? l10n.providerTestsOnSave : l10n.providerChosenModels(_chosen.length),
                       style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                     ),
                   ),
@@ -925,15 +794,9 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                   FilledButton.icon(
                     onPressed: _saving || _loggingIn || _testing ? null : _save,
                     icon: _saving
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                         : const Icon(Icons.check_rounded),
-                    label: Text(
-                      _isNew ? l10n.providerSaveAndTest : l10n.commonSave,
-                    ),
+                    label: Text(_isNew ? l10n.providerSaveAndTest : l10n.commonSave),
                   ),
                 ],
               ),

@@ -309,8 +309,7 @@ class CanvasConversationCardViewState extends State<CanvasConversationCardView> 
           return false;
         }
         if (widget.loading ||
-            (details.data is StudySelectionDrop &&
-                (passage != null || widget.thread?.selectionAside == true))) {
+            (details.data is StudySelectionDrop && (passage != null || widget.thread?.selectionAside == true))) {
           return false;
         }
         setState(() => _hover = true);
@@ -452,9 +451,7 @@ class CanvasConversationCardViewState extends State<CanvasConversationCardView> 
                     // composition keeps Enter for itself.
                     canRequestFocus: false,
                     onKeyEvent: (_, e) {
-                      if (e is KeyDownEvent &&
-                          e.logicalKey == LogicalKeyboardKey.escape &&
-                          owner.evidence.goBack()) {
+                      if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape && owner.evidence.goBack()) {
                         return KeyEventResult.handled;
                       }
                       if (e is! KeyDownEvent ||

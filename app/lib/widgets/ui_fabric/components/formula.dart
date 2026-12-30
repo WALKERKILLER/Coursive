@@ -35,9 +35,7 @@ class FabricMath extends StatelessWidget {
   );
 }
 
-final _parameter = RegExp(
-  r'^(\S+)\s*\(\s*([-+.\deE]+?)\s*\.\.\s*([-+.\deE]+)\s*,\s*([-+.\deE]+)\s*\)\s*(.*)$',
-);
+final _parameter = RegExp(r'^(\S+)\s*\(\s*([-+.\deE]+?)\s*\.\.\s*([-+.\deE]+)\s*,\s*([-+.\deE]+)\s*\)\s*(.*)$');
 
 class _Parameter {
   _Parameter(this.id, this.label, this.initial, this.low, this.high, this.step);
@@ -45,15 +43,12 @@ class _Parameter {
   final double initial, low, high, step;
   static _Parameter? parse(String key, String text) {
     final id = key.substring(6);
-    if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9_]{0,23}$').hasMatch(id) ||
-        {'pi', 'e'}.contains(id)) {
+    if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9_]{0,23}$').hasMatch(id) || {'pi', 'e'}.contains(id)) {
       return null;
     }
     final match = _parameter.firstMatch(text);
     if (match == null) return null;
-    final [initial, low, high, step] = [
-      for (var i = 1; i <= 4; i++) double.tryParse(match[i]!) ?? double.nan,
-    ];
+    final [initial, low, high, step] = [for (var i = 1; i <= 4; i++) double.tryParse(match[i]!) ?? double.nan];
     if (![initial, low, high, step, high - low].every((v) => v.isFinite) ||
         high <= low ||
         initial < low ||
@@ -100,16 +95,13 @@ class _FormulaState extends State<FabricFormula> {
 
   // Parameter order is stable for a block hash. Uppercase identifiers fall
   // outside the v9 state key grammar, so they persist by position.
-  String _stateKey(_Parameter p) =>
-      p.id == p.id.toLowerCase() ? 'p_${p.id}' : 'var_${_params.indexOf(p)}';
+  String _stateKey(_Parameter p) => p.id == p.id.toLowerCase() ? 'p_${p.id}' : 'var_${_params.indexOf(p)}';
 
   void _restore() {
     final state = widget.view.state;
     for (final p in _params) {
       final value = double.tryParse(state[_stateKey(p)] ?? '');
-      _values[p.id] = value != null && value >= p.low && value <= p.high
-          ? value
-          : p.initial;
+      _values[p.id] = value != null && value >= p.low && value <= p.high ? value : p.initial;
     }
   }
 
@@ -123,9 +115,7 @@ class _FormulaState extends State<FabricFormula> {
     for (final (key, text) in b.fields) {
       if (!key.startsWith('param ')) continue;
       final p = _Parameter.parse(key, text);
-      if (p == null ||
-          b.kind == 'plot' && p.id == 'x' ||
-          _params.any((v) => v.id == p.id)) {
+      if (p == null || b.kind == 'plot' && p.id == 'x' || _params.any((v) => v.id == p.id)) {
         _invalid.add('$key: $text');
       } else {
         _params.add(p);
@@ -156,32 +146,21 @@ class _FormulaState extends State<FabricFormula> {
     final cs = theme.colorScheme;
     final tex = b.value('tex');
     Widget pill(String text, {String? lead}) => Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.md,
-        vertical: Space.xs + Space.xxs,
-      ),
-      decoration: ShapeDecoration(
-        color: cs.secondaryContainer,
-        shape: const StadiumBorder(),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.xs + Space.xxs),
+      decoration: ShapeDecoration(color: cs.secondaryContainer, shape: const StadiumBorder()),
       child: Text.rich(
         TextSpan(
           children: [
             if (lead != null)
               TextSpan(
                 text: '$lead  ',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: cs.onSecondaryContainer.withValues(alpha: .75),
-                ),
+                style: theme.textTheme.bodySmall?.copyWith(color: cs.onSecondaryContainer.withValues(alpha: .75)),
               ),
             TextSpan(text: text),
           ],
         ),
         style: fabricFigures(
-          theme.textTheme.titleMedium!.copyWith(
-            color: cs.onSecondaryContainer,
-            fontWeight: FontWeight.w600,
-          ),
+          theme.textTheme.titleMedium!.copyWith(color: cs.onSecondaryContainer, fontWeight: FontWeight.w600),
         ),
       ),
     );
@@ -192,9 +171,7 @@ class _FormulaState extends State<FabricFormula> {
         if (tex.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: Space.sm),
-            child: Center(
-              child: FabricMath(tex, style: theme.textTheme.headlineSmall),
-            ),
+            child: Center(child: FabricMath(tex, style: theme.textTheme.headlineSmall)),
           ),
         if (plot && _expressions.isNotEmpty) ...[
           FabricPlot(
@@ -206,10 +183,7 @@ class _FormulaState extends State<FabricFormula> {
           ),
           const SizedBox(height: Space.sm),
           ChartLegend(
-            series: [
-              for (final (i, e) in _sourcesOk.indexed)
-                ChartSeries('y = $e', palette[i % palette.length]),
-            ],
+            series: [for (final (i, e) in _sourcesOk.indexed) ChartSeries('y = $e', palette[i % palette.length])],
           ),
         ],
         if (!plot && _expressions.isNotEmpty)
@@ -227,20 +201,14 @@ class _FormulaState extends State<FabricFormula> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Flexible(
-                          child: FabricMath(
-                            _sourcesOk.elementAtOrNull(i) ?? '',
-                            style: theme.textTheme.titleMedium,
-                          ),
+                          child: FabricMath(_sourcesOk.elementAtOrNull(i) ?? '', style: theme.textTheme.titleMedium),
                         ),
                         const SizedBox(width: Space.sm),
                         pill('= ${formatScalar(expr.evaluate(_values))}'),
                       ],
                     )
                   else if (_expressions.length > 1)
-                    pill(
-                      formatScalar(expr.evaluate(_values)),
-                      lead: _sourcesOk.elementAtOrNull(i),
-                    )
+                    pill(formatScalar(expr.evaluate(_values)), lead: _sourcesOk.elementAtOrNull(i))
                   else
                     pill('= ${formatScalar(expr.evaluate(_values))}'),
               ],
@@ -257,10 +225,7 @@ class _FormulaState extends State<FabricFormula> {
                 Expanded(
                   child: Text(
                     s,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontFamily: 'monospace',
-                      color: cs.onSurfaceVariant,
-                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace', color: cs.onSurfaceVariant),
                   ),
                 ),
               ],
@@ -287,49 +252,29 @@ class _FormulaState extends State<FabricFormula> {
                   p.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: cs.onSurfaceVariant,
-                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
               ),
               Container(
                 constraints: const BoxConstraints(minWidth: 56),
                 alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Space.sm,
-                  vertical: Space.xxs,
-                ),
-                decoration: ShapeDecoration(
-                  color: cs.onSurface.withValues(alpha: .06),
-                  shape: const StadiumBorder(),
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xxs),
+                decoration: ShapeDecoration(color: cs.onSurface.withValues(alpha: .06), shape: const StadiumBorder()),
                 child: Text(
                   formatScalar(_values[p.id]),
-                  style: fabricFigures(
-                    theme.textTheme.labelLarge!.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  style: fabricFigures(theme.textTheme.labelLarge!.copyWith(fontWeight: FontWeight.w600)),
                 ),
               ),
             ],
           ),
           SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
-            ),
+            data: SliderTheme.of(context).copyWith(overlayShape: const RoundSliderOverlayShape(overlayRadius: 16)),
             child: Slider(
               padding: const EdgeInsets.symmetric(vertical: Space.md),
               min: p.low,
               max: p.high,
               value: _values[p.id]!,
-              onChanged: (v) => _change(
-                p,
-                (p.low + ((v - p.low) / p.step).round() * p.step).clamp(
-                  p.low,
-                  p.high,
-                ),
-              ),
+              onChanged: (v) => _change(p, (p.low + ((v - p.low) / p.step).round() * p.step).clamp(p.low, p.high)),
             ),
           ),
         ],
@@ -350,15 +295,12 @@ class _FormulaState extends State<FabricFormula> {
               label: Text(l10n.fabricReset),
             ),
           ),
-        if (b.value('note').isNotEmpty)
-          view.markdown(b.value('note'), selectable: false),
+        if (b.value('note').isNotEmpty) view.markdown(b.value('note'), selectable: false),
       ],
     );
     return LayoutBuilder(
       builder: (_, size) {
-        if (view.host.surface == UiFabricSurface.reader &&
-            size.maxWidth >= 600 &&
-            _params.isNotEmpty) {
+        if (view.host.surface == UiFabricSurface.reader && size.maxWidth >= 600 && _params.isNotEmpty) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -372,8 +314,7 @@ class _FormulaState extends State<FabricFormula> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             visual,
-            if (_params.isNotEmpty || b.value('note').isNotEmpty)
-              const SizedBox(height: Space.md),
+            if (_params.isNotEmpty || b.value('note').isNotEmpty) const SizedBox(height: Space.md),
             controls,
           ],
         );

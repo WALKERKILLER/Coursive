@@ -33,9 +33,7 @@ class _ModelsPageState extends State<ModelsPage> {
     context.read<AssistantController>().loadModels();
   }
 
-  void _add() =>
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const AddProviderPage()));
+  void _add() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AddProviderPage()));
 
   @override
   Widget build(BuildContext context) {
@@ -43,12 +41,7 @@ class _ModelsPageState extends State<ModelsPage> {
     final cs = Theme.of(context).colorScheme;
     final m = a.models;
     final mine = a.providers
-        .where(
-          (p) =>
-              p['id'] == 'openai' ||
-              p['configured'] == true ||
-              p['custom'] == true,
-        )
+        .where((p) => p['id'] == 'openai' || p['configured'] == true || p['custom'] == true)
         .toList();
     final connected = mine.where((p) => p['configured'] == true).toList();
     final pending = mine.where((p) => p['configured'] != true).toList();
@@ -80,11 +73,7 @@ class _ModelsPageState extends State<ModelsPage> {
                   try {
                     await a.catalogProviders(refresh: true);
                     if (context.mounted) {
-                      showToast(
-                        context,
-                        l10n.modelsCatalogUpdated,
-                        kind: ToastKind.success,
-                      );
+                      showToast(context, l10n.modelsCatalogUpdated, kind: ToastKind.success);
                     }
                   } catch (e) {
                     if (context.mounted) {
@@ -95,10 +84,8 @@ class _ModelsPageState extends State<ModelsPage> {
                 child: Text(l10n.modelsUpdateCatalog),
               ),
             ],
-            builder: (context, c, _) => IconButton(
-              onPressed: () => c.isOpen ? c.close() : c.open(),
-              icon: const Icon(Icons.more_vert_rounded),
-            ),
+            builder: (context, c, _) =>
+                IconButton(onPressed: () => c.isOpen ? c.close() : c.open(), icon: const Icon(Icons.more_vert_rounded)),
           ),
         ],
       ),
@@ -118,49 +105,32 @@ class _ModelsPageState extends State<ModelsPage> {
               body: l10n.modelsAssistantNotStartedBody,
             )
           : m == null
-          ? (a.modelsError != null
-                ? ErrorState(error: a.modelsError!, onRetry: a.loadModels)
-                : const CenteredLoader())
+          ? (a.modelsError != null ? ErrorState(error: a.modelsError!, onRetry: a.loadModels) : const CenteredLoader())
           : ListView(
-              padding: const EdgeInsets.fromLTRB(
-                Space.lg,
-                Space.sm,
-                Space.lg,
-                120,
-              ),
+              padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, 120),
               children: [
                 ContentWidth(
                   max: 820,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (a.selected != null)
-                        _CurrentCard(a: a)
-                      else
-                        _Onboarding(onBrowse: _add),
+                      if (a.selected != null) _CurrentCard(a: a) else _Onboarding(onBrowse: _add),
                       if (m['error'] != null) ...[
                         const SizedBox(height: Space.md),
                         Material(
                           color: cs.errorContainer,
-                          shape: RoundedSuperellipseBorder(
-                            borderRadius: BorderRadius.circular(Corners.xl),
-                          ),
+                          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(Corners.xl)),
                           child: Padding(
                             padding: const EdgeInsets.all(Space.lg),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Icon(
-                                  Icons.report_gmailerrorred_rounded,
-                                  color: cs.onErrorContainer,
-                                ),
+                                Icon(Icons.report_gmailerrorred_rounded, color: cs.onErrorContainer),
                                 const SizedBox(width: Space.md),
                                 Expanded(
                                   child: Text(
                                     l10n.modelsConfigError(m['error'] as Object),
-                                    style: TextStyle(
-                                      color: cs.onErrorContainer,
-                                    ),
+                                    style: TextStyle(color: cs.onErrorContainer),
                                   ),
                                 ),
                               ],
@@ -171,9 +141,7 @@ class _ModelsPageState extends State<ModelsPage> {
                       const SizedBox(height: Space.xl),
                       _SectionHeader(
                         title: l10n.modelsProviders,
-                        detail: connected.isEmpty
-                            ? null
-                            : l10n.modelsConnectedCount(connected.length),
+                        detail: connected.isEmpty ? null : l10n.modelsConnectedCount(connected.length),
                         action: TextButton.icon(
                           onPressed: _add,
                           icon: const Icon(Icons.add_rounded, size: 18),
@@ -184,10 +152,7 @@ class _ModelsPageState extends State<ModelsPage> {
                         _EmptyProviders(onAdd: _add)
                       else ...[
                         if (connected.isNotEmpty)
-                          _ProviderGroup(
-                            providers: connected,
-                            selected: a.selected?['provider'],
-                          ),
+                          _ProviderGroup(providers: connected, selected: a.selected?['provider']),
                         if (pending.isNotEmpty) ...[
                           Padding(
                             padding: EdgeInsets.fromLTRB(
@@ -198,14 +163,10 @@ class _ModelsPageState extends State<ModelsPage> {
                             ),
                             child: Text(
                               l10n.modelsPendingHint,
-                              style: Theme.of(context).textTheme.labelMedium
-                                  ?.copyWith(color: cs.onSurfaceVariant),
+                              style: Theme.of(context).textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant),
                             ),
                           ),
-                          _ProviderGroup(
-                            providers: pending,
-                            selected: a.selected?['provider'],
-                          ),
+                          _ProviderGroup(providers: pending, selected: a.selected?['provider']),
                         ],
                       ],
                       if (a.selected != null) ...[
@@ -240,10 +201,7 @@ class _SectionHeader extends StatelessWidget {
             Text(title, style: tt.titleMedium),
             if (detail != null) ...[
               const SizedBox(width: Space.sm),
-              Text(
-                detail!,
-                style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
-              ),
+              Text(detail!, style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
             ],
             const Spacer(),
             ?action,
@@ -273,12 +231,7 @@ class _HeroShapes extends CustomPainter {
     canvas.drawPath(
       shapePath(
         shapeRadii(OrganicShape.clover4),
-        Rect.fromLTWH(
-          size.width - big * .86,
-          size.height - small * .9,
-          small,
-          small,
-        ),
+        Rect.fromLTWH(size.width - big * .86, size.height - small * .9, small, small),
       ),
       Paint()..color = color.withValues(alpha: color.a * .7),
     );
@@ -310,24 +263,14 @@ class _Onboarding extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final steps = [
-      (
-        Icons.storefront_outlined,
-        l10n.modelsStepProvider,
-        l10n.modelsStepProviderHint,
-      ),
+      (Icons.storefront_outlined, l10n.modelsStepProvider, l10n.modelsStepProviderHint),
       (Icons.key_outlined, l10n.modelsStepKey, l10n.modelsStepKeyHint),
-      (
-        Icons.checklist_rounded,
-        l10n.modelsStepModels,
-        l10n.modelsStepModelsHint,
-      ),
+      (Icons.checklist_rounded, l10n.modelsStepModels, l10n.modelsStepModelsHint),
     ];
     final quick = [for (final id in _quick) ?presetFor(id)];
     return Material(
       color: cs.primaryContainer,
-      shape: RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.circular(Corners.xlIncreased),
-      ),
+      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(Corners.xlIncreased)),
       clipBehavior: Clip.antiAlias,
       child: CustomPaint(
         painter: _HeroShapes(cs.onPrimaryContainer.withValues(alpha: .06)),
@@ -336,10 +279,7 @@ class _Onboarding extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                l10n.modelsOnboardingTitle,
-                style: tt.headlineSmall?.copyWith(color: cs.onPrimaryContainer),
-              ),
+              Text(l10n.modelsOnboardingTitle, style: tt.headlineSmall?.copyWith(color: cs.onPrimaryContainer)),
               const SizedBox(height: Space.lg),
               for (var i = 0; i < steps.length; i++)
                 _OnboardingStep(
@@ -350,10 +290,7 @@ class _Onboarding extends StatelessWidget {
                   last: i == steps.length - 1,
                 ),
               const SizedBox(height: Space.md),
-              Text(
-                l10n.modelsQuickStart,
-                style: tt.labelLarge?.copyWith(color: cs.onPrimaryContainer),
-              ),
+              Text(l10n.modelsQuickStart, style: tt.labelLarge?.copyWith(color: cs.onPrimaryContainer)),
               const SizedBox(height: Space.sm),
               Wrap(
                 spacing: Space.sm,
@@ -366,11 +303,9 @@ class _Onboarding extends StatelessWidget {
                       backgroundColor: cs.surface.withValues(alpha: .72),
                       side: BorderSide.none,
                       shape: const StadiumBorder(),
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => ProviderSetupPage.preset(preset: p),
-                        ),
-                      ),
+                      onPressed: () =>
+                          Navigator.of(context)
+                              .push(MaterialPageRoute<void>(builder: (_) => ProviderSetupPage.preset(preset: p))),
                     ),
                 ],
               ),
@@ -415,10 +350,7 @@ class _OnboardingStep extends StatelessWidget {
                 CircleAvatar(
                   radius: 16,
                   backgroundColor: cs.primary,
-                  child: Text(
-                    '$n',
-                    style: tt.labelLarge?.copyWith(color: cs.onPrimary),
-                  ),
+                  child: Text('$n', style: tt.labelLarge?.copyWith(color: cs.onPrimary)),
                 ),
                 // The thread between steps reads them as one path.
                 if (!last)
@@ -435,10 +367,7 @@ class _OnboardingStep extends StatelessWidget {
           const SizedBox(width: Space.md),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(
-                top: 6,
-                bottom: last ? Space.sm : Space.lg,
-              ),
+              padding: EdgeInsets.only(top: 6, bottom: last ? Space.sm : Space.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -447,22 +376,12 @@ class _OnboardingStep extends StatelessWidget {
                       Icon(icon, size: 18, color: cs.onPrimaryContainer),
                       const SizedBox(width: Space.sm),
                       Flexible(
-                        child: Text(
-                          title,
-                          style: tt.titleSmall?.copyWith(
-                            color: cs.onPrimaryContainer,
-                          ),
-                        ),
+                        child: Text(title, style: tt.titleSmall?.copyWith(color: cs.onPrimaryContainer)),
                       ),
                     ],
                   ),
                   const SizedBox(height: Space.xxs),
-                  Text(
-                    hint,
-                    style: tt.bodySmall?.copyWith(
-                      color: cs.onPrimaryContainer.withValues(alpha: .8),
-                    ),
-                  ),
+                  Text(hint, style: tt.bodySmall?.copyWith(color: cs.onPrimaryContainer.withValues(alpha: .8))),
                 ],
               ),
             ),
@@ -481,13 +400,9 @@ class _EmptyProviders extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return Material(
       color: cs.surfaceContainerLow,
-      shape: RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.circular(Corners.xl),
-      ),
+      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(Corners.xl)),
       child: InkWell(
-        customBorder: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(Corners.xl),
-        ),
+        customBorder: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(Corners.xl)),
         onTap: onAdd,
         child: Padding(
           padding: const EdgeInsets.all(Space.xl),
@@ -498,8 +413,7 @@ class _EmptyProviders extends StatelessWidget {
               Expanded(
                 child: Text(
                   l10n.modelsNoProviders,
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: cs.onSurfaceVariant),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                 ),
               ),
             ],
@@ -525,16 +439,11 @@ class _CurrentCard extends StatelessWidget {
     final providerId = '${sel['provider']}';
     final providerName =
         presetFor(providerId)?.name ??
-        a.providers.firstWhere(
-          (p) => p['id'] == providerId,
-          orElse: () => {'name': providerId},
-        )['name'];
+        a.providers.firstWhere((p) => p['id'] == providerId, orElse: () => {'name': providerId})['name'];
     final unavailable = sel['available'] == false;
     return Material(
       color: cs.primaryContainer,
-      shape: RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.circular(Corners.xlIncreased),
-      ),
+      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(Corners.xlIncreased)),
       clipBehavior: Clip.antiAlias,
       child: CustomPaint(
         painter: _HeroShapes(cs.onPrimaryContainer.withValues(alpha: .06)),
@@ -545,11 +454,7 @@ class _CurrentCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  ProviderLogo(
-                    providerId: providerId,
-                    name: '$providerName',
-                    size: 56,
-                  ),
+                  ProviderLogo(providerId: providerId, name: '$providerName', size: 56),
                   const SizedBox(width: Space.lg),
                   Expanded(
                     child: Column(
@@ -557,27 +462,18 @@ class _CurrentCard extends StatelessWidget {
                       children: [
                         Text(
                           l10n.modelsCurrent,
-                          style: tt.labelMedium?.copyWith(
-                            color: cs.onPrimaryContainer.withValues(alpha: 0.8),
-                          ),
+                          style: tt.labelMedium?.copyWith(color: cs.onPrimaryContainer.withValues(alpha: 0.8)),
                         ),
                         const SizedBox(height: Space.xxs),
                         Text(
                           '${info['name'] ?? sel['model']}',
-                          style: tt.titleLarge?.copyWith(
-                            color: cs.onPrimaryContainer,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: tt.titleLarge?.copyWith(color: cs.onPrimaryContainer, fontWeight: FontWeight.w600),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
                           '$providerName · ${sel['model']}',
-                          style: tt.bodySmall?.copyWith(
-                            color: cs.onPrimaryContainer.withValues(
-                              alpha: 0.75,
-                            ),
-                          ),
+                          style: tt.bodySmall?.copyWith(color: cs.onPrimaryContainer.withValues(alpha: 0.75)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -596,34 +492,21 @@ class _CurrentCard extends StatelessWidget {
                 const SizedBox(height: Space.md),
                 Row(
                   children: [
-                    Icon(
-                      Icons.error_outline_rounded,
-                      size: 18,
-                      color: cs.error,
-                    ),
+                    Icon(Icons.error_outline_rounded, size: 18, color: cs.error),
                     const SizedBox(width: Space.sm),
                     Expanded(
                       child: Text(
                         l10n.modelsSelectedUnavailable,
-                        style: tt.bodySmall?.copyWith(
-                          color: cs.onPrimaryContainer,
-                        ),
+                        style: tt.bodySmall?.copyWith(color: cs.onPrimaryContainer),
                       ),
                     ),
                   ],
                 ),
               ],
-              if (info.isNotEmpty) ...[
-                const SizedBox(height: Space.md),
-                ModelBadges(m: info),
-              ],
+              if (info.isNotEmpty) ...[const SizedBox(height: Space.md), ModelBadges(m: info)],
               if (sel['reasoning'] == true) ...[
                 const SizedBox(height: Space.lg),
-                ThinkingControl(
-                  value: a.thinking,
-                  onContainer: true,
-                  onChanged: (k) => a.setPrefs({'thinking': k}),
-                ),
+                ThinkingControl(value: a.thinking, onContainer: true, onChanged: (k) => a.setPrefs({'thinking': k})),
               ],
             ],
           ),
@@ -642,9 +525,7 @@ class _Preferences extends StatefulWidget {
 }
 
 class _PreferencesState extends State<_Preferences> {
-  late final _persona = TextEditingController(
-    text: '${(widget.a.models?['prefs'] as Map?)?['persona'] ?? ''}',
-  );
+  late final _persona = TextEditingController(text: '${(widget.a.models?['prefs'] as Map?)?['persona'] ?? ''}');
 
   @override
   void dispose() {
@@ -660,26 +541,22 @@ class _PreferencesState extends State<_Preferences> {
     final tutor = Map<String, dynamic>.from(prefs['socratic'] as Map? ?? {});
     Future<void> updateTutor(String key, Object value) async {
       try {
-        await a.setPrefs({'socratic': {...tutor, key: value}});
+        await a.setPrefs({
+          'socratic': {...tutor, key: value},
+        });
       } catch (_) {
         if (context.mounted) {
           showToast(context, l10n.modelPrefsSaveFailed, kind: ToastKind.error);
         }
       }
     }
+
     return Material(
       color: cs.surfaceContainerLow,
-      shape: RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.circular(Corners.xl),
-      ),
+      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(Corners.xl)),
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          Space.lg,
-          Space.lg,
-          Space.lg,
-          Space.sm,
-        ),
+        padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.sm),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -697,11 +574,7 @@ class _PreferencesState extends State<_Preferences> {
                   onPressed: () async {
                     await a.setPrefs({'persona': _persona.text.trim()});
                     if (context.mounted) {
-                      showToast(
-                        context,
-                        l10n.modelsPersonaSaved,
-                        kind: ToastKind.success,
-                      );
+                      showToast(context, l10n.modelsPersonaSaved, kind: ToastKind.success);
                     }
                   },
                 ),
@@ -728,8 +601,7 @@ class _PreferencesState extends State<_Preferences> {
                   trailing: DropdownButton<int>(
                     value: tutor['reveal_after'] as int? ?? 2,
                     items: [
-                      for (var count = 1; count <= 6; count++)
-                        DropdownMenuItem(value: count, child: Text('$count')),
+                      for (var count = 1; count <= 6; count++) DropdownMenuItem(value: count, child: Text('$count')),
                     ],
                     onChanged: (count) => updateTutor('reveal_after', count ?? 2),
                   ),
@@ -772,17 +644,12 @@ class _ProviderGroup extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return Material(
       color: cs.surfaceContainerLow,
-      shape: RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.circular(Corners.xl),
-      ),
+      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(Corners.xl)),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(Space.xs),
         child: Column(
-          children: [
-            for (final p in providers)
-              _ProviderTile(p: p, selected: selected == p['id']),
-          ],
+          children: [for (final p in providers) _ProviderTile(p: p, selected: selected == p['id'])],
         ),
       ),
     );
@@ -798,9 +665,7 @@ class _ProviderTile extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final models = jsonList(p['models']);
-    final available = models
-        .where((m) => (m as Map)['available'] == true)
-        .length;
+    final available = models.where((m) => (m as Map)['available'] == true).length;
     final preset = presetFor('${p['id']}');
     final isLocalCli = p['id'] == 'antigravity-cli';
     final configured = p['configured'] == true;
@@ -809,9 +674,7 @@ class _ProviderTile extends StatelessWidget {
         : isLocalCli
         ? cs.tertiary
         : cs.primary;
-    final shape = RoundedSuperellipseBorder(
-      borderRadius: BorderRadius.circular(Corners.lgIncreased),
-    );
+    final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(Corners.lgIncreased));
     return Padding(
       padding: const EdgeInsets.all(Space.xxs),
       child: Material(
@@ -823,19 +686,13 @@ class _ProviderTile extends StatelessWidget {
               ? showModelPicker(context)
               : Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) =>
-                        !configured && preset != null && p['custom'] != true
+                    builder: (_) => !configured && preset != null && p['custom'] != true
                         ? ProviderSetupPage.preset(preset: preset)
                         : ProviderSetupPage.existing(provider: p),
                   ),
                 ),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Space.md,
-              Space.md,
-              Space.sm,
-              Space.md,
-            ),
+            padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.sm, Space.md),
             child: Row(
               children: [
                 Stack(
@@ -859,9 +716,7 @@ class _ProviderTile extends StatelessWidget {
                           color: status,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: selected
-                                ? cs.secondaryContainer
-                                : cs.surfaceContainerLow,
+                            color: selected ? cs.secondaryContainer : cs.surfaceContainerLow,
                             width: 2,
                           ),
                         ),
@@ -886,22 +741,12 @@ class _ProviderTile extends StatelessWidget {
                           if (selected) ...[
                             const SizedBox(width: Space.sm),
                             Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: Space.sm,
-                                vertical: 1,
-                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: 1),
                               decoration: BoxDecoration(
                                 color: cs.primary,
-                                borderRadius: BorderRadius.circular(
-                                  Corners.full,
-                                ),
+                                borderRadius: BorderRadius.circular(Corners.full),
                               ),
-                              child: Text(
-                                l10n.commonInUse,
-                                style: tt.labelSmall?.copyWith(
-                                  color: cs.onPrimary,
-                                ),
-                              ),
+                              child: Text(l10n.commonInUse, style: tt.labelSmall?.copyWith(color: cs.onPrimary)),
                             ),
                           ],
                         ],
@@ -909,11 +754,8 @@ class _ProviderTile extends StatelessWidget {
                       const SizedBox(height: Space.xxs),
                       Text(
                         [
-                          configured
-                              ? l10n.modelsAvailableCount(available)
-                              : l10n.modelsNoKey,
-                          if ((p['key_hint'] as String? ?? '').isNotEmpty)
-                            '${p['key_hint']}',
+                          configured ? l10n.modelsAvailableCount(available) : l10n.modelsNoKey,
+                          if ((p['key_hint'] as String? ?? '').isNotEmpty) '${p['key_hint']}',
                           if (isLocalCli)
                             l10n.modelsCliCloud
                           else if (p['access_method'] == 'oauth')
@@ -923,17 +765,10 @@ class _ProviderTile extends StatelessWidget {
                           else
                             l10n.commonBuiltIn,
                         ].join(' · '),
-                        style: tt.bodySmall?.copyWith(
-                          color: configured ? cs.onSurfaceVariant : cs.error,
-                        ),
+                        style: tt.bodySmall?.copyWith(color: configured ? cs.onSurfaceVariant : cs.error),
                       ),
                       if (isLocalCli)
-                        Text(
-                          l10n.modelsCliCloudDetails,
-                          style: tt.bodySmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
+                        Text(l10n.modelsCliCloudDetails, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                     ],
                   ),
                 ),

@@ -134,83 +134,77 @@ void main() {
     await tester.pump();
     expect(bridgeCalls.last.arguments, {'tree': folder, 'renew': true});
     expect(api.requests.last, 'POST /api/sync/resume');
-    api.events.add({'type': 'sync_done', 'data': {'rebind': true}});
+    api.events.add({
+      'type': 'sync_done',
+      'data': {'rebind': true},
+    });
     await tester.pump();
     expect(api.requests.last, 'POST /api/sync/run');
     expect(bridgeCalls, hasLength(3));
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   for (final platform in [TargetPlatform.macOS, TargetPlatform.android]) {
-    testWidgets(
-      'directory picker cancellation, tablet reflow and whole-library save on ${platform.name}',
-      (tester) async {
-        debugDefaultTargetPlatformOverride = platform;
-        final android = platform == TargetPlatform.android;
-        final channel = MethodChannel(
-          android ? 'coursive/android' : 'plugins.flutter.io/file_selector',
-        );
-        final messenger = tester.binding.defaultBinaryMessenger;
-        final path = android ? 'content://provider/tree/selected' : '/sync/Coursive';
-        Object? choice;
-        var picks = 0;
-        messenger.setMockMethodCallHandler(channel, (call) async {
-          expect(call.method, android ? 'pickSyncFolder' : 'getDirectoryPath');
-          picks++;
-          return choice;
-        });
-        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-        tester.view.physicalSize = const Size(1000, 2200);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        Map? saved;
-        Future<dynamic> call(String method, String route, [Object? body]) async {
-          if (method == 'PUT') saved = body as Map;
-          return {'configured': saved != null, ...?saved};
-        }
+    testWidgets('directory picker cancellation, tablet reflow and whole-library save on ${platform.name}', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = platform;
+      final android = platform == TargetPlatform.android;
+      final channel = MethodChannel(android ? 'coursive/android' : 'plugins.flutter.io/file_selector');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final path = android ? 'content://provider/tree/selected' : '/sync/Coursive';
+      Object? choice;
+      var picks = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, android ? 'pickSyncFolder' : 'getDirectoryPath');
+        picks++;
+        return choice;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      tester.view.physicalSize = const Size(1000, 2200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Map? saved;
+      Future<dynamic> call(String method, String route, [Object? body]) async {
+        if (method == 'PUT') saved = body as Map;
+        return {'configured': saved != null, ...?saved};
+      }
 
-        try {
-          await tester.pumpWidget(
-            MaterialApp(
-              home: LibrarySyncPage(api: call, events: const Stream.empty()),
-            ),
-          );
+      try {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: LibrarySyncPage(api: call, events: const Stream.empty()),
+          ),
+        );
+        await settle(tester);
+        await tester.tap(find.text('同步文件夹'));
+        await settle(tester);
+        await tester.tap(find.text('选择同步文件夹'));
+        await settle(tester);
+        expect(saved, isNull);
+        expect(picks, 1);
+        choice = android ? {'local_folder': path, 'bridge_token': 'fixture', 'bridge_url': 'http://127.0.0.1:1'} : path;
+        await tester.tap(find.text('选择同步文件夹'));
+        await settle(tester);
+        expect(find.text(path), findsOneWidget);
+        for (final size in [const Size(800, 1200), const Size(1200, 800), const Size(440, 900)]) {
+          tester.view.physicalSize = size;
           await settle(tester);
-          await tester.tap(find.text('同步文件夹'));
-          await settle(tester);
-          await tester.tap(find.text('选择同步文件夹'));
-          await settle(tester);
-          expect(saved, isNull);
-          expect(picks, 1);
-          choice = android
-              ? {
-                  'local_folder': path,
-                  'bridge_token': 'fixture',
-                  'bridge_url': 'http://127.0.0.1:1',
-                }
-              : path;
-          await tester.tap(find.text('选择同步文件夹'));
-          await settle(tester);
-          expect(find.text(path), findsOneWidget);
-          for (final size in [const Size(800, 1200), const Size(1200, 800), const Size(440, 900)]) {
-            tester.view.physicalSize = size;
-            await settle(tester);
-            expect(tester.takeException(), isNull);
-          }
-          final save = find.widgetWithText(FilledButton, '连接并同步');
-          await tester.ensureVisible(save);
-          await tester.tap(save);
-          await settle(tester);
-          expect(saved?['local_folder'], path);
-          expect(saved?['video'], false);
-          expect(saved!.containsKey('course_ids'), false);
-          expect(saved!.containsKey('url'), false);
-          if (android) expect(saved?['bridge_token'], 'fixture');
-        } finally {
-          await tester.pumpWidget(const SizedBox());
-          debugDefaultTargetPlatformOverride = null;
+          expect(tester.takeException(), isNull);
         }
-      },
-    );
+        final save = find.widgetWithText(FilledButton, '连接并同步');
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await settle(tester);
+        expect(saved?['local_folder'], path);
+        expect(saved?['video'], false);
+        expect(saved!.containsKey('course_ids'), false);
+        expect(saved!.containsKey('url'), false);
+        if (android) expect(saved?['bridge_token'], 'fixture');
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
   }
 }
 
@@ -263,6 +257,5 @@ class _ResumeSyncApi extends Api {
   }
 
   @override
-  Stream<Map<String, dynamic>> sse(String path, {String method = 'GET', Object? body}) =>
-      events.stream;
+  Stream<Map<String, dynamic>> sse(String path, {String method = 'GET', Object? body}) => events.stream;
 }

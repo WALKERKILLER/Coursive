@@ -186,7 +186,9 @@ class ChatMessageModel {
   }
   const ChatMessageModel({
     this.id = '',
-    this.fabricScope, this.fabricStore, this.prefill,
+    this.fabricScope,
+    this.fabricStore,
+    this.prefill,
     this.question,
     this.blocks = const [],
     this.assistant,
@@ -220,8 +222,13 @@ class CanvasTurnLinks {
   const CanvasTurnLinks(
     this.owner, {
     this.anchor,
-    this.prefill, this.pinBlock, this.aside = false, this.reader = false,
-    this.enabled, this.scale, this.viewport,
+    this.prefill,
+    this.pinBlock,
+    this.aside = false,
+    this.reader = false,
+    this.enabled,
+    this.scale,
+    this.viewport,
     this.answerAnchor,
     this.minimumHeight = 0,
     this.branch,

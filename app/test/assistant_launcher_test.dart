@@ -16,8 +16,7 @@ class _SessionsApi extends Api {
   _SessionsApi() : super('http://localhost', 'synthetic');
 
   @override
-  Future<dynamic> get(String path, [Map<String, String>? query]) async =>
-      const [];
+  Future<dynamic> get(String path, [Map<String, String>? query]) async => const [];
 }
 
 class _LauncherApp extends AppState {
@@ -75,10 +74,7 @@ void main() {
         ],
         child: const MaterialApp(
           home: Scaffold(
-            body: Align(
-              alignment: Alignment.bottomRight,
-              child: AssistantLauncher(),
-            ),
+            body: Align(alignment: Alignment.bottomRight, child: AssistantLauncher()),
           ),
         ),
       ),
@@ -129,9 +125,7 @@ void main() {
     );
     await settle(t);
     final page = t.getRect(find.byKey(const Key('page')));
-    final launcher = t.getRect(
-      find.byKey(const ValueKey('shell-assistant-launcher')),
-    );
+    final launcher = t.getRect(find.byKey(const ValueKey('shell-assistant-launcher')));
     expect(launcher.overlaps(page), isFalse);
     expect(launcher.bottom, lessThan(page.top));
     expect(t.takeException(), isNull);
@@ -146,9 +140,7 @@ void main() {
     final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
-    await mouse.moveTo(
-      t.getCenter(find.byKey(const ValueKey('shell-assistant-launcher'))),
-    );
+    await mouse.moveTo(t.getCenter(find.byKey(const ValueKey('shell-assistant-launcher'))));
     await settle(t);
     expect(find.text('问 小 C'), findsOneWidget);
     expect(find.byKey(const ValueKey('shell-assistant-course')), findsNothing);
@@ -159,9 +151,7 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('a course page adds a segment that opens its course agent', (
-    t,
-  ) async {
+  testWidgets('a course page adds a segment that opens its course agent', (t) async {
     screen.set({'screen': '课程', 'course_id': 'OS', 'course': '操作系统'});
     await pump(t);
     expect(find.text('操作系统'), findsOneWidget);
@@ -175,10 +165,7 @@ void main() {
 
   testWidgets('while the bot works the capsule says so instead', (t) async {
     screen.set({'screen': '课程', 'course_id': 'OS', 'course': '操作系统'});
-    assistant.messages = [
-      ChatMessage.user('第 6 讲讲了什么？'),
-      ChatMessage.assistant()..streaming = true,
-    ];
+    assistant.messages = [ChatMessage.user('第 6 讲讲了什么？'), ChatMessage.assistant()..streaming = true];
     await pump(t);
     // The status sweeps while the bot works; let a few frames run.
     await t.pump(const Duration(milliseconds: 500));

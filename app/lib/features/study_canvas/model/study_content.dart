@@ -1,4 +1,5 @@
 import 'dart:ui';
+
 import '../../../core/locator.dart';
 export '../../../core/locator.dart' show StudyAnchor;
 
@@ -32,9 +33,7 @@ class StudyBlock {
     text: '${m['text'] ?? ''}',
     items: (m['items'] as List? ?? []).cast<String>(),
     columns: (m['columns'] as List? ?? []).cast<String>(),
-    rows: [
-      for (final r in m['rows'] as List? ?? []) (r as List).cast<String>(),
-    ],
+    rows: [for (final r in m['rows'] as List? ?? []) (r as List).cast<String>()],
     language: '${m['language'] ?? ''}',
     hint: '${m['hint'] ?? ''}',
     answer: '${m['answer'] ?? ''}',
@@ -92,7 +91,7 @@ class StudyConnection {
     from ?? this.from,
     to ?? this.to,
     label,
-    anchorLink:anchorLink??this.anchorLink?.retarget(from??this.from,to??this.to),
+    anchorLink: anchorLink ?? this.anchorLink?.retarget(from ?? this.from, to ?? this.to),
     fromEdge: fromEdge ?? this.fromEdge,
     toEdge: toEdge ?? this.toEdge,
     color: color,
@@ -102,7 +101,7 @@ class StudyConnection {
 
   Map<String, dynamic> json() => {
     'id': id,
-    if(anchorLink!=null)'anchor_link':anchorLink!.json(),
+    if (anchorLink != null) 'anchor_link': anchorLink!.json(),
     'from': from,
     'to': to,
     'label': label,
@@ -119,16 +118,10 @@ class StudyConnection {
     '${m['label']}',
     anchorLink: AnchorLink.read(m['anchor_link']),
     color: (m['color'] as num?)?.toInt() ?? 0,
-    direction: const {'both', 'none'}.contains(m['direction'])
-        ? m['direction'] as String
-        : 'forward',
+    direction: const {'both', 'none'}.contains(m['direction']) ? m['direction'] as String : 'forward',
     showLabel: m['show_label'] == true,
-    fromEdge: StudyCardEdge.values
-        .where((edge) => edge.name == m['from_edge'])
-        .firstOrNull,
-    toEdge: StudyCardEdge.values
-        .where((edge) => edge.name == m['to_edge'])
-        .firstOrNull,
+    fromEdge: StudyCardEdge.values.where((edge) => edge.name == m['from_edge']).firstOrNull,
+    toEdge: StudyCardEdge.values.where((edge) => edge.name == m['to_edge']).firstOrNull,
   );
 }
 
@@ -148,8 +141,7 @@ class StudySelection {
     'object_id': objectId ?? '',
     'start': start,
     'end': end,
-    if (region != null)
-      'region': [region!.left, region!.top, region!.width, region!.height],
+    if (region != null) 'region': [region!.left, region!.top, region!.width, region!.height],
     'stroke_ids': strokeIds.toList(),
   };
 }

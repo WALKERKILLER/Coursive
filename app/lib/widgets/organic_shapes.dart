@@ -90,8 +90,8 @@ Path shapePath(Float64List radii, Rect rect, {double rotation = 0}) {
 List<Offset> _outline(OrganicShape s) {
   const n = 720;
   List<Offset> polar(double Function(double) r) => [
-        for (var i = 0; i < n; i++) Offset.fromDirection(2 * math.pi * i / n - math.pi / 2, r(2 * math.pi * i / n)),
-      ];
+    for (var i = 0; i < n; i++) Offset.fromDirection(2 * math.pi * i / n - math.pi / 2, r(2 * math.pi * i / n)),
+  ];
   double bump(double t, int k, double p) => math.pow((1 + math.cos(k * t)) / 2, p).toDouble();
   switch (s) {
     case OrganicShape.circle:
@@ -140,7 +140,10 @@ List<Offset> _outline(OrganicShape s) {
     // calm at any size.
     case OrganicShape.pebble:
       // A river stone: wider than tall, a little lopsided.
-      return polar((t) => (1 + 0.035 * math.sin(2 * t + 0.6)) / math.sqrt(math.pow(math.cos(t), 2) + math.pow(math.sin(t) / 0.8, 2)));
+      return polar(
+        (t) =>
+            (1 + 0.035 * math.sin(2 * t + 0.6)) / math.sqrt(math.pow(math.cos(t), 2) + math.pow(math.sin(t) / 0.8, 2)),
+      );
     case OrganicShape.mochi:
       // A soft square that settles toward its base.
       return polar((t) => _superellipse(t, 1, 0.86, 2.7) * (1 - 0.04 * math.cos(t)));

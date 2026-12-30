@@ -10,11 +10,7 @@ import '../../../widgets/ui_fabric/fabric_chrome.dart';
 import '../model/study_shape.dart';
 
 class InkRecognitionDialog extends StatefulWidget {
-  const InkRecognitionDialog({
-    super.key,
-    required this.api,
-    required this.request,
-  });
+  const InkRecognitionDialog({super.key, required this.api, required this.request});
   final Api api;
   final Map<String, dynamic> request;
   @override
@@ -64,10 +60,7 @@ class _InkRecognitionDialogState extends State<InkRecognitionDialog> {
       } else if (out['state'] == 'error' || out['state'] == 'cancelled') {
         finished = true;
         setState(() {
-          error = errorText(
-            ApiError(0, '${out['error'] ?? ''}'),
-            fallback: l10n.studyRecognizeFailed,
-          );
+          error = errorText(ApiError(0, '${out['error'] ?? ''}'), fallback: l10n.studyRecognizeFailed);
           busy = false;
         });
       } else {
@@ -103,22 +96,12 @@ class _InkRecognitionDialogState extends State<InkRecognitionDialog> {
           ? const LinearProgressIndicator()
           : error != null
           ? Text(error!)
-          : TextField(
-              controller: text,
-              minLines: 5,
-              maxLines: 12,
-              maxLength: 200000,
-            ),
+          : TextField(controller: text, minLines: 5, maxLines: 12, maxLength: 200000),
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(l10n.commonCancel),
-      ),
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonCancel)),
       FilledButton(
-        onPressed: busy || error != null
-            ? null
-            : () => Navigator.pop(context, text.text),
+        onPressed: busy || error != null ? null : () => Navigator.pop(context, text.text),
         child: Text(l10n.studyRecognizeInsert),
       ),
     ],
@@ -154,10 +137,7 @@ class _ShapeAnchorDialogState extends State<ShapeAnchorDialog> {
           Expanded(
             child: LayoutBuilder(
               builder: (ctx, constraints) {
-                final scale = math.min(
-                  constraints.maxWidth / bounds.width,
-                  constraints.maxHeight / bounds.height,
-                );
+                final scale = math.min(constraints.maxWidth / bounds.width, constraints.maxHeight / bounds.height);
                 final offset =
                     Offset(
                       (constraints.maxWidth - bounds.width * scale) / 2,
@@ -189,16 +169,11 @@ class _ShapeAnchorDialogState extends State<ShapeAnchorDialog> {
                         target = Offset(target.dx, p.dy);
                       }
                     }
-                    if (anchors.any(
-                      (p) => p != old && (p - target).distance * scale < 4,
-                    )) {
+                    if (anchors.any((p) => p != old && (p - target).distance * scale < 4)) {
                       return;
                     }
                     setState(() {
-                      points = StudyShape(
-                        widget.shape.kind,
-                        baseline!,
-                      ).moveHandle(drag!, target).points;
+                      points = StudyShape(widget.shape.kind, baseline!).moveHandle(drag!, target).points;
                     });
                   },
                   onPanEnd: (_) {
@@ -212,12 +187,7 @@ class _ShapeAnchorDialogState extends State<ShapeAnchorDialog> {
                   },
                   child: CustomPaint(
                     size: constraints.biggest,
-                    painter: _ShapeAnchorPainter(
-                      points,
-                      anchors,
-                      offset,
-                      scale,
-                    ),
+                    painter: _ShapeAnchorPainter(points, anchors, offset, scale),
                   ),
                 );
               },
@@ -227,14 +197,8 @@ class _ShapeAnchorDialogState extends State<ShapeAnchorDialog> {
       ),
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(l10n.commonCancel),
-      ),
-      FilledButton(
-        onPressed: () => Navigator.pop(context, points),
-        child: Text(l10n.commonSave),
-      ),
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonCancel)),
+      FilledButton(onPressed: () => Navigator.pop(context, points), child: Text(l10n.commonSave)),
     ],
   );
 }
@@ -250,11 +214,7 @@ class _ShapeAnchorPainter extends CustomPainter {
       ..color = const Color(0xff42639a)
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
-    final path = Path()
-      ..moveTo(
-        (points.first * scale + offset).dx,
-        (points.first * scale + offset).dy,
-      );
+    final path = Path()..moveTo((points.first * scale + offset).dx, (points.first * scale + offset).dy);
     for (final p in points.skip(1)) {
       final v = p * scale + offset;
       path.lineTo(v.dx, v.dy);
@@ -266,18 +226,10 @@ class _ShapeAnchorPainter extends CustomPainter {
         ..color = const Color(0x3342639a)
         ..strokeWidth = 1;
       for (var x = 0.0; x < size.width; x += 10) {
-        canvas.drawLine(
-          Offset(x, v.dy),
-          Offset(math.min(size.width, x + 4), v.dy),
-          guide,
-        );
+        canvas.drawLine(Offset(x, v.dy), Offset(math.min(size.width, x + 4), v.dy), guide);
       }
       for (var y = 0.0; y < size.height; y += 10) {
-        canvas.drawLine(
-          Offset(v.dx, y),
-          Offset(v.dx, math.min(size.height, y + 4)),
-          guide,
-        );
+        canvas.drawLine(Offset(v.dx, y), Offset(v.dx, math.min(size.height, y + 4)), guide);
       }
       canvas.drawCircle(v, 7, Paint()..color = const Color(0xff42639a));
     }
@@ -306,19 +258,14 @@ class SelectionWidthDialog extends StatelessWidget {
               TextButton(
                 style: TextButton.styleFrom(
                   minimumSize: const Size.fromHeight(44),
-                  shape: RoundedSuperellipseBorder(
-                    borderRadius: Corners.all(Corners.md),
-                  ),
+                  shape: RoundedSuperellipseBorder(borderRadius: Corners.all(Corners.md)),
                 ),
                 onPressed: () => Navigator.pop(context, width),
                 child: Row(
                   children: [
                     SizedBox(
                       width: Space.xl,
-                      child: Text(
-                        '${width.toInt()}',
-                        style: fabricFigures(theme.textTheme.labelLarge!),
-                      ),
+                      child: Text('${width.toInt()}', style: fabricFigures(theme.textTheme.labelLarge!)),
                     ),
                     const SizedBox(width: Space.md),
                     Expanded(
@@ -336,12 +283,7 @@ class SelectionWidthDialog extends StatelessWidget {
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.commonCancel),
-        ),
-      ],
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonCancel))],
     );
   }
 }

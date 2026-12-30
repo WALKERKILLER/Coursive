@@ -8,8 +8,7 @@ function payload(op, path, options) {
 }
 function decode(status, text) {
 	const response = JSON.parse(text);
-	if (status !== 200)
-		throw Object.assign(new Error("Assistant storage: " + response.code), { code: response.code });
+	if (status !== 200) throw Object.assign(new Error("Assistant storage: " + response.code), { code: response.code });
 	return response;
 }
 export function sync(op, path, options) {

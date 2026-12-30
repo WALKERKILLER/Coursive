@@ -21,12 +21,7 @@ class _ShelfHeader extends StatelessWidget {
             children: [
               Text(l10n.panelMaterials, style: context.pageTitleStyle),
               const SizedBox(height: Space.xs),
-              Text(
-                summary,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
+              Text(summary, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
             ],
           ),
           ?actions,
@@ -37,11 +32,7 @@ class _ShelfHeader extends StatelessWidget {
 }
 
 class _ShelfActions extends StatelessWidget {
-  const _ShelfActions({
-    required this.onImport,
-    required this.onCreate,
-    required this.centered,
-  });
+  const _ShelfActions({required this.onImport, required this.onCreate, required this.centered});
   final VoidCallback? onImport, onCreate;
 
   /// Centers the buttons in the empty shelf's card.
@@ -50,9 +41,7 @@ class _ShelfActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const target = Size(48, 48);
-    final padding = EdgeInsets.symmetric(
-      horizontal: context.isCompact ? Space.md : Space.lg,
-    );
+    final padding = EdgeInsets.symmetric(horizontal: context.isCompact ? Space.md : Space.lg);
     return Wrap(
       spacing: Space.sm,
       runSpacing: Space.sm,
@@ -66,10 +55,7 @@ class _ShelfActions extends StatelessWidget {
           label: Text(l10n.spaceImport),
         ),
         OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            minimumSize: target,
-            padding: padding,
-          ),
+          style: OutlinedButton.styleFrom(minimumSize: target, padding: padding),
           onPressed: onCreate,
           child: Text(l10n.localCourseCreate),
         ),
@@ -103,30 +89,17 @@ class _EmptyShelf extends StatelessWidget {
         padding: const EdgeInsets.all(Space.lg),
         child: Card.filled(
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: Space.lg,
-              vertical: Space.xxl,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xxl),
             child: Column(
               children: [
-                Icon(
-                  Icons.library_books_outlined,
-                  size: 48,
-                  color: theme.colorScheme.primary,
-                ),
+                Icon(Icons.library_books_outlined, size: 48, color: theme.colorScheme.primary),
                 const SizedBox(height: Space.lg),
-                Text(
-                  l10n.coursesEmptyTitle,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleLarge,
-                ),
+                Text(l10n.coursesEmptyTitle, textAlign: TextAlign.center, style: theme.textTheme.titleLarge),
                 const SizedBox(height: Space.sm),
                 Text(
                   l10n.coursesEmptyBody,
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: Space.xl),
                 actions,
@@ -154,15 +127,10 @@ class _UnfiledHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                l10n.shelfUnfiled,
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-              ),
+              Text(l10n.shelfUnfiled, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
               Text(
                 l10n.shelfUnfiledHint,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ],
           ),
@@ -219,10 +187,7 @@ class _UnfiledItem extends StatelessWidget {
     onTap: onOpen,
     trailing: [
       if (onMove == null)
-        const Padding(
-          padding: EdgeInsets.all(Space.md),
-          child: Icon(Icons.chevron_right_rounded),
-        )
+        const Padding(padding: EdgeInsets.all(Space.md), child: Icon(Icons.chevron_right_rounded))
       else
         TextButton.icon(
           style: TextButton.styleFrom(minimumSize: const Size(48, 48)),

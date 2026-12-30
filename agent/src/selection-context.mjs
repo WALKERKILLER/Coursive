@@ -15,12 +15,27 @@ export function validSelection(s) {
 	if (!ref(card_id) || typeof quote !== "string" || !quote.trim() || quote.length > 8192) return false;
 	const only = (...keys) => Object.keys(s).every((k) => ["kind", "card_id", "quote", ...keys].includes(k));
 	if (kind === "subtitle") {
-		return only("media_ref", "start_ms", "end_ms", "sentence") && ref(s.media_ref) &&
-			offset(s.start_ms) && offset(s.end_ms) && s.start_ms < s.end_ms &&
-			(!Object.hasOwn(s, "sentence") || (typeof s.sentence === "string" && s.sentence.length <= 8192 && s.sentence.includes(quote)));
+		return (
+			only("media_ref", "start_ms", "end_ms", "sentence") &&
+			ref(s.media_ref) &&
+			offset(s.start_ms) &&
+			offset(s.end_ms) &&
+			s.start_ms < s.end_ms &&
+			(!Object.hasOwn(s, "sentence") ||
+				(typeof s.sentence === "string" && s.sentence.length <= 8192 && s.sentence.includes(quote)))
+		);
 	}
-	if (!Array.isArray(range) || range.length !== 2 || !range.every(offset) || range[1] - range[0] !== quote.length) return false;
+	if (!Array.isArray(range) || range.length !== 2 || !range.every(offset) || range[1] - range[0] !== quote.length)
+		return false;
 	if (kind === "markdown") return only("utf16_range");
-	return kind === "pdf" && only("utf16_range", "page", "rects") && offset(s.page) && s.page > 0 &&
-		Array.isArray(rects) && rects.length >= 1 && rects.length <= 1024 && rects.every(box);
+	return (
+		kind === "pdf" &&
+		only("utf16_range", "page", "rects") &&
+		offset(s.page) &&
+		s.page > 0 &&
+		Array.isArray(rects) &&
+		rects.length >= 1 &&
+		rects.length <= 1024 &&
+		rects.every(box)
+	);
 }

@@ -21,21 +21,13 @@ export 'home_greeting.dart' show GreetingTile;
 /// the cell it was given. Each module has a layout per [TileForm]: one
 /// figure on a small square, a row of items on a strip, the full module
 /// under a header on larger tiles.
-Widget buildHomeModule(
-  BuildContext context,
-  HomeTile tile, {
-  VoidCallback? onCustomize,
-}) {
+Widget buildHomeModule(BuildContext context, HomeTile tile, {VoidCallback? onCustomize}) {
   final form = tile.size.form;
   return switch (tile.module) {
     HomeModule.greeting => GreetingTile(form: form, onCustomize: onCustomize),
     HomeModule.quote => Selector<UserProfile, String>(
       selector: (_, profile) => profile.quoteTypes.join(),
-      builder: (_, categories, _) => HomeQuoteTile(
-        key: ValueKey(categories),
-        form: form,
-        categories: categories,
-      ),
+      builder: (_, categories, _) => HomeQuoteTile(key: ValueKey(categories), form: form, categories: categories),
     ),
     HomeModule.canvases => HomeTileFrame(
       module: tile.module,

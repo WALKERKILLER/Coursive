@@ -5,20 +5,9 @@ import 'package:crypto/crypto.dart';
 import '../../core/markdown_fences.dart';
 import 'fabric_details.dart';
 
-export '../../core/markdown_fences.dart'
-    show fabricFenceMarker, closesFabricFence;
+export '../../core/markdown_fences.dart' show fabricFenceMarker, closesFabricFence;
 
-const fabricKinds = {
-  'steps',
-  'formula',
-  'plot',
-  'check',
-  'cards',
-  'compare',
-  'flow',
-  'actions',
-  'ref',
-};
+const fabricKinds = {'steps', 'formula', 'plot', 'check', 'cards', 'compare', 'flow', 'actions', 'ref'};
 const maxFabricBlocks = 4;
 const _maxBytes = 4096;
 const _maxLines = 64;
@@ -26,16 +15,11 @@ final _blockMarker = RegExp(r'ui:|[\[<|]');
 final _language = RegExp(r'^ui:([^\s]+)');
 final _title = RegExp(r'(\s|^)title\s*=\s*"([^"]*)"');
 final _field = RegExp(r'^([a-zA-Z_]\w*(?:\s+\w+)?)\s*[:：]\s*(.*)$');
-final fabricEdge = RegExp(
-  r'^([\w-]+)(?:\[(.*?)\])?\s*->\s*([\w-]+)(?:\[(.*?)\])?\s*(?:[:：]\s*(.*))?$',
-);
+final fabricEdge = RegExp(r'^([\w-]+)(?:\[(.*?)\])?\s*->\s*([\w-]+)(?:\[(.*?)\])?\s*(?:[:：]\s*(.*))?$');
 
 final _compactRef = RegExp(r'^kind\s*[:：]\s*(\w+)\s+id\s*[:：]\s*(\S+)$');
 final _bullet = RegExp(r'^(?:[-*]|\d+[.)])\s+');
-final _callout = RegExp(
-  r'^ *> *\[!(theorem|proof|pitfall|tip|example|warning)\](-?) *(.*)$',
-  caseSensitive: false,
-);
+final _callout = RegExp(r'^ *> *\[!(theorem|proof|pitfall|tip|example|warning)\](-?) *(.*)$', caseSensitive: false);
 final _task = RegExp(r'^ *[-*+] +\[([xX ])\] +(.*)$');
 final _separator = RegExp(r'^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$');
 final fabricMarkers = RegExp(r'\[\[(?:e|next):[^\]\n]*\]\]');
@@ -84,8 +68,7 @@ class FabricBlock {
   final int start, index;
   final bool closed, fallback, tier0;
   int get end => start + source.length;
-  Iterable<String> values(String key) =>
-      fields.where((f) => f.$1 == key).map((f) => f.$2);
+  Iterable<String> values(String key) => fields.where((f) => f.$1 == key).map((f) => f.$2);
   String value(String key) => values(key).firstOrNull ?? '';
   String get title => value('title');
   String get fallbackTitle {
@@ -103,9 +86,7 @@ class FabricBlock {
   (String, String)? get reference {
     if (kind != 'ref' || !closed || fallback) return null;
     final type = value('kind'), id = value('id');
-    if (!const {'quiz', 'timeline', 'plugin'}.contains(type) ||
-        id.isEmpty ||
-        id.length > 160) {
+    if (!const {'quiz', 'timeline', 'plugin'}.contains(type) || id.isEmpty || id.length > 160) {
       return null;
     }
     return (type, id);
@@ -127,9 +108,7 @@ class FabricBlock {
   }
 
   int fieldOffset(String field, int at) {
-    if (tier0 &&
-        source.trimLeft().startsWith('>') &&
-        field == values('').firstOrNull) {
+    if (tier0 && source.trimLeft().startsWith('>') && field == values('').firstOrNull) {
       final lines = _quotedLines;
       var low = 0, high = lines.length;
       while (low + 1 < high) {
@@ -151,26 +130,14 @@ class FabricBlock {
   late final int _occurrence;
   late final hash = _occurrence == 0
       ? _digest
-      : sha256
-            .convert(utf8.encode('$_digest/$_occurrence'))
-            .toString()
-            .substring(0, 16);
+      : sha256.convert(utf8.encode('$_digest/$_occurrence')).toString().substring(0, 16);
   late final _digest = sha256
-      .convert(
-        utf8.encode(
-          source.replaceAll(fabricMarkers, '').replaceAll('\r\n', '\n').trim(),
-        ),
-      )
+      .convert(utf8.encode(source.replaceAll(fabricMarkers, '').replaceAll('\r\n', '\n').trim()))
       .toString()
       .substring(0, 16);
 }
 
-List<FabricField> parseFabricLines(
-  String body, {
-  String header = '',
-  String kind = '',
-  bool closed = true,
-}) {
+List<FabricField> parseFabricLines(String body, {String header = '', String kind = '', bool closed = true}) {
   final title = _title.firstMatch(header);
   final fields = <FabricField>[if (title != null) ('title', title[2]!)];
   final lines = body.split('\n');
@@ -192,8 +159,7 @@ List<FabricField> parseFabricLines(
       fields.add(('', item));
       continue;
     }
-    if (m != null &&
-        (item == line || const {'ask', 'seek', 'open_source'}.contains(m[1]))) {
+    if (m != null && (item == line || const {'ask', 'seek', 'open_source'}.contains(m[1]))) {
       final key = m[1]!.replaceAll(RegExp(r'\s+'), ' ');
       final lower = key.toLowerCase();
       var value = m[2]!.trim();
@@ -208,10 +174,7 @@ List<FabricField> parseFabricLines(
         }
         value = tex.join('\n').trim();
       }
-      fields.add((
-        lower.startsWith('param ') ? 'param ${key.substring(6)}' : lower,
-        value,
-      ));
+      fields.add((lower.startsWith('param ') ? 'param ${key.substring(6)}' : lower, value));
     } else {
       fields.add(('', item));
     }
@@ -247,12 +210,7 @@ class FabricIndex {
   int preceding = 0;
   Map<int, int> add(String text) {
     final repeats = <int, int>{};
-    for (final b in fabricBlocks(
-      text,
-      tier0: true,
-      counts: _counts,
-      preceding: preceding,
-    )) {
+    for (final b in fabricBlocks(text, tier0: true, counts: _counts, preceding: preceding)) {
       if (!b.tier0) preceding++;
       if (b._occurrence > 0) repeats[b.start] = b._occurrence;
     }
@@ -260,12 +218,7 @@ class FabricIndex {
   }
 }
 
-Iterable<FabricBlock> _parse(
-  String text,
-  int preceding,
-  bool tier0,
-  bool streaming,
-) sync* {
+Iterable<FabricBlock> _parse(String text, int preceding, bool tier0, bool streaming) sync* {
   final lines = text.split('\n');
   final details = tier0 ? markdownDisclosures(text) : const <int, Disclosure>{};
   var offset = 0;
@@ -274,13 +227,10 @@ Iterable<FabricBlock> _parse(
     String take() {
       final value = lines[i++];
       offset += value.length + (i < lines.length ? 1 : 0);
-      return value.endsWith('\r')
-          ? value.substring(0, value.length - 1)
-          : value;
+      return value.endsWith('\r') ? value.substring(0, value.length - 1) : value;
     }
 
-    String source() =>
-        text.substring(start, offset).replaceFirst(RegExp(r'\r?\n$'), '');
+    String source() => text.substring(start, offset).replaceFirst(RegExp(r'\r?\n$'), '');
     final line = take();
     final fence = markdownFence(line);
     if (fence != null) {
@@ -310,21 +260,12 @@ Iterable<FabricBlock> _parse(
           utf8.encode(header).length > _maxBytes ||
           body.length > _maxBytes ||
           utf8.encode(body).length > _maxBytes ||
-          '\n'.allMatches(body).length +
-                  (closed || !body.endsWith('\n') ? 1 : 0) >
-              _maxLines;
+          '\n'.allMatches(body).length + (closed || !body.endsWith('\n') ? 1 : 0) > _maxLines;
       yield FabricBlock(
         kind,
         closed ? source() : text.substring(start),
         body,
-        invalid
-            ? []
-            : parseFabricLines(
-                body,
-                header: header,
-                kind: kind,
-                closed: closed || !streaming,
-              ),
+        invalid ? [] : parseFabricLines(body, header: header, kind: kind, closed: closed || !streaming),
         start: start,
         index: index,
         closed: closed,
@@ -333,29 +274,16 @@ Iterable<FabricBlock> _parse(
       continue;
     }
     if (!tier0) continue;
-    FabricBlock upgrade(String kind, List<FabricField> fields) => FabricBlock(
-      kind,
-      source(),
-      source(),
-      fields,
-      start: start,
-      index: preceding,
-      tier0: true,
-    );
+    FabricBlock upgrade(String kind, List<FabricField> fields) =>
+        FabricBlock(kind, source(), source(), fields, start: start, index: preceding, tier0: true);
     final call = _callout.firstMatch(line);
     final task = _task.firstMatch(line);
     if (call != null) {
       final content = <String>[];
-      while (i < lines.length &&
-          lines[i].trimLeft().startsWith('>') &&
-          !_callout.hasMatch(lines[i])) {
+      while (i < lines.length && lines[i].trimLeft().startsWith('>') && !_callout.hasMatch(lines[i])) {
         content.add(take().replaceFirst(RegExp(r'^ *> ?'), ''));
       }
-      yield upgrade(call[1]!.toLowerCase(), [
-        ('title', call[3]!),
-        ('collapsed', call[2]!),
-        ('', content.join('\n')),
-      ]);
+      yield upgrade(call[1]!.toLowerCase(), [('title', call[3]!), ('collapsed', call[2]!), ('', content.join('\n'))]);
     } else if (task != null) {
       yield upgrade('task', [('checked', task[1]!.trim()), ('', task[2]!)]);
     } else if (details[start] case final disclosure?) {
@@ -367,11 +295,7 @@ Iterable<FabricBlock> _parse(
         'details',
         raw,
         raw,
-        [
-          ('title', disclosure.title),
-          ('collapsed', '-'),
-          ('', disclosure.body),
-        ],
+        [('title', disclosure.title), ('collapsed', '-'), ('', disclosure.body)],
         start: start,
         index: preceding,
         tier0: true,
@@ -382,9 +306,7 @@ Iterable<FabricBlock> _parse(
         lines[i + 1].contains('|')) {
       take();
       final rows = <FabricField>[('cols', line)];
-      while (i < lines.length &&
-          lines[i].contains('|') &&
-          markdownFence(lines[i]) == null) {
+      while (i < lines.length && lines[i].contains('|') && markdownFence(lines[i]) == null) {
         rows.add(('', take()));
       }
       // The GFM separator is markup, not a row. Keep a single record in

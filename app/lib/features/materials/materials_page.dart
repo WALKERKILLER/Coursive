@@ -106,22 +106,17 @@ class _MaterialsPageState extends State<MaterialsPage> {
         return;
       }
       final active = catalog.where((s) => s.state == 'active');
-      final owner = active.singleWhere((s)=>s.personal);
-      if(!mounted || request!=version) return;
-      personal=owner.id;
+      final owner = active.singleWhere((s) => s.personal);
+      if (!mounted || request != version) return;
+      personal = owner.id;
       final folder = await api.listCanvasFolder(personal);
       final ids = owner.canvases.toSet();
-      final rows = ids.isEmpty
-          ? const <Map>[]
-          : (await api.listCanvases() as List).cast<Map>();
+      final rows = ids.isEmpty ? const <Map>[] : (await api.listCanvases() as List).cast<Map>();
       if (!mounted || request != version) return;
       final originals = List<Map>.from(folder['items'] as Iterable<Object?>);
       final loose = rows.where((row) => ids.contains(row['id'])).toList();
       setState(() {
-        activeCourses = active
-            .map((s) => s.courseId)
-            .whereType<String>()
-            .toSet();
+        activeCourses = active.map((s) => s.courseId).whereType<String>().toSet();
         files = originals;
         directory = folder['library_dir'] as String? ?? '';
         notebooks = loose;
@@ -129,20 +124,12 @@ class _MaterialsPageState extends State<MaterialsPage> {
       });
     } catch (error) {
       if (!mounted || request != version) return;
-      setState(
-        () => loadError = error is ApiError && error.status == 422
-            ? l10n.spaceDamaged
-            : l10n.spaceUnavailable,
-      );
+      setState(() => loadError = error is ApiError && error.status == 422 ? l10n.spaceDamaged : l10n.spaceUnavailable);
     }
   }
 
   List<Course> _courses(AppState app, UiPrefs prefs) => sortCourses(
-    app.courses.where(
-      (c) =>
-          (activeCourses?.contains(c.id) ?? true) &&
-          (!c.hidden || prefs.courseShowHidden),
-    ),
+    app.courses.where((c) => (activeCourses?.contains(c.id) ?? true) && (!c.hidden || prefs.courseShowHidden)),
     prefs,
   );
 
@@ -195,8 +182,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
   Future<void> _import() async {
     final target = await _destination(importing: true);
     if (!mounted || target == null || !connected) return;
-    if (await importMaterials(context, owner: target, pick: widget.pickFiles) &&
-        mounted) {
+    if (await importMaterials(context, owner: target, pick: widget.pickFiles) && mounted) {
       await _refresh();
     }
   }
@@ -215,19 +201,13 @@ class _MaterialsPageState extends State<MaterialsPage> {
         canvasId: canvas,
       );
       if (!mounted) return;
-      showToast(
-        context,
-        l10n.shelfMoved(course.title),
-        kind: ToastKind.success,
-      );
+      showToast(context, l10n.shelfMoved(course.title), kind: ToastKind.success);
       await _refresh();
     } catch (error) {
       if (mounted) {
         showToast(
           context,
-          error is ApiError && error.status == 409
-              ? l10n.shelfMoveConflict
-              : l10n.shelfMoveFailed,
+          error is ApiError && error.status == 409 ? l10n.shelfMoveConflict : l10n.shelfMoveFailed,
           kind: ToastKind.error,
         );
       }
@@ -237,9 +217,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
   }
 
   void _openCourse(Course course) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => CoursePage(courseId: course.id)),
-    );
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CoursePage(courseId: course.id)));
   }
 
   Future<void> _openFolder([String initial = '']) async {
@@ -280,11 +258,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
       );
     } catch (_) {
       if (mounted) {
-        showToast(
-          context,
-          l10n.studyOriginalUnavailable,
-          kind: ToastKind.warning,
-        );
+        showToast(context, l10n.studyOriginalUnavailable, kind: ToastKind.warning);
       }
     }
   }
@@ -292,14 +266,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
   Widget _search(AppState app, List<Course> courses) {
     final q = query.toLowerCase();
     final matches = courses
-        .where(
-          (c) => [
-            c.title,
-            c.rawTitle,
-            c.teacher,
-            ...c.teachers,
-          ].any((v) => v.toLowerCase().contains(q)),
-        )
+        .where((c) => [c.title, c.rawTitle, c.teacher, ...c.teachers].any((v) => v.toLowerCase().contains(q)))
         .toList();
     return Column(
       children: [
@@ -313,19 +280,12 @@ class _MaterialsPageState extends State<MaterialsPage> {
               separatorBuilder: (_, _) => const SizedBox(width: Space.sm),
               itemBuilder: (_, i) => SizedBox(
                 width: 280,
-                child: CourseRow(
-                  course: matches[i],
-                  onTap: () => _openCourse(matches[i]),
-                ),
+                child: CourseRow(course: matches[i], onTap: () => _openCourse(matches[i])),
               ),
             ),
           ),
         Expanded(
-          child: UnifiedResults(
-            api: app.api,
-            query: query,
-            hasCourseMatches: matches.isNotEmpty,
-          ),
+          child: UnifiedResults(api: app.api, query: query, hasCourseMatches: matches.isNotEmpty),
         ),
       ],
     );
@@ -337,37 +297,24 @@ class _MaterialsPageState extends State<MaterialsPage> {
     final prefs = context.watch<UiPrefs>();
     final courses = _courses(app, prefs);
     final count = files.length + notebooks.length;
-    final showCourses = app.courses.any(
-      (c) => activeCourses?.contains(c.id) ?? true,
-    );
+    final showCourses = app.courses.any((c) => activeCourses?.contains(c.id) ?? true);
     final empty = !showCourses && count == 0;
     final theme = Theme.of(context);
     final pad = context.isCompact ? Space.md : Space.lg;
     final actions = _ShelfActions(
       onImport: connected ? _import : null,
-      onCreate: connected
-          ? () => startLocalCourse(context, onCreated: (_) => _refresh())
-          : null,
+      onCreate: connected ? () => startLocalCourse(context, onCreated: (_) => _refresh()) : null,
       centered: empty,
     );
-    final error =
-        loadError ?? (app.coursesError == null ? null : l10n.spaceUnavailable);
+    final error = loadError ?? (app.coursesError == null ? null : l10n.spaceUnavailable);
     return Theme(
-      data: theme.copyWith(
-        visualDensity: VisualDensity.standard,
-        materialTapTargetSize: MaterialTapTargetSize.padded,
-      ),
+      data: theme.copyWith(visualDensity: VisualDensity.standard, materialTapTargetSize: MaterialTapTargetSize.padded),
       child: Column(
         children: [
           ContentWidth(
             max: 1280,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                pad,
-                Space.md,
-                context.isCompact ? pad : 104,
-                Space.md,
-              ),
+              padding: EdgeInsets.fromLTRB(pad, Space.md, context.isCompact ? pad : 104, Space.md),
               child: SearchBar(
                 constraints: const BoxConstraints(minHeight: 52),
                 leading: const Icon(Icons.search),
@@ -388,9 +335,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
                 : query.isNotEmpty
                 ? _search(app, courses)
                 : ListView(
-                    padding: EdgeInsets.only(
-                      bottom: Space.huge + MediaQuery.paddingOf(context).bottom,
-                    ),
+                    padding: EdgeInsets.only(bottom: Space.huge + MediaQuery.paddingOf(context).bottom),
                     children: [
                       ContentWidth(
                         max: 1280,
@@ -401,10 +346,8 @@ class _MaterialsPageState extends State<MaterialsPage> {
                             summary: empty
                                 ? l10n.shelfStart
                                 : [
-                                    if (showCourses)
-                                      l10n.coursesCount(courses.length),
-                                    if (count > 0)
-                                      l10n.shelfUnfiledCount(count),
+                                    if (showCourses) l10n.coursesCount(courses.length),
+                                    if (count > 0) l10n.shelfUnfiledCount(count),
                                   ].join(' · '),
                             actions: empty ? null : actions,
                           ),
@@ -415,11 +358,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
                       if (showCourses)
                         ContentWidth(
                           max: 1280,
-                          child: CourseCollection(
-                            embedded: true,
-                            onOpen: _openCourse,
-                            visibleIds: activeCourses,
-                          ),
+                          child: CourseCollection(embedded: true, onOpen: _openCourse, visibleIds: activeCourses),
                         ),
                       if (count > 0) ...[
                         ContentWidth(
@@ -438,15 +377,9 @@ class _MaterialsPageState extends State<MaterialsPage> {
                                 for (final item in files)
                                   _UnfiledItem(
                                     path: item['path'] as String?,
-                                    kind: MaterialKind.of(
-                                      item['path'] as String,
-                                      directory: item['directory'] == true,
-                                    ),
+                                    kind: MaterialKind.of(item['path'] as String, directory: item['directory'] == true),
                                     meta: materialMeta(
-                                      MaterialKind.of(
-                                        item['path'] as String,
-                                        directory: item['directory'] == true,
-                                      ),
+                                      MaterialKind.of(item['path'] as String, directory: item['directory'] == true),
                                       item,
                                     ),
                                     onOpen: () => item['directory'] == true
@@ -458,9 +391,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
                                   ),
                                 for (final item in notebooks)
                                   _UnfiledItem(
-                                    title:
-                                        item['title'] as String? ??
-                                        l10n.canvasUntitled,
+                                    title: item['title'] as String? ?? l10n.canvasUntitled,
                                     kind: MaterialKind.canvas,
                                     meta: l10n.fileKindCanvas,
                                     onOpen: () => openCanvasSummary(context, item),
@@ -529,9 +460,7 @@ class _LibraryIndexState extends State<_LibraryIndex> {
                   children: [
                     Text(l10n.shelfIndexFailed),
                     TextButton(
-                      onPressed: () => setState(
-                        () => library = widget.api.get('/api/library'),
-                      ),
+                      onPressed: () => setState(() => library = widget.api.get('/api/library')),
                       child: Text(l10n.commonRetry),
                     ),
                   ],
@@ -561,14 +490,8 @@ class _LibraryIndexState extends State<_LibraryIndex> {
       ),
     ),
     actions: [
-      TextButton(
-        onPressed: rebuilding ? null : rebuild,
-        child: Text(l10n.libraryReindex),
-      ),
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(l10n.commonClose),
-      ),
+      TextButton(onPressed: rebuilding ? null : rebuild, child: Text(l10n.libraryReindex)),
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonClose)),
     ],
   );
 }

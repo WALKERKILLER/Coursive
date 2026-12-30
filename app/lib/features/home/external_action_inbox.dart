@@ -1,4 +1,5 @@
 import '../../core/api.dart' show DaemonEvent, errorText;
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -12,11 +13,7 @@ import '../../widgets/states.dart';
 
 /// Surfaces pending requests even when the app started without a canvas.
 class ExternalActionInbox with WidgetsBindingObserver {
-  ExternalActionInbox(
-    this.app,
-    this.context, {
-    this.navigate = openCanvasSummary,
-  }) {
+  ExternalActionInbox(this.app, this.context, {this.navigate = openCanvasSummary}) {
     WidgetsBinding.instance.addObserver(this);
     FocusManager.instance.addListener(_onRouteActivity);
     _events = app.events.listen((event) {
@@ -74,15 +71,12 @@ class ExternalActionInbox with WidgetsBindingObserver {
 
   OverlayState? _overlay() {
     if (_closed || !context.mounted) return null;
-    return Overlay.maybeOf(context, rootOverlay: true) ??
-        Overlay.maybeOf(context);
+    return Overlay.maybeOf(context, rootOverlay: true) ?? Overlay.maybeOf(context);
   }
 
   Route<dynamic>? _topRoute() {
     if (_closed || !context.mounted) return null;
-    final nav =
-        Navigator.maybeOf(context, rootNavigator: true) ??
-        Navigator.maybeOf(context);
+    final nav = Navigator.maybeOf(context, rootNavigator: true) ?? Navigator.maybeOf(context);
     Route<dynamic>? top;
     nav?.popUntil((route) {
       top = route;
@@ -112,10 +106,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
     }
     final top = _topRoute();
     _lastTopRoute = top;
-    final popupBarrier =
-        (top is PopupRoute && top.overlayEntries.isNotEmpty)
-            ? top.overlayEntries.first
-            : null;
+    final popupBarrier = (top is PopupRoute && top.overlayEntries.isNotEmpty) ? top.overlayEntries.first : null;
     _hiddenByPopup = top is PopupRoute;
     overlay.insert(entry, below: popupBarrier);
     return true;
@@ -130,10 +121,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
     if (identical(top, _lastTopRoute) && isPopup == _hiddenByPopup) return;
     _lastTopRoute = top;
     _hiddenByPopup = isPopup;
-    final popupBarrier =
-        (top is PopupRoute && top.overlayEntries.isNotEmpty)
-            ? top.overlayEntries.first
-            : null;
+    final popupBarrier = (top is PopupRoute && top.overlayEntries.isNotEmpty) ? top.overlayEntries.first : null;
     for (final entry in [_bannerEntry, _scheduleEntry]) {
       if (entry == null) continue;
       entry.remove();
@@ -191,17 +179,11 @@ class ExternalActionInbox with WidgetsBindingObserver {
         if (_closed || !context.mounted) return;
         final nav = requests
             .whereType<Map>()
-            .where(
-              (r) =>
-                  r['approved'] == true &&
-                  (r['action'] == 'create_canvas' ||
-                      r['action'] == 'open_canvas'),
-            )
+            .where((r) => r['approved'] == true && (r['action'] == 'create_canvas' || r['action'] == 'open_canvas'))
             .firstOrNull;
         if (nav == null) {
           _opening = null;
-        } else if (nav['request_id'] != _opening &&
-            nav['canvas_id'] is String) {
+        } else if (nav['request_id'] != _opening && nav['canvas_id'] is String) {
           _opening = nav['request_id'] as String?;
           unawaited(
             navigate(context, {
@@ -214,10 +196,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
             }),
           );
         }
-        final reviews = requests
-            .whereType<Map>()
-            .where((r) => r['approved'] != true)
-            .toList();
+        final reviews = requests.whereType<Map>().where((r) => r['approved'] != true).toList();
         if (_shown != null && !reviews.any((r) => _requestKey(r) == _shown)) {
           _clearBanner();
         }
@@ -253,13 +232,10 @@ class ExternalActionInbox with WidgetsBindingObserver {
     final cs = theme.colorScheme;
     final tt = theme.textTheme;
     final id = request['request_id'] as String;
-    final cloud =
-        request['challenge'] is String &&
-        const {'provider', 'upload'}.contains(request['phase']);
+    final cloud = request['challenge'] is String && const {'provider', 'upload'}.contains(request['phase']);
     final canTrust =
         request['action'] == 'open_canvas' ||
-        (request['action'] == 'create_canvas' &&
-            request['input']?['open_in_app'] != false);
+        (request['action'] == 'create_canvas' && request['input']?['open_in_app'] != false);
 
     void toggle() {
       _collapsed = !_collapsed;
@@ -284,9 +260,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                     shadowColor: cs.shadow.withValues(alpha: 0.14),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(999),
-                      side: BorderSide(
-                        color: cs.outlineVariant.withValues(alpha: 0.65),
-                      ),
+                      side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.65)),
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: Padding(
@@ -294,25 +268,15 @@ class ExternalActionInbox with WidgetsBindingObserver {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            Icons.notifications_active_outlined,
-                            size: 16,
-                            color: cs.primary,
-                          ),
+                          Icon(Icons.notifications_active_outlined, size: 16, color: cs.primary),
                           const SizedBox(width: 8),
-                          Text(
-                            l.bridgeSessions,
-                            style: tt.labelLarge?.copyWith(color: cs.onSurface),
-                          ),
+                          Text(l.bridgeSessions, style: tt.labelLarge?.copyWith(color: cs.onSurface)),
                           const SizedBox(width: 4),
                           TextButton(
                             onPressed: toggle,
                             style: TextButton.styleFrom(
                               visualDensity: VisualDensity.compact,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               minimumSize: Size.zero,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
@@ -331,9 +295,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                       shadowColor: cs.shadow.withValues(alpha: 0.15),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(
-                          color: cs.outlineVariant.withValues(alpha: 0.65),
-                        ),
+                        side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.65)),
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: Padding(
@@ -349,15 +311,11 @@ class ExternalActionInbox with WidgetsBindingObserver {
                                   width: 30,
                                   height: 30,
                                   decoration: BoxDecoration(
-                                    color: cs.primaryContainer.withValues(
-                                      alpha: 0.75,
-                                    ),
+                                    color: cs.primaryContainer.withValues(alpha: 0.75),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Icon(
-                                    cloud
-                                        ? Icons.cloud_upload_outlined
-                                        : Icons.verified_user_outlined,
+                                    cloud ? Icons.cloud_upload_outlined : Icons.verified_user_outlined,
                                     size: 17,
                                     color: cs.onPrimaryContainer,
                                   ),
@@ -366,21 +324,15 @@ class ExternalActionInbox with WidgetsBindingObserver {
                                 Expanded(
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       ExternalActionDetails(request: request),
-                                      if (canTrust &&
-                                          request['remember_canvas'] == true)
+                                      if (canTrust && request['remember_canvas'] == true)
                                         Padding(
-                                          padding: const EdgeInsets.only(
-                                            top: 4,
-                                          ),
+                                          padding: const EdgeInsets.only(top: 4),
                                           child: Text(
                                             l.deskTrustRememberReview,
-                                            style: tt.bodySmall?.copyWith(
-                                              color: cs.onSurfaceVariant,
-                                            ),
+                                            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                                           ),
                                         ),
                                     ],
@@ -398,10 +350,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                                     _bannerEntry?.markNeedsBuild();
                                   },
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 6,
-                                    ),
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                     decoration: BoxDecoration(
                                       color: cs.surfaceContainerLow,
                                       borderRadius: BorderRadius.circular(10),
@@ -413,11 +362,8 @@ class ExternalActionInbox with WidgetsBindingObserver {
                                           height: 20,
                                           child: Checkbox(
                                             value: _trusted,
-                                            visualDensity:
-                                                VisualDensity.compact,
-                                            materialTapTargetSize:
-                                                MaterialTapTargetSize
-                                                    .shrinkWrap,
+                                            visualDensity: VisualDensity.compact,
+                                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                             onChanged: (value) {
                                               _trusted = value == true;
                                               _bannerEntry?.markNeedsBuild();
@@ -432,9 +378,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                                               l.bridgeTrustCanvas,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: tt.bodySmall?.copyWith(
-                                                color: cs.onSurface,
-                                              ),
+                                              style: tt.bodySmall?.copyWith(color: cs.onSurface),
                                             ),
                                           ),
                                         ),
@@ -453,38 +397,22 @@ class ExternalActionInbox with WidgetsBindingObserver {
                                 children: [
                                   TextButton(
                                     onPressed: toggle,
-                                    style: TextButton.styleFrom(
-                                      visualDensity: VisualDensity.compact,
-                                    ),
+                                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                                     child: Text(l.folderSyncLater),
                                   ),
                                   TextButton(
                                     onPressed: () => _decide(id, 'dismiss'),
-                                    style: TextButton.styleFrom(
-                                      visualDensity: VisualDensity.compact,
-                                    ),
+                                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                                     child: Text(l.commonIgnore),
                                   ),
                                   FilledButton(
-                                    onPressed: () => cloud
-                                        ? _reviewCloud(request)
-                                        : _decide(
-                                            id,
-                                            'accept',
-                                            trust: _trusted,
-                                          ),
+                                    onPressed: () =>
+                                        cloud ? _reviewCloud(request) : _decide(id, 'accept', trust: _trusted),
                                     style: FilledButton.styleFrom(
                                       visualDensity: VisualDensity.compact,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 8,
-                                      ),
+                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                                     ),
-                                    child: Text(
-                                      cloud
-                                          ? l.bridgeCloudReview
-                                          : l.bridgeConfirm,
-                                    ),
+                                    child: Text(cloud ? l.bridgeCloudReview : l.bridgeConfirm),
                                   ),
                                 ],
                               ),
@@ -508,35 +436,34 @@ class ExternalActionInbox with WidgetsBindingObserver {
     bool remember = false;
     final yes = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, update) => AlertDialog(
-        title: Text(provider ? l.bridgeCloudProvider : l.bridgeCloudUpload),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(provider ? l.bridgeCloudHelp : l.bridgeUploadHelp),
-            const SizedBox(height: 12),
-            ExternalActionDetails(request: request),
-            if (request['can_remember_cloud'] == true)
-              CheckboxListTile(
-                title: Text(l.deskRememberCloud),
-                subtitle: Text('${request['preparation']?['course_id'] ?? ''}'),
-                value: remember,
-                onChanged: (v) => update(() => remember = v ?? false),
-              ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) => AlertDialog(
+          title: Text(provider ? l.bridgeCloudProvider : l.bridgeCloudUpload),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(provider ? l.bridgeCloudHelp : l.bridgeUploadHelp),
+              const SizedBox(height: 12),
+              ExternalActionDetails(request: request),
+              if (request['can_remember_cloud'] == true)
+                CheckboxListTile(
+                  title: Text(l.deskRememberCloud),
+                  subtitle: Text('${request['preparation']?['course_id'] ?? ''}'),
+                  value: remember,
+                  onChanged: (v) => update(() => remember = v ?? false),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.commonCancel)),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(provider ? l.bridgeCloudProvider : l.bridgeCloudUpload),
+            ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(provider ? l.bridgeCloudProvider : l.bridgeCloudUpload),
-          ),
-        ],
-      )),
+      ),
     );
     _deciding = false;
     if (_closed || !context.mounted || _shown != _requestKey(request)) return;
@@ -548,13 +475,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _decide(
-    String id,
-    String action, {
-    String? challenge,
-    bool trust = false,
-    bool remember = false,
-  }) async {
+  Future<void> _decide(String id, String action, {String? challenge, bool trust = false, bool remember = false}) async {
     if (_deciding) return;
     _deciding = true;
     final shown = _shown;
@@ -625,34 +546,24 @@ class ExternalActionInbox with WidgetsBindingObserver {
                     shadowColor: cs.shadow.withValues(alpha: 0.14),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
-                      side: BorderSide(
-                        color: cs.outlineVariant.withValues(alpha: 0.65),
-                      ),
+                      side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.65)),
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
                       child: Row(
                         children: [
-                          Icon(
-                            Icons.event_available_outlined,
-                            size: 18,
-                            color: cs.primary,
-                          ),
+                          Icon(Icons.event_available_outlined, size: 18, color: cs.primary),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               task ? l.deskTaskFinished : l.bridgeScheduleAdded,
-                              style: tt.bodyMedium?.copyWith(
-                                color: cs.onSurface,
-                              ),
+                              style: tt.bodyMedium?.copyWith(color: cs.onSurface),
                             ),
                           ),
                           TextButton(
                             onPressed: dismissIfCurrent,
-                            style: TextButton.styleFrom(
-                              visualDensity: VisualDensity.compact,
-                            ),
+                            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                             child: Text(l.commonClose),
                           ),
                           FilledButton.tonal(
@@ -664,7 +575,8 @@ class ExternalActionInbox with WidgetsBindingObserver {
                                   final retained = result['retained'];
                                   final skipped = result['unreadable_count'];
                                   final details = [
-                                    if (retained is List && retained.isNotEmpty) "${l.deskRetained} · ${retained.join(', ')}",
+                                    if (retained is List && retained.isNotEmpty)
+                                      "${l.deskRetained} · ${retained.join(', ')}",
                                     if (skipped is int && skipped > 0) l.deskUnreadableReceipts(skipped),
                                   ];
                                   if (details.isNotEmpty) {
@@ -677,10 +589,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                             },
                             style: FilledButton.styleFrom(
                               visualDensity: VisualDensity.compact,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                             ),
                             child: Text(l.commonUndo),
                           ),
@@ -727,11 +636,8 @@ class ExternalActionDetails extends StatelessWidget {
     final input = request['input'] as Map;
     final name = request['action'];
     final upload = request['upload_destination'] as String?;
-    final host = upload == null
-        ? null
-        : Uri.tryParse(upload)?.host.toLowerCase();
-    final warnUpload =
-        host != null && host != 'mineru.net' && !host.endsWith('.mineru.net');
+    final host = upload == null ? null : Uri.tryParse(upload)?.host.toLowerCase();
+    final warnUpload = host != null && host != 'mineru.net' && !host.endsWith('.mineru.net');
     final label = switch (name) {
       'create_canvas' => l.bridgeCreate,
       'open_canvas' => l.bridgeOpen,
@@ -766,28 +672,19 @@ class ExternalActionDetails extends StatelessWidget {
               'lecture_id',
             ])
               if (input[k] != null && input[k] != '') '${input[k]}',
-            if (input['range_ms'] case final List range)
-              '${range.join('–')} ms',
+            if (input['range_ms'] case final List range) '${range.join('–')} ms',
             if (input['lecture_ids'] case final List ids) ids.join(' · '),
             if (input['kinds'] case final List kinds) kinds.join(' · '),
             if (request['preparation'] case final Map p) ...[
               '${p['size']} B · SHA-256 ${p['sha256']}',
-              if (p['provider'] != null)
-                '${p['provider']} · ${p['destination']}',
+              if (p['provider'] != null) '${p['provider']} · ${p['destination']}',
               ?upload,
               if (warnUpload) l.bridgeDifferentUploadHost,
             ],
             for (final path in input['paths'] as List? ?? []) '$path',
             for (final op in input['ops'] as List? ?? [])
-              [
-                op['op'],
-                op['path'],
-                if (op['to'] != null) '→ ${op['to']}',
-              ].join(' '),
-            if (name == 'create_canvas')
-              input['open_in_app'] == false
-                  ? l.bridgeCreateOnly
-                  : l.bridgeAlsoOpen,
+              [op['op'], op['path'], if (op['to'] != null) '→ ${op['to']}'].join(' '),
+            if (name == 'create_canvas') input['open_in_app'] == false ? l.bridgeCreateOnly : l.bridgeAlsoOpen,
           ].join('\n'),
         ),
       ),

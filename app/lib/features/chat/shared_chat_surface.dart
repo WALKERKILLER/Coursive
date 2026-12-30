@@ -59,10 +59,7 @@ class SharedChatSurface<T> extends StatelessWidget {
         padding: padding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (count == 0 && empty != null) empty!,
-            for (var i = 0; i < count; i++) buildRow(context, i),
-          ],
+          children: [if (count == 0 && empty != null) empty!, for (var i = 0; i < count; i++) buildRow(context, i)],
         ),
       );
     }
@@ -79,13 +76,7 @@ class SharedChatSurface<T> extends StatelessWidget {
 }
 
 class SharedChatComposer<T> extends StatelessWidget {
-  const SharedChatComposer({
-    super.key,
-    required this.session,
-    required this.input,
-    required this.child,
-    this.place,
-  });
+  const SharedChatComposer({super.key, required this.session, required this.input, required this.child, this.place});
   final ChatSessionAdapter<T> session;
   final TextEditingController input;
   final Widget child;

@@ -31,21 +31,33 @@ async function init([id, folder, ...extra]) {
 
 async function main([command, ...args]) {
 	switch (command) {
-		case "init": return init(args);
-		case "validate": return validate([...args, "--files"]);
+		case "init":
+			return init(args);
+		case "validate":
+			return validate([...args, "--files"]);
 		case "pack": {
 			const i = args.indexOf("--out");
 			if (i < 1 || !args[i + 1] || args[i + 1].startsWith("-")) throw new UsageError(usage);
 			args[i] = "--pack";
 			return (await import("./plugin-sim.mjs")).main(args);
 		}
-		case "sim": return (await import("./plugin-sim.mjs")).main(args);
-		case "-h": case "--help": console.log(usage); return 0;
-		default: throw new UsageError(usage);
+		case "sim":
+			return (await import("./plugin-sim.mjs")).main(args);
+		case "-h":
+		case "--help":
+			console.log(usage);
+			return 0;
+		default:
+			throw new UsageError(usage);
 	}
 }
 
-main(process.argv.slice(2)).then(code => { process.exitCode = code; }, e => {
-	console.error(e.message);
-	process.exitCode = e instanceof UsageError ? 2 : 1;
-});
+main(process.argv.slice(2)).then(
+	(code) => {
+		process.exitCode = code;
+	},
+	(e) => {
+		console.error(e.message);
+		process.exitCode = e instanceof UsageError ? 2 : 1;
+	},
+);

@@ -36,6 +36,7 @@ class _ContinueTileState extends State<HomeContinueTile> {
       _load();
     }
   }
+
   StreamSubscription? _sub;
 
   @override
@@ -60,11 +61,7 @@ class _ContinueTileState extends State<HomeContinueTile> {
     try {
       final r = jsonList(await context.read<AppState>().api.get('/api/recent'));
       if (!mounted || request != _request) return;
-      setState(
-        () => _recent = [
-          for (final e in r) Lecture((e as Map).cast<String, dynamic>()),
-        ],
-      );
+      setState(() => _recent = [for (final e in r) Lecture((e as Map).cast<String, dynamic>())]);
     } catch (_) {
       if (mounted && request == _request) setState(() => _recent ??= []);
     }
@@ -88,15 +85,10 @@ class _ContinueTileState extends State<HomeContinueTile> {
         return Material(
           color: cs.surfaceContainerLow,
           borderRadius: BorderRadius.circular(Corners.xl),
-          child: recent == null
-              ? null
-              : Padding(padding: const EdgeInsets.all(Space.sm), child: empty),
+          child: recent == null ? null : Padding(padding: const EdgeInsets.all(Space.sm), child: empty),
         );
       }
-      return _ContinueGlance(
-        lecture: recent.first,
-        course: app.course(recent.first.courseId),
-      );
+      return _ContinueGlance(lecture: recent.first, course: app.course(recent.first.courseId));
     }
     final hero = form == TileForm.hero;
     return HomeTileFrame(
@@ -104,12 +96,7 @@ class _ContinueTileState extends State<HomeContinueTile> {
       dense: form.strip,
       padding: form.strip
           ? const EdgeInsets.fromLTRB(Space.md, Space.sm, 0, Space.md)
-          : EdgeInsets.fromLTRB(
-              Space.lg,
-              Space.md,
-              hero ? Space.lg : 0,
-              Space.lg,
-            ),
+          : EdgeInsets.fromLTRB(Space.lg, Space.md, hero ? Space.lg : 0, Space.lg),
       child: recent == null
           ? const SizedBox.shrink()
           : recent.isEmpty
@@ -121,10 +108,7 @@ class _ContinueTileState extends State<HomeContinueTile> {
           ? LayoutBuilder(
               builder: (context, c) {
                 const row = 68.0, gap = Space.sm;
-                final rest = recent
-                    .skip(1)
-                    .take(((c.maxHeight + gap) / (row + gap)).floor())
-                    .toList();
+                final rest = recent.skip(1).take(((c.maxHeight + gap) / (row + gap)).floor()).toList();
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -146,10 +130,7 @@ class _ContinueTileState extends State<HomeContinueTile> {
                               if (i > 0) const SizedBox(height: gap),
                               SizedBox(
                                 height: row,
-                                child: _ContinueRow(
-                                  lecture: l,
-                                  course: app.course(l.courseId),
-                                ),
+                                child: _ContinueRow(lecture: l, course: app.course(l.courseId)),
                               ),
                             ],
                           ],
@@ -166,19 +147,12 @@ class _ContinueTileState extends State<HomeContinueTile> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.fromLTRB(Space.xs, Space.xs, Space.lg, Space.xs),
                 itemCount: recent.length,
-                separatorBuilder: (_, _) =>
-                    SizedBox(width: form.strip ? Space.sm : Space.md),
+                separatorBuilder: (_, _) => SizedBox(width: form.strip ? Space.sm : Space.md),
                 itemBuilder: (context, i) => SizedBox(
                   width: form.strip ? 272 : 232,
                   child: form.strip
-                      ? _ContinueRow(
-                          lecture: recent[i],
-                          course: app.course(recent[i].courseId),
-                        )
-                      : _ContinueCard(
-                          lecture: recent[i],
-                          course: app.course(recent[i].courseId),
-                        ),
+                      ? _ContinueRow(lecture: recent[i], course: app.course(recent[i].courseId))
+                      : _ContinueCard(lecture: recent[i], course: app.course(recent[i].courseId)),
                 ),
               ),
             ),
@@ -191,11 +165,7 @@ void _play(BuildContext context, Lecture lecture) {
   final tile = context.findAncestorStateOfType<_ContinueTileState>();
   Navigator.of(context, rootNavigator: true).push(
     MaterialPageRoute<void>(
-      builder: (_) => PlayerPage(
-        lectureId: lecture.id,
-        startInCanvas: startInCanvas,
-        onClosed: tile?._load,
-      ),
+      builder: (_) => PlayerPage(lectureId: lecture.id, startInCanvas: startInCanvas, onClosed: tile?._load),
     ),
   );
 }
@@ -211,11 +181,7 @@ Widget _thumb(BuildContext context, Lecture lecture, Course? course) {
       ? ColoredBox(color: Theme.of(context).colorScheme.primaryContainer)
       : CourseArt(course: course, layout: 3);
   return lecture.thumb.isNotEmpty
-      ? Image.network(
-          lecture.thumb,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => fallback,
-        )
+      ? Image.network(lecture.thumb, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback)
       : fallback;
 }
 
@@ -230,18 +196,9 @@ class _PlayMark extends StatelessWidget {
     height: size,
     decoration: ShapeDecoration(
       color: scheme.primaryContainer,
-      shape: const StarBorder(
-        points: 8,
-        innerRadiusRatio: 0.86,
-        pointRounding: 0.6,
-        valleyRounding: 0.4,
-      ),
+      shape: const StarBorder(points: 8, innerRadiusRatio: 0.86, pointRounding: 0.6, valleyRounding: 0.4),
     ),
-    child: Icon(
-      Icons.play_arrow_rounded,
-      size: size * 0.6,
-      color: scheme.onPrimaryContainer,
-    ),
+    child: Icon(Icons.play_arrow_rounded, size: size * 0.6, color: scheme.onPrimaryContainer),
   );
 }
 
@@ -310,10 +267,7 @@ class _ContinueGlanceState extends State<_ContinueGlance> {
                       lecture.shortTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: tt.titleSmall?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: tt.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: Space.xs),
                     LinearProgressIndicator(
@@ -374,19 +328,12 @@ class _ContinueRow extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      lecture.shortTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: tt.titleSmall,
-                    ),
+                    Text(lecture.shortTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.titleSmall),
                     Text(
                       course?.title ?? '',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: tt.labelSmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
+                      style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
                     ),
                     const SizedBox(height: Space.xs),
                     LinearProgressIndicator(
@@ -409,11 +356,7 @@ class _ContinueRow extends StatelessWidget {
 }
 
 class _ContinueCard extends StatefulWidget {
-  const _ContinueCard({
-    required this.lecture,
-    required this.course,
-    this.large = false,
-  });
+  const _ContinueCard({required this.lecture, required this.course, this.large = false});
   final Lecture lecture;
   final Course? course;
 
@@ -478,12 +421,7 @@ class _ContinueCardState extends State<_ContinueCard> {
                             _PlayMark(scheme: scheme, size: large ? 48 : 36),
                             if (large) ...[
                               const SizedBox(width: Space.sm),
-                              Text(
-                                l10n.homeResume,
-                                style: tt.titleSmall?.copyWith(
-                                  color: Colors.white,
-                                ),
-                              ),
+                              Text(l10n.homeResume, style: tt.titleSmall?.copyWith(color: Colors.white)),
                             ],
                           ],
                         ),
@@ -511,12 +449,7 @@ class _ContinueCardState extends State<_ContinueCard> {
                 borderRadius: BorderRadius.zero,
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  Space.md,
-                  Space.sm,
-                  Space.md,
-                  Space.sm,
-                ),
+                padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, Space.sm),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -528,9 +461,7 @@ class _ContinueCardState extends State<_ContinueCard> {
                     ),
                     Text(
                       course?.title ?? '',
-                      style: tt.labelMedium?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
+                      style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),

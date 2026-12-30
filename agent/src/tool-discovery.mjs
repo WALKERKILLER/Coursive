@@ -7,15 +7,27 @@ import { QUIZ_PLAYBOOK } from "./practice.mjs";
 export const CORE = ["current_context", "find_tools", "read_transcript", "search_library", "suggest_actions"];
 
 export const GROUPS = {
-	course: { label: "课程与节次", tools: ["list_courses", "list_lectures", "lecture_info"], words: "课程 节次 课次 老师 列表 哪节 日期 course lecture" },
+	course: {
+		label: "课程与节次",
+		tools: ["list_courses", "list_lectures", "lecture_info"],
+		words: "课程 节次 课次 老师 列表 哪节 日期 course lecture",
+	},
 	notes: {
 		label: "笔记",
 		tools: ["list_notes", "read_note", "save_note", "lecture_info", "read_timeline"],
 		with: ["materials"],
 		words: "笔记 整理 保存 总结 复习 讲义 知识点 note",
 	},
-	schedule: { label: "日程", tools: ["mark_schedule", "list_schedule", "update_schedule"], words: "日程 作业 考试 截止 ddl 活动 提醒 日历 安排 交 schedule homework exam deadline" },
-	outline: { label: "时间轴大纲", tools: ["read_timeline", "generate_timeline", "save_timeline"], words: "大纲 时间轴 时间线 章节 目录 结构 outline timeline chapter" },
+	schedule: {
+		label: "日程",
+		tools: ["mark_schedule", "list_schedule", "update_schedule"],
+		words: "日程 作业 考试 截止 ddl 活动 提醒 日历 安排 交 schedule homework exam deadline",
+	},
+	outline: {
+		label: "时间轴大纲",
+		tools: ["read_timeline", "generate_timeline", "save_timeline"],
+		words: "大纲 时间轴 时间线 章节 目录 结构 outline timeline chapter",
+	},
 	materials: {
 		label: "PPT 与课件",
 		tools: ["view_slides", "list_courseware", "search_courseware", "read_courseware", "view_images"],
@@ -47,7 +59,7 @@ function matchGroups(query, index) {
 		}
 		if (score) matches.push({ id, score });
 	}
-	return matches.sort((a, b) => b.score - a.score).map(match => match.id);
+	return matches.sort((a, b) => b.score - a.score).map((match) => match.id);
 }
 
 // Loaded with the notes group (via find_tools), so it costs no context until
@@ -85,9 +97,10 @@ export function discoveryTool(conv, pluginGroups, extraGroups, tools) {
 	const summaries = new Map();
 	function summary(name) {
 		if (!summaries.has(name)) {
-			const description = tools.find(tool => tool.name === name)?.description
-				?? plugins.find(([, group]) => Object.hasOwn(group.descriptions ?? {}, name))?.[1].descriptions[name]
-				?? "";
+			const description =
+				tools.find((tool) => tool.name === name)?.description ??
+				plugins.find(([, group]) => Object.hasOwn(group.descriptions ?? {}, name))?.[1].descriptions[name] ??
+				"";
 			summaries.set(name, description.split(/(?<=\.)\s/, 1)[0]);
 		}
 		return summaries.get(name);
@@ -108,17 +121,31 @@ export function discoveryTool(conv, pluginGroups, extraGroups, tools) {
 			query: Type.Optional(Type.String({ description: "What you need to do, e.g. 标记作业截止日期" })),
 		}),
 		execute: async (_id, { groups = [], query }) => {
-			let ids = [...new Set([...groups, ...(query?.trim() ? matchGroups(query, index ??= indexTerms(all)) : [])])].filter((id) => Object.hasOwn(all, id));
+			let ids = [
+				...new Set([...groups, ...(query?.trim() ? matchGroups(query, (index ??= indexTerms(all))) : [])]),
+			].filter((id) => Object.hasOwn(all, id));
 			ids = [...new Set(ids.flatMap((id) => [id, ...(all[id]?.with ?? [])]))];
-			if (!ids.length) return text(`没有匹配的工具组。可选：${Object.entries(all).map(([id, g]) => `${id}（${g.label}）`).join("、")}`);
+			if (!ids.length)
+				return text(
+					`没有匹配的工具组。可选：${Object.entries(all)
+						.map(([id, g]) => `${id}（${g.label}）`)
+						.join("、")}`,
+				);
 			const names = [...new Set(ids.flatMap((id) => all[id].tools))];
 			conv.load(names);
-			const lines = names.map(n => "- " + n + ": " + summary(n));
-			const playbook = [ids.includes("notes") && NOTE_PLAYBOOK, ids.includes("practice") && QUIZ_PLAYBOOK, ...ids.map((id) => all[id]?.playbook)]
+			const lines = names.map((n) => "- " + n + ": " + summary(n));
+			const playbook = [
+				ids.includes("notes") && NOTE_PLAYBOOK,
+				ids.includes("practice") && QUIZ_PLAYBOOK,
+				...ids.map((id) => all[id]?.playbook),
+			]
 				.filter(Boolean)
 				.map((p) => `\n\n${p}`)
 				.join("");
-			return text(`已加载 ${ids.map((id) => all[id].label).join("、")}，下一步即可调用：\n${lines.join("\n")}${playbook}`, { loaded: names });
+			return text(
+				`已加载 ${ids.map((id) => all[id].label).join("、")}，下一步即可调用：\n${lines.join("\n")}${playbook}`,
+				{ loaded: names },
+			);
 		},
 	};
 }

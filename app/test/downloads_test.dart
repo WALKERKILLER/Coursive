@@ -17,7 +17,8 @@ class _App extends AppState {
   }
 }
 
-Job job(String id, String state, {double progress = 0, int done = 0, int total = 0, int speed = 0, int updated = 0}) => Job({
+Job job(String id, String state, {double progress = 0, int done = 0, int total = 0, int speed = 0, int updated = 0}) =>
+    Job({
       'id': id, 'lecture_id': id, 'course_id': 'C1', 'kind': 'video', 'title': '第 $id 讲', 'state': state, //
       'progress': progress, 'done_bytes': done, 'total_bytes': total, 'speed': speed, 'updated_at': updated,
     });
@@ -49,18 +50,24 @@ void main() {
     ]) {
       app.jobs[j.id] = j;
     }
-    await tester.pumpWidget(MultiProvider(
-      providers: [
-        ChangeNotifierProvider<AppState>.value(value: app),
-        ChangeNotifierProvider(create: (_) => ScreenContext()),
-      ],
-      child: const MaterialApp(home: Scaffold(body: DownloadsPage())),
-    ));
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppState>.value(value: app),
+          ChangeNotifierProvider(create: (_) => ScreenContext()),
+        ],
+        child: const MaterialApp(home: Scaffold(body: DownloadsPage())),
+      ),
+    );
     await tester.pump(const Duration(seconds: 1));
   }
 
   LinearProgressIndicator bar(WidgetTester tester, String title) => tester.widget<LinearProgressIndicator>(
-      find.descendant(of: find.ancestor(of: find.text(title), matching: find.byType(Card)), matching: find.byType(LinearProgressIndicator)));
+    find.descendant(
+      of: find.ancestor(of: find.text(title), matching: find.byType(Card)),
+      matching: find.byType(LinearProgressIndicator),
+    ),
+  );
 
   testWidgets('progress bars say what each state means', (tester) async {
     await open(tester);

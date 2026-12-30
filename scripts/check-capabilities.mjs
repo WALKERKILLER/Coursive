@@ -28,7 +28,7 @@ async function daemonRoutes() {
 
 async function hostRoutes() {
 	const host = await read("agent/src/host.mjs");
-	return [...host.matchAll(/^route\("([A-Z]+)", "([^"]+)"/gm)].map((m) => `${m[1]} ${m[2]}`).filter((route) => CHANGES.test(route));
+	return [...host.matchAll(/^route\(\s*"([A-Z]+)",\s*"([^"]+)"/gm)].map((m) => `${m[1]} ${m[2]}`).filter((route) => CHANGES.test(route));
 }
 
 const RESIDENT = ["tools.mjs", "operate.mjs", "course-files.mjs", "memory.mjs", "capabilities.mjs", "tool-discovery.mjs"];

@@ -24,32 +24,61 @@ class CanvasDrawer extends StatefulWidget {
   const CanvasDrawer({super.key, required this.owner, this.onWidthChanged});
   final VoidCallback? onWidthChanged;
   final CanvasScope owner;
-  @override State<CanvasDrawer> createState() => CanvasDrawerState();
+  @override
+  State<CanvasDrawer> createState() => CanvasDrawerState();
 }
 
-class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProviderStateMixin, CanvasDrawerView<CanvasDrawer>, CanvasDrawerWorkspace<CanvasDrawer>, DrawerTopics<CanvasDrawer>, DrawerFrame<CanvasDrawer> {
-  @override CanvasScope get owner => widget.owner;
-  @override VoidCallback? get onWidthChanged => widget.onWidthChanged;
-  @override late final Api api;
-  @override late final String canvas, workspace;
-  @override late final String session = 'drawer-${drawerHash(canvas)}';
-  @override final core = ChatCoreController();
-  @override final input = TextEditingController();
-  @override final scroll = ScrollController();
-  @override final chips = <Map<String, dynamic>>[];
-  @override final approvedImages = <String>{};
-  @override final snapshots = <String, StudySnapshot>{};
-  @override List<Map<String, dynamic>> turns = [];
-  @override final copied = <Map<String, dynamic>>[];
-  @override List<String> matches = [];
-  @override List<StudyCard> cardMatches = [];
-  @override List<Map> lessonMatches = [];
-  @override String? ignoredFocus;
-  @override String studyMode = 'propose';
-  @override void selectStudyMode(String mode) => setState(() => studyMode = mode);
-  @override bool localVisuals = true, localAutoApply = false;
-  @override final activityExpanded = <String>{};
-  @override Future<void> undoQuiz(Map turn, Map quiz) async {
+class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer>
+    with
+        TickerProviderStateMixin,
+        CanvasDrawerView<CanvasDrawer>,
+        CanvasDrawerWorkspace<CanvasDrawer>,
+        DrawerTopics<CanvasDrawer>,
+        DrawerFrame<CanvasDrawer> {
+  @override
+  CanvasScope get owner => widget.owner;
+  @override
+  VoidCallback? get onWidthChanged => widget.onWidthChanged;
+  @override
+  late final Api api;
+  @override
+  late final String canvas, workspace;
+  @override
+  late final String session = 'drawer-${drawerHash(canvas)}';
+  @override
+  final core = ChatCoreController();
+  @override
+  final input = TextEditingController();
+  @override
+  final scroll = ScrollController();
+  @override
+  final chips = <Map<String, dynamic>>[];
+  @override
+  final approvedImages = <String>{};
+  @override
+  final snapshots = <String, StudySnapshot>{};
+  @override
+  List<Map<String, dynamic>> turns = [];
+  @override
+  final copied = <Map<String, dynamic>>[];
+  @override
+  List<String> matches = [];
+  @override
+  List<StudyCard> cardMatches = [];
+  @override
+  List<Map> lessonMatches = [];
+  @override
+  String? ignoredFocus;
+  @override
+  String studyMode = 'propose';
+  @override
+  void selectStudyMode(String mode) => setState(() => studyMode = mode);
+  @override
+  bool localVisuals = true, localAutoApply = false;
+  @override
+  final activityExpanded = <String>{};
+  @override
+  Future<void> undoQuiz(Map turn, Map quiz) async {
     try {
       final result = await api.post('${api.canvasPath(canvas)}/workspace-quiz/undo', {
         'session_id': session,
@@ -68,16 +97,21 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     }
   }
 
-  @override void toggleActivity(String id) => setState(() {
+  @override
+  void toggleActivity(String id) => setState(() {
     if (!activityExpanded.remove(id)) activityExpanded.add(id);
   });
-  @override void ignoreFocus(String id) => setState(() => ignoredFocus = id);
-  @override bool expanded = false, pinned = false, busy = false, loaded = false;
-  @override final thinkingExpanded = <String, bool>{};
-  @override void toggleThinking(String turnId, bool currentOpen) =>
-      setState(() => thinkingExpanded[turnId] = !currentOpen);
+  @override
+  void ignoreFocus(String id) => setState(() => ignoredFocus = id);
+  @override
+  bool expanded = false, pinned = false, busy = false, loaded = false;
+  @override
+  final thinkingExpanded = <String, bool>{};
+  @override
+  void toggleThinking(String turnId, bool currentOpen) => setState(() => thinkingExpanded[turnId] = !currentOpen);
 
-  @override Future<void> clearConversation() async {
+  @override
+  Future<void> clearConversation() async {
     if (busy || binding > 0) return;
     try {
       await ensureLoaded();
@@ -121,7 +155,8 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     }
   }
 
-  @override Future<bool> detachFile(Map turn, Map file) async {
+  @override
+  Future<bool> detachFile(Map turn, Map file) async {
     if (busy || !turns.contains(turn)) return false;
     final previous = turn['files'] as List;
     setState(() {
@@ -139,7 +174,8 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     }
   }
 
-  @override ChatBranch versionControls(ChatTurn turn) {
+  @override
+  ChatBranch versionControls(ChatTurn turn) {
     final store = core.store;
     final versions = store.versions(turns, turn);
     return ChatBranch(
@@ -173,19 +209,26 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     );
   }
 
-  @override Future<void> regenerate(Map<String, dynamic> turn) async {
+  @override
+  Future<void> regenerate(Map<String, dynamic> turn) async {
     if (busy || binding > 0) return;
     final question = '${turn['question'] ?? ''}'.trim();
     if (question.isEmpty) return;
     await send(preset: question, retryTurn: turn);
   }
 
-  @override bool get dismissible => expanded && !pinned;
-  @override int revision = 0, searchTicket = 0, binding = 0;
-  @override bool cancelling = false;
-  @override void beginFocus() => setState(() => binding++);
-  @override void finishFocus() => setState(() => binding--);
-  @override Future<void> stop() async {
+  @override
+  bool get dismissible => expanded && !pinned;
+  @override
+  int revision = 0, searchTicket = 0, binding = 0;
+  @override
+  bool cancelling = false;
+  @override
+  void beginFocus() => setState(() => binding++);
+  @override
+  void finishFocus() => setState(() => binding--);
+  @override
+  Future<void> stop() async {
     if (cancelling) return;
     setState(() => cancelling = true);
     final id = run;
@@ -203,15 +246,22 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     }
   }
 
-  @override String? problem, run;
-  @override Future<void>? loading;
-  @override Timer? debounce, draftTimer;
-  @override String? pendingDraft;
-  @override String observedText = '';
-  @override bool restoringDraft = false;
+  @override
+  String? problem, run;
+  @override
+  Future<void>? loading;
+  @override
+  Timer? debounce, draftTimer;
+  @override
+  String? pendingDraft;
+  @override
+  String observedText = '';
+  @override
+  bool restoringDraft = false;
   static final _sessionWrites = Expando<Map<String, Future<void>>>();
 
-  @override void initState() {
+  @override
+  void initState() {
     super.initState();
     // Bind the client and session while this canvas is mounted.
     api = owner.widget.api;
@@ -222,7 +272,8 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     scroll.addListener(updateScrollDown);
   }
 
-  @override Map<String, Future<void>> get writes => _sessionWrites[api] ??= {};
+  @override
+  Map<String, Future<void>> get writes => _sessionWrites[api] ??= {};
 
   Future<void> _enqueue(Future<void> Function() write) {
     final writes = this.writes;
@@ -244,7 +295,8 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     draftTimer = Timer(const Duration(milliseconds: 300), persistDraft);
   }
 
-  @override void persistDraft() {
+  @override
+  void persistDraft() {
     draftTimer?.cancel();
     final draft = pendingDraft;
     if (draft == null) return;
@@ -282,7 +334,8 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     );
   }
 
-  @override void open() {
+  @override
+  void open() {
     if (!expanded) {
       setState(() => expanded = true);
       widget.onWidthChanged?.call();
@@ -294,16 +347,19 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     );
   }
 
-  @override void togglePin() => setState(() => pinned = !pinned);
+  @override
+  void togglePin() => setState(() => pinned = !pinned);
 
-  @override void dismiss() {
+  @override
+  void dismiss() {
     if (!expanded) return;
     resizeInk(null);
     setState(() => expanded = false);
     widget.onWidthChanged?.call();
   }
 
-  @override Future<void> ensureLoaded() async {
+  @override
+  Future<void> ensureLoaded() async {
     if (loaded) return;
     final pending = loading ??= _load();
     try {
@@ -367,7 +423,8 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     }
   }
 
-  @override void attach(List<Map<String, dynamic>> incoming, StudySnapshot? image) {
+  @override
+  void attach(List<Map<String, dynamic>> incoming, StudySnapshot? image) {
     for (final chip in incoming) {
       final duplicate = chips.any(
         (c) =>
@@ -389,14 +446,16 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     setState(() {});
   }
 
-  @override void allowImage(String key, bool allowed) => setState(() {
+  @override
+  void allowImage(String key, bool allowed) => setState(() {
     if (allowed) {
       approvedImages.add(key);
     } else {
       approvedImages.remove(key);
     }
   });
-  @override void removeChip(Map chip) => setState(() {
+  @override
+  void removeChip(Map chip) => setState(() {
     chips.remove(chip);
     final focus = ambientFocus;
     if (focus != null && focus['object_id'] == chip['object_id']) {
@@ -405,7 +464,8 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     snapshots.remove(chip['id']);
     approvedImages.remove(chip['id']);
   });
-  @override Future<void> continueFrom(StudyCard card, List history, String draft) async {
+  @override
+  Future<void> continueFrom(StudyCard card, List history, String draft) async {
     open();
     try {
       await ensureLoaded();
@@ -439,7 +499,8 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       scroll.jumpTo(scroll.position.maxScrollExtent);
     }
   });
-  @override void search(String value) {
+  @override
+  void search(String value) {
     final ticket = ++searchTicket;
     debounce?.cancel();
     final term = RegExp(r'(?:^|\s)@([^@\n]*)$').firstMatch(value)?.group(1);
@@ -461,10 +522,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       cardMatches =
           doc?.cards
               .where(
-                (c) =>
-                    c.onCanvas &&
-                    doc.visible(c.layer) &&
-                    owner.scene.cardHeader(c).toLowerCase().contains(query),
+                (c) => c.onCanvas && doc.visible(c.layer) && owner.scene.cardHeader(c).toLowerCase().contains(query),
               )
               .take(8)
               .toList() ??
@@ -494,7 +552,8 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     });
   }
 
-  @override void chooseFile(String path) {
+  @override
+  void chooseFile(String path) {
     attach([
       {
         'id': studyId(),
@@ -526,14 +585,22 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     });
   }
 
-  @override Future<void> send({String? preset, String? intent, Map<String, dynamic>? shortcut, Map<String, dynamic>? retryTurn}) async {
+  @override
+  Future<void> send({
+    String? preset,
+    String? intent,
+    Map<String, dynamic>? shortcut,
+    Map<String, dynamic>? retryTurn,
+  }) async {
     if (core.pendingFiles > 0) {
       owner.toast(l10n.attUpload);
       return;
     }
     final digest = intent == 'digest' || retryTurn?['digest'] == true && retryTurn?['question'] == preset;
     if (digest) intent = 'digest';
-    final files = digest ? const <dynamic>[] : List.of(retryTurn == null ? core.files : (retryTurn['files'] as List? ?? []));
+    final files = digest
+        ? const <dynamic>[]
+        : List.of(retryTurn == null ? core.files : (retryTurn['files'] as List? ?? []));
     final question = (preset ?? input.text).trim();
     if (question.isEmpty || busy || binding > 0) return;
     try {
@@ -545,24 +612,39 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     // Opening the saved session can resume a job while a new question is typed.
     if (!mounted || busy || binding > 0) return;
     if (retryTurn != null && !turns.contains(retryTurn)) return;
-    if (retryTurn != null && question == retryTurn['question'] &&
+    if (retryTurn != null &&
+        question == retryTurn['question'] &&
         (retryTurn['state'] == 'error' || retryTurn['result']?['recovery_action'] != null)) {
       final retry = shortcutRetries[retryTurn['id']];
       intent ??= retry?.intent;
       shortcut ??= retry?.shortcut;
     }
     final draft = input.text;
-    final focus = digest ? <Map<String, dynamic>>[] : retryTurn == null
+    final focus = digest
+        ? <Map<String, dynamic>>[]
+        : retryTurn == null
         ? List.of(chips)
-        : [
-            for (final c in (retryTurn['chips'] as List? ?? []).whereType<Map>())
-              Map<String, dynamic>.from(c),
-          ];
-    final ambient = digest ? null : retryTurn == null ? ambientFocus : retryTurn['ambient_focus'];
+        : [for (final c in (retryTurn['chips'] as List? ?? []).whereType<Map>()) Map<String, dynamic>.from(c)];
+    final ambient = digest
+        ? null
+        : retryTurn == null
+        ? ambientFocus
+        : retryTurn['ambient_focus'];
     final useVisuals = !digest && visuals;
-    final mode = studyMode=='handout' && (intent=='widget'||shortcut?['outputMode']=='widget') ? 'handout' : intent == 'hint' ? 'socratic' : intent == 'quiz' ? 'quiz' : intent != null || retryTurn != null ? 'chat' : studyMode;
+    final mode = studyMode == 'handout' && (intent == 'widget' || shortcut?['outputMode'] == 'widget')
+        ? 'handout'
+        : intent == 'hint'
+        ? 'socratic'
+        : intent == 'quiz'
+        ? 'quiz'
+        : intent != null || retryTurn != null
+        ? 'chat'
+        : studyMode;
     final apply = autoApply && mode == 'propose';
-    if ((studyMode=='chat'||studyMode=='socratic') && (intent=='widget'||shortcut?['outputMode']=='widget')) return;
+    if ((studyMode == 'chat' || studyMode == 'socratic') &&
+        (intent == 'widget' || shortcut?['outputMode'] == 'widget')) {
+      return;
+    }
     final inheriting = retryTurn == null && !digest ? List.of(copied) : <Map<String, dynamic>>[];
     final receiptTurn = retryTurn ?? turns.lastOrNull;
     final receipts = {
@@ -599,8 +681,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       if (!flushed) {
         throw UserFacingError(
           owner.repository.persistence.remotePending ||
-                  (owner.repository.saveError is ApiError &&
-                      (owner.repository.saveError as ApiError).status == 409)
+                  (owner.repository.saveError is ApiError && (owner.repository.saveError as ApiError).status == 409)
               ? l10n.studyConversationConflict
               : l10n.studySaveFailed,
         );
@@ -622,8 +703,10 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       final id = reuse ? retryTurn['id'] as String : studyId();
       final next = <String, dynamic>{
         'id': id,
-        'topicId':retryTurn?['topicId']??(intent=='digest'?turns.last['topicId']:topicFor(turns,archived,ambient,question,id)),
-        if(intent=='digest')'digest':true,
+        'topicId':
+            retryTurn?['topicId'] ??
+            (intent == 'digest' ? turns.last['topicId'] : topicFor(turns, archived, ambient, question, id)),
+        if (intent == 'digest') 'digest': true,
         'question': question,
         'answer': '',
         'state': interrupted ? 'cancelled' : 'preparing',
@@ -639,10 +722,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
         await _enqueue(() async {
           for (var attempt = 0; ; attempt++) {
             final current = await api.studyConversation(workspace, session) as Map;
-            final updatedTurns = [
-              for (final t in current['turns'] as List) Map<String, dynamic>.from(t as Map),
-              next,
-            ];
+            final updatedTurns = [for (final t in current['turns'] as List) Map<String, dynamic>.from(t as Map), next];
             try {
               final saved = await api.saveStudyConversation(workspace, session, {
                 ...current,
@@ -693,9 +773,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
         'question': question,
         'context_scope': 'selected',
         if (inheriting.isNotEmpty)
-          'continued_turn_ids': [
-            for (final t in inheriting.skip(math.max(0, inheriting.length - 8))) t['id'],
-          ],
+          'continued_turn_ids': [for (final t in inheriting.skip(math.max(0, inheriting.length - 8))) t['id']],
         'conversation_id': session,
         'turn_id': id,
         'selection': {'revision': owner.document!.revision},
@@ -750,8 +828,12 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       if (collecting && next['state'] == 'done' && doc != null) {
         await collectAnswer(doc, target, next, archived, ambient, images);
       }
-      if (mounted && intent == 'transcribe' && next['state'] == 'done' && doc != null &&
-          images.length == 1 && images.values.single != null) {
+      if (mounted &&
+          intent == 'transcribe' &&
+          next['state'] == 'done' &&
+          doc != null &&
+          images.length == 1 &&
+          images.values.single != null) {
         placeFairCopy(doc, images.values.single!, next['answer'] as String);
         await owner.mount.flush();
       }
@@ -824,7 +906,8 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     }
   }
 
-  @override void dispose() {
+  @override
+  void dispose() {
     debounce?.cancel();
     input.removeListener(_draftChanged);
     scroll.removeListener(updateScrollDown);
@@ -835,5 +918,6 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     super.dispose();
   }
 
-  @override Widget build(BuildContext context) => surface(context);
+  @override
+  Widget build(BuildContext context) => surface(context);
 }

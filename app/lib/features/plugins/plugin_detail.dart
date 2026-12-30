@@ -27,9 +27,7 @@ class PluginDetailPage extends StatelessWidget {
       entry: entry,
       onChanged: onChanged,
       // A plugin that is in no catalog has nothing left to show once removed.
-      onUninstalled: entry['catalog'] == null
-          ? () => Navigator.pop(context)
-          : null,
+      onUninstalled: entry['catalog'] == null ? () => Navigator.pop(context) : null,
     ),
   );
 }
@@ -85,26 +83,14 @@ class _PluginDetailViewState extends State<PluginDetailView> {
       for (final x in jsonList(p['permissions']))
         if (x is Map) x.cast<String, dynamic>(),
     ];
-    final contributes =
-        (p['contributes'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final contributes = (p['contributes'] as Map?)?.cast<String, dynamic>() ?? const {};
     final places = [
       for (final a in jsonList(contributes['actions']))
-        if (a is Map)
-          (
-            '${a['title']}',
-            pluginSurfaceLabels['${a['surface']}'] ?? '${a['surface']}',
-            a['icon'],
-          ),
+        if (a is Map) ('${a['title']}', pluginSurfaceLabels['${a['surface']}'] ?? '${a['surface']}', a['icon']),
       for (final a in jsonList(contributes['noteViews']))
-        if (a is Map)
-          ('${a['title']}', l10n.pluginsContribAlternative, a['icon']),
+        if (a is Map) ('${a['title']}', l10n.pluginsContribAlternative, a['icon']),
       for (final a in jsonList(contributes['exporters']))
-        if (a is Map)
-          (
-            '${a['title']}',
-            l10n.pluginsContribExport(pluginScopeLabels['${a['scope']}'] ?? ''),
-            a['icon'],
-          ),
+        if (a is Map) ('${a['title']}', l10n.pluginsContribExport(pluginScopeLabels['${a['scope']}'] ?? ''), a['icon']),
       for (final a in jsonList(contributes['pages']))
         if (a is Map) ('${a['title']}', l10n.pluginsContribPage, a['icon']),
     ];
@@ -114,9 +100,7 @@ class _PluginDetailViewState extends State<PluginDetailView> {
     ];
     final examples = jsonList(p['examples']);
     final schema = (p['settings'] as Map?)?.cast<String, dynamic>();
-    final hasSettings =
-        installed != null &&
-        ((schema?['properties'] as Map?)?.isNotEmpty ?? false);
+    final hasSettings = installed != null && ((schema?['properties'] as Map?)?.isNotEmpty ?? false);
     final abilities = installed == null
         ? const <dynamic>[]
         : [...jsonList(installed['tools']), ...jsonList(installed['skills'])];
@@ -130,11 +114,7 @@ class _PluginDetailViewState extends State<PluginDetailView> {
       if (update) l10n.pluginsVersionAvailable(widget.entry['version'] as Object),
     ].where((s) => s.isNotEmpty).join(' · ');
 
-    Widget section(
-      String title,
-      IconData icon,
-      List<Widget> children,
-    ) => Padding(
+    Widget section(String title, IconData icon, List<Widget> children) => Padding(
       padding: const EdgeInsets.only(top: Space.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -153,14 +133,8 @@ class _PluginDetailViewState extends State<PluginDetailView> {
             color: tile,
             borderRadius: Corners.all(Corners.xl),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: Space.lg,
-                vertical: Space.sm,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: children,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
             ),
           ),
         ],
@@ -168,12 +142,7 @@ class _PluginDetailViewState extends State<PluginDetailView> {
     );
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(
-        pad,
-        widget.embedded ? Space.xl : Space.sm,
-        pad,
-        Space.xxxl,
-      ),
+      padding: EdgeInsets.fromLTRB(pad, widget.embedded ? Space.xl : Space.sm, pad, Space.xxxl),
       children: [
         ContentWidth(
           max: 760,
@@ -183,12 +152,7 @@ class _PluginDetailViewState extends State<PluginDetailView> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  PluginGlyph(
-                    icon: p['icon'],
-                    id: id,
-                    size: widget.embedded ? 64 : 80,
-                    muted: state == 'disabled',
-                  ),
+                  PluginGlyph(icon: p['icon'], id: id, size: widget.embedded ? 64 : 80, muted: state == 'disabled'),
                   const SizedBox(width: Space.lg),
                   Expanded(
                     child: Column(
@@ -201,28 +165,15 @@ class _PluginDetailViewState extends State<PluginDetailView> {
                           runSpacing: Space.xs,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            if (installed != null)
-                              PluginPluginPill(
-                                plugin: installed,
-                                update: update,
-                              ),
+                            if (installed != null) PluginPluginPill(plugin: installed, update: update),
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (official) ...[
-                                  Icon(
-                                    Icons.verified_rounded,
-                                    size: 16,
-                                    color: cs.primary,
-                                  ),
+                                  Icon(Icons.verified_rounded, size: 16, color: cs.primary),
                                   const SizedBox(width: Space.xs),
                                 ],
-                                Text(
-                                  meta,
-                                  style: tt.bodyMedium?.copyWith(
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                ),
+                                Text(meta, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
                               ],
                             ),
                           ],
@@ -232,15 +183,10 @@ class _PluginDetailViewState extends State<PluginDetailView> {
                   ),
                   if (installed != null && state != 'needs_consent')
                     Tooltip(
-                      message: installed['enabled'] == true
-                          ? l10n.commonDisable
-                          : l10n.commonEnable,
+                      message: installed['enabled'] == true ? l10n.commonDisable : l10n.commonEnable,
                       child: Switch(
                         value: installed['enabled'] == true,
-                        onChanged: _busy
-                            ? null
-                            : (v) =>
-                                  _run(() => store.update(id, {'enabled': v})),
+                        onChanged: _busy ? null : (v) => _run(() => store.update(id, {'enabled': v})),
                       ),
                     ),
                   if (widget.onClose != null)
@@ -260,44 +206,32 @@ class _PluginDetailViewState extends State<PluginDetailView> {
                 children: [
                   if (installed == null)
                     FilledButton.icon(
-                      onPressed: _busy || source == null
-                          ? null
-                          : () => _run(() => installPlugin(context, '$source')),
+                      onPressed: _busy || source == null ? null : () => _run(() => installPlugin(context, '$source')),
                       icon: const Icon(Icons.download_rounded),
                       label: Text(l10n.commonInstall),
                     ),
                   if (state == 'needs_consent')
                     FilledButton.icon(
-                      onPressed: _busy
-                          ? null
-                          : () => _consentUpdate(context, installed!),
+                      onPressed: _busy ? null : () => _consentUpdate(context, installed!),
                       icon: const Icon(Icons.verified_user_outlined),
                       label: Text(l10n.pluginsReviewGrant),
                     ),
                   if (update)
                     FilledButton.icon(
-                      onPressed: _busy
-                          ? null
-                          : () => _run(() => installPlugin(context, '$source')),
+                      onPressed: _busy ? null : () => _run(() => installPlugin(context, '$source')),
                       icon: const Icon(Icons.upgrade_rounded),
                       label: Text(l10n.memoryUpdated),
                     ),
                   if (state == 'enabled')
                     for (final pg in pages)
                       FilledButton.tonalIcon(
-                        onPressed: () => runPluginEntry(
-                          context,
-                          PluginEntry(installed!, 'pages', pg),
-                          const {},
-                        ),
+                        onPressed: () => runPluginEntry(context, PluginEntry(installed!, 'pages', pg), const {}),
                         icon: Icon(pluginIcon(pg['icon'])),
                         label: Text('${pg['title']}'),
                       ),
                   if (installed != null)
                     OutlinedButton.icon(
-                      onPressed: _busy
-                          ? null
-                          : () => _uninstall(context, installed),
+                      onPressed: _busy ? null : () => _uninstall(context, installed),
                       icon: const Icon(Icons.delete_outline_rounded),
                       label: Text(l10n.commonUninstall),
                     ),
@@ -314,23 +248,15 @@ class _PluginDetailViewState extends State<PluginDetailView> {
                   padding: const EdgeInsets.only(top: Space.lg),
                   child: Container(
                     padding: const EdgeInsets.all(Space.md),
-                    decoration: BoxDecoration(
-                      color: cs.errorContainer,
-                      borderRadius: Corners.all(Corners.lg),
-                    ),
+                    decoration: BoxDecoration(color: cs.errorContainer, borderRadius: Corners.all(Corners.lg)),
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.error_outline_rounded,
-                          color: cs.onErrorContainer,
-                        ),
+                        Icon(Icons.error_outline_rounded, color: cs.onErrorContainer),
                         const SizedBox(width: Space.sm),
                         Expanded(
                           child: SelectableText(
                             '${installed?['error']}',
-                            style: tt.bodySmall?.copyWith(
-                              color: cs.onErrorContainer,
-                            ),
+                            style: tt.bodySmall?.copyWith(color: cs.onErrorContainer),
                           ),
                         ),
                       ],
@@ -339,22 +265,11 @@ class _PluginDetailViewState extends State<PluginDetailView> {
                 ),
               if ('${p['description'] ?? ''}'.isNotEmpty) ...[
                 const SizedBox(height: Space.xl),
-                Text(
-                  '${p['description']}',
-                  style: tt.bodyLarge?.copyWith(
-                    height: 1.6,
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
+                Text('${p['description']}', style: tt.bodyLarge?.copyWith(height: 1.6, color: cs.onSurfaceVariant)),
               ],
               if (examples.isNotEmpty) ...[
                 const SizedBox(height: Space.xl),
-                Text(
-                  state == 'enabled'
-                      ? l10n.pluginsTryAsking
-                      : l10n.pluginsTryAfterEnable,
-                  style: tt.titleSmall,
-                ),
+                Text(state == 'enabled' ? l10n.pluginsTryAsking : l10n.pluginsTryAfterEnable, style: tt.titleSmall),
                 const SizedBox(height: Space.sm),
                 Wrap(
                   spacing: Space.sm,
@@ -363,21 +278,12 @@ class _PluginDetailViewState extends State<PluginDetailView> {
                     for (final e in examples)
                       if (state == 'enabled')
                         ActionChip(
-                          avatar: const Icon(
-                            Icons.auto_awesome_outlined,
-                            size: 18,
-                          ),
+                          avatar: const Icon(Icons.auto_awesome_outlined, size: 18),
                           label: Text('$e'),
                           onPressed: () => askInSheet(context, '$e'),
                         )
                       else
-                        Chip(
-                          avatar: const Icon(
-                            Icons.format_quote_rounded,
-                            size: 18,
-                          ),
-                          label: Text('$e'),
-                        ),
+                        Chip(avatar: const Icon(Icons.format_quote_rounded, size: 18), label: Text('$e')),
                   ],
                 ),
               ],
@@ -395,9 +301,7 @@ class _PluginDetailViewState extends State<PluginDetailView> {
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.menu_book_outlined),
                       title: Text('${(k as Map)['name']}'),
-                      subtitle: '${k['description'] ?? ''}'.isEmpty
-                          ? null
-                          : Text('${k['description']}'),
+                      subtitle: '${k['description'] ?? ''}'.isEmpty ? null : Text('${k['description']}'),
                     ),
                 ]),
               if (places.isNotEmpty)
@@ -424,14 +328,10 @@ class _PluginDetailViewState extends State<PluginDetailView> {
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(
                         permissionIcons[x['id']] ?? Icons.key_outlined,
-                        color: sensitivePermissions.contains(x['id'])
-                            ? cs.tertiary
-                            : null,
+                        color: sensitivePermissions.contains(x['id']) ? cs.tertiary : null,
                       ),
                       title: Text('${x['label']}'),
-                      subtitle: x['detail'] == null
-                          ? null
-                          : Text('${x['detail']}'),
+                      subtitle: x['detail'] == null ? null : Text('${x['detail']}'),
                     ),
               ]),
               if (hasSettings)
@@ -439,18 +339,11 @@ class _PluginDetailViewState extends State<PluginDetailView> {
                   PluginSettingsForm(
                     key: ValueKey('$id-${installed['version']}'),
                     schema: schema!,
-                    values:
-                        (installed['settings_values'] as Map?)
-                            ?.cast<String, dynamic>() ??
-                        const {},
+                    values: (installed['settings_values'] as Map?)?.cast<String, dynamic>() ?? const {},
                     onSave: (v) => _run(() async {
                       await store.update(id, {'settings': v});
                       if (context.mounted) {
-                        showToast(
-                          context,
-                          l10n.pluginsSettingsSaved,
-                          kind: ToastKind.success,
-                        );
+                        showToast(context, l10n.pluginsSettingsSaved, kind: ToastKind.success);
                       }
                     }),
                   ),
@@ -479,10 +372,7 @@ class _PluginDetailViewState extends State<PluginDetailView> {
     );
   }
 
-  Future<void> _consentUpdate(
-    BuildContext context,
-    Map<String, dynamic> p,
-  ) async {
+  Future<void> _consentUpdate(BuildContext context, Map<String, dynamic> p) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => ConsentDialog(
@@ -492,18 +382,13 @@ class _PluginDetailViewState extends State<PluginDetailView> {
           'manifest': p,
           'update': {
             'from': p['version'],
-            'added_permissions': [
-              for (final x in jsonList(p['needs_permissions']))
-                (x as Map)['id'],
-            ],
+            'added_permissions': [for (final x in jsonList(p['needs_permissions'])) (x as Map)['id']],
           },
         },
       ),
     );
     if (ok == true && context.mounted) {
-      await _run(
-        () => context.read<PluginStore>().update('${p['id']}', {'grant': true}),
-      );
+      await _run(() => context.read<PluginStore>().update('${p['id']}', {'grant': true}));
     }
   }
 
@@ -514,14 +399,8 @@ class _PluginDetailViewState extends State<PluginDetailView> {
         title: Text(l10n.pluginsUninstallTitle(p['title'] as Object)),
         content: Text(l10n.pluginsUninstallBody),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.commonUninstall),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.commonUninstall)),
         ],
       ),
     );

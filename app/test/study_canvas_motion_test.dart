@@ -5,14 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coursive/features/study_canvas/model/study_document.dart';
+
 import 'support/study_canvas.dart' as fixture;
 import 'support/desk_capture.dart';
 import 'support/study_ink.dart' show sheet;
 
-Finder _compactAction(String label) => find.descendant(
-  of: find.byKey(const ValueKey('study-compact-actions')),
-  matching: find.byTooltip(label),
-);
+Finder _compactAction(String label) =>
+    find.descendant(of: find.byKey(const ValueKey('study-compact-actions')), matching: find.byTooltip(label));
 
 void main() {
   testWidgets('empty notebook hint disappears after its first note', (t) async {
@@ -31,9 +30,7 @@ void main() {
     expect(hint, findsNothing);
     await fixture.close(t);
   }, variant: TargetPlatformVariant({TargetPlatform.android, TargetPlatform.macOS}));
-  testWidgets('25 cards at 12% keep native headings and show screen controls only when selected', (
-    t,
-  ) async {
+  testWidgets('25 cards at 12% keep native headings and show screen controls only when selected', (t) async {
     final doc = sheet()..zoom = .12;
     for (var i = 0; i < 25; i++) {
       doc.cards.add(
@@ -42,12 +39,7 @@ void main() {
           type: 'text',
           layer: 'main',
           title: '笔记 ${i + 1}',
-          rect: Rect.fromLTWH(
-            3700.0 + (i % 5) * 1120,
-            3200.0 + (i ~/ 5) * 630,
-            600,
-            400,
-          ),
+          rect: Rect.fromLTWH(3700.0 + (i % 5) * 1120, 3200.0 + (i ~/ 5) * 630, 600, 400),
         ),
       );
     }
@@ -118,9 +110,7 @@ void main() {
   }
 
   for (final scale in [.12, .25]) {
-    testWidgets('one selected compact control strip follows the camera at $scale', (
-      t,
-    ) async {
+    testWidgets('one selected compact control strip follows the camera at $scale', (t) async {
       final d = sheet()..zoom = scale;
       for (final (id, x) in [('first', 2000.0), ('second', 3500.0)]) {
         d.cards.add(
@@ -147,30 +137,14 @@ void main() {
         await t.pumpAndSettle();
         for (final control in [focus, open]) {
           expect(control.hitTestable(), findsOneWidget);
-          final rect = Rect.fromPoints(
-            t.getTopLeft(control),
-            t.getBottomRight(control),
-          );
+          final rect = Rect.fromPoints(t.getTopLeft(control), t.getBottomRight(control));
           expect(rect.width, greaterThanOrEqualTo(44));
           expect(rect.height, greaterThanOrEqualTo(44));
           expect(rect.bottom, lessThan(t.getTopLeft(card).dy));
-          expect(
-            t
-                .widget<Icon>(
-                  find.descendant(of: control, matching: find.byType(Icon)),
-                )
-                .size,
-            19,
-          );
+          expect(t.widget<Icon>(find.descendant(of: control, matching: find.byType(Icon))).size, 19);
         }
-        expect(
-          t.getTopRight(focus).dx,
-          lessThanOrEqualTo(t.getTopLeft(open).dx),
-        );
-        expect(
-          (t.getCenter(focus).dx + t.getCenter(open).dx) / 2,
-          closeTo(t.getCenter(card).dx, .01),
-        );
+        expect(t.getTopRight(focus).dx, lessThanOrEqualTo(t.getTopLeft(open).dx));
+        expect((t.getCenter(focus).dx + t.getCenter(open).dx) / 2, closeTo(t.getCenter(card).dx, .01));
       }
       final original = t.getCenter(focus);
       final gesture = await t.createGesture(kind: PointerDeviceKind.trackpad);
@@ -194,10 +168,17 @@ void main() {
   }
 
   testWidgets('a lesson retains the card and its typography through a trip outside the viewport', (t) async {
-    final d = sheet()..cards.add(StudyCard(
-      id: 'page', type: 'text', title: 'Title', text: 'Visible text contents',
-      layer: 'main', rect: const Rect.fromLTWH(120, 160, 480, 340),
-    ));
+    final d = sheet()
+      ..cards.add(
+        StudyCard(
+          id: 'page',
+          type: 'text',
+          title: 'Title',
+          text: 'Visible text contents',
+          layer: 'main',
+          rect: const Rect.fromLTWH(120, 160, 480, 340),
+        ),
+      );
     final key = await fixture.open(t, fixture.FixtureApi(d.json()));
     final actual = key.currentState!.document!;
     final page = find.byKey(const ValueKey('study-card/page'));
@@ -237,54 +218,37 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets(
-    'a selected text card rotates continuously with its handle and undo restores it',
-    (t) async {
-      final d = sheet()
-        ..cards.add(
-          StudyCard(
-            id: 'text',
-            type: 'text',
-            layer: 'main',
-            rect: const Rect.fromLTWH(480, 330, 360, 220),
-            text: '示例',
-          ),
-        );
-      final key = await fixture.open(t, fixture.FixtureApi(d.json()));
-      await t.tap(find.byKey(const ValueKey('study-tool-select')));
-      await t.pumpAndSettle();
-      final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
-      await t.longPressAt(origin + const Offset(550, 346));
-      await t.pumpAndSettle();
-      final handle = find.byKey(const ValueKey('study-rotation-handle'));
-      final at = t.getCenter(handle);
-      final g = await t.startGesture(at);
-      await g.moveBy(const Offset(55, 14));
-      await t.pump();
-      await g.moveBy(const Offset(35, 22));
-      await t.pump();
-      await g.up();
-      await t.pumpAndSettle();
-      final actual = key.currentState!.document!;
-      expect(actual.cards.single.rotation, greaterThan(.3));
-      actual.undo();
-      expect(actual.cards.single.rotation, 0);
-      await fixture.close(t);
-    },
-  );
-
-  testWidgets('selection handles follow the card on each canvas zoom frame', (
-    t,
-  ) async {
+  testWidgets('a selected text card rotates continuously with its handle and undo restores it', (t) async {
     final d = sheet()
       ..cards.add(
-        StudyCard(
-          id: 'text',
-          type: 'text',
-          layer: 'main',
-          rect: const Rect.fromLTWH(480, 330, 360, 220),
-          text: '示例',
-        ),
+        StudyCard(id: 'text', type: 'text', layer: 'main', rect: const Rect.fromLTWH(480, 330, 360, 220), text: '示例'),
+      );
+    final key = await fixture.open(t, fixture.FixtureApi(d.json()));
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    await t.longPressAt(origin + const Offset(550, 346));
+    await t.pumpAndSettle();
+    final handle = find.byKey(const ValueKey('study-rotation-handle'));
+    final at = t.getCenter(handle);
+    final g = await t.startGesture(at);
+    await g.moveBy(const Offset(55, 14));
+    await t.pump();
+    await g.moveBy(const Offset(35, 22));
+    await t.pump();
+    await g.up();
+    await t.pumpAndSettle();
+    final actual = key.currentState!.document!;
+    expect(actual.cards.single.rotation, greaterThan(.3));
+    actual.undo();
+    expect(actual.cards.single.rotation, 0);
+    await fixture.close(t);
+  });
+
+  testWidgets('selection handles follow the card on each canvas zoom frame', (t) async {
+    final d = sheet()
+      ..cards.add(
+        StudyCard(id: 'text', type: 'text', layer: 'main', rect: const Rect.fromLTWH(480, 330, 360, 220), text: '示例'),
       );
     final key = await fixture.open(t, fixture.FixtureApi(d.json()));
     final input = find.byKey(const ValueKey('study-input'));
@@ -292,59 +256,46 @@ void main() {
     final card = find.byKey(const ValueKey('study-card/text'));
     await t.tapAt(origin + const Offset(550, 346));
     await t.pumpAndSettle();
-      final actual = key.currentState!.document!;
+    final actual = key.currentState!.document!;
 
-    Offset handle(int corner) =>
-        t.getCenter(find.byKey(ValueKey('study-resize-handle-$corner')));
+    Offset handle(int corner) => t.getCenter(find.byKey(ValueKey('study-resize-handle-$corner')));
     final rotate = find.byKey(const ValueKey('study-rotation-handle'));
     void expectAligned() {
-      final bounds = Rect.fromPoints(
-        t.getTopLeft(card),
-        t.getBottomRight(card),
-      );
-      final corners = [
-        bounds.topLeft,
-        bounds.topRight,
-        bounds.bottomRight,
-        bounds.bottomLeft,
-      ];
+      final bounds = Rect.fromPoints(t.getTopLeft(card), t.getBottomRight(card));
+      final corners = [bounds.topLeft, bounds.topRight, bounds.bottomRight, bounds.bottomLeft];
       for (final (index, corner) in corners.indexed) {
         expect((handle(index) - corner).distance, lessThan(.01));
       }
-      expect(
-        (t.getCenter(rotate) - bounds.topCenter - const Offset(0, -46))
-            .distance,
-        lessThan(.01),
-      );
+      expect((t.getCenter(rotate) - bounds.topCenter - const Offset(0, -46)).distance, lessThan(.01));
       expect(t.getSize(rotate), const Size(44, 44));
     }
 
     await t.tap(find.byTooltip('放大'));
     await t.pump();
-      expect(actual.zoom, greaterThan(1));
+    expect(actual.zoom, greaterThan(1));
     expectAligned();
 
     final focus = t.getCenter(card);
     final trackpad = await t.createGesture(kind: PointerDeviceKind.trackpad);
-      final trackpadZoom = actual.zoom;
+    final trackpadZoom = actual.zoom;
     await trackpad.panZoomStart(focus);
     await trackpad.panZoomUpdate(focus, scale: .8, pan: const Offset(15, 12));
     await t.pump();
-      expect(actual.zoom, closeTo(trackpadZoom * .8, .001));
+    expect(actual.zoom, closeTo(trackpadZoom * .8, .001));
     expectAligned();
     await trackpad.panZoomUpdate(focus, scale: 1.25, pan: const Offset(45, 30));
     await t.pump();
-      expect(actual.zoom, closeTo(trackpadZoom * 1.25, .001));
+    expect(actual.zoom, closeTo(trackpadZoom * 1.25, .001));
     expectAligned();
     await trackpad.panZoomEnd();
 
     final center = t.getCenter(card);
-      final touchZoom = actual.zoom;
+    final touchZoom = actual.zoom;
     final first = await t.startGesture(center - const Offset(45, 0));
     final second = await t.startGesture(center + const Offset(45, 0));
     await first.moveBy(const Offset(-18, 0));
     await t.pump();
-      expect(actual.zoom, greaterThan(touchZoom));
+    expect(actual.zoom, greaterThan(touchZoom));
     expectAligned();
     await second.moveBy(const Offset(32, 0));
     await t.pump();
@@ -352,26 +303,26 @@ void main() {
     await first.up();
     await second.up();
 
-      expect(actual.canUndo, isFalse);
-      final original = actual.cards.single.rect;
-      final zoom = actual.zoom;
-      final resize = await t.startGesture(handle(2));
-      await resize.moveBy(const Offset(54, 33));
-      await t.pump();
-      expectAligned();
-      await resize.up();
-      await t.pump();
-      final resized = actual.cards.single.rect;
-      expect(resized.width, greaterThan(original.width));
-      actual.undo();
-      await t.pump();
-      expect(actual.cards.single.rect, original);
-      expectAligned();
-      actual.redo();
-      await t.pump();
-      expect(actual.cards.single.rect, resized);
-      expect(actual.zoom, zoom);
-      expectAligned();
+    expect(actual.canUndo, isFalse);
+    final original = actual.cards.single.rect;
+    final zoom = actual.zoom;
+    final resize = await t.startGesture(handle(2));
+    await resize.moveBy(const Offset(54, 33));
+    await t.pump();
+    expectAligned();
+    await resize.up();
+    await t.pump();
+    final resized = actual.cards.single.rect;
+    expect(resized.width, greaterThan(original.width));
+    actual.undo();
+    await t.pump();
+    expect(actual.cards.single.rect, original);
+    expectAligned();
+    actual.redo();
+    await t.pump();
+    expect(actual.cards.single.rect, resized);
+    expect(actual.zoom, zoom);
+    expectAligned();
     await fixture.close(t);
   });
 
@@ -421,32 +372,18 @@ void main() {
     expect(find.byTooltip('显示全部材料'), findsNothing);
     await t.tap(find.byTooltip('画布菜单'));
     await t.pumpAndSettle();
-    expect(
-      find.widgetWithText(PopupMenuItem<String>, '显示全部材料'),
-      findsOneWidget,
-    );
+    expect(find.widgetWithText(PopupMenuItem<String>, '显示全部材料'), findsOneWidget);
     await fixture.close(t);
   });
 
-  testWidgets(
-    'the canvas conversation opens over the canvas and leaves the toolbar available',
-    (t) async {
-      final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-      await t.pumpAndSettle();
-      expect(
-        key.currentState!.document!.cards.where(
-          (c) => c.type == 'conversation',
-        ),
-        isEmpty,
-      );
-      final frame = find.byKey(const ValueKey('canvas-drawer'));
-      expect(
-        find.descendant(of: frame, matching: find.byType(TextField)),
-        findsOneWidget,
-      );
-      expect(find.byTooltip('页面与材料').hitTestable(), findsOneWidget);
-      await fixture.close(t);
-    },
-  );
+  testWidgets('the canvas conversation opens over the canvas and leaves the toolbar available', (t) async {
+    final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
+    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await t.pumpAndSettle();
+    expect(key.currentState!.document!.cards.where((c) => c.type == 'conversation'), isEmpty);
+    final frame = find.byKey(const ValueKey('canvas-drawer'));
+    expect(find.descendant(of: frame, matching: find.byType(TextField)), findsOneWidget);
+    expect(find.byTooltip('页面与材料').hitTestable(), findsOneWidget);
+    await fixture.close(t);
+  });
 }

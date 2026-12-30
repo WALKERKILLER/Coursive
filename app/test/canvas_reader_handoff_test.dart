@@ -27,12 +27,7 @@ StudyDocument _scene() {
         layer: 'main',
         format: 'markdown',
         title: title,
-        rect: Rect.fromLTWH(
-          (i % 6 - 3) * 500.0,
-          (i ~/ 6 - 2) * 380.0,
-          440,
-          320,
-        ),
+        rect: Rect.fromLTWH((i % 6 - 3) * 500.0, (i ~/ 6 - 2) * 380.0, 440, 320),
         text: i < 23
             ? title
             : i == 25
@@ -48,10 +43,7 @@ StudyDocument _scene() {
         space: InkSpace.markdown,
         width: 2,
         color: 0xff6334ca,
-        points: [
-          const InkPoint(Offset(20, 50), .5),
-          const InkPoint(Offset(140, 50), .5),
-        ],
+        points: [const InkPoint(Offset(20, 50), .5), const InkPoint(Offset(140, 50), .5)],
       ),
     );
   }
@@ -74,18 +66,14 @@ StudyDocument _scene() {
 }
 
 Finder _reader(String id) => find.byKey(PageStorageKey('study-reader/$id'));
-Finder _under(Finder root, Type type) =>
-    find.descendant(of: root, matching: find.byType(type));
+Finder _under(Finder root, Type type) => find.descendant(of: root, matching: find.byType(type));
 final _main = _reader('md25');
 List<(String, Rect)> _visible(WidgetTester t) {
   final root = t.renderObject<RenderBox>(_main);
   final result = <(String, Rect)>[];
   for (final child in _under(_main, RichText).evaluate()) {
     final p = child.renderObject! as RenderParagraph;
-    final rect = MatrixUtils.transformRect(
-      p.getTransformTo(root),
-      Offset.zero & p.size,
-    );
+    final rect = MatrixUtils.transformRect(p.getTransformTo(root), Offset.zero & p.size);
     if (rect.overlaps(Offset.zero & root.size)) {
       result.add((p.text.toPlainText(), rect));
     }
@@ -99,70 +87,54 @@ Future<void> _tool(WidgetTester t, String tool) async {
 }
 
 void main() {
-  testWidgets(
-    'find reads the whole source and a pen marks the same line near the end',
-    (t) async {
-      final source = _scene();
-      addTearDown(source.dispose);
-      final key = await fixture.open(
-        t,
-        fixture.FixtureApi(source.json()),
-        notebook: true,
-      );
-      final d = key.currentState!.document!;
-      await _tool(t, 'pan');
-      final reader = t.element(_main);
-      final c = t.widget<SingleChildScrollView>(_main).controller!;
-      final zoom = d.zoom;
-      await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await t.sendKeyEvent(LogicalKeyboardKey.keyF);
-      await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      await t.pumpAndSettle();
-      await t.enterText(
-        find.byKey(const ValueKey('canvas-command-search')),
-        'Unique final lesson',
-      );
-      await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('card/md25')), findsOneWidget);
-      await t.sendKeyEvent(LogicalKeyboardKey.enter);
-      await t.pumpAndSettle();
-      expect(t.takeException(), isNull);
-      expect(d.zoom, greaterThan(zoom));
-      expect(t.element(_main), same(reader));
-      expect(t.getCenter(_main).dx, closeTo(800, 50));
-      c.jumpTo(1580);
-      await t.pumpAndSettle();
-      expect(c.offset, 1580);
-      expect(d.paperScroll['md25'], 1580);
-      final rows = _visible(t);
-      await _tool(t, 'pen');
-      expect(c.offset, 1580);
-      expect(d.paperScroll['md25'], 1580);
-      expect(_visible(t).map((e) => e.$1), rows.map((e) => e.$1));
-      final mark = t.getCenter(_main);
-      final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
-      final contact = await t.startGesture(
-        mark,
-        kind: PointerDeviceKind.stylus,
-      );
-      await contact.moveBy(const Offset(30, 12));
-      await contact.up();
-      await t.pumpAndSettle();
-      final stroke = d.strokes.last;
-      expect(stroke.space, InkSpace.markdown);
-      expect(stroke.anchor, 'md25');
-      expect(stroke.points.first.p.dy, greaterThan(2500));
-      final point = d.worldStroke(stroke).points.first.p;
-      expect(
-        (origin + point * d.zoom + d.camera - mark).distance,
-        lessThan(.01),
-      );
-      await _tool(t, 'pan');
-      expect(c.offset, 1580);
-      expect(d.paperScroll['md25'], 1580);
-      expect(_visible(t).map((e) => e.$1), rows.map((e) => e.$1));
-      expect(d.inkOnCard('md25'), hasLength(2));
-      await fixture.close(t);
-    },
-  );
+  testWidgets('find reads the whole source and a pen marks the same line near the end', (t) async {
+    final source = _scene();
+    addTearDown(source.dispose);
+    final key = await fixture.open(t, fixture.FixtureApi(source.json()), notebook: true);
+    final d = key.currentState!.document!;
+    await _tool(t, 'pan');
+    final reader = t.element(_main);
+    final c = t.widget<SingleChildScrollView>(_main).controller!;
+    final zoom = d.zoom;
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('canvas-command-search')), 'Unique final lesson');
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('card/md25')), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(d.zoom, greaterThan(zoom));
+    expect(t.element(_main), same(reader));
+    expect(t.getCenter(_main).dx, closeTo(800, 50));
+    c.jumpTo(1580);
+    await t.pumpAndSettle();
+    expect(c.offset, 1580);
+    expect(d.paperScroll['md25'], 1580);
+    final rows = _visible(t);
+    await _tool(t, 'pen');
+    expect(c.offset, 1580);
+    expect(d.paperScroll['md25'], 1580);
+    expect(_visible(t).map((e) => e.$1), rows.map((e) => e.$1));
+    final mark = t.getCenter(_main);
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    final contact = await t.startGesture(mark, kind: PointerDeviceKind.stylus);
+    await contact.moveBy(const Offset(30, 12));
+    await contact.up();
+    await t.pumpAndSettle();
+    final stroke = d.strokes.last;
+    expect(stroke.space, InkSpace.markdown);
+    expect(stroke.anchor, 'md25');
+    expect(stroke.points.first.p.dy, greaterThan(2500));
+    final point = d.worldStroke(stroke).points.first.p;
+    expect((origin + point * d.zoom + d.camera - mark).distance, lessThan(.01));
+    await _tool(t, 'pan');
+    expect(c.offset, 1580);
+    expect(d.paperScroll['md25'], 1580);
+    expect(_visible(t).map((e) => e.$1), rows.map((e) => e.$1));
+    expect(d.inkOnCard('md25'), hasLength(2));
+    await fixture.close(t);
+  });
 }

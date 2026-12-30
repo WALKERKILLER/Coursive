@@ -43,11 +43,7 @@ class SaveApi extends fixture.FixtureApi {
   }
 
   @override
-  Future<dynamic> saveStudyConversation(
-    String lecture,
-    String id,
-    Map data,
-  ) async {
+  Future<dynamic> saveStudyConversation(String lecture, String id, Map data) async {
     if (data['draft'] == '保留这个问题') {
       draftAttempts++;
       if (failDraft) throw ApiError(503, 'draft unavailable');
@@ -69,9 +65,7 @@ Future<void> openConversation(WidgetTester t, SaveApi api) async {
 }
 
 void main() {
-  testWidgets('failed autosave blocks switching until the draft is durable', (
-    t,
-  ) async {
+  testWidgets('failed autosave blocks switching until the draft is durable', (t) async {
     final api = SaveApi()..failDraft = true;
     await openConversation(t, api);
     await t.pump(const Duration(milliseconds: 600));
@@ -87,94 +81,78 @@ void main() {
     await t.pumpAndSettle();
   });
 
-  testWidgets(
-    'saved snapshots survive reopen, cancellation and retry without consuming the next draft',
-    (t) async {
-      final api = SaveApi()..gate = Completer<void>();
-      final snapshot = {
-        'id': 'saved-snapshot',
-        'resource': 'immutable.png',
-        'sha256': 'original-pixels',
-        'mime_type': 'image/png',
-        'width': 120,
-        'height': 80,
-        'selection': {
-          'bounds': [0, 0, 120, 80],
-          'sources': <dynamic>[],
-        },
-      };
-      api.doc =
-          (StudyDocument()
-                ..cards.add(
-                  StudyCard(
-                    id: 'chat',
-                    type: 'conversation',
-                    conversationId: 'saved',
-                    layer: 'main',
-                    rect: const Rect.fromLTWH(0, 0, 200, 200),
-                  ),
-                ))
-              .json();
-      api.conversations['saved'] = {
-        'id': 'saved',
-        'version': 2,
-        'revision': 1,
-        'draft': 'this screenshot',
-        'context_scope': 'course',
-        'draft_attachments': [snapshot],
-        'query': {'objects': <dynamic>[], 'selection': <dynamic, dynamic>{}, 'include_video': false},
-        'turns': <dynamic>[],
-      };
-      await fixture.open(t, api);
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-      await t.pumpAndSettle();
-      await t.tap(find.byTooltip('发送').last);
-      await t.pump();
-      expect(api.entered, true);
-      await t.enterText(find.byType(TextField).last, 'next draft');
-      await t.tap(find.byTooltip('停止').last);
-      await t.pump();
-      api.gate!.complete();
-      await t.pumpAndSettle();
-      expect(api.request, isNull);
-      expect(api.conversations['saved']!['turns'].single['state'], 'cancelled');
-      expect(api.conversations['saved']!['turns'].single['attachments'], [
-        snapshot,
-      ]);
-      await t.pumpWidget(const SizedBox());
-      await t.pumpAndSettle();
-      api.gate = null;
-      await fixture.open(t, api);
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-      await t.pumpAndSettle();
-      expect(
-        t.widget<TextField>(find.byType(TextField).last).controller!.text,
-        'next draft',
-      );
-      await t.tap(find.widgetWithText(TextButton, '重试').last);
-      await t.pumpAndSettle();
-      expect(api.request!['attachments'], [snapshot]);
-      expect(
-        api.conversations['saved']!['turns'].single['id'],
-        api.request!['turn_id'],
-      );
-      expect(api.request!['turn_id'], isNot('run'));
-      expect(api.request!['question'], 'this screenshot');
-      expect(api.uploadedSnapshot, isNull);
-      expect(api.conversations['saved']!['turns'], hasLength(1));
-      expect(api.conversations['saved']!['draft_attachments'], isEmpty);
-      expect(
-        t.widget<TextField>(find.byType(TextField).last).controller!.text,
-        'next draft',
-      );
-      await t.pumpWidget(const SizedBox());
-      await t.pumpAndSettle();
-    },
-  );
+  testWidgets('saved snapshots survive reopen, cancellation and retry without consuming the next draft', (t) async {
+    final api = SaveApi()..gate = Completer<void>();
+    final snapshot = {
+      'id': 'saved-snapshot',
+      'resource': 'immutable.png',
+      'sha256': 'original-pixels',
+      'mime_type': 'image/png',
+      'width': 120,
+      'height': 80,
+      'selection': {
+        'bounds': [0, 0, 120, 80],
+        'sources': <dynamic>[],
+      },
+    };
+    api.doc =
+        (StudyDocument()
+              ..cards.add(
+                StudyCard(
+                  id: 'chat',
+                  type: 'conversation',
+                  conversationId: 'saved',
+                  layer: 'main',
+                  rect: const Rect.fromLTWH(0, 0, 200, 200),
+                ),
+              ))
+            .json();
+    api.conversations['saved'] = {
+      'id': 'saved',
+      'version': 2,
+      'revision': 1,
+      'draft': 'this screenshot',
+      'context_scope': 'course',
+      'draft_attachments': [snapshot],
+      'query': {'objects': <dynamic>[], 'selection': <dynamic, dynamic>{}, 'include_video': false},
+      'turns': <dynamic>[],
+    };
+    await fixture.open(t, api);
+    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('发送').last);
+    await t.pump();
+    expect(api.entered, true);
+    await t.enterText(find.byType(TextField).last, 'next draft');
+    await t.tap(find.byTooltip('停止').last);
+    await t.pump();
+    api.gate!.complete();
+    await t.pumpAndSettle();
+    expect(api.request, isNull);
+    expect(api.conversations['saved']!['turns'].single['state'], 'cancelled');
+    expect(api.conversations['saved']!['turns'].single['attachments'], [snapshot]);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+    api.gate = null;
+    await fixture.open(t, api);
+    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(find.byType(TextField).last).controller!.text, 'next draft');
+    await t.tap(find.widgetWithText(TextButton, '重试').last);
+    await t.pumpAndSettle();
+    expect(api.request!['attachments'], [snapshot]);
+    expect(api.conversations['saved']!['turns'].single['id'], api.request!['turn_id']);
+    expect(api.request!['turn_id'], isNot('run'));
+    expect(api.request!['question'], 'this screenshot');
+    expect(api.uploadedSnapshot, isNull);
+    expect(api.conversations['saved']!['turns'], hasLength(1));
+    expect(api.conversations['saved']!['draft_attachments'], isEmpty);
+    expect(t.widget<TextField>(find.byType(TextField).last).controller!.text, 'next draft');
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
 
-  testWidgets('save failure keeps both the failed question and a newer draft', (
-    t,
-  ) async {
+  testWidgets('save failure keeps both the failed question and a newer draft', (t) async {
     final api = SaveApi()
       ..gate = Completer<void>()
       ..fail = true;
@@ -185,10 +163,7 @@ void main() {
     api.gate!.complete();
     await t.pumpAndSettle();
     expect(api.request, isNull);
-    expect(
-      t.widget<TextField>(find.byType(TextField).last).controller!.text,
-      '下一个问题',
-    );
+    expect(t.widget<TextField>(find.byType(TextField).last).controller!.text, '下一个问题');
     final saved = api.conversations.values.single;
     expect(saved['draft'], '下一个问题');
     expect((saved['turns'] as List).single['question'], '保留这个问题');
@@ -197,51 +172,37 @@ void main() {
     await t.pumpAndSettle();
   });
 
-  testWidgets(
-    'failed initial save preserves the unsent draft and permits retry',
-    (t) async {
-      final api = SaveApi()..fail = true;
-      await openConversation(t, api);
-      await t.tap(find.byTooltip('发送').last);
-      await t.pumpAndSettle();
-      expect(api.request, isNull);
-      expect(
-        t.widget<TextField>(find.byType(TextField).last).controller!.text,
-        '保留这个问题',
-      );
-      api.fail = false;
-      await t.tap(find.byTooltip('发送').last);
-      await t.pumpAndSettle();
-      expect(api.request!['question'], '保留这个问题');
-      expect(api.conversations.values.single['turns'], hasLength(1));
-      await t.pumpWidget(const SizedBox());
-      await t.pumpAndSettle();
-    },
-  );
+  testWidgets('failed initial save preserves the unsent draft and permits retry', (t) async {
+    final api = SaveApi()..fail = true;
+    await openConversation(t, api);
+    await t.tap(find.byTooltip('发送').last);
+    await t.pumpAndSettle();
+    expect(api.request, isNull);
+    expect(t.widget<TextField>(find.byType(TextField).last).controller!.text, '保留这个问题');
+    api.fail = false;
+    await t.tap(find.byTooltip('发送').last);
+    await t.pumpAndSettle();
+    expect(api.request!['question'], '保留这个问题');
+    expect(api.conversations.values.single['turns'], hasLength(1));
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
 
-  testWidgets(
-    'closing while a question is saving never starts a model request',
-    (t) async {
-      final api = SaveApi()..gate = Completer<void>();
-      await openConversation(t, api);
-      await t.tap(find.byTooltip('发送').last);
-      await t.pump();
-      expect(api.entered, true);
-      await t.pumpWidget(const SizedBox());
-      api.gate!.complete();
-      await t.pumpAndSettle();
-      expect(api.request, isNull);
-      expect(t.takeException(), isNull);
-      expect(
-        (api.conversations.values.single['turns'] as List).single['state'],
-        'interrupted',
-      );
-    },
-  );
+  testWidgets('closing while a question is saving never starts a model request', (t) async {
+    final api = SaveApi()..gate = Completer<void>();
+    await openConversation(t, api);
+    await t.tap(find.byTooltip('发送').last);
+    await t.pump();
+    expect(api.entered, true);
+    await t.pumpWidget(const SizedBox());
+    api.gate!.complete();
+    await t.pumpAndSettle();
+    expect(api.request, isNull);
+    expect(t.takeException(), isNull);
+    expect((api.conversations.values.single['turns'] as List).single['state'], 'interrupted');
+  });
 
-  testWidgets('closing while the host creates a run cancels the late job', (
-    t,
-  ) async {
+  testWidgets('closing while the host creates a run cancels the late job', (t) async {
     final api = SaveApi()..startGate = Completer<Map<String, dynamic>>();
     await openConversation(t, api);
     await t.tap(find.byTooltip('发送').last);
@@ -252,30 +213,21 @@ void main() {
     await t.pumpAndSettle();
     expect(api.cancelled, ['late-run']);
     expect(t.takeException(), isNull);
-    expect(
-      (api.conversations.values.single['turns'] as List).single['state'],
-      'interrupted',
-    );
+    expect((api.conversations.values.single['turns'] as List).single['state'], 'interrupted');
   });
 
-  testWidgets(
-    'stop during the initial save cancels before contacting the model',
-    (t) async {
-      final api = SaveApi()..gate = Completer<void>();
-      await openConversation(t, api);
-      await t.tap(find.byTooltip('发送').last);
-      await t.pump();
-      await t.tap(find.byTooltip('停止').last);
-      await t.pump();
-      api.gate!.complete();
-      await t.pumpAndSettle();
-      expect(api.request, isNull);
-      expect(
-        (api.conversations.values.single['turns'] as List).single['state'],
-        'cancelled',
-      );
-      await t.pumpWidget(const SizedBox());
-      await t.pumpAndSettle();
-    },
-  );
+  testWidgets('stop during the initial save cancels before contacting the model', (t) async {
+    final api = SaveApi()..gate = Completer<void>();
+    await openConversation(t, api);
+    await t.tap(find.byTooltip('发送').last);
+    await t.pump();
+    await t.tap(find.byTooltip('停止').last);
+    await t.pump();
+    api.gate!.complete();
+    await t.pumpAndSettle();
+    expect(api.request, isNull);
+    expect((api.conversations.values.single['turns'] as List).single['state'], 'cancelled');
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
 }

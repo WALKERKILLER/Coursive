@@ -16,24 +16,16 @@ Future<shell.ShellFixtureApi> _fixture(WidgetTester t) async {
     Builder(
       builder: (context) {
         return TextButton(
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) =>
-                  const PlayerPage(lectureId: id, startInCanvas: true),
-            ),
-          ),
+          onPressed: () =>
+              Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => const PlayerPage(lectureId: id, startInCanvas: true))),
           child: const Text('Open fixture'),
         );
       },
     ),
   );
   api.responses['/api/lectures/$id'] = {
-    'lecture': {
-      'id': id,
-      'canvasId': 'switch-board',
-      'spaceId': 'switch-space',
-      'title': 'Switch fixture',
-    },
+    'lecture': {'id': id, 'canvasId': 'switch-board', 'spaceId': 'switch-space', 'title': 'Switch fixture'},
   };
   api.responses['/api/lectures/$id/media'] = {
     'streams': [
@@ -44,26 +36,14 @@ Future<shell.ShellFixtureApi> _fixture(WidgetTester t) async {
 }
 
 void main() {
-  testWidgets('a selected card owns the right arrow through key release', (
-    t,
-  ) async {
+  testWidgets('a selected card owns the right arrow through key release', (t) async {
     final api = await _fixture(t);
     final source = StudyDocument()
       ..camera = Offset.zero
       ..zoom = 1
       ..cards.addAll([
-        StudyCard(
-          id: 'lecture',
-          type: 'lecture',
-          layer: 'main',
-          rect: const Rect.fromLTWH(40, 190, 510, 340),
-        ),
-        StudyCard(
-          id: 'target',
-          type: 'text',
-          layer: 'main',
-          rect: const Rect.fromLTWH(580, 200, 280, 230),
-        ),
+        StudyCard(id: 'lecture', type: 'lecture', layer: 'main', rect: const Rect.fromLTWH(40, 190, 510, 340)),
+        StudyCard(id: 'target', type: 'text', layer: 'main', rect: const Rect.fromLTWH(580, 200, 280, 230)),
       ]);
     addTearDown(source.dispose);
     api.doc = source.json();
@@ -76,8 +56,7 @@ void main() {
     final start = card.rect;
     final seeks = ctl.seekEvents.value;
     await t.tapAt(
-      t.getTopLeft(find.byKey(const ValueKey('study-card/target'))) +
-          const Offset(84, 16),
+      t.getTopLeft(find.byKey(const ValueKey('study-card/target'))) + const Offset(84, 16),
       kind: PointerDeviceKind.mouse,
     );
     await t.pumpAndSettle();
@@ -98,26 +77,23 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });
-  testWidgets(
-    'a lecture switches from its canvas to the classic player and back',
-    (t) async {
-      await _fixture(t);
-      await t.tap(find.text('Open fixture'));
-      await t.pumpAndSettle();
-      expect(find.byType(StudyCanvas), findsOneWidget);
-      await t.tap(find.byTooltip('页面与材料'));
-      await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(ListTile, '视频'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('切换到视频页'));
-      await t.pumpAndSettle();
-      expect(find.byType(StudyCanvas), findsNothing);
-      expect(find.byType(PlayerSidePanel), findsOneWidget);
-      await t.tap(find.byTooltip('切换到学习画布'));
-      await t.pumpAndSettle();
-      expect(find.byType(StudyCanvas), findsOneWidget);
-      await t.pumpWidget(const SizedBox());
-      await t.pumpAndSettle();
-    },
-  );
+  testWidgets('a lecture switches from its canvas to the classic player and back', (t) async {
+    await _fixture(t);
+    await t.tap(find.text('Open fixture'));
+    await t.pumpAndSettle();
+    expect(find.byType(StudyCanvas), findsOneWidget);
+    await t.tap(find.byTooltip('页面与材料'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(ListTile, '视频'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('切换到视频页'));
+    await t.pumpAndSettle();
+    expect(find.byType(StudyCanvas), findsNothing);
+    expect(find.byType(PlayerSidePanel), findsOneWidget);
+    await t.tap(find.byTooltip('切换到学习画布'));
+    await t.pumpAndSettle();
+    expect(find.byType(StudyCanvas), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
 }

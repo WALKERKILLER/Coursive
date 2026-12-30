@@ -45,17 +45,12 @@ class ShellFixtureApi extends FixtureApi {
   }
 
   @override
-  Future<dynamic> unifiedSearch(
-    String q, {
-    String? canvasId,
-    String? packId,
-    int limit = 40,
-  }) async => searchHits;
+  Future<dynamic> unifiedSearch(String q, {String? canvasId, String? packId, int limit = 40}) async => searchHits;
 
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
     if (path == '/api/spaces') throw ApiError(404, 'No space catalog');
-    if(path==canvasPath(fixtureNotebook))return {'id':fixtureNotebook,'kind':'notebook','title':'Exam map'};
+    if (path == canvasPath(fixtureNotebook)) return {'id': fixtureNotebook, 'kind': 'notebook', 'title': 'Exam map'};
     if (path == '/api/canvases/$fixtureNotebook/document') {
       return studyCanvas(fixtureNotebook);
     }
@@ -64,10 +59,11 @@ class ShellFixtureApi extends FixtureApi {
 
   int reindexes = 0;
   @override
-  Future<dynamic> saveStudyCanvas(String id, Map<String,dynamic> document) async {
-    if(failSaves)throw StateError('offline');
+  Future<dynamic> saveStudyCanvas(String id, Map<String, dynamic> document) async {
+    if (failSaves) throw StateError('offline');
     return super.saveStudyCanvas(id, document);
   }
+
   bool failSaves = false;
   bool rejectBranch = false;
   @override
@@ -103,12 +99,7 @@ class ShellFixtureApi extends FixtureApi {
   }
 
   @override
-  Future<dynamic> upload(
-    String path,
-    Map<String, String> query,
-    Stream<List<int>> data,
-    int length,
-  ) async {
+  Future<dynamic> upload(String path, Map<String, String> query, Stream<List<int>> data, int length) async {
     await data.drain<void>();
     uploads.add('$path ${query['name']}');
     return {
@@ -125,12 +116,7 @@ class ShellFixtureApi extends FixtureApi {
   }
 
   @override
-  Future<dynamic> listCanvases({
-    int? offset,
-    String? packId,
-    String? query,
-    int? limit,
-  }) async => canvases;
+  Future<dynamic> listCanvases({int? offset, String? packId, String? query, int? limit}) async => canvases;
 
   @override
   Future<dynamic> createCanvas({String? title, List<String>? packIds}) async {
@@ -163,14 +149,14 @@ class _FixtureApp extends AppState {
     daemon.state = DaemonState.ready;
     notifyListeners();
   }
+
   @override
   final ShellFixtureApi api;
   @override
   Stream<Map<String, dynamic>> get events => api.syncEvents.stream;
 }
 
-void connectFixture(BuildContext context) =>
-    (context.read<AppState>() as _FixtureApp).connect();
+void connectFixture(BuildContext context) => (context.read<AppState>() as _FixtureApp).connect();
 
 class _Agent extends AssistantController {
   _Agent(AppState app) : super(app, ScreenContext(), PlayerHub());
@@ -196,9 +182,9 @@ Future<(ShellFixtureApi, AssistantController)> pump(
   final app = _FixtureApp(api, home);
   if (home == null) {
     app.courses = [
-    Course({'id': 'new','spaceId':'course:new', 'title': 'Current Pack', 'term': '2026'}),
-    Course({'id': 'old', 'title': 'History Pack', 'term': '2025'}),
-  ];
+      Course({'id': 'new', 'spaceId': 'course:new', 'title': 'Current Pack', 'term': '2026'}),
+      Course({'id': 'old', 'title': 'History Pack', 'term': '2025'}),
+    ];
   }
   final agent = _Agent(app);
   final profile = await UserProfile.load()
@@ -222,14 +208,10 @@ Future<(ShellFixtureApi, AssistantController)> pump(
         ChangeNotifierProvider<AppState>.value(value: app),
         ChangeNotifierProvider<AssistantController>.value(value: agent),
         ChangeNotifierProvider<UiPrefs>.value(value: prefs),
-        Provider<AssistantViewBuilder>.value(
-          value: (_) => const SizedBox(key: ValueKey('assistant-view')),
-        ),
+        Provider<AssistantViewBuilder>.value(value: (_) => const SizedBox(key: ValueKey('assistant-view'))),
       ],
       child: MaterialApp(
-        builder: capture == null
-            ? null
-            : (_, child) => RepaintBoundary(key: capture, child: child),
+        builder: capture == null ? null : (_, child) => RepaintBoundary(key: capture, child: child),
         home: Scaffold(body: body),
       ),
     ),

@@ -1,4 +1,5 @@
 import '../../core/api.dart' show errorText;
+
 import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
@@ -125,10 +126,7 @@ class _TemplateCard extends StatelessWidget {
               Container(
                 width: 40,
                 height: 40,
-                decoration: BoxDecoration(
-                  color: cs.tertiaryContainer,
-                  borderRadius: BorderRadius.circular(13),
-                ),
+                decoration: BoxDecoration(color: cs.tertiaryContainer, borderRadius: BorderRadius.circular(13)),
                 child: Icon(template.icon, size: 20, color: cs.onTertiaryContainer),
               ),
               const SizedBox(height: Space.md),
@@ -220,8 +218,7 @@ class _TaskEditorState extends State<_TaskEditor> {
     for (final d in ((_src['schedule'] as Map?)?['days'] as List? ?? const [1])) (d as num).toInt(),
   };
   late DateTime _once =
-      DateTime.tryParse('${(_src['schedule'] as Map?)?['at'] ?? ''}') ??
-      DateTime.now().add(const Duration(hours: 1));
+      DateTime.tryParse('${(_src['schedule'] as Map?)?['at'] ?? ''}') ?? DateTime.now().add(const Duration(hours: 1));
   late bool _catchUp = _src['catch_up'] != false;
   bool _saving = false;
   String? _error;

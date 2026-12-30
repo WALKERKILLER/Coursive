@@ -4,32 +4,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/widgets/glass_dock.dart';
 
 void main() {
-  Widget dock({int selected = 0, bool minimized = false, ValueChanged<int>? onSelected, VoidCallback? onExpand}) => MaterialApp(
-    theme: ThemeData(colorSchemeSeed: Colors.indigo),
-    home: Scaffold(
-      body: Align(
-        alignment: Alignment.bottomCenter,
-        child: SizedBox(
-          width: 380,
-          child: GlassNavDock(
-            selected: selected,
-            minimized: minimized,
-            onSelected: onSelected ?? (_) {},
-            onExpand: onExpand,
-            accessory: const Icon(Icons.smart_toy_outlined),
-            items: [
-              for (final label in ['首页', '课程', '日程', '下载', '资料库', '设置'])
-                GlassNavItem(
-                  icon: const Icon(Icons.circle_outlined),
-                  selectedIcon: const Icon(Icons.circle),
-                  label: label,
-                ),
-            ],
+  Widget dock({int selected = 0, bool minimized = false, ValueChanged<int>? onSelected, VoidCallback? onExpand}) =>
+      MaterialApp(
+        theme: ThemeData(colorSchemeSeed: Colors.indigo),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: SizedBox(
+              width: 380,
+              child: GlassNavDock(
+                selected: selected,
+                minimized: minimized,
+                onSelected: onSelected ?? (_) {},
+                onExpand: onExpand,
+                accessory: const Icon(Icons.smart_toy_outlined),
+                items: [
+                  for (final label in ['首页', '课程', '日程', '下载', '资料库', '设置'])
+                    GlassNavItem(
+                      icon: const Icon(Icons.circle_outlined),
+                      selectedIcon: const Icon(Icons.circle),
+                      label: label,
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
-      ),
-    ),
-  );
+      );
 
   testWidgets('every destination fits a phone and selects with a tap', (t) async {
     var picked = -1;

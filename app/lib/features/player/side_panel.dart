@@ -13,13 +13,7 @@ import 'player_transcript.dart';
 /// Outline / transcript / materials / notes (and the assistant) beside or
 /// below the video.
 class PlayerSidePanel extends StatefulWidget {
-  const PlayerSidePanel({
-    super.key,
-    required this.ctl,
-    this.onAsk,
-    this.assistant,
-    this.noteEditorKey,
-  });
+  const PlayerSidePanel({super.key, required this.ctl, this.onAsk, this.assistant, this.noteEditorKey});
   final LecturePlayer ctl;
   final Key? noteEditorKey;
 
@@ -33,19 +27,9 @@ class PlayerSidePanel extends StatefulWidget {
   State<PlayerSidePanel> createState() => _PlayerSidePanelState();
 }
 
-class _PlayerSidePanelState extends State<PlayerSidePanel>
-    with SingleTickerProviderStateMixin {
-  static const _names = [
-    'outline',
-    'transcript',
-    'materials',
-    'notes',
-    'assistant',
-  ];
-  late final _tabs = TabController(
-    length: widget.assistant == null ? 4 : 5,
-    vsync: this,
-  );
+class _PlayerSidePanelState extends State<PlayerSidePanel> with SingleTickerProviderStateMixin {
+  static const _names = ['outline', 'transcript', 'materials', 'notes', 'assistant'];
+  late final _tabs = TabController(length: widget.assistant == null ? 4 : 5, vsync: this);
 
   @override
   void initState() {
@@ -53,9 +37,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel>
     widget.ctl.panelTab.addListener(_onRequest);
     // A tab asked for while the panel was hidden (collapsed, fullscreen).
     if (widget.ctl.panelTab.value != null) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => mounted ? _onRequest() : null,
-      );
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _onRequest() : null);
     }
   }
 
@@ -89,12 +71,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel>
       builder: (context, _) => Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Space.sm,
-              Space.xs,
-              Space.xs,
-              Space.xs,
-            ),
+            padding: const EdgeInsets.fromLTRB(Space.sm, Space.xs, Space.xs, Space.xs),
             child: Row(
               children: [
                 Expanded(
@@ -115,32 +92,14 @@ class _PlayerSidePanelState extends State<PlayerSidePanel>
                     labelPadding: const EdgeInsets.symmetric(horizontal: 14),
                     splashBorderRadius: BorderRadius.circular(Corners.full),
                     overlayColor: WidgetStateProperty.resolveWith(
-                      (s) => s.contains(WidgetState.hovered)
-                          ? cs.onSurface.withValues(alpha: 0.06)
-                          : null,
+                      (s) => s.contains(WidgetState.hovered) ? cs.onSurface.withValues(alpha: 0.06) : null,
                     ),
                     tabs: [
-                      Tab(
-                        text: count(l10n.commonOutline, ctl.chapters.length),
-                        height: 44,
-                      ),
+                      Tab(text: count(l10n.commonOutline, ctl.chapters.length), height: 44),
                       Tab(text: l10n.commonTranscript, height: 44),
-                      Tab(
-                        text: count(
-                          l10n.panelMaterials,
-                          ctl.slides.length + ctl.courseware.length,
-                        ),
-                        height: 44,
-                      ),
-                      Tab(
-                        text: count(
-                          l10n.commonNotes,
-                          ctl.notes.length + ctl.bookmarks.length,
-                        ),
-                        height: 44,
-                      ),
-                      if (widget.assistant != null)
-                        Tab(text: l10n.commonAssistant, height: 44),
+                      Tab(text: count(l10n.panelMaterials, ctl.slides.length + ctl.courseware.length), height: 44),
+                      Tab(text: count(l10n.commonNotes, ctl.notes.length + ctl.bookmarks.length), height: 44),
+                      if (widget.assistant != null) Tab(text: l10n.commonAssistant, height: 44),
                     ],
                   ),
                 ),
@@ -148,8 +107,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel>
                   surface: 'lecture.menu',
                   context_: {
                     'lecture_id': ctl.lectureId,
-                    if ((ctl.lecture?.courseId ?? '').isNotEmpty)
-                      'course_id': ctl.lecture!.courseId,
+                    if ((ctl.lecture?.courseId ?? '').isNotEmpty) 'course_id': ctl.lecture!.courseId,
                     't': ctl.position.value.inSeconds,
                   },
                 ),
@@ -161,10 +119,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel>
               controller: _tabs,
               children: [
                 OutlineTab(ctl: ctl),
-                PlayerTranscriptTab(
-                  ctl: ctl,
-                  onAsk: widget.onAsk == null ? null : _ask,
-                ),
+                PlayerTranscriptTab(ctl: ctl, onAsk: widget.onAsk == null ? null : _ask),
                 PlayerMaterialsTab(ctl: ctl),
                 PlayerNotesTab(
                   ctl: ctl,

@@ -6,15 +6,9 @@ import 'package:provider/provider.dart';
 
 const _tab = {'screen': '资料'};
 const _course = {'screen': '课程', 'course_id': 'OS', 'course': '操作系统'};
-const _player = {
-  'screen': '播放',
-  'course_id': 'OS',
-  'course': '操作系统',
-  'lecture_id': 'L6',
-};
+const _player = {'screen': '播放', 'course_id': 'OS', 'course': '操作系统', 'lecture_id': 'L6'};
 
-Widget _page(Map<String, String> value) =>
-    ReportScreen(value: value, child: const SizedBox.expand());
+Widget _page(Map<String, String> value) => ReportScreen(value: value, child: const SizedBox.expand());
 
 void main() {
   late ScreenContext screen;
@@ -32,8 +26,7 @@ void main() {
           navigatorKey: root,
           home: Navigator(
             key: tab,
-            onGenerateRoute: (_) =>
-                MaterialPageRoute(builder: (_) => _page(_tab)),
+            onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => _page(_tab)),
           ),
         ),
       ),
@@ -41,9 +34,7 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('leaving a course page hands the screen back to the tab', (
-    t,
-  ) async {
+  testWidgets('leaving a course page hands the screen back to the tab', (t) async {
     await pump(t);
     expect(screen.value, _tab);
     tab.currentState!.push(MaterialPageRoute<void>(builder: (_) => _page(_course)));
@@ -54,9 +45,7 @@ void main() {
     expect(screen.value, _tab);
   });
 
-  testWidgets('closing a root-navigator page restores the one beneath', (
-    t,
-  ) async {
+  testWidgets('closing a root-navigator page restores the one beneath', (t) async {
     await pump(t);
     tab.currentState!.push(MaterialPageRoute<void>(builder: (_) => _page(_course)));
     await t.pumpAndSettle();

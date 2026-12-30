@@ -53,9 +53,7 @@ class _ScheduleImportMenuState extends State<ScheduleImportMenu> {
               for (final s in spaces.where((s) => s.state == 'active'))
                 SimpleDialogOption(
                   onPressed: () => Navigator.pop(c, s.id),
-                  child: Text(
-                    s.personal ? l10n.spacePersonal : s.title,
-                  ),
+                  child: Text(s.personal ? l10n.spacePersonal : s.title),
                 ),
             ],
           ),
@@ -63,19 +61,13 @@ class _ScheduleImportMenuState extends State<ScheduleImportMenu> {
         if (chosen == null) return;
         request['spaceId'] = chosen;
       }
-      Future<Map> run() async => await api.post(
-        '/api/schedule/import',
-        request,
-        const Duration(minutes: 2),
-      ) as Map;
+      Future<Map> run() async => await api.post('/api/schedule/import', request, const Duration(minutes: 2)) as Map;
       final preview = await run();
       if (!mounted) return;
       final yes = await showDialog<bool>(
         context: context,
-        builder: (_) => ScheduleReview(
-          changes: List<Map>.from(preview['changes'] as Iterable<Object?>),
-          calendar: kind == 'ics',
-        ),
+        builder: (_) =>
+            ScheduleReview(changes: List<Map>.from(preview['changes'] as Iterable<Object?>), calendar: kind == 'ics'),
       );
       if (yes != true || !mounted) return;
       request['token'] = preview['token'] as String;
@@ -86,11 +78,7 @@ class _ScheduleImportMenuState extends State<ScheduleImportMenu> {
       }
     } catch (e) {
       if (mounted) {
-        showToast(
-          context,
-          errorText(e, fallback: l10n.scheduleImportFailed),
-          kind: ToastKind.error,
-        );
+        showToast(context, errorText(e, fallback: l10n.scheduleImportFailed), kind: ToastKind.error);
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -101,10 +89,7 @@ class _ScheduleImportMenuState extends State<ScheduleImportMenu> {
   Widget build(BuildContext context) => busy
       ? const Padding(
           padding: EdgeInsets.all(14),
-          child: SizedBox.square(
-            dimension: 20,
-            child: CircularProgressIndicator(),
-          ),
+          child: SizedBox.square(dimension: 20, child: CircularProgressIndicator()),
         )
       : PopupMenuButton<String>(
           tooltip: l10n.scheduleImport,
@@ -120,15 +105,10 @@ class _ScheduleImportMenuState extends State<ScheduleImportMenu> {
 }
 
 class ScheduleReview extends StatelessWidget {
-  const ScheduleReview({
-    super.key,
-    required this.changes,
-    required this.calendar,
-  });
+  const ScheduleReview({super.key, required this.changes, required this.calendar});
   final List<Map> changes;
   final bool calendar;
-  String date(Map v) =>
-      [v['due_date'], v['due_time']].whereType<String>().join(' ').trim();
+  String date(Map v) => [v['due_date'], v['due_time']].whereType<String>().join(' ').trim();
   @override
   Widget build(BuildContext context) {
     final labels = {
@@ -139,9 +119,7 @@ class ScheduleReview extends StatelessWidget {
       'cancel': l10n.scheduleCancelled,
       'conflict': l10n.scheduleConflict,
     };
-    final changed = changes.any(
-      (v) => ['add', 'update', 'cancel'].contains(v['action']),
-    );
+    final changed = changes.any((v) => ['add', 'update', 'cancel'].contains(v['action']));
     return AlertDialog(
       title: Text(l10n.scheduleReview),
       content: SizedBox(
@@ -154,19 +132,13 @@ class ScheduleReview extends StatelessWidget {
               spacing: 12,
               runSpacing: 4,
               children: [
-                for (final e in labels.entries)
-                  Text(
-                    '${e.value} ${changes.where((c) => c["action"] == e.key).length}',
-                  ),
+                for (final e in labels.entries) Text('${e.value} ${changes.where((c) => c["action"] == e.key).length}'),
               ],
             ),
             if (calendar)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  l10n.scheduleWindow,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+                child: Text(l10n.scheduleWindow, style: Theme.of(context).textTheme.bodySmall),
               ),
             if (changes.isEmpty) Text(l10n.scheduleEmptyChanges),
             Expanded(
@@ -198,14 +170,8 @@ class ScheduleReview extends StatelessWidget {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(l10n.commonCancel),
-        ),
-        FilledButton(
-          onPressed: changed ? () => Navigator.pop(context, true) : null,
-          child: Text(l10n.scheduleApply),
-        ),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
+        FilledButton(onPressed: changed ? () => Navigator.pop(context, true) : null, child: Text(l10n.scheduleApply)),
       ],
     );
   }

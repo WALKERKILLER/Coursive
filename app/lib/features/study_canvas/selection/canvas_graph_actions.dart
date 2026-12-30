@@ -125,9 +125,7 @@ void registerGraphActions(CanvasActionRegistry r, StudyCard? card) {
     l10n.canvasSplit,
     Icons.call_split,
     () async {
-      final title = await scope.scene.askCardTitle(
-        card == null ? l10n.canvasNewSection : scope.scene.cardHeader(card),
-      );
+      final title = await scope.scene.askCardTitle(card == null ? l10n.canvasNewSection : scope.scene.cardHeader(card));
       if (title == null || !s.matches(scope, d)) return;
       await _transfer(scope, {...await _selection(r), 'child': title, 'move': true});
     },
@@ -154,12 +152,7 @@ StudyCard createSection(StudyDocument d, Set<String> ids, String title) {
     layer: d.activeLayer,
     type: 'text',
     title: title,
-    sectionColor: const [
-      0xff5386b2,
-      0xff5a9279,
-      0xff9a71b5,
-      0xffb88440,
-    ][d.cards.where((c) => c.isSection).length % 4],
+    sectionColor: const [0xff5386b2, 0xff5a9279, 0xff9a71b5, 0xffb88440][d.cards.where((c) => c.isSection).length % 4],
     rect: bounds.inflate(28),
   );
   d.checkpoint();
@@ -223,8 +216,7 @@ Future<bool> pasteGraph(CanvasScope scope, String text, Offset? at) async {
   if (!await scope.mount.flush() || !scope.mounted || d != scope.document || edit != d.edit) {
     throw StateError(l10n.studySelectionChanged);
   }
-  final cards = (data['cards'] as List).cast<String>().toSet(),
-      ink = (data['ink'] as List).cast<String>().toSet();
+  final cards = (data['cards'] as List).cast<String>().toSet(), ink = (data['ink'] as List).cast<String>().toSet();
   final move = _liveCut == text;
   final center = at ?? scope.viewport.visibleWorld.center;
   if (data['source'] == target) {
@@ -283,12 +275,7 @@ Future<void> _transfer(CanvasScope scope, Map<String, dynamic> request) async {
         throw StateError(l10n.studySelectionChanged);
       }
       e.clearSelection();
-      await scope.repository.loadDocument(
-        synced: data,
-        targeted: true,
-        replacingSeed: edit,
-        preserveHistory: true,
-      );
+      await scope.repository.loadDocument(synced: data, targeted: true, replacingSeed: edit, preserveHistory: true);
       if (!scope.mounted) return;
       if (result['target'] == active && request['undo'] == null) {
         e.selection.addAll((result['cards'] as List).cast<String>());
@@ -345,8 +332,7 @@ class _DestinationState extends State<_Destination> {
       failed = false;
     });
     try {
-      final page =
-          await widget.scope.widget.api.listCanvases(query: query, offset: rows.length, limit: 40) as List;
+      final page = await widget.scope.widget.api.listCanvases(query: query, offset: rows.length, limit: 40) as List;
       if (!mounted || token != version) return;
       rows.addAll(page.cast<Map>());
       more = page.length == 40;
@@ -393,10 +379,7 @@ class _DestinationState extends State<_Destination> {
               padding: const EdgeInsets.all(Space.md),
               child: TextField(
                 autofocus: true,
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search, size: 18),
-                  hintText: l10n.canvasJump,
-                ),
+                decoration: InputDecoration(prefixIcon: const Icon(Icons.search, size: 18), hintText: l10n.canvasJump),
                 onChanged: (v) {
                   query = v;
                   rows.clear();
@@ -418,10 +401,7 @@ class _DestinationState extends State<_Destination> {
                   if (loading)
                     const LinearProgressIndicator()
                   else if (more || failed)
-                    TextButton(
-                      onPressed: _load,
-                      child: Text(failed ? l10n.commonRetry : l10n.studySelectionMore),
-                    )
+                    TextButton(onPressed: _load, child: Text(failed ? l10n.commonRetry : l10n.studySelectionMore))
                   else if (results.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(Space.xl),

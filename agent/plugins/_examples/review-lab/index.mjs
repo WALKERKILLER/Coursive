@@ -26,7 +26,9 @@ export function activate(coursive) {
 	const started = (state) => typeof state.index === "number";
 	const notStarted = { notification: { text: "先点「开始」", level: "warning" } };
 
-	coursive.action("start", async (_args, { viewId }) => ({ statePatch: { viewId, patch: card(await deckOf(coursive), 0, false) } }));
+	coursive.action("start", async (_args, { viewId }) => ({
+		statePatch: { viewId, patch: card(await deckOf(coursive), 0, false) },
+	}));
 	coursive.action("reveal", async (_args, { state, viewId }) => {
 		if (!started(state)) return notStarted;
 		const deck = await deckOf(coursive);
@@ -60,11 +62,15 @@ export function activate(coursive) {
 			revision: 1,
 			interactionPolicy: { mode: "select" },
 		};
-		return { viewPatch: { viewId, patch: { canvas: { revision: args.revision, objects: [object], label: "钉上复习卡" } } } };
+		return {
+			viewPatch: { viewId, patch: { canvas: { revision: args.revision, objects: [object], label: "钉上复习卡" } } },
+		};
 	});
 	// Deleting is shown to the user before it commits.
 	coursive.action("unpin", async (args, { viewId }) => {
-		const ids = (Array.isArray(args.objects) ? args.objects : []).map((o) => o?.id).filter((id) => typeof id === "string");
+		const ids = (Array.isArray(args.objects) ? args.objects : [])
+			.map((o) => o?.id)
+			.filter((id) => typeof id === "string");
 		if (!ids.length) return { notification: { text: "画布上没有复习卡" } };
 		return { viewPatch: { viewId, patch: { canvas: { revision: args.revision, delete: ids, label: "移除复习卡" } } } };
 	});
@@ -82,14 +88,19 @@ export default function (pi, coursive) {
 	pi.registerTool({
 		name: "make_cards",
 		label: "生成复习卡",
-		description: "Replaces the Review Lab deck with question/answer cards. Use it when the user asks to turn course points into review cards; then tell them to open 复习卡.",
+		description:
+			"Replaces the Review Lab deck with question/answer cards. Use it when the user asks to turn course points into review cards; then tell them to open 复习卡.",
 		parameters: {
 			type: "object",
 			properties: {
 				cards: {
 					type: "array",
 					maxItems: MAX_CARDS,
-					items: { type: "object", properties: { front: { type: "string" }, back: { type: "string" } }, required: ["front", "back"] },
+					items: {
+						type: "object",
+						properties: { front: { type: "string" }, back: { type: "string" } },
+						required: ["front", "back"],
+					},
 				},
 			},
 			required: ["cards"],
@@ -99,9 +110,13 @@ export default function (pi, coursive) {
 				.slice(0, MAX_CARDS)
 				.map((c) => ({ front: String(c.front ?? "").slice(0, 200), back: String(c.back ?? "").slice(0, 1000) }))
 				.filter((c) => c.front && c.back);
-			if (!deck.length) return { content: [{ type: "text", text: "没有可用的卡片：每张都需要 front 和 back。" }], details: {} };
+			if (!deck.length)
+				return { content: [{ type: "text", text: "没有可用的卡片：每张都需要 front 和 back。" }], details: {} };
 			await coursive.storage.set("deck", deck);
-			return { content: [{ type: "text", text: `已放入 ${deck.length} 张复习卡，用户可以打开「复习卡」页面开始。` }], details: { cards: deck.length } };
+			return {
+				content: [{ type: "text", text: `已放入 ${deck.length} 张复习卡，用户可以打开「复习卡」页面开始。` }],
+				details: { cards: deck.length },
+			};
 		},
 	});
 }

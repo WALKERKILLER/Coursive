@@ -11,12 +11,7 @@ import 'model/study_document.dart';
 
 /// Only plain values cross the isolate boundary. Never serialize the document
 /// to render a card: saving prunes responses and includes the moving camera.
-List<Object?> rasterContent(
-  StudyDocument document,
-  StudyCard card,
-  String appearance,
-  int edge,
-) => [
+List<Object?> rasterContent(StudyDocument document, StudyCard card, String appearance, int edge) => [
   1, // PNG and renderer version
   appearance,
   edge,
@@ -25,25 +20,20 @@ List<Object?> rasterContent(
   card.rect.width,
   card.rect.height,
   document.paperScroll[card.id] ?? 0.0,
-  for (final mark in document.inkOnCard(card.id))
-    [document.visible(mark.layer), mark.json()],
+  for (final mark in document.inkOnCard(card.id)) [document.visible(mark.layer), mark.json()],
 ];
 
 Object? _ordered(Object? value) {
   if (value is Map) {
-    return {
-      for (final key in value.keys.toList()..sort()) key: _ordered(value[key]),
-    };
+    return {for (final key in value.keys.toList()..sort()) key: _ordered(value[key])};
   }
   if (value is List) return value.map(_ordered).toList();
   return value;
 }
 
-String rasterKey(List<Object?> fields) =>
-    sha256.convert(utf8.encode(jsonEncode(_ordered(fields)))).toString();
+String rasterKey(List<Object?> fields) => sha256.convert(utf8.encode(jsonEncode(_ordered(fields)))).toString();
 
-List<String> rasterKeys(List<List<Object?>> batch) =>
-    batch.map(rasterKey).toList();
+List<String> rasterKeys(List<List<Object?>> batch) => batch.map(rasterKey).toList();
 
 /// A process-wide queue serializes the size check, eviction and publication
 /// across notebooks. Cache failure must never prevent opening a notebook.
@@ -73,8 +63,7 @@ class CardRasterCache {
     if (!temporary.isAbsolute) return null;
     final dir = Directory('${temporary.path}/coursive-card-rasters');
     final type = await FileSystemEntity.type(dir.path, followLinks: false);
-    if (type == FileSystemEntityType.notFound ||
-        type == FileSystemEntityType.directory) {
+    if (type == FileSystemEntityType.notFound || type == FileSystemEntityType.directory) {
       return dir;
     }
     return null;
@@ -96,8 +85,7 @@ class CardRasterCache {
       final dir = await _root();
       if (dir == null) return null;
       final file = File('${dir.path}/$key.png');
-      if (await FileSystemEntity.type(file.path, followLinks: false) !=
-          FileSystemEntityType.file) {
+      if (await FileSystemEntity.type(file.path, followLinks: false) != FileSystemEntityType.file) {
         return null;
       }
       final size = await file.length();
@@ -160,10 +148,7 @@ class CardRasterCache {
   }
 
   Future<void> write(String key, Uint8List png, bool Function() idle) async {
-    if (!idle() ||
-        !_name.hasMatch(key) ||
-        png.isEmpty ||
-        png.length > _fileLimit) {
+    if (!idle() || !_name.hasMatch(key) || png.isEmpty || png.length > _fileLimit) {
       return;
     }
     await _serial<void>(() async {
@@ -177,9 +162,7 @@ class CardRasterCache {
       if (!idle()) return;
       final guard = File('${dir.path}/.lock');
       final type = await FileSystemEntity.type(guard.path, followLinks: false);
-      if (!idle() ||
-          (type != FileSystemEntityType.notFound &&
-              type != FileSystemEntityType.file)) {
+      if (!idle() || (type != FileSystemEntityType.notFound && type != FileSystemEntityType.file)) {
         return;
       }
       final lock = await guard.open(mode: FileMode.append);
@@ -192,17 +175,14 @@ class CardRasterCache {
           if (item is! File || item.path.endsWith('/.lock')) continue;
           final stat = await item.stat();
           if (!idle()) return;
-          if (item.path.endsWith('.tmp') ||
-              stat.size > _fileLimit ||
-              stat.size < 33) {
+          if (item.path.endsWith('.tmp') || stat.size > _fileLimit || stat.size < 33) {
             await item.delete();
             continue;
           }
           total += stat.size;
           files.add((item, stat));
         }
-        if (await FileSystemEntity.type(tmp.path, followLinks: false) !=
-            FileSystemEntityType.notFound) {
+        if (await FileSystemEntity.type(tmp.path, followLinks: false) != FileSystemEntityType.notFound) {
           return;
         }
         files.sort((a, b) => a.$2.modified.compareTo(b.$2.modified));

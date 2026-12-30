@@ -54,51 +54,40 @@ StudyDocument _document() {
       width: 3.25,
       color: 0xff3466aa,
       anchor: 'excerpt',
-      points: const [
-        InkPoint(Offset(42, 32), .15),
-        InkPoint(Offset(84, 56), .9),
-      ],
+      points: const [InkPoint(Offset(42, 32), .15), InkPoint(Offset(84, 56), .9)],
     ),
   );
-  d.connections.add(
-    StudyConnection('reference', 'excerpt', 'reply', 'Citation'),
-  );
+  d.connections.add(StudyConnection('reference', 'excerpt', 'reply', 'Citation'));
   return d;
 }
 
 void main() {
-  test(
-    'archived page retains identity, region and historical stroke selection',
-    () {
-      final anchor = StudyAnchor(
-        id: 'saved',
-        objectId: 'removed',
-        workspaceId: 'board',
-        kind: 'pdf',
-        materialId: 'original',
-        snapshotMaterialId: 'saved-page',
-        snapshotPage: true,
-        page: 4,
-        region: const Rect.fromLTWH(.1, .2, .3, .4),
-        strokeIds: const ['ink'],
-        quote: 'quoted text',
-      );
-      final copy = StudyAnchor.fromJson(anchor.json());
-      expect(copy.json(), anchor.json());
-      expect(copy.snapshotPage, isTrue);
-      expect(copy.snapshotMaterialId, 'saved-page');
-    },
-  );
+  test('archived page retains identity, region and historical stroke selection', () {
+    final anchor = StudyAnchor(
+      id: 'saved',
+      objectId: 'removed',
+      workspaceId: 'board',
+      kind: 'pdf',
+      materialId: 'original',
+      snapshotMaterialId: 'saved-page',
+      snapshotPage: true,
+      page: 4,
+      region: const Rect.fromLTWH(.1, .2, .3, .4),
+      strokeIds: const ['ink'],
+      quote: 'quoted text',
+    );
+    final copy = StudyAnchor.fromJson(anchor.json());
+    expect(copy.json(), anchor.json());
+    expect(copy.snapshotPage, isTrue);
+    expect(copy.snapshotMaterialId, 'saved-page');
+  });
   test('card geometry, text ranges, reference edges and pressure retain the pre-split wire format', () {
     final d = _document();
     final current = jsonEncode(d.json());
     final golden = File('test/goldens/space_document.json');
     final expected = golden.readAsStringSync().trim();
     expect(current, expected);
-    expect(
-      jsonEncode(StudyDocument.fromJson(jsonDecode(expected) as Map<dynamic, dynamic>).json()),
-      expected,
-    );
+    expect(jsonEncode(StudyDocument.fromJson(jsonDecode(expected) as Map<dynamic, dynamic>).json()), expected);
     d.dispose();
   });
 }

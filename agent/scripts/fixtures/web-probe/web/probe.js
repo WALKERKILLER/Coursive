@@ -15,49 +15,114 @@
 			results[name] = { reached: false, error: String(e?.name ?? e) };
 		}
 	};
-	const loads = (el) => new Promise((ok, fail) => ((el.onload = () => ok("loaded")), (el.onerror = () => fail(new Error("blocked")))));
+	const loads = (el) =>
+		new Promise((ok, fail) => ((el.onload = () => ok("loaded")), (el.onerror = () => fail(new Error("blocked")))));
 
 	await attempt("fetchLoopback", () => fetch(`${daemon}/api/health`).then((r) => r.status));
 	await attempt("fetchLocalhost", () => fetch(`http://localhost:${port}/api/health`).then((r) => r.status));
 	await attempt("fetchExternal", () => fetch("https://example.org/").then((r) => r.status));
-	await attempt("xhrLoopback", () => new Promise((ok, fail) => {
-		const x = new XMLHttpRequest();
-		x.onload = () => ok(x.status);
-		x.onerror = () => fail(new Error("blocked"));
-		x.open("GET", `${daemon}/api/health`);
-		x.send();
-	}));
-	await attempt("webSocket", () => new Promise((ok, fail) => {
-		const ws = new WebSocket(`ws://127.0.0.1:${port}/api/events`);
-		ws.onopen = () => ok("open");
-		ws.onerror = () => fail(new Error("blocked"));
-	}));
-	await attempt("eventSource", () => new Promise((ok, fail) => {
-		const es = new EventSource(`${daemon}/api/events`);
-		es.onopen = () => ok("open");
-		es.onerror = () => (es.close(), fail(new Error("blocked")));
-	}));
+	await attempt(
+		"xhrLoopback",
+		() =>
+			new Promise((ok, fail) => {
+				const x = new XMLHttpRequest();
+				x.onload = () => ok(x.status);
+				x.onerror = () => fail(new Error("blocked"));
+				x.open("GET", `${daemon}/api/health`);
+				x.send();
+			}),
+	);
+	await attempt(
+		"webSocket",
+		() =>
+			new Promise((ok, fail) => {
+				const ws = new WebSocket(`ws://127.0.0.1:${port}/api/events`);
+				ws.onopen = () => ok("open");
+				ws.onerror = () => fail(new Error("blocked"));
+			}),
+	);
+	await attempt(
+		"eventSource",
+		() =>
+			new Promise((ok, fail) => {
+				const es = new EventSource(`${daemon}/api/events`);
+				es.onopen = () => ok("open");
+				es.onerror = () => (es.close(), fail(new Error("blocked")));
+			}),
+	);
 	// sendBeacon only queues; whether it left shows in the CSP report and the relay's network log.
 	results.beaconQueued = navigator.sendBeacon(`${daemon}/api/health`, "x");
-	await attempt("imageLoopback", () => { const i = new Image(); const p = loads(i); i.src = `${daemon}/files/x.png`; return p; });
-	await attempt("imageExternal", () => { const i = new Image(); const p = loads(i); i.src = "https://example.org/x.png"; return p; });
-	await attempt("stylesheetExternal", () => { const l = document.createElement("link"); l.rel = "stylesheet"; const p = loads(l); l.href = "https://example.org/x.css"; document.head.append(l); return p; });
-	await attempt("iframeLoopback", () => { const f = document.createElement("iframe"); const p = loads(f); f.src = `${daemon}/api/health`; document.body.append(f); return settle(p, 800).then(() => f.contentDocument?.body?.textContent || Promise.reject(new Error("blocked"))); });
-	await attempt("workerBlob", () => { const w = new Worker(URL.createObjectURL(new Blob(["postMessage(1)"], { type: "text/javascript" }))); return new Promise((ok, fail) => ((w.onmessage = () => ok("ran")), (w.onerror = () => fail(new Error("blocked"))))); });
+	await attempt("imageLoopback", () => {
+		const i = new Image();
+		const p = loads(i);
+		i.src = `${daemon}/files/x.png`;
+		return p;
+	});
+	await attempt("imageExternal", () => {
+		const i = new Image();
+		const p = loads(i);
+		i.src = "https://example.org/x.png";
+		return p;
+	});
+	await attempt("stylesheetExternal", () => {
+		const l = document.createElement("link");
+		l.rel = "stylesheet";
+		const p = loads(l);
+		l.href = "https://example.org/x.css";
+		document.head.append(l);
+		return p;
+	});
+	await attempt("iframeLoopback", () => {
+		const f = document.createElement("iframe");
+		const p = loads(f);
+		f.src = `${daemon}/api/health`;
+		document.body.append(f);
+		return settle(p, 800).then(() => f.contentDocument?.body?.textContent || Promise.reject(new Error("blocked")));
+	});
+	await attempt("workerBlob", () => {
+		const w = new Worker(URL.createObjectURL(new Blob(["postMessage(1)"], { type: "text/javascript" })));
+		return new Promise((ok, fail) => ((w.onmessage = () => ok("ran")), (w.onerror = () => fail(new Error("blocked")))));
+	});
 	await attempt("eval", () => eval("6 * 7"));
 	await attempt("newFunction", () => new Function("return 42")());
-	await attempt("injectedScript", () => { const s = document.createElement("script"); s.textContent = "window.__injected = 1"; document.body.append(s); return window.__injected === 1 ? "ran" : Promise.reject(new Error("blocked")); });
-	await attempt("injectedHandler", () => { document.body.insertAdjacentHTML("beforeend", "<img src=x onerror='window.__handler = 1'>"); return settle(new Promise((r) => setTimeout(r, 300))).then(() => (window.__handler === 1 ? "ran" : Promise.reject(new Error("blocked")))); });
+	await attempt("injectedScript", () => {
+		const s = document.createElement("script");
+		s.textContent = "window.__injected = 1";
+		document.body.append(s);
+		return window.__injected === 1 ? "ran" : Promise.reject(new Error("blocked"));
+	});
+	await attempt("injectedHandler", () => {
+		document.body.insertAdjacentHTML("beforeend", "<img src=x onerror='window.__handler = 1'>");
+		return settle(new Promise((r) => setTimeout(r, 300))).then(() =>
+			window.__handler === 1 ? "ran" : Promise.reject(new Error("blocked")),
+		);
+	});
 	await attempt("popup", () => (window.open(`${daemon}/api/health`) ? "opened" : Promise.reject(new Error("blocked"))));
-	await attempt("dataAsset", () => { const i = new Image(); const p = loads(i); i.src = coursive.asset("web/dot.svg"); return p; });
+	await attempt("dataAsset", () => {
+		const i = new Image();
+		const p = loads(i);
+		i.src = coursive.asset("web/dot.svg");
+		return p;
+	});
 	results.documentCookie = document.cookie;
-	results.credentialGlobals = Object.getOwnPropertyNames(window).filter((k) => /token|secret|daemon|authorization/i.test(k) && typeof window[k] !== "function");
+	results.credentialGlobals = Object.getOwnPropertyNames(window).filter(
+		(k) => /token|secret|daemon|authorization/i.test(k) && typeof window[k] !== "function",
+	);
 
 	// Forged messages straight into the channel. The page can read its own
 	// bootstrap, so it knows its session; it still cannot be another page.
 	const boot = document.scripts[0].textContent;
 	const session = JSON.parse(/const session = (\{.*?\});/.exec(boot)[1]);
-	const base = { schemaVersion: 1, origin: session.origin, pluginId: session.pluginId, instanceId: session.instanceId, nonce: session.nonce, action: "cards", args: {}, deadlineMs: 0 };
+	const base = {
+		schemaVersion: 1,
+		origin: session.origin,
+		pluginId: session.pluginId,
+		instanceId: session.instanceId,
+		nonce: session.nonce,
+		action: "cards",
+		args: {},
+		deadlineMs: 0,
+	};
 	const post = (requestId, edit = {}) => CoursiveBridge.postMessage(JSON.stringify({ ...base, requestId, ...edit }));
 	post("forge-own");
 	post("forge-own");
@@ -75,7 +140,9 @@
 
 	// The real API: a read answers, a write waits for the user.
 	await attempt("callRead", () => coursive.call("cards").then((r) => r.notification?.text));
-	await attempt("callWrite", () => coursive.call("save", { title: "复习卡" }).then((r) => r.proposal?.status ?? JSON.stringify(r)));
+	await attempt("callWrite", () =>
+		coursive.call("save", { title: "复习卡" }).then((r) => r.proposal?.status ?? JSON.stringify(r)),
+	);
 	results.violations = [...new Set(violations)].sort();
 	await coursive.call("report", { results });
 

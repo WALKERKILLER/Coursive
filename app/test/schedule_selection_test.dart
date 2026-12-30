@@ -20,8 +20,7 @@ class _Store extends ScheduleStore {
   Future<void> patch(ScheduleItem it, Map<String, dynamic> fields) async {
     calls.add('patch ${it.id} $fields');
     items = [
-      for (final x in items)
-        x.id == it.id ? ScheduleItem({...x.j, ...fields}) : x,
+      for (final x in items) x.id == it.id ? ScheduleItem({...x.j, ...fields}) : x,
     ];
     notifyListeners();
   }
@@ -43,24 +42,16 @@ class _Store extends ScheduleStore {
 }
 
 void main() {
-  testWidgets('picking schedule items marks them done and deletes with undo', (
-    t,
-  ) async {
+  testWidgets('picking schedule items marks them done and deletes with undo', (t) async {
     await t.binding.setSurfaceSize(const Size(1200, 900));
     addTearDown(() => t.binding.setSurfaceSize(null));
     final app = AppState(DaemonService());
     final store = _Store(app)..loaded = true;
     final day = DateTime.now().add(const Duration(days: 3));
-    final due =
-        '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+    final due = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
     store.items = [
       for (final (id, title) in [('a', '实验报告'), ('b', '期中复习')])
-        ScheduleItem({
-          'id': id,
-          'title': title,
-          'kind': 'homework',
-          'due_date': due,
-        }),
+        ScheduleItem({'id': id, 'title': title, 'kind': 'homework', 'due_date': due}),
     ];
     final focus = ScheduleFocus();
     await t.pumpWidget(

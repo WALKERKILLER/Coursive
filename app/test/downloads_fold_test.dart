@@ -43,12 +43,7 @@ void main() {
       ChangeNotifierProvider<AppState>.value(
         value: _App(),
         child: const MaterialApp(
-          home: Scaffold(
-            body: DownloadLocalView(
-              header: SliverToBoxAdapter(),
-              pad: 16,
-            ),
-          ),
+          home: Scaffold(body: DownloadLocalView(header: SliverToBoxAdapter(), pad: 16)),
         ),
       ),
     );
@@ -56,10 +51,7 @@ void main() {
     // Three courses start folded so the list reads as an overview.
     expect(find.text('Course A'), findsOneWidget);
     expect(find.text('Lecture A1'), findsNothing);
-    expect(
-      t.widgetList<FoldChevron>(find.byType(FoldChevron)).map((c) => c.open),
-      [false, false, false],
-    );
+    expect(t.widgetList<FoldChevron>(find.byType(FoldChevron)).map((c) => c.open), [false, false, false]);
     await t.tap(find.byKey(const ValueKey('downloads-course-A')));
     await t.pumpAndSettle();
     expect(find.text('Lecture A1'), findsOneWidget);

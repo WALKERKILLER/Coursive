@@ -13,10 +13,7 @@ void main(List<String> args) async {
         Platform.script.toFilePath(),
         kill ? 'repeat' : 'once',
       ]);
-      final logs = child.stdout
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())
-          .asBroadcastStream();
+      final logs = child.stdout.transform(utf8.decoder).transform(const LineSplitter()).asBroadcastStream();
       final errors = child.stderr.transform(utf8.decoder).join();
       final ready = logs.first;
       final result = logs.toList();
@@ -34,13 +31,9 @@ void main(List<String> args) async {
         } else if (kill) {
           child.kill(ProcessSignal.sigkill);
         }
-        final status = await child.exitCode.timeout(
-          const Duration(seconds: 12),
-        );
+        final status = await child.exitCode.timeout(const Duration(seconds: 12));
         final out = await result;
-        if (kill
-            ? (Platform.isWindows ? status == 0 : status != -9)
-            : status != 0 || !out.contains('done')) {
+        if (kill ? (Platform.isWindows ? status == 0 : status != -9) : status != 0 || !out.contains('done')) {
           throw StateError('status=$status ${await errors}');
         }
         stdout.writeln('mode=$mode exit=$status ${out.last}');

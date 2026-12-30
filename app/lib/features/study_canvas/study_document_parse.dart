@@ -54,10 +54,7 @@ mixin CanvasDocumentParse on MaterialReaderBase {
             ),
         ];
       },
-      child: _SourcePageChip(
-        label: l10n.studySourcePage('${origin.first}–${origin.last}'),
-        dropdown: true,
-      ),
+      child: _SourcePageChip(label: l10n.studySourcePage('${origin.first}–${origin.last}'), dropdown: true),
     );
   }
 
@@ -82,8 +79,7 @@ mixin CanvasDocumentParse on MaterialReaderBase {
     final result = await showDialog<Map>(
       context: context,
       barrierDismissible: false,
-      builder: (_) =>
-          _ParsePages(api: widget.api, canvas: widget.apiWorkspace, path: widget.canvasPath, card: card),
+      builder: (_) => _ParsePages(api: widget.api, canvas: widget.apiWorkspace, path: widget.canvasPath, card: card),
     );
     if (!mounted || result == null || document != d || !d.cards.contains(card)) {
       return;
@@ -114,9 +110,7 @@ mixin CanvasDocumentParse on MaterialReaderBase {
         toast(l10n.studyParseFailed, kind: ToastKind.error);
         return;
       }
-      anchors.add(
-        StudyAnchor(id: studyId(), kind: 'pdf', objectId: card.id, documentId: card.source, page: page),
-      );
+      anchors.add(StudyAnchor(id: studyId(), kind: 'pdf', objectId: card.id, documentId: card.source, page: page));
       if (pages.length > 1) sections.add('## ${l10n.studySourcePage(page)}');
       sections.add(row['markdown'] as String);
     }
@@ -267,7 +261,10 @@ class _ParsePagesState extends State<_ParsePages> {
 
   void _applyRange(String value) {
     setState(() {
-      range.value = TextEditingValue(text: value, selection: TextSelection.collapsed(offset: value.length));
+      range.value = TextEditingValue(
+        text: value,
+        selection: TextSelection.collapsed(offset: value.length),
+      );
       runtimeError = null;
     });
   }
@@ -323,10 +320,7 @@ class _ParsePagesState extends State<_ParsePages> {
           if (!choice.ok || !mounted) return;
           final challenge = review!['challenge'];
           setState(() => review = null);
-          await api.post('$path/$id', {
-            'challenge': challenge,
-            if (choice.allPages) 'all_pages': true,
-          });
+          await api.post('$path/$id', {'challenge': challenge, if (choice.allPages) 'all_pages': true});
         } else {
           await Future<void>.delayed(const Duration(milliseconds: 400));
         }
@@ -390,12 +384,7 @@ class _ParsePagesState extends State<_ParsePages> {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    p.label,
-                    style: tt.titleSmall,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child: Text(p.label, style: tt.titleSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
                 ),
                 if (p.counter != null) ...[
                   const SizedBox(width: Space.sm),
@@ -410,11 +399,7 @@ class _ParsePagesState extends State<_ParsePages> {
               ],
             ),
             const SizedBox(height: Space.md),
-            LinearProgressIndicator(
-              value: p.fraction,
-              minHeight: 6,
-              borderRadius: Corners.all(Corners.full),
-            ),
+            LinearProgressIndicator(value: p.fraction, minHeight: 6, borderRadius: Corners.all(Corners.full)),
             if (parsed != null) ...[
               const SizedBox(height: Space.sm),
               Text(
@@ -443,10 +428,7 @@ class _ParsePagesState extends State<_ParsePages> {
                 ChoiceChip(
                   showCheckmark: false,
                   visualDensity: VisualDensity.compact,
-                  label: Text(
-                    preset.label,
-                    style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
-                  ),
+                  label: Text(preset.label, style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
                   selected: parsed != null && parsed.$1 == preset.first && parsed.$2 == preset.last,
                   onSelected: (_) => _applyRange(preset.value),
                 ),
@@ -512,10 +494,7 @@ class _ParsePagesState extends State<_ParsePages> {
                   Icon(Icons.error_outline_rounded, size: 18, color: cs.onErrorContainer),
                   const SizedBox(width: Space.sm),
                   Expanded(
-                    child: Text(
-                      runtimeError!,
-                      style: tt.bodySmall?.copyWith(color: cs.onErrorContainer, height: 1.4),
-                    ),
+                    child: Text(runtimeError!, style: tt.bodySmall?.copyWith(color: cs.onErrorContainer, height: 1.4)),
                   ),
                 ],
               ),
@@ -546,10 +525,7 @@ class _ParsePagesState extends State<_ParsePages> {
                     Container(
                       width: 40,
                       height: 40,
-                      decoration: BoxDecoration(
-                        color: cs.primaryContainer,
-                        borderRadius: Corners.all(Corners.md),
-                      ),
+                      decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: Corners.all(Corners.md)),
                       child: Icon(Icons.document_scanner_rounded, size: 20, color: cs.onPrimaryContainer),
                     ),
                     const SizedBox(width: Space.md),
@@ -605,10 +581,7 @@ class _ParsePagesState extends State<_ParsePages> {
                       children: [
                         TextButton(onPressed: _cancel, child: Text(l10n.commonCancel)),
                         if (!busy)
-                          FilledButton(
-                            onPressed: parsed == null ? null : start,
-                            child: Text(l10n.studyParseStart),
-                          ),
+                          FilledButton(onPressed: parsed == null ? null : start, child: Text(l10n.studyParseStart)),
                         if (request != null && showApproveAll) ...[
                           OutlinedButton(
                             onPressed: () => _approve(allPages: false),
@@ -617,16 +590,11 @@ class _ParsePagesState extends State<_ParsePages> {
                           FilledButton(
                             onPressed: () => _approve(allPages: true),
                             child: Text(
-                              totalPages > 1
-                                  ? l10n.studyParseApproveAll(totalPages)
-                                  : l10n.studyParseApprovePage,
+                              totalPages > 1 ? l10n.studyParseApproveAll(totalPages) : l10n.studyParseApprovePage,
                             ),
                           ),
                         ] else if (request != null)
-                          FilledButton(
-                            onPressed: () => _approve(allPages: false),
-                            child: Text(l10n.studyParseApprove),
-                          ),
+                          FilledButton(onPressed: () => _approve(allPages: false), child: Text(l10n.studyParseApprove)),
                       ],
                     );
                   },
@@ -672,11 +640,7 @@ class _ReviewPanel extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                bytes == 0 ? Icons.cloud_outlined : Icons.cloud_upload_rounded,
-                size: 20,
-                color: cs.primary,
-              ),
+              Icon(bytes == 0 ? Icons.cloud_outlined : Icons.cloud_upload_rounded, size: 20, color: cs.primary),
               const SizedBox(width: Space.sm),
               Expanded(
                 child: Text(
@@ -687,10 +651,7 @@ class _ReviewPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Space.md),
-          _MetaRow(
-            label: l10n.studyParseServiceLabel,
-            value: modeLabel.isEmpty ? 'MinerU' : 'MinerU · $modeLabel',
-          ),
+          _MetaRow(label: l10n.studyParseServiceLabel, value: modeLabel.isEmpty ? 'MinerU' : 'MinerU · $modeLabel'),
           const SizedBox(height: Space.xs),
           _MetaRow(label: l10n.studyParsePageLabel, value: l10n.studySourcePage(request['page'] as Object)),
           if (bytes > 0) ...[
@@ -698,17 +659,11 @@ class _ReviewPanel extends StatelessWidget {
             _MetaRow(label: l10n.studyParseSizeLabel, value: fmtBytes(bytes)),
           ],
           const SizedBox(height: Space.md),
-          Text(
-            l10n.studyParseDestinationLabel,
-            style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-          ),
+          Text(l10n.studyParseDestinationLabel, style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
           const SizedBox(height: Space.xs),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
-            decoration: BoxDecoration(
-              color: cs.surfaceContainerLowest,
-              borderRadius: Corners.all(Corners.md),
-            ),
+            decoration: BoxDecoration(color: cs.surfaceContainerLowest, borderRadius: Corners.all(Corners.md)),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -724,11 +679,7 @@ class _ReviewPanel extends StatelessWidget {
                 Expanded(
                   child: SelectableText(
                     destination,
-                    style: tt.bodySmall?.copyWith(
-                      fontFamily: 'monospace',
-                      color: cs.onSurfaceVariant,
-                      height: 1.35,
-                    ),
+                    style: tt.bodySmall?.copyWith(fontFamily: 'monospace', color: cs.onSurfaceVariant, height: 1.35),
                   ),
                 ),
               ],
@@ -772,10 +723,7 @@ class _MetaRow extends StatelessWidget {
         ),
         const SizedBox(width: Space.sm),
         Expanded(
-          child: Text(
-            value,
-            style: tt.bodyMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-          ),
+          child: Text(value, style: tt.bodyMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
         ),
       ],
     );

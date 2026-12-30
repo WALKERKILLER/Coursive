@@ -27,8 +27,7 @@ class PenMotion {
   double response(Offset actual, Duration time, double zoom, double smoothing) {
     final step = (actual - _last) * zoom;
     final micros = (time - _time).inMicroseconds;
-    final speed =
-        step.distance * 1e6 / (micros > 0 ? micros.clamp(1000, 64000) : 8333);
+    final speed = step.distance * 1e6 / (micros > 0 ? micros.clamp(1000, 64000) : 8333);
     _velocity += (speed.clamp(0, 4500) - _velocity) * .42;
     _last = actual;
     _time = time;
@@ -41,9 +40,7 @@ class PenMotion {
     _direction = direction;
     // Drop predictions at reversals and on slow stops. A shallow turn
     // shortens the horizon, as does a low instantaneous speed.
-    _reach = speed < 65
-        ? 0
-        : math.min(48.0, speed * .013) * ((turn - .45) / .5).clamp(0.0, 1.0);
+    _reach = speed < 65 ? 0 : math.min(48.0, speed * .013) * ((turn - .45) / .5).clamp(0.0, 1.0);
     final follow = ((speed - 90) / 1200).clamp(0.0, 1.0);
     return turn < .45 ? 1 : 1 - smoothing * (.84 - .82 * follow);
   }

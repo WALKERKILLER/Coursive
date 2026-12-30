@@ -44,11 +44,7 @@ class VideoCardControls extends StatelessWidget {
 
 /// Wrap the picture below controls, or reserve a known bottom control lane.
 class VideoCardHoldRegion extends StatelessWidget {
-  const VideoCardHoldRegion({
-    super.key,
-    required this.child,
-    this.bottomControlsHeight = 0,
-  });
+  const VideoCardHoldRegion({super.key, required this.child, this.bottomControlsHeight = 0});
   final Widget child;
   final double bottomControlsHeight;
 
@@ -58,9 +54,7 @@ class VideoCardHoldRegion extends StatelessWidget {
     if (scope == null) return child;
     bool picture(PointerEvent e) {
       final box = context.findRenderObject() as RenderBox?;
-      return box != null &&
-          box.globalToLocal(e.position).dy <
-              box.size.height - bottomControlsHeight;
+      return box != null && box.globalToLocal(e.position).dy < box.size.height - bottomControlsHeight;
     }
 
     return Listener(
@@ -97,31 +91,19 @@ class VideoCardHoldRegion extends StatelessWidget {
 
 class _PicturePan extends PanGestureRecognizer {
   _PicturePan(this.allows)
-    : super(
-        supportedDevices: {
-          PointerDeviceKind.touch,
-          PointerDeviceKind.mouse,
-          PointerDeviceKind.stylus,
-        },
-      );
+    : super(supportedDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.stylus});
   bool Function(PointerEvent) allows;
   @override
-  bool isPointerAllowed(PointerEvent e) =>
-      allows(e) && super.isPointerAllowed(e);
+  bool isPointerAllowed(PointerEvent e) => allows(e) && super.isPointerAllowed(e);
 }
 
 class _PictureHold extends LongPressGestureRecognizer {
   _PictureHold(this.allows)
     : super(
         duration: canvasCardHoldDelay,
-        supportedDevices: {
-          PointerDeviceKind.touch,
-          PointerDeviceKind.mouse,
-          PointerDeviceKind.stylus,
-        },
+        supportedDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.stylus},
       );
   bool Function(PointerEvent) allows;
   @override
-  bool isPointerAllowed(PointerDownEvent e) =>
-      allows(e) && super.isPointerAllowed(e);
+  bool isPointerAllowed(PointerDownEvent e) => allows(e) && super.isPointerAllowed(e);
 }

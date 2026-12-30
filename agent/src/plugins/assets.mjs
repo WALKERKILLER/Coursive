@@ -30,21 +30,31 @@ export async function packageIndex(dir, prefix = "", files = Object.create(null)
 		if (item.name.includes("\\") || /^[a-z]:/i.test(item.name)) throw bad("插件文件路径无效");
 		const path = prefix + item.name;
 		if (item.isDirectory()) await packageIndex(dir, path + "/", files);
-		else if (item.isFile()) files[path] = createHash("sha256").update(await readFile(join(dir, path))).digest("hex");
+		else if (item.isFile())
+			files[path] = createHash("sha256")
+				.update(await readFile(join(dir, path)))
+				.digest("hex");
 		else throw bad("插件包包含符号链接或特殊文件");
 	}
 	return files;
 }
 export function verifyFiles(expected, actual) {
-	if (!expected || Object.keys(expected).length !== Object.keys(actual).length ||
-			Object.keys(actual).some(path => !Object.hasOwn(expected, path) || expected[path] !== actual[path])) throw bad("插件包与校验记录不一致，请重新安装", 409);
+	if (
+		!expected ||
+		Object.keys(expected).length !== Object.keys(actual).length ||
+		Object.keys(actual).some((path) => !Object.hasOwn(expected, path) || expected[path] !== actual[path])
+	)
+		throw bad("插件包与校验记录不一致，请重新安装", 409);
 }
 
 export function missingGrants(manifest, installation) {
-	const missing = new Set(manifest.permissions.filter(p => !installation.granted.includes(p)));
-	for (const [permission, key] of [["network", "hosts"], ["exec", "exec"]]) {
+	const missing = new Set(manifest.permissions.filter((p) => !installation.granted.includes(p)));
+	for (const [permission, key] of [
+		["network", "hosts"],
+		["exec", "exec"],
+	]) {
 		const approved = installation[key];
-		if (manifest[key].some(name => !Array.isArray(approved) || !approved.includes(name))) missing.add(permission);
+		if (manifest[key].some((name) => !Array.isArray(approved) || !approved.includes(name))) missing.add(permission);
 	}
 	return [...missing];
 }
@@ -117,15 +127,26 @@ export async function readSkills(dir, paths) {
 			const st = await stat(base);
 			if (st.isFile()) files.push(base);
 			else if (existsSync(join(base, "SKILL.md"))) files.push(join(base, "SKILL.md"));
-			else for (const d of await readdir(base, { withFileTypes: true })) if (d.isDirectory() && existsSync(join(base, d.name, "SKILL.md"))) files.push(join(base, d.name, "SKILL.md"));
+			else
+				for (const d of await readdir(base, { withFileTypes: true }))
+					if (d.isDirectory() && existsSync(join(base, d.name, "SKILL.md"))) files.push(join(base, d.name, "SKILL.md"));
 		} catch {
 			throw new Error(`找不到技能 ${p}`);
 		}
 		for (const f of files) {
 			const text = await readFile(f, "utf8");
 			const fm = /^---\n([\s\S]*?)\n---\n?/.exec(text);
-			const field = (k) => fm && new RegExp(`^${k}:\\s*(.+)$`, "m").exec(fm[1])?.[1].trim().replace(/^["']|["']$/g, "");
-			out.push({ name: field("name") || p, description: field("description") || "", body: (fm ? text.slice(fm[0].length) : text).trim() });
+			const field = (k) =>
+				fm &&
+				new RegExp(`^${k}:\\s*(.+)$`, "m")
+					.exec(fm[1])?.[1]
+					.trim()
+					.replace(/^["']|["']$/g, "");
+			out.push({
+				name: field("name") || p,
+				description: field("description") || "",
+				body: (fm ? text.slice(fm[0].length) : text).trim(),
+			});
 		}
 	}
 	return out;

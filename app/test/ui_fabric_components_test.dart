@@ -20,14 +20,8 @@ class _RouteCanvas implements Canvas {
 }
 
 void main() {
-  testWidgets('narrow cyclic diagrams scale within the reading column', (
-    t,
-  ) async {
-    final host = UiFabricContext(
-      UiFabricSurface.canvas,
-      scopeId: 'cycle',
-      store: UiFabricSessionStore(),
-    );
+  testWidgets('narrow cyclic diagrams scale within the reading column', (t) async {
+    final host = UiFabricContext(UiFabricSurface.canvas, scopeId: 'cycle', store: UiFabricSessionStore());
     await t.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -47,17 +41,13 @@ void main() {
     final graph = find
         .ancestor(
           of: first,
-          matching: find.byWidgetPredicate(
-            (w) => w is CustomPaint && w.child is SizedBox && w.painter != null,
-          ),
+          matching: find.byWidgetPredicate((w) => w is CustomPaint && w.child is SizedBox && w.painter != null),
         )
         .first;
     final box = t.renderObject<RenderBox>(graph);
     final route = _RouteCanvas();
     t.widget<CustomPaint>(graph).painter!.paint(route, box.size);
-    final bottom = box.globalToLocal(
-      t.getBottomLeft(find.text('Lower', findRichText: true)),
-    );
+    final bottom = box.globalToLocal(t.getBottomLeft(find.text('Lower', findRichText: true)));
     expect(route.paths.last.bottom, greaterThan(bottom.dy));
     expect(route.paths.last.bottom, lessThan(box.size.height));
     expect(t.getTopRight(last).dx, lessThanOrEqualTo(220));
@@ -68,14 +58,8 @@ void main() {
     );
   });
 
-  testWidgets('comparison shares a wider explanation column across all rows', (
-    t,
-  ) async {
-    final host = UiFabricContext(
-      UiFabricSurface.sidebar,
-      scopeId: 'comparison',
-      store: UiFabricSessionStore(),
-    );
+  testWidgets('comparison shares a wider explanation column across all rows', (t) async {
+    final host = UiFabricContext(UiFabricSurface.sidebar, scopeId: 'comparison', store: UiFabricSessionStore());
     await t.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -89,8 +73,7 @@ void main() {
         ),
       ),
     );
-    double left(String label) =>
-        t.getTopLeft(find.text(label, findRichText: true)).dx;
+    double left(String label) => t.getTopLeft(find.text(label, findRichText: true)).dx;
     expect(left('Explanation'), lessThan(310));
     expect(left('Fine'), closeTo(left('Explanation'), 1));
     expect(left('A'), closeTo(left('ID'), 1));
@@ -155,29 +138,22 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
-  testWidgets(
-    'unstarred choices with a separate answer are safe before picking',
-    (t) async {
-      await t.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: CoursiveMarkdown(
-              '```ui:check\nq: one?\na: A | B\nanswer: B\n```',
-              fabric: UiFabricContext(
-                UiFabricSurface.reader,
-                scopeId: 'question',
-                store: UiFabricSessionStore(),
-              ),
-            ),
+  testWidgets('unstarred choices with a separate answer are safe before picking', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CoursiveMarkdown(
+            '```ui:check\nq: one?\na: A | B\nanswer: B\n```',
+            fabric: UiFabricContext(UiFabricSurface.reader, scopeId: 'question', store: UiFabricSessionStore()),
           ),
         ),
-      );
-      // The option, not its letter badge.
-      await t.tap(find.text('B', findRichText: true).last);
-      await t.pumpAndSettle();
-      expect(find.text('回答正确'), findsOneWidget);
-    },
-  );
+      ),
+    );
+    // The option, not its letter badge.
+    await t.tap(find.text('B', findRichText: true).last);
+    await t.pumpAndSettle();
+    expect(find.text('回答正确'), findsOneWidget);
+  });
   testWidgets('shared live citation entry works with no onAction', (t) async {
     await t.pumpWidget(
       MaterialApp(

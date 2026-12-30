@@ -65,7 +65,10 @@ test("an invalid shared fixture fails with its code, path and a hint", () => {
 	assert.equal(report.ok, false);
 	assert.equal(report.problems[0].code, "contribution-duplicate");
 	assert.equal(report.problems[0].path, "coursive.contributes.actions[1].id");
-	assert.ok(report.problems.every((p) => p.hint), "every problem carries a recovery hint");
+	assert.ok(
+		report.problems.every((p) => p.hint),
+		"every problem carries a recovery hint",
+	);
 
 	const human = run(join(FIXTURES, "invalid-contribution-duplicate.json"));
 	assert.equal(human.status, 1);
@@ -110,7 +113,10 @@ test("--files reports a missing entry once, not twice", async () => {
 	const dir = await pack("missing-entry", manifest({ runtime: [{ kind: "pi", entry: "index.mjs" }] }));
 	const report = json(run(dir, "--files", "--json"));
 	assert.equal(report.ok, false);
-	assert.deepEqual(report.problems.map((p) => p.code), ["file-missing"]);
+	assert.deepEqual(
+		report.problems.map((p) => p.code),
+		["file-missing"],
+	);
 	assert.equal(report.problems[0].path, "coursive.runtime[0].entry");
 });
 
@@ -131,12 +137,24 @@ test("an unknown api range for the given host is reported", () => {
 test("an unknown plugin version or runtime kind is rejected", async () => {
 	const dir = await pack("unknown", {
 		version: "v1",
-		coursive: { id: "unknown", title: "Unknown", summary: "An unknown version and runtime", api: "^3.0.0", runtime: [{ kind: "wasm", entry: "logic/index.wasm" }] },
+		coursive: {
+			id: "unknown",
+			title: "Unknown",
+			summary: "An unknown version and runtime",
+			api: "^3.0.0",
+			runtime: [{ kind: "wasm", entry: "logic/index.wasm" }],
+		},
 	});
 	const report = json(run(dir, "--json"));
 	assert.equal(report.ok, false);
-	assert.deepEqual(report.problems.map((p) => p.code), ["version-invalid", "runtime-kind"]);
-	assert.deepEqual(report.problems.map((p) => p.path), ["version", "coursive.runtime[0].kind"]);
+	assert.deepEqual(
+		report.problems.map((p) => p.code),
+		["version-invalid", "runtime-kind"],
+	);
+	assert.deepEqual(
+		report.problems.map((p) => p.path),
+		["version", "coursive.runtime[0].kind"],
+	);
 });
 
 test("a v1 package is rejected with its v3 home", async () => {
@@ -147,7 +165,10 @@ test("a v1 package is rejected with its v3 home", async () => {
 	const report = json(run(dir, "--json"));
 	assert.equal(report.ok, false);
 	const unknown = report.problems.filter((p) => p.code === "field-unknown");
-	assert.deepEqual(unknown.map((p) => p.path), ["coursive.agent", "coursive.engine"]);
+	assert.deepEqual(
+		unknown.map((p) => p.path),
+		["coursive.agent", "coursive.engine"],
+	);
 	assert.match(unknown[0].hint, /coursive\.runtime/);
 	assert.match(unknown[1].hint, /coursive\.api/);
 });

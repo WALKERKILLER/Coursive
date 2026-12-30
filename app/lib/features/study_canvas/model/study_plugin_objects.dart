@@ -48,8 +48,7 @@ class CanvasProblem {
 /// in daemon/internal/pluginfabric/testdata/canvas keep both sides equal.
 List<CanvasProblem> validateCanvasObject(Object? raw, [String at = '']) {
   final out = <CanvasProblem>[];
-  void add(String code, String name) =>
-      out.add(CanvasProblem(code, at.isEmpty ? name : '$at.$name'));
+  void add(String code, String name) => out.add(CanvasProblem(code, at.isEmpty ? name : '$at.$name'));
   final o = raw is Map ? raw : const <dynamic, dynamic>{};
 
   if (o['srs'] != null && StudySrs.read(o['srs']) == null) {
@@ -103,8 +102,7 @@ List<CanvasProblem> validateCanvasObject(Object? raw, [String at = '']) {
     add('content-invalid', 'content.text');
   }
   final data = content['data'];
-  if (data != null &&
-      (data is! Map || utf8.encode(jsonEncode(data)).length > _maxData)) {
+  if (data != null && (data is! Map || utf8.encode(jsonEncode(data)).length > _maxData)) {
     add('content-invalid', 'content.data');
   }
 
@@ -116,17 +114,14 @@ List<CanvasProblem> validateCanvasObject(Object? raw, [String at = '']) {
     add('origin-invalid', 'createdBy.pluginId');
   }
   final version = origin['pluginVersion'] ?? '';
-  if (version is! String ||
-      (version.isNotEmpty && !_versionRE.hasMatch(version))) {
+  if (version is! String || (version.isNotEmpty && !_versionRE.hasMatch(version))) {
     add('origin-invalid', 'createdBy.pluginVersion');
   }
 
   final revision = o['revision'];
   if (revision is! int || revision < 1) add('revision-invalid', 'revision');
 
-  final policy = o['interactionPolicy'] is Map
-      ? o['interactionPolicy'] as Map
-      : const <dynamic, dynamic>{};
+  final policy = o['interactionPolicy'] is Map ? o['interactionPolicy'] as Map : const <dynamic, dynamic>{};
   final mode = policy['mode'];
   if (mode == null || mode == '') {
     add('interaction-missing', 'interactionPolicy.mode');
@@ -166,40 +161,23 @@ void _validateAnchor(Map a, void Function(String, String) add) {
   bool validId(Object? v) => v is String && _idRE.hasMatch(v);
   void span(int minLength) {
     final start = a['startMs'] ?? 0, end = a['endMs'] ?? 0;
-    if (start is! int ||
-        end is! int ||
-        start < 0 ||
-        end < start ||
-        end > _maxLectureMs ||
-        end - start < minLength) {
+    if (start is! int || end is! int || start < 0 || end < start || end > _maxLectureMs || end - start < minLength) {
       add('anchor-invalid', 'startMs');
     }
   }
 
-  int page(String name) =>
-      a[name] is int ? a[name] as int : (has(name) ? -1 : 0);
+  int page(String name) => a[name] is int ? a[name] as int : (has(name) ? -1 : 0);
   if (a.containsKey('selection') && a['kind'] != 'selection') {
     add('anchor-invalid', 'selection');
   }
   switch (a['kind']) {
     case 'selection':
-      reject([
-        'file',
-        'page',
-        'pageEnd',
-
-        'strokeIds',
-        'lectureId',
-        'startMs',
-        'endMs',
-      ]);
-      if (a['text'] != null &&
-          (a['text'] is! String || (a['text'] as String).runes.length > 8192)) {
+      reject(['file', 'page', 'pageEnd', 'strokeIds', 'lectureId', 'startMs', 'endMs']);
+      if (a['text'] != null && (a['text'] is! String || (a['text'] as String).runes.length > 8192)) {
         add('anchor-invalid', 'text');
       }
       final value = a['selection'];
-      if (value is! Map ||
-          SelectionContext.parse(value.cast<String, dynamic>()) == null) {
+      if (value is! Map || SelectionContext.parse(value.cast<String, dynamic>()) == null) {
         add('anchor-invalid', 'selection');
       }
     case 'lecture':
@@ -224,22 +202,12 @@ void _validateAnchor(Map a, void Function(String, String) add) {
       reject(['lectureId', 'startMs', 'endMs', 'text', 'strokeIds']);
     case 'courseware':
       if (!_validPath(a['file'])) add('anchor-invalid', 'file');
-      reject([
-        'lectureId',
-        'startMs',
-        'endMs',
-        'page',
-        'pageEnd',
-        'text',
-        'strokeIds',
-      ]);
+      reject(['lectureId', 'startMs', 'endMs', 'page', 'pageEnd', 'text', 'strokeIds']);
     case 'stroke':
       if (has('lectureId') && !validId(a['lectureId'])) {
         add('anchor-invalid', 'lectureId');
       }
-      final strokes = a['strokeIds'] is List
-          ? a['strokeIds'] as List
-          : const <dynamic>[];
+      final strokes = a['strokeIds'] is List ? a['strokeIds'] as List : const <dynamic>[];
       if (strokes.isEmpty || strokes.length > _maxStrokes) {
         add('anchor-invalid', 'strokeIds');
       }
@@ -254,12 +222,7 @@ void _validateAnchor(Map a, void Function(String, String) add) {
 
 /// A relative path inside the course folder.
 bool _validPath(Object? p) {
-  if (p is! String ||
-      p.isEmpty ||
-      p.length > 512 ||
-      p.startsWith('/') ||
-      p.contains(r'\') ||
-      p.contains('\x00')) {
+  if (p is! String || p.isEmpty || p.length > 512 || p.startsWith('/') || p.contains(r'\') || p.contains('\x00')) {
     return false;
   }
   return p.split('/').every((s) => s.isNotEmpty && s != '.' && s != '..');
@@ -278,9 +241,7 @@ class StudyPluginObject {
     if (problems.isNotEmpty) {
       throw FormatException('插件对象无效：${problems.first}');
     }
-    return StudyPluginObject._(
-      jsonDecode(jsonEncode(raw)) as Map<String, dynamic>,
-    );
+    return StudyPluginObject._(jsonDecode(jsonEncode(raw)) as Map<String, dynamic>);
   }
 
   final Map<String, dynamic> _raw;
@@ -291,26 +252,18 @@ class StudyPluginObject {
   bool get movable => mode == 'move' || mode == 'edit';
   StudySrs? get srs => StudySrs.read(_raw['srs']);
   String get mergeKey => '${(_content['data'] as Map?)?['merge_key'] ?? ''}';
-  String get rendererId =>
-      '${(_content['data'] as Map?)?['renderer'] ?? type.split('.').last}';
+  String get rendererId => '${(_content['data'] as Map?)?['renderer'] ?? type.split('.').last}';
   int get revision => _raw['revision'] as int;
   Map get _content => _raw['content'] as Map;
   String get title => (_content['title'] as String).trim();
   String get text => (_content['text'] as String? ?? '').trim();
   String get pluginId => (_raw['createdBy'] as Map)['pluginId'] as String;
-  List<Map> get anchors => [
-    for (final a in _raw['sourceAnchors'] as List? ?? const []) a as Map,
-  ];
+  List<Map> get anchors => [for (final a in _raw['sourceAnchors'] as List? ?? const []) a as Map];
 
   Rect get rect {
     final g = _raw['geometry'] as Map;
     num v(String k) => g[k] as num? ?? 0;
-    return Rect.fromLTWH(
-      v('x').toDouble(),
-      v('y').toDouble(),
-      v('w').toDouble(),
-      v('h').toDouble(),
-    );
+    return Rect.fromLTWH(v('x').toDouble(), v('y').toDouble(), v('w').toDouble(), v('h').toDouble());
   }
 
   int get quarterTurns => (_raw['geometry'] as Map)['rotation'] as int? ?? 0;
@@ -342,17 +295,14 @@ class StudyPluginObject {
 
   /// The stored object with its source anchors, as the user exports it; the
   /// caller gets its own copy.
-  Map<String, dynamic> json() =>
-      jsonDecode(jsonEncode(_raw)) as Map<String, dynamic>;
+  Map<String, dynamic> json() => jsonDecode(jsonEncode(_raw)) as Map<String, dynamic>;
 }
 
 String _anchorText(Map a) {
   String clock(int ms) {
     final s = math.max(0, ms ~/ 1000);
     String two(int v) => v.toString().padLeft(2, '0');
-    return s >= 3600
-        ? '${s ~/ 3600}:${two(s ~/ 60 % 60)}:${two(s % 60)}'
-        : '${two(s ~/ 60)}:${two(s % 60)}';
+    return s >= 3600 ? '${s ~/ 3600}:${two(s ~/ 60 % 60)}:${two(s % 60)}' : '${two(s ~/ 60)}:${two(s % 60)}';
   }
 
   String span() {
@@ -398,11 +348,7 @@ class StudyPluginBatch {
 
   /// Overwriting or deleting what is already on the canvas needs the user's
   /// approval after a preview; a create is undoable and commits directly.
-  bool get needsApproval =>
-      updated.isNotEmpty ||
-      deleted.isNotEmpty ||
-      edges.isNotEmpty ||
-      removedEdges.isNotEmpty;
+  bool get needsApproval => updated.isNotEmpty || deleted.isNotEmpty || edges.isNotEmpty || removedEdges.isNotEmpty;
 
   /// Reads [raw] for [pluginId] against the current [objects] and [revision].
   /// Any problem throws [FormatException] and nothing is staged.
@@ -417,16 +363,12 @@ class StudyPluginBatch {
     required int edit,
   }) {
     if (raw is! Map) throw const FormatException('画布批次应为对象');
-    final writes = raw['objects'] ?? const <dynamic>[],
-        deletes = raw['delete'] ?? const <dynamic>[];
+    final writes = raw['objects'] ?? const <dynamic>[], deletes = raw['delete'] ?? const <dynamic>[];
     if (writes is! List || deletes is! List) {
       throw const FormatException('画布批次的 objects 和 delete 应为列表');
     }
-    final add = raw['edges'] ?? const <dynamic>[],
-        remove = raw['remove_edges'] ?? const <dynamic>[];
-    if (add is! List ||
-        remove is! List ||
-        add.length + remove.length > canvasMaxBatch) {
+    final add = raw['edges'] ?? const <dynamic>[], remove = raw['remove_edges'] ?? const <dynamic>[];
+    if (add is! List || remove is! List || add.length + remove.length > canvasMaxBatch) {
       throw const FormatException('画布连线批次无效');
     }
     if (writes.isEmpty && deletes.isEmpty && add.isEmpty && remove.isEmpty) {
@@ -436,9 +378,7 @@ class StudyPluginBatch {
       throw const FormatException('画布对象超过限制');
     }
     if (raw['revision'] != revision) {
-      throw FormatException(
-        '画布已改变：批次读到版本 ${raw['revision']}，当前版本 $revision，请重新读取后再试',
-      );
+      throw FormatException('画布已改变：批次读到版本 ${raw['revision']}，当前版本 $revision，请重新读取后再试');
     }
     final seen = <String>{};
     final created = <StudyPluginObject>[], updated = <StudyPluginObject>[];
@@ -460,9 +400,7 @@ class StudyPluginBatch {
           throw FormatException('插件只能修改自己的对象：${o.id}');
         }
         if (o.revision != old.revision + 1) {
-          throw FormatException(
-            '对象 ${o.id} 已改变：读到版本 ${o.revision - 1}，当前版本 ${old.revision}',
-          );
+          throw FormatException('对象 ${o.id} 已改变：读到版本 ${o.revision - 1}，当前版本 ${old.revision}');
         }
         updated.add(o);
       }
@@ -481,10 +419,8 @@ class StudyPluginBatch {
       for (final o in [...objects.values, ...created]) o.id: o.pluginId,
     };
     final gone = deleted.map((o) => o.id).toSet();
-    bool endpoint(String id) =>
-        !gone.contains(id) && (owners.containsKey(id) || card(id));
-    bool owns(StudyConnection e) =>
-        owners[e.from] == pluginId || owners[e.to] == pluginId;
+    bool endpoint(String id) => !gone.contains(id) && (owners.containsKey(id) || card(id));
+    bool owns(StudyConnection e) => owners[e.from] == pluginId || owners[e.to] == pluginId;
     final drop = <StudyConnection>[], insert = <StudyConnection>[];
     final existing = {for (final e in links) e.id: e};
     final removed = <String>{};
@@ -497,10 +433,7 @@ class StudyPluginBatch {
     }
     final pairs = {
       for (final e in links)
-        if (!removed.contains(e.id) &&
-            !gone.contains(e.from) &&
-            !gone.contains(e.to))
-          (e.from, e.to),
+        if (!removed.contains(e.id) && !gone.contains(e.from) && !gone.contains(e.to)) (e.from, e.to),
     };
     for (final item in add) {
       if (item is! Map ||
@@ -510,17 +443,22 @@ class StudyPluginBatch {
           (item['label'] != null && item['label'] is! String)) {
         throw const FormatException('连线格式无效');
       }
-      final link=AnchorLink.read(item['anchor_link']);
-      if(item.containsKey('anchor_link')&&(link==null||link.id!=item['id']||
-        link.source.card!=item['from']||link.target.card!=item['to']||
-        link.source.canvasId.isNotEmpty||link.target.canvasId.isNotEmpty)){
+      final link = AnchorLink.read(item['anchor_link']);
+      if (item.containsKey('anchor_link') &&
+          (link == null ||
+              link.id != item['id'] ||
+              link.source.card != item['from'] ||
+              link.target.card != item['to'] ||
+              link.source.canvasId.isNotEmpty ||
+              link.target.canvasId.isNotEmpty)) {
         throw const FormatException('Invalid connection anchors');
       }
       final e = StudyConnection(
         item['id'] as String,
         item['from'] as String,
         item['to'] as String,
-        (item['label'] ?? '') as String,anchorLink:link,
+        (item['label'] ?? '') as String,
+        anchorLink: link,
       );
       if (!_idRE.hasMatch(e.id) ||
           taken(e.id) ||
@@ -558,8 +496,7 @@ String selectionLabel(Map selection) {
   final start = selection['start_ms'] as int? ?? 0;
   final prefix = switch (selection['kind']) {
     'pdf' => 'PDF · 第 ${selection['page']} 页',
-    'subtitle' =>
-      '${(start ~/ 60000).toString().padLeft(2, '0')}:${(start ~/ 1000 % 60).toString().padLeft(2, '0')}',
+    'subtitle' => '${(start ~/ 60000).toString().padLeft(2, '0')}:${(start ~/ 1000 % 60).toString().padLeft(2, '0')}',
     _ => 'Markdown',
   };
   return '$prefix · ${selection['sentence'] ?? selection['quote']}';

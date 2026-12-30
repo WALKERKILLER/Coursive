@@ -14,11 +14,7 @@ import '../../widgets/adaptive_sheet.dart';
 /// Signs a source in with the form its provider declares, then any
 /// challenge it asks for. Returns true once signed in.
 /// Contract: docs/specs/0024-source-provider-plugins.md
-Future<bool> showSignInSheet(
-  BuildContext context,
-  Source source, {
-  ApiCall? api,
-}) async =>
+Future<bool> showSignInSheet(BuildContext context, Source source, {ApiCall? api}) async =>
     await showAdaptiveSheet<bool>(
       context,
       dismissible: false,
@@ -38,9 +34,7 @@ class SignInSheet extends StatefulWidget {
 }
 
 class _SignInSheetState extends State<SignInSheet> {
-  late final _values = {
-    for (final f in widget.source.fields) f.key: TextEditingController(),
-  };
+  late final _values = {for (final f in widget.source.fields) f.key: TextEditingController()};
   final _answer = TextEditingController();
   final _form = GlobalKey<FormState>();
   late SignInChallenge? _challenge = widget.source.challenge;
@@ -69,14 +63,9 @@ class _SignInSheetState extends State<SignInSheet> {
       final ch = _challenge;
       final r = ch == null
           ? await _call('POST', '$_path/sign-in', {
-              'fields': {
-                for (final e in _values.entries) e.key: e.value.text.trim(),
-              },
+              'fields': {for (final e in _values.entries) e.key: e.value.text.trim()},
             })
-          : await _call('POST', '$_path/answer', {
-              'challenge': ch.id,
-              'answer': _answer.text.trim(),
-            });
+          : await _call('POST', '$_path/answer', {'challenge': ch.id, 'answer': _answer.text.trim()});
       if (!mounted) return;
       final auth = (r as Map).cast<String, dynamic>();
       final next = switch (auth['challenge']) {
@@ -114,10 +103,7 @@ class _SignInSheetState extends State<SignInSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                l10n.sourceSignInTitle(widget.source.title),
-                style: tt.headlineSmall,
-              ),
+              Text(l10n.sourceSignInTitle(widget.source.title), style: tt.headlineSmall),
               const SizedBox(height: Space.sm),
               Text(
                 ch == null ? l10n.sourceSignInBody : ch.prompt,
@@ -131,18 +117,13 @@ class _SignInSheetState extends State<SignInSheet> {
                 ]
               else
                 ..._challengeStep(ch),
-              if (_error != null) ...[
-                const SizedBox(height: Space.lg),
-                InlineError(text: _error!),
-              ],
+              if (_error != null) ...[const SizedBox(height: Space.lg), InlineError(text: _error!)],
               const SizedBox(height: Space.xl),
               Row(
                 children: [
                   const Spacer(),
                   TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => Navigator.pop(context, false),
+                    onPressed: _busy ? null : () => Navigator.pop(context, false),
                     child: Text(l10n.commonCancel),
                   ),
                   const SizedBox(width: Space.sm),
@@ -151,16 +132,9 @@ class _SignInSheetState extends State<SignInSheet> {
                     child: _busy
                         ? SizedBox.square(
                             dimension: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: cs.onPrimary,
-                            ),
+                            child: CircularProgressIndicator(strokeWidth: 2.5, color: cs.onPrimary),
                           )
-                        : Text(
-                            ch == null
-                                ? l10n.loginSignIn
-                                : l10n.sourceSignInContinue,
-                          ),
+                        : Text(ch == null ? l10n.loginSignIn : l10n.sourceSignInContinue),
                   ),
                 ],
               ),
@@ -189,9 +163,7 @@ class _SignInSheetState extends State<SignInSheet> {
       border: const OutlineInputBorder(),
       helperText: f.remember ? null : l10n.sourceFieldNotStored,
     ),
-    validator: (v) => v == null || v.trim().isEmpty
-        ? l10n.sourceFieldRequired(f.title)
-        : null,
+    validator: (v) => v == null || v.trim().isEmpty ? l10n.sourceFieldRequired(f.title) : null,
   );
 
   List<Widget> _challengeStep(SignInChallenge ch) {
@@ -202,11 +174,7 @@ class _SignInSheetState extends State<SignInSheet> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(Corners.sm),
             // A challenge image is shown at its natural size.
-            child: Image.memory(
-              bytes,
-              filterQuality: FilterQuality.none,
-              semanticLabel: ch.prompt,
-            ),
+            child: Image.memory(bytes, filterQuality: FilterQuality.none, semanticLabel: ch.prompt),
           ),
         ),
       if (bytes != null && ch.kind != 'qr') const SizedBox(height: Space.lg),
@@ -218,13 +186,8 @@ class _SignInSheetState extends State<SignInSheet> {
           textInputAction: TextInputAction.done,
           onFieldSubmitted: (_) => _submit(),
           inputFormatters: [LengthLimitingTextInputFormatter(64)],
-          decoration: InputDecoration(
-            labelText: l10n.sourceChallengeAnswer,
-            border: const OutlineInputBorder(),
-          ),
-          validator: (v) => v == null || v.trim().isEmpty
-              ? l10n.sourceFieldRequired(l10n.sourceChallengeAnswer)
-              : null,
+          decoration: InputDecoration(labelText: l10n.sourceChallengeAnswer, border: const OutlineInputBorder()),
+          validator: (v) => v == null || v.trim().isEmpty ? l10n.sourceFieldRequired(l10n.sourceChallengeAnswer) : null,
         ),
     ];
   }

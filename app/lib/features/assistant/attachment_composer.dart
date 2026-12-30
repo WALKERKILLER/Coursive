@@ -127,12 +127,8 @@ class _Composer extends State<AttachmentComposer> {
         }
         return chunk;
       });
-      final ref = await widget.api.upload(
-        '/api/attachments',
-        {'name': f.name, 'canvas': ?widget.canvas},
-        bytes,
-        length,
-      ) as Map;
+      final ref =
+          await widget.api.upload('/api/attachments', {'name': f.name, 'canvas': ?widget.canvas}, bytes, length) as Map;
       if (!current()) return;
       pending.remove(f);
       if (!core.files.any((e) => e['sha256'] == ref['sha256'])) {
@@ -164,9 +160,7 @@ class _Composer extends State<AttachmentComposer> {
         }
         return;
       }
-      final paths = Platform.isMacOS
-          ? await readMacClipboardFiles()
-          : await Pasteboard.files();
+      final paths = Platform.isMacOS ? await readMacClipboardFiles() : await Pasteboard.files();
       if (paths.isNotEmpty) {
         for (final path in paths) {
           if (current()) await add(XFile(path));
@@ -179,9 +173,7 @@ class _Composer extends State<AttachmentComposer> {
     try {
       final bytes = await readClipboardBitmap();
       if (bytes != null && bytes.isNotEmpty && current()) {
-        await add(
-          XFile.fromData(bytes, path: 'clipboard.png', mimeType: 'image/png'),
-        );
+        await add(XFile.fromData(bytes, path: 'clipboard.png', mimeType: 'image/png'));
         return;
       }
     } catch (_) {
@@ -190,9 +182,7 @@ class _Composer extends State<AttachmentComposer> {
     final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
     if (!current() || text == null) return;
     final v = widget.input.value;
-    final range = v.selection.isValid
-        ? v.selection
-        : TextSelection.collapsed(offset: v.text.length);
+    final range = v.selection.isValid ? v.selection : TextSelection.collapsed(offset: v.text.length);
     widget.input.value = v.replaced(range, text);
   }
 
@@ -225,9 +215,7 @@ class AttachmentButton extends StatelessWidget {
   final ButtonStyle? style;
   @override
   Widget build(BuildContext context) {
-    final state = context
-        .dependOnInheritedWidgetOfExactType<_FileScope>()
-        ?.state;
+    final state = context.dependOnInheritedWidgetOfExactType<_FileScope>()?.state;
     if (state == null) return const SizedBox.shrink();
     return IconButton(
       style: style ?? composerControl(),
@@ -243,34 +231,24 @@ class AttachmentButton extends StatelessWidget {
 /// of text whatever the density: a touch target where the platform pads
 /// them, 40 otherwise.
 double composerLine(BuildContext context) =>
-    Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded
-    ? kMinInteractiveDimension
-    : 40;
+    Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded ? kMinInteractiveDimension : 40;
 
 /// A 40 dp circular composer control, its touch target padded to
 /// [composerLine]; merged over [style].
-ButtonStyle composerControl([ButtonStyle? style]) =>
-    (style ?? const ButtonStyle()).merge(
-      IconButton.styleFrom(
-        fixedSize: const Size.square(40),
-        minimumSize: Size.zero,
-        padding: EdgeInsets.zero,
-        iconSize: 22,
-        visualDensity: VisualDensity.standard,
-      ),
-    );
+ButtonStyle composerControl([ButtonStyle? style]) => (style ?? const ButtonStyle()).merge(
+  IconButton.styleFrom(
+    fixedSize: const Size.square(40),
+    minimumSize: Size.zero,
+    padding: EdgeInsets.zero,
+    iconSize: 22,
+    visualDensity: VisualDensity.standard,
+  ),
+);
 
 /// Input padding that makes one line of [style] exactly [composerLine] tall.
-EdgeInsets composerInputPadding(
-  BuildContext context,
-  TextStyle? style, {
-  double horizontal = 0,
-}) {
+EdgeInsets composerInputPadding(BuildContext context, TextStyle? style, {double horizontal = 0}) {
   final line = (style?.fontSize ?? 16) * (style?.height ?? 1.5);
-  return EdgeInsets.symmetric(
-    horizontal: horizontal,
-    vertical: math.max(0, (composerLine(context) - line) / 2),
-  );
+  return EdgeInsets.symmetric(horizontal: horizontal, vertical: math.max(0, (composerLine(context) - line) / 2));
 }
 
 class AttachmentTray extends StatelessWidget {
@@ -288,37 +266,16 @@ class AttachmentTray extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              l10n.attSendHint,
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-            AttachmentChips(
-              w.api,
-              s.core.files,
-              space: w.space,
-              canvas: w.canvas,
-              place: w.place,
-              remove: s.detach,
-            ),
+            Text(l10n.attSendHint, style: Theme.of(context).textTheme.labelSmall),
+            AttachmentChips(w.api, s.core.files, space: w.space, canvas: w.canvas, place: w.place, remove: s.detach),
             for (final entry in s.pending.entries)
               Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      entry.key.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
+                  Expanded(child: Text(entry.key.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
                   if (entry.value == null)
-                    TextButton(
-                      onPressed: () => s.add(entry.key),
-                      child: Text(l10n.commonRetry),
-                    )
+                    TextButton(onPressed: () => s.add(entry.key), child: Text(l10n.commonRetry))
                   else
-                    Expanded(
-                      child: LinearProgressIndicator(value: entry.value),
-                    ),
+                    Expanded(child: LinearProgressIndicator(value: entry.value)),
                   IconButton(
                     icon: const Icon(Icons.close),
                     onPressed: () {

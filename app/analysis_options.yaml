@@ -11,3 +11,7 @@ analyzer:
     - windows/**
     - macos/**
     - ios/**
+
+# Code uses this width; only long strings go past it.
+formatter:
+  page_width: 120

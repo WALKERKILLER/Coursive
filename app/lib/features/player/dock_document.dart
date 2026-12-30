@@ -1,5 +1,6 @@
 import '../study_canvas/model/study_document.dart' show StudyStroke, StudyDocument, InkSpace, InkPoint, studyId;
 import '../study_canvas/ink/study_shape_tail.dart';
+
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
@@ -17,13 +18,7 @@ import '../../core/ink_erase.dart';
 /// A local PDF working copy. The opening revision is rendered throughout this
 /// session; ink added since opening is painted as an overlay and persisted once.
 class DockPDF {
-  DockPDF._(
-    this.source,
-    this.output,
-    this.cache,
-    this.helper,
-    this.helperTimeout,
-  );
+  DockPDF._(this.source, this.output, this.cache, this.helper, this.helperTimeout);
   final String source, output, helper;
   final Directory cache;
   final Duration helperTimeout;
@@ -43,6 +38,7 @@ class DockPDF {
     final d = _canvas;
     return d == null ? null : Listenable.merge([d, d.inkChanges.paper(_paper)]);
   }
+
   String _paper = '';
   List<StudyStroke> get strokes {
     final d = _canvas;
@@ -85,18 +81,11 @@ class DockPDF {
           !ids.add(s.id);
       final id = conflict ? studyId() : s.id;
       imported.add(
-        s.withPoints(
-          s.points,
-          id: id,
-          gesture: conflict ? id : s.gesture,
-          layer: doc.activeLayer,
-          anchor: paper,
-        ),
+        s.withPoints(s.points, id: id, gesture: conflict ? id : s.gesture, layer: doc.activeLayer, anchor: paper),
       );
     }
     doc.strokes.addAll(imported);
-    if (present.isEmpty &&
-        listEquals(_saved.map((s) => s.id).toList(), imported.map((s) => s.id).toList())) {
+    if (present.isEmpty && listEquals(_saved.map((s) => s.id).toList(), imported.map((s) => s.id).toList())) {
       _saved = List.of(imported);
     }
     _standalone.clear();
@@ -123,12 +112,8 @@ class DockPDF {
       return freehand == null ? null : ShapeTail(_standalone, _standalone.length - 1);
     }
     if (!d.editable(d.activeLayer) || d.cardById(_paper) == null) return null;
-    StudyStroke anchored(StudyStroke s) =>
-        s.withPoints(s.points, anchor: _paper, layer: d.activeLayer);
-    d.appendInkGesture(
-      gesture.map(anchored).toList(),
-      freehand: freehand == null ? null : [anchored(freehand)],
-    );
+    StudyStroke anchored(StudyStroke s) => s.withPoints(s.points, anchor: _paper, layer: d.activeLayer);
+    d.appendInkGesture(gesture.map(anchored).toList(), freehand: freehand == null ? null : [anchored(freehand)]);
     return freehand == null ? null : ShapeTail(d.strokes, d.strokes.length - 1, d);
   }
 
@@ -149,8 +134,7 @@ class DockPDF {
   List<StudyStroke> _saved = [];
   final _hidden = <int, Set<int>>{};
   bool get dirty =>
-      (_canvas == null || _canvas!.cardById(_paper) != null) &&
-      (!listEquals(_saved, strokes) || margin != savedMargin);
+      (_canvas == null || _canvas!.cardById(_paper) != null) && (!listEquals(_saved, strokes) || margin != savedMargin);
 
   static Future<DockPDF> open(
     String source,
@@ -163,12 +147,7 @@ class DockPDF {
         executable ??
         (Platform.isWindows
             ? path.join(executableDir, 'pdf-notes', 'coursive-pdf-notes.exe')
-            : path.join(
-                path.dirname(executableDir),
-                'Resources',
-                'pdf-notes',
-                'coursive-pdf-notes',
-              ));
+            : path.join(path.dirname(executableDir), 'Resources', 'pdf-notes', 'coursive-pdf-notes'));
     final cache = await Directory.systemTemp.createTemp('coursive-pdf-view-');
     final pdf = DockPDF._(source, output, cache, helper, helperTimeout);
     try {
@@ -178,15 +157,11 @@ class DockPDF {
       pdf.revision = state['revision'] as String;
       pdf.canExpand = state['canExpand'] == true;
       await File(pdf.revision.isEmpty ? source : output).copy(pdf.snapshot);
-      if (pdf.revision.isNotEmpty &&
-          (await pdf.command('info'))['revision'] != pdf.revision) {
+      if (pdf.revision.isNotEmpty && (await pdf.command('info'))['revision'] != pdf.revision) {
         throw StateError(l10n.pdfDockChanged);
       }
       pdf.baseMargin = pdf.margin = pdf.savedMargin = state['margin'] as int;
-      pdf.sizes = [
-        for (final s in state['sizes'] as List)
-          Size((s[0] as num).toDouble(), (s[1] as num).toDouble()),
-      ];
+      pdf.sizes = [for (final s in state['sizes'] as List) Size((s[0] as num).toDouble(), (s[1] as num).toDouble())];
       for (final mark in state['ink'] as List? ?? []) {
         final page = mark['page'] as int;
         pdf._hidden.putIfAbsent(page, () => {}).add(mark['index'] as int);
@@ -199,7 +174,9 @@ class DockPDF {
             StudyStroke.pdf(
               page,
               points,
-              id:mark['id'] as String?,gesture:mark['gesture'] as String?,pressures:mark['pressure'] as List?,
+              id: mark['id'] as String?,
+              gesture: mark['gesture'] as String?,
+              pressures: mark['pressure'] as List?,
               argb: (mark['argb'] as num?)?.toInt() ?? StudyStroke.defaultColor,
               width: (mark['width'] as num?)?.toDouble() ?? .003,
               square: mark['square'] == true,
@@ -232,11 +209,7 @@ class DockPDF {
     }
   }
 
-  Future<T> _bounded<T>(
-    bool render,
-    Future<T> work,
-    void Function() abort,
-  ) async {
+  Future<T> _bounded<T>(bool render, Future<T> work, void Function() abort) async {
     final stopped = Completer<T>();
     void cancel() {
       abort();
@@ -261,21 +234,10 @@ class DockPDF {
 
   Future<T> _mobile<T>(String op, String input, {int? page, Map? edit}) {
     final id = ++_requestId;
-    final work = MobilePlatform.pdfNotes<T>(
-      op,
-      input,
-      output,
-      page: page,
-      edit: edit,
-      requestId: id,
-    );
-    return _bounded(
-      op == 'render' || op == 'navigation',
-      work.then((v) => v!),
-      () {
-        unawaited(MobilePlatform.cancelPDFNotes(id));
-      },
-    );
+    final work = MobilePlatform.pdfNotes<T>(op, input, output, page: page, edit: edit, requestId: id);
+    return _bounded(op == 'render' || op == 'navigation', work.then((v) => v!), () {
+      unawaited(MobilePlatform.cancelPDFNotes(id));
+    });
   }
 
   Future<Uint8List> _native(List<String> args, {Map? payload}) async {
@@ -313,9 +275,7 @@ class DockPDF {
 
   Future<Map> command(String op, [Map? payload]) async {
     if (MobilePlatform.mobile) return _mobile<Map>(op, source, edit: payload);
-    return jsonDecode(
-      utf8.decode(await _native([op, source, output], payload: payload)),
-    ) as Map;
+    return jsonDecode(utf8.decode(await _native([op, source, output], payload: payload))) as Map;
   }
 
   Future<Map> textBoxes(int page) {
@@ -331,11 +291,7 @@ class DockPDF {
     if (MobilePlatform.mobile) {
       return _mobile<Map>('navigation', snapshot, edit: request);
     }
-    final bytes = await _native([
-      'navigation',
-      snapshot,
-      output,
-    ], payload: request);
+    final bytes = await _native(['navigation', snapshot, output], payload: request);
     return jsonDecode(utf8.decode(bytes)) as Map;
   }
 
@@ -351,12 +307,7 @@ class DockPDF {
     if (await file.exists()) return file.readAsBytes();
     if (_closing) throw StateError('PDF reader closed');
     final data = MobilePlatform.mobile
-        ? await _mobile<Uint8List>(
-            'render',
-            snapshot,
-            page: page,
-            edit: {'hidden': _hidden[page]?.toList() ?? []},
-          )
+        ? await _mobile<Uint8List>('render', snapshot, page: page, edit: {'hidden': _hidden[page]?.toList() ?? []})
         : await _native([
             'render',
             snapshot,
@@ -369,8 +320,7 @@ class DockPDF {
   }
 
   Future<void>? _pendingSave;
-  Future<void> save() =>
-      _pendingSave ??= _save().whenComplete(() => _pendingSave = null);
+  Future<void> save() => _pendingSave ??= _save().whenComplete(() => _pendingSave = null);
   Future<void> _save() async {
     if (!dirty) return;
     final snapshot = List.of(strokes), extension = margin;
@@ -385,9 +335,7 @@ class DockPDF {
       'revision': revision,
       'margin': extension,
       'replaceInk': !appendOnly,
-      'strokes': [
-        for (var i = start; i < snapshot.length; i++) snapshot[i].pdfAnnotation(),
-      ],
+      'strokes': [for (var i = start; i < snapshot.length; i++) snapshot[i].pdfAnnotation()],
     });
     revision = update['revision'] as String;
     _saved = snapshot;
@@ -399,9 +347,7 @@ class DockPDF {
 extension MarksByPage on List<StudyStroke> {
   List<StudyStroke> onPage(int page) {
     final marks = this;
-    return marks is PageStrokeIndex
-        ? marks.onPage(page)
-        : where((mark) => mark.page == page).toList();
+    return marks is PageStrokeIndex ? marks.onPage(page) : where((mark) => mark.page == page).toList();
   }
 }
 
@@ -471,7 +417,7 @@ class PageStrokeIndex extends ListBase<StudyStroke> {
 /// Preview changes locally until pointer-up. A cancelled gesture leaves the
 /// document and any concurrent save untouched.
 class DockPageErase {
-  DockPageErase(Iterable<StudyStroke> page,[this.canEraseStroke]) : visible = page.toList();
+  DockPageErase(Iterable<StudyStroke> page, [this.canEraseStroke]) : visible = page.toList();
   final bool Function(StudyStroke)? canEraseStroke;
   List<StudyStroke> visible;
   final _original = <StudyStroke, StudyStroke>{};
@@ -501,9 +447,7 @@ class DockPageErase {
       }
       changed = true;
       _original.remove(stroke);
-      final pieces = [
-        for (final points in fragments) stroke.withPoints(points,id:studyId()),
-      ];
+      final pieces = [for (final points in fragments) stroke.withPoints(points, id: studyId())];
       final group = replacements.putIfAbsent(original, () => [original]);
       final index = group.indexOf(stroke);
       group.replaceRange(index, index + 1, pieces);
@@ -530,10 +474,7 @@ class DockPageErase {
     if (replacements.isEmpty) return;
     final updated = <StudyStroke>[
       for (final stroke in all)
-        if (replacements.containsKey(stroke))
-          ...replacements[stroke]!
-        else
-          stroke,
+        if (replacements.containsKey(stroke)) ...replacements[stroke]! else stroke,
     ];
     all
       ..clear()

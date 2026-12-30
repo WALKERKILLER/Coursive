@@ -37,17 +37,9 @@ class DownloadCourseHeading extends StatelessWidget {
     final course = context.select<AppState, Course?>((a) => a.course(courseId));
     return Row(
       children: [
-        if (course != null) ...[
-          CourseGlyph(course: course, size: 28),
-          const SizedBox(width: Space.md),
-        ],
+        if (course != null) ...[CourseGlyph(course: course, size: 28), const SizedBox(width: Space.md)],
         Expanded(
-          child: Text(
-            course?.title ?? fallback,
-            style: tt.titleMedium,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+          child: Text(course?.title ?? fallback, style: tt.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
         Text(
           [if (lectures != null) l10n.courseLectureCount(lectures!), fmtBytes(bytes)].join(' · '),
@@ -62,13 +54,7 @@ class DownloadCourseHeading extends StatelessWidget {
 /// Opens a lecture's folder in the system file manager.
 
 class DownloadJobTile extends StatelessWidget {
-  const DownloadJobTile({
-    super.key,
-    required this.job,
-    this.selecting = false,
-    this.picked = false,
-    this.onPick,
-  });
+  const DownloadJobTile({super.key, required this.job, this.selecting = false, this.picked = false, this.onPick});
   final Job job;
   final bool selecting, picked;
 
@@ -89,9 +75,7 @@ class DownloadJobTile extends StatelessWidget {
     final app = context.read<AppState>();
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final course = context.select<AppState, Course?>(
-      (a) => a.course(job.courseId),
-    );
+    final course = context.select<AppState, Course?>((a) => a.course(job.courseId));
     final failed = job.state == 'failed';
     final done = job.state == 'done';
     final pickMode = selecting && onPick != null;
@@ -144,45 +128,26 @@ class DownloadJobTile extends StatelessWidget {
           onTap: selecting
               ? onPick
               : done && job.kind == 'video'
-              ? () => Navigator.of(context, rootNavigator: true).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => PlayerPage(lectureId: job.lectureId),
-                  ),
-                )
+              ? () => Navigator.of(
+                  context,
+                  rootNavigator: true,
+                ).push(MaterialPageRoute<void>(builder: (_) => PlayerPage(lectureId: job.lectureId)))
               : null,
           onLongPress: selecting ? null : onPick,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              Space.lg,
-              Space.md,
-              pickMode ? Space.lg : Space.sm,
-              Space.md,
-            ),
+            padding: EdgeInsets.fromLTRB(Space.lg, Space.md, pickMode ? Space.lg : Space.sm, Space.md),
             child: Row(
               children: [
-                AnimatedSwitcher(
-                  duration: Motion.durationOf(context, Motion.short4),
-                  child: lead,
-                ),
+                AnimatedSwitcher(duration: Motion.durationOf(context, Motion.short4), child: lead),
                 const SizedBox(width: Space.lg),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Text(job.title, style: tt.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
                       Text(
-                        job.title,
-                        style: tt.titleSmall,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        [
-                          kindLabels[job.kind] ?? job.kind,
-                          if (course != null) course.title,
-                        ].join(' · '),
-                        style: tt.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
+                        [kindLabels[job.kind] ?? job.kind, if (course != null) course.title].join(' · '),
+                        style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -207,12 +172,7 @@ class DownloadJobTile extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ] else if (done && job.totalBytes > 0)
-                        Text(
-                          fmtBytes(job.totalBytes),
-                          style: tt.labelSmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
+                        Text(fmtBytes(job.totalBytes), style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
                     ],
                   ),
                 ),
@@ -252,35 +212,23 @@ class DownloadJobTile extends StatelessWidget {
                     MenuAnchor(
                       menuChildren: [
                         MenuItemButton(
-                          leadingIcon: const Icon(
-                            Icons.playlist_remove_rounded,
-                          ),
+                          leadingIcon: const Icon(Icons.playlist_remove_rounded),
                           onPressed: () => app.jobAction(job.id, 'remove'),
                           child: Text(l10n.downloadsRemoveRecordOnly),
                         ),
                         if (done)
                           MenuItemButton(
-                            leadingIcon: Icon(
-                              Icons.delete_forever_outlined,
-                              color: cs.error,
-                            ),
+                            leadingIcon: Icon(Icons.delete_forever_outlined, color: cs.error),
                             onPressed: () => confirmDeleteFiles(
                               context,
                               what: l10n.downloadsJobFiles(
                                 job.title,
                                 kindLabels[job.kind] ?? job.kind,
-                                job.totalBytes > 0
-                                    ? l10n.downloadsSizeSuffix(
-                                        fmtBytes(job.totalBytes),
-                                      )
-                                    : '',
+                                job.totalBytes > 0 ? l10n.downloadsSizeSuffix(fmtBytes(job.totalBytes)) : '',
                               ),
                               run: () => app.removeJobFiles(job.id),
                             ),
-                            child: Text(
-                              l10n.downloadsDeleteRecordAndFiles,
-                              style: TextStyle(color: cs.error),
-                            ),
+                            child: Text(l10n.downloadsDeleteRecordAndFiles, style: TextStyle(color: cs.error)),
                           ),
                       ],
                       builder: (context, m, _) => IconButton(
@@ -316,14 +264,8 @@ class _JobProgress extends StatelessWidget {
     final known = job.totalBytes > 0 || job.progress > 0;
     final percent = (job.progress * 100).floor();
     final (IconData icon, String label) = switch (job.state) {
-      'running' => (
-        Icons.arrow_downward_rounded,
-        job.stage.isNotEmpty ? job.stage : l10n.downloadsStateRunning,
-      ),
-      'queued' when retryAt != null => (
-        Icons.wifi_off_rounded,
-        l10n.downloadsStateRetrying(fmtClockTime(retryAt)),
-      ),
+      'running' => (Icons.arrow_downward_rounded, job.stage.isNotEmpty ? job.stage : l10n.downloadsStateRunning),
+      'queued' when retryAt != null => (Icons.wifi_off_rounded, l10n.downloadsStateRetrying(fmtClockTime(retryAt))),
       'paused' => (Icons.pause_rounded, l10n.commonPaused),
       _ => (Icons.schedule_rounded, l10n.commonQueued),
     };
@@ -335,11 +277,7 @@ class _JobProgress extends StatelessWidget {
     final details = [
       label,
       if (running && job.speed > 0) fmtSpeed(job.speed),
-      if (job.totalBytes > 0)
-        l10n.downloadsSizeProgress(
-          fmtBytes(job.doneBytes),
-          fmtBytes(job.totalBytes),
-        ),
+      if (job.totalBytes > 0) l10n.downloadsSizeProgress(fmtBytes(job.doneBytes), fmtBytes(job.totalBytes)),
       if (running && job.conns > 1) l10n.downloadsConnections(job.conns),
     ];
     const figures = [FontFeature.tabularFigures()];
@@ -383,10 +321,7 @@ class _JobProgress extends StatelessWidget {
               const SizedBox(width: Space.sm),
               Text(
                 l10n.downloadsPercent(percent),
-                style: tt.labelMedium?.copyWith(
-                  color: tone,
-                  fontFeatures: figures,
-                ),
+                style: tt.labelMedium?.copyWith(color: tone, fontFeatures: figures),
               ),
             ],
           ],

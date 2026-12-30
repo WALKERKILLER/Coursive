@@ -62,11 +62,8 @@ class SelectionController extends ChangeNotifier {
 
 /// Gives rows deep in a list the page's [SelectionController].
 class SelectionScope extends InheritedNotifier<SelectionController> {
-  const SelectionScope({
-    super.key,
-    required SelectionController controller,
-    required super.child,
-  }) : super(notifier: controller);
+  const SelectionScope({super.key, required SelectionController controller, required super.child})
+    : super(notifier: controller);
 
   static SelectionController? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SelectionScope>()?.notifier;
@@ -75,12 +72,7 @@ class SelectionScope extends InheritedNotifier<SelectionController> {
 /// One action of a [SelectionBar]; a null [onPressed] keeps it visible but
 /// disabled because none of the picked rows allows it.
 class SelectionAction {
-  const SelectionAction({
-    required this.icon,
-    required this.label,
-    this.onPressed,
-    this.destructive = false,
-  });
+  const SelectionAction({required this.icon, required this.label, this.onPressed, this.destructive = false});
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
@@ -115,9 +107,7 @@ class SelectionMark extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         color: selected ? cs.primary : Colors.transparent,
-        borderRadius: BorderRadius.circular(
-          selected ? Corners.md : Corners.full,
-        ),
+        borderRadius: BorderRadius.circular(selected ? Corners.md : Corners.full),
         border: selected ? null : Border.all(color: cs.outline, width: 2),
       ),
       child: selected ? Icon(Icons.check_rounded, color: cs.onPrimary) : null,
@@ -169,12 +159,7 @@ class SelectionBar extends StatelessWidget {
                           icon: Icon(a.icon, size: 20),
                           label: Text(a.label),
                         )
-                      : IconButton(
-                          tooltip: a.label,
-                          onPressed: a.onPressed,
-                          color: fg,
-                          icon: Icon(a.icon),
-                        );
+                      : IconButton(tooltip: a.label, onPressed: a.onPressed, color: fg, icon: Icon(a.icon));
                 }
 
                 return Row(
@@ -193,23 +178,15 @@ class SelectionBar extends StatelessWidget {
                           l10n.selectionCount(count),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: tt.titleSmall?.copyWith(
-                            color: cs.onSecondaryContainer,
-                          ),
+                          style: tt.titleSmall?.copyWith(color: cs.onSecondaryContainer),
                         ),
                       ),
                     ),
                     IconButton(
-                      tooltip: allSelected
-                          ? l10n.selectionNone
-                          : l10n.commonSelectAll,
+                      tooltip: allSelected ? l10n.selectionNone : l10n.commonSelectAll,
                       onPressed: onToggleAll,
                       color: cs.onSecondaryContainer,
-                      icon: Icon(
-                        allSelected
-                            ? Icons.deselect_rounded
-                            : Icons.select_all_rounded,
-                      ),
+                      icon: Icon(allSelected ? Icons.deselect_rounded : Icons.select_all_rounded),
                     ),
                     for (final a in actions) act(a),
                   ],
@@ -244,12 +221,7 @@ Future<({int ok, int failed, Object? error})> runForEach(
 }
 
 /// Asks before deleting [count] picked rows.
-Future<bool> confirmBulkDelete(
-  BuildContext context,
-  int count,
-  String body, {
-  String? action,
-}) async {
+Future<bool> confirmBulkDelete(BuildContext context, int count, String body, {String? action}) async {
   final cs = Theme.of(context).colorScheme;
   final ok = await showDialog<bool>(
     context: context,
@@ -258,15 +230,9 @@ Future<bool> confirmBulkDelete(
       title: Text(l10n.selectionDeleteTitle(count)),
       content: Text(body),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(l10n.commonCancel),
-        ),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
         FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: cs.error,
-            foregroundColor: cs.onError,
-          ),
+          style: FilledButton.styleFrom(backgroundColor: cs.error, foregroundColor: cs.onError),
           onPressed: () => Navigator.pop(context, true),
           child: Text(action ?? l10n.commonDelete),
         ),
@@ -287,9 +253,7 @@ void showBulkResult(
   if (!context.mounted) return;
   showToast(
     context,
-    r.failed == 0
-        ? l10n.selectionDone(verb, r.ok)
-        : l10n.selectionPartial(verb, r.ok, r.failed, errorText(r.error!)),
+    r.failed == 0 ? l10n.selectionDone(verb, r.ok) : l10n.selectionPartial(verb, r.ok, r.failed, errorText(r.error!)),
     kind: r.failed == 0 ? ToastKind.success : ToastKind.warning,
     action: action,
     onAction: onAction,

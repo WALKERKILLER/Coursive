@@ -35,23 +35,13 @@ class _ProfileApi extends ShellFixtureApi {
       path == '/api/profile' ? Map.of(remote) : super.get(path, query);
 
   @override
-  Future<Map> putProfileAvatar(
-    Uint8List image,
-    Map profile,
-    int expected, {
-    bool adopt = false,
-  }) async {
+  Future<Map> putProfileAvatar(Uint8List image, Map profile, int expected, {bool adopt = false}) async {
     expect(expected, remote['updated_at']);
     expect(adopt, isTrue);
     expect(profile['value'], '');
     writes++;
     photo = image;
-    return remote = {
-      ...profile,
-      'kind': 'file',
-      'value': 'avatar-${sha256.convert(image)}.png',
-      'updated_at': 7,
-    };
+    return remote = {...profile, 'kind': 'file', 'value': 'avatar-${sha256.convert(image)}.png', 'updated_at': 7};
   }
 
   @override
@@ -104,9 +94,7 @@ void main() {
     expect(await source.exists(), isTrue);
     await source.delete();
     final offline = await UserProfile.load(cacheDirectory: cache);
-    final mirror = (await SharedPreferences.getInstance()).getString(
-      "profile",
-    )!;
+    final mirror = (await SharedPreferences.getInstance()).getString("profile")!;
     expect(jsonDecode(mirror), isNot(contains("image")));
     expect(mirror.length, lessThan(1024));
     expect(offline.nickname, 'Sky');
@@ -119,8 +107,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('coursive-offline');
     addTearDown(() => dir.delete(recursive: true));
     final api = _ProfileApi();
-    final bytes = Uint8List(4 << 20)
-      ..setAll(0, [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]);
+    final bytes = Uint8List(4 << 20)..setAll(0, [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]);
     final name = 'avatar-${sha256.convert(bytes)}.gif';
     SharedPreferences.setMockInitialValues({
       'profile': jsonEncode({
@@ -136,12 +123,7 @@ void main() {
     final profile = await UserProfile.load(cacheDirectory: dir);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('profile')!.length, lessThan(1024));
-    api.remote.addAll({
-      'nickname': 'Peer',
-      'kind': 'emoji',
-      'value': '🌱',
-      'updated_at': 7,
-    });
+    api.remote.addAll({'nickname': 'Peer', 'kind': 'emoji', 'value': '🌱', 'updated_at': 7});
     profile.bind(_ProfileApp(api));
     await profile.refresh();
     expect(profile.nickname, 'Peer');
@@ -161,60 +143,53 @@ void main() {
     expect(restored['pending'], isTrue);
   });
 
-  testWidgets(
-    'profile and sync events refresh the greeting and recent canvases',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      final api = _ProfileApi();
-      api.remote.addAll({'nickname': 'Aster', 'updated_at': 1});
-      api.canvases = [
-        {'id': 'nb:first', 'title': 'First canvas', 'kind': 'notebook'},
-      ];
-      final app = _ProfileApp(api);
-      final profile = await UserProfile.load()
-        ..bind(app);
-      addTearDown(profile.dispose);
-      await profile.refresh();
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider<AppState>.value(value: app),
-            ChangeNotifierProvider<UserProfile>.value(value: profile),
-          ],
-          child: const MaterialApp(
-            home: Scaffold(
-              body: Column(
-                children: [
-                  SizedBox(
-                    width: 500,
-                    height: 120,
-                    child: GreetingTile(form: TileForm.wide),
-                  ),
-                  SizedBox(width: 560, height: 235, child: CanvasGrid()),
-                ],
-              ),
+  testWidgets('profile and sync events refresh the greeting and recent canvases', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final api = _ProfileApi();
+    api.remote.addAll({'nickname': 'Aster', 'updated_at': 1});
+    api.canvases = [
+      {'id': 'nb:first', 'title': 'First canvas', 'kind': 'notebook'},
+    ];
+    final app = _ProfileApp(api);
+    final profile = await UserProfile.load()
+      ..bind(app);
+    addTearDown(profile.dispose);
+    await profile.refresh();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppState>.value(value: app),
+          ChangeNotifierProvider<UserProfile>.value(value: profile),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                SizedBox(width: 500, height: 120, child: GreetingTile(form: TileForm.wide)),
+                SizedBox(width: 560, height: 235, child: CanvasGrid()),
+              ],
             ),
           ),
         ),
-      );
-      await tester.pump();
-      expect(find.textContaining('Aster', findRichText: true), findsOneWidget);
-      expect(find.text('First canvas'), findsOneWidget);
-      api.remote.addAll({'nickname': 'Birch', 'updated_at': 2});
-      api.syncEvents.add({'type': 'profile_changed'});
-      await tester.pump();
-      await tester.pump();
-      expect(find.textContaining('Birch', findRichText: true), findsOneWidget);
-      api.remote.addAll({'nickname': 'Cedar', 'updated_at': 3});
-      api.canvases = [
-        {'id': 'nb:second', 'title': 'New recent canvas', 'kind': 'notebook'},
-      ];
-      api.syncEvents.add({'type': 'sync_done'});
-      await tester.pump();
-      await tester.pump();
-      expect(find.textContaining('Cedar', findRichText: true), findsOneWidget);
-      expect(find.text('New recent canvas'), findsOneWidget);
-      expect(find.text('First canvas'), findsNothing);
-    },
-  );
+      ),
+    );
+    await tester.pump();
+    expect(find.textContaining('Aster', findRichText: true), findsOneWidget);
+    expect(find.text('First canvas'), findsOneWidget);
+    api.remote.addAll({'nickname': 'Birch', 'updated_at': 2});
+    api.syncEvents.add({'type': 'profile_changed'});
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('Birch', findRichText: true), findsOneWidget);
+    api.remote.addAll({'nickname': 'Cedar', 'updated_at': 3});
+    api.canvases = [
+      {'id': 'nb:second', 'title': 'New recent canvas', 'kind': 'notebook'},
+    ];
+    api.syncEvents.add({'type': 'sync_done'});
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('Cedar', findRichText: true), findsOneWidget);
+    expect(find.text('New recent canvas'), findsOneWidget);
+    expect(find.text('First canvas'), findsNothing);
+  });
 }

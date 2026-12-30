@@ -6,10 +6,7 @@ class MathExpression {
   MathExpression._(this._root);
   final _Node _root;
 
-  static MathExpression compile(
-    String source, {
-    Set<String> variables = const {},
-  }) {
+  static MathExpression compile(String source, {Set<String> variables = const {}}) {
     if (source.length > 256) throw const FormatException('length');
     source = _normalizeExpression(source);
     if (source.length > 256) throw const FormatException('length');
@@ -39,10 +36,7 @@ String _normalizeExpression(String source) {
       .replaceAllMapped(RegExp(r'[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+'), (match) {
         const superscripts = '⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺';
         const ascii = '0123456789-+';
-        final exponent = match[0]!
-            .split('')
-            .map((c) => ascii[superscripts.indexOf(c)])
-            .join();
+        final exponent = match[0]!.split('').map((c) => ascii[superscripts.indexOf(c)]).join();
         return '^($exponent)';
       })
       .replaceAll('**', '^');
@@ -66,9 +60,7 @@ class _Node {
   }
 }
 
-final _lexeme = RegExp(
-  r'(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?|[a-zA-Z_]\w*|[-+*/^(),]',
-);
+final _lexeme = RegExp(r'(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?|[a-zA-Z_]\w*|[-+*/^(),]');
 final _one = <String, double Function(double)>{
   'sin': math.sin,
   'cos': math.cos,
@@ -157,8 +149,7 @@ class _Parser {
     return node;
   }
 
-  bool _startsImplicitProduct(String value) =>
-      value == '(' || RegExp(r'^[a-zA-Z_]\w*$').hasMatch(value);
+  bool _startsImplicitProduct(String value) => value == '(' || RegExp(r'^[a-zA-Z_]\w*$').hasMatch(value);
 
   // Exponentiation binds tighter than negation and associates right.
   _Node unary() {
@@ -184,9 +175,7 @@ class _Parser {
       _ => double.tryParse(name),
     };
     if (constant != null && constant.isFinite) return _Node(1, (_) => constant);
-    if (variables.contains(name) &&
-        RegExp(r'^[a-zA-Z_]\w*$').hasMatch(name) &&
-        token != '(') {
+    if (variables.contains(name) && RegExp(r'^[a-zA-Z_]\w*$').hasMatch(name) && token != '(') {
       return _Node(1, (env) => env[name] ?? double.nan);
     }
     require('(');

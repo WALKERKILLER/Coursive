@@ -22,11 +22,11 @@ import '../../l10n/l10n.dart';
 const kActivityKinds = ['watch', 'read', 'practice'];
 
 String activityKindLabel(String k) => switch (k) {
-      'watch' => l10n.activityWatching,
-      'read' => l10n.activityReading,
-      'practice' => l10n.commonPractice,
-      _ => k,
-    };
+  'watch' => l10n.activityWatching,
+  'read' => l10n.activityReading,
+  'practice' => l10n.commonPractice,
+  _ => k,
+};
 
 /// Fetches a daemon path; a seam for widget tests.
 typedef ActivityFetch = Future<dynamic> Function(String path, Map<String, String> query);
@@ -65,31 +65,45 @@ class ActivityDay {
 
   /// Tooltip title and lines.
   (String, List<String>) tooltip(DateTime d) => (
-        fmtDayLabel(d),
+    fmtDayLabel(d),
+    [
+      if (!active) l10n.activityNone else if (minutes > 0) l10n.activityStudyTime(fmtMinutes(minutes)),
+      if (minutes > 0)
         [
-          if (!active) l10n.activityNone else if (minutes > 0) l10n.activityStudyTime(fmtMinutes(minutes)),
-          if (minutes > 0) [for (final k in kActivityKinds) if (kindMinutes(k) > 0) '${activityKindLabel(k)} ${kindMinutes(k)}'].join(' · '),
-          if (asks > 0 || notesCreated + notesEdited > 0 || quizzes > 0)
-            [
-              if (quizzes > 0) l10n.activityQuizzes(quizzes),
-              if (asks > 0) l10n.activityAsks(asks),
-              if (notesCreated + notesEdited > 0) l10n.activityNotes(notesCreated + notesEdited),
-            ].join(' · '),
-        ],
-      );
+          for (final k in kActivityKinds)
+            if (kindMinutes(k) > 0) '${activityKindLabel(k)} ${kindMinutes(k)}',
+        ].join(' · '),
+      if (asks > 0 || notesCreated + notesEdited > 0 || quizzes > 0)
+        [
+          if (quizzes > 0) l10n.activityQuizzes(quizzes),
+          if (asks > 0) l10n.activityAsks(asks),
+          if (notesCreated + notesEdited > 0) l10n.activityNotes(notesCreated + notesEdited),
+        ].join(' · '),
+    ],
+  );
 
-  String describe(DateTime d) => l10n.activityDayLabel(fmtMonthDay(d), minutes > 0 ? l10n.activityStudyTime(fmtMinutes(minutes)) : active ? l10n.activityHasRecord : l10n.activityNoStudy);
+  String describe(DateTime d) => l10n.activityDayLabel(
+    fmtMonthDay(d),
+    minutes > 0
+        ? l10n.activityStudyTime(fmtMinutes(minutes))
+        : active
+        ? l10n.activityHasRecord
+        : l10n.activityNoStudy,
+  );
 }
 
 /// `GET /api/activity` for a range.
 class ActivityData {
   ActivityData(Map<String, dynamic> j)
-      : days = {for (final d in (j['days'] as List? ?? const [])) '${d['date']}': ActivityDay((d as Map).cast<String, dynamic>())},
-        current = _int((j['streak'] as Map?)?['current']),
-        longest = _int((j['streak'] as Map?)?['longest']),
-        minutes = _int((j['totals'] as Map?)?['minutes']),
-        activeDays = _int((j['totals'] as Map?)?['active_days']),
-        courses = [for (final c in (j['courses'] as List? ?? const [])) (c as Map).cast<String, dynamic>()];
+    : days = {
+        for (final d in (j['days'] as List? ?? const []))
+          '${d['date']}': ActivityDay((d as Map).cast<String, dynamic>()),
+      },
+      current = _int((j['streak'] as Map?)?['current']),
+      longest = _int((j['streak'] as Map?)?['longest']),
+      minutes = _int((j['totals'] as Map?)?['minutes']),
+      activeDays = _int((j['totals'] as Map?)?['active_days']),
+      courses = [for (final c in (j['courses'] as List? ?? const [])) (c as Map).cast<String, dynamic>()];
 
   final Map<String, ActivityDay> days;
   final int current, longest, minutes, activeDays;
@@ -164,9 +178,7 @@ class ActivitySnapshot {
 
   /// The cell size at which seven weekdays and the month row fit [height].
   static double cellFor(double height, {double max = 12}) =>
-      ((height - ContributionHeatmap.monthHeight - 6 * ContributionHeatmap.gap) / 7)
-          .clamp(5.0, max)
-          .floorToDouble();
+      ((height - ContributionHeatmap.monthHeight - 6 * ContributionHeatmap.gap) / 7).clamp(5.0, max).floorToDouble();
 }
 
 /// Home card 学习足迹: as many recent weeks as fit, with this week's time and
@@ -198,7 +210,10 @@ class _ActivityCardState extends State<ActivityCard> with _LiveActivity {
     _today = dayOf(widget.today ?? DateTime.now());
     final from = weekStart(_today).subtract(const Duration(days: 52 * 7));
     try {
-      final r = await (widget.fetch ?? _apiFetch(context))('/api/activity', {'from': fmtIsoDay(from), 'to': fmtIsoDay(_today)});
+      final r = await (widget.fetch ?? _apiFetch(context))('/api/activity', {
+        'from': fmtIsoDay(from),
+        'to': fmtIsoDay(_today),
+      });
       if (mounted) setState(() => _data = ActivityData((r as Map).cast<String, dynamic>()));
     } catch (_) {
       // The compact card uses dashes for missing data. The full page offers retry.
@@ -216,36 +231,53 @@ class _ActivityCardState extends State<ActivityCard> with _LiveActivity {
     return Container(
       padding: const EdgeInsets.fromLTRB(Space.xl, Space.lg, Space.xl, Space.lg),
       decoration: BoxDecoration(color: cs.surfaceContainerLow, borderRadius: Corners.all(Corners.xl)),
-      child: LayoutBuilder(builder: (context, c) {
-        final weeks = ContributionHeatmap.weeksFor(c.maxWidth);
-        final from = weekStart(_today).subtract(Duration(days: (weeks - 1) * 7));
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Wrap(spacing: Space.xxl, runSpacing: Space.md, children: [
-            _Figure(value: d == null ? '—' : fmtMinutes(d.minutesSince(weekStart(_today), _today)), label: l10n.activityThisWeek),
-            _Figure(value: d == null ? '—' : l10n.commonDays(d.current), label: l10n.activityStreak),
-            _Figure(value: d == null ? '—' : l10n.activityLongestDays(d.longest), label: l10n.activityLongestStreak),
-          ]),
-          const SizedBox(height: Space.lg),
-          ContributionHeatmap(
-            from: from,
-            to: _today,
-            today: _today,
-            value: (day) => d?.on(day).intensity ?? 0,
-            describe: (day) => (d?.on(day) ?? ActivityDay.empty).describe(day),
-            tooltip: (day) => (d?.on(day) ?? ActivityDay.empty).tooltip(day),
-            onTap: (day) => showActivityDay(context, day, fetch: widget.fetch),
-          ),
-          const SizedBox(height: Space.md),
-          Row(children: [
-            Expanded(
-              child: d != null && d.isEmpty
-                  ? Text(l10n.activityEmpty, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant))
-                  : const SizedBox.shrink(),
-            ),
-            const HeatLegend(),
-          ]),
-        ]);
-      }),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final weeks = ContributionHeatmap.weeksFor(c.maxWidth);
+          final from = weekStart(_today).subtract(Duration(days: (weeks - 1) * 7));
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: Space.xxl,
+                runSpacing: Space.md,
+                children: [
+                  _Figure(
+                    value: d == null ? '—' : fmtMinutes(d.minutesSince(weekStart(_today), _today)),
+                    label: l10n.activityThisWeek,
+                  ),
+                  _Figure(value: d == null ? '—' : l10n.commonDays(d.current), label: l10n.activityStreak),
+                  _Figure(
+                    value: d == null ? '—' : l10n.activityLongestDays(d.longest),
+                    label: l10n.activityLongestStreak,
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.lg),
+              ContributionHeatmap(
+                from: from,
+                to: _today,
+                today: _today,
+                value: (day) => d?.on(day).intensity ?? 0,
+                describe: (day) => (d?.on(day) ?? ActivityDay.empty).describe(day),
+                tooltip: (day) => (d?.on(day) ?? ActivityDay.empty).tooltip(day),
+                onTap: (day) => showActivityDay(context, day, fetch: widget.fetch),
+              ),
+              const SizedBox(height: Space.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: d != null && d.isEmpty
+                        ? Text(l10n.activityEmpty, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant))
+                        : const SizedBox.shrink(),
+                  ),
+                  const HeatLegend(),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -258,11 +290,14 @@ class _Figure extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     return MergeSemantics(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
-        const SizedBox(height: 2),
-        Text(value, style: tt.titleLarge?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+          const SizedBox(height: 2),
+          Text(value, style: tt.titleLarge?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+        ],
+      ),
     );
   }
 }
@@ -295,7 +330,10 @@ class _ActivityPageState extends State<ActivityPage> with _LiveActivity {
     setState(() => _loading = true);
     final year = _year;
     try {
-      final r = await (widget.fetch ?? _apiFetch(context))('/api/activity', {'from': '$year-01-01', 'to': '$year-12-31'});
+      final r = await (widget.fetch ?? _apiFetch(context))('/api/activity', {
+        'from': '$year-01-01',
+        'to': '$year-12-31',
+      });
       if (!mounted || year != _year) return;
       setState(() {
         _data = ActivityData((r as Map).cast<String, dynamic>());
@@ -331,83 +369,140 @@ class _ActivityPageState extends State<ActivityPage> with _LiveActivity {
     } else {
       body = RefreshIndicator(
         onRefresh: reload,
-        child: ListView(padding: const EdgeInsets.fromLTRB(0, Space.sm, 0, Space.xxxl), children: [
-          ContentWidth(
-            child: Padding(
-              padding: context.isCompact ? Space.pageCompact : Space.page,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                StatGrid(children: [
-                  StatTile(icon: Icons.schedule_rounded, label: l10n.activityDuration, value: fmtMinutes(d.minutes)),
-                  StatTile(icon: Icons.event_available_outlined, label: l10n.activityDaysCount, value: l10n.activityActiveDays(d.activeDays)),
-                  StatTile(icon: Icons.local_fire_department_outlined, label: l10n.activityCurrentStreak, value: l10n.commonDays(d.current)),
-                  StatTile(icon: Icons.emoji_events_outlined, label: l10n.activityLongestStreak, value: l10n.activityLongestDays(d.longest)),
-                ]),
-                const SizedBox(height: Space.lg),
-                _Section(
-                  title: l10n.activityYear(_year),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    LayoutBuilder(builder: (context, c) {
-                      final from = DateTime(_year), to = DateTime(_year, 12, 31);
-                      final cols = heatWeeks(from, to).length;
-                      final cell = ((c.maxWidth - ContributionHeatmap.labelWidth + ContributionHeatmap.gap) / cols - ContributionHeatmap.gap).clamp(9.0, 13.0);
-                      return HorizontalScroller(builder: (c) => SingleChildScrollView(
-                        controller: c,
-                        scrollDirection: Axis.horizontal,
-                        reverse: _year == _today.year,
-                        child: ContributionHeatmap(
-                          from: from,
-                          to: to,
-                          today: _today,
-                          cell: cell.floorToDouble(),
-                          value: (day) => d.on(day).intensity,
-                          describe: (day) => d.on(day).describe(day),
-                          tooltip: (day) => d.on(day).tooltip(day),
-                          onTap: (day) => showActivityDay(context, day, fetch: widget.fetch),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(0, Space.sm, 0, Space.xxxl),
+          children: [
+            ContentWidth(
+              child: Padding(
+                padding: context.isCompact ? Space.pageCompact : Space.page,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    StatGrid(
+                      children: [
+                        StatTile(
+                          icon: Icons.schedule_rounded,
+                          label: l10n.activityDuration,
+                          value: fmtMinutes(d.minutes),
                         ),
-                      ));
-                    }),
-                    const SizedBox(height: Space.md),
-                    const Align(alignment: Alignment.centerRight, child: HeatLegend()),
-                  ]),
-                ),
-                const SizedBox(height: Space.lg),
-                _Section(title: l10n.activityByKind, child: _kinds(d)),
-                const SizedBox(height: Space.lg),
-                _Section(
-                  title: l10n.activityByCourse,
-                  child: d.courses.isEmpty
-                      ? Padding(padding: const EdgeInsets.symmetric(vertical: Space.md), child: Text(l10n.activityByCourseEmpty, style: tt.bodyMedium))
-                      : Column(children: [
-                          for (final c in d.courses)
-                            RankedRow(
-                              label: '${c['title'] ?? ''}'.isEmpty ? l10n.commonUncategorized : '${c['title']}',
-                              fraction: _int(c['minutes']) / math.max(1, _int(d.courses.first['minutes'])),
-                              trailing: fmtMinutes(_int(c['minutes'])),
-                              onTap: '${c['course_id'] ?? ''}'.isEmpty
-                                  ? null
-                                  : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CoursePage(courseId: '${c['course_id']}'))),
+                        StatTile(
+                          icon: Icons.event_available_outlined,
+                          label: l10n.activityDaysCount,
+                          value: l10n.activityActiveDays(d.activeDays),
+                        ),
+                        StatTile(
+                          icon: Icons.local_fire_department_outlined,
+                          label: l10n.activityCurrentStreak,
+                          value: l10n.commonDays(d.current),
+                        ),
+                        StatTile(
+                          icon: Icons.emoji_events_outlined,
+                          label: l10n.activityLongestStreak,
+                          value: l10n.activityLongestDays(d.longest),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Space.lg),
+                    _Section(
+                      title: l10n.activityYear(_year),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          LayoutBuilder(
+                            builder: (context, c) {
+                              final from = DateTime(_year), to = DateTime(_year, 12, 31);
+                              final cols = heatWeeks(from, to).length;
+                              final cell =
+                                  ((c.maxWidth - ContributionHeatmap.labelWidth + ContributionHeatmap.gap) / cols -
+                                          ContributionHeatmap.gap)
+                                      .clamp(9.0, 13.0);
+                              return HorizontalScroller(
+                                builder: (c) => SingleChildScrollView(
+                                  controller: c,
+                                  scrollDirection: Axis.horizontal,
+                                  reverse: _year == _today.year,
+                                  child: ContributionHeatmap(
+                                    from: from,
+                                    to: to,
+                                    today: _today,
+                                    cell: cell.floorToDouble(),
+                                    value: (day) => d.on(day).intensity,
+                                    describe: (day) => d.on(day).describe(day),
+                                    tooltip: (day) => d.on(day).tooltip(day),
+                                    onTap: (day) => showActivityDay(context, day, fetch: widget.fetch),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: Space.md),
+                          const Align(alignment: Alignment.centerRight, child: HeatLegend()),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: Space.lg),
+                    _Section(title: l10n.activityByKind, child: _kinds(d)),
+                    const SizedBox(height: Space.lg),
+                    _Section(
+                      title: l10n.activityByCourse,
+                      child: d.courses.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(vertical: Space.md),
+                              child: Text(l10n.activityByCourseEmpty, style: tt.bodyMedium),
+                            )
+                          : Column(
+                              children: [
+                                for (final c in d.courses)
+                                  RankedRow(
+                                    label: '${c['title'] ?? ''}'.isEmpty ? l10n.commonUncategorized : '${c['title']}',
+                                    fraction: _int(c['minutes']) / math.max(1, _int(d.courses.first['minutes'])),
+                                    trailing: fmtMinutes(_int(c['minutes'])),
+                                    onTap: '${c['course_id'] ?? ''}'.isEmpty
+                                        ? null
+                                        : () => Navigator.of(context).push(
+                                            MaterialPageRoute<void>(
+                                              builder: (_) => CoursePage(courseId: '${c['course_id']}'),
+                                            ),
+                                          ),
+                                  ),
+                              ],
                             ),
-                        ]),
+                    ),
+                  ],
                 ),
-              ]),
+              ),
             ),
-          ),
-        ]),
+          ],
+        ),
       );
     }
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.activityStatsTitle), actions: [
-        IconButton(tooltip: l10n.activityPrevYear, onPressed: () => _setYear(_year - 1), icon: const Icon(Icons.chevron_left_rounded)),
-        Text('$_year', style: tt.titleMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-        IconButton(tooltip: l10n.activityNextYear, onPressed: _year >= _today.year ? null : () => _setYear(_year + 1), icon: const Icon(Icons.chevron_right_rounded)),
-        const SizedBox(width: Space.sm),
-      ]),
+      appBar: AppBar(
+        title: Text(l10n.activityStatsTitle),
+        actions: [
+          IconButton(
+            tooltip: l10n.activityPrevYear,
+            onPressed: () => _setYear(_year - 1),
+            icon: const Icon(Icons.chevron_left_rounded),
+          ),
+          Text('$_year', style: tt.titleMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+          IconButton(
+            tooltip: l10n.activityNextYear,
+            onPressed: _year >= _today.year ? null : () => _setYear(_year + 1),
+            icon: const Icon(Icons.chevron_right_rounded),
+          ),
+          const SizedBox(width: Space.sm),
+        ],
+      ),
       body: body,
     );
   }
 
   Widget _kinds(ActivityData d) {
-    final totals = {for (final k in kActivityKinds) k: d.days.values.fold<int>(0, (s, day) => s + _int((day.j['by_kind'] as Map?)?[k]))};
+    final totals = {
+      for (final k in kActivityKinds)
+        k: d.days.values.fold<int>(0, (s, day) => s + _int((day.j['by_kind'] as Map?)?[k])),
+    };
     final top = totals.values.fold<int>(1, math.max);
     var asks = 0, notes = 0, quizzes = 0;
     for (final day in d.days.values) {
@@ -417,13 +512,20 @@ class _ActivityPageState extends State<ActivityPage> with _LiveActivity {
     }
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final k in kActivityKinds) RankedRow(label: activityKindLabel(k), fraction: totals[k]! / top, trailing: fmtMinutes(totals[k]! / 60)),
-      Padding(
-        padding: const EdgeInsets.only(top: Space.sm),
-        child: Text(l10n.activityDaySummary(quizzes, asks, notes), style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-      ),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final k in kActivityKinds)
+          RankedRow(label: activityKindLabel(k), fraction: totals[k]! / top, trailing: fmtMinutes(totals[k]! / 60)),
+        Padding(
+          padding: const EdgeInsets.only(top: Space.sm),
+          child: Text(
+            l10n.activityDaySummary(quizzes, asks, notes),
+            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -437,23 +539,33 @@ class _Section extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.lg),
       decoration: BoxDecoration(color: cs.surfaceContainerLow, borderRadius: Corners.all(Corners.xl)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(height: 40, child: Align(alignment: Alignment.centerLeft, child: Text(title, style: Theme.of(context).textTheme.titleMedium))),
-        const SizedBox(height: Space.sm),
-        child,
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 40,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+            ),
+          ),
+          const SizedBox(height: Space.sm),
+          child,
+        ],
+      ),
     );
   }
 }
 
 /// Bottom sheet with what happened on [day].
 Future<void> showActivityDay(BuildContext context, DateTime day, {ActivityFetch? fetch}) => showModalBottomSheet(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      constraints: const BoxConstraints(maxWidth: 640),
-      builder: (c) => _DaySheet(day: day, load: (fetch ?? _apiFetch(context))('/api/activity/day', {'date': fmtIsoDay(day)})),
-    );
+  context: context,
+  showDragHandle: true,
+  isScrollControlled: true,
+  constraints: const BoxConstraints(maxWidth: 640),
+  builder: (c) =>
+      _DaySheet(day: day, load: (fetch ?? _apiFetch(context))('/api/activity/day', {'date': fmtIsoDay(day)})),
+);
 
 class _DaySheet extends StatelessWidget {
   const _DaySheet({required this.day, required this.load});
@@ -469,13 +581,20 @@ class _DaySheet extends StatelessWidget {
       child: FutureBuilder(
         future: load,
         builder: (context, snap) {
-          if (snap.hasError) return Padding(padding: const EdgeInsets.all(Space.xl), child: ErrorState(error: snap.error!));
+          if (snap.hasError) {
+            return Padding(
+              padding: const EdgeInsets.all(Space.xl),
+              child: ErrorState(error: snap.error!),
+            );
+          }
           if (!snap.hasData) return const SizedBox(height: 200, child: CenteredLoader());
           final j = (snap.data as Map).cast<String, dynamic>();
           final d = ActivityDay(j);
           final lectures = _byLecture(j['lectures'] as List? ?? const []);
           final notes = [for (final n in (j['notes'] as List? ?? const [])) (n as Map).cast<String, dynamic>()];
-          final transcribed = [for (final t in (j['transcribed'] as List? ?? const [])) (t as Map).cast<String, dynamic>()];
+          final transcribed = [
+            for (final t in (j['transcribed'] as List? ?? const [])) (t as Map).cast<String, dynamic>(),
+          ];
           final attempts = [for (final a in (j['attempts'] as List? ?? const [])) (a as Map).cast<String, dynamic>()];
           final counts = [
             if (d.quizzes > 0) l10n.activityQuizzesDone(d.quizzes),
@@ -489,70 +608,97 @@ class _DaySheet extends StatelessWidget {
             Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => page));
           }
 
-          return ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(0, 0, 0, Space.xl), children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.xl),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(fmtDayLabel(day), style: tt.titleLarge),
-                const SizedBox(height: Space.xs),
-                Text(d.minutes > 0 ? l10n.activityStudyTime(fmtMinutes(d.minutes)) : d.active ? l10n.activityUntimed : l10n.activityDayEmpty,
-                    style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-                if (d.minutes > 0) ...[
-                  const SizedBox(height: Space.lg),
-                  Wrap(spacing: Space.xxl, runSpacing: Space.md, children: [
-                    for (final k in kActivityKinds) _Figure(value: fmtMinutes(d.kindMinutes(k)), label: activityKindLabel(k)),
-                  ]),
-                ],
-                if (counts.isNotEmpty) ...[
-                  const SizedBox(height: Space.lg),
-                  Text(counts.join(' · '), style: tt.bodyMedium),
-                ],
-              ]),
-            ),
-            if (lectures.isNotEmpty) ...[
-              _subheader(context, l10n.commonCourses),
-              for (final l in lectures)
-                ListTile(
-                  leading: const Icon(Icons.play_circle_outline_rounded),
-                  title: Text('${l['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text([if ('${l['course_title'] ?? ''}'.isNotEmpty) '${l['course_title']}', l['detail']].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  onTap: () => open(PlayerPage(lectureId: '${l['lecture_id']}')),
+          return ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(0, 0, 0, Space.xl),
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(fmtDayLabel(day), style: tt.titleLarge),
+                    const SizedBox(height: Space.xs),
+                    Text(
+                      d.minutes > 0
+                          ? l10n.activityStudyTime(fmtMinutes(d.minutes))
+                          : d.active
+                          ? l10n.activityUntimed
+                          : l10n.activityDayEmpty,
+                      style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                    if (d.minutes > 0) ...[
+                      const SizedBox(height: Space.lg),
+                      Wrap(
+                        spacing: Space.xxl,
+                        runSpacing: Space.md,
+                        children: [
+                          for (final k in kActivityKinds)
+                            _Figure(value: fmtMinutes(d.kindMinutes(k)), label: activityKindLabel(k)),
+                        ],
+                      ),
+                    ],
+                    if (counts.isNotEmpty) ...[
+                      const SizedBox(height: Space.lg),
+                      Text(counts.join(' · '), style: tt.bodyMedium),
+                    ],
+                  ],
                 ),
+              ),
+              if (lectures.isNotEmpty) ...[
+                _subheader(context, l10n.commonCourses),
+                for (final l in lectures)
+                  ListTile(
+                    leading: const Icon(Icons.play_circle_outline_rounded),
+                    title: Text('${l['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(
+                      [if ('${l['course_title'] ?? ''}'.isNotEmpty) '${l['course_title']}', l['detail']].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () => open(PlayerPage(lectureId: '${l['lecture_id']}')),
+                  ),
+              ],
+              if (attempts.isNotEmpty) ...[
+                _subheader(context, l10n.commonPractice),
+                for (final a in attempts)
+                  ExpansionTile(
+                    leading: const Icon(Icons.quiz_outlined),
+                    title: Text('${a['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                    trailing: Text(
+                      '${a['correct']}/${a['total']}',
+                      style: tt.titleSmall?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                    ),
+                    children: [
+                      SizedBox(
+                        height: MediaQuery.sizeOf(context).height * .65,
+                        child: InlinePractice(quizId: '${a['quiz_id']}'),
+                      ),
+                    ],
+                  ),
+              ],
+              if (notes.isNotEmpty) ...[
+                _subheader(context, l10n.commonNotes),
+                for (final n in notes)
+                  ListTile(
+                    leading: const Icon(Icons.description_outlined),
+                    title: Text('${n['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(n['created'] == true ? l10n.commonNew : l10n.commonEdit),
+                    onTap: () => open(MarkdownMaterialPage.note('${n['id']}')),
+                  ),
+              ],
+              if (transcribed.isNotEmpty) ...[
+                _subheader(context, l10n.activityTranscriptsHeader),
+                for (final t in transcribed)
+                  ListTile(
+                    leading: const Icon(Icons.subject_rounded),
+                    title: Text('${t['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: '${t['course_title'] ?? ''}'.isEmpty ? null : Text('${t['course_title']}'),
+                    onTap: () => open(PlayerPage(lectureId: '${t['lecture_id']}')),
+                  ),
+              ],
             ],
-            if (attempts.isNotEmpty) ...[
-              _subheader(context, l10n.commonPractice),
-              for (final a in attempts)
-                ExpansionTile(
-                  leading: const Icon(Icons.quiz_outlined),
-                  title: Text('${a['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                  trailing: Text('${a['correct']}/${a['total']}', style: tt.titleSmall?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-                  children: [SizedBox(
-                    height: MediaQuery.sizeOf(context).height * .65,
-                    child: InlinePractice(quizId: '${a['quiz_id']}'),
-                  )],
-                ),
-            ],
-            if (notes.isNotEmpty) ...[
-              _subheader(context, l10n.commonNotes),
-              for (final n in notes)
-                ListTile(
-                  leading: const Icon(Icons.description_outlined),
-                  title: Text('${n['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(n['created'] == true ? l10n.commonNew : l10n.commonEdit),
-                  onTap: () => open(MarkdownMaterialPage.note('${n['id']}')),
-                ),
-            ],
-            if (transcribed.isNotEmpty) ...[
-              _subheader(context, l10n.activityTranscriptsHeader),
-              for (final t in transcribed)
-                ListTile(
-                  leading: const Icon(Icons.subject_rounded),
-                  title: Text('${t['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: '${t['course_title'] ?? ''}'.isEmpty ? null : Text('${t['course_title']}'),
-                  onTap: () => open(PlayerPage(lectureId: '${t['lecture_id']}')),
-                ),
-            ],
-          ]);
+          );
         },
       ),
     );
@@ -569,15 +715,20 @@ class _DaySheet extends StatelessWidget {
     }
     for (final MapEntry(:key, :value) in out.entries) {
       final s = secs[key]!;
-      value['detail'] = [for (final k in kActivityKinds) if ((s[k] ?? 0) >= 60) '${activityKindLabel(k)} ${fmtMinutes(s[k]! / 60)}'].join(' · ');
+      value['detail'] = [
+        for (final k in kActivityKinds)
+          if ((s[k] ?? 0) >= 60) '${activityKindLabel(k)} ${fmtMinutes(s[k]! / 60)}',
+      ].join(' · ');
       value['total'] = s.values.fold<int>(0, (a, b) => a + b);
     }
     return out.values.toList()..sort((a, b) => (b['total'] as int).compareTo(a['total'] as int));
   }
 
   Widget _subheader(BuildContext context, String t) => Padding(
-        padding: const EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, Space.xs),
-        child: Text(t, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.primary)),
-      );
+    padding: const EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, Space.xs),
+    child: Text(
+      t,
+      style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.primary),
+    ),
+  );
 }
-

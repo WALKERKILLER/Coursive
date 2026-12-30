@@ -10,14 +10,7 @@ import 'support/study_canvas.dart';
 
 DelayedCanvasSaveApi _api() {
   final d = StudyDocument()
-    ..cards.add(
-      StudyCard(
-        id: 'a',
-        type: 'text',
-        layer: 'main',
-        rect: const Rect.fromLTWH(250, 220, 380, 260),
-      ),
-    );
+    ..cards.add(StudyCard(id: 'a', type: 'text', layer: 'main', rect: const Rect.fromLTWH(250, 220, 380, 260)));
   final api = DelayedCanvasSaveApi(d.json());
   d.dispose();
   addTearDown(api.syncEvents.close);
@@ -25,9 +18,7 @@ DelayedCanvasSaveApi _api() {
 }
 
 void main() {
-  testWidgets('app exit waits for the edit made during an in-flight save', (
-    t,
-  ) async {
+  testWidgets('app exit waits for the edit made during an in-flight save', (t) async {
     final api = _api();
     final key = await open(t, api);
     final state = key.currentState!, d = state.document!;
@@ -62,9 +53,7 @@ void main() {
     await close(t);
   });
 
-  testWidgets('app exit requires a successful save or a usable local draft', (
-    t,
-  ) async {
+  testWidgets('app exit requires a successful save or a usable local draft', (t) async {
     final api = _api();
     final key = await open(t, api);
     final d = key.currentState!.document!;
@@ -83,9 +72,7 @@ void main() {
     await close(t);
   });
 
-  testWidgets('forced disposal checkpoints the tail before a late reply', (
-    t,
-  ) async {
+  testWidgets('forced disposal checkpoints the tail before a late reply', (t) async {
     final api = _api();
     final key = await open(t, api);
     final d = key.currentState!.document!;

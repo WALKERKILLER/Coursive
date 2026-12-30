@@ -21,10 +21,7 @@ class InkPreview extends StatelessWidget {
         builder: (context, _) {
           final d = owner.document;
           if (d == null || ink.live(d).isEmpty) return const SizedBox.shrink();
-          final r = Rect.fromPoints(
-            viewport.toScreen(ink.bounds.topLeft),
-            viewport.toScreen(ink.bounds.bottomRight),
-          );
+          final r = Rect.fromPoints(viewport.toScreen(ink.bounds.topLeft), viewport.toScreen(ink.bounds.bottomRight));
           final corners = [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft];
           return Stack(
             children: [
@@ -33,8 +30,7 @@ class InkPreview extends StatelessWidget {
                   child: TweenAnimationBuilder<double>(
                     tween: Tween(begin: .26, end: .09),
                     duration: const Duration(milliseconds: 420),
-                    builder: (_, alpha, _) =>
-                        CustomPaint(painter: _InkFrame(r, color, alpha)),
+                    builder: (_, alpha, _) => CustomPaint(painter: _InkFrame(r, color, alpha)),
                   ),
                 ),
               ),
@@ -47,18 +43,12 @@ class InkPreview extends StatelessWidget {
                     onPointerMove: (event) {
                       final moving = p + event.delta;
                       final other = corners[(i + 2) % 4];
-                      final next = Rect.fromPoints(
-                        viewport.toWorld(moving),
-                        viewport.toWorld(other),
-                      );
+                      final next = Rect.fromPoints(viewport.toWorld(moving), viewport.toWorld(other));
                       if (next.shortestSide * d.zoom >= 12) {
                         onChange(ink.crop(next));
                       }
                     },
-                    child: SizedBox.square(
-                      dimension: 28,
-                      child: Icon(Icons.circle, color: color, size: 14),
-                    ),
+                    child: SizedBox.square(dimension: 28, child: Icon(Icons.circle, color: color, size: 14)),
                   ),
                 ),
             ],
@@ -91,6 +81,5 @@ class _InkFrame extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_InkFrame old) =>
-      rect != old.rect || old.alpha != alpha || old.color != color;
+  bool shouldRepaint(_InkFrame old) => rect != old.rect || old.alpha != alpha || old.color != color;
 }

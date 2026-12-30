@@ -9,15 +9,17 @@ int _i(Object? v) => switch (v) {
   _ => 0,
 };
 double _d(Object? v) {
-  final n = v is num ? v.toDouble() : v is String ? double.tryParse(v) : null;
+  final n = v is num
+      ? v.toDouble()
+      : v is String
+      ? double.tryParse(v)
+      : null;
   return n != null && n.isFinite ? n : 0;
 }
 
 Iterable<Object?> _items(Object? v) => v is List<Object?> ? v : const [];
-Iterable<Map<String, Object?>> _records(Object? v) =>
-    _items(v).whereType<Map<String, Object?>>();
-Map<String, Object?> _fields(Object? v) =>
-    v is Map<String, Object?> ? v : const {};
+Iterable<Map<String, Object?>> _records(Object? v) => _items(v).whereType<Map<String, Object?>>();
+Map<String, Object?> _fields(Object? v) => v is Map<String, Object?> ? v : const {};
 
 String _s(Object? v) => v?.toString() ?? '';
 bool _b(Object? v) => v == true || v == 1 || v == '1';
@@ -60,8 +62,7 @@ class Source {
   String get state => _s(_auth['state']);
   bool get signedIn => state == 'signed_in';
   bool get expired => state == 'expired';
-  String get account =>
-      _s(_fields(_auth['account'])['display']);
+  String get account => _s(_fields(_auth['account'])['display']);
   SignInChallenge? get challenge => switch (_auth['challenge']) {
     final Map<String, Object?> c => SignInChallenge(c),
     _ => null,
@@ -129,10 +130,8 @@ class Course {
   String get lastSubId => _s(j['last_sub_id']);
   String get lastLearnAt => _s(j['last_learn_at']);
   int get localLectures => _i(j['local_lectures']);
-  List<String> get teachers => _records(j['teachers'])
-      .map((t) => _s(t['realname']))
-      .where((s) => s.isNotEmpty)
-      .toList();
+  List<String> get teachers =>
+      _records(j['teachers']).map((t) => _s(t['realname'])).where((s) => s.isNotEmpty).toList();
 
   /// "20261" → "2026 秋", "20252" → "2026 春"
   String get termLabel {
@@ -157,7 +156,12 @@ class Lecture {
   String get lecturer => _s(j['lecturer']);
   String get room => _s(j['room']);
   bool get hasPlayback => _b(j['has_playback']);
-  bool get hasStudyMaterial => hasPlayback || has('video') || segments>0 || has('transcript') || (courseId.startsWith('local-') && recordingLink(_s(j['url']),0)!=null);
+  bool get hasStudyMaterial =>
+      hasPlayback ||
+      has('video') ||
+      segments > 0 ||
+      has('transcript') ||
+      (courseId.startsWith('local-') && recordingLink(_s(j['url']), 0) != null);
   int get durationS => _i(j['duration_s']);
   String get thumb => _s(j['thumb']);
   String get dir => _s(j['dir']);
@@ -165,16 +169,12 @@ class Lecture {
   int get positionMs => _i(j['position_ms']);
   int get segments => _i(j['segments']);
   bool has(String kind) => assets.contains(kind);
-  DateTime? get begin =>
-      beginAt > 0 ? DateTime.fromMillisecondsSinceEpoch(beginAt * 1000) : null;
-  bool get upcoming =>
-      beginAt > 0 && DateTime.now().millisecondsSinceEpoch < beginAt * 1000;
+  DateTime? get begin => beginAt > 0 ? DateTime.fromMillisecondsSinceEpoch(beginAt * 1000) : null;
+  bool get upcoming => beginAt > 0 && DateTime.now().millisecondsSinceEpoch < beginAt * 1000;
 
   /// Title without a leading date that the platform repeats in titles.
   String get shortTitle {
-    final t = title.startsWith(date)
-        ? title.substring(date.length).trim()
-        : title;
+    final t = title.startsWith(date) ? title.substring(date.length).trim() : title;
     return t.isEmpty ? title : t;
   }
 }
@@ -199,9 +199,7 @@ class Job {
   bool get active => state == 'running' || state == 'queued';
 
   /// When a queued job retries by itself after a network failure.
-  DateTime? get retryAt => _i(j['retry_at']) > 0
-      ? DateTime.fromMillisecondsSinceEpoch(_i(j['retry_at']) * 1000)
-      : null;
+  DateTime? get retryAt => _i(j['retry_at']) > 0 ? DateTime.fromMillisecondsSinceEpoch(_i(j['retry_at']) * 1000) : null;
 }
 
 class Slide {
@@ -269,8 +267,10 @@ class PlaybackStream {
 /// Preserve source parameters and fragments when opening a cited moment.
 Uri? recordingLink(String address, int ms) {
   final uri = Uri.tryParse(address);
-  if (uri == null || !const {'http', 'https'}.contains(uri.scheme) ||
-      uri.host.isEmpty || uri.userInfo.isNotEmpty ||
+  if (uri == null ||
+      !const {'http', 'https'}.contains(uri.scheme) ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
       address.startsWith('@', address.indexOf('://') + 3)) {
     return null;
   }
@@ -297,37 +297,68 @@ Uri? recordingLink(String address, int ms) {
 
 /// An addressable medium, independent of a user's current session or file.
 class MediaRef {
-  const MediaRef(this.kind,this.id,{this.provider='',this.part=0,this.sha256='',this.sample='',this.size=0});
-  final String kind,id,provider,sha256,sample;
-  final int part,size;
-  static MediaRef? read(Object? raw){
-    if(raw is! Map || raw['id'] is! String || raw['kind'] is! String)return null;
-    return MediaRef(raw['kind'] as String,raw['id'] as String,provider:_s(raw['provider']),part:_i(raw['part']),
-      sha256:_s(raw['sha256']),sample:_s(raw['sample_sha256_v1']),size:_i(raw['size']));
+  const MediaRef(
+    this.kind,
+    this.id, {
+    this.provider = '',
+    this.part = 0,
+    this.sha256 = '',
+    this.sample = '',
+    this.size = 0,
+  });
+  final String kind, id, provider, sha256, sample;
+  final int part, size;
+  static MediaRef? read(Object? raw) {
+    if (raw is! Map || raw['id'] is! String || raw['kind'] is! String) return null;
+    return MediaRef(
+      raw['kind'] as String,
+      raw['id'] as String,
+      provider: _s(raw['provider']),
+      part: _i(raw['part']),
+      sha256: _s(raw['sha256']),
+      sample: _s(raw['sample_sha256_v1']),
+      size: _i(raw['size']),
+    );
   }
-  Map<String, Object?> json()=>{'kind':kind,'id':id,if(provider!='')'provider':provider,
-    if(part!=0)'part':part,if(sha256!='')'sha256':sha256,if(sample!='')'sample_sha256_v1':sample,if(size>0)'size':size};
 
-  static MediaRef? publicLink(Uri? uri){
-    if(uri==null || uri.userInfo.isNotEmpty || !['http','https'].contains(uri.scheme))return null;
-    final parts=uri.pathSegments;
-    if(const {'www.bilibili.com','bilibili.com','m.bilibili.com'}.contains(uri.host) && parts.length>=2&&parts.first=='video'&&RegExp(r'^BV[a-zA-Z0-9]{10}$').hasMatch(parts[1])){
-      return MediaRef('public',parts[1],provider:'bilibili',part:(_i(uri.queryParameters['p'])).clamp(1,10000));
+  Map<String, Object?> json() => {
+    'kind': kind,
+    'id': id,
+    if (provider != '') 'provider': provider,
+    if (part != 0) 'part': part,
+    if (sha256 != '') 'sha256': sha256,
+    if (sample != '') 'sample_sha256_v1': sample,
+    if (size > 0) 'size': size,
+  };
+
+  static MediaRef? publicLink(Uri? uri) {
+    if (uri == null || uri.userInfo.isNotEmpty || !['http', 'https'].contains(uri.scheme)) return null;
+    final parts = uri.pathSegments;
+    if (const {'www.bilibili.com', 'bilibili.com', 'm.bilibili.com'}.contains(uri.host) &&
+        parts.length >= 2 &&
+        parts.first == 'video' &&
+        RegExp(r'^BV[a-zA-Z0-9]{10}$').hasMatch(parts[1])) {
+      return MediaRef('public', parts[1], provider: 'bilibili', part: (_i(uri.queryParameters['p'])).clamp(1, 10000));
     }
-    if(!const {'www.youtube.com','m.youtube.com','youtube.com','youtu.be'}.contains(uri.host))return null;
-    final video=uri.host=='youtu.be'?parts.firstOrNull:parts.firstOrNull=='watch'?uri.queryParameters['v']:
-      parts.length>1&&const {'shorts','embed','live'}.contains(parts.first)?parts[1]:null;
-    if(video==null||!RegExp(r'^[a-zA-Z0-9_-]{11}$').hasMatch(video))return null;
-    return MediaRef('public',video,provider:'youtube');
+    if (!const {'www.youtube.com', 'm.youtube.com', 'youtube.com', 'youtu.be'}.contains(uri.host)) return null;
+    final video = uri.host == 'youtu.be'
+        ? parts.firstOrNull
+        : parts.firstOrNull == 'watch'
+        ? uri.queryParameters['v']
+        : parts.length > 1 && const {'shorts', 'embed', 'live'}.contains(parts.first)
+        ? parts[1]
+        : null;
+    if (video == null || !RegExp(r'^[a-zA-Z0-9_-]{11}$').hasMatch(video)) return null;
+    return MediaRef('public', video, provider: 'youtube');
   }
 
-  Uri? at(int ms){
-    if(kind!='public')return null;
-    final seconds=ms<0?0:ms~/1000;
-    return switch(provider){
-      'bilibili'=>Uri.https('www.bilibili.com','/video/$id',{'p':'${part.clamp(1,10000)}','t':'$seconds'}),
-      'youtube'=>Uri.https('www.youtube.com','/watch',{'v':id,'t':'${seconds}s'}),
-      _=>null,
+  Uri? at(int ms) {
+    if (kind != 'public') return null;
+    final seconds = ms < 0 ? 0 : ms ~/ 1000;
+    return switch (provider) {
+      'bilibili' => Uri.https('www.bilibili.com', '/video/$id', {'p': '${part.clamp(1, 10000)}', 't': '$seconds'}),
+      'youtube' => Uri.https('www.youtube.com', '/watch', {'v': id, 't': '${seconds}s'}),
+      _ => null,
     };
   }
 }
@@ -335,22 +366,17 @@ class MediaRef {
 class LectureMedia {
   LectureMedia(this.j);
   final Map<String, Object?> j;
-  List<PlaybackStream> get streams => _records(j['streams'])
-      .map(PlaybackStream.new)
-      .toList();
+  List<PlaybackStream> get streams => _records(j['streams']).map(PlaybackStream.new).toList();
   int get duration => _i(j['duration']);
-  Map<String, String> get headers => _fields(j['headers']).map(
-    (k, v) => MapEntry(k.toString(), v.toString()),
-  );
+  Map<String, String> get headers => _fields(j['headers']).map((k, v) => MapEntry(k.toString(), v.toString()));
   String get localPath => _s(j['local_path']);
   bool get allowDrag => j['allow_drag'] != false;
   bool get transcriptOnly => _b(j['transcript_only']);
-  Uri? sourceAt(int ms) => recordingLink(_s(j['source_url']),ms);
+  Uri? sourceAt(int ms) => recordingLink(_s(j['source_url']), ms);
 
   /// Streams are daemon paths: they need headers that stay in daemon.
   bool get relayed => _b(j['relayed']);
-  List<Map<String, Object?>> get courseware =>
-      _records(j['courseware']).toList();
+  List<Map<String, Object?>> get courseware => _records(j['courseware']).toList();
 }
 
 /// A dated item on the schedule (homework, exam, activity, deadline, task).
@@ -406,6 +432,5 @@ class CoursewareFile {
   String get mdPath => _s(_p['md']);
   String get parseError => _s(_p['error']);
   bool get parsed => parseState == 'done';
-  String get ext =>
-      name.contains('.') ? name.split('.').last.toLowerCase() : '';
+  String get ext => name.contains('.') ? name.split('.').last.toLowerCase() : '';
 }

@@ -57,8 +57,7 @@ List<DrawerShortcut> restoredShortcuts(List<DrawerShortcut> rows) {
   return [
     ...defaults,
     for (final row in rows)
-      if (!defaults.any((d) => d['label'] == row['label'] && d['promptTemplate'] == row['promptTemplate']))
-        row,
+      if (!defaults.any((d) => d['label'] == row['label'] && d['promptTemplate'] == row['promptTemplate'])) row,
   ];
 }
 
@@ -76,7 +75,8 @@ Future<List<DrawerShortcut>> readShortcuts(String canvas) async {
       final row = jsonDecode(entry);
       if (row is DrawerShortcut && validShortcut(row)) {
         // Earlier defaults embedded an emoji unsupported by several CJK faces.
-        if (row['outputMode'] == 'widget' && row['promptTemplate'] == row['label'] &&
+        if (row['outputMode'] == 'widget' &&
+            row['promptTemplate'] == row['label'] &&
             row['label'] == '✨ ${l10n.drawerDemo}') {
           row['label'] = row['promptTemplate'] = l10n.drawerDemo;
         }
@@ -144,7 +144,9 @@ class _ManagerState extends State<DrawerShortcutManager> {
             title: Text(l10n.drawerDefaults),
             onTap: () => setState(() {
               final restored = restoredShortcuts(rows);
-              rows..clear()..addAll(restored);
+              rows
+                ..clear()
+                ..addAll(restored);
             }),
           ),
         ],
@@ -166,8 +168,10 @@ class _EditShortcut extends StatefulWidget {
 }
 
 class _EditShortcutState extends State<_EditShortcut> {
-  late String label = (widget.initial?['label'] ?? '') as String, template = (widget.initial?['promptTemplate'] ?? '') as String;
-  late String scope = (widget.initial?['scope'] ?? 'all') as String, mode = (widget.initial?['outputMode'] ?? 'reply') as String;
+  late String label = (widget.initial?['label'] ?? '') as String,
+      template = (widget.initial?['promptTemplate'] ?? '') as String;
+  late String scope = (widget.initial?['scope'] ?? 'all') as String,
+      mode = (widget.initial?['outputMode'] ?? 'reply') as String;
   late String? target = widget.initial?['target'] as String?;
   @override
   Widget build(BuildContext context) {

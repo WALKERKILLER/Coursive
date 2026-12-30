@@ -20,9 +20,7 @@ Future<Set<RenderObject>> _paintFrame(WidgetTester t) async {
 }
 
 void main() {
-  testWidgets('zoom updates its label without repainting the workspace', (
-    t,
-  ) async {
+  testWidgets('zoom updates its label without repainting the workspace', (t) async {
     final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
     final workspace = t.renderObject(find.byKey(key));
     final tools = t.renderObject(find.byKey(const ValueKey('study-top-tools')));
@@ -44,19 +42,14 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets('a further stroke commits without repainting the workspace', (
-    t,
-  ) async {
+  testWidgets('a further stroke commits without repainting the workspace', (t) async {
     final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
     final surface = t.getCenter(find.byKey(const ValueKey('study-input')));
     await t.tap(find.byKey(const ValueKey('study-tool-pen')));
     await t.pumpAndSettle();
     final workspace = t.renderObject(find.byKey(key));
     for (var i = 0; i < 2; i++) {
-      final pen = await t.startGesture(
-        surface + Offset(0, 20.0 * i),
-        kind: PointerDeviceKind.stylus,
-      );
+      final pen = await t.startGesture(surface + Offset(0, 20.0 * i), kind: PointerDeviceKind.stylus);
       await pen.moveBy(const Offset(28, 4));
       await t.pump();
       await pen.up();
@@ -68,22 +61,15 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets('stylus respects arrow selection and retains explicit brush settings', (
-    t,
-  ) async {
+  testWidgets('stylus respects arrow selection and retains explicit brush settings', (t) async {
     final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
     Finder control(String name) => find.byKey(ValueKey(name));
     final select = control('study-tool-select');
     final swatch = control('study-pen-color-4293284709');
     final tools = control('study-top-tools');
     final dock = control('dock-pens');
-    final width = find.byWidgetPredicate(
-      (w) => w is IconButton && w.tooltip == '笔宽 3',
-    );
-    final mark = find.descendant(
-      of: swatch,
-      matching: find.byIcon(Icons.check),
-    );
+    final width = find.byWidgetPredicate((w) => w is IconButton && w.tooltip == '笔宽 3');
+    final mark = find.descendant(of: swatch, matching: find.byIcon(Icons.check));
     await t.tap(swatch);
     await t.pumpAndSettle();
     await t.tap(select);
@@ -102,10 +88,7 @@ void main() {
     await t.pumpAndSettle();
     final workspace = t.renderObject(find.byKey(key));
     final top = t.widget(tools), palette = t.widget(dock);
-    final pen = await t.startGesture(
-      t.getCenter(control('study-input')),
-      kind: PointerDeviceKind.stylus,
-    );
+    final pen = await t.startGesture(t.getCenter(control('study-input')), kind: PointerDeviceKind.stylus);
     final painted = await _paintFrame(t);
     expect(t.widget<IconButton>(select).isSelected, isFalse);
     expect(t.widget<IconButton>(width).isSelected, isTrue);

@@ -5,22 +5,16 @@ import '../../l10n/l10n.dart';
 int _int(Object? v) => (v as num?)?.toInt() ?? 0;
 
 class QuizOption {
-  QuizOption(Map j)
-    : text = '${j['text'] ?? ''}',
-      rationale = '${j['rationale'] ?? ''}';
+  QuizOption(Map j) : text = '${j['text'] ?? ''}', rationale = '${j['rationale'] ?? ''}';
   final String text, rationale;
 }
 
 class QuizQuestion {
   QuizQuestion(Map j)
     : kind = j['kind'] as String? ?? 'single_choice',
-      referencePoints = (j['reference_points'] as List? ?? const [])
-          .cast<String>(),
+      referencePoints = (j['reference_points'] as List? ?? const []).cast<String>(),
       stem = '${j['stem'] ?? ''}',
-      options = [
-        for (final o in (j['options'] as List? ?? const []))
-          QuizOption(o as Map),
-      ],
+      options = [for (final o in (j['options'] as List? ?? const [])) QuizOption(o as Map)],
       answer = _int(j['answer']),
       hint = '${j['hint'] ?? ''}',
       topic = '${j['topic'] ?? ''}',
@@ -51,10 +45,7 @@ class Quiz {
       source = '${j['source'] ?? ''}',
       count = _int(j['count']),
       attempts = _int(j['attempts']),
-      questions = [
-        for (final q in (j['questions'] as List? ?? const []))
-          QuizQuestion(q as Map),
-      ],
+      questions = [for (final q in (j['questions'] as List? ?? const [])) QuizQuestion(q as Map)],
       best = j['best'] is Map ? QuizScore(j['best'] as Map) : null,
       last = j['last'] is Map ? QuizScore(j['last'] as Map) : null;
   final String id, title, lectureId, lectureTitle, difficulty, source;
@@ -62,11 +53,8 @@ class Quiz {
   final List<QuizQuestion> questions;
   final QuizScore? best, last;
 
-  String get meta => [
-    if (lectureTitle.isNotEmpty) lectureTitle,
-    l10n.quizCount(count),
-    difficultyLabel(difficulty),
-  ].join(' · ');
+  String get meta =>
+      [if (lectureTitle.isNotEmpty) lectureTitle, l10n.quizCount(count), difficultyLabel(difficulty)].join(' · ');
 }
 
 String difficultyLabel(String d) => switch (d) {

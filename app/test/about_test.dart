@@ -17,30 +17,51 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _suffix = 'linux-x64.AppImage';
 
 Map<String, dynamic> asset(String tag, String name, List<int> bytes, {String? digest, String host = 'github.com'}) => {
-      'name': name,
-      'size': bytes.length,
-      'digest': digest ?? 'sha256:${sha256.convert(bytes)}',
-      'browser_download_url': 'https://$host/$repoSlug/releases/download/$tag/$name',
-    };
+  'name': name,
+  'size': bytes.length,
+  'digest': digest ?? 'sha256:${sha256.convert(bytes)}',
+  'browser_download_url': 'https://$host/$repoSlug/releases/download/$tag/$name',
+};
 
 Map<String, dynamic> release(String tag, {bool pre = false, bool draft = false, List<Map>? assets}) => {
-      'tag_name': tag,
-      'prerelease': pre,
-      'draft': draft,
-      'html_url': 'https://github.com/$repoSlug/releases/tag/$tag',
-      'published_at': '2026-10-20T00:00:00Z',
-      'body': '## What changed\n* Faster sync',
-      'assets': assets ?? const [],
-    };
+  'tag_name': tag,
+  'prerelease': pre,
+  'draft': draft,
+  'html_url': 'https://github.com/$repoSlug/releases/tag/$tag',
+  'published_at': '2026-10-20T00:00:00Z',
+  'body': '## What changed\n* Faster sync',
+  'assets': assets ?? const [],
+};
 
 /// A mirror state as daemon's 下载线路 reports it.
 const _mirrors = {
   'mode': 'auto',
   'mirrors': [
-    {'id': 'direct', 'name': 'GitHub 直连', 'template': '', 'kinds': ['raw', 'release', 'archive']},
-    {'id': 'gh-proxy', 'name': 'gh-proxy.com', 'template': 'https://gh-proxy.com/{url}', 'kinds': ['raw', 'release', 'archive']},
-    {'id': 'jsdelivr', 'name': 'jsDelivr', 'template': 'https://cdn.jsdelivr.net/gh/{owner}/{repo}@{ref}/{file}', 'kinds': ['raw']},
-    {'id': 'mine', 'name': 'Mine', 'template': 'https://m.example/{path}', 'kinds': ['release'], 'custom': true},
+    {
+      'id': 'direct',
+      'name': 'GitHub 直连',
+      'template': '',
+      'kinds': ['raw', 'release', 'archive'],
+    },
+    {
+      'id': 'gh-proxy',
+      'name': 'gh-proxy.com',
+      'template': 'https://gh-proxy.com/{url}',
+      'kinds': ['raw', 'release', 'archive'],
+    },
+    {
+      'id': 'jsdelivr',
+      'name': 'jsDelivr',
+      'template': 'https://cdn.jsdelivr.net/gh/{owner}/{repo}@{ref}/{file}',
+      'kinds': ['raw'],
+    },
+    {
+      'id': 'mine',
+      'name': 'Mine',
+      'template': 'https://m.example/{path}',
+      'kinds': ['release'],
+      'custom': true,
+    },
   ],
 };
 
@@ -54,7 +75,11 @@ MockClient serve(String name, List<int> bytes, {Set<String> tampered = const {},
       final range = RegExp(r'bytes=0-(\d+)').firstMatch(req.headers['range'] ?? '');
       if (range == null) return http.Response.bytes(body, 200);
       final end = int.parse(range[1]!);
-      return http.Response.bytes(body.sublist(0, end + 1), 206, headers: {'content-range': 'bytes 0-$end/${bytes.length}'});
+      return http.Response.bytes(
+        body.sublist(0, end + 1),
+        206,
+        headers: {'content-range': 'bytes 0-$end/${bytes.length}'},
+      );
     });
 
 void main() {
@@ -88,16 +113,26 @@ void main() {
   test('only files of the release with a digest can be installed', () {
     const tag = 'v1.0.0';
     final r = newerRelease([
-      release(tag, assets: [
-        asset(tag, 'coursive-1.0.0-$_suffix', [1, 2, 3]),
-        asset(tag, 'coursive-1.0.0-windows-x64-setup.exe', [1], digest: ''),
-        asset(tag, 'coursive-1.0.0-macos-universal.dmg', [1], host: 'evil.example'),
-      ]),
+      release(
+        tag,
+        assets: [
+          asset(tag, 'coursive-1.0.0-$_suffix', [1, 2, 3]),
+          asset(tag, 'coursive-1.0.0-windows-x64-setup.exe', [1], digest: ''),
+          asset(tag, 'coursive-1.0.0-macos-universal.dmg', [1], host: 'evil.example'),
+        ],
+      ),
     ], '0.9.0')!;
     expect([for (final a in r.assets) a.name], ['coursive-1.0.0-$_suffix']);
     expect(r.assets.single.sha256, '${sha256.convert([1, 2, 3])}');
-    expect(installerSuffix(os: 'linux', abi: Abi.linuxX64, env: const {}), isNull, reason: 'a package manager owns the files');
-    expect(installerSuffix(os: 'linux', abi: Abi.linuxArm64, env: const {'APPIMAGE': '/a/Coursive.AppImage'}), 'linux-arm64.AppImage');
+    expect(
+      installerSuffix(os: 'linux', abi: Abi.linuxX64, env: const {}),
+      isNull,
+      reason: 'a package manager owns the files',
+    );
+    expect(
+      installerSuffix(os: 'linux', abi: Abi.linuxArm64, env: const {'APPIMAGE': '/a/Coursive.AppImage'}),
+      'linux-arm64.AppImage',
+    );
     expect(installerSuffix(os: 'android', abi: Abi.androidX64), 'android-x86_64.apk');
     expect(installerSuffix(os: 'ios'), isNull);
   });
@@ -119,7 +154,9 @@ void main() {
     debugInstallerSuffix = _suffix;
     final u = AppUpdater(
       version: () => '0.9.0',
-      fetchReleases: () async => [release(tag, assets: [asset(tag, name, bytes)])],
+      fetchReleases: () async => [
+        release(tag, assets: [asset(tag, name, bytes)]),
+      ],
       mirrors: () async => _mirrors,
       client: () => serve(name, bytes, tampered: {'gh-proxy.com'}, down: {'m.example'}),
       directory: () async => dir,
@@ -140,13 +177,16 @@ void main() {
   test('a late beta lookup cannot override a newer stable check', () async {
     final stale = Completer<List>(), started = Completer<void>();
     var lookup = 0;
-    final updater = AppUpdater(version: () => '0.9.0-beta.1', fetchReleases: () async {
-      if (lookup++ == 0) {
-        started.complete();
-        return stale.future;
-      }
-      return [release('v1.0.0')];
-    });
+    final updater = AppUpdater(
+      version: () => '0.9.0-beta.1',
+      fetchReleases: () async {
+        if (lookup++ == 0) {
+          started.complete();
+          return stale.future;
+        }
+        return [release('v1.0.0')];
+      },
+    );
     final first = updater.check();
     await started.future;
     await updater.setChannel(UpdateChannel.stable);
@@ -158,10 +198,15 @@ void main() {
   test('rejects malformed tags, mislabeled betas and unsafe installer names', () {
     expect(newerRelease([release('v9.bad'), release('v2.0.0-beta.1')], '1.0.0'), isNull);
     const tag = 'v1.2.0';
-    final r = newerRelease([release(tag, assets: [
-      asset(tag, 'nested/bad.apk', [1]),
-      asset(tag, 'bad.apk', [2], host: 'github.com:1234'),
-    ])], '1.0.0');
+    final r = newerRelease([
+      release(
+        tag,
+        assets: [
+          asset(tag, 'nested/bad.apk', [1]),
+          asset(tag, 'bad.apk', [2], host: 'github.com:1234'),
+        ],
+      ),
+    ], '1.0.0');
     expect(r!.assets, isEmpty);
     expect(compareVersions('1.0.0+123', '1.0.0'), 0);
   });
@@ -175,7 +220,9 @@ void main() {
     var ranged = false;
     final updater = AppUpdater(
       version: () => '1.0.0',
-      fetchReleases: () async => [release(tag, assets: [asset(tag, name, bytes)])],
+      fetchReleases: () async => [
+        release(tag, assets: [asset(tag, name, bytes)]),
+      ],
       directory: () async => dir,
       client: () => MockClient((req) async {
         if (req.headers['range'] == 'bytes=0-65535') ranged = true;
@@ -191,6 +238,7 @@ void main() {
         updater.cancel();
       }
     }
+
     updater.addListener(cancel);
     await updater.download();
     expect(updater.file, isNull);
@@ -209,12 +257,12 @@ void main() {
     final found = <String>[];
     var checks = 0;
     AppUpdater make() => AppUpdater(
-          version: () => version.value,
-          fetchReleases: () async {
-            checks++;
-            return [release('v1.0.0')];
-          },
-        );
+      version: () => version.value,
+      fetchReleases: () async {
+        checks++;
+        return [release('v1.0.0')];
+      },
+    );
     make().checkWhenReady(version, (r) => found.add(r.version));
     await pumpEventQueue();
     expect(checks, 0, reason: 'the version is not known yet');
@@ -241,12 +289,16 @@ void main() {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ChangeNotifierProvider.value(
-      value: u,
-      child: MaterialApp(
-        home: Scaffold(body: ListView(children: [AboutSection(open: (url) async => opened?.add(url))])),
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: u,
+        child: MaterialApp(
+          home: Scaffold(
+            body: ListView(children: [AboutSection(open: (url) async => opened?.add(url))]),
+          ),
+        ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
@@ -272,10 +324,7 @@ void main() {
   });
 
   testWidgets('switching to the beta channel checks again', (tester) async {
-    final u = AppUpdater(
-      version: () => '0.9.0',
-      fetchReleases: () async => [release('v1.0.0-beta.1', pre: true)],
-    );
+    final u = AppUpdater(version: () => '0.9.0', fetchReleases: () async => [release('v1.0.0-beta.1', pre: true)]);
     await u.load();
     await pumpAbout(tester, u);
     await tester.tap(find.text('检查更新'));
@@ -294,7 +343,9 @@ void main() {
     const tag = 'v1.0.0', name = 'coursive-1.0.0-$_suffix';
     final u = AppUpdater(
       version: () => '0.9.0',
-      fetchReleases: () async => [release(tag, assets: [asset(tag, name, bytes)])],
+      fetchReleases: () async => [
+        release(tag, assets: [asset(tag, name, bytes)]),
+      ],
       mirrors: () async => _mirrors,
       client: () => serve(name, bytes, down: {'m.example'}),
     );
@@ -325,7 +376,9 @@ void main() {
     final bytes = List.filled(4 * 1024 * 1024, 1);
     final u = AppUpdater(
       version: () => '0.9.0',
-      fetchReleases: () async => [release(tag, assets: [asset(tag, name, bytes)])],
+      fetchReleases: () async => [
+        release(tag, assets: [asset(tag, name, bytes)]),
+      ],
       client: () => serve(name, bytes),
     );
     await tester.runAsync(() async {
@@ -338,14 +391,16 @@ void main() {
       ..speed = 512 * 1024
       ..via = UpdateRoute('ghfast', 'ghfast.top', Uri());
     Widget app({bool still = false}) => ChangeNotifierProvider.value(
-          value: u,
-          child: MaterialApp(
-            home: MediaQuery(
-              data: MediaQueryData(disableAnimations: still),
-              child: Scaffold(body: ListView(children: [AboutSection(open: (_) async {})])),
-            ),
+      value: u,
+      child: MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: still),
+          child: Scaffold(
+            body: ListView(children: [AboutSection(open: (_) async {})]),
           ),
-        );
+        ),
+      ),
+    );
     addTearDown(tester.view.reset);
     for (final width in [360.0, 1000.0]) {
       tester.view.physicalSize = Size(width, 1400);
@@ -384,10 +439,16 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final u = AppUpdater(version: () => '0.9.0', fetchReleases: () async => []);
-    await tester.pumpWidget(ChangeNotifierProvider.value(
-      value: u,
-      child: MaterialApp(home: Scaffold(body: ListView(children: [AboutSection(open: (_) async {})]))),
-    ));
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: u,
+        child: MaterialApp(
+          home: Scaffold(
+            body: ListView(children: [AboutSection(open: (_) async {})]),
+          ),
+        ),
+      ),
+    );
     expect(find.byType(CoursiveLogo), findsOneWidget);
     expect(find.text('开源许可'), findsOneWidget);
     expect(find.bySemanticsLabel('微信赞赏码'), findsNothing, reason: 'the code is not on the page');

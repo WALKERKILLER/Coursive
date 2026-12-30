@@ -70,12 +70,7 @@ class _LmsPageState extends State<LmsPage> {
     }
   }
 
-  Future<void> _link(
-    String source,
-    String course, {
-    String library = '',
-    bool auto = false,
-  }) async {
+  Future<void> _link(String source, String course, {String library = '', bool auto = false}) async {
     try {
       final r = lmsMap(
         await _call('PUT', '/api/lms/link', {
@@ -93,10 +88,7 @@ class _LmsPageState extends State<LmsPage> {
 
   List<({String id, String title})> _library() =>
       widget.libraryCourses ??
-      [
-        for (final c in context.read<AppState?>()?.courses ?? const [])
-          (id: c.id, title: c.title),
-      ];
+      [for (final c in context.read<AppState?>()?.courses ?? const []) (id: c.id, title: c.title)];
 
   @override
   Widget build(BuildContext context) {
@@ -115,15 +107,9 @@ class _LmsPageState extends State<LmsPage> {
         ],
       ),
       body: ss == null
-          ? (_error != null
-                ? ErrorState(error: _error!, onRetry: _load)
-                : const CenteredLoader())
+          ? (_error != null ? ErrorState(error: _error!, onRetry: _load) : const CenteredLoader())
           : ss.isEmpty
-          ? EmptyState(
-              icon: Icons.assignment_outlined,
-              title: l10n.lmsEmptyTitle,
-              body: l10n.lmsEmptyBody,
-            )
+          ? EmptyState(icon: Icons.assignment_outlined, title: l10n.lmsEmptyTitle, body: l10n.lmsEmptyBody)
           : ListView(
               padding: EdgeInsets.fromLTRB(pad, Space.sm, pad, Space.huge),
               children: [
@@ -132,11 +118,7 @@ class _LmsPageState extends State<LmsPage> {
                     max: 840,
                     child: Padding(
                       padding: const EdgeInsets.only(bottom: Space.xxl),
-                      child: _SourceSection(
-                        source: s,
-                        library: _library(),
-                        onLink: _link,
-                      ),
+                      child: _SourceSection(source: s, library: _library(), onLink: _link),
                     ),
                   ),
               ],
@@ -145,20 +127,10 @@ class _LmsPageState extends State<LmsPage> {
   }
 }
 
-typedef _LinkFn =
-    Future<void> Function(
-      String source,
-      String course, {
-      String library,
-      bool auto,
-    });
+typedef _LinkFn = Future<void> Function(String source, String course, {String library, bool auto});
 
 class _SourceSection extends StatelessWidget {
-  const _SourceSection({
-    required this.source,
-    required this.library,
-    required this.onLink,
-  });
+  const _SourceSection({required this.source, required this.library, required this.onLink});
   final Map<String, dynamic> source;
   final List<({String id, String title})> library;
   final _LinkFn onLink;
@@ -171,18 +143,13 @@ class _SourceSection extends StatelessWidget {
     final synced = (source['synced_at'] as num?)?.toInt() ?? 0;
     final err = '${source['error'] ?? ''}';
     final courses = lmsMaps(source['courses']);
-    final open = courses.fold<int>(
-      0,
-      (n, c) => n + ((c['open'] as num?)?.toInt() ?? 0),
-    );
+    final open = courses.fold<int>(0, (n, c) => n + ((c['open'] as num?)?.toInt() ?? 0));
     final status = [
       if (source['signed_in'] != true) l10n.lmsSignedOut,
       if (syncing)
         l10n.commonSyncing
       else if (synced > 0)
-        l10n.commonLastSynced(
-          fmtRelative(DateTime.fromMillisecondsSinceEpoch(synced)),
-        )
+        l10n.commonLastSynced(fmtRelative(DateTime.fromMillisecondsSinceEpoch(synced)))
       else
         l10n.lmsNotSynced,
       l10n.lmsSummary(courses.length, open),
@@ -210,10 +177,7 @@ class _SourceSection extends StatelessWidget {
         const SizedBox(height: Space.lg),
         Text(l10n.lmsCourseLinks, style: tt.titleSmall),
         const SizedBox(height: Space.xs),
-        Text(
-          l10n.lmsCourseLinksBody,
-          style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-        ),
+        Text(l10n.lmsCourseLinksBody, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
         const SizedBox(height: Space.md),
         if (courses.isEmpty)
           Padding(
@@ -232,12 +196,7 @@ class _SourceSection extends StatelessWidget {
             child: Column(
               children: [
                 for (final c in courses)
-                  _CourseRow(
-                    source: '${source['source']}',
-                    course: c,
-                    library: library,
-                    onLink: onLink,
-                  ),
+                  _CourseRow(source: '${source['source']}', course: c, library: library, onLink: onLink),
               ],
             ),
           ),
@@ -247,12 +206,7 @@ class _SourceSection extends StatelessWidget {
 }
 
 class _CourseRow extends StatelessWidget {
-  const _CourseRow({
-    required this.source,
-    required this.course,
-    required this.library,
-    required this.onLink,
-  });
+  const _CourseRow({required this.source, required this.course, required this.library, required this.onLink});
   final String source;
   final Map<String, dynamic> course;
   final List<({String id, String title})> library;
@@ -265,19 +219,14 @@ class _CourseRow extends StatelessWidget {
     final name = '${course['title']}';
     final linked = '${course['library_course'] ?? ''}';
     final manual = course['manual'] == true;
-    final title =
-        library.where((l) => l.id == linked).map((l) => l.title).firstOrNull ??
-        '';
+    final title = library.where((l) => l.id == linked).map((l) => l.title).firstOrNull ?? '';
     final label = linked.isEmpty
         ? (manual ? l10n.lmsNoLink : l10n.lmsAutoNoMatch)
         : (manual ? title : l10n.lmsAutoMatch(title));
     final open = (course['open'] as num?)?.toInt() ?? 0;
     final term = '${course['term'] ?? ''}';
     final meta = Text(
-      [
-        if (term.isNotEmpty) term,
-        open > 0 ? l10n.assignmentOpenCount(open) : l10n.lmsNoOpenAssignments,
-      ].join(' · '),
+      [if (term.isNotEmpty) term, open > 0 ? l10n.assignmentOpenCount(open) : l10n.lmsNoOpenAssignments].join(' · '),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
@@ -285,10 +234,7 @@ class _CourseRow extends StatelessWidget {
     final compact = context.isCompact;
     final link = MenuAnchor(
       builder: (context, ctl, _) => ActionChip(
-        avatar: Icon(
-          linked.isEmpty ? Icons.link_off_rounded : Icons.link_rounded,
-          size: 18,
-        ),
+        avatar: Icon(linked.isEmpty ? Icons.link_off_rounded : Icons.link_rounded, size: 18),
         label: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: compact ? 220 : 180),
           child: Text(label, overflow: TextOverflow.ellipsis),
@@ -310,11 +256,7 @@ class _CourseRow extends StatelessWidget {
         if (library.isNotEmpty) const Divider(),
         for (final l in library)
           MenuItemButton(
-            leadingIcon: Icon(
-              l.id == linked && manual
-                  ? Icons.check_rounded
-                  : Icons.class_outlined,
-            ),
+            leadingIcon: Icon(l.id == linked && manual ? Icons.check_rounded : Icons.class_outlined),
             onPressed: () => onLink(source, id, library: l.id),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 280),
@@ -324,28 +266,20 @@ class _CourseRow extends StatelessWidget {
       ],
     );
     return ListTile(
-      contentPadding: EdgeInsets.fromLTRB(
-        Space.lg,
-        Space.xs,
-        compact ? Space.lg : Space.sm,
-        Space.xs,
-      ),
+      contentPadding: EdgeInsets.fromLTRB(Space.lg, Space.xs, compact ? Space.lg : Space.sm, Space.xs),
       leading: CircleAvatar(
         backgroundColor: cs.tertiaryContainer,
-        child: Text(
-          name.characters.firstOrNull ?? '?',
-          style: TextStyle(color: cs.onTertiaryContainer),
-        ),
+        child: Text(name.characters.firstOrNull ?? '?', style: TextStyle(color: cs.onTertiaryContainer)),
       ),
-      title: Text(
-        name,
-        maxLines: compact ? 2 : 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+      title: Text(name, maxLines: compact ? 2 : 1, overflow: TextOverflow.ellipsis),
       subtitle: compact
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [meta, const SizedBox(height: Space.xs), link],
+              children: [
+                meta,
+                const SizedBox(height: Space.xs),
+                link,
+              ],
             )
           : meta,
       onTap: () => showLmsCourseSheet(context, source, id, name),

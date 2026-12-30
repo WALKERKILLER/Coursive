@@ -6,19 +6,33 @@ import { branchState, contextBlock, sessionStats } from "./session-view.mjs";
 import { chatError } from "./vision.mjs";
 
 export function chatRoute(deps) {
-	return (req, _params, res) => withResponseSignal(res, signal => prompt(req, res, signal, deps));
+	return (req, _params, res) => withResponseSignal(res, (signal) => prompt(req, res, signal, deps));
 }
 
 async function prompt(req, res, signal, deps) {
 	const { body, openConversation, bot, live, sessions, pipeline, refreshPrompt } = deps;
-	const { session_id, message, context, agent, course_id, model_choice, fork, expected, runId, files=[] } = await body(req);
+	const {
+		session_id,
+		message,
+		context,
+		agent,
+		course_id,
+		model_choice,
+		fork,
+		expected,
+		runId,
+		files = [],
+	} = await body(req);
 	signal.throwIfAborted();
 	if (typeof message !== "string" || !message.trim()) throw httpError(400, "消息为空");
 	let conv;
 	if (session_id) conv = await openConversation(session_id);
 	else if (agent === "bot") {
 		const sid = bot.state.session_id;
-		conv = sid && (live.has(sid) || (await sessions.find(sid))) ? await openConversation(sid) : await openConversation(undefined, { kind: "bot" });
+		conv =
+			sid && (live.has(sid) || (await sessions.find(sid)))
+				? await openConversation(sid)
+				: await openConversation(undefined, { kind: "bot" });
 	} else if (course_id) conv = await openConversation(undefined, { kind: "course", course_id: String(course_id) });
 	else conv = await openConversation(undefined, { kind: "chat" });
 	signal.throwIfAborted();
@@ -34,8 +48,7 @@ async function prompt(req, res, signal, deps) {
 		if (!selected) throw httpError(409, "所选模型当前不可用，请检查对应服务的登录或重新选择模型。");
 		if (model_choice && (model_choice.provider !== selected.provider || model_choice.model !== selected.id))
 			throw httpError(409, "模型选择已改变，请重新确认后发送。");
-		if (s.model?.provider !== selected.provider || s.model?.id !== selected.id)
-			await s.setModel(selected);
+		if (s.model?.provider !== selected.provider || s.model?.id !== selected.id) await s.setModel(selected);
 		if (!Array.isArray(files) || (files.length && !runId)) throw httpError(400, "请重新发送附件。");
 		conv.fileParts = await prepareFiles(files, selected, { signal });
 		signal.throwIfAborted();
@@ -55,14 +68,19 @@ async function streamReply(conv, res, signal, { sessions, pipeline, bot, consoli
 	const { session: s, lastUser: message, context } = conv;
 	res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", "X-Accel-Buffering": "no" });
 	const emit = (type, data = {}) => !signal.aborted && res.write(`data: ${JSON.stringify({ type, ...data })}\n\n`);
-	emit("start", { session_id: s.sessionId, kind: conv.kind, course_id: conv.course_id ?? null, model: s.model ? `${s.model.provider}/${s.model.id}` : null });
+	emit("start", {
+		session_id: s.sessionId,
+		kind: conv.kind,
+		course_id: conv.course_id ?? null,
+		model: s.model ? `${s.model.provider}/${s.model.id}` : null,
+	});
 	let unsub, stopping;
 	const stop = () => {
 		stopping = s.abort().catch(() => console.error("无法停止当前回复"));
 	};
 	try {
 		signal.throwIfAborted();
-		unsub = s.subscribe(event => forward(event, emit));
+		unsub = s.subscribe((event) => forward(event, emit));
 		signal.addEventListener("abort", stop, { once: true });
 		try {
 			await s.prompt(contextBlock(context) + message.trim());
@@ -74,7 +92,7 @@ async function streamReply(conv, res, signal, { sessions, pipeline, bot, consoli
 			s.setSessionName(message.trim().replace(/\s+/g, " ").slice(0, 40));
 		}
 		await sessions.save(s.sessionManager);
-		emit("done", { stats: sessionStats(s),...branchState(s) });
+		emit("done", { stats: sessionStats(s), ...branchState(s) });
 		if (!signal.aborted && (conv.kind === "bot" || bot.state.memory.learn_from_courses)) {
 			consolidate().catch(() => console.error("无法更新对话记忆任务"));
 		}
@@ -96,7 +114,8 @@ function forward(ev, emit) {
 			else if (e.type === "thinking_delta") emit("thinking", { delta: e.delta });
 			else if (e.type === "text_start") emit("block", { kind: "text" });
 			else if (e.type === "thinking_start") emit("block", { kind: "thinking" });
-			else if (e.type === "toolcall_end") emit("tool_call", { id: e.toolCall.id, name: e.toolCall.name, args: e.toolCall.arguments });
+			else if (e.type === "toolcall_end")
+				emit("tool_call", { id: e.toolCall.id, name: e.toolCall.name, args: e.toolCall.arguments });
 			break;
 		}
 		case "tool_execution_start":
@@ -104,8 +123,18 @@ function forward(ev, emit) {
 			break;
 		case "tool_execution_end": {
 			const r = ev.result ?? {};
-			const t = (r.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join("");
-			emit("tool_end", { id: ev.toolCallId, name: ev.toolName, error: ev.isError, text: t.slice(0, 2000), details: r.details, ms: ev.durationMs });
+			const t = (r.content ?? [])
+				.filter((c) => c.type === "text")
+				.map((c) => c.text)
+				.join("");
+			emit("tool_end", {
+				id: ev.toolCallId,
+				name: ev.toolName,
+				error: ev.isError,
+				text: t.slice(0, 2000),
+				details: r.details,
+				ms: ev.durationMs,
+			});
 			break;
 		}
 		case "message_end":

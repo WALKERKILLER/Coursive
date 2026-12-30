@@ -1,4 +1,5 @@
 import '../../core/api.dart' show DaemonEvent, errorText;
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -39,9 +40,7 @@ class _MarkdownMaterialPageState extends State<MarkdownMaterialPage> {
   Future<Note?> _load() async {
     final id = widget.noteId;
     if (id == null) return null;
-    final raw = await context.read<AppState>().api.get(
-      '/api/notes/${Uri.encodeComponent(id)}',
-    );
+    final raw = await context.read<AppState>().api.get('/api/notes/${Uri.encodeComponent(id)}');
     return Note((raw as Map).cast<String, dynamic>());
   }
 
@@ -53,14 +52,8 @@ class _MarkdownMaterialPageState extends State<MarkdownMaterialPage> {
         title: Text(l10n.noteDeleteTitle),
         content: Text(l10n.noteDeleteBody),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.commonDelete),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.commonDelete)),
         ],
       ),
     );
@@ -75,15 +68,11 @@ class _MarkdownMaterialPageState extends State<MarkdownMaterialPage> {
     builder: (context, snapshot) {
       final note = _saved ?? snapshot.data;
       final Widget page;
-      if (snapshot.hasError ||
-          snapshot.connectionState != ConnectionState.done) {
+      if (snapshot.hasError || snapshot.connectionState != ConnectionState.done) {
         page = Scaffold(
           appBar: AppBar(),
           body: snapshot.hasError
-              ? ErrorState(
-                  error: snapshot.error!,
-                  onRetry: () => setState(() => _loading = _load()),
-                )
+              ? ErrorState(error: snapshot.error!, onRetry: () => setState(() => _loading = _load()))
               : const CenteredLoader(),
         );
       } else if (_editing || note == null) {
@@ -96,13 +85,10 @@ class _MarkdownMaterialPageState extends State<MarkdownMaterialPage> {
               child: MarkdownNoteForm(
                 note: note,
                 courseId: widget.courseId,
-                onRef: (ref) =>
-                    openRef(context, ref, lectureId: note?.lectureId ?? ''),
+                onRef: (ref) => openRef(context, ref, lectureId: note?.lectureId ?? ''),
                 onSaved: (value) => setState(() => _saved = value),
                 onReloaded: (value) => setState(() => _saved = value),
-                onRead: note == null
-                    ? null
-                    : () => setState(() => _editing = false),
+                onRead: note == null ? null : () => setState(() => _editing = false),
               ),
             ),
           ),
@@ -123,11 +109,7 @@ class _MarkdownMaterialPageState extends State<MarkdownMaterialPage> {
           if (note != null) 'note_title': note.title,
           if (note?.lectureId.isNotEmpty == true) 'lecture_id': note!.lectureId,
         },
-        child: ActivityRegion(
-          kind: 'read',
-          lectureId: note?.lectureId ?? '',
-          child: page,
-        ),
+        child: ActivityRegion(kind: 'read', lectureId: note?.lectureId ?? '', child: page),
       );
     },
   );
@@ -199,9 +181,7 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
     final version = ++_reloadVersion;
     final id = _saved!.id;
     try {
-      final r = await context.read<AppState>().api.get(
-        '/api/notes/${Uri.encodeComponent(id)}',
-      );
+      final r = await context.read<AppState>().api.get('/api/notes/${Uri.encodeComponent(id)}');
       if (!mounted || version != _reloadVersion) return;
       final note = Note((r as Map).cast<String, dynamic>());
       if (note.id != id) return;
@@ -222,9 +202,7 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
     }
   }
 
-  bool get _hasEdits =>
-      _title.text != (_saved?.title ?? '') ||
-      _body.text != (_saved?.body ?? '');
+  bool get _hasEdits => _title.text != (_saved?.title ?? '') || _body.text != (_saved?.body ?? '');
 
   void _mark() {
     final dirty = _hasEdits;
@@ -244,9 +222,7 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
     final s = ms ~/ 1000;
     final h = s ~/ 3600, m = (s % 3600) ~/ 60, sec = s % 60;
     String two(int n) => n.toString().padLeft(2, '0');
-    final tag = h > 0
-        ? '[${two(h)}:${two(m)}:${two(sec)}] '
-        : '[${two(m)}:${two(sec)}] ';
+    final tag = h > 0 ? '[${two(h)}:${two(m)}:${two(sec)}] ' : '[${two(m)}:${two(sec)}] ';
     final sel = _body.selection;
     final text = _body.text;
     final at = sel.isValid ? sel.start : text.length;
@@ -276,18 +252,9 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
         builder: (dialog) => AlertDialog(
           title: Text(l10n.noteUnsavedChanges),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialog),
-              child: Text(l10n.studyKeepEditing),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialog, _NoteExit.discard),
-              child: Text(l10n.deskDiscard),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialog, _NoteExit.save),
-              child: Text(l10n.commonSave),
-            ),
+            TextButton(onPressed: () => Navigator.pop(dialog), child: Text(l10n.studyKeepEditing)),
+            TextButton(onPressed: () => Navigator.pop(dialog, _NoteExit.discard), child: Text(l10n.deskDiscard)),
+            FilledButton(onPressed: () => Navigator.pop(dialog, _NoteExit.save), child: Text(l10n.commonSave)),
           ],
         ),
       );
@@ -305,8 +272,7 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
     if (mounted) close();
   }
 
-  Future<bool> _save() =>
-      _pendingSave ??= _writeNote().whenComplete(() => _pendingSave = null);
+  Future<bool> _save() => _pendingSave ??= _writeNote().whenComplete(() => _pendingSave = null);
 
   Future<bool> _writeNote({bool asCopy = false}) async {
     if (_saving) return false;
@@ -325,9 +291,7 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
         'lecture_id': widget.note?.lectureId ?? widget.lectureId,
         'title': title.trim().isEmpty ? l10n.noteUntitled : title.trim(),
         'body': body,
-        'source': widget.note?.source.isNotEmpty == true
-            ? widget.note!.source
-            : 'user',
+        'source': widget.note?.source.isNotEmpty == true ? widget.note!.source : 'user',
       });
       if (!mounted) return false;
       final n = Note((r as Map).cast<String, dynamic>());
@@ -349,14 +313,8 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
             title: Text(l10n.noteCopyConflict),
             content: Text(l10n.noteCopyHint),
             actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(c, false),
-                child: Text(l10n.studyKeepEditing),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(c, true),
-                child: Text(l10n.noteSaveCopy),
-              ),
+              TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.studyKeepEditing)),
+              FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(l10n.noteSaveCopy)),
             ],
           ),
         );
@@ -397,8 +355,7 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
       children: [
         Row(
           children: [
-            if (widget.onClose case final close?)
-              BackButton(onPressed: () => _closeEditor(close)),
+            if (widget.onClose case final close?) BackButton(onPressed: () => _closeEditor(close)),
             Expanded(
               child: TextField(
                 controller: _title,
@@ -415,11 +372,7 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
             SegmentedButton<bool>(
               showSelectedIcon: false,
               segments: [
-                ButtonSegment(
-                  value: false,
-                  icon: Icon(Icons.edit_outlined, size: 18),
-                  tooltip: l10n.commonEdit,
-                ),
+                ButtonSegment(value: false, icon: Icon(Icons.edit_outlined, size: 18), tooltip: l10n.commonEdit),
                 ButtonSegment(
                   value: true,
                   icon: Icon(Icons.visibility_outlined, size: 18),
@@ -447,37 +400,34 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
                       child: ValueListenableBuilder<TextEditingValue>(
                         valueListenable: _body,
                         builder: (_, value, _) => CoursiveMarkdown(
-                          value.text.isEmpty
-                              ? l10n.noteEmptyPreview
-                              : value.text,
+                          value.text.isEmpty ? l10n.noteEmptyPreview : value.text,
                           style: tt.bodyMedium?.copyWith(height: 1.7),
                           lectureId: widget.note?.lectureId ?? widget.lectureId,
-                          baseDir: widget.note == null
-                              ? ''
-                              : p.posix.dirname(widget.note!.path),
+                          baseDir: widget.note == null ? '' : p.posix.dirname(widget.note!.path),
                           onRef: widget.onRef,
                         ),
                       ),
                     ),
                   )
-                : MarkdownEditing(controller:_body,changed:()=>_mark(),pick:()=>pickReference(context,context.read<AppState>().api),
-                  builder:(menu,changed)=>TextField(
-                    key: const ValueKey('e'),
+                : MarkdownEditing(
                     controller: _body,
-                    contextMenuBuilder:menu,onChanged:changed,
-                    maxLines: null,
-                    expands: true,
-                    textAlignVertical: TextAlignVertical.top,
-                    style: tt.bodyMedium?.copyWith(height: 1.6),
-                    decoration: InputDecoration(
-                      hintText: l10n.noteEditorHint(
-                        widget.timestamp != null
-                            ? l10n.noteEditorHintTimestamp
-                            : '',
+                    changed: () => _mark(),
+                    pick: () => pickReference(context, context.read<AppState>().api),
+                    builder: (menu, changed) => TextField(
+                      key: const ValueKey('e'),
+                      controller: _body,
+                      contextMenuBuilder: menu,
+                      onChanged: changed,
+                      maxLines: null,
+                      expands: true,
+                      textAlignVertical: TextAlignVertical.top,
+                      style: tt.bodyMedium?.copyWith(height: 1.6),
+                      decoration: InputDecoration(
+                        hintText: l10n.noteEditorHint(widget.timestamp != null ? l10n.noteEditorHintTimestamp : ''),
+                        alignLabelWithHint: true,
                       ),
-                      alignLabelWithHint: true,
                     ),
-                  )),
+                  ),
           ),
         ),
         const SizedBox(height: Space.sm),
@@ -490,28 +440,18 @@ class MarkdownNoteFormState extends State<MarkdownNoteForm> {
                 label: Text(l10n.noteInsertTime),
               ),
             if (widget.onRead case final read?)
-              TextButton(
-                onPressed: () => _closeEditor(read),
-                child: Text(l10n.commonBack),
-              ),
+              TextButton(onPressed: () => _closeEditor(read), child: Text(l10n.commonBack)),
             const Spacer(),
             AnimatedOpacity(
               opacity: _dirty ? 1 : 0,
               duration: Motion.durationOf(context, Motion.short4),
-              child: Text(
-                l10n.noteUnsaved,
-                style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-              ),
+              child: Text(l10n.noteUnsaved, style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
             ),
             const SizedBox(width: Space.sm),
             FilledButton.icon(
               onPressed: _saving || !_dirty && _saved != null ? null : _save,
               icon: _saving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.check_rounded, size: 18),
               label: Text(l10n.commonSave),
             ),

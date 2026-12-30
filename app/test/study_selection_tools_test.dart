@@ -29,10 +29,7 @@ StudyDocument doc() => StudyDocument()
     StudyStroke(
       id: 'ink',
       layer: 'main',
-      points: [
-        const InkPoint(Offset(260, 300), .8),
-        const InkPoint(Offset(380, 300), .8),
-      ],
+      points: [const InkPoint(Offset(260, 300), .8), const InkPoint(Offset(380, 300), .8)],
       color: 0xff111111,
       width: 3,
     ),
@@ -87,38 +84,33 @@ Future<void> openReview(WidgetTester t) async {
 }
 
 void main() {
-  testWidgets(
-    'two approved PNGs produce native editable ink in one undo step',
-    (t) async {
-      final api = ReviewApi((doc()..revision = 7).json());
-      final key = await fixture.open(t, api);
-      final d = key.currentState!.document!;
-      final original = d.strokes.single;
-      await openReview(t);
-      expect(api.starts, 0);
-      await t.tap(find.text(l10n.studyRecognizeStart));
-      await settleAsync(t);
-      expect(api.starts, 1);
-      expect(api.request!['task'], 'ink_beautify');
-      expect(api.request!['selection']['revision'], 7);
-      expect(api.request!['visuals'].length, 2);
-      expect(api.request!['keywords'], contains('Source'));
-      expect(d.review.saved, isEmpty);
-      expect(d.strokes.single, isNot(same(original)));
-      expect(d.strokes.single.points.first.p, original.points.first.p);
-      expect(d.strokes.single.points.last.p, original.points.last.p);
-      expect(d.review.busy, isFalse);
-      expect(find.text('整理稿'), findsNothing);
-      await d.undo();
-      await t.pumpAndSettle();
-      expect(d.review.saved, isEmpty);
-      expect(d.strokes.single, same(original));
-      await fixture.close(t);
-    },
-  );
-  testWidgets('ink review sends the revision returned by the pending save', (
-    t,
-  ) async {
+  testWidgets('two approved PNGs produce native editable ink in one undo step', (t) async {
+    final api = ReviewApi((doc()..revision = 7).json());
+    final key = await fixture.open(t, api);
+    final d = key.currentState!.document!;
+    final original = d.strokes.single;
+    await openReview(t);
+    expect(api.starts, 0);
+    await t.tap(find.text(l10n.studyRecognizeStart));
+    await settleAsync(t);
+    expect(api.starts, 1);
+    expect(api.request!['task'], 'ink_beautify');
+    expect(api.request!['selection']['revision'], 7);
+    expect(api.request!['visuals'].length, 2);
+    expect(api.request!['keywords'], contains('Source'));
+    expect(d.review.saved, isEmpty);
+    expect(d.strokes.single, isNot(same(original)));
+    expect(d.strokes.single.points.first.p, original.points.first.p);
+    expect(d.strokes.single.points.last.p, original.points.last.p);
+    expect(d.review.busy, isFalse);
+    expect(find.text('整理稿'), findsNothing);
+    await d.undo();
+    await t.pumpAndSettle();
+    expect(d.review.saved, isEmpty);
+    expect(d.strokes.single, same(original));
+    await fixture.close(t);
+  });
+  testWidgets('ink review sends the revision returned by the pending save', (t) async {
     final api = ReviewApi((doc()..revision = 7).json());
     final key = await fixture.open(t, api);
     final d = key.currentState!.document!;
@@ -135,75 +127,61 @@ void main() {
   });
 
   for (final change in ['edit', 'revision']) {
-    testWidgets(
-      'ink review rejects a changed $change during capture before upload',
-      (t) async {
-        final api = ReviewApi((doc()..revision = 7).json());
-        final key = await fixture.open(t, api);
-        final d = key.currentState!.document!;
-        final original = d.strokes.single;
-        await openReview(t);
-        d.changed();
-        await t.tap(find.text(l10n.studyRecognizeStart));
-        // Drain the save microtasks before allowing the asynchronous PNG raster to finish.
-        await t.pump();
-        expect(d.revision, 8);
-        expect(d.review.busy, isTrue);
-        if (change == 'edit') {
-          d.cards.single.text = 'Changed during capture';
-          d.changed();
-        } else {
-          d.revision++;
-        }
-        await settleAsync(t);
-        expect(api.starts, 0);
-        expect(find.text(l10n.studySelectionChanged), findsOneWidget);
-        expect(d.review.busy, isFalse);
-        expect(d.strokes.single, same(original));
-        await fixture.close(t);
-      },
-    );
-  }
-
-  testWidgets(
-    'offline recognition falls back to local refinement without exposing exceptions',
-    (t) async {
-      final api = ReviewApi(doc().json())..offline = true;
+    testWidgets('ink review rejects a changed $change during capture before upload', (t) async {
+      final api = ReviewApi((doc()..revision = 7).json());
       final key = await fixture.open(t, api);
       final d = key.currentState!.document!;
       final original = d.strokes.single;
       await openReview(t);
+      d.changed();
       await t.tap(find.text(l10n.studyRecognizeStart));
+      // Drain the save microtasks before allowing the asynchronous PNG raster to finish.
+      await t.pump();
+      expect(d.revision, 8);
+      expect(d.review.busy, isTrue);
+      if (change == 'edit') {
+        d.cards.single.text = 'Changed during capture';
+        d.changed();
+      } else {
+        d.revision++;
+      }
       await settleAsync(t);
-      expect(api.starts, 1);
-      expect(d.strokes.single, isNot(same(original)));
-      expect(find.text('offline'), findsNothing);
-      expect(d.strokes.single.color, original.color);
-      await d.undo();
+      expect(api.starts, 0);
+      expect(find.text(l10n.studySelectionChanged), findsOneWidget);
+      expect(d.review.busy, isFalse);
       expect(d.strokes.single, same(original));
-      expect(d.review.saved, isEmpty);
       await fixture.close(t);
-    },
-  );
+    });
+  }
 
-  testWidgets('lasso snaps to a rotated card and its corner resizes the card', (
-    t,
-  ) async {
+  testWidgets('offline recognition falls back to local refinement without exposing exceptions', (t) async {
+    final api = ReviewApi(doc().json())..offline = true;
+    final key = await fixture.open(t, api);
+    final d = key.currentState!.document!;
+    final original = d.strokes.single;
+    await openReview(t);
+    await t.tap(find.text(l10n.studyRecognizeStart));
+    await settleAsync(t);
+    expect(api.starts, 1);
+    expect(d.strokes.single, isNot(same(original)));
+    expect(find.text('offline'), findsNothing);
+    expect(d.strokes.single.color, original.color);
+    await d.undo();
+    expect(d.strokes.single, same(original));
+    expect(d.review.saved, isEmpty);
+    await fixture.close(t);
+  });
+
+  testWidgets('lasso snaps to a rotated card and its corner resizes the card', (t) async {
     final original = doc()..strokes.clear();
     original.cards.single.rotation = .12;
     final key = await fixture.open(t, ToolsApi(original.json()));
     final card = key.currentState!.document!.cards.single;
     final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
     final tip = card.corners.first;
-    await select(
-      t,
-      Rect.fromPoints(tip - const Offset(30, 30), tip + const Offset(1, 1)),
-    );
+    await select(t, Rect.fromPoints(tip - const Offset(30, 30), tip + const Offset(1, 1)));
     final corner = find.byKey(const ValueKey('study-resize-handle-0'));
-    expect(
-      (t.getCenter(corner) - origin - card.corners.first).distance,
-      lessThan(1),
-    );
+    expect((t.getCenter(corner) - origin - card.corners.first).distance, lessThan(1));
     final opposite = card.corners[2];
     final before = card.rect;
     await t.drag(corner, const Offset(-45, 20), kind: PointerDeviceKind.mouse);
@@ -213,9 +191,7 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets('mixed selection moves a card and loose ink with a single undo', (
-    t,
-  ) async {
+  testWidgets('mixed selection moves a card and loose ink with a single undo', (t) async {
     final key = await fixture.open(t, ToolsApi(doc().json()));
     final board = key.currentState!.document!;
     final before = board.cards.single.rect;
@@ -224,10 +200,7 @@ void main() {
     expect(find.byKey(const ValueKey('study-rotation-handle')), findsNothing);
     final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
     const offset = Offset(72, 41);
-    final drag = await t.startGesture(
-      origin + before.center,
-      kind: PointerDeviceKind.mouse,
-    );
+    final drag = await t.startGesture(origin + before.center, kind: PointerDeviceKind.mouse);
     await drag.moveBy(offset);
     await drag.up();
     await t.pumpAndSettle();
@@ -240,97 +213,62 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets(
-    'ink lasso drags fixed strokes and exposes transforms only on request',
-    (t) async {
-      final document = doc()
-        ..cards.clear()
-        ..strokes = [
-          StudyStroke(
-            id: 'ink',
-            layer: 'main',
-            width: 12,
-            color: 0xff26354a,
-            points: [
-              const InkPoint(Offset(320, 250), 1),
-              const InkPoint(Offset(400, 430), 1),
-            ],
-          ),
-        ];
-      final key = await fixture.open(t, ToolsApi(document.json()));
-      final input = find.byKey(const ValueKey('study-input'));
-      final origin = t.getTopLeft(input);
-      final grip = find.byKey(const ValueKey('study-rotation-handle'));
-      final bar = find.byKey(const ValueKey('study-selection-bar'));
-      const crop = Rect.fromLTRB(340, 355, 445, 460);
-      await select(t, crop);
-      expect(grip, findsNothing);
-      expect(
-        find.byKey(const ValueKey('study-selection-outline')),
-        findsNothing,
-      );
-      final feedback = t.widget<CustomPaint>(
-        find.byKey(const ValueKey('study-feedback')),
-      );
-      final recorded = TestRecordingCanvas();
-      feedback.painter!.paint(recorded, t.getSize(input));
-      expect(
-        recorded.invocations.where((c) => c.invocation.memberName == #drawPath),
-        isNotEmpty,
-      );
-      expect(
-        t.getRect(bar).overlaps(document.strokes.single.bounds.shift(origin)),
-        isFalse,
-      );
-      expect(find.byTooltip('更多操作'), findsOneWidget);
-      final first = document.strokes.single.points.first.p;
-      const delta = Offset(55, 30);
-      final move = await t.startGesture(
-        origin + crop.center,
-        kind: PointerDeviceKind.mouse,
-      );
-      await move.moveBy(delta);
-      await t.pump();
+  testWidgets('ink lasso drags fixed strokes and exposes transforms only on request', (t) async {
+    final document = doc()
+      ..cards.clear()
+      ..strokes = [
+        StudyStroke(
+          id: 'ink',
+          layer: 'main',
+          width: 12,
+          color: 0xff26354a,
+          points: [const InkPoint(Offset(320, 250), 1), const InkPoint(Offset(400, 430), 1)],
+        ),
+      ];
+    final key = await fixture.open(t, ToolsApi(document.json()));
+    final input = find.byKey(const ValueKey('study-input'));
+    final origin = t.getTopLeft(input);
+    final grip = find.byKey(const ValueKey('study-rotation-handle'));
+    final bar = find.byKey(const ValueKey('study-selection-bar'));
+    const crop = Rect.fromLTRB(340, 355, 445, 460);
+    await select(t, crop);
+    expect(grip, findsNothing);
+    expect(find.byKey(const ValueKey('study-selection-outline')), findsNothing);
+    final feedback = t.widget<CustomPaint>(find.byKey(const ValueKey('study-feedback')));
+    final recorded = TestRecordingCanvas();
+    feedback.painter!.paint(recorded, t.getSize(input));
+    expect(recorded.invocations.where((c) => c.invocation.memberName == #drawPath), isNotEmpty);
+    expect(t.getRect(bar).overlaps(document.strokes.single.bounds.shift(origin)), isFalse);
+    expect(find.byTooltip('更多操作'), findsOneWidget);
+    final first = document.strokes.single.points.first.p;
+    const delta = Offset(55, 30);
+    final move = await t.startGesture(origin + crop.center, kind: PointerDeviceKind.mouse);
+    await move.moveBy(delta);
+    await t.pump();
 
-      await move.cancel();
-      await t.pumpAndSettle();
-      expect(key.currentState!.document!.strokes.single.points.first.p, first);
-      final second = await t.startGesture(
-        origin + crop.center,
-        kind: PointerDeviceKind.mouse,
-      );
-      await second.moveBy(delta);
-      await second.up();
-      await t.pumpAndSettle();
-      expect(
-        key.currentState!.document!.strokes.single.points.first.p,
-        first + delta,
-      );
-      await t.tap(find.byTooltip(l10n.studyTransformSelection));
-      await t.pumpAndSettle();
-      expect(bar, findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('study-card-selection-bar')),
-        findsNothing,
-      );
-      expect(grip, findsOneWidget);
-      final d = key.currentState!.document!;
-      final start = d.strokes.single.points.first.p;
-      final rotate = await t.startGesture(
-        t.getCenter(grip),
-        kind: PointerDeviceKind.mouse,
-      );
-      await rotate.moveBy(const Offset(90, 90));
-      await rotate.up();
-      await t.pumpAndSettle();
-      expect(d.strokes.single.points.first.p, isNot(start));
-      expect(
-        find.byKey(const ValueKey('study-selection-outline')),
-        findsOneWidget,
-      );
-      await fixture.close(t);
-    },
-  );
+    await move.cancel();
+    await t.pumpAndSettle();
+    expect(key.currentState!.document!.strokes.single.points.first.p, first);
+    final second = await t.startGesture(origin + crop.center, kind: PointerDeviceKind.mouse);
+    await second.moveBy(delta);
+    await second.up();
+    await t.pumpAndSettle();
+    expect(key.currentState!.document!.strokes.single.points.first.p, first + delta);
+    await t.tap(find.byTooltip(l10n.studyTransformSelection));
+    await t.pumpAndSettle();
+    expect(bar, findsOneWidget);
+    expect(find.byKey(const ValueKey('study-card-selection-bar')), findsNothing);
+    expect(grip, findsOneWidget);
+    final d = key.currentState!.document!;
+    final start = d.strokes.single.points.first.p;
+    final rotate = await t.startGesture(t.getCenter(grip), kind: PointerDeviceKind.mouse);
+    await rotate.moveBy(const Offset(90, 90));
+    await rotate.up();
+    await t.pumpAndSettle();
+    expect(d.strokes.single.points.first.p, isNot(start));
+    expect(find.byKey(const ValueKey('study-selection-outline')), findsOneWidget);
+    await fixture.close(t);
+  });
 
   testWidgets('filter excludes document while selecting ink', (t) async {
     final api = ToolsApi(doc().json());
@@ -346,21 +284,14 @@ void main() {
     await settleAsync(t);
     final d = key.currentState!.document!;
     expect(d.cards.single.rect, doc().cards.single.rect);
-    expect(
-      d.strokes.single.points.first.p.dx,
-      closeTo(d.strokes.single.points.last.p.dx, .01),
-    );
+    expect(d.strokes.single.points.first.p.dx, closeTo(d.strokes.single.points.last.p.dx, .01));
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });
-  testWidgets('capture imports PNG, retains sources and original ink', (
-    t,
-  ) async {
+  testWidgets('capture imports PNG, retains sources and original ink', (t) async {
     final api = ToolsApi(doc().json());
     final key = await fixture.open(t, api);
-    final ink = jsonEncode(
-      key.currentState!.document!.strokes.map((s) => s.json()).toList(),
-    );
+    final ink = jsonEncode(key.currentState!.document!.strokes.map((s) => s.json()).toList());
     await select(t, const Rect.fromLTRB(180, 180, 620, 520));
     await menu(t, '摘录');
     await settleAsync(t);
@@ -374,36 +305,31 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });
-  testWidgets(
-    'recognition requires consent and insertion confirms corrected text',
-    (t) async {
-      final api = ToolsApi((doc()..revision = 9).json());
-      final key = await fixture.open(t, api);
-      await select(t, const Rect.fromLTRB(240, 280, 400, 320));
-      await menu(t, l10n.studyRecognizeInk);
-      await t.pump(const Duration(milliseconds: 350));
-      expect(api.starts, 0);
-      await t.tap(find.text('开始识别'));
-      await settleAsync(t);
-      expect(api.starts, 1);
-      expect(api.request!['selection']['revision'], 9);
-      expect(api.request!['selection']['objects'], isEmpty);
-      expect(api.request!['visuals'].single['source_id'], 'selected-ink');
-      expect(key.currentState!.document!.cards.length, 1);
-      await t.enterText(find.byType(TextField).last, 'Corrected text');
-      await t.tap(find.text('插入文字卡片'));
-      await settleAsync(t);
-      final d = key.currentState!.document!;
-      expect(d.cards.last.text, 'Corrected text');
-      expect(d.strokes.length, 1);
-      expect(d.cards.last.sources.single.strokeIds, ['ink']);
-      await t.pumpWidget(const SizedBox());
-      await t.pumpAndSettle();
-    },
-  );
-  testWidgets('region links have reciprocal sources and one undo step', (
-    t,
-  ) async {
+  testWidgets('recognition requires consent and insertion confirms corrected text', (t) async {
+    final api = ToolsApi((doc()..revision = 9).json());
+    final key = await fixture.open(t, api);
+    await select(t, const Rect.fromLTRB(240, 280, 400, 320));
+    await menu(t, l10n.studyRecognizeInk);
+    await t.pump(const Duration(milliseconds: 350));
+    expect(api.starts, 0);
+    await t.tap(find.text('开始识别'));
+    await settleAsync(t);
+    expect(api.starts, 1);
+    expect(api.request!['selection']['revision'], 9);
+    expect(api.request!['selection']['objects'], isEmpty);
+    expect(api.request!['visuals'].single['source_id'], 'selected-ink');
+    expect(key.currentState!.document!.cards.length, 1);
+    await t.enterText(find.byType(TextField).last, 'Corrected text');
+    await t.tap(find.text('插入文字卡片'));
+    await settleAsync(t);
+    final d = key.currentState!.document!;
+    expect(d.cards.last.text, 'Corrected text');
+    expect(d.strokes.length, 1);
+    expect(d.cards.last.sources.single.strokeIds, ['ink']);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+  testWidgets('region links have reciprocal sources and one undo step', (t) async {
     final original = doc()
       ..cards.add(
         StudyCard(
@@ -425,10 +351,7 @@ void main() {
     await t.pump(const ToastMessage('').lifetime);
     await t.pumpAndSettle();
     expect(hint, findsNothing);
-    expect(
-      find.byKey(const ValueKey('study-tool-region')).hitTestable(),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('study-tool-region')).hitTestable(), findsOneWidget);
     await select(t, const Rect.fromLTRB(820, 220, 1100, 400));
     await t.tap(find.byTooltip(l10n.studyRelateHereHint));
     await settleAsync(t);

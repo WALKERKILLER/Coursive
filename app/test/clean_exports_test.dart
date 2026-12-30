@@ -12,25 +12,16 @@ import 'package:coursive/features/export/unsaved_draft.dart';
 import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const pixel =
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
 class _Api implements Api {
   Map<String, String>? last;
   @override
   String canvasPath(String id) => '/api/canvases/$id';
   @override
-  Future<dynamic> studyCanvas(String id) async => {
-    'revision': 2,
-    'base_hash': 'same',
-  };
+  Future<dynamic> studyCanvas(String id) async => {'revision': 2, 'base_hash': 'same'};
   @override
-  Future<int> download(
-    String path,
-    Map<String, String> query,
-    File dest, {
-    void Function(int)? onProgress,
-  }) async {
+  Future<int> download(String path, Map<String, String> query, File dest, {void Function(int)? onProgress}) async {
     expect(path, '/api/canvases/focus/bundle');
     last = query;
     return 0;
@@ -42,13 +33,7 @@ class _Api implements Api {
 
 StudyDocument sample() => StudyDocument()
   ..cards.addAll([
-    StudyCard(
-      id: 'b',
-      layer: 'main',
-      type: 'image',
-      path: 'attachment',
-      rect: const ui.Rect.fromLTWH(750, 0, 64, 64),
-    ),
+    StudyCard(id: 'b', layer: 'main', type: 'image', path: 'attachment', rect: const ui.Rect.fromLTWH(750, 0, 64, 64)),
     StudyCard(
       id: 'a',
       layer: 'main',
@@ -56,17 +41,9 @@ StudyDocument sample() => StudyDocument()
       conversationId: 'thread',
       title: 'Memory',
       rect: const ui.Rect.fromLTWH(0, 100, 400, 192),
-      text:
-          '![img](data:image/png;base64,$pixel) [file](/Users/private/notes.md) https://example.org/learn',
+      text: '![img](data:image/png;base64,$pixel) [file](/Users/private/notes.md) https://example.org/learn',
       sources: [
-        StudyAnchor(
-          id: 'ref',
-          objectId: 'sheet',
-          kind: 'pdf',
-          page: 3,
-          quote: 'See also',
-          materialId: 'sheet',
-        ),
+        StudyAnchor(id: 'ref', objectId: 'sheet', kind: 'pdf', page: 3, quote: 'See also', materialId: 'sheet'),
       ],
     ),
   ])
@@ -85,19 +62,18 @@ StudyDocument sample() => StudyDocument()
     ),
   );
 
-Future<ExportSnapshot> capture(StudyDocument d, {Set<String>? selection}) =>
-    ExportSnapshot.capture(
-      d,
-      canvasId: 'opaque',
-      title: 'Notes',
-      selection: selection,
-      asset: (_) async => base64Decode(pixel),
-      conversation: (_) async => {
-        'turns': [
-          {'question': 'Why?', 'answer': 'Explanation'},
-        ],
-      },
-    );
+Future<ExportSnapshot> capture(StudyDocument d, {Set<String>? selection}) => ExportSnapshot.capture(
+  d,
+  canvasId: 'opaque',
+  title: 'Notes',
+  selection: selection,
+  asset: (_) async => base64Decode(pixel),
+  conversation: (_) async => {
+    'turns': [
+      {'question': 'Why?', 'answer': 'Explanation'},
+    ],
+  },
+);
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory dir;
@@ -132,43 +108,34 @@ void main() {
     for (final a in assets) {
       expect(a.path, matches(RegExp(r'/[a-f0-9]{64}\.(png|svg)$')));
     }
-    final svg = await (assets.firstWhere(
-      (a) => a.path.endsWith('.svg'),
-    ) as File).readAsString();
+    final svg = await (assets.firstWhere((a) => a.path.endsWith('.svg')) as File).readAsString();
     expect(svg, contains('<path'));
     expect((await capture(d, selection: {'a'})).strokes, isEmpty);
     d.connections.add(StudyConnection('cycle', 'b', 'a', ''));
     expect((await capture(d)).cards.map((c) => c.id), ['b', 'a']);
     expect(
-      MarkdownExporter.portableText(
-        r'C:\private\a http://localhost:1234/a?key=b /opt/user/local',
-      ),
+      MarkdownExporter.portableText(r'C:\private\a http://localhost:1234/a?key=b /opt/user/local'),
       '[local] [local] [local]',
     );
   });
-  test(
-    'PNG decodes across tiles and PDF retains vector strokes over two pages',
-    () async {
-      final renderer = CanvasSceneRenderer(await capture(sample()));
-      await renderer.png(target('scene.png'));
-      final codec = await ui.instantiateImageCodec(
-        await target('scene.png').readAsBytes(),
-      );
-      final image = (await codec.getNextFrame()).image;
-      expect(image.width, (renderer.bounds.width * 2).ceil());
-      expect(image.height, (renderer.bounds.height * 2).ceil());
-      final bytes = (await image.toByteData())!.buffer.asUint8List();
-      expect(bytes.where((c) => c == 0x66).length, greaterThan(40));
-      image.dispose();
-      codec.dispose();
-      expect(renderer.pages, hasLength(2));
-      await renderer.pdf(target('scene.pdf'), compress: false);
-      final pdf = latin1.decode(await target('scene.pdf').readAsBytes());
-      expect(pdf.startsWith('%PDF-'), true);
-      expect(RegExp(r'\d+(\.\d+)? w\s+').hasMatch(pdf), true);
-      expect(RegExp(r'\d m\s+[\d.]+ [\d.]+ l\s+S').hasMatch(pdf), true);
-    },
-  );
+  test('PNG decodes across tiles and PDF retains vector strokes over two pages', () async {
+    final renderer = CanvasSceneRenderer(await capture(sample()));
+    await renderer.png(target('scene.png'));
+    final codec = await ui.instantiateImageCodec(await target('scene.png').readAsBytes());
+    final image = (await codec.getNextFrame()).image;
+    expect(image.width, (renderer.bounds.width * 2).ceil());
+    expect(image.height, (renderer.bounds.height * 2).ceil());
+    final bytes = (await image.toByteData())!.buffer.asUint8List();
+    expect(bytes.where((c) => c == 0x66).length, greaterThan(40));
+    image.dispose();
+    codec.dispose();
+    expect(renderer.pages, hasLength(2));
+    await renderer.pdf(target('scene.pdf'), compress: false);
+    final pdf = latin1.decode(await target('scene.pdf').readAsBytes());
+    expect(pdf.startsWith('%PDF-'), true);
+    expect(RegExp(r'\d+(\.\d+)? w\s+').hasMatch(pdf), true);
+    expect(RegExp(r'\d m\s+[\d.]+ [\d.]+ l\s+S').hasMatch(pdf), true);
+  });
   test('vector ink and Unicode extraction preserve Chinese, code, labels and page boundaries', () async {
     final doc = sample();
     final card = doc.cards.last;
@@ -225,16 +192,7 @@ function run(args) {
         : await Process.run('pdftotext', ['-enc', 'UTF-8', file.path, '-']);
     expect(extraction.exitCode, 0, reason: extraction.stderr.toString());
     final text = extraction.stdout.toString();
-    for (final sent in [
-      '中文标题 Study 42',
-      '中文正文段落可直接搜索。',
-      'print(123)',
-      '连线说明',
-      '跨页卡片',
-      '第一行',
-      '第二页测试',
-      '原页选区',
-    ]) {
+    for (final sent in ['中文标题 Study 42', '中文正文段落可直接搜索。', 'print(123)', '连线说明', '跨页卡片', '第一行', '第二页测试', '原页选区']) {
       expect(text, contains(sent));
       expect(sent.allMatches(text), hasLength(1));
     }
@@ -257,18 +215,12 @@ function run(args) {
     expect(await file.readAsString(), 'previous');
     expect(await dir.list().length, 1);
   });
-  test(
-    'bundle refuses drift and pins revision, hash and media to stream',
-    () async {
-      final api = _Api();
-      final exporter = BundleExporter(api);
-      await expectLater(
-        exporter.write('focus', target('a'), saved: sample()),
-        throwsFormatException,
-      );
-      expect(api.last, isNull);
-      await exporter.write('focus', target('b'), media: true);
-      expect(api.last, {'revision': '2', 'base': 'same', 'media': '1'});
-    },
-  );
+  test('bundle refuses drift and pins revision, hash and media to stream', () async {
+    final api = _Api();
+    final exporter = BundleExporter(api);
+    await expectLater(exporter.write('focus', target('a'), saved: sample()), throwsFormatException);
+    expect(api.last, isNull);
+    await exporter.write('focus', target('b'), media: true);
+    expect(api.last, {'revision': '2', 'base': 'same', 'media': '1'});
+  });
 }

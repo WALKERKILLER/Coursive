@@ -14,14 +14,7 @@ import '../camera/canvas_dynamics.dart' show centeredCardView;
 import '../scope/canvas_ports.dart';
 import '../readers/canvas_search_panel.dart';
 
-typedef _Command = ({
-  String id,
-  String name,
-  String shortcut,
-  String? reason,
-  IconData icon,
-  VoidCallback run,
-});
+typedef _Command = ({String id, String name, String shortcut, String? reason, IconData icon, VoidCallback run});
 
 Future<void> openCanvasCommands(
   CanvasScope scope,
@@ -39,9 +32,7 @@ Future<void> openCanvasCommands(
   final search = CanvasCardSearch(d, scope.scene.cardHeader);
   final context = scope.context;
   final view = View.of(context);
-  final chromeHeight =
-      view.physicalSize.height / view.devicePixelRatio -
-      scope.viewport.size.height;
+  final chromeHeight = view.physicalSize.height / view.devicePixelRatio - scope.viewport.size.height;
   final choice = await showDialog<VoidCallback>(
     context: context,
     builder: (ctx) {
@@ -70,10 +61,7 @@ Future<void> openCanvasCommands(
         cardsOnly,
         extensionsOnly,
         (query) async {
-          final rows = await scope.widget.api.listCanvases(
-            query: query,
-            limit: 24,
-          ) as List;
+          final rows = await scope.widget.api.listCanvases(query: query, limit: 24) as List;
           return [
             for (final row in rows.whereType<Map>())
               if (row['id'] is String && row['id'] != scope.widget.canvasId)
@@ -87,22 +75,14 @@ Future<void> openCanvasCommands(
                     if (scope.mounted) {
                       openRef(
                         scope.context,
-                        LibraryRef(
-                          Uri(
-                            scheme: 'coursive',
-                            host: 'canvas',
-                            pathSegments: [row['id'] as String],
-                          ),
-                        ),
+                        LibraryRef(Uri(scheme: 'coursive', host: 'canvas', pathSegments: [row['id'] as String])),
                       );
                     }
                   },
                 ),
           ];
         },
-        (query) => scope.mounted && identical(scope.document, d)
-            ? search.find(query)
-            : const [],
+        (query) => scope.mounted && identical(scope.document, d) ? search.find(query) : const [],
         (id) {
           final card = d.cardById(id);
           if (card != null && card.onCanvas && d.visible(card.layer)) {
@@ -111,8 +91,7 @@ Future<void> openCanvasCommands(
             // only height actually lost to that keyboard, never a resized window.
             final height = view.physicalSize.height / view.devicePixelRatio;
             final keyboard = view.viewInsets.bottom / view.devicePixelRatio;
-            final lost = (height - chromeHeight - scope.viewport.size.height)
-                .clamp(0.0, keyboard);
+            final lost = (height - chromeHeight - scope.viewport.size.height).clamp(0.0, keyboard);
             if (lost == 0) {
               scope.viewport.centerCard(card);
               return;
@@ -120,12 +99,7 @@ Future<void> openCanvasCommands(
             final area = scope.evidence.openArea();
             final target = centeredCardView(
               card.visualBounds,
-              Rect.fromLTRB(
-                area.left,
-                area.top,
-                area.right,
-                area.bottom + lost,
-              ),
+              Rect.fromLTRB(area.left, area.top, area.right, area.bottom + lost),
             );
             if (target != null) scope.viewport.flyTo(target.$1, target.$2);
           }
@@ -143,14 +117,7 @@ Future<void> openCanvasCommands(
 }
 
 class _Palette extends StatefulWidget {
-  const _Palette(
-    this.commands,
-    this.cardsOnly,
-    this.extensionsOnly,
-    this.canvases,
-    this.search,
-    this.center,
-  );
+  const _Palette(this.commands, this.cardsOnly, this.extensionsOnly, this.canvases, this.search, this.center);
   final bool cardsOnly, extensionsOnly;
   final Future<List<_Command>> Function(String) canvases;
   final List<_Command> commands;
@@ -188,12 +155,10 @@ class _PaletteState extends State<_Palette> {
     super.dispose();
   }
 
-  String _compact(String input) =>
-      input.toLowerCase().replaceAll('−', '-').replaceAll(RegExp(r'\s+'), '');
+  String _compact(String input) => input.toLowerCase().replaceAll('−', '-').replaceAll(RegExp(r'\s+'), '');
 
   void _searchCards() {
-    _cards =
-        !widget.extensionsOnly && (widget.cardsOnly || _query.trim().isNotEmpty)
+    _cards = !widget.extensionsOnly && (widget.cardsOnly || _query.trim().isNotEmpty)
         ? widget.search(_query)
         : const [];
   }
@@ -203,8 +168,7 @@ class _PaletteState extends State<_Palette> {
     _searchCards();
     _remote = [];
     _failed = false;
-    _loading =
-        !widget.cardsOnly && !widget.extensionsOnly && input.trim().isNotEmpty;
+    _loading = !widget.cardsOnly && !widget.extensionsOnly && input.trim().isNotEmpty;
     _debounce?.cancel();
     final version = ++_version;
     if (_loading) _debounce = Timer(Motion.short3, () => _load(version));
@@ -247,15 +211,11 @@ class _PaletteState extends State<_Palette> {
     final needle = _compact(_query);
     final center = widget.center;
     final commands = widget.commands.where(
-      (item) =>
-          _compact(item.name).contains(needle) ||
-          item.shortcut.split('/').any((key) => _compact(key) == needle),
+      (item) => _compact(item.name).contains(needle) || item.shortcut.split('/').any((key) => _compact(key) == needle),
     );
     return CanvasSearchPanel(
       fieldKey: const ValueKey('canvas-command-search'),
-      hint: widget.cardsOnly
-          ? l10n.studyCanvasFindCards
-          : l10n.studyCanvasCommands,
+      hint: widget.cardsOnly ? l10n.studyCanvasFindCards : l10n.studyCanvasCommands,
       action: l10n.canvasSearchRun,
       onClose: () => Navigator.pop(context),
       onQuery: (value) => setState(() => _filter(value)),
@@ -265,8 +225,7 @@ class _PaletteState extends State<_Palette> {
           for (final command in commands) _command(command),
         ],
         if (_cards.isNotEmpty) ...[
-          if (!widget.cardsOnly)
-            CanvasSearchEntry.header(l10n.canvasSearchHere),
+          if (!widget.cardsOnly) CanvasSearchEntry.header(l10n.canvasSearchHere),
           for (final hit in _cards)
             CanvasSearchEntry(
               'card/${hit.id}',
@@ -276,9 +235,7 @@ class _PaletteState extends State<_Palette> {
               card: hit,
             ),
         ],
-        if (!widget.cardsOnly &&
-            !widget.extensionsOnly &&
-            needle.isNotEmpty) ...[
+        if (!widget.cardsOnly && !widget.extensionsOnly && needle.isNotEmpty) ...[
           CanvasSearchEntry.header(
             l10n.canvasSearchOther,
             _loading
@@ -288,8 +245,7 @@ class _PaletteState extends State<_Palette> {
                 : '',
           ),
           for (final command in _remote) _command(command),
-          if (_failed)
-            CanvasSearchEntry.retry('canvases', () => _load(_version)),
+          if (_failed) CanvasSearchEntry.retry('canvases', () => _load(_version)),
         ],
       ],
     );

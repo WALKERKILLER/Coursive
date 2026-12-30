@@ -7,17 +7,11 @@ void main() {
   test('startup cache whitelists display values and isolates library and environment', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    HomeSnapshot open([String environment = 'test']) =>
-        HomeSnapshot(prefs, environment: environment);
+    HomeSnapshot open([String environment = 'test']) => HomeSnapshot(prefs, environment: environment);
     final cache = open()..activate('a');
     await cache.save(
       packs: [
-        Course({
-          'id': '1',
-          'title': 'Physics',
-          'url': 'SECRET',
-          'pinned': true,
-        }),
+        Course({'id': '1', 'title': 'Physics', 'url': 'SECRET', 'pinned': true}),
       ],
       rows: [
         {

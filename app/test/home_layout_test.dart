@@ -39,13 +39,7 @@ void main() {
     final prefs = await _prefs({
       'ui': '{"railOrder":["home","materials","schedule","plugins","settings"],"railMain":3}',
     });
-    expect(prefs.railOrder, [
-      'home',
-      'materials',
-      'schedule',
-      'plugins',
-      'settings',
-    ]);
+    expect(prefs.railOrder, ['home', 'materials', 'schedule', 'plugins', 'settings']);
     expect(NavLayout.railOrder(prefs), [
       Tabs.home,
       Tabs.materials,
@@ -55,58 +49,41 @@ void main() {
       Tabs.plugins,
       Tabs.settings,
     ]);
-    final kept = await _prefs({
-      'ui': '{"railOrder":["downloads","settings","tasks","home","materials"],"railMain":3}',
-    });
-    expect(kept.railOrder, [
-      'downloads',
-      'settings',
-      'tasks',
-      'home',
-      'materials',
-    ]);
+    final kept = await _prefs({'ui': '{"railOrder":["downloads","settings","tasks","home","materials"],"railMain":3}'});
+    expect(kept.railOrder, ['downloads', 'settings', 'tasks', 'home', 'materials']);
     expect(kept.railMain, 3);
   });
 
-  testWidgets(
-    'the rail shows downloads and scheduled tasks where the learner is',
-    (t) async {
-      await pump(t, const AppShell());
+  testWidgets('the rail shows downloads and scheduled tasks where the learner is', (t) async {
+    await pump(t, const AppShell());
+    await t.pump(const Duration(milliseconds: 500));
+    for (final (key, tab, title) in [
+      ('shell-rail-downloads', Tabs.downloads, l10n.spaceJobs),
+      ('shell-rail-tasks', Tabs.tasks, l10n.commonScheduledTasks),
+    ]) {
+      final entry = find.byKey(ValueKey(key));
+      expect(t.getSize(entry).height, greaterThanOrEqualTo(40));
+      await t.tap(entry);
+      await t.pump();
       await t.pump(const Duration(milliseconds: 500));
-      for (final (key, tab, title) in [
-        ('shell-rail-downloads', Tabs.downloads, l10n.spaceJobs),
-        ('shell-rail-tasks', Tabs.tasks, l10n.commonScheduledTasks),
-      ]) {
-        final entry = find.byKey(ValueKey(key));
-        expect(t.getSize(entry).height, greaterThanOrEqualTo(40));
-        await t.tap(entry);
-        await t.pump();
-        await t.pump(const Duration(milliseconds: 500));
-        expect(ShellNav.current, tab);
-        expect(t.widget<IconButton>(entry).isSelected, isTrue);
-        expect(find.text(title), findsWidgets);
-      }
-      // With every page in the rail, Settings repeats none of them.
-      ShellNav.goTo(Tabs.settings);
-      await t.pump(const Duration(milliseconds: 500));
-      expect(find.byKey(const ValueKey('settings-go-downloads')), findsNothing);
-      await t.pumpWidget(const SizedBox());
-    },
-  );
+      expect(ShellNav.current, tab);
+      expect(t.widget<IconButton>(entry).isSelected, isTrue);
+      expect(find.text(title), findsWidgets);
+    }
+    // With every page in the rail, Settings repeats none of them.
+    ShellNav.goTo(Tabs.settings);
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const ValueKey('settings-go-downloads')), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
 
-  testWidgets('on phones Settings lists the pages the dock leaves out', (
-    t,
-  ) async {
+  testWidgets('on phones Settings lists the pages the dock leaves out', (t) async {
     await pump(t, const AppShell());
     t.view.physicalSize = const Size(400, 800);
     await t.pump(const Duration(milliseconds: 500));
     ShellNav.goTo(Tabs.settings);
     await t.pump(const Duration(milliseconds: 500));
-    for (final (name, tab) in [
-      ('downloads', Tabs.downloads),
-      ('tasks', Tabs.tasks),
-      ('plugins', Tabs.plugins),
-    ]) {
+    for (final (name, tab) in [('downloads', Tabs.downloads), ('tasks', Tabs.tasks), ('plugins', Tabs.plugins)]) {
       ShellNav.goTo(Tabs.settings);
       await t.pump(const Duration(milliseconds: 500));
       final entry = find.byKey(ValueKey('settings-go-$name'));
@@ -130,53 +107,29 @@ void main() {
     final wide = placeTiles(sizes, 4);
     expect(_packed(wide, 4), isTrue);
     // The greeting and quote share the first row; the canvas desk follows.
-    expect(wide.take(3), const [
-      TileSlot(0, 0, 2, 1),
-      TileSlot(2, 0, 2, 1),
-      TileSlot(0, 1, 4, 2),
-    ]);
+    expect(wide.take(3), const [TileSlot(0, 0, 2, 1), TileSlot(2, 0, 2, 1), TileSlot(0, 1, 4, 2)]);
     expect(_packed(placeTiles(sizes, 2), 2), isTrue);
   });
 
-  test(
-    'a tile wider than the grid shrinks to it and smaller ones fill holes',
-    () {
-      final slots = placeTiles(const [
-        TileSize(1, 2),
-        TileSize(4, 1),
-        TileSize(1, 1),
-      ], 2);
-      // The wide tile cannot sit beside the tall one; the small one can.
-      expect(slots, const [
-        TileSlot(0, 0, 1, 2),
-        TileSlot(0, 2, 2, 1),
-        TileSlot(1, 0, 1, 1),
-      ]);
-    },
-  );
+  test('a tile wider than the grid shrinks to it and smaller ones fill holes', () {
+    final slots = placeTiles(const [TileSize(1, 2), TileSize(4, 1), TileSize(1, 1)], 2);
+    // The wide tile cannot sit beside the tall one; the small one can.
+    expect(slots, const [TileSlot(0, 0, 1, 2), TileSlot(0, 2, 2, 1), TileSlot(1, 0, 1, 1)]);
+  });
 
-  test(
-    'stored tiles drop unknown modules and repeats, and fix sizes',
-    () async {
-      final p = await _prefs();
-      p.homeTiles = [
-        'canvases:2x2',
-        'nope:1x1',
-        'canvases:4x2',
-        'downloads:3x3',
-        'quote',
-      ];
-      expect(homeTiles(p), const [
-        HomeTile(HomeModule.canvases, TileSize(2, 2)),
-        HomeTile(HomeModule.downloads, TileSize(1, 1)),
-        HomeTile(HomeModule.quote, TileSize(2, 1)),
-      ]);
-      // Four-wide sizes are drawn two wide on two columns, as their large form.
-      expect(const TileSize(4, 2).fit(2), const TileSize(2, 2));
-      expect(const TileSize(4, 1).form, TileForm.banner);
-      expect(const TileSize(4, 2).fit(2).form, TileForm.large);
-    },
-  );
+  test('stored tiles drop unknown modules and repeats, and fix sizes', () async {
+    final p = await _prefs();
+    p.homeTiles = ['canvases:2x2', 'nope:1x1', 'canvases:4x2', 'downloads:3x3', 'quote'];
+    expect(homeTiles(p), const [
+      HomeTile(HomeModule.canvases, TileSize(2, 2)),
+      HomeTile(HomeModule.downloads, TileSize(1, 1)),
+      HomeTile(HomeModule.quote, TileSize(2, 1)),
+    ]);
+    // Four-wide sizes are drawn two wide on two columns, as their large form.
+    expect(const TileSize(4, 2).fit(2), const TileSize(2, 2));
+    expect(const TileSize(4, 1).form, TileForm.banner);
+    expect(const TileSize(4, 2).fit(2).form, TileForm.large);
+  });
 
   test('unknown rail names drop out and Settings stays reachable', () async {
     final p = await _prefs();
@@ -194,22 +147,13 @@ void main() {
     // Settings is put back, a short dock is filled up and a long one cut.
     p.dockTabs = ['downloads'];
     expect(NavLayout.dock(p), [Tabs.downloads, Tabs.home, Tabs.settings]);
-    p.dockTabs = [
-      'home',
-      'materials',
-      'schedule',
-      'tasks',
-      'downloads',
-      'plugins',
-    ];
+    p.dockTabs = ['home', 'materials', 'schedule', 'tasks', 'downloads', 'plugins'];
     final dock = NavLayout.dock(p);
     expect(dock, hasLength(NavLayout.dockMax));
     expect(dock.last, Tabs.settings);
   });
 
-  testWidgets('editing removes and resizes tiles and Escape finishes', (
-    t,
-  ) async {
+  testWidgets('editing removes and resizes tiles and Escape finishes', (t) async {
     await pump(t, const HomePage());
     await t.pump(const Duration(milliseconds: 500));
     final prefs = t.element(find.byType(HomePage)).read<UiPrefs>();
@@ -218,22 +162,12 @@ void main() {
     expect(HomePage.editing.value, isTrue);
     expect(find.text(l10n.homeEditTitle), findsOneWidget);
 
-    await t.tap(
-      find.byTooltip(l10n.homeTileRemove(HomeModule.downloads.title)),
-    );
+    await t.tap(find.byTooltip(l10n.homeTileRemove(HomeModule.downloads.title)));
     await t.pump(const Duration(milliseconds: 500));
-    expect(
-      homeTiles(prefs).map((t) => t.module),
-      isNot(contains(HomeModule.downloads)),
-    );
+    expect(homeTiles(prefs).map((t) => t.module), isNot(contains(HomeModule.downloads)));
 
     final greeting = find.byKey(const ValueKey(HomeModule.greeting));
-    await t.tap(
-      find.descendant(
-        of: greeting,
-        matching: find.byTooltip(l10n.homeTileResize),
-      ),
-    );
+    await t.tap(find.descendant(of: greeting, matching: find.byTooltip(l10n.homeTileResize)));
     await t.pump();
     await t.pump(const Duration(milliseconds: 500));
     // The menu offers each size the greeting is drawn for.
@@ -242,10 +176,7 @@ void main() {
     }
     await t.tap(find.text(TileForm.banner.label));
     await t.pump(const Duration(milliseconds: 500));
-    expect(
-      homeTiles(prefs).first,
-      const HomeTile(HomeModule.greeting, TileSize(4, 1)),
-    );
+    expect(homeTiles(prefs).first, const HomeTile(HomeModule.greeting, TileSize(4, 1)));
 
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pump(const Duration(milliseconds: 500));
@@ -253,40 +184,27 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  testWidgets(
-    'every module lays out at each of its sizes on four and two columns',
-    (t) async {
-      await pump(t, const HomePage());
-      final home = t.element(find.byType(HomePage));
-      final prefs = home.read<UiPrefs>();
-      home.read<UserProfile>().update((p) => p.showQuote = true);
-      final rounds = HomeModule.values.fold(
-        0,
-        (n, m) => n > m.sizes.length ? n : m.sizes.length,
-      );
-      for (final width in [1200.0, 420.0]) {
-        t.view.physicalSize = Size(width, 900);
-        for (var r = 0; r < rounds; r++) {
-          prefs.update(
-            (p) => p.homeTiles = [
-              for (final m in HomeModule.values)
-                HomeTile(m, m.sizes[r % m.sizes.length]).stored,
-            ],
-          );
-          await t.pump(const Duration(milliseconds: 500));
-          expect(t.takeException(), isNull, reason: 'width $width, round $r');
-          for (final m in HomeModule.values) {
-            expect(
-              find.byKey(ValueKey(m)),
-              findsOneWidget,
-              reason: '${m.name} at width $width, round $r',
-            );
-          }
+  testWidgets('every module lays out at each of its sizes on four and two columns', (t) async {
+    await pump(t, const HomePage());
+    final home = t.element(find.byType(HomePage));
+    final prefs = home.read<UiPrefs>();
+    home.read<UserProfile>().update((p) => p.showQuote = true);
+    final rounds = HomeModule.values.fold(0, (n, m) => n > m.sizes.length ? n : m.sizes.length);
+    for (final width in [1200.0, 420.0]) {
+      t.view.physicalSize = Size(width, 900);
+      for (var r = 0; r < rounds; r++) {
+        prefs.update(
+          (p) => p.homeTiles = [for (final m in HomeModule.values) HomeTile(m, m.sizes[r % m.sizes.length]).stored],
+        );
+        await t.pump(const Duration(milliseconds: 500));
+        expect(t.takeException(), isNull, reason: 'width $width, round $r');
+        for (final m in HomeModule.values) {
+          expect(find.byKey(ValueKey(m)), findsOneWidget, reason: '${m.name} at width $width, round $r');
         }
       }
-      await t.pumpWidget(const SizedBox());
-    },
-  );
+    }
+    await t.pumpWidget(const SizedBox());
+  });
 
   testWidgets(
     'a tile dragged with the mouse takes the place it is dropped on',
@@ -298,12 +216,8 @@ void main() {
       HomePage.editing.value = true;
       await t.pump(const Duration(milliseconds: 500));
 
-      final quick = t.getCenter(
-        find.byKey(const ValueKey(HomeModule.quickActions)),
-      );
-      final target = t.getCenter(
-        find.byKey(const ValueKey(HomeModule.greeting)),
-      );
+      final quick = t.getCenter(find.byKey(const ValueKey(HomeModule.quickActions)));
+      final target = t.getCenter(find.byKey(const ValueKey(HomeModule.greeting)));
       final g = await t.startGesture(quick, kind: PointerDeviceKind.mouse);
       for (var i = 1; i <= 12; i++) {
         await g.moveTo(Offset.lerp(quick, target, i / 12)!);
@@ -324,30 +238,14 @@ void main() {
     await t.pump();
     final prefs = t.element(find.byType(AppShell)).read<UiPrefs>();
     prefs.update((p) {
-      p.railOrder = [
-        'home',
-        'downloads',
-        'materials',
-        'schedule',
-        'tasks',
-        'plugins',
-        'settings',
-      ];
+      p.railOrder = ['home', 'downloads', 'materials', 'schedule', 'tasks', 'plugins', 'settings'];
       p.railMain = 2;
     });
     await t.pump();
-    final rail = t.widget<GlassNavRail>(
-      find.byKey(const ValueKey('shell-rail')),
-    );
-    expect(rail.items.map((i) => i.label), [
-      l10n.navCanvas,
-      l10n.commonDownload,
-    ]);
+    final rail = t.widget<GlassNavRail>(find.byKey(const ValueKey('shell-rail')));
+    expect(rail.items.map((i) => i.label), [l10n.navCanvas, l10n.commonDownload]);
     await t.tap(
-      find.descendant(
-        of: find.byKey(const ValueKey('shell-rail')),
-        matching: find.byTooltip(l10n.commonSchedule),
-      ),
+      find.descendant(of: find.byKey(const ValueKey('shell-rail')), matching: find.byTooltip(l10n.commonSchedule)),
     );
     await t.pump(const Duration(milliseconds: 400));
     expect(ShellNav.current, Tabs.schedule);
@@ -355,14 +253,8 @@ void main() {
     prefs.update((p) => p.dockTabs = ['plugins', 'home', 'settings']);
     t.view.physicalSize = const Size(400, 800);
     await t.pump();
-    final dock = t.widget<GlassNavDock>(
-      find.byKey(const ValueKey('shell-dock')),
-    );
-    expect(dock.items.map((i) => i.label), [
-      l10n.commonPlugins,
-      l10n.navCanvas,
-      l10n.commonSettings,
-    ]);
+    final dock = t.widget<GlassNavDock>(find.byKey(const ValueKey('shell-dock')));
+    expect(dock.items.map((i) => i.label), [l10n.commonPlugins, l10n.navCanvas, l10n.commonSettings]);
     await t.pumpWidget(const SizedBox());
   });
 }

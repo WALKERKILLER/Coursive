@@ -12,12 +12,14 @@ void main() {
       expect(request.headers.value(HttpHeaders.acceptHeader), 'text/event-stream');
       expect(request.headers.value(HttpHeaders.authorizationHeader), 'Bearer fixture');
       request.response.headers.contentType = ContentType('text', 'event-stream');
-      final bytes = utf8.encode(': ping\r\n\r\n'
-          'data:{"type":"text",\r\n'
-          'data: "delta":"画布"}\r\n\r\n'
-          'data: malformed\n\n'
-          'data: {"type":"done","stats":{}}\n\n'
-          'data: {"type":"incomplete"}');
+      final bytes = utf8.encode(
+        ': ping\r\n\r\n'
+        'data:{"type":"text",\r\n'
+        'data: "delta":"画布"}\r\n\r\n'
+        'data: malformed\n\n'
+        'data: {"type":"done","stats":{}}\n\n'
+        'data: {"type":"incomplete"}',
+      );
       for (final byte in bytes) {
         request.response.add([byte]);
         await request.response.flush();

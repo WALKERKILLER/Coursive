@@ -19,10 +19,7 @@ class InkPath {
       ..strokeJoin = StrokeJoin.round;
     if (points.length == 1) {
       if (square) {
-        canvas.drawRect(
-          Rect.fromCenter(center: points.first, width: width, height: width),
-          paint,
-        );
+        canvas.drawRect(Rect.fromCenter(center: points.first, width: width, height: width), paint);
       } else {
         canvas.drawCircle(points.first, width / 2, paint);
       }
@@ -53,8 +50,7 @@ Iterable<InkPath> inkPaths(StudyStroke stroke) sync* {
   final points = stroke.points, brush = stroke.brush;
   if (points.isEmpty) return;
   final marker = stroke.tool == 'highlighter';
-  final color = Color(stroke.color)
-      .withValues(alpha: brush?.opacity ?? (marker ? .3 : 1.0));
+  final color = Color(stroke.color).withValues(alpha: brush?.opacity ?? (marker ? .3 : 1.0));
   final square = brush?.squareTip ?? false;
   if (points.length == 1 || marker) {
     yield InkPath(points.map((p) => p.p).toList(), stroke.width, color, square);
@@ -65,9 +61,7 @@ Iterable<InkPath> inkPaths(StudyStroke stroke) sync* {
   for (var i = 1; i < points.length; i++) {
     final a = points[i - 1], b = points[i];
     final w = sampleInkWidth(stroke.width, brush, a.pressure, b.pressure);
-    if (width != null &&
-        ((width - w).abs() > math.min(.06, stroke.width * .025) ||
-            brush?.family == 'pencil')) {
+    if (width != null && ((width - w).abs() > math.min(.06, stroke.width * .025) || brush?.family == 'pencil')) {
       yield InkPath(run, width, color, square);
       run = [a.p];
       width = null;

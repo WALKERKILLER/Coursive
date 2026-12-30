@@ -11,8 +11,5 @@ Offset edgeVelocity(Offset point, Size viewport) {
     return (p < extent / 2 ? 1 : -1) * depth * depth * 900;
   }
 
-  return Offset(
-    axis(point.dx, viewport.width),
-    axis(point.dy, viewport.height),
-  );
+  return Offset(axis(point.dx, viewport.width), axis(point.dy, viewport.height));
 }

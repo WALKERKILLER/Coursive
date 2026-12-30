@@ -30,11 +30,7 @@ String fmtDue(ScheduleItem it) {
     _ => l10n.dateMonthDay(d.month, d.day),
   };
   final wd = l10n.weekdayName(weekdayNames[d.weekday - 1]);
-  return [
-    rel,
-    if (diff.abs() > 1) wd,
-    if (it.dueTime.isNotEmpty) it.dueTime,
-  ].join(' ');
+  return [rel, if (diff.abs() > 1) wd, if (it.dueTime.isNotEmpty) it.dueTime].join(' ');
 }
 
 String fmtCountdown(ScheduleItem it) {
@@ -47,13 +43,7 @@ String fmtCountdown(ScheduleItem it) {
 
 /// A calendar leaf: month on a tinted band, the day large below.
 class DateLeaf extends StatelessWidget {
-  const DateLeaf({
-    super.key,
-    required this.date,
-    required this.style,
-    this.size = 52,
-    this.muted = false,
-  });
+  const DateLeaf({super.key, required this.date, required this.style, this.size = 52, this.muted = false});
   final DateTime date;
   final KindStyle style;
   final double size;
@@ -66,10 +56,7 @@ class DateLeaf extends StatelessWidget {
       width: size,
       height: size * 1.12,
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(Corners.md),
-        ),
+        decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(Corners.md)),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(Corners.md),
           child: Column(
@@ -81,10 +68,7 @@ class DateLeaf extends StatelessWidget {
                 alignment: Alignment.center,
                 child: Text(
                   l10n.dateMonth(date.month),
-                  style: tt.labelSmall?.copyWith(
-                    color: muted ? cs.onSurfaceVariant : style.onContainer,
-                    height: 1,
-                  ),
+                  style: tt.labelSmall?.copyWith(color: muted ? cs.onSurfaceVariant : style.onContainer, height: 1),
                 ),
               ),
               Expanded(
@@ -105,11 +89,7 @@ class DateLeaf extends StatelessWidget {
                         ),
                         Text(
                           l10n.weekdayName(weekdayNames[date.weekday - 1]),
-                          style: tt.labelSmall?.copyWith(
-                            fontSize: 10,
-                            height: 1.3,
-                            color: cs.onSurfaceVariant,
-                          ),
+                          style: tt.labelSmall?.copyWith(fontSize: 10, height: 1.3, color: cs.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -131,20 +111,13 @@ class KindLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(6, 2, 8, 2),
-    decoration: BoxDecoration(
-      color: style.container,
-      borderRadius: BorderRadius.circular(Corners.full),
-    ),
+    decoration: BoxDecoration(color: style.container, borderRadius: BorderRadius.circular(Corners.full)),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(style.icon, size: 13, color: style.onContainer),
         const SizedBox(width: 3),
-        Text(
-          style.label,
-          style: Theme.of(context).textTheme.labelSmall
-              ?.copyWith(color: style.onContainer),
-        ),
+        Text(style.label, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: style.onContainer)),
       ],
     ),
   );
@@ -167,11 +140,7 @@ class LmsBadge extends StatelessWidget {
         children: [
           Icon(Icons.cloud_sync_outlined, size: 13, color: cs.onSurfaceVariant),
           const SizedBox(width: 3),
-          Text(
-            l10n.lmsBadge,
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: cs.onSurfaceVariant),
-          ),
+          Text(l10n.lmsBadge, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
         ],
       ),
     );
@@ -180,12 +149,7 @@ class LmsBadge extends StatelessWidget {
 
 /// Round check that fills with a short spring when toggled.
 class DoneCheck extends StatelessWidget {
-  const DoneCheck({
-    super.key,
-    required this.done,
-    required this.color,
-    required this.onChanged,
-  });
+  const DoneCheck({super.key, required this.done, required this.color, required this.onChanged});
   final bool done;
   final Color color;
   final ValueChanged<bool> onChanged;
@@ -211,10 +175,7 @@ class DoneCheck extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: Color.lerp(Colors.transparent, color, t.clamp(0, 1)),
-                  border: Border.all(
-                    color: Color.lerp(cs.outline, color, t.clamp(0, 1))!,
-                    width: 2,
-                  ),
+                  border: Border.all(color: Color.lerp(cs.outline, color, t.clamp(0, 1))!, width: 2),
                 ),
                 child: Transform.scale(
                   scale: t.clamp(0, 1.2),
@@ -265,19 +226,10 @@ class ScheduleTile extends StatelessWidget {
         child: InkWell(
           onTap: picking
               ? () => pick!.toggle(item.id)
-              : () => item.isLms
-                    ? openPlainLink(context, item.url)
-                    : showScheduleEditor(context, item: item),
-          onLongPress: pick == null || picking
-              ? null
-              : () => pick.start(item.id),
+              : () => item.isLms ? openPlainLink(context, item.url) : showScheduleEditor(context, item: item),
+          onLongPress: pick == null || picking ? null : () => pick.start(item.id),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Space.xs,
-              Space.sm,
-              Space.xs,
-              Space.sm,
-            ),
+            padding: const EdgeInsets.fromLTRB(Space.xs, Space.sm, Space.xs, Space.sm),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -286,25 +238,18 @@ class ScheduleTile extends StatelessWidget {
                     selected: picked,
                     child: SizedBox.square(
                       dimension: 40,
-                      child: Center(
-                        child: SelectionMark(selected: picked, size: 28),
-                      ),
+                      child: Center(child: SelectionMark(selected: picked, size: 28)),
                     ),
                   )
                 else
                   DoneCheck(
                     done: item.done,
                     color: st.accent,
-                    onChanged: (v) =>
-                        store.patch(item, {'done': v}).catchError((Object e) {
-                          if (context.mounted) {
-                            showToast(
-                              context,
-                              errorText(e),
-                              kind: ToastKind.error,
-                            );
-                          }
-                        }),
+                    onChanged: (v) => store.patch(item, {'done': v}).catchError((Object e) {
+                      if (context.mounted) {
+                        showToast(context, errorText(e), kind: ToastKind.error);
+                      }
+                    }),
                   ),
                 Expanded(
                   child: Padding(
@@ -315,9 +260,7 @@ class ScheduleTile extends StatelessWidget {
                         Text(
                           item.title,
                           style: tt.titleSmall?.copyWith(
-                            decoration: item.done
-                                ? TextDecoration.lineThrough
-                                : null,
+                            decoration: item.done ? TextDecoration.lineThrough : null,
                             decorationColor: cs.onSurfaceVariant,
                           ),
                         ),
@@ -330,26 +273,12 @@ class ScheduleTile extends StatelessWidget {
                             KindLabel(style: st),
                             if (item.isLms) const LmsBadge(),
                             if (meta.isNotEmpty)
-                              Text(
-                                meta.join(' · '),
-                                style: tt.bodySmall?.copyWith(
-                                  color: cs.onSurfaceVariant,
-                                ),
-                              ),
-                            if (item.overdue)
-                              Text(
-                                fmtCountdown(item),
-                                style: tt.labelSmall?.copyWith(color: cs.error),
-                              ),
+                              Text(meta.join(' · '), style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                            if (item.overdue) Text(fmtCountdown(item), style: tt.labelSmall?.copyWith(color: cs.error)),
                           ],
                         ),
-                        if (item.isLms &&
-                            item.localNote.isNotEmpty)
-                          Text(item.localNote, style: tt.bodySmall),
-                        if (item.quote.isNotEmpty) ...[
-                          const SizedBox(height: Space.sm),
-                          _Mention(item: item),
-                        ],
+                        if (item.isLms && item.localNote.isNotEmpty) Text(item.localNote, style: tt.bodySmall),
+                        if (item.quote.isNotEmpty) ...[const SizedBox(height: Space.sm), _Mention(item: item)],
                       ],
                     ),
                   ),
@@ -360,16 +289,12 @@ class ScheduleTile extends StatelessWidget {
                     context_: {
                       'schedule_id': item.id,
                       if (item.courseId.isNotEmpty) 'course_id': item.courseId,
-                      if (item.lectureId.isNotEmpty)
-                        'lecture_id': item.lectureId,
+                      if (item.lectureId.isNotEmpty) 'lecture_id': item.lectureId,
                     },
                   ),
                   PopupMenuButton<String>(
                     tooltip: l10n.commonMore,
-                    icon: Icon(
-                      Icons.more_vert_rounded,
-                      color: cs.onSurfaceVariant,
-                    ),
+                    icon: Icon(Icons.more_vert_rounded, color: cs.onSurfaceVariant),
                     onSelected: (v) async {
                       if (v == 'note') {
                         String value = item.localNote;
@@ -384,14 +309,8 @@ class ScheduleTile extends StatelessWidget {
                               onChanged: (v) => value = v,
                             ),
                             actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(c),
-                                child: Text(l10n.commonCancel),
-                              ),
-                              FilledButton(
-                                onPressed: () => Navigator.pop(c, value),
-                                child: Text(l10n.commonSave),
-                              ),
+                              TextButton(onPressed: () => Navigator.pop(c), child: Text(l10n.commonCancel)),
+                              FilledButton(onPressed: () => Navigator.pop(c, value), child: Text(l10n.commonSave)),
                             ],
                           ),
                         );
@@ -400,11 +319,7 @@ class ScheduleTile extends StatelessWidget {
                             await store.patch(item, {'local_note': result});
                           } catch (e) {
                             if (context.mounted) {
-                              showToast(
-                                context,
-                                errorText(e),
-                                kind: ToastKind.error,
-                              );
+                              showToast(context, errorText(e), kind: ToastKind.error);
                             }
                           }
                         }
@@ -418,9 +333,7 @@ class ScheduleTile extends StatelessWidget {
                           showToast(
                             context,
                             l10n.scheduleRemovedNotice(
-                              item.isLms
-                                  ? l10n.scheduleHiddenFromSchedule
-                                  : l10n.commonDeleted,
+                              item.isLms ? l10n.scheduleHiddenFromSchedule : l10n.commonDeleted,
                               item.title,
                             ),
                             action: l10n.commonUndo,
@@ -500,9 +413,7 @@ class _Mention extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: 2, right: Space.sm),
           child: Icon(
-            item.source == 'agent'
-                ? Icons.auto_awesome_outlined
-                : Icons.format_quote_rounded,
+            item.source == 'agent' ? Icons.auto_awesome_outlined : Icons.format_quote_rounded,
             size: 14,
             color: cs.onSurfaceVariant,
           ),
@@ -512,10 +423,7 @@ class _Mention extends StatelessWidget {
             '“${item.quote}”',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: tt.bodySmall?.copyWith(
-              color: cs.onSurfaceVariant,
-              height: 1.45,
-            ),
+            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.45),
           ),
         ),
         if (item.lectureId.isNotEmpty && item.tMs >= 0)
@@ -524,12 +432,7 @@ class _Mention extends StatelessWidget {
             child: ActionChip(
               visualDensity: VisualDensity.compact,
               avatar: const Icon(Icons.play_arrow_rounded, size: 16),
-              label: Text(
-                fmtClock(item.tMs),
-                style: const TextStyle(
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
+              label: Text(fmtClock(item.tMs), style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
               tooltip: l10n.scheduleJumpToSource,
               onPressed: () => openMention(context, item),
             ),
@@ -540,11 +443,7 @@ class _Mention extends StatelessWidget {
 }
 
 /// Create or edit an item. Returns when the sheet closes.
-Future<void> showScheduleEditor(
-  BuildContext context, {
-  ScheduleItem? item,
-  DateTime? day,
-}) {
+Future<void> showScheduleEditor(BuildContext context, {ScheduleItem? item, DateTime? day}) {
   if (item != null && item.isLms) {
     return openPlainLink(context, item.url); // edited on the learning platform
   }
@@ -555,13 +454,8 @@ Future<void> showScheduleEditor(
       context: context,
       useRootNavigator: true,
       builder: (_) => Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Corners.xl),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: editor,
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corners.xl)),
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: editor),
       ),
     );
   }
@@ -586,10 +480,7 @@ class _EditorState extends State<_Editor> {
   late final _title = TextEditingController(text: widget.item?.title ?? '');
   late final _detail = TextEditingController(text: widget.item?.detail ?? '');
   late String _kind = widget.item?.kind ?? 'homework';
-  late DateTime _date =
-      widget.item?.day ??
-      widget.day ??
-      dayOf(DateTime.now()).add(const Duration(days: 7));
+  late DateTime _date = widget.item?.day ?? widget.day ?? dayOf(DateTime.now()).add(const Duration(days: 7));
   late String _time = widget.item?.dueTime ?? '';
   late String _course = widget.item?.courseId ?? '';
   bool _busy = false;
@@ -632,11 +523,7 @@ class _EditorState extends State<_Editor> {
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    final courses = context
-        .read<AppState>()
-        .courses
-        .where((c) => !c.hidden)
-        .toList();
+    final courses = context.read<AppState>().courses.where((c) => !c.hidden).toList();
     final it = widget.item;
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
@@ -649,10 +536,7 @@ class _EditorState extends State<_Editor> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            it == null ? l10n.scheduleNew : l10n.scheduleEdit,
-            style: tt.headlineSmall,
-          ),
+          Text(it == null ? l10n.scheduleNew : l10n.scheduleEdit, style: tt.headlineSmall),
           const SizedBox(height: Space.lg),
           TextField(
             controller: _title,
@@ -694,12 +578,7 @@ class _EditorState extends State<_Editor> {
               InputChip(
                 avatar: const Icon(Icons.event_rounded, size: 18),
                 label: Text(
-                  l10n.dateYearMonthDayWeek(
-                    _date.year,
-                    _date.month,
-                    _date.day,
-                    weekdayNames[_date.weekday - 1],
-                  ),
+                  l10n.dateYearMonthDayWeek(_date.year, _date.month, _date.day, weekdayNames[_date.weekday - 1]),
                 ),
                 onPressed: () async {
                   final d = await showDatePicker(
@@ -715,24 +594,18 @@ class _EditorState extends State<_Editor> {
               InputChip(
                 avatar: const Icon(Icons.schedule_rounded, size: 18),
                 label: Text(_time.isEmpty ? l10n.scheduleAllDay : _time),
-                onDeleted: _time.isEmpty
-                    ? null
-                    : () => setState(() => _time = ''),
+                onDeleted: _time.isEmpty ? null : () => setState(() => _time = ''),
                 onPressed: () async {
                   final parts = _time.split(':');
                   final t = await showTimePicker(
                     context: context,
                     initialTime: _time.isEmpty
                         ? const TimeOfDay(hour: 23, minute: 59)
-                        : TimeOfDay(
-                            hour: int.parse(parts[0]),
-                            minute: int.parse(parts[1]),
-                          ),
+                        : TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1])),
                   );
                   if (t != null) {
                     setState(
-                      () => _time =
-                          '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}',
+                      () => _time = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}',
                     );
                   }
                 },
@@ -748,8 +621,7 @@ class _EditorState extends State<_Editor> {
             onSelected: (v) => setState(() => _course = v ?? ''),
             dropdownMenuEntries: [
               DropdownMenuEntry(value: '', label: l10n.scheduleNoCourse),
-              for (final c in courses)
-                DropdownMenuEntry(value: c.id, label: c.title),
+              for (final c in courses) DropdownMenuEntry(value: c.id, label: c.title),
             ],
           ),
           const SizedBox(height: Space.lg),
@@ -778,15 +650,9 @@ class _EditorState extends State<_Editor> {
           Row(
             children: [
               const Spacer(),
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(l10n.commonCancel),
-              ),
+              TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonCancel)),
               const SizedBox(width: Space.sm),
-              FilledButton(
-                onPressed: _busy ? null : _save,
-                child: Text(it == null ? l10n.commonAdd : l10n.commonSave),
-              ),
+              FilledButton(onPressed: _busy ? null : _save, child: Text(it == null ? l10n.commonAdd : l10n.commonSave)),
             ],
           ),
         ],
@@ -798,11 +664,7 @@ class _EditorState extends State<_Editor> {
 /// What the assistant shows after mark_schedule: the item as a calendar leaf
 /// with its source, and undo / done / open in schedule.
 class ScheduleChatCard extends StatelessWidget {
-  const ScheduleChatCard({
-    super.key,
-    required this.data,
-    this.duplicate = false,
-  });
+  const ScheduleChatCard({super.key, required this.data, this.duplicate = false});
   final Map<String, dynamic> data;
   final bool duplicate;
 
@@ -821,24 +683,13 @@ class ScheduleChatCard extends StatelessWidget {
       curve: Motion.emphasizedDecelerate,
       builder: (_, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(
-          offset: Offset(0, 8 * (1 - t)),
-          child: child,
-        ),
+        child: Transform.translate(offset: Offset(0, 8 * (1 - t)), child: child),
       ),
       child: AnimatedContainer(
         duration: Motion.durationOf(context, Motion.medium2),
         margin: const EdgeInsets.symmetric(vertical: Space.xs),
-        padding: const EdgeInsets.fromLTRB(
-          Space.md,
-          Space.md,
-          Space.sm,
-          Space.xs,
-        ),
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(Corners.xl),
-        ),
+        padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.sm, Space.xs),
+        decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(Corners.xl)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -854,9 +705,7 @@ class ScheduleChatCard extends StatelessWidget {
                       Text(
                         it.title,
                         style: tt.titleSmall?.copyWith(
-                          decoration: removed || it.done
-                              ? TextDecoration.lineThrough
-                              : null,
+                          decoration: removed || it.done ? TextDecoration.lineThrough : null,
                           color: removed ? cs.onSurfaceVariant : null,
                         ),
                       ),
@@ -873,16 +722,11 @@ class ScheduleChatCard extends StatelessWidget {
                                 : duplicate
                                 ? l10n.scheduleAlreadyAdded
                                 : [fmtDue(it), fmtCountdown(it)].join(' · '),
-                            style: tt.bodySmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
+                            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                           ),
                         ],
                       ),
-                      if (it.quote.isNotEmpty) ...[
-                        const SizedBox(height: Space.sm),
-                        _Mention(item: it),
-                      ],
+                      if (it.quote.isNotEmpty) ...[const SizedBox(height: Space.sm), _Mention(item: it)],
                     ],
                   ),
                 ),
@@ -898,24 +742,16 @@ class ScheduleChatCard extends StatelessWidget {
                     label: Text(l10n.commonRestore),
                   )
                 else ...[
-                  TextButton(
-                    onPressed: () => store.remove(it),
-                    child: Text(l10n.commonUndo),
-                  ),
+                  TextButton(onPressed: () => store.remove(it), child: Text(l10n.commonUndo)),
                   TextButton(
                     onPressed: () => store.patch(it, {'done': !it.done}),
-                    child: Text(
-                      it.done ? l10n.scheduleMarkUndone : l10n.commonFinished,
-                    ),
+                    child: Text(it.done ? l10n.scheduleMarkUndone : l10n.commonFinished),
                   ),
                   TextButton(
                     onPressed: () {
                       context.read<ScheduleFocus>().value = it.day;
                       // The card can sit in a full-screen assistant or the player: show the tab on top.
-                      Navigator.of(
-                        context,
-                        rootNavigator: true,
-                      ).popUntil((r) => r.isFirst);
+                      Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
                       ShellNav.goTo(Tabs.schedule);
                     },
                     child: Text(l10n.toolListSchedule),

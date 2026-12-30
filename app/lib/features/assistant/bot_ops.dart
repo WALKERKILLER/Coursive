@@ -94,7 +94,9 @@ abstract final class BotOps {
     final tab = _tabTargets[target];
     // Tabs sit under full-screen routes (the compact assistant, a sheet, the
     // player): close them so the page shows, as the chat's buttons do.
-    if (tab != null || const {'course', 'note', 'sources', 'lms'}.contains(target)) rootNavigatorKey.currentState?.popUntil((r) => r.isFirst);
+    if (tab != null || const {'course', 'note', 'sources', 'lms'}.contains(target)) {
+      rootNavigatorKey.currentState?.popUntil((r) => r.isFirst);
+    }
     if (tab != null) {
       ShellNav.goTo(tab);
       final day = DateTime.tryParse('${op['day'] ?? ''}');

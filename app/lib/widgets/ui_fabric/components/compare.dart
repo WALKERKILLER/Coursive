@@ -13,19 +13,13 @@ Widget fabricCompare(BuildContext context, FabricBinding view) {
   final cs = Theme.of(context).colorScheme;
   if (cols.length < 2 || rows.isEmpty) return view.markdown(b.body);
   // The verdict joins selection only where the source also puts it last.
-  final verdictLast =
-      b.fields.indexWhere((f) => f.$1 == 'verdict') >
-      b.fields.lastIndexWhere((f) => f.$1 == '');
+  final verdictLast = b.fields.indexWhere((f) => f.$1 == 'verdict') > b.fields.lastIndexWhere((f) => f.$1 == '');
   final picked = view.read('row');
   void pick(int i) => view.set('row', picked == '$i' ? '' : '$i');
   String cell(List<String> r, int i) => r.elementAtOrNull(i) ?? '';
   const strong = TextStyle(fontWeight: FontWeight.w600, height: 1.45);
   const plain = TextStyle(height: 1.45);
-  final muted = TextStyle(
-    fontWeight: FontWeight.w600,
-    height: 1.4,
-    color: cs.onSurfaceVariant,
-  );
+  final muted = TextStyle(fontWeight: FontWeight.w600, height: 1.4, color: cs.onSurfaceVariant);
   final highlight = cs.secondary.withValues(alpha: .1);
   return LayoutBuilder(
     builder: (context, size) {
@@ -39,16 +33,10 @@ Widget fabricCompare(BuildContext context, FabricBinding view) {
               Padding(
                 padding: EdgeInsets.only(top: i == 0 ? 0 : Space.sm),
                 child: Material(
-                  color: picked == '$i'
-                      ? highlight
-                      : cs.onSurface.withValues(alpha: .035),
+                  color: picked == '$i' ? highlight : cs.onSurface.withValues(alpha: .035),
                   shape: RoundedSuperellipseBorder(
                     borderRadius: Corners.all(Corners.md),
-                    side: BorderSide(
-                      color: picked == '$i'
-                          ? cs.secondary
-                          : cs.outlineVariant.withValues(alpha: .6),
-                    ),
+                    side: BorderSide(color: picked == '$i' ? cs.secondary : cs.outlineVariant.withValues(alpha: .6)),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -66,8 +54,7 @@ Widget fabricCompare(BuildContext context, FabricBinding view) {
                             view.markdown(
                               cols[c],
                               selectable: false,
-                              style: Theme.of(context).textTheme.labelMedium!
-                                  .copyWith(color: cs.onSurfaceVariant),
+                              style: Theme.of(context).textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant),
                             ),
                             view.markdown(cell(rows[i], c), style: plain),
                           ],
@@ -85,12 +72,10 @@ Widget fabricCompare(BuildContext context, FabricBinding view) {
         final weights = [
           for (var c = 0; c < cols.length; c++)
             8 +
-                ([cols, ...rows].fold<int>(
-                          0,
-                          (n, r) => n + cell(r, c).characters.length,
-                        ) ~/
-                        (rows.length + 1))
-                    .clamp(0, 24),
+                ([cols, ...rows].fold<int>(0, (n, r) => n + cell(r, c).characters.length) ~/ (rows.length + 1)).clamp(
+                  0,
+                  24,
+                ),
         ];
         Widget line(List<String> values, int? index) {
           final cells = Row(
@@ -100,23 +85,14 @@ Widget fabricCompare(BuildContext context, FabricBinding view) {
                 Expanded(
                   flex: weights[c],
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Space.md,
-                      vertical: Space.sm + Space.xxs,
-                    ),
-                    child: view.markdown(
-                      cell(values, c),
-                      style: index == null ? muted : (c == 0 ? strong : plain),
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm + Space.xxs),
+                    child: view.markdown(cell(values, c), style: index == null ? muted : (c == 0 ? strong : plain)),
                   ),
                 ),
             ],
           );
           if (index == null) {
-            return ColoredBox(
-              color: cs.onSurface.withValues(alpha: .05),
-              child: cells,
-            );
+            return ColoredBox(color: cs.onSurface.withValues(alpha: .05), child: cells);
           }
           return Material(
             color: picked == '$index' ? highlight : Colors.transparent,
@@ -128,20 +104,14 @@ Widget fabricCompare(BuildContext context, FabricBinding view) {
           decoration: fabricSurface(context, radius: Corners.md, tint: .6),
           child: Material(
             type: MaterialType.transparency,
-            shape: RoundedSuperellipseBorder(
-              borderRadius: Corners.all(Corners.md),
-            ),
+            shape: RoundedSuperellipseBorder(borderRadius: Corners.all(Corners.md)),
             clipBehavior: Clip.antiAlias,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 line(cols, null),
                 for (var i = 0; i < rows.length; i++) ...[
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: cs.outlineVariant.withValues(alpha: .6),
-                  ),
+                  Divider(height: 1, thickness: 1, color: cs.outlineVariant.withValues(alpha: .6)),
                   line(rows[i], i),
                 ],
               ],
@@ -158,9 +128,7 @@ Widget fabricCompare(BuildContext context, FabricBinding view) {
             DecoratedBox(
               decoration: ShapeDecoration(
                 color: cs.tertiaryContainer,
-                shape: RoundedSuperellipseBorder(
-                  borderRadius: Corners.all(Corners.md),
-                ),
+                shape: RoundedSuperellipseBorder(borderRadius: Corners.all(Corners.md)),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(Space.md),
@@ -169,21 +137,14 @@ Widget fabricCompare(BuildContext context, FabricBinding view) {
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(top: Space.xxs),
-                      child: Icon(
-                        Icons.balance_rounded,
-                        size: 18,
-                        color: cs.onTertiaryContainer,
-                      ),
+                      child: Icon(Icons.balance_rounded, size: 18, color: cs.onTertiaryContainer),
                     ),
                     const SizedBox(width: Space.sm),
                     Expanded(
                       child: view.markdown(
                         verdict,
                         selectable: verdictLast,
-                        style: TextStyle(
-                          height: 1.45,
-                          color: cs.onTertiaryContainer,
-                        ),
+                        style: TextStyle(height: 1.45, color: cs.onTertiaryContainer),
                       ),
                     ),
                   ],

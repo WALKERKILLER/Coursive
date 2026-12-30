@@ -9,19 +9,23 @@ import 'study_brush.dart';
 import 'study_geometry.dart';
 
 enum InkSpace {
-  world('world'),pdf('pdf_page_norm'),markdown('md_doc_local');
+  world('world'),
+  pdf('pdf_page_norm'),
+  markdown('md_doc_local');
+
   const InkSpace(this.wire);
   final String wire;
-  static InkSpace parse(Object? value)=>value==null?world:values.firstWhere((s)=>s.wire==value,orElse:()=>throw const FormatException('InkSpace'));
+  static InkSpace parse(Object? value) => value == null
+      ? world
+      : values.firstWhere((s) => s.wire == value, orElse: () => throw const FormatException('InkSpace'));
 }
+
 class InkPoint {
   const InkPoint(this.p, this.pressure);
   final Offset p;
   final double pressure;
-  static InkPoint lerp(InkPoint a, InkPoint b, double t) => InkPoint(
-    Offset.lerp(a.p, b.p, t)!,
-    a.pressure + (b.pressure - a.pressure) * t,
-  );
+  static InkPoint lerp(InkPoint a, InkPoint b, double t) =>
+      InkPoint(Offset.lerp(a.p, b.p, t)!, a.pressure + (b.pressure - a.pressure) * t);
   List<double> json() => [p.dx, p.dy, pressure];
 }
 
@@ -29,8 +33,7 @@ class InkPoint {
 /// the byte count instead of traversing two heap objects per sample. Doubles
 /// retain their exact precision. Never retained in the document or its history.
 class PackedInkPoints extends ListBase<InkPoint> {
-  PackedInkPoints(List<InkPoint> source)
-    : data = Float64List(source.length * 3) {
+  PackedInkPoints(List<InkPoint> source) : data = Float64List(source.length * 3) {
     for (var n = 0, offset = 0; n < source.length; n++) {
       final sample = source[n];
       data[offset++] = sample.p.dx;
@@ -44,11 +47,9 @@ class PackedInkPoints extends ListBase<InkPoint> {
   @override
   set length(int value) => throw UnsupportedError('read only');
   @override
-  InkPoint operator [](int i) =>
-      InkPoint(Offset(data[i * 3], data[i * 3 + 1]), data[i * 3 + 2]);
+  InkPoint operator [](int i) => InkPoint(Offset(data[i * 3], data[i * 3 + 1]), data[i * 3 + 2]);
   @override
-  void operator []=(int i, InkPoint point) =>
-      throw UnsupportedError('read only');
+  void operator []=(int i, InkPoint point) => throw UnsupportedError('read only');
 }
 
 class StudyStroke {
@@ -61,7 +62,7 @@ class StudyStroke {
     this.tool = 'pen',
     this.anchor = '',
     this.page = 0,
-    this.space=InkSpace.world,
+    this.space = InkSpace.world,
     String? gesture,
     this.brush,
   }) : gesture = gesture ?? id;
@@ -73,22 +74,57 @@ class StudyStroke {
   final double width;
   final StudyBrush? brush;
 
-  static const defaultColor=0xff1f3b91;
-  factory StudyStroke.pdf(int page,List<Offset> samples,{String? id,String? gesture,String documentId='',String layer='main',int argb=defaultColor,double width=.003,bool square=false,bool marker=false,List? pressures,StudyBrush? brush})=>StudyStroke(
-    id:id??studyId(),anchor:documentId,page:page,layer:layer,gesture:gesture,
-    color:argb,width:width,tool:marker?'highlighter':'pen',space:InkSpace.pdf,
-    brush:brush??StudyBrush(squareTip:square,family:marker?'highlighter':'ballpoint',pressure:0),
-    points:[for(final (i,p) in samples.indexed)InkPoint(p,pressures!=null&&i<pressures.length?(pressures[i] as num).toDouble().clamp(0,1):1)],
+  static const defaultColor = 0xff1f3b91;
+  factory StudyStroke.pdf(
+    int page,
+    List<Offset> samples, {
+    String? id,
+    String? gesture,
+    String documentId = '',
+    String layer = 'main',
+    int argb = defaultColor,
+    double width = .003,
+    bool square = false,
+    bool marker = false,
+    List? pressures,
+    StudyBrush? brush,
+  }) => StudyStroke(
+    id: id ?? studyId(),
+    anchor: documentId,
+    page: page,
+    layer: layer,
+    gesture: gesture,
+    color: argb,
+    width: width,
+    tool: marker ? 'highlighter' : 'pen',
+    space: InkSpace.pdf,
+    brush: brush ?? StudyBrush(squareTip: square, family: marker ? 'highlighter' : 'ballpoint', pressure: 0),
+    points: [
+      for (final (i, p) in samples.indexed)
+        InkPoint(p, pressures != null && i < pressures.length ? (pressures[i] as num).toDouble().clamp(0, 1) : 1),
+    ],
   );
   double sampleWidth(int i) {
-    if(marker)return width;
-    final p=points[i].pressure;
-    return width*(brush?.radiusScale(p)??(.35+.65*p));
+    if (marker) return width;
+    final p = points[i].pressure;
+    return width * (brush?.radiusScale(p) ?? (.35 + .65 * p));
   }
-  bool get square=>brush?.squareTip??false;
-  bool get marker=>tool=='highlighter';
-  Map<String,dynamic> pdfAnnotation()=>{'id':id,'gesture':gesture,'page':page,'width':width,'argb':color,'square':square,'marker':marker,
-    'points':[for(final p in points)[p.p.dx,p.p.dy]],'pressure':[for(final p in points)p.pressure]};
+
+  bool get square => brush?.squareTip ?? false;
+  bool get marker => tool == 'highlighter';
+  Map<String, dynamic> pdfAnnotation() => {
+    'id': id,
+    'gesture': gesture,
+    'page': page,
+    'width': width,
+    'argb': color,
+    'square': square,
+    'marker': marker,
+    'points': [
+      for (final p in points) [p.p.dx, p.p.dy],
+    ],
+    'pressure': [for (final p in points) p.pressure],
+  };
   Path? _path;
   Size? _pathSize;
   int _builtPoints = 0;
@@ -135,7 +171,8 @@ class StudyStroke {
     String? layer,
     String? gesture,
     String? anchor,
-    int? page,InkSpace? space,
+    int? page,
+    InkSpace? space,
     StudyBrush? brush,
   }) => StudyStroke(
     id: id ?? this.id,
@@ -145,7 +182,8 @@ class StudyStroke {
     width: width ?? this.width,
     tool: tool,
     anchor: anchor ?? this.anchor,
-    page: page??this.page,space:space??this.space,
+    page: page ?? this.page,
+    space: space ?? this.space,
     gesture: gesture ?? this.gesture,
     brush: brush ?? this.brush,
   );
@@ -173,22 +211,15 @@ class StudyStroke {
 
   /// Record the original samples once, into either a batch or a direct replay.
   void recordInk(Canvas canvas, {bool dark = false}) {
-    paintInk(
-      canvas,
-      points,
-      color,
-      width,
-      tool,
-      brush: brush,
-      darkPaper: dark,
-    );
+    paintInk(canvas, points, color, width, tool, brush: brush, darkPaper: dark);
   }
 
   Map<String, dynamic> json() => {
     'id': id,
     'layer': layer,
-    if(space!=InkSpace.world)'space':space.wire,
-    if(space==InkSpace.pdf && points.any((p)=>p.p.dx<0||p.p.dx>1||p.p.dy<0||p.p.dy>1))'margin_domain':true,
+    if (space != InkSpace.world) 'space': space.wire,
+    if (space == InkSpace.pdf && points.any((p) => p.p.dx < 0 || p.p.dx > 1 || p.p.dy < 0 || p.p.dy > 1))
+      'margin_domain': true,
     'anchor': anchor,
     'page': page,
     'gesture': gesture,
@@ -201,7 +232,7 @@ class StudyStroke {
   factory StudyStroke.fromJson(Map m) => StudyStroke(
     id: '${m['id']}',
     layer: '${m['layer']}',
-    space:InkSpace.parse(m['space']),
+    space: InkSpace.parse(m['space']),
     anchor: '${m['anchor'] ?? ''}',
     page: (m['page'] as num? ?? 0).toInt(),
     gesture: m['gesture'] as String?,
@@ -211,10 +242,7 @@ class StudyStroke {
     tool: '${m['tool']}',
     points: [
       for (final p in m['points'] as List)
-        InkPoint(
-          Offset(studyNumber(p[0]), studyNumber(p[1])),
-          studyNumber(p[2], .5),
-        ),
+        InkPoint(Offset(studyNumber(p[0]), studyNumber(p[1])), studyNumber(p[2], .5)),
     ],
   );
 }
@@ -226,16 +254,12 @@ int inkOnDark(int color, [String tool = 'pen']) {
   if (tool == 'highlighter') return color;
   final hsl = HSLColor.fromColor(Color(color));
   if (hsl.lightness >= .55) return color;
-  return hsl
-      .withLightness((1 - hsl.lightness).clamp(.74, .92))
-      .toColor()
-      .toARGB32();
+  return hsl.withLightness((1 - hsl.lightness).clamp(.74, .92)).toColor().toARGB32();
 }
 
 /// Whether ink anchored to [type] sits on a printed page (PDF, image) that
 /// keeps its light background in dark mode.
-bool studyOnPrintedPage(String? type) =>
-    type == 'pdf' || type == 'pdfdoc' || type == 'image';
+bool studyOnPrintedPage(String? type) => type == 'pdf' || type == 'pdfdoc' || type == 'image';
 
 double sampleInkWidth(double width, StudyBrush? brush, double a, double b) {
   final pressure = (a + b) * .5;
@@ -244,11 +268,7 @@ double sampleInkWidth(double width, StudyBrush? brush, double a, double b) {
 
 /// Arc-length at segment midpoints is independent of sample density.
 /// Preserve punctuation and very short marks at their original pressure.
-List<double>? taperProfile(
-  List<InkPoint> points,
-  double width,
-  StudyBrush? brush,
-) {
+List<double>? taperProfile(List<InkPoint> points, double width, StudyBrush? brush) {
   if (brush == null || !brush.tapered || points.length < 3) return null;
   final arc = List<double>.filled(points.length, 0);
   for (var i = 1; i < points.length; i++) {
@@ -265,8 +285,7 @@ List<double>? taperProfile(
 
   for (var i = arc.length - 1; i > 0; i--) {
     final mid = (arc[i] + arc[i - 1]) * .5;
-    arc[i] =
-        weight(mid, brush.taperStart) * weight(total - mid, brush.taperEnd);
+    arc[i] = weight(mid, brush.taperStart) * weight(total - mid, brush.taperEnd);
   }
   return arc;
 }
@@ -288,25 +307,19 @@ void paintInk(
         .withValues(alpha: brush?.opacity ?? (tool == 'highlighter' ? .3 : 1))
     // The live tail is a transparent overlay. Only the retained light
     // paper has a backing color against which to darken a marker.
-    ..blendMode = tool == 'highlighter' && !darkPaper && !live
-        ? BlendMode.darken
-        : BlendMode.srcOver
+    ..blendMode = tool == 'highlighter' && !darkPaper && !live ? BlendMode.darken : BlendMode.srcOver
     ..strokeCap = brush?.squareTip == true ? StrokeCap.square : StrokeCap.round
     ..strokeJoin = StrokeJoin.round;
   if (points.length == 1) {
     if (tool == 'highlighter' && brush?.squareTip == true) {
-      canvas.drawRect(
-        Rect.fromCenter(center: points.first.p, width: width, height: width),
-        paint,
-      );
+      canvas.drawRect(Rect.fromCenter(center: points.first.p, width: width, height: width), paint);
     } else {
       canvas.drawCircle(points.first.p, width * .5, paint);
     }
     return;
   }
   if (tool == 'highlighter') {
-    final path =
-        markerPath ?? (Path()..moveTo(points.first.p.dx, points.first.p.dy));
+    final path = markerPath ?? (Path()..moveTo(points.first.p.dx, points.first.p.dy));
     if (markerPath == null) {
       for (final point in points.skip(1)) {
         path.lineTo(point.p.dx, point.p.dy);
@@ -324,19 +337,14 @@ void paintInk(
   // round-joined path. Submit it once, including when replaying legacy ink.
   final taper = taperProfile(points, width, brush);
   final fixedWidth =
-      brush?.family == 'ballpoint' ||
-      brush?.pressure == 0 ||
-      points.every((p) => p.pressure == points.first.pressure);
+      brush?.family == 'ballpoint' || brush?.pressure == 0 || points.every((p) => p.pressure == points.first.pressure);
   if (taper == null &&
       fixedWidth &&
       brush?.family != 'pencil' &&
       brush?.squareTip != true &&
       (brush?.opacity ?? 1) == 1 &&
       points.length > 2) {
-    paint.strokeWidth =
-        width *
-        (brush?.radiusScale(points.first.pressure) ??
-            (.35 + .65 * points.first.pressure));
+    paint.strokeWidth = width * (brush?.radiusScale(points.first.pressure) ?? (.35 + .65 * points.first.pressure));
     final path = Path()..moveTo(points.first.p.dx, points.first.p.dy);
     var hasLength = false;
     for (final p in points.skip(1)) {
@@ -352,19 +360,14 @@ void paintInk(
   }
   // Adjacent pressure samples with nearly identical radii share a stroked
   // path. The original samples still drive editing, export and subsequent zoom.
-  if (points.length >= 4 &&
-      brush?.family != 'pencil' &&
-      brush?.squareTip != true &&
-      (brush?.opacity ?? 1) == 1) {
+  if (points.length >= 4 && brush?.family != 'pencil' && brush?.squareTip != true && (brush?.opacity ?? 1) == 1) {
     final tolerance = math.min(.06, width * .025);
     var path = Path()..moveTo(points.first.p.dx, points.first.p.dy);
     double? runWidth;
     paint.style = PaintingStyle.stroke;
     for (var i = 1; i < points.length; i++) {
       final a = points[i - 1], b = points[i];
-      final next =
-          sampleInkWidth(width, brush, a.pressure, b.pressure) *
-          (taper?[i] ?? 1);
+      final next = sampleInkWidth(width, brush, a.pressure, b.pressure) * (taper?[i] ?? 1);
       if (runWidth != null && (runWidth - next).abs() > tolerance) {
         canvas.drawPath(path, paint..strokeWidth = runWidth);
         path = Path()..moveTo(a.p.dx, a.p.dy);
@@ -377,23 +380,12 @@ void paintInk(
     return;
   }
   for (var i = 1; i < points.length; i++) {
-    paint.strokeWidth =
-        sampleInkWidth(
-          width,
-          brush,
-          points[i - 1].pressure,
-          points[i].pressure,
-        ) *
-        (taper?[i] ?? 1);
+    paint.strokeWidth = sampleInkWidth(width, brush, points[i - 1].pressure, points[i].pressure) * (taper?[i] ?? 1);
     canvas.drawLine(points[i - 1].p, points[i].p, paint);
     if (brush?.family == 'pencil') {
       final delta = points[i].p - points[i - 1].p;
       if (delta.distance > 0) {
-        final normal =
-            Offset(-delta.dy, delta.dx) /
-            delta.distance *
-            paint.strokeWidth *
-            .22;
+        final normal = Offset(-delta.dy, delta.dx) / delta.distance * paint.strokeWidth * .22;
         final grain = Paint()
           ..color = Color(color).withValues(alpha: brush!.opacity * .18)
           ..strokeWidth = math.max(.25, width * .08);
@@ -420,9 +412,7 @@ Path studyStrokeOutline(StudyStroke stroke) {
         (taper?[i] ?? 1) *
         stroke.width /
         2 *
-        (stroke.tool == 'highlighter'
-            ? 1
-            : stroke.brush?.radiusScale(pressure) ?? (.35 + .65 * pressure));
+        (stroke.tool == 'highlighter' ? 1 : stroke.brush?.radiusScale(pressure) ?? (.35 + .65 * pressure));
     final delta = b.p - a.p;
     if (delta.distance == 0) {
       outline.addOval(Rect.fromCircle(center: a.p, radius: radius));
@@ -431,23 +421,11 @@ Path studyStrokeOutline(StudyStroke stroke) {
     final tangent = delta / delta.distance;
     final normal = Offset(-tangent.dy, tangent.dx) * radius;
     final square = stroke.brush?.squareTip == true;
-    final start =
-        a.p -
-        (square && (stroke.tool != 'highlighter' || i == 1)
-            ? tangent * radius
-            : Offset.zero);
+    final start = a.p - (square && (stroke.tool != 'highlighter' || i == 1) ? tangent * radius : Offset.zero);
     final end =
-        b.p +
-        (square && (stroke.tool != 'highlighter' || i == points.length - 1)
-            ? tangent * radius
-            : Offset.zero);
+        b.p + (square && (stroke.tool != 'highlighter' || i == points.length - 1) ? tangent * radius : Offset.zero);
     // Clockwise contours share a winding with addOval.
-    outline.addPolygon([
-      start - normal,
-      end - normal,
-      end + normal,
-      start + normal,
-    ], true);
+    outline.addPolygon([start - normal, end - normal, end + normal, start + normal], true);
     if (!square || stroke.tool == 'highlighter' && i > 1) {
       outline.addOval(Rect.fromCircle(center: a.p, radius: radius));
     }

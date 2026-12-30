@@ -56,9 +56,9 @@ int heatLevel(num value, List<double> thresholds) {
 /// The five cell colors: an empty step, then four steps toward primary,
 /// computed from the active scheme so dark mode gets its own ramp.
 List<Color> heatColors(ColorScheme cs) => [
-      cs.surfaceContainerHighest,
-      for (final t in const [.3, .52, .76, 1.0]) Color.lerp(cs.surfaceContainerHighest, cs.primary, t)!,
-    ];
+  cs.surfaceContainerHighest,
+  for (final t in const [.3, .52, .76, 1.0]) Color.lerp(cs.surfaceContainerHighest, cs.primary, t)!,
+];
 
 /// Contribution-style calendar heatmap: one column per week, Monday on top.
 class ContributionHeatmap extends StatefulWidget {
@@ -132,7 +132,11 @@ class _ContributionHeatmapState extends State<ContributionHeatmap> {
   void _layout() {
     _today = dayOf(widget.today ?? DateTime.now());
     _weeks = heatWeeks(widget.from, widget.to);
-    _thresholds = heatThresholds([for (final w in _weeks) for (final d in w) if (d != null && !d.isAfter(_today)) widget.value(d)]);
+    _thresholds = heatThresholds([
+      for (final w in _weeks)
+        for (final d in w)
+          if (d != null && !d.isAfter(_today)) widget.value(d),
+    ]);
     if (_hover case (final c, _) when c >= _weeks.length) _hover = null;
     if (_focused case (final c, _) when c >= _weeks.length) _focused = null;
   }
@@ -236,15 +240,21 @@ class _ContributionHeatmapState extends State<ContributionHeatmap> {
           child: SizedBox(
             width: width,
             height: height,
-            child: Stack(clipBehavior: Clip.none, children: [
-              grid,
-              if (tipDay != null && widget.tooltip != null)
-                _HeatTooltip(
-                  content: widget.tooltip!(tipDay),
-                  anchor: Offset(ContributionHeatmap.labelWidth + shown!.$1 * step + widget.cell / 2, ContributionHeatmap.monthHeight + shown.$2 * step),
-                  width: width,
-                ),
-            ]),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                grid,
+                if (tipDay != null && widget.tooltip != null)
+                  _HeatTooltip(
+                    content: widget.tooltip!(tipDay),
+                    anchor: Offset(
+                      ContributionHeatmap.labelWidth + shown!.$1 * step + widget.cell / 2,
+                      ContributionHeatmap.monthHeight + shown.$2 * step,
+                    ),
+                    width: width,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -281,11 +291,18 @@ class _HeatPainter extends CustomPainter {
 
   double get _step => cell + ContributionHeatmap.gap;
 
-  Rect _rect(int c, int r) =>
-      Rect.fromLTWH(ContributionHeatmap.labelWidth + c * _step, ContributionHeatmap.monthHeight + r * _step, cell, cell);
+  Rect _rect(int c, int r) => Rect.fromLTWH(
+    ContributionHeatmap.labelWidth + c * _step,
+    ContributionHeatmap.monthHeight + r * _step,
+    cell,
+    cell,
+  );
 
   void _text(Canvas canvas, String s, Offset at, {bool center = false}) {
-    final tp = TextPainter(text: TextSpan(text: s, style: label), textDirection: textDirection)..layout();
+    final tp = TextPainter(
+      text: TextSpan(text: s, style: label),
+      textDirection: textDirection,
+    )..layout();
     tp.paint(canvas, center ? at - Offset(0, tp.height / 2) : at);
   }
 
@@ -316,23 +333,45 @@ class _HeatPainter extends CustomPainter {
         final d = weeks[c][r];
         if (d == null || d.isAfter(today)) continue;
         final rr = RRect.fromRectAndRadius(_rect(c, r), radius);
-        canvas.drawRRect(rr, paint..color = colors[level(d)]..style = PaintingStyle.fill);
-        if (d == today) canvas.drawRRect(rr.inflate(1), Paint()..color = todayRing..style = PaintingStyle.stroke..strokeWidth = 1.5);
+        canvas.drawRRect(
+          rr,
+          paint
+            ..color = colors[level(d)]
+            ..style = PaintingStyle.fill,
+        );
+        if (d == today) {
+          canvas.drawRRect(
+            rr.inflate(1),
+            Paint()
+              ..color = todayRing
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5,
+          );
+        }
       }
     }
     for (final p in [focused, hover]) {
       if (p == null) continue;
-      canvas.drawRRect(RRect.fromRectAndRadius(_rect(p.$1, p.$2), radius).inflate(1.5),
-          Paint()..color = focusRing..style = PaintingStyle.stroke..strokeWidth = 2);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(_rect(p.$1, p.$2), radius).inflate(1.5),
+        Paint()
+          ..color = focusRing
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
     }
   }
 
   @override
-  SemanticsBuilderCallback get semanticsBuilder => (size) => [
+  SemanticsBuilderCallback get semanticsBuilder =>
+      (size) => [
         for (var c = 0; c < weeks.length; c++)
           for (var r = 0; r < 7; r++)
             if (weeks[c][r] case final d? when !d.isAfter(today))
-              CustomPainterSemantics(rect: _rect(c, r), properties: SemanticsProperties(label: describe(d), textDirection: textDirection)),
+              CustomPainterSemantics(
+                rect: _rect(c, r),
+                properties: SemanticsProperties(label: describe(d), textDirection: textDirection),
+              ),
       ];
 
   @override
@@ -365,10 +404,18 @@ class _HeatTooltip extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, Space.sm),
             decoration: BoxDecoration(color: cs.inverseSurface, borderRadius: Corners.all(Corners.sm)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(content.$1, style: tt.labelMedium?.copyWith(color: cs.onInverseSurface)),
-              for (final l in content.$2) Padding(padding: const EdgeInsets.only(top: 2), child: Text(l, style: figs)),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(content.$1, style: tt.labelMedium?.copyWith(color: cs.onInverseSurface)),
+                for (final l in content.$2)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(l, style: figs),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -386,19 +433,22 @@ class HeatLegend extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final style = Theme.of(context).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant);
     return ExcludeSemantics(
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text(l10n.heatmapLess, style: style),
-        const SizedBox(width: Space.xs),
-        for (final c in heatColors(cs))
-          Container(
-            width: cell,
-            height: cell,
-            margin: const EdgeInsets.symmetric(horizontal: ContributionHeatmap.gap / 2),
-            decoration: BoxDecoration(color: c, borderRadius: Corners.all(math.min(3, cell / 4))),
-          ),
-        const SizedBox(width: Space.xs),
-        Text(l10n.heatmapMore, style: style),
-      ]),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(l10n.heatmapLess, style: style),
+          const SizedBox(width: Space.xs),
+          for (final c in heatColors(cs))
+            Container(
+              width: cell,
+              height: cell,
+              margin: const EdgeInsets.symmetric(horizontal: ContributionHeatmap.gap / 2),
+              decoration: BoxDecoration(color: c, borderRadius: Corners.all(math.min(3, cell / 4))),
+            ),
+          const SizedBox(width: Space.xs),
+          Text(l10n.heatmapMore, style: style),
+        ],
+      ),
     );
   }
 }

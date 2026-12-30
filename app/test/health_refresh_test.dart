@@ -44,21 +44,18 @@ void main() {
     expect(updates, 1);
   });
 
-  test(
-    'disconnect during a probe leaves the last health snapshot intact',
-    () async {
-      final client = FakeApi();
-      final app = _EmbeddedApp(client)..health = {'ffmpeg': true};
-      addTearDown(client.close);
-      addTearDown(app.dispose);
+  test('disconnect during a probe leaves the last health snapshot intact', () async {
+    final client = FakeApi();
+    final app = _EmbeddedApp(client)..health = {'ffmpeg': true};
+    addTearDown(client.close);
+    addTearDown(app.dispose);
 
-      final pending = app.refreshHealth();
-      app.client = null;
-      final reads = app.reads;
-      client.read!.complete({'ffmpeg': false});
-      await pending;
-      expect(app.health['ffmpeg'], isTrue);
-      expect(app.reads, reads);
-    },
-  );
+    final pending = app.refreshHealth();
+    app.client = null;
+    final reads = app.reads;
+    client.read!.complete({'ffmpeg': false});
+    await pending;
+    expect(app.health['ffmpeg'], isTrue);
+    expect(app.reads, reads);
+  });
 }

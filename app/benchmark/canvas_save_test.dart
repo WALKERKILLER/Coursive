@@ -23,11 +23,7 @@ void main() {
       if (i >= 3) worker.add(clock.elapsedMicroseconds);
       expect(data, expected);
     }
-    for (final (name, samples) in [
-      ('synchronous', sync),
-      ('dispatch', dispatch),
-      ('end-to-end', worker),
-    ]) {
+    for (final (name, samples) in [('synchronous', sync), ('dispatch', dispatch), ('end-to-end', worker)]) {
       samples.sort();
       debugPrint(
         'SAVE $name mean_us=${samples.reduce((a, b) => a + b) / samples.length} p95_us=${samples[(samples.length * .95).ceil() - 1]} p99_us=${samples[(samples.length * .99).ceil() - 1]}',

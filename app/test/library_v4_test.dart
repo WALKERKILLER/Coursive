@@ -7,9 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('v4 fixture has readable links, passages and review history', () {
-    final data = jsonDecode(
-      File('../daemon/internal/testfixture/v4/library.json').readAsStringSync(),
-    );
+    final data = jsonDecode(File('../daemon/internal/testfixture/v4/library.json').readAsStringSync());
     for (final link in data['links'] as Iterable<dynamic>) {
       expect(CoursiveRef.parse(link as String), isNotNull, reason: link as String?);
     }

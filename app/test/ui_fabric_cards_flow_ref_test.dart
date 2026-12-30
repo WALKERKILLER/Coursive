@@ -45,20 +45,13 @@ void main() {
   });
   for (final reduced in [true, false]) {
     testWidgets('flip and arrow navigation, reduced=$reduced', (t) async {
-      final host = UiFabricContext(
-        UiFabricSurface.reader,
-        scopeId: 'a',
-        store: UiFabricSessionStore(),
-      );
+      final host = UiFabricContext(UiFabricSurface.reader, scopeId: 'a', store: UiFabricSessionStore());
       await t.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: MediaQuery(
               data: MediaQueryData(disableAnimations: reduced),
-              child: CoursiveMarkdown(
-                '```ui:cards\nfront | back\nnext | definition\n```',
-                fabric: host,
-              ),
+              child: CoursiveMarkdown('```ui:cards\nfront | back\nnext | definition\n```', fabric: host),
             ),
           ),
         ),
@@ -96,126 +89,108 @@ void main() {
     await t.pump();
     expect(
       find.byWidgetPredicate(
-        (w) =>
-            w is Material &&
-            w.color ==
-                Theme.of(t.element(find.byType(Scaffold)))
-                    .colorScheme
-                    .primaryContainer,
+        (w) => w is Material && w.color == Theme.of(t.element(find.byType(Scaffold))).colorScheme.primaryContainer,
       ),
       findsNWidgets(3),
     );
     await t.tap(find.byType(TimestampChip));
     expect(seek, 80);
   });
-  testWidgets(
-    'turn-bound references resolve only authorized data and revoke a disabled plugin',
-    (t) async {
-      final store = PluginStore(AppState(DaemonService()))
-        ..installed = [
-          {
-            'id': 'demo',
-            'state': 'enabled',
-            'views': ['checklist'],
+  testWidgets('turn-bound references resolve only authorized data and revoke a disabled plugin', (t) async {
+    final store = PluginStore(AppState(DaemonService()))
+      ..installed = [
+        {
+          'id': 'demo',
+          'state': 'enabled',
+          'views': ['checklist'],
+        },
+      ];
+    final message = ChatMessageModel(
+      onAction: (_) {},
+      blocks: [
+        ChatBlock.tool(id: 'a', name: 'create_quiz')
+          ..details = {
+            'quiz': {'id': 'q', 'title': 'Practice', 'count': 1},
           },
-        ];
-      final message = ChatMessageModel(
-        onAction: (_) {},
-        blocks: [
-          ChatBlock.tool(id: 'a', name: 'create_quiz')
-            ..details = {
-              'quiz': {'id': 'q', 'title': 'Practice', 'count': 1},
+        ChatBlock.tool(id: 'b', name: 'generate_timeline')
+          ..details = {
+            'lecture_id': 'lec',
+            'timeline': [
+              {'start_ms': 0, 'title': 'Intro'},
+            ],
+          },
+        ChatBlock.tool(id: 'c', name: 'demo__list')
+          ..details = {
+            'view': {
+              'plugin': 'demo',
+              'kind': 'checklist',
+              'data': {'items': <dynamic>[]},
             },
-          ChatBlock.tool(id: 'b', name: 'generate_timeline')
-            ..details = {
-              'lecture_id': 'lec',
-              'timeline': [
-                {'start_ms': 0, 'title': 'Intro'},
+          },
+      ],
+    );
+    final md = [
+      for (final ref in ['quiz:q', 'timeline:lec', 'plugin:c', 'quiz:other'])
+        '```ui:ref\nkind: ${ref.split(':').first} id: ${ref.split(':').last}\n```',
+    ].join('\n');
+    message.blocks.add(ChatBlock.text(md));
+    Widget build() => ChangeNotifierProvider.value(
+      value: store,
+      child: MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(child: ChatMessageView(model: message, busy: false)),
+        ),
+      ),
+    );
+    await t.pumpWidget(build());
+    expect(find.byType(QuizCard), findsOneWidget);
+    expect(find.byType(AssistantOutlineCard), findsOneWidget);
+    expect(find.byType(PluginView), findsOneWidget);
+    expect(find.text('无法在此处查看该内容'), findsOneWidget);
+    store.installed.clear();
+    await t.pumpWidget(build());
+    expect(find.byType(PluginView), findsNothing);
+  });
+  testWidgets('declarative math, sample charts and refs retain action and size boundaries', (t) async {
+    var action = '';
+    Widget build(int limit) => MaterialApp(
+      home: Scaffold(
+        body: DeclarativeRenderer(
+          maxText: limit,
+          onAction: (a, _) => action = a,
+          document: {
+            'body': {
+              'type': 'column',
+              'children': [
+                {'type': 'math', 'tex': 'x^2'},
+                {
+                  'type': 'chart',
+                  'values': [2, 4, 1],
+                },
+                {'type': 'mediaRef', 'time': '00:20', 'action': 'seek'},
+                {
+                  'type': 'sourceRef',
+                  'label': 'source',
+                  'onPress': {'action': 'read'},
+                },
+                {'type': 'sourceRef', 'label': 'odd', 'action': 'open', 'onPress': 'bad'},
               ],
             },
-          ChatBlock.tool(id: 'c', name: 'demo__list')
-            ..details = {
-              'view': {
-                'plugin': 'demo',
-                'kind': 'checklist',
-                'data': {'items': <dynamic>[]},
-              },
-            },
-        ],
-      );
-      final md = [
-        for (final ref in ['quiz:q', 'timeline:lec', 'plugin:c', 'quiz:other'])
-          '```ui:ref\nkind: ${ref.split(':').first} id: ${ref.split(':').last}\n```',
-      ].join('\n');
-      message.blocks.add(ChatBlock.text(md));
-      Widget build() => ChangeNotifierProvider.value(
-        value: store,
-        child: MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: ChatMessageView(model: message, busy: false),
-            ),
-          ),
+          },
         ),
-      );
-      await t.pumpWidget(build());
-      expect(find.byType(QuizCard), findsOneWidget);
-      expect(find.byType(AssistantOutlineCard), findsOneWidget);
-      expect(find.byType(PluginView), findsOneWidget);
-      expect(find.text('无法在此处查看该内容'), findsOneWidget);
-      store.installed.clear();
-      await t.pumpWidget(build());
-      expect(find.byType(PluginView), findsNothing);
-    },
-  );
-  testWidgets(
-    'declarative math, sample charts and refs retain action and size boundaries',
-    (t) async {
-      var action = '';
-      Widget build(int limit) => MaterialApp(
-        home: Scaffold(
-          body: DeclarativeRenderer(
-            maxText: limit,
-            onAction: (a, _) => action = a,
-            document: {
-              'body': {
-                'type': 'column',
-                'children': [
-                  {'type': 'math', 'tex': 'x^2'},
-                  {
-                    'type': 'chart',
-                    'values': [2, 4, 1],
-                  },
-                  {'type': 'mediaRef', 'time': '00:20', 'action': 'seek'},
-                  {
-                    'type': 'sourceRef',
-                    'label': 'source',
-                    'onPress': {'action': 'read'},
-                  },
-                  {
-                    'type': 'sourceRef',
-                    'label': 'odd',
-                    'action': 'open',
-                    'onPress': 'bad',
-                  },
-                ],
-              },
-            },
-          ),
-        ),
-      );
-      await t.pumpWidget(build(20));
-      expect(find.byType(FabricMath), findsOneWidget);
-      expect(find.byType(FabricSeries), findsOneWidget);
-      await t.tap(find.byType(TimestampChip));
-      expect(action, 'seek');
-      await t.tap(find.byType(RefChip).first);
-      expect(action, 'read');
-      await t.tap(find.text('odd'));
-      expect(action, 'open');
-      expect(t.takeException(), isNull);
-      await t.pumpWidget(build(1));
-      expect(find.byType(DeclarativeErrorView), findsOneWidget);
-    },
-  );
+      ),
+    );
+    await t.pumpWidget(build(20));
+    expect(find.byType(FabricMath), findsOneWidget);
+    expect(find.byType(FabricSeries), findsOneWidget);
+    await t.tap(find.byType(TimestampChip));
+    expect(action, 'seek');
+    await t.tap(find.byType(RefChip).first);
+    expect(action, 'read');
+    await t.tap(find.text('odd'));
+    expect(action, 'open');
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(build(1));
+    expect(find.byType(DeclarativeErrorView), findsOneWidget);
+  });
 }

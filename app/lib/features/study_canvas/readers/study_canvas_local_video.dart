@@ -184,10 +184,7 @@ class CanvasLocalVideoState extends State<CanvasLocalVideo> {
             children: [
               Text(l10n.studyVideoUnavailable),
               if (widget.onUnavailable != null)
-                TextButton(
-                  onPressed: widget.onUnavailable,
-                  child: Text(l10n.studyShelfTranscript),
-                ),
+                TextButton(onPressed: widget.onUnavailable, child: Text(l10n.studyShelfTranscript)),
             ],
           ),
         );

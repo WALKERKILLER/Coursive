@@ -25,12 +25,9 @@ class HomeCoursesTile extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final latest = app.courses.isEmpty
         ? ''
-        : app.courses
-              .map((c) => c.term)
-              .reduce((a, b) => a.compareTo(b) > 0 ? a : b);
-    final courses =
-        app.courses.where((c) => c.term == latest && !c.hidden).toList()
-          ..sort((a, b) => b.lastLearnAt.compareTo(a.lastLearnAt));
+        : app.courses.map((c) => c.term).reduce((a, b) => a.compareTo(b) > 0 ? a : b);
+    final courses = app.courses.where((c) => c.term == latest && !c.hidden).toList()
+      ..sort((a, b) => b.lastLearnAt.compareTo(a.lastLearnAt));
     final title = latest.isEmpty ? l10n.commonCourses : l10n.homeModuleCourses;
     if (form == TileForm.small) {
       return Material(
@@ -51,19 +48,13 @@ class HomeCoursesTile extends StatelessWidget {
                       : Stack(
                           children: [
                             // The latest courses' glyphs, fanned out.
-                            for (final (i, c)
-                                in courses.take(3).toList().reversed.indexed)
+                            for (final (i, c) in courses.take(3).toList().reversed.indexed)
                               Positioned(
-                                left:
-                                    (math.min(courses.length, 3) - 1 - i) *
-                                    24.0,
+                                left: (math.min(courses.length, 3) - 1 - i) * 24.0,
                                 child: DecoratedBox(
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: cs.surfaceContainerLow,
-                                      width: 2,
-                                    ),
+                                    border: Border.all(color: cs.surfaceContainerLow, width: 2),
                                   ),
                                   child: CourseGlyph(course: c, size: 36),
                                 ),
@@ -101,16 +92,9 @@ class HomeCoursesTile extends StatelessWidget {
           : form.strip
           ? const EdgeInsets.fromLTRB(Space.md, Space.sm, 0, Space.md)
           : const EdgeInsets.fromLTRB(Space.lg, Space.md, 0, Space.lg),
-      action: HomeLink(
-        label: l10n.commonAll,
-        onTap: () => homeGo(Tabs.courses),
-      ),
+      action: HomeLink(label: l10n.commonAll, onTap: () => homeGo(Tabs.courses)),
       child: courses.isEmpty
-          ? HomeEmpty(
-              icon: Icons.school_outlined,
-              text: l10n.homeCoursesEmpty,
-              dense: form.strip,
-            )
+          ? HomeEmpty(icon: Icons.school_outlined, text: l10n.homeCoursesEmpty, dense: form.strip)
           : scrolls
           ? LayoutBuilder(
               builder: (context, c) => HorizontalScroller(
@@ -119,21 +103,12 @@ class HomeCoursesTile extends StatelessWidget {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.only(right: Space.lg),
                   itemCount: courses.length,
-                  separatorBuilder: (_, _) =>
-                      SizedBox(width: form.strip ? Space.sm : Space.md),
+                  separatorBuilder: (_, _) => SizedBox(width: form.strip ? Space.sm : Space.md),
                   itemBuilder: (context, i) => form.strip
-                      ? SizedBox(
-                          width: 212,
-                          child: _CourseRow(course: courses[i]),
-                        )
+                      ? SizedBox(width: 212, child: _CourseRow(course: courses[i]))
                       : SizedBox(
-                          width: i == 0
-                              ? math.min(520.0, c.maxWidth * 0.46)
-                              : 236,
-                          child: _CourseBanner(
-                            course: courses[i],
-                            lead: i == 0,
-                          ),
+                          width: i == 0 ? math.min(520.0, c.maxWidth * 0.46) : 236,
+                          child: _CourseBanner(course: courses[i], lead: i == 0),
                         ),
                 ),
               ),
@@ -142,10 +117,7 @@ class HomeCoursesTile extends StatelessWidget {
               builder: (context, c) {
                 final cols = math.max(1, (c.maxWidth / 220).floor());
                 const row = 56.0, gap = Space.sm;
-                final rows = math.max(
-                  1,
-                  ((c.maxHeight + gap) / (row + gap)).floor(),
-                );
+                final rows = math.max(1, ((c.maxHeight + gap) / (row + gap)).floor());
                 final w = (c.maxWidth - gap * (cols - 1)) / cols;
                 return Wrap(
                   spacing: gap,
@@ -165,8 +137,8 @@ class HomeCoursesTile extends StatelessWidget {
   }
 }
 
-void _openCourse(BuildContext context, Course course) => Navigator.of(context)
-    .push(MaterialPageRoute<void>(builder: (_) => CoursePage(courseId: course.id)));
+void _openCourse(BuildContext context, Course course) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CoursePage(courseId: course.id)));
 
 /// A course in a row: its glyph, title and teacher.
 class _CourseRow extends StatelessWidget {
@@ -193,16 +165,9 @@ class _CourseRow extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Text(course.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.titleSmall),
                     Text(
-                      course.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: tt.titleSmall,
-                    ),
-                    Text(
-                      course.teacher.isNotEmpty
-                          ? course.teacher
-                          : course.termLabel,
+                      course.teacher.isNotEmpty ? course.teacher : course.termLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
@@ -251,17 +216,12 @@ class _CourseBannerState extends State<_CourseBanner> {
       mainAxisAlignment: lead ? MainAxisAlignment.end : MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (lead) ...[
-          CourseGlyph(course: c, size: 40, hover: _hover),
-          const Spacer(),
-        ],
+        if (lead) ...[CourseGlyph(course: c, size: 40, hover: _hover), const Spacer()],
         Text(
           c.title,
           maxLines: lead ? 2 : 1,
           overflow: TextOverflow.ellipsis,
-          style: (lead ? tt.headlineSmall : tt.titleSmall)?.copyWith(
-            fontWeight: lead ? null : FontWeight.w600,
-          ),
+          style: (lead ? tt.headlineSmall : tt.titleSmall)?.copyWith(fontWeight: lead ? null : FontWeight.w600),
         ),
         const SizedBox(height: 2),
         Text(
@@ -283,10 +243,7 @@ class _CourseBannerState extends State<_CourseBanner> {
               ),
             ),
             const SizedBox(width: Space.sm),
-            Text(
-              l10n.courseLectureCount(c.lectureTotal),
-              style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-            ),
+            Text(l10n.courseLectureCount(c.lectureTotal), style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
           ],
         ),
       ],
@@ -299,14 +256,9 @@ class _CourseBannerState extends State<_CourseBanner> {
         curve: Motion.emphasized,
         decoration: BoxDecoration(
           color: _hover
-              ? Color.alphaBlend(
-                  s.primary.withValues(alpha: 0.08),
-                  cs.surfaceContainerHigh,
-                )
+              ? Color.alphaBlend(s.primary.withValues(alpha: 0.08), cs.surfaceContainerHigh)
               : cs.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(
-            _hover ? Corners.xl : Corners.lgIncreased,
-          ),
+          borderRadius: BorderRadius.circular(_hover ? Corners.xl : Corners.lgIncreased),
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -322,12 +274,7 @@ class _CourseBannerState extends State<_CourseBanner> {
                         Expanded(child: art),
                         Expanded(
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              Space.lg,
-                              Space.sm,
-                              Space.md,
-                              Space.sm,
-                            ),
+                            padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.md, Space.sm),
                             child: info,
                           ),
                         ),
@@ -338,12 +285,7 @@ class _CourseBannerState extends State<_CourseBanner> {
                       children: [
                         Expanded(child: art),
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            Space.sm,
-                            Space.sm,
-                            Space.sm,
-                            Space.xs,
-                          ),
+                          padding: const EdgeInsets.fromLTRB(Space.sm, Space.sm, Space.sm, Space.xs),
                           child: info,
                         ),
                       ],

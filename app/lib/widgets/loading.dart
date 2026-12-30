@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
 import '../l10n/l10n.dart';
 
 /// M3 Expressive loading indicator: a rounded "cookie" shape that morphs
@@ -48,7 +49,12 @@ class _ExpressiveLoaderState extends State<ExpressiveLoader> with SingleTickerPr
       ),
     );
     final child = Semantics(label: l10n.commonLoading, child: indicator);
-    if (!widget.contained) return SizedBox.square(dimension: widget.size, child: Center(child: child));
+    if (!widget.contained) {
+      return SizedBox.square(
+        dimension: widget.size,
+        child: Center(child: child),
+      );
+    }
     return Container(
       width: widget.size,
       height: widget.size,
@@ -89,7 +95,12 @@ class _MorphPainter extends CustomPainter {
       final p = center + Offset(math.cos(th + rot), math.sin(th + rot)) * r;
       k == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
     }
-    canvas.drawPath(path..close(), Paint()..color = color..isAntiAlias = true);
+    canvas.drawPath(
+      path..close(),
+      Paint()
+        ..color = color
+        ..isAntiAlias = true,
+    );
   }
 
   @override

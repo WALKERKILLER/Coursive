@@ -40,12 +40,7 @@ class HomeTileFrame extends StatelessWidget {
         padding ??
         (dense
             ? const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, Space.md)
-            : const EdgeInsets.fromLTRB(
-                Space.lg,
-                Space.md,
-                Space.lg,
-                Space.lg,
-              ));
+            : const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.lg));
     return Material(
       color: color ?? cs.surfaceContainerLow,
       borderRadius: BorderRadius.circular(Corners.xl),
@@ -66,8 +61,7 @@ class HomeTileFrame extends StatelessWidget {
                     Expanded(
                       child: Text(
                         title ?? module.title,
-                        style: (dense ? tt.titleSmall : tt.titleMedium)
-                            ?.copyWith(fontWeight: FontWeight.w600),
+                        style: (dense ? tt.titleSmall : tt.titleMedium)?.copyWith(fontWeight: FontWeight.w600),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -97,10 +91,7 @@ class HomeMark extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: cs.secondaryContainer,
-        borderRadius: BorderRadius.circular(Corners.sm),
-      ),
+      decoration: BoxDecoration(color: cs.secondaryContainer, borderRadius: BorderRadius.circular(Corners.sm)),
       child: Icon(icon, size: size * 0.58, color: cs.onSecondaryContainer),
     );
   }
@@ -121,10 +112,7 @@ class HomeLink extends StatelessWidget {
     onPressed: onTap,
     child: Row(
       mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(label),
-        const Icon(Icons.chevron_right_rounded, size: 18),
-      ],
+      children: [Text(label), const Icon(Icons.chevron_right_rounded, size: 18)],
     ),
   );
 }
@@ -132,14 +120,7 @@ class HomeLink extends StatelessWidget {
 /// A quiet line in an empty tile, with a way forward; on one line in a
 /// [dense] strip.
 class HomeEmpty extends StatelessWidget {
-  const HomeEmpty({
-    super.key,
-    required this.icon,
-    required this.text,
-    this.action,
-    this.onAction,
-    this.dense = false,
-  });
+  const HomeEmpty({super.key, required this.icon, required this.text, this.action, this.onAction, this.dense = false});
   final IconData icon;
   final String text;
   final String? action;
@@ -156,9 +137,7 @@ class HomeEmpty extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
     );
-    final button = action == null
-        ? null
-        : TextButton(onPressed: onAction, child: Text(action!));
+    final button = action == null ? null : TextButton(onPressed: onAction, child: Text(action!));
     return Center(
       child: dense
           ? Row(
@@ -240,22 +219,14 @@ class _GlanceState extends State<HomeGlance> {
                       curve: Motion.emphasized,
                       child: CustomPaint(
                         size: const Size.square(40),
-                        painter: HomeShapeFill(
-                          widget.shape,
-                          widget.markColor ?? cs.secondaryContainer,
-                          0,
-                        ),
+                        painter: HomeShapeFill(widget.shape, widget.markColor ?? cs.secondaryContainer, 0),
                         child: SizedBox.square(
                           dimension: 40,
                           child: AnimatedRotation(
                             turns: _hover ? -0.08 : 0,
                             duration: Motion.medium4,
                             curve: Motion.emphasized,
-                            child: Icon(
-                              widget.icon,
-                              size: 20,
-                              color: widget.onMark ?? cs.onSecondaryContainer,
-                            ),
+                            child: Icon(widget.icon, size: 20, color: widget.onMark ?? cs.onSecondaryContainer),
                           ),
                         ),
                       ),
@@ -282,9 +253,7 @@ class _GlanceState extends State<HomeGlance> {
                   widget.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: tt.labelMedium?.copyWith(
-                    color: fg.withValues(alpha: 0.72),
-                  ),
+                  style: tt.labelMedium?.copyWith(color: fg.withValues(alpha: 0.72)),
                 ),
               ],
             ),
@@ -297,35 +266,19 @@ class _GlanceState extends State<HomeGlance> {
 
 /// A short label on a rounded tonal pill.
 class HomePill extends StatelessWidget {
-  const HomePill({
-    super.key,
-    required this.text,
-    required this.color,
-    required this.onColor,
-    this.icon,
-  });
+  const HomePill({super.key, required this.text, required this.color, required this.onColor, this.icon});
   final String text;
   final Color color, onColor;
   final IconData? icon;
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: 3),
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(Corners.full),
-    ),
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(Corners.full)),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (icon != null) ...[
-          Icon(icon, size: 14, color: onColor),
-          const SizedBox(width: 3),
-        ],
-        Text(
-          text,
-          style: Theme.of(context).textTheme.labelMedium
-              ?.copyWith(color: onColor),
-        ),
+        if (icon != null) ...[Icon(icon, size: 14, color: onColor), const SizedBox(width: 3)],
+        Text(text, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: onColor)),
       ],
     ),
   );
@@ -338,11 +291,7 @@ class HomeShapeFill extends CustomPainter {
   final double turn;
   @override
   void paint(Canvas canvas, Size size) => canvas.drawPath(
-    shapePath(
-      shapeRadii(shape),
-      Offset.zero & size,
-      rotation: turn * math.pi * 2,
-    ),
+    shapePath(shapeRadii(shape), Offset.zero & size, rotation: turn * math.pi * 2),
     Paint()..color = color,
   );
   @override

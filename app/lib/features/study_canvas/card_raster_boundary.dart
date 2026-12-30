@@ -97,13 +97,7 @@ class CardRasterPool {
           scope.viewport.visibility.capture != null;
       var slot = _slots[card];
       if (slot == null) {
-        slot = _LessonCard(
-          this,
-          card,
-          immediate ||
-              mounted.contains(card) ||
-              margin.overlaps(card.visualBounds),
-        );
+        slot = _LessonCard(this, card, immediate || mounted.contains(card) || margin.overlaps(card.visualBounds));
         _slots[card] = slot;
         if (canCapture(card)) fresh.add(slot);
       } else {
@@ -120,12 +114,7 @@ class CardRasterPool {
     _warmNext();
   }
 
-  Widget reader(
-    StudyCard card,
-    Widget Function() build,
-    Color paper,
-    Color ink,
-  ) {
+  Widget reader(StudyCard card, Widget Function() build, Color paper, Color ink) {
     final slot = _slots[card];
     if (slot == null) return build();
     return ValueListenableBuilder<bool>(
@@ -136,9 +125,7 @@ class CardRasterPool {
           return build();
         }
         return IgnorePointer(
-          child: RepaintBoundary(
-            child: CustomPaint(painter: _LessonPreview(slot, paper, ink)),
-          ),
+          child: RepaintBoundary(child: CustomPaint(painter: _LessonPreview(slot, paper, ink))),
         );
       },
     );
@@ -170,26 +157,17 @@ class CardRasterPool {
   }
 
   int _edge(StudyCard card, Rect view) => view.overlaps(card.visualBounds)
-      ? (card.rect.size.longestSide * pixelRatio * scope.document!.zoom)
-            .ceil()
-            .clamp(1024, 1536)
+      ? (card.rect.size.longestSide * pixelRatio * scope.document!.zoom).ceil().clamp(1024, 1536)
       : 1024;
 
-  Future<void> _restore(
-    StudyDocument d,
-    List<_LessonCard> slots,
-    Rect view,
-  ) async {
+  Future<void> _restore(StudyDocument d, List<_LessonCard> slots, Rect view) async {
     final edit = d.edit;
     final edges = [for (final s in slots) _edge(s.card, view)];
     try {
       // Start hashing alongside the initial layout and the platform lookup.
       final (available, keys) = await (
         _disk.available(),
-        compute(rasterKeys, [
-          for (final (i, s) in slots.indexed)
-            rasterContent(d, s.card, _appearance, edges[i]),
-        ]),
+        compute(rasterKeys, [for (final (i, s) in slots.indexed) rasterContent(d, s.card, _appearance, edges[i])]),
       ).wait;
       if (!available || _disposed || d != _lesson || d.edit != edit) return;
       int cursor = 0;
@@ -244,18 +222,9 @@ class CardRasterPool {
         final image = face._image!;
         final d = _lesson!;
         final edit = d.edit;
-        bool valid() =>
-            _idle &&
-            d == _lesson &&
-            d.edit == edit &&
-            face.attached &&
-            face._image == image &&
-            face._ready;
+        bool valid() => _idle && d == _lesson && d.edit == edit && face.attached && face._image == image && face._ready;
         final edge = (face.size.longestSide * face._scale).round();
-        final key = await compute(
-          rasterKey,
-          rasterContent(d, face.card, _appearance, edge),
-        );
+        final key = await compute(rasterKey, rasterContent(d, face.card, _appearance, edge));
         if (!valid()) {
           if (face._image == image) face._unsaved = true;
           break;
@@ -319,10 +288,7 @@ class CardRasterPool {
     final binding = WidgetsBinding.instance;
     binding.addPostFrameCallback((_) {
       _queued = false;
-      if (_disposed ||
-          _faces.isEmpty ||
-          !scope.mounted ||
-          scope.document == null) {
+      if (_disposed || _faces.isEmpty || !scope.mounted || scope.document == null) {
         return;
       }
       if (!_busy) {
@@ -374,10 +340,7 @@ class CardRasterPool {
         scale = ratio;
         break;
       }
-      if (next == null &&
-          onScreen &&
-          !f._showing &&
-          (f._scale / ratio - 1).abs() > .28) {
+      if (next == null && onScreen && !f._showing && (f._scale / ratio - 1).abs() > .28) {
         next = f;
         scale = ratio;
       }
@@ -406,9 +369,7 @@ class CardRasterPool {
     _pending = true;
     try {
       final boundary = next._boundary;
-      final image =
-          await (debugCapture?.call(boundary, scale) ??
-              boundary.toImage(pixelRatio: scale));
+      final image = await (debugCapture?.call(boundary, scale) ?? boundary.toImage(pixelRatio: scale));
       if (_disposed ||
           !next.attached ||
           generation != next._generation ||
@@ -468,8 +429,7 @@ class _LessonCard extends ChangeNotifier {
   ui.Image? image;
 
   double priority(Rect view) =>
-      (card.visualBounds.center - view.center).distanceSquared +
-      (card.visualBounds.overlaps(view) ? 0 : 1e16);
+      (card.visualBounds.center - view.center).distanceSquared + (card.visualBounds.overlaps(view) ? 0 : 1e16);
 
   void repaint() => notifyListeners();
 
@@ -504,11 +464,7 @@ class _LessonPreview extends CustomPainter {
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
     canvas.rotate(card.rotation);
-    final rect = Rect.fromCenter(
-      center: Offset.zero,
-      width: card.rect.width,
-      height: card.rect.height,
-    );
+    final rect = Rect.fromCenter(center: Offset.zero, width: card.rect.width, height: card.rect.height);
     final image = slot.image;
     if (image != null) {
       canvas.drawImageRect(
@@ -528,12 +484,7 @@ class _LessonPreview extends CustomPainter {
       );
       canvas.clipRRect(outline, doAntiAlias: false);
       canvas.drawRect(
-        Rect.fromLTWH(
-          rect.left,
-          rect.top,
-          rect.width,
-          rect.height.clamp(0, 38).toDouble(),
-        ),
+        Rect.fromLTWH(rect.left, rect.top, rect.width, rect.height.clamp(0, 38).toDouble()),
         Paint()..color = ink.withValues(alpha: .08),
       );
     }
@@ -541,28 +492,22 @@ class _LessonPreview extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LessonPreview old) =>
-      old.slot != slot || old.paper != paper || old.ink != ink;
+  bool shouldRepaint(_LessonPreview old) => old.slot != slot || old.paper != paper || old.ink != ink;
 }
 
 /// The real child remains laid out, hit-testable and accessible even when
 /// the compositor uses its last idle image.
 class CardRasterBoundary extends SingleChildRenderObjectWidget {
-  CardRasterBoundary({
-    super.key,
-    required this.pool,
-    required this.card,
-    required Widget child,
-  }) : super(
-         child: RepaintBoundary(child: _CardContent(child: child)),
-       );
+  CardRasterBoundary({super.key, required this.pool, required this.card, required Widget child})
+    : super(
+        child: RepaintBoundary(child: _CardContent(child: child)),
+      );
 
   final CardRasterPool pool;
   final StudyCard card;
 
   @override
-  RenderProxyBox createRenderObject(BuildContext context) =>
-      _RenderCardRaster(pool, card);
+  RenderProxyBox createRenderObject(BuildContext context) => _RenderCardRaster(pool, card);
 
   @override
   void updateRenderObject(BuildContext context, RenderProxyBox renderObject) {
@@ -625,31 +570,21 @@ class _RenderCardRaster extends RenderProxyBox {
         owner.edits.textCard != card &&
         owner.edits.editingPassage != card.id &&
         owner.media.activeLocalVideo != card.id &&
-        (owner.input.drawingPointer == null ||
-            owner.input.inkGesture.anchor != card.id) &&
+        (owner.input.drawingPointer == null || owner.input.inkGesture.anchor != card.id) &&
         !owner.scene.runningAside(card);
   }
 
-  bool get _ready =>
-      attached &&
-      hasSize &&
-      !size.isEmpty &&
-      !_failed &&
-      !_scrolling &&
-      _eligible &&
-      _painted;
+  bool get _ready => attached && hasSize && !size.isEmpty && !_failed && !_scrolling && _eligible && _painted;
   bool get _useImage =>
       _image != null &&
       _eligible &&
       (pool.moving ||
           !pool.scope.viewport.visibleWorld.overlaps(card.visualBounds) ||
-          (pool.scope.document!.zoom * card.contentScale < .48 &&
-              !pool.scope.viewport.writing));
+          (pool.scope.document!.zoom * card.contentScale < .48 && !pool.scope.viewport.writing));
 
   double _priority(Rect view) {
     final bounds = card.visualBounds;
-    return (bounds.center - view.center).distanceSquared +
-        (bounds.overlaps(view) ? 0 : 1e16);
+    return (bounds.center - view.center).distanceSquared + (bounds.overlaps(view) ? 0 : 1e16);
   }
 
   void bind(CardRasterPool next, StudyCard value) {
@@ -738,8 +673,7 @@ class _RenderCardRaster extends RenderProxyBox {
     if (_showing) {
       // A retained reader can be many screens away. Avoid submitting
       // invisible textures to the GPU as the camera zooms into a chapter.
-      if (pool.scope.edits.transformSession == null &&
-          !pool.scope.viewport.visibleWorld.overlaps(card.visualBounds)) {
+      if (pool.scope.edits.transformSession == null && !pool.scope.viewport.visibleWorld.overlaps(card.visualBounds)) {
         return;
       }
       final image = _image!;
@@ -759,11 +693,7 @@ class _RenderCardRaster extends RenderProxyBox {
 /// A single hit-test policy for new contacts. Existing contacts are owned
 /// by the canvas gesture arbiter, including a drag promoted to a pinch.
 class CameraInputGate extends SingleChildRenderObjectWidget {
-  const CameraInputGate({
-    required this.contacts,
-    required super.child,
-    super.key,
-  });
+  const CameraInputGate({required this.contacts, required super.child, super.key});
   final CanvasGestureArbiter contacts;
   @override
   RenderProxyBox createRenderObject(BuildContext context) => _Gate(contacts);

@@ -12,19 +12,13 @@ import '../../theme/tokens.dart';
 import '../../widgets/coursive_markdown.dart' show openPlainLink;
 import '../../widgets/states.dart';
 
-Map<String, dynamic> lmsMap(Object? v) =>
-    v is Map ? v.cast<String, dynamic>() : <String, dynamic>{};
-List<Map<String, dynamic>> lmsMaps(Object? v) => jsonList(
-  v,
-).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+Map<String, dynamic> lmsMap(Object? v) => v is Map ? v.cast<String, dynamic>() : <String, dynamic>{};
+List<Map<String, dynamic>> lmsMaps(Object? v) =>
+    jsonList(v).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
 DateTime? _time(Object? v) => DateTime.tryParse('${v ?? ''}')?.toLocal();
 
-String _due(DateTime d) => l10n.dateMonthDayTime(
-  d.month,
-  d.day,
-  d.hour.toString().padLeft(2, '0'),
-  d.minute.toString().padLeft(2, '0'),
-);
+String _due(DateTime d) =>
+    l10n.dateMonthDayTime(d.month, d.day, d.hour.toString().padLeft(2, '0'), d.minute.toString().padLeft(2, '0'));
 
 String _plain(String html) => html
     .replaceAll(RegExp(r'<br\s*/?>|</p>', caseSensitive: false), '\n')
@@ -41,23 +35,13 @@ String _query(String source, String key, String id) =>
     'source=${Uri.encodeQueryComponent(source)}&$key=${Uri.encodeQueryComponent(id)}';
 
 /// Assignment state, worded for a student.
-({String label, IconData icon, bool alert}) assignmentState(
-  Map<String, dynamic> a,
-) {
+({String label, IconData icon, bool alert}) assignmentState(Map<String, dynamic> a) {
   final due = _time(a['due_at']);
   if (a['done'] == true) {
-    return (
-      label: l10n.commonDone,
-      icon: Icons.check_circle_outline_rounded,
-      alert: false,
-    );
+    return (label: l10n.commonDone, icon: Icons.check_circle_outline_rounded, alert: false);
   }
   if (due != null && due.isBefore(DateTime.now())) {
-    return (
-      label: l10n.assignmentMissing,
-      icon: Icons.error_outline_rounded,
-      alert: true,
-    );
+    return (label: l10n.assignmentMissing, icon: Icons.error_outline_rounded, alert: true);
   }
   if (due != null) {
     return (
@@ -66,23 +50,14 @@ String _query(String source, String key, String id) =>
       alert: due.difference(DateTime.now()).inHours < 24,
     );
   }
-  return (
-    label: l10n.assignmentNoDue,
-    icon: Icons.radio_button_unchecked_rounded,
-    alert: false,
-  );
+  return (label: l10n.assignmentNoDue, icon: Icons.radio_button_unchecked_rounded, alert: false);
 }
 
 /// The learning-platform side of a library course: open assignments and
 /// shortcuts to all assignments, files and announcements. Hidden when no
 /// platform course is linked to it.
 class LmsCourseSection extends StatefulWidget {
-  const LmsCourseSection({
-    super.key,
-    required this.courseId,
-    this.api,
-    this.events,
-  });
+  const LmsCourseSection({super.key, required this.courseId, this.api, this.events});
   final String courseId;
   final ApiCall? api;
   final Stream<Map<String, dynamic>>? events;
@@ -135,9 +110,7 @@ class _LmsCourseSectionState extends State<LmsCourseSection> {
       curve: Motion.emphasized,
       alignment: Alignment.topCenter,
       child: Column(
-        children: [
-          for (final d in _details) _LmsCard(detail: d, api: widget.api),
-        ],
+        children: [for (final d in _details) _LmsCard(detail: d, api: widget.api)],
       ),
     );
   }
@@ -158,18 +131,10 @@ class _LmsCard extends StatelessWidget {
     final name = '${c['title']}';
     final now = DateTime.now();
     final as = lmsMaps(detail['assignments']);
-    final open =
-        as
-            .where(
-              (a) =>
-                  a['done'] != true &&
-                  (_time(a['due_at'])?.isAfter(now) ?? false),
-            )
-            .toList()
-          ..sort((a, b) => _time(a['due_at'])!.compareTo(_time(b['due_at'])!));
+    final open = as.where((a) => a['done'] != true && (_time(a['due_at'])?.isAfter(now) ?? false)).toList()
+      ..sort((a, b) => _time(a['due_at'])!.compareTo(_time(b['due_at'])!));
     final anns = lmsMaps(detail['announcements']);
-    void sheet(int tab) =>
-        showLmsCourseSheet(context, source, id, name, tab: tab, api: api);
+    void sheet(int tab) => showLmsCourseSheet(context, source, id, name, tab: tab, api: api);
     return Padding(
       padding: const EdgeInsets.only(top: Space.md),
       child: Material(
@@ -177,12 +142,7 @@ class _LmsCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(Corners.xl),
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            Space.lg,
-            Space.md,
-            Space.sm,
-            Space.md,
-          ),
+          padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.sm, Space.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -199,9 +159,7 @@ class _LmsCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    open.isEmpty
-                        ? l10n.lmsNoOpenAssignments
-                        : l10n.assignmentOpenCount(open.length),
+                    open.isEmpty ? l10n.lmsNoOpenAssignments : l10n.assignmentOpenCount(open.length),
                     style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
                   ),
                   const SizedBox(width: Space.sm),
@@ -210,31 +168,17 @@ class _LmsCard extends StatelessWidget {
               for (final a in open.take(3))
                 ListTile(
                   dense: true,
-                  contentPadding: const EdgeInsets.only(
-                    left: Space.xxs,
-                    right: Space.sm,
-                  ),
+                  contentPadding: const EdgeInsets.only(left: Space.xxs, right: Space.sm),
                   visualDensity: VisualDensity.compact,
                   leading: Icon(
                     assignmentState(a).icon,
                     size: 20,
-                    color: assignmentState(a).alert
-                        ? cs.error
-                        : cs.onSurfaceVariant,
+                    color: assignmentState(a).alert ? cs.error : cs.onSurfaceVariant,
                   ),
-                  title: Text(
-                    '${a['title']}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  title: Text('${a['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text(
-                    l10n.assignmentDue(
-                      _due(_time(a['due_at'])!),
-                      assignmentState(a).label,
-                    ),
-                    style: assignmentState(a).alert
-                        ? TextStyle(color: cs.error)
-                        : null,
+                    l10n.assignmentDue(_due(_time(a['due_at'])!), assignmentState(a).label),
+                    style: assignmentState(a).alert ? TextStyle(color: cs.error) : null,
                   ),
                   onTap: () => openPlainLink(context, '${a['url'] ?? ''}'),
                 ),
@@ -279,26 +223,15 @@ Future<void> showLmsCourseSheet(
   int tab = 0,
   ApiCall? api,
 }) {
-  final body = LmsCourseView(
-    source: source,
-    courseId: courseId,
-    name: name,
-    tab: tab,
-    api: api,
-  );
+  final body = LmsCourseView(source: source, courseId: courseId, name: name, tab: tab, api: api);
   if (!context.isCompact) {
     return showDialog(
       context: context,
       useRootNavigator: true,
       builder: (_) => Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Corners.xl),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corners.xl)),
         clipBehavior: Clip.antiAlias,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640, maxHeight: 720),
-          child: body,
-        ),
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640, maxHeight: 720), child: body),
       ),
     );
   }
@@ -307,8 +240,7 @@ Future<void> showLmsCourseSheet(
     useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (c) =>
-        SizedBox(height: MediaQuery.sizeOf(c).height * 0.85, child: body),
+    builder: (c) => SizedBox(height: MediaQuery.sizeOf(c).height * 0.85, child: body),
   );
 }
 
@@ -340,8 +272,7 @@ class _LmsCourseViewState extends State<LmsCourseView> {
   final _saved = <String, String>{}; // file id -> library path
 
   ApiCall get _call => widget.api ?? context.read<AppState>().api.call;
-  String get _root =>
-      widget.libraryRoot ?? context.read<AppState>().daemon.libraryRoot;
+  String get _root => widget.libraryRoot ?? context.read<AppState>().daemon.libraryRoot;
 
   @override
   void initState() {
@@ -352,9 +283,7 @@ class _LmsCourseViewState extends State<LmsCourseView> {
 
   Future<void> _load() async {
     try {
-      final d = lmsMap(
-        await _call('GET', '/api/lms/course?${_query(widget.source, 'id', widget.courseId)}'),
-      );
+      final d = lmsMap(await _call('GET', '/api/lms/course?${_query(widget.source, 'id', widget.courseId)}'));
       if (mounted) setState(() => _detail = d);
     } catch (e) {
       if (mounted) setState(() => _error = e);
@@ -364,9 +293,7 @@ class _LmsCourseViewState extends State<LmsCourseView> {
   Future<void> _loadFiles() async {
     setState(() => _filesError = null);
     try {
-      final fs = lmsMaps(
-        await _call('GET', '/api/lms/files?${_query(widget.source, 'course', widget.courseId)}'),
-      );
+      final fs = lmsMaps(await _call('GET', '/api/lms/files?${_query(widget.source, 'course', widget.courseId)}'));
       if (mounted) setState(() => _files = fs);
     } catch (e) {
       if (mounted) setState(() => _filesError = e);
@@ -382,11 +309,7 @@ class _LmsCourseViewState extends State<LmsCourseView> {
       final r = lmsMap(
         await (widget.api != null
             ? _call('POST', path, body)
-            : context.read<AppState>().api.post(
-                path,
-                body,
-                const Duration(minutes: 10),
-              )),
+            : context.read<AppState>().api.post(path, body, const Duration(minutes: 10))),
       );
       if (!mounted) return;
       setState(() => _saved[id] = '${r['path']}');
@@ -394,7 +317,8 @@ class _LmsCourseViewState extends State<LmsCourseView> {
         context,
         l10n.lmsSavedToCourse,
         action: l10n.commonShowInFolder,
-        onAction: () => revealPath('$_root/${r['path']}'), kind: ToastKind.success,
+        onAction: () => revealPath('$_root/${r['path']}'),
+        kind: ToastKind.success,
       );
     } catch (e) {
       if (mounted) showToast(context, l10n.commonDownloadFailed(errorText(e)), kind: ToastKind.error);
@@ -417,12 +341,7 @@ class _LmsCourseViewState extends State<LmsCourseView> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    widget.name,
-                    style: tt.titleLarge,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child: Text(widget.name, style: tt.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
                 ),
                 if (!context.isCompact)
                   IconButton(
@@ -442,16 +361,8 @@ class _LmsCourseViewState extends State<LmsCourseView> {
           ),
           Expanded(
             child: d == null
-                ? (_error != null
-                      ? ErrorState(error: _error!, onRetry: _load)
-                      : const CenteredLoader())
-                : TabBarView(
-                    children: [
-                      _assignments(context, d),
-                      _filesTab(context),
-                      _announcements(context, d),
-                    ],
-                  ),
+                ? (_error != null ? ErrorState(error: _error!, onRetry: _load) : const CenteredLoader())
+                : TabBarView(children: [_assignments(context, d), _filesTab(context), _announcements(context, d)]),
           ),
         ],
       ),
@@ -462,11 +373,7 @@ class _LmsCourseViewState extends State<LmsCourseView> {
     final cs = Theme.of(context).colorScheme;
     final as = lmsMaps(d['assignments']);
     if (as.isEmpty) {
-      return EmptyState(
-        icon: Icons.assignment_outlined,
-        title: l10n.lmsNoAssignments,
-        body: l10n.lmsNoAssignmentsBody,
-      );
+      return EmptyState(icon: Icons.assignment_outlined, title: l10n.lmsNoAssignments, body: l10n.lmsNoAssignmentsBody);
     }
     return ListView.builder(
       padding: const EdgeInsets.symmetric(vertical: Space.sm),
@@ -477,12 +384,7 @@ class _LmsCourseViewState extends State<LmsCourseView> {
         final due = _time(a['due_at']);
         final pts = a['points'];
         return ListTile(
-          leading: Icon(
-            s.icon,
-            color: s.alert
-                ? cs.error
-                : (a['done'] == true ? cs.primary : cs.onSurfaceVariant),
-          ),
+          leading: Icon(s.icon, color: s.alert ? cs.error : (a['done'] == true ? cs.primary : cs.onSurfaceVariant)),
           title: Text('${a['title']}'),
           subtitle: Text(
             [
@@ -508,11 +410,7 @@ class _LmsCourseViewState extends State<LmsCourseView> {
           : CenteredLoader(label: l10n.lmsLoadingFiles);
     }
     if (fs.isEmpty) {
-      return EmptyState(
-        icon: Icons.folder_off_outlined,
-        title: l10n.lmsNoFiles,
-        body: l10n.lmsNoFilesBody,
-      );
+      return EmptyState(icon: Icons.folder_off_outlined, title: l10n.lmsNoFiles, body: l10n.lmsNoFilesBody);
     }
     return ListView.builder(
       padding: const EdgeInsets.symmetric(vertical: Space.sm),
@@ -525,27 +423,18 @@ class _LmsCourseViewState extends State<LmsCourseView> {
         final updated = _time(f['updated_at']);
         return ListTile(
           leading: Icon(_fileIcon('${f['name']}'), color: cs.onSurfaceVariant),
-          title: Text(
-            '${f['name']}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
+          title: Text('${f['name']}', maxLines: 2, overflow: TextOverflow.ellipsis),
           subtitle: Text(
             [
               if (size > 0) fmtBytes(size),
-              if (updated != null)
-                l10n.lmsFileUpdated(updated.month, updated.day),
+              if (updated != null) l10n.lmsFileUpdated(updated.month, updated.day),
               if ('${f['folder'] ?? ''}'.isNotEmpty) '${f['folder']}',
             ].join(' · '),
           ),
           trailing: _downloading.contains(id)
               ? const Padding(
                   padding: EdgeInsets.all(Space.md),
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2.5),
-                  ),
+                  child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)),
                 )
               : saved != null
               ? IconButton(
@@ -568,10 +457,7 @@ class _LmsCourseViewState extends State<LmsCourseView> {
     final cs = Theme.of(context).colorScheme;
     final ns = lmsMaps(d['announcements']);
     if (ns.isEmpty) {
-      return EmptyState(
-        icon: Icons.campaign_outlined,
-        title: l10n.lmsNoAnnouncements,
-      );
+      return EmptyState(icon: Icons.campaign_outlined, title: l10n.lmsNoAnnouncements);
     }
     return ListView.separated(
       padding: const EdgeInsets.all(Space.lg),
@@ -595,10 +481,7 @@ class _LmsCourseViewState extends State<LmsCourseView> {
                   Text('${n['title']}', style: tt.titleSmall),
                   const SizedBox(height: Space.xxs),
                   Text(
-                    [
-                      if (author.isNotEmpty) author,
-                      if (at != null) fmtRelative(at),
-                    ].join(' · '),
+                    [if (author.isNotEmpty) author, if (at != null) fmtRelative(at)].join(' · '),
                     style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
                   const SizedBox(height: Space.sm),

@@ -30,6 +30,7 @@
     "events": "3.3.0",
     "globals": "17.15.1",
     "path-browserify": "1.0.1",
+    "prettier": "3.10.3",
     "typescript": "7.1.2",
     "unenv": "2.0.0-rc.25",
     "zone.js": "0.16.4"

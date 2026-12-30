@@ -9,8 +9,7 @@ import 'home_layout.dart';
 import 'home_tile_frame.dart';
 
 void _openActivity(BuildContext context) =>
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const ActivityPage()));
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ActivityPage()));
 
 /// A figure over its label.
 class _Stat extends StatelessWidget {
@@ -67,10 +66,7 @@ class HomeActivityTile extends StatelessWidget {
           ),
         ),
       );
-      final link = HomeLink(
-        label: l10n.homeStatistics,
-        onTap: () => _openActivity(context),
-      );
+      final link = HomeLink(label: l10n.homeStatistics, onTap: () => _openActivity(context));
       switch (form) {
         case TileForm.small:
           return HomeGlance(
@@ -97,12 +93,7 @@ class HomeActivityTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(Corners.xl),
             clipBehavior: Clip.antiAlias,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.xs,
-                Space.xs,
-                Space.lg,
-                Space.md,
-              ),
+              padding: const EdgeInsets.fromLTRB(Space.xs, Space.xs, Space.lg, Space.md),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -112,30 +103,20 @@ class HomeActivityTile extends StatelessWidget {
                       borderRadius: BorderRadius.circular(Corners.lg),
                       onTap: () => _openActivity(context),
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          Space.sm,
-                          Space.sm,
-                          Space.sm,
-                          0,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(Space.sm, Space.sm, Space.sm, 0),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               children: [
-                                const HomeMark(
-                                  icon: Icons.insights_rounded,
-                                  size: 24,
-                                ),
+                                const HomeMark(icon: Icons.insights_rounded, size: 24),
                                 const SizedBox(width: Space.xs + 2),
                                 Expanded(
                                   child: Text(
                                     HomeModule.activity.title,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: tt.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                    style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                                   ),
                                 ),
                               ],
@@ -145,24 +126,15 @@ class HomeActivityTile extends StatelessWidget {
                               Row(
                                 children: [
                                   Expanded(
-                                    child: _Stat(
-                                      value: a.week,
-                                      label: l10n.activityThisWeek,
-                                    ),
+                                    child: _Stat(value: a.week, label: l10n.activityThisWeek),
                                   ),
                                   Expanded(
-                                    child: _Stat(
-                                      value: a.streak,
-                                      label: l10n.activityStreak,
-                                    ),
+                                    child: _Stat(value: a.streak, label: l10n.activityStreak),
                                   ),
                                 ],
                               )
                             else
-                              _Stat(
-                                value: a.week,
-                                label: l10n.activityThisWeek,
-                              ),
+                              _Stat(value: a.week, label: l10n.activityThisWeek),
                           ],
                         ),
                       ),
@@ -191,25 +163,15 @@ class HomeActivityTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _Stat(
-                        value: a.week,
-                        label: l10n.activityThisWeek,
-                        large: true,
-                      ),
+                      _Stat(value: a.week, label: l10n.activityThisWeek, large: true),
                       const SizedBox(height: Space.md),
                       Row(
                         children: [
                           Expanded(
-                            child: _Stat(
-                              value: a.streak,
-                              label: l10n.activityStreak,
-                            ),
+                            child: _Stat(value: a.streak, label: l10n.activityStreak),
                           ),
                           Expanded(
-                            child: _Stat(
-                              value: a.longest,
-                              label: l10n.activityLongestStreak,
-                            ),
+                            child: _Stat(value: a.longest, label: l10n.activityLongestStreak),
                           ),
                         ],
                       ),
@@ -235,16 +197,10 @@ class HomeActivityTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Expanded(
-                        child: _Stat(
-                          value: a.week,
-                          label: l10n.activityThisWeek,
-                        ),
+                        child: _Stat(value: a.week, label: l10n.activityThisWeek),
                       ),
                       Expanded(
-                        child: _Stat(
-                          value: a.streak,
-                          label: l10n.activityStreak,
-                        ),
+                        child: _Stat(value: a.streak, label: l10n.activityStreak),
                       ),
                       if (c.maxWidth >= 440) const HeatLegend(),
                     ],

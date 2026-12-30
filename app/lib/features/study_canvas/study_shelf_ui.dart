@@ -37,10 +37,7 @@ mixin StudyShelf on CanvasChromeBase {
       pageBuilder: (route, _, _) => Stack(
         children: [
           Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => Navigator.pop(route),
-            ),
+            child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => Navigator.pop(route)),
           ),
           SafeArea(
             child: Align(
@@ -64,7 +61,11 @@ mixin StudyShelf on CanvasChromeBase {
         ],
       ),
       transitionBuilder: (_, animation, _, child) {
-        final curve = CurvedAnimation(parent: animation, curve: Motion.emphasizedDecelerate, reverseCurve: Motion.emphasizedAccelerate);
+        final curve = CurvedAnimation(
+          parent: animation,
+          curve: Motion.emphasizedDecelerate,
+          reverseCurve: Motion.emphasizedAccelerate,
+        );
         return FadeTransition(
           opacity: curve,
           child: SlideTransition(
@@ -175,8 +176,7 @@ mixin StudyShelf on CanvasChromeBase {
     child: IgnorePointer(
       child: ValueListenableBuilder<Rect?>(
         valueListenable: canvasScope.transfer.dropHint,
-        builder: (context, rect, _) =>
-            CustomPaint(painter: _DropOutline(rect, Theme.of(context).colorScheme.primary)),
+        builder: (context, rect, _) => CustomPaint(painter: _DropOutline(rect, Theme.of(context).colorScheme.primary)),
       ),
     ),
   );
@@ -309,9 +309,7 @@ mixin StudyShelf on CanvasChromeBase {
   @override
   Future<StudyCard?> noteCard(String id, {Offset? at}) async {
     final d = document!;
-    final note = Note(
-      ((await widget.api.get('/api/notes/${Uri.encodeComponent(id)}')) as Map).cast<String, dynamic>(),
-    );
+    final note = Note(((await widget.api.get('/api/notes/${Uri.encodeComponent(id)}')) as Map).cast<String, dynamic>());
     if (!mounted || document != d) return null;
     final center = at ?? Offset.zero;
     if (canvasScope.drawer.courses.contains(note.courseId)) {

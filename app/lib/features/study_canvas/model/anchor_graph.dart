@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:ui';
+
 import '../../../core/locator.dart';
 export '../../../core/locator.dart';
 
@@ -16,7 +17,7 @@ class AnchorGraph {
   Iterable<AnchorLink> outgoing(String id) => _out[id] ?? const [];
   Iterable<AnchorLink> backlinks(String id) => _in[id] ?? const [];
 
-  AnchorGraph(Iterable<StudyCard> cards, {String canvasId = '',Iterable<StudyConnection> connections=const []}) {
+  AnchorGraph(Iterable<StudyCard> cards, {String canvasId = '', Iterable<StudyConnection> connections = const []}) {
     final ids = cards.map((c) => c.id).toSet();
     bool local(Locator l) => l.canvasId.isEmpty || l.canvasId == canvasId;
     void add(AnchorLink edge) {
@@ -28,8 +29,8 @@ class AnchorGraph {
       }
     }
 
-    for(final link in connections){
-      if(link.anchorLink case final edge?)add(edge);
+    for (final link in connections) {
+      if (link.anchorLink case final edge?) add(edge);
     }
     for (final card in cards) {
       for (final raw in card.anchorLinks) {
@@ -43,12 +44,8 @@ class AnchorGraph {
       for (final a in card.sources) {
         if (a.objectId.isEmpty || a.objectId == card.id) continue;
         final from = Locator.legacy(a);
-        if (backlinks(card.id).any(
-          (e) =>
-              e.source.card == from.card &&
-              e.source.start == from.start &&
-              e.source.page == from.page,
-        )) {
+        if (backlinks(card.id)
+            .any((e) => e.source.card == from.card && e.source.start == from.start && e.source.page == from.page)) {
           continue;
         }
         final title = card.title.isEmpty ? card.text : card.title;

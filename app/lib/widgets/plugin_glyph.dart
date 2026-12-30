@@ -48,8 +48,7 @@ const _pluginIcons = <String, IconData>{
   'science': Icons.science_outlined,
 };
 
-IconData pluginIcon(Object? name) =>
-    _pluginIcons['$name'] ?? Icons.extension_outlined;
+IconData pluginIcon(Object? name) => _pluginIcons['$name'] ?? Icons.extension_outlined;
 
 /// A plugin icon given as an image: the bytes of a `data:image/…;base64,`
 /// URL, which the daemon makes from the image in a plugin's package.
@@ -66,10 +65,7 @@ _PluginIconImage? _pluginIconImage(Object? icon) {
   final comma = icon.indexOf(',');
   if (comma < 0 || !icon.substring(0, comma).endsWith(';base64')) return null;
   try {
-    final img = (
-      bytes: base64Decode(icon.substring(comma + 1)),
-      svg: icon.startsWith('data:image/svg+xml'),
-    );
+    final img = (bytes: base64Decode(icon.substring(comma + 1)), svg: icon.startsWith('data:image/svg+xml'));
     if (_iconImages.length >= 64) _iconImages.remove(_iconImages.keys.first);
     return _iconImages[icon] = img;
   } on FormatException {
@@ -98,26 +94,14 @@ class PluginGlyph extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final shape = size >= 64
-        ? const StarBorder(
-            points: 9,
-            innerRadiusRatio: 0.86,
-            pointRounding: 0.55,
-            valleyRounding: 0.45,
-          )
-        : RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(size * 0.32),
-          ) as ShapeBorder;
+        ? const StarBorder(points: 9, innerRadiusRatio: 0.86, pointRounding: 0.55, valleyRounding: 0.45)
+        : RoundedRectangleBorder(borderRadius: BorderRadius.circular(size * 0.32)) as ShapeBorder;
     final image = _pluginIconImage(icon);
     if (image != null) {
       // A logo keeps its own colors on white, in light and dark themes.
       final mark = image.svg
           ? SvgPicture.memory(image.bytes, fit: BoxFit.contain)
-          : Image.memory(
-              image.bytes,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-              filterQuality: FilterQuality.medium,
-            );
+          : Image.memory(image.bytes, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium);
       return Container(
         width: size,
         height: size,
@@ -130,9 +114,7 @@ class PluginGlyph extends StatelessWidget {
         ? (cs.surfaceContainerHighest, cs.outline)
         : color != null
         ? (color!, onColor ?? cs.onPrimaryContainer)
-        : switch (id == null
-              ? 0
-              : '$id'.codeUnits.fold(0, (a, b) => a + b) % 3) {
+        : switch (id == null ? 0 : '$id'.codeUnits.fold(0, (a, b) => a + b) % 3) {
             0 => (cs.primaryContainer, cs.onPrimaryContainer),
             1 => (cs.secondaryContainer, cs.onSecondaryContainer),
             _ => (cs.tertiaryContainer, cs.onTertiaryContainer),

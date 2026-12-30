@@ -13,5 +13,4 @@ RegExpMatch? markdownFence(String line) {
 String? fabricFenceMarker(String line) => markdownFence(line)?[1];
 
 bool closesFabricFence(String line, String marker) =>
-    marker.isNotEmpty &&
-    (_closing.firstMatch(line)?[1]?.startsWith(marker) ?? false);
+    marker.isNotEmpty && (_closing.firstMatch(line)?[1]?.startsWith(marker) ?? false);

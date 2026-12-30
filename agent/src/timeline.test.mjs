@@ -20,9 +20,11 @@ test("short lectures still get a usable range", () => {
 	}
 });
 
-test("a cancelled timeline never starts a daemon or model call", async t => {
+test("a cancelled timeline never starts a daemon or model call", async (t) => {
 	const { draftTimeline } = await import("./timeline.mjs");
-	const fetch = t.mock.method(globalThis, "fetch", () => { throw Error("unexpected fetch"); });
+	const fetch = t.mock.method(globalThis, "fetch", () => {
+		throw Error("unexpected fetch");
+	});
 	const control = new AbortController();
 	control.abort();
 	await assert.rejects(draftTimeline({}, "demo", control.signal), { name: "AbortError" });

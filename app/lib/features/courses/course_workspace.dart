@@ -30,12 +30,7 @@ class _CourseDocumentsState extends State<CourseDocuments> {
     super.initState();
     documents = load();
     events = context.read<AppState>().events.listen((e) {
-      if (e.concerns(const {
-        'canvas_changed',
-        'notes_changed',
-        'library_changed',
-        'sync_done',
-      })) {
+      if (e.concerns(const {'canvas_changed', 'notes_changed', 'library_changed', 'sync_done'})) {
         refresh();
       }
     });
@@ -54,9 +49,7 @@ class _CourseDocumentsState extends State<CourseDocuments> {
     if (app.connected) {
       try {
         final spaces = await api.spaces();
-        final course = spaces
-            .where((s) => s.courseId == widget.courseId)
-            .firstOrNull;
+        final course = spaces.where((s) => s.courseId == widget.courseId).firstOrNull;
         if (course != null) {
           final ids = {...course.canvases, ...course.linkedCanvases};
           if (ids.isEmpty) return [];
@@ -67,17 +60,13 @@ class _CourseDocumentsState extends State<CourseDocuments> {
         if (error.status != 404) rethrow;
       }
     }
-    return (await api.listCanvases(packId: widget.courseId) as List)
-        .cast<Map>();
+    return (await api.listCanvases(packId: widget.courseId) as List).cast<Map>();
   }
 
   Future<List<Map>> load() async {
     final api = context.read<AppState>().api;
     final q = {'course_id': widget.courseId};
-    final lists = await Future.wait([
-      api.get('/api/notes', q),
-      _canvases(context.read<AppState>()),
-    ]);
+    final lists = await Future.wait([api.get('/api/notes', q), _canvases(context.read<AppState>())]);
     return [
       for (final n in lists[1] as List? ?? []) {...n as Map, 'canvas': true},
       for (final n in lists[0] as List? ?? [])
@@ -96,12 +85,7 @@ class _CourseDocumentsState extends State<CourseDocuments> {
     children: [
       Row(
         children: [
-          Expanded(
-            child: Text(
-              l10n.courseCanvases,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
+          Expanded(child: Text(l10n.courseCanvases, style: Theme.of(context).textTheme.titleMedium)),
           TextButton.icon(
             icon: const Icon(Icons.add),
             label: Text(l10n.courseNewCanvas),
@@ -113,10 +97,7 @@ class _CourseDocumentsState extends State<CourseDocuments> {
         future: documents,
         builder: (_, snap) {
           if (snap.hasError) {
-            return TextButton(
-              onPressed: refresh,
-              child: Text(l10n.commonRetry),
-            );
+            return TextButton(onPressed: refresh, child: Text(l10n.commonRetry));
           }
           return Column(
             children: [
@@ -129,22 +110,15 @@ class _CourseDocumentsState extends State<CourseDocuments> {
                       icon: const Icon(Icons.note_add_outlined),
                       onPressed: () => Navigator.push(
                         context,
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              MarkdownMaterialPage.create(widget.courseId),
-                        ),
+                        MaterialPageRoute<void>(builder: (_) => MarkdownMaterialPage.create(widget.courseId)),
                       ),
                     ),
                   ),
-                for (final n in (snap.data ?? <Map>[]).where(
-                  (n) => n['canvas'] == canvas,
-                ))
+                for (final n in (snap.data ?? <Map>[]).where((n) => n['canvas'] == canvas))
                   ListTile(
                     dense: true,
                     leading: MaterialBadge(
-                      kind: n['canvas'] == true
-                          ? MaterialKind.canvas
-                          : MaterialKind.note,
+                      kind: n['canvas'] == true ? MaterialKind.canvas : MaterialKind.note,
                       size: 36,
                     ),
                     title: Text(n['title'] as String),
@@ -152,10 +126,7 @@ class _CourseDocumentsState extends State<CourseDocuments> {
                         ? openCanvasSummary(context, n)
                         : Navigator.push(
                             context,
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  MarkdownMaterialPage.note(n['id'] as String?),
-                            ),
+                            MaterialPageRoute<void>(builder: (_) => MarkdownMaterialPage.note(n['id'] as String?)),
                           ),
                   ),
               ],
@@ -167,9 +138,7 @@ class _CourseDocumentsState extends State<CourseDocuments> {
         padding: const EdgeInsets.only(top: Space.sm),
         child: Material(
           color: Theme.of(context).colorScheme.surfaceContainerLow,
-          shape: RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.circular(Corners.xl),
-          ),
+          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(Corners.xl)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () {
@@ -181,12 +150,9 @@ class _CourseDocumentsState extends State<CourseDocuments> {
                     appBar: AppBar(title: Text(l10n.courseMaterialsFolder)),
                     body: CanvasFolderBrowser(
                       api: app.api,
-                      canvas: app.courses
-                          .singleWhere((c) => c.id == widget.courseId)
-                          .spaceId,
+                      canvas: app.courses.singleWhere((c) => c.id == widget.courseId).spaceId,
                       libraryRoot: app.daemon.libraryRoot,
-                      onAddToCanvas: (files) =>
-                          addCourseItems(route, widget.courseId, files: files),
+                      onAddToCanvas: (files) => addCourseItems(route, widget.courseId, files: files),
                     ),
                   ),
                 ),
@@ -202,18 +168,11 @@ class _CourseDocumentsState extends State<CourseDocuments> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          l10n.courseMaterialsFolder,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
+                        Text(l10n.courseMaterialsFolder, style: Theme.of(context).textTheme.titleMedium),
                         Text(
                           l10n.folderCourseHint,
                           style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                              ),
+                              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -251,8 +210,7 @@ Future<void> addCourseItems(
             onTap: () => Navigator.pop(dialog, <String, dynamic>{}),
           ),
           for (final c in canvases)
-            if (c['kind'] == 'notebook' ||
-                (c['pack_ids'] as List? ?? []).contains(courseId))
+            if (c['kind'] == 'notebook' || (c['pack_ids'] as List? ?? []).contains(courseId))
               ListTile(
                 leading: const Icon(Icons.gesture),
                 title: Text(c['title'] as String),
@@ -263,9 +221,7 @@ Future<void> addCourseItems(
     );
     if (selected == null || !context.mounted) return;
     final created = selected.isEmpty;
-    final target = created
-        ? await api.createCanvas(packIds: [courseId]) as Map
-        : selected;
+    final target = created ? await api.createCanvas(packIds: [courseId]) as Map : selected;
     final id = target['id'] as String;
     late final Map placed;
     try {
@@ -281,11 +237,7 @@ Future<void> addCourseItems(
       rethrow;
     }
     if (context.mounted) {
-      await openCanvasSummary(
-        context,
-        target,
-        initialCardId: (placed['card_ids'] as List).first as String,
-      );
+      await openCanvasSummary(context, target, initialCardId: (placed['card_ids'] as List).first as String);
     }
   } catch (e) {
     if (context.mounted) showToast(context, errorText(e), kind: ToastKind.error);

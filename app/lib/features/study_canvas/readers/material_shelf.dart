@@ -23,12 +23,7 @@ import 'shelf_files.dart';
 
 /// Something on the shelf that becomes a card where it is dropped.
 class StudyAsset {
-  const StudyAsset(
-    this.kind,
-    this.title, {
-    this.data,
-    this.size = const Size(420, 320),
-  });
+  const StudyAsset(this.kind, this.title, {this.data, this.size = const Size(420, 320)});
 
   /// segments, file, quiz, note, thread or new-thread.
   final String kind;
@@ -47,15 +42,12 @@ enum ShelfTab {
   threads;
 
   /// Only a lecture has subtitles of its own.
-  static List<ShelfTab> of(LecturePlayer? player) =>
-      player == null ? values.sublist(1) : values;
+  static List<ShelfTab> of(LecturePlayer? player) => player == null ? values.sublist(1) : values;
 }
 
 /// Every file of [courses], in order.
 Future<List<Map>> courseCatalog(Api api, List<String> courses) async => [
-  for (final files in await Future.wait([
-    for (final id in courses) api.libraryCatalog(courseId: id),
-  ]))
+  for (final files in await Future.wait([for (final id in courses) api.libraryCatalog(courseId: id)]))
     ...(files as List).cast<Map>(),
 ];
 
@@ -75,12 +67,7 @@ class _AssetChip extends StatelessWidget {
         child: GlassSurface(
           depth: GlassDepth.float,
           radius: Corners.full,
-          padding: const EdgeInsets.fromLTRB(
-            Space.md,
-            Space.sm,
-            Space.lg,
-            Space.sm,
-          ),
+          padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.lg, Space.sm),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -170,10 +157,7 @@ class _ShelfState extends State<MaterialShelf> {
     super.dispose();
   }
 
-  Future<List<T>> _rows<T>(
-    String path,
-    T Function(Map<String, dynamic>) read,
-  ) async => [
+  Future<List<T>> _rows<T>(String path, T Function(Map<String, dynamic>) read) async => [
     for (final rows in await Future.wait([
       if (ctl case final player?)
         widget.api.get(path, {'lecture_id': player.lectureId})
@@ -246,10 +230,7 @@ class _ShelfState extends State<MaterialShelf> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final labels = {
-      ShelfTab.transcript: (
-        l10n.studyShelfTranscript,
-        Icons.subtitles_outlined,
-      ),
+      ShelfTab.transcript: (l10n.studyShelfTranscript, Icons.subtitles_outlined),
       ShelfTab.files: (l10n.studyShelfFiles, Icons.folder_copy_outlined),
       ShelfTab.practice: (l10n.studyShelfPractice, Icons.quiz_outlined),
       ShelfTab.notes: (l10n.studyShelfNotes, Icons.sticky_note_2_outlined),
@@ -288,66 +269,50 @@ class _ShelfState extends State<MaterialShelf> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Space.md,
-              Space.md,
-              Space.md,
-              Space.sm,
-            ),
+            padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.md, Space.sm),
             // The sections side by side, styled like the navigation dock.
             child: Row(
               children: [
                 for (final tab in ShelfTab.of(ctl))
                   if (labels[tab] case (final label, final icon)?)
-                  Expanded(
-                    child: Semantics(
-                      selected: widget.tab == tab,
-                      button: true,
-                      child: InkResponse(
-                        key: ValueKey('study-shelf-${tab.name}'),
-                        radius: 28,
-                        onTap: () => widget.select(tab),
-                        child: Column(
-                          children: [
-                            AnimatedContainer(
-                              duration: Motion.durationOf(
-                                context,
-                                Motion.short4,
+                    Expanded(
+                      child: Semantics(
+                        selected: widget.tab == tab,
+                        button: true,
+                        child: InkResponse(
+                          key: ValueKey('study-shelf-${tab.name}'),
+                          radius: 28,
+                          onTap: () => widget.select(tab),
+                          child: Column(
+                            children: [
+                              AnimatedContainer(
+                                duration: Motion.durationOf(context, Motion.short4),
+                                curve: Motion.emphasized,
+                                width: 48,
+                                height: 30,
+                                decoration: ShapeDecoration(
+                                  color: widget.tab == tab ? cs.secondaryContainer : Colors.transparent,
+                                  shape: const StadiumBorder(),
+                                ),
+                                child: Icon(
+                                  icon,
+                                  size: 20,
+                                  color: widget.tab == tab ? cs.onSecondaryContainer : cs.onSurfaceVariant,
+                                ),
                               ),
-                              curve: Motion.emphasized,
-                              width: 48,
-                              height: 30,
-                              decoration: ShapeDecoration(
-                                color: widget.tab == tab
-                                    ? cs.secondaryContainer
-                                    : Colors.transparent,
-                                shape: const StadiumBorder(),
+                              const SizedBox(height: Space.xxs),
+                              Text(
+                                label,
+                                style: tt.labelSmall?.copyWith(
+                                  color: widget.tab == tab ? cs.onSurface : cs.onSurfaceVariant,
+                                  fontWeight: widget.tab == tab ? FontWeight.w600 : FontWeight.w500,
+                                ),
                               ),
-                              child: Icon(
-                                icon,
-                                size: 20,
-                                color: widget.tab == tab
-                                    ? cs.onSecondaryContainer
-                                    : cs.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: Space.xxs),
-                            Text(
-                              label,
-                              style: tt.labelSmall?.copyWith(
-                                color: widget.tab == tab
-                                    ? cs.onSurface
-                                    : cs.onSurfaceVariant,
-                                fontWeight: widget.tab == tab
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
               ],
             ),
           ),
@@ -385,12 +350,9 @@ class _ShelfState extends State<MaterialShelf> {
             Text(
               text,
               textAlign: TextAlign.center,
-              style: tt.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+              style: tt.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
-            if (retry != null)
-              TextButton(onPressed: retry, child: Text(l10n.commonRetry)),
+            if (retry != null) TextButton(onPressed: retry, child: Text(l10n.commonRetry)),
           ],
         ),
       ),
@@ -420,21 +382,14 @@ class _ShelfState extends State<MaterialShelf> {
             final now = ctl.segmentAt(position.inMilliseconds);
             return ListView.builder(
               controller: _transcript,
-              padding: const EdgeInsets.fromLTRB(
-                Space.sm,
-                0,
-                Space.sm,
-                Space.huge,
-              ),
+              padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.huge),
               itemCount: rows.length,
               itemBuilder: (context, i) {
                 final row = rows[i];
                 if (row is Chapter) {
                   final inside = [
                     for (final s in segments)
-                      if (s.startMs >= row.startMs &&
-                          (row.endMs <= 0 || s.startMs < row.endMs))
-                        s,
+                      if (s.startMs >= row.startMs && (row.endMs <= 0 || s.startMs < row.endMs)) s,
                   ];
                   final asset = StudyAsset('segments', row.title, data: inside);
                   return _drag(
@@ -442,53 +397,28 @@ class _ShelfState extends State<MaterialShelf> {
                     Icons.segment_rounded,
                     ListTile(
                       dense: true,
-                      contentPadding: const EdgeInsets.only(
-                        left: Space.sm,
-                        right: Space.xxs,
-                      ),
-                      title: Text(
-                        row.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: tt.titleSmall,
-                      ),
-                      subtitle: Text(
-                        l10n.studyShelfChapterLines(inside.length),
-                        style: tt.labelSmall,
-                      ),
+                      contentPadding: const EdgeInsets.only(left: Space.sm, right: Space.xxs),
+                      title: Text(row.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: tt.titleSmall),
+                      subtitle: Text(l10n.studyShelfChapterLines(inside.length), style: tt.labelSmall),
                       trailing: inside.isEmpty ? null : _place(asset),
                     ),
                   );
                 }
                 final s = row as Segment;
                 final playing = segments.indexOf(s) == now;
-                final asset = StudyAsset(
-                  'segments',
-                  s.text,
-                  data: [s],
-                  size: const Size(420, 220),
-                );
+                final asset = StudyAsset('segments', s.text, data: [s], size: const Size(420, 220));
                 return _drag(
                   asset,
                   Icons.subtitles_outlined,
                   Material(
                     key: playing ? _nowKey : null,
                     color: playing ? cs.secondaryContainer : Colors.transparent,
-                    shape: RoundedSuperellipseBorder(
-                      borderRadius: BorderRadius.circular(Corners.md),
-                    ),
+                    shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(Corners.md)),
                     child: InkWell(
-                      customBorder: RoundedSuperellipseBorder(
-                        borderRadius: BorderRadius.circular(Corners.md),
-                      ),
+                      customBorder: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(Corners.md)),
                       onTap: () => ctl.openCitedTime(s.startMs),
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          Space.sm,
-                          Space.sm,
-                          Space.xxs,
-                          Space.sm,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(Space.sm, Space.sm, Space.xxs, Space.sm),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -498,9 +428,7 @@ class _ShelfState extends State<MaterialShelf> {
                                 fmtClock(s.startMs),
                                 style: tt.labelMedium?.copyWith(
                                   color: cs.primary,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                                  fontFeatures: const [FontFeature.tabularFigures()],
                                 ),
                               ),
                             ),
@@ -510,9 +438,7 @@ class _ShelfState extends State<MaterialShelf> {
                                 maxLines: 3,
                                 overflow: TextOverflow.ellipsis,
                                 style: tt.bodyMedium?.copyWith(
-                                  color: playing
-                                      ? cs.onSecondaryContainer
-                                      : cs.onSurface,
+                                  color: playing ? cs.onSecondaryContainer : cs.onSurface,
                                   height: 1.45,
                                 ),
                               ),
@@ -537,23 +463,11 @@ class _ShelfState extends State<MaterialShelf> {
             onPressed: () {
               final row = _nowKey.currentContext;
               if (row != null) {
-                Scrollable.ensureVisible(
-                  row,
-                  alignment: .3,
-                  duration: Motion.medium2,
-                  curve: Motion.emphasized,
-                );
+                Scrollable.ensureVisible(row, alignment: .3, duration: Motion.medium2, curve: Motion.emphasized);
                 return;
               }
-              final i = rows.indexOf(
-                segments[math.max(
-                  0,
-                  ctl.segmentAt(ctl.position.value.inMilliseconds),
-                )],
-              );
-              _transcript.jumpTo(
-                (i * 64.0).clamp(0, _transcript.position.maxScrollExtent),
-              );
+              final i = rows.indexOf(segments[math.max(0, ctl.segmentAt(ctl.position.value.inMilliseconds))]);
+              _transcript.jumpTo((i * 64.0).clamp(0, _transcript.position.maxScrollExtent));
             },
             child: const Icon(Icons.my_location_rounded),
           ),
@@ -618,12 +532,7 @@ class _ShelfState extends State<MaterialShelf> {
       );
     }
     return _drag(
-      StudyAsset(
-        'file',
-        '${f['name']}',
-        data: '${f['path']}',
-        size: const Size(320, 420),
-      ),
+      StudyAsset('file', '${f['name']}', data: '${f['path']}', size: const Size(320, 420)),
       Icons.description_outlined,
       child,
     );
@@ -644,17 +553,9 @@ class _ShelfState extends State<MaterialShelf> {
                 icon: const Icon(Icons.arrow_back_rounded, size: 20),
               ),
               Expanded(
-                child: Text(
-                  label,
-                  style: tt.titleSmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                child: Text(label, style: tt.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
-              Text(
-                l10n.studyShelfFilesCount(files.length),
-                style: tt.labelSmall,
-              ),
+              Text(l10n.studyShelfFilesCount(files.length), style: tt.labelSmall),
               const SizedBox(width: Space.md),
             ],
           ),
@@ -663,12 +564,7 @@ class _ShelfState extends State<MaterialShelf> {
           child: GridView.extent(
             maxCrossAxisExtent: 100,
             childAspectRatio: .62,
-            padding: const EdgeInsets.fromLTRB(
-              Space.md,
-              Space.sm,
-              Space.md,
-              Space.lg,
-            ),
+            padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, Space.lg),
             mainAxisSpacing: Space.md,
             crossAxisSpacing: Space.sm,
             children: [
@@ -678,13 +574,7 @@ class _ShelfState extends State<MaterialShelf> {
                   InkWell(
                     borderRadius: BorderRadius.circular(Corners.md),
                     onTap: _studyImportable.contains('${f['file_type']}')
-                        ? () => widget.place(
-                            StudyAsset(
-                              'file',
-                              '${f['name']}',
-                              data: '${f['path']}',
-                            ),
-                          )
+                        ? () => widget.place(StudyAsset('file', '${f['name']}', data: '${f['path']}'))
                         : null,
                     child: Column(
                       children: [
@@ -723,9 +613,7 @@ class _ShelfState extends State<MaterialShelf> {
       return const Center(child: CircularProgressIndicator());
     }
     if (quizzes.isEmpty) {
-      return _empty(
-        ctl == null ? l10n.studyShelfNoCoursePractice : l10n.studyShelfNoPractice,
-      );
+      return _empty(ctl == null ? l10n.studyShelfNoCoursePractice : l10n.studyShelfNoPractice);
     }
     return ListView(
       padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.lg),
@@ -736,16 +624,8 @@ class _ShelfState extends State<MaterialShelf> {
             Icons.quiz_outlined,
             ListTile(
               leading: const Icon(Icons.quiz_outlined),
-              title: Text(
-                q.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                q.meta,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              title: Text(q.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(q.meta, maxLines: 1, overflow: TextOverflow.ellipsis),
               trailing: _place(StudyAsset('quiz', q.title, data: q.id)),
             ),
           ),
@@ -766,9 +646,7 @@ class _ShelfState extends State<MaterialShelf> {
     final notes = ctl?.notes ?? _notes;
     if (notes == null) return const Center(child: CircularProgressIndicator());
     if (notes.isEmpty) {
-      return _empty(
-        ctl == null ? l10n.studyShelfNoCourseNotes : l10n.studyShelfNoNotes,
-      );
+      return _empty(ctl == null ? l10n.studyShelfNoCourseNotes : l10n.studyShelfNoNotes);
     }
     return ListView(
       padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.lg),
@@ -789,11 +667,7 @@ class _ShelfState extends State<MaterialShelf> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              subtitle: Text(
-                n.body.replaceAll(RegExp(r'\s+'), ' '),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
+              subtitle: Text(n.body.replaceAll(RegExp(r'\s+'), ' '), maxLines: 2, overflow: TextOverflow.ellipsis),
               trailing: _place(StudyAsset('note', n.title, data: n.id)),
             ),
           ),
@@ -823,16 +697,10 @@ class _ShelfState extends State<MaterialShelf> {
             ListTile(
               leading: Icon(
                 Icons.forum_outlined,
-                color: t.id == widget.active
-                    ? Theme.of(context).colorScheme.primary
-                    : null,
+                color: t.id == widget.active ? Theme.of(context).colorScheme.primary : null,
               ),
               title: Text(t.title),
-              subtitle: Text(
-                l10n.studyThreadTurns(
-                  widget.summary[t.id]?['turns'] as int? ?? 0,
-                ),
-              ),
+              subtitle: Text(l10n.studyThreadTurns(widget.summary[t.id]?['turns'] as int? ?? 0)),
               onTap: () => widget.activate(t.id),
             ),
           ),

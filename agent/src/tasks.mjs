@@ -10,7 +10,7 @@ import { join } from "node:path";
 
 const bad = (message) => Object.assign(new Error(message), { status: 400 });
 const taskSchema = "coursive/tasks@1";
-const taskRevision = (bytes) => bytes === null ? null : createHash("sha256").update(bytes).digest("hex");
+const taskRevision = (bytes) => (bytes === null ? null : createHash("sha256").update(bytes).digest("hex"));
 const proposalTaskPrefix = "proposal-";
 const proposalTaskId = (id) => proposalTaskPrefix + id;
 
@@ -48,7 +48,9 @@ export function validateTask(input, old = {}) {
 			break;
 		case "weekly": {
 			if (s.days != null && !Array.isArray(s.days)) throw bad("days 应为 1–7 的数组（周一到周日）");
-			const days = [...new Set((s.days ?? []).map(Number))].filter((d) => Number.isInteger(d) && d >= 1 && d <= 7).sort();
+			const days = [...new Set((s.days ?? []).map(Number))]
+				.filter((d) => Number.isInteger(d) && d >= 1 && d <= 7)
+				.sort();
 			if (!validTime) throw bad("时间格式应为 HH:MM");
 			if (!days.length) throw bad("每周任务至少选一天");
 			schedule = { type: "weekly", days, time };
@@ -153,7 +155,7 @@ function retainRecentRuns(runs) {
 		return true;
 	});
 	// Sync appends remote lines after local ones, regardless of when they ran.
-	const finishTime = (run) => Number.isFinite(run.finished) ? run.finished : 0;
+	const finishTime = (run) => (Number.isFinite(run.finished) ? run.finished : 0);
 	unique.sort((a, b) => finishTime(a) - finishTime(b));
 	const count = new Map();
 	const recent = [];
@@ -183,7 +185,15 @@ export class TaskScheduler {
 	#revision;
 	#document = { tasks: [] };
 
-	constructor(dir, runner, /** @type {{now?: () => Date, notify?: (event: any) => void, commit?: typeof commitTaskIndex}} */ { now = () => new Date(), notify = () => {}, commit = commitTaskIndex } = {}) {
+	constructor(
+		dir,
+		runner,
+		/** @type {{now?: () => Date, notify?: (event: any) => void, commit?: typeof commitTaskIndex}} */ {
+			now = () => new Date(),
+			notify = () => {},
+			commit = commitTaskIndex,
+		} = {},
+	) {
 		this.file = join(dir, "tasks.json");
 		this.runsFile = join(dir, "tasks-runs.jsonl");
 		this.runner = runner;
@@ -206,7 +216,7 @@ export class TaskScheduler {
 		await this.#history(async () => {
 			await keepPrivate(this.runsFile);
 			try {
-				this.runs = retainRecentRuns([...await this.#readHistory(), ...this.#pendingRuns]);
+				this.runs = retainRecentRuns([...(await this.#readHistory()), ...this.#pendingRuns]);
 			} catch {
 				// A temporarily unavailable file does not discard the last readable history.
 			}
@@ -233,9 +243,10 @@ export class TaskScheduler {
 			throw new Error("定时任务清单格式无效");
 		}
 		const removed = document.removed_proposal_tasks;
-		if (removed !== undefined && (!Array.isArray(removed) || removed.some((id) =>
-			typeof id !== "string" || !id.startsWith(proposalTaskPrefix)
-		))) {
+		if (
+			removed !== undefined &&
+			(!Array.isArray(removed) || removed.some((id) => typeof id !== "string" || !id.startsWith(proposalTaskPrefix)))
+		) {
 			throw new Error("定时任务清单中的删除记录无效");
 		}
 		const ids = new Map();
@@ -243,13 +254,17 @@ export class TaskScheduler {
 			if (typeof task?.id !== "string" || !task.id || ids.has(task.id)) {
 				throw new Error("定时任务清单含有无效或重复的任务标识");
 			}
-			if ((task.enabled !== undefined && typeof task.enabled !== "boolean") ||
+			if (
+				(task.enabled !== undefined && typeof task.enabled !== "boolean") ||
 				(task.catch_up !== undefined && typeof task.catch_up !== "boolean") ||
-				(task.handled !== undefined && (!Number.isSafeInteger(task.handled) || task.handled < 0))) {
+				(task.handled !== undefined && (!Number.isSafeInteger(task.handled) || task.handled < 0))
+			) {
 				throw new Error("定时任务清单含有无效的调度状态");
 			}
-			if (task.writes !== undefined && (!Array.isArray(task.writes) ||
-				task.writes.some(kind => !Object.hasOwn(TASK_WRITES, kind)))) {
+			if (
+				task.writes !== undefined &&
+				(!Array.isArray(task.writes) || task.writes.some((kind) => !Object.hasOwn(TASK_WRITES, kind)))
+			) {
 				throw new Error("定时任务清单含有无效的历史权限");
 			}
 			task.writes = [];
@@ -304,7 +319,8 @@ export class TaskScheduler {
 	view(t) {
 		const runs = this.runs.filter((r) => r.task_id === t.id);
 		const next = t.enabled ? nextRun(t.schedule, this.now()) : null;
-		const state = this.running?.task_id === t.id ? "running" : this.queue.some((q) => q.task_id === t.id) ? "queued" : "idle";
+		const state =
+			this.running?.task_id === t.id ? "running" : this.queue.some((q) => q.task_id === t.id) ? "queued" : "idle";
 		const { handled: _, ...rest } = t;
 		return { ...rest, next_run: next?.getTime() ?? null, last_run: runs.at(-1) ?? null, state };
 	}
@@ -343,7 +359,7 @@ export class TaskScheduler {
 			if (JSON.stringify(t.schedule) !== JSON.stringify(old.schedule)) {
 				t.handled = prevRun(t.schedule, this.now())?.getTime() ?? 0;
 			}
-			await this.#publish(this.tasks.map((task) => task.id === id ? t : task));
+			await this.#publish(this.tasks.map((task) => (task.id === id ? t : task)));
 			if (!t.enabled) this.#cancel(id);
 			return this.view(t);
 		});
@@ -355,9 +371,10 @@ export class TaskScheduler {
 			this.get(id);
 			const tasks = this.tasks.filter((task) => task.id !== id);
 			const removed = this.#document.removed_proposal_tasks ?? [];
-			const changes = id.startsWith(proposalTaskPrefix) && !removed.includes(id)
-				? { removed_proposal_tasks: [...removed, id] }
-				: undefined;
+			const changes =
+				id.startsWith(proposalTaskPrefix) && !removed.includes(id)
+					? { removed_proposal_tasks: [...removed, id] }
+					: undefined;
 			await this.#publish(tasks, changes);
 			this.#cancel(id);
 		});
@@ -418,8 +435,13 @@ export class TaskScheduler {
 					queued.push({ task_id: task.id, scheduled });
 				} else {
 					skipped.push({
-						task_id: task.id, name: task.name, run_id: newRunId(),
-						started: now.getTime(), finished: now.getTime(), status: "skipped", cost: 0,
+						task_id: task.id,
+						name: task.name,
+						run_id: newRunId(),
+						started: now.getTime(),
+						finished: now.getTime(),
+						status: "skipped",
+						cost: 0,
 						summary: `错过了 ${fmtStamp(scheduled)} 的运行（应用当时未运行）`,
 					});
 				}
@@ -493,18 +515,22 @@ export class TaskScheduler {
 	record(rec) {
 		return this.#history(async () => {
 			this.#pendingRuns = retainRecentRuns([...this.#pendingRuns, rec]);
-			await replaceFile(this.runsFile, async () => {
-				let saved;
-				try {
-					// Sync may have added records since the last local write.
-					saved = await this.#readHistory();
-				} catch (error) {
-					this.runs = retainRecentRuns([...this.runs, rec]);
-					throw error;
-				}
-				this.runs = retainRecentRuns([...saved, ...this.#pendingRuns]);
-				return this.runs.map((run) => JSON.stringify(run)).join("\n") + "\n";
-			}, PRIVATE);
+			await replaceFile(
+				this.runsFile,
+				async () => {
+					let saved;
+					try {
+						// Sync may have added records since the last local write.
+						saved = await this.#readHistory();
+					} catch (error) {
+						this.runs = retainRecentRuns([...this.runs, rec]);
+						throw error;
+					}
+					this.runs = retainRecentRuns([...saved, ...this.#pendingRuns]);
+					return this.runs.map((run) => JSON.stringify(run)).join("\n") + "\n";
+				},
+				PRIVATE,
+			);
 			this.#pendingRuns = [];
 		});
 	}

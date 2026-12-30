@@ -50,9 +50,7 @@ class ProviderTestResult extends StatelessWidget {
                 testing
                     ? l10n.providerTesting
                     : message ?? (configured && !isNew ? l10n.providerTestIdleSaved : l10n.providerTestIdle),
-                style: tt.bodyMedium?.copyWith(
-                  color: passed == false && message != null ? cs.error : cs.onSurface,
-                ),
+                style: tt.bodyMedium?.copyWith(color: passed == false && message != null ? cs.error : cs.onSurface),
               ),
             ),
             if (onRetest != null)

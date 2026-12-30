@@ -1,4 +1,5 @@
 import '../../core/api.dart' show errorText;
+
 import 'package:flutter/material.dart';
 
 import '../../theme/tokens.dart';
@@ -131,9 +132,7 @@ class _ChatApprovalCardState extends State<ChatApprovalCard> {
       await f();
     } catch (e) {
       if (mounted) {
-        setState(() => _error = e.toString().contains('这张卡片已过期')
-            ? l10n.proposalCardExpired
-            : errorText(e));
+        setState(() => _error = e.toString().contains('这张卡片已过期') ? l10n.proposalCardExpired : errorText(e));
       }
     } finally {
       if (mounted) setState(() => _busy = null);
@@ -147,9 +146,7 @@ class _ChatApprovalCardState extends State<ChatApprovalCard> {
     final p = widget.proposal;
     final state = '${p['state'] ?? 'pending'}';
     final pending = state == 'pending';
-    final lines = [for (final l in (p['lines'] as List?) ?? const []) '$l']
-        .where((l) => l.isNotEmpty)
-        .toList();
+    final lines = [for (final l in (p['lines'] as List?) ?? const []) '$l'].where((l) => l.isNotEmpty).toList();
     final (outcome, outcomeIcon) = switch (state) {
       'applied' => (l10n.proposalApplied, Icons.check_circle_rounded),
       'dismissed' => (l10n.proposalIgnored, Icons.do_not_disturb_on_outlined),
@@ -193,9 +190,7 @@ class _ChatApprovalCardState extends State<ChatApprovalCard> {
                 padding: const EdgeInsets.only(left: 28, bottom: 2, right: Space.sm),
                 child: Text(
                   l,
-                  style: tt.bodySmall?.copyWith(
-                    color: pending ? cs.onSecondaryContainer : cs.onSurfaceVariant,
-                  ),
+                  style: tt.bodySmall?.copyWith(color: pending ? cs.onSecondaryContainer : cs.onSurfaceVariant),
                 ),
               ),
           ],
@@ -270,20 +265,11 @@ class ChatReceipt extends StatelessWidget {
             Wrap(
               children: [
                 if (state == 'pending')
-                  TextButton(
-                    onPressed: () => owner.decideDesk(task, 'accepted'),
-                    child: Text(l10n.workspaceApply),
-                  ),
+                  TextButton(onPressed: () => owner.decideDesk(task, 'accepted'), child: Text(l10n.workspaceApply)),
                 if (state == 'accepted' && hasCard)
-                  TextButton(
-                    onPressed: () => owner.revealCardById(cardId),
-                    child: Text(l10n.workspaceLocate),
-                  ),
+                  TextButton(onPressed: () => owner.revealCardById(cardId), child: Text(l10n.workspaceLocate)),
                 if (state == 'accepted')
-                  TextButton(
-                    onPressed: () => owner.decideDesk(task, 'undone'),
-                    child: Text(l10n.workspaceUndo),
-                  ),
+                  TextButton(onPressed: () => owner.decideDesk(task, 'undone'), child: Text(l10n.workspaceUndo)),
               ],
             ),
           ],

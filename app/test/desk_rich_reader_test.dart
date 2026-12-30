@@ -40,25 +40,14 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets('header focus fits portrait cards and caps compact card zoom', (
-    t,
-  ) async {
+  testWidgets('header focus fits portrait cards and caps compact card zoom', (t) async {
     final data = jsonDecode(
-      File('../docs/specs/fixtures/desk-markdown-accepted.json')
-          .readAsStringSync(),
+      File('../docs/specs/fixtures/desk-markdown-accepted.json').readAsStringSync(),
     ) as Map<String, dynamic>;
     final boundary = GlobalKey();
     await loadDeskCaptureFonts(t);
-    for (final (id, pinned) in [
-      ('handout', false),
-      ('plain', false),
-      ('handout', true),
-    ]) {
-      final key = await fixture.open(
-        t,
-        fixture.FixtureApi(data),
-        capture: boundary,
-      );
+    for (final (id, pinned) in [('handout', false), ('plain', false), ('handout', true)]) {
+      final key = await fixture.open(t, fixture.FixtureApi(data), capture: boundary);
       if (pinned) {
         await t.tap(find.byKey(const ValueKey('drawer-capsule')));
         await t.pumpAndSettle();
@@ -69,25 +58,13 @@ void main() {
       }
       final doc = key.currentState!.document!;
       final frame = find.byKey(ValueKey('study-card/$id'));
-      final button = find.descendant(
-        of: frame,
-        matching: find.byTooltip('居中聚焦卡片'),
-      );
+      final button = find.descendant(of: frame, matching: find.byTooltip('居中聚焦卡片'));
       await t.tap(button);
       await t.pumpAndSettle();
       final rect = t.getRect(frame);
-      final right = pinned
-          ? t.getRect(find.byKey(const ValueKey('canvas-drawer'))).left
-          : 1600.0;
-      final toolbar = t.getRect(
-        find.byKey(const ValueKey('study-top-navigation')),
-      );
-      final area = Rect.fromLTRB(
-        Space.lg,
-        toolbar.bottom + Space.xxxl,
-        right - Space.lg,
-        1100 - Space.huge,
-      );
+      final right = pinned ? t.getRect(find.byKey(const ValueKey('canvas-drawer'))).left : 1600.0;
+      final toolbar = t.getRect(find.byKey(const ValueKey('study-top-navigation')));
+      final area = Rect.fromLTRB(Space.lg, toolbar.bottom + Space.xxxl, right - Space.lg, 1100 - Space.huge);
       expect(rect.center.dx, closeTo(area.center.dx, 1));
       expect(rect.center.dy, closeTo(area.center.dy, 1));
       expect(rect.top, greaterThanOrEqualTo(area.top - .01));
@@ -102,15 +79,11 @@ void main() {
       await fixture.close(t);
     }
   });
-  testWidgets('assistant Markdown blocks remote image loads at render time', (
-    t,
-  ) async {
+  testWidgets('assistant Markdown blocks remote image loads at render time', (t) async {
     final data = jsonDecode(
-      File('../docs/specs/fixtures/desk-markdown-accepted.json')
-          .readAsStringSync(),
+      File('../docs/specs/fixtures/desk-markdown-accepted.json').readAsStringSync(),
     ) as Map<String, dynamic>;
-    (data['objects'] as List).first['text'] =
-        '![Preview](https://example.com/pixel.png)';
+    (data['objects'] as List).first['text'] = '![Preview](https://example.com/pixel.png)';
     var imageRequests = 0;
     final previous = debugNetworkImageHttpClientProvider;
     debugNetworkImageHttpClientProvider = () {
@@ -126,118 +99,82 @@ void main() {
       debugNetworkImageHttpClientProvider = previous;
     }
   });
-  testWidgets(
-    'accepted Markdown reaches the canvas reader, scrolls and survives reload',
-    (t) async {
-      final data = jsonDecode(
-        File('../docs/specs/fixtures/desk-markdown-accepted.json')
-            .readAsStringSync(),
-      ) as Map<String, dynamic>;
-      expect((data['desk_decisions'] as List).single['state'], 'accepted');
-      final api = fixture.FixtureApi(data);
-      final boundary = GlobalKey();
-      await loadDeskCaptureFonts(t);
-      final key = await fixture.open(t, api, capture: boundary);
-      final card = key.currentState!.document!.cards.firstWhere(
-        (c) => c.id == 'handout',
-      );
-      expect(card.rect.size, const Size(600, 850));
-      final frame = find.byKey(const ValueKey('study-card/handout'));
-      final renderer = find.descendant(
-        of: frame,
-        matching: find.byType(CoursiveMarkdown),
-      );
-      expect(renderer, findsWidgets);
-      final rich = t.widgetList<RichText>(
-        find.descendant(of: frame, matching: find.byType(RichText)),
-      );
-      final spans = <TextSpan>[];
-      void visit(InlineSpan span) {
-        if (span is TextSpan) {
-          spans.add(span);
-          for (final child in span.children ?? <InlineSpan>[]) {
-            visit(child);
-          }
+  testWidgets('accepted Markdown reaches the canvas reader, scrolls and survives reload', (t) async {
+    final data = jsonDecode(
+      File('../docs/specs/fixtures/desk-markdown-accepted.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    expect((data['desk_decisions'] as List).single['state'], 'accepted');
+    final api = fixture.FixtureApi(data);
+    final boundary = GlobalKey();
+    await loadDeskCaptureFonts(t);
+    final key = await fixture.open(t, api, capture: boundary);
+    final card = key.currentState!.document!.cards.firstWhere((c) => c.id == 'handout');
+    expect(card.rect.size, const Size(600, 850));
+    final frame = find.byKey(const ValueKey('study-card/handout'));
+    final renderer = find.descendant(of: frame, matching: find.byType(CoursiveMarkdown));
+    expect(renderer, findsWidgets);
+    final rich = t.widgetList<RichText>(find.descendant(of: frame, matching: find.byType(RichText)));
+    final spans = <TextSpan>[];
+    void visit(InlineSpan span) {
+      if (span is TextSpan) {
+        spans.add(span);
+        for (final child in span.children ?? <InlineSpan>[]) {
+          visit(child);
         }
       }
+    }
 
-      for (final text in rich) {
-        visit(text.text);
-      }
-      expect(
-        spans.any(
-          (s) =>
-              s.toPlainText().contains('Unit one') &&
-              (s.style?.fontSize ?? 0) >= 24,
-        ),
-        isTrue,
-      );
-      expect(
-        spans.any(
-          (s) =>
-              s.toPlainText().contains('Important') &&
-              s.style?.fontWeight == FontWeight.bold,
-        ),
-        isTrue,
-      );
-      final rendered = rich.map((r) => r.text.toPlainText()).join(' ');
-      expect(rendered, contains('Measured evidence'));
-      expect(rendered, isNot(contains('> Measured evidence')));
-      expect(rendered, isNot(contains('**Important**')));
-      expect(find.text('**literal**', findRichText: true), findsWidgets);
-      await captureDeskWidget(t, boundary, 'COURSIVE_DESK_READER_CAPTURE');
-      final scroll = t.state<ScrollableState>(
-        find.descendant(of: frame, matching: find.byType(Scrollable)).first,
-      );
-      expect(scroll.position.maxScrollExtent, greaterThan(0));
-      scroll.position.jumpTo(scroll.position.maxScrollExtent);
-      await t.pumpAndSettle();
-      expect(scroll.position.pixels, scroll.position.maxScrollExtent);
-      expect(card.text.endsWith('End of the handout.'), isTrue);
-      final saved = key.currentState!.document!.json();
-      final loaded = StudyDocument.fromJson(saved);
-      expect(loaded.cards.first.text, card.text);
-      expect(loaded.cards.first.copy().markdownReader, isTrue);
-      final old = Map.of(loaded.cards.last.json())..remove('format');
-      expect(StudyCard.fromJson(old).markdownReader, isFalse);
-      await fixture.close(t);
-    },
-  );
-  testWidgets(
-    'the accepted lesson opens its verified original at the recorded range',
-    (t) async {
-      final capture =
-          Platform.environment['COURSIVE_DESK_E2E_FIXTURE'] ??
-          '../docs/specs/fixtures/desk-study-workflow.json';
-      final data = jsonDecode(File(capture).readAsStringSync()) as Map;
-      final doc = data['document'] as Map<String, dynamic>;
-      final card = (doc['objects'] as List).singleWhere(
-        (c) => c['id'] == 'lesson-note',
-      );
-      final anchor = (card['sources'] as List).single;
-      final task = doc['desk_decisions'].single['id'];
-      final id = anchor['canvasId'] as String;
-      final api = fixture.FixtureApi(doc);
-      api.responses['${api.canvasPath(id)}/document'] = doc;
-      api.responses['/api/desk/notebook/$id/drafts/$task/sources/${anchor['id']}'] =
-          data['source'];
-      await fixture.open(t, api, notebookId: id);
-      await t.tap(find.byKey(const ValueKey('study-tool-select')));
-      await t.pumpAndSettle();
-      final quote = anchor['quote'] as String;
-      await t.tap(find.text(quote).first);
-      await t.pumpAndSettle();
-      expect(find.text("${data['source']['path']} · 7–27"), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.byWidgetPredicate(
-            (w) => w is SelectableText && w.data == quote,
-          ),
-        ),
-        findsOneWidget,
-      );
-      await fixture.close(t);
-    },
-  );
+    for (final text in rich) {
+      visit(text.text);
+    }
+    expect(spans.any((s) => s.toPlainText().contains('Unit one') && (s.style?.fontSize ?? 0) >= 24), isTrue);
+    expect(spans.any((s) => s.toPlainText().contains('Important') && s.style?.fontWeight == FontWeight.bold), isTrue);
+    final rendered = rich.map((r) => r.text.toPlainText()).join(' ');
+    expect(rendered, contains('Measured evidence'));
+    expect(rendered, isNot(contains('> Measured evidence')));
+    expect(rendered, isNot(contains('**Important**')));
+    expect(find.text('**literal**', findRichText: true), findsWidgets);
+    await captureDeskWidget(t, boundary, 'COURSIVE_DESK_READER_CAPTURE');
+    final scroll = t.state<ScrollableState>(find.descendant(of: frame, matching: find.byType(Scrollable)).first);
+    expect(scroll.position.maxScrollExtent, greaterThan(0));
+    scroll.position.jumpTo(scroll.position.maxScrollExtent);
+    await t.pumpAndSettle();
+    expect(scroll.position.pixels, scroll.position.maxScrollExtent);
+    expect(card.text.endsWith('End of the handout.'), isTrue);
+    final saved = key.currentState!.document!.json();
+    final loaded = StudyDocument.fromJson(saved);
+    expect(loaded.cards.first.text, card.text);
+    expect(loaded.cards.first.copy().markdownReader, isTrue);
+    final old = Map.of(loaded.cards.last.json())..remove('format');
+    expect(StudyCard.fromJson(old).markdownReader, isFalse);
+    await fixture.close(t);
+  });
+  testWidgets('the accepted lesson opens its verified original at the recorded range', (t) async {
+    final capture =
+        Platform.environment['COURSIVE_DESK_E2E_FIXTURE'] ?? '../docs/specs/fixtures/desk-study-workflow.json';
+    final data = jsonDecode(File(capture).readAsStringSync()) as Map;
+    final doc = data['document'] as Map<String, dynamic>;
+    final card = (doc['objects'] as List).singleWhere((c) => c['id'] == 'lesson-note');
+    final anchor = (card['sources'] as List).single;
+    final task = doc['desk_decisions'].single['id'];
+    final id = anchor['canvasId'] as String;
+    final api = fixture.FixtureApi(doc);
+    api.responses['${api.canvasPath(id)}/document'] = doc;
+    api.responses['/api/desk/notebook/$id/drafts/$task/sources/${anchor['id']}'] = data['source'];
+    await fixture.open(t, api, notebookId: id);
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    final quote = anchor['quote'] as String;
+    await t.tap(find.text(quote).first);
+    await t.pumpAndSettle();
+    expect(find.text("${data['source']['path']} · 7–27"), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byWidgetPredicate((w) => w is SelectableText && w.data == quote),
+      ),
+      findsOneWidget,
+    );
+    await fixture.close(t);
+  });
 }

@@ -16,8 +16,6 @@ import 'study_interaction_widgets.dart';
 import '../model/study_document.dart';
 import '../model/study_transform.dart';
 
-
-
 mixin StudyConnectionTools on EditingBase {
   @override
   StudyCard? editableConnectionCard(StudyDocument d, String id) {
@@ -35,8 +33,17 @@ mixin StudyConnectionTools on EditingBase {
     }
     final link = connectionAt(d, point);
     if (link == null) return false;
-    links.begin(LinkPress(e.pointer, e.position, d, null, StudyCardEdge.left,
-        slop: e.kind == PointerDeviceKind.touch ? kTouchSlop : 6, body: link));
+    links.begin(
+      LinkPress(
+        e.pointer,
+        e.position,
+        d,
+        null,
+        StudyCardEdge.left,
+        slop: e.kind == PointerDeviceKind.touch ? kTouchSlop : 6,
+        body: link,
+      ),
+    );
     return true;
   }
 
@@ -59,20 +66,38 @@ mixin StudyConnectionTools on EditingBase {
           if (!canvasScope.input.routeContact(_local(event) as PointerDownEvent)) return;
           canvasScope.input.contacts.claim(CanvasGesture.connectionDragging);
           final edge = fromEnd ? link.toEdge : link.fromEdge;
-          links.begin(LinkPress(event.pointer, event.position, d, fixed,
+          links.begin(
+            LinkPress(
+              event.pointer,
+              event.position,
+              d,
+              fixed,
               edge ?? StudyCardTransform(fixed).nearestEdge(fixedPoint),
-              reconnect: (link: link, fromEnd: fromEnd)));
+              reconnect: (link: link, fromEnd: fromEnd),
+            ),
+          );
         },
         onPointerMove: (event) => canvasScope.input.move(_local(event) as PointerMoveEvent),
         onPointerUp: (event) => canvasScope.input.up(_local(event)),
         onPointerCancel: (event) => canvasScope.input.up(_local(event)),
         child: MouseRegion(
           cursor: SystemMouseCursors.grab,
-          child: SizedBox.square(dimension: 36, child: Center(child: CanvasAppear(
-            child: Container(width: 14, height: 14,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: chrome.paper,
-                  border: Border.all(color: chrome.accent, width: 2.5))),
-          ))),
+          child: SizedBox.square(
+            dimension: 36,
+            child: Center(
+              child: CanvasAppear(
+                child: Container(
+                  width: 14,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: chrome.paper,
+                    border: Border.all(color: chrome.accent, width: 2.5),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -91,18 +116,12 @@ mixin StudyConnectionTools on EditingBase {
     final endpoints = CanvasConnectionEndpoints(d);
     final from = endpoints.bounds(link.from), to = endpoints.bounds(link.to);
     if (from == null || to == null) return const SizedBox.shrink();
-    final editable =
-        editableConnectionCard(d, link.from) != null && editableConnectionCard(d, link.to) != null;
+    final editable = editableConnectionCard(d, link.from) != null && editableConnectionCard(d, link.to) != null;
     return Positioned.fill(
       child: AnimatedBuilder(
         animation: canvasScope.viewport.cameraRevision,
         builder: (_, _) {
-          final curve = connectionPaths(
-            d,
-            endpoints,
-            canvasScope.viewport.visibleWorld,
-            links: [link],
-          ).firstOrNull;
+          final curve = connectionPaths(d, endpoints, canvasScope.viewport.visibleWorld, links: [link]).firstOrNull;
           final metric = curve?.geometry.metric;
           final middle = metric?.getTangentForOffset(metric.length / 2)?.position;
           if (middle == null) return const SizedBox.shrink();
@@ -149,22 +168,21 @@ mixin StudyConnectionTools on EditingBase {
             clipBehavior: Clip.antiAlias,
             child: child,
           );
-          Widget button(String title, IconData icon, VoidCallback action, {bool active = false}) =>
-              IconButton(
-                tooltip: title,
-                onPressed: action,
-                icon: Icon(icon, size: 17),
-                style: canvasToolFeedback(context, color: active ? chrome.accent : chrome.inkSoft).merge(
-                  IconButton.styleFrom(
-                    backgroundColor: active ? chrome.accent.withValues(alpha: .1) : Colors.transparent,
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size.square(32),
-                    fixedSize: const Size.square(32),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                  ),
-                ),
-              );
+          Widget button(String title, IconData icon, VoidCallback action, {bool active = false}) => IconButton(
+            tooltip: title,
+            onPressed: action,
+            icon: Icon(icon, size: 17),
+            style: canvasToolFeedback(context, color: active ? chrome.accent : chrome.inkSoft).merge(
+              IconButton.styleFrom(
+                backgroundColor: active ? chrome.accent.withValues(alpha: .1) : Colors.transparent,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size.square(32),
+                fixedSize: const Size.square(32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+              ),
+            ),
+          );
           final directions = {
             'none': l10n.studyConnectionNone,
             'forward': l10n.studyConnectionForward,
@@ -184,9 +202,11 @@ mixin StudyConnectionTools on EditingBase {
             children: [
               if (editable)
                 for (final start in [true, false])
-                  at(canvasScope.viewport.toScreen(start ? curve.geometry.start : curve.geometry.end) -
-                      const Offset(18, 18),
-                    _endpoint(d, link, start, start ? curve.geometry.end : curve.geometry.start)),
+                  at(
+                    canvasScope.viewport.toScreen(start ? curve.geometry.start : curve.geometry.end) -
+                        const Offset(18, 18),
+                    _endpoint(d, link, start, start ? curve.geometry.end : curve.geometry.start),
+                  ),
               at(
                 bar,
                 surface(
@@ -289,9 +309,7 @@ mixin StudyConnectionTools on EditingBase {
                                   Text(entry.value),
                                   SizedBox(
                                     width: 16,
-                                    child: entry.key == link.direction
-                                        ? const Icon(Icons.check, size: 15)
-                                        : null,
+                                    child: entry.key == link.direction ? const Icon(Icons.check, size: 15) : null,
                                   ),
                                 ],
                               ),

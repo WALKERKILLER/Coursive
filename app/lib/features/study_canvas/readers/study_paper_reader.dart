@@ -24,13 +24,7 @@ class StudyPaperReader extends StatefulWidget {
   final Future<Map> Function(String query, int first) navigation;
   final Future<String> Function(int page) read;
   final Future<void> Function(int page) jump;
-  final Future<void> Function(
-    int page,
-    TextRange range,
-    String quote,
-    bool ask,
-  )?
-  useSelection;
+  final Future<void> Function(int page, TextRange range, String quote, bool ask)? useSelection;
   @override
   State<StudyPaperReader> createState() => _StudyPaperReaderState();
 }
@@ -88,16 +82,11 @@ class _StudyPaperReaderState extends State<StudyPaperReader> {
           setState(() {
             for (final row in items) {
               final page = row['page'], title = row['title'];
-              if (page is int &&
-                  page >= 1 &&
-                  page <= widget.count &&
-                  title is String) {
+              if (page is int && page >= 1 && page <= widget.count && title is String) {
                 _entries.add((page: page, title: title));
               }
             }
-            _next = following > page && following <= widget.count
-                ? following
-                : 0;
+            _next = following > page && following <= widget.count ? following : 0;
           });
           page = _next;
         } while (page != 0 && _entries.length < limit && current());
@@ -125,12 +114,7 @@ class _StudyPaperReaderState extends State<StudyPaperReader> {
     final request = _request;
     setState(() => _busy = true);
     try {
-      await widget.useSelection!(
-        widget.page,
-        range,
-        range.textInside(_text),
-        ask,
-      );
+      await widget.useSelection!(widget.page, range, range.textInside(_text), ask);
       if (mounted && request == _request) _load(null);
     } catch (e) {
       if (mounted && request == _request) setState(() => _error = e);
@@ -156,11 +140,7 @@ class _StudyPaperReaderState extends State<StudyPaperReader> {
           children: [
             _button(_PaperTool.contents, Icons.toc, l10n.outlineContents),
             _button(_PaperTool.search, Icons.search, l10n.studySearchPaper),
-            _button(
-              _PaperTool.text,
-              Icons.text_snippet_outlined,
-              l10n.studyPaperText,
-            ),
+            _button(_PaperTool.text, Icons.text_snippet_outlined, l10n.studyPaperText),
           ],
         ),
         Expanded(
@@ -182,57 +162,35 @@ class _StudyPaperReaderState extends State<StudyPaperReader> {
                             child: _tool == _PaperTool.text
                                 ? Column(
                                     children: [
-                                      if (_busy)
-                                        const LinearProgressIndicator(),
+                                      if (_busy) const LinearProgressIndicator(),
                                       if (_error != null)
-                                        Flexible(
-                                          child: SingleChildScrollView(
-                                            child: Text('$_error'),
-                                          ),
-                                        ),
+                                        Flexible(child: SingleChildScrollView(child: Text('$_error'))),
                                       Text(l10n.studyPaperPage(widget.page)),
                                       Expanded(
                                         child: SingleChildScrollView(
                                           child: SelectableText(
                                             _text,
-                                            key: ValueKey(
-                                              'study-paper-text/${widget.page}',
+                                            key: ValueKey('study-paper-text/${widget.page}'),
+                                            onSelectionChanged: (s, _) => setState(
+                                              () => _range = s.isValid && !s.isCollapsed
+                                                  ? TextRange(start: s.start, end: s.end)
+                                                  : null,
                                             ),
-                                            onSelectionChanged: (s, _) =>
-                                                setState(
-                                                  () => _range =
-                                                      s.isValid &&
-                                                          !s.isCollapsed
-                                                      ? TextRange(
-                                                          start: s.start,
-                                                          end: s.end,
-                                                        )
-                                                      : null,
-                                                ),
                                           ),
                                         ),
                                       ),
-                                      if (!_busy &&
-                                          _error == null &&
-                                          _text.isEmpty)
-                                        Text(l10n.studyPaperNoText),
+                                      if (!_busy && _error == null && _text.isEmpty) Text(l10n.studyPaperNoText),
                                       if (widget.useSelection != null)
                                         Wrap(
                                           alignment: WrapAlignment.end,
                                           children: [
                                             TextButton(
-                                              onPressed: _range == null || _busy
-                                                  ? null
-                                                  : () => _use(false),
+                                              onPressed: _range == null || _busy ? null : () => _use(false),
                                               child: Text(l10n.studyExcerpt),
                                             ),
                                             TextButton(
-                                              onPressed: _range == null || _busy
-                                                  ? null
-                                                  : () => _use(true),
-                                              child: Text(
-                                                l10n.studyHandoutAside,
-                                              ),
+                                              onPressed: _range == null || _busy ? null : () => _use(true),
+                                              child: Text(l10n.studyHandoutAside),
                                             ),
                                           ],
                                         ),
@@ -247,70 +205,46 @@ class _StudyPaperReaderState extends State<StudyPaperReader> {
                                           if (contents)
                                             TextField(
                                               controller: _pageInput,
-                                              keyboardType:
-                                                  TextInputType.number,
+                                              keyboardType: TextInputType.number,
                                               decoration: InputDecoration(
                                                 labelText: l10n.studyGoToPage,
                                                 hintText: '1 – ${widget.count}',
                                                 suffixIcon: IconButton(
-                                                  icon: const Icon(
-                                                    Icons.arrow_forward,
-                                                  ),
+                                                  icon: const Icon(Icons.arrow_forward),
                                                   tooltip: l10n.studyGoToPage,
-                                                  onPressed: () => _jump(
-                                                    int.tryParse(
-                                                          _pageInput.text,
-                                                        ) ??
-                                                        0,
-                                                  ),
+                                                  onPressed: () => _jump(int.tryParse(_pageInput.text) ?? 0),
                                                 ),
                                               ),
-                                              onSubmitted: (s) =>
-                                                  _jump(int.tryParse(s) ?? 0),
+                                              onSubmitted: (s) => _jump(int.tryParse(s) ?? 0),
                                             ),
                                           if (_tool == _PaperTool.search)
                                             TextField(
                                               controller: _query,
                                               maxLength: 200,
                                               decoration: InputDecoration(
-                                                labelText:
-                                                    l10n.studySearchPaper,
+                                                labelText: l10n.studySearchPaper,
                                                 counterText: '',
                                                 suffixIcon: IconButton(
-                                                  tooltip:
-                                                      l10n.studySearchPaper,
-                                                  icon: const Icon(
-                                                    Icons.search,
-                                                  ),
-                                                  onPressed: () =>
-                                                      _load(_PaperTool.search),
+                                                  tooltip: l10n.studySearchPaper,
+                                                  icon: const Icon(Icons.search),
+                                                  onPressed: () => _load(_PaperTool.search),
                                                 ),
                                               ),
-                                              onSubmitted: (_) =>
-                                                  _load(_PaperTool.search),
+                                              onSubmitted: (_) => _load(_PaperTool.search),
                                             ),
-                                          if (_busy)
-                                            const LinearProgressIndicator(),
+                                          if (_busy) const LinearProgressIndicator(),
                                           if (_error != null) Text('$_error'),
                                         ],
                                       ),
                                       SliverList.builder(
-                                        itemCount: _entries.isEmpty && contents
-                                            ? widget.count
-                                            : _entries.length,
+                                        itemCount: _entries.isEmpty && contents ? widget.count : _entries.length,
                                         itemBuilder: (_, i) {
-                                          final page = _entries.isEmpty
-                                              ? i + 1
-                                              : _entries[i].page;
+                                          final page = _entries.isEmpty ? i + 1 : _entries[i].page;
                                           return ListTile(
                                             title: Text(
-                                              _entries.isEmpty
-                                                  ? l10n.studyPaperPage(page)
-                                                  : _entries[i].title,
+                                              _entries.isEmpty ? l10n.studyPaperPage(page) : _entries[i].title,
                                             ),
-                                            trailing: _entries.isEmpty
-                                                ? null
-                                                : Text('$page'),
+                                            trailing: _entries.isEmpty ? null : Text('$page'),
                                             onTap: () => _jump(page),
                                           );
                                         },
@@ -325,8 +259,7 @@ class _StudyPaperReaderState extends State<StudyPaperReader> {
                                             Text(l10n.studyPaperNoMatch),
                                           if (!_busy && _next > 0)
                                             TextButton(
-                                              onPressed: () =>
-                                                  _load(_tool, first: _next),
+                                              onPressed: () => _load(_tool, first: _next),
                                               child: Text(l10n.commonMore),
                                             ),
                                         ],

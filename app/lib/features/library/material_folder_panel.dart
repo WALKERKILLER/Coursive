@@ -37,9 +37,7 @@ class MaterialFolderPanel extends StatelessWidget {
                           Text(l10n.folderRoot, style: theme.textTheme.titleLarge),
                           Text(
                             l10n.folderCanvasHint,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
+                            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -91,10 +89,7 @@ class MaterialFolderSearch extends StatelessWidget {
                   },
                 ),
           hintText: l10n.folderSearch,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(Corners.full),
-            borderSide: BorderSide.none,
-          ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(Corners.full), borderSide: BorderSide.none),
         ),
         onChanged: onChanged,
       ),
@@ -115,9 +110,7 @@ class MaterialFolderSection extends StatelessWidget {
       sliver: SliverToBoxAdapter(
         child: Text(
           '$label · $count',
-          style: theme.textTheme.labelLarge?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
       ),
     );

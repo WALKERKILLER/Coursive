@@ -88,13 +88,22 @@ Future<void> showNotificationCenter(BuildContext context) {
           clipBehavior: Clip.antiAlias,
           child: SizedBox(
             width: 400,
-            child: NotificationList(api: api, events: events, onOpen: (n) => openNotification(context, n), onClose: () => Navigator.pop(c)),
+            child: NotificationList(
+              api: api,
+              events: events,
+              onOpen: (n) => openNotification(context, n),
+              onClose: () => Navigator.pop(c),
+            ),
           ),
         ),
       ),
     ),
     transitionBuilder: (_, a, _, child) {
-      final t = CurvedAnimation(parent: a, curve: Motion.emphasizedDecelerate, reverseCurve: Motion.emphasizedAccelerate);
+      final t = CurvedAnimation(
+        parent: a,
+        curve: Motion.emphasizedDecelerate,
+        reverseCurve: Motion.emphasizedAccelerate,
+      );
       return SlideTransition(
         position: Tween(begin: const Offset(0.25, 0), end: Offset.zero).animate(t),
         child: FadeTransition(opacity: t, child: child),
@@ -136,7 +145,9 @@ class _NotificationListState extends State<NotificationList> {
   Future<void> _load() async {
     try {
       final r = await widget.api('GET', '/api/notifications') as Map;
-      if (mounted) setState(() => _items = jsonList(r['items']).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList());
+      if (mounted) {
+        setState(() => _items = jsonList(r['items']).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList());
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
@@ -184,7 +195,8 @@ class _NotificationListState extends State<NotificationList> {
             children: [
               Expanded(child: Text(l10n.commonNotifications, style: tt.titleLarge)),
               if (unread > 0) TextButton(onPressed: () => _read(), child: Text(l10n.notificationsMarkAllRead)),
-              if (widget.onClose != null) IconButton(tooltip: l10n.commonClose, onPressed: widget.onClose, icon: const Icon(Icons.close_rounded)),
+              if (widget.onClose != null)
+                IconButton(tooltip: l10n.commonClose, onPressed: widget.onClose, icon: const Icon(Icons.close_rounded)),
             ],
           ),
         ),
@@ -197,7 +209,11 @@ class _NotificationListState extends State<NotificationList> {
           child: items == null
               ? (_error != null ? ErrorState(error: _error!, onRetry: _load) : const CenteredLoader())
               : items.isEmpty
-              ? EmptyState(icon: Icons.notifications_none_rounded, title: l10n.notificationsEmpty, body: l10n.notificationsEmptyBody)
+              ? EmptyState(
+                  icon: Icons.notifications_none_rounded,
+                  title: l10n.notificationsEmpty,
+                  body: l10n.notificationsEmptyBody,
+                )
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.lg),
                   itemCount: items.length,

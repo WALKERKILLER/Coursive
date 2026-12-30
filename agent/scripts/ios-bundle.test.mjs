@@ -98,16 +98,28 @@ async function run(t, file, input) {
 
 test("the iPad assistant host starts and reports ready", { timeout: 60_000 }, async (t) => {
 	const answer = await run(t, "ios-host.bundle.js", {
-		origin: "http://127.0.0.1:1", token: "fixture", hostKey: "fixture-key", scheduledToken: "fixture",
+		origin: "http://127.0.0.1:1",
+		token: "fixture",
+		hostKey: "fixture-key",
+		scheduledToken: "fixture",
 	});
 	assert.deepEqual(answer, { sent: { kind: "ready", key: "fixture-key" } });
 });
 
 test("the iPad code sandbox returns values and reports a script's mistakes", { timeout: 60_000 }, async (t) => {
 	const wasm = await WebAssembly.compile(await readFile(join(out, "quickjs.wasm")));
-	const execute = (code) => run(t, "codemode-worker.js", { init: {
-		wasm, code, tools: [], globals: [], pendingNamespaces: [], store: {}, interrupt: new SharedArrayBuffer(4),
-	} });
+	const execute = (code) =>
+		run(t, "codemode-worker.js", {
+			init: {
+				wasm,
+				code,
+				tools: [],
+				globals: [],
+				pendingNamespaces: [],
+				store: {},
+				interrupt: new SharedArrayBuffer(4),
+			},
+		});
 	const result = await execute("return 6*7");
 	assert.deepEqual([result.ok, result.value], [true, "42"]);
 	assert.match(JSON.stringify(await execute("return (")), /SyntaxError/);

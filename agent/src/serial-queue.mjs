@@ -5,7 +5,10 @@ export function createSerialQueue() {
 	/** @type {<T>(operation: () => T | Promise<T>) => Promise<T>} */
 	return (operation) => {
 		const next = tail.then(operation);
-		tail = next.then(() => {}, () => {});
+		tail = next.then(
+			() => {},
+			() => {},
+		);
 		return next;
 	};
 }

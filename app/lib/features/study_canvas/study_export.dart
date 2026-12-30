@@ -1,7 +1,9 @@
 import '../../widgets/ui_fabric/fabric_fallback.dart';
 import 'scope/canvas_ports.dart';
 import 'model/study_document.dart';
+
 import 'package:pdf/pdf.dart';
+
 import '../../core/study_reference.dart';
 import '../../core/android_bridge.dart';
 import '../../core/api.dart';
@@ -25,24 +27,20 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as file_path;
 
-
 mixin StudySelectionExport on ImportExportBase {
   @override
   bool showExportTarget(String id) {
     final d = document;
     if (d == null || canvasScope.viewport.size.isEmpty) return false;
-    if (CoursiveRef.parse(id) case final CanvasRef ref when ref.canvasId==widget.canvasId) {
-      return canvasScope.evidence.followCanvasReference(ref, widget.player?.lectureId??'');
+    if (CoursiveRef.parse(id) case final CanvasRef ref when ref.canvasId == widget.canvasId) {
+      return canvasScope.evidence.followCanvasReference(ref, widget.player?.lectureId ?? '');
     }
     if (id.startsWith('ink/')) {
       final stroke = d.strokes.where((s) => s.id == id.substring(4) && d.visible(s.layer)).firstOrNull;
       if (stroke == null || stroke.points.isEmpty) return false;
       final bounds = d.worldStroke(stroke).bounds.inflate(32);
       final zoom = math
-          .min(
-            canvasScope.viewport.size.width / bounds.width,
-            canvasScope.viewport.size.height / bounds.height,
-          )
+          .min(canvasScope.viewport.size.width / bounds.width, canvasScope.viewport.size.height / bounds.height)
           .clamp(.05, 1.5)
           .toDouble();
       canvasScope.viewport.flyTo(canvasScope.viewport.size.center(Offset.zero) - bounds.center * zoom, zoom);
@@ -50,13 +48,13 @@ mixin StudySelectionExport on ImportExportBase {
     }
     final card = d.cards.where((c) => c.id == id && c.onCanvas && d.visible(c.layer)).firstOrNull;
     if (card == null) return false;
-    canvasScope.viewport.visibility.revealSearchHit(d,card);
-    canvasScope.edits.sourceHighlight=card.visualBounds;
+    canvasScope.viewport.visibility.revealSearchHit(d, card);
+    canvasScope.edits.sourceHighlight = card.visualBounds;
     canvasScope.input.cursor.value++;
     canvasScope.edits.highlightTimer?.cancel();
-    canvasScope.edits.highlightTimer=Timer(const Duration(milliseconds:1600),(){
-      if(mounted&&document==d&&canvasScope.edits.sourceHighlight==card.visualBounds){
-        canvasScope.edits.sourceHighlight=null;
+    canvasScope.edits.highlightTimer = Timer(const Duration(milliseconds: 1600), () {
+      if (mounted && document == d && canvasScope.edits.sourceHighlight == card.visualBounds) {
+        canvasScope.edits.sourceHighlight = null;
         canvasScope.input.cursor.value++;
       }
     });
@@ -157,7 +155,7 @@ mixin StudySelectionExport on ImportExportBase {
           selection: choice.selected ? cards : null,
           ink: ink,
           asset: api.studyImageBytes,
-          paper:choice.format==CanvasFormat.markdown?null:(card)=>renderPaper(context,card),
+          paper: choice.format == CanvasFormat.markdown ? null : (card) => renderPaper(context, card),
           conversation: (id) async => await api.studyConversation(canvasId, id) as Map,
         );
         if (!context.mounted || document != d) return;

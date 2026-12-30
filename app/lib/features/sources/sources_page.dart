@@ -56,17 +56,9 @@ class SourcesPage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          l10n.sourcesIntro,
-                          style: tt.bodyMedium?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
+                        Text(l10n.sourcesIntro, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
                         const SizedBox(height: Space.xl),
-                        for (final p in app.plugins) ...[
-                          SourcePluginCard(plugin: p),
-                          const SizedBox(height: Space.lg),
-                        ],
+                        for (final p in app.plugins) ...[SourcePluginCard(plugin: p), const SizedBox(height: Space.lg)],
                         Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: OutlinedButton.icon(
@@ -90,43 +82,28 @@ class SourcesPage extends StatelessWidget {
 Future<void> installSourcePlugin(BuildContext context, {ApiCall? api}) async {
   final app = context.read<AppState>();
   final call = api ?? app.api.call;
-  final dir = await pickDirectory(
-    context,
-    title: l10n.sourcesChooseFolder,
-    confirm: l10n.commonChoose,
-  );
+  final dir = await pickDirectory(context, title: l10n.sourcesChooseFolder, confirm: l10n.commonChoose);
   if (dir == null || !context.mounted) return;
   Map<String, dynamic> preview;
   try {
-    preview = ((await call('POST', '/api/sources/preview', {'path': dir})) as Map)
-        .cast<String, dynamic>();
+    preview = ((await call('POST', '/api/sources/preview', {'path': dir})) as Map).cast<String, dynamic>();
   } catch (e) {
     if (context.mounted) showToast(context, l10n.sourcesCannotRead(errorText(e)), kind: ToastKind.error);
     return;
   }
   if (!context.mounted) return;
-  await _consentAndInstall(
-    context,
-    SourcePlugin(preview),
-    () => call('POST', '/api/sources/install', {'path': dir}),
-  );
+  await _consentAndInstall(context, SourcePlugin(preview), () => call('POST', '/api/sources/install', {'path': dir}));
 }
 
 /// Installs source plugin [id] from the plugin index: the daemon downloads
 /// and verifies it, the user reviews what it may reach, then it is moved
 /// into place. [onStaged] runs once the download is verified or failed.
 /// Returns whether it was installed.
-Future<bool> installListedSource(
-  BuildContext context,
-  String id, {
-  ApiCall? api,
-  VoidCallback? onStaged,
-}) async {
+Future<bool> installListedSource(BuildContext context, String id, {ApiCall? api, VoidCallback? onStaged}) async {
   final call = api ?? context.read<AppState>().api.call;
   Map<String, dynamic> staged;
   try {
-    staged = ((await call('POST', '/api/sources/market/$id/stage')) as Map)
-        .cast<String, dynamic>();
+    staged = ((await call('POST', '/api/sources/market/$id/stage')) as Map).cast<String, dynamic>();
   } catch (e) {
     if (context.mounted) showToast(context, l10n.sourcesCannotInstall(errorText(e)), kind: ToastKind.error);
     return false;
@@ -137,24 +114,15 @@ Future<bool> installListedSource(
   return _consentAndInstall(
     context,
     SourcePlugin((staged['plugin'] as Map).cast<String, dynamic>()),
-    () => call('POST', '/api/sources/market/install', {
-      'token': staged['token'],
-    }),
+    () => call('POST', '/api/sources/market/install', {'token': staged['token']}),
   );
 }
 
 /// Shows what [p] may reach, runs [install] once the user agrees, then
 /// offers to sign its first source in.
-Future<bool> _consentAndInstall(
-  BuildContext context,
-  SourcePlugin p,
-  Future<void> Function() install,
-) async {
+Future<bool> _consentAndInstall(BuildContext context, SourcePlugin p, Future<void> Function() install) async {
   final app = context.read<AppState>();
-  final ok = await showAdaptiveSheet<bool>(
-    context,
-    builder: (c) => _Consent(plugin: p),
-  );
+  final ok = await showAdaptiveSheet<bool>(context, builder: (c) => _Consent(plugin: p));
   if (ok != true || !context.mounted) return false;
   try {
     await install();
@@ -165,10 +133,7 @@ Future<bool> _consentAndInstall(
   }
   if (!context.mounted) return true;
   showToast(context, l10n.sourcesInstalled(p.title), kind: ToastKind.success);
-  final first = app.plugins
-      .where((x) => x.id == p.id)
-      .expand((x) => x.sources)
-      .firstOrNull;
+  final first = app.plugins.where((x) => x.id == p.id).expand((x) => x.sources).firstOrNull;
   if (first != null && first.fields.isNotEmpty && !first.signedIn) {
     await signInSource(context, first);
   }
@@ -186,14 +151,8 @@ Future<bool> removeSourcePlugin(BuildContext context, SourcePlugin plugin) async
       title: Text(l10n.sourcesRemoveTitle(plugin.title)),
       content: Text(l10n.sourcesRemoveBody),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(c, false),
-          child: Text(l10n.commonCancel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(c, true),
-          child: Text(l10n.sourcesRemovePlugin),
-        ),
+        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.commonCancel)),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(l10n.sourcesRemovePlugin)),
       ],
     ),
   );
@@ -237,16 +196,11 @@ class _Consent extends StatelessWidget {
             children: [
               PluginGlyph(icon: plugin.icon.isEmpty ? 'school' : plugin.icon, id: plugin.id, size: 48),
               const SizedBox(width: Space.lg),
-              Expanded(
-                child: Text(l10n.sourcesConsentTitle(plugin.title), style: tt.headlineSmall),
-              ),
+              Expanded(child: Text(l10n.sourcesConsentTitle(plugin.title), style: tt.headlineSmall)),
             ],
           ),
           const SizedBox(height: Space.xs),
-          Text(
-            l10n.sourcesVersion(plugin.version),
-            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-          ),
+          Text(l10n.sourcesVersion(plugin.version), style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
           if (plugin.summary.isNotEmpty) ...[
             const SizedBox(height: Space.lg),
             Text(plugin.summary, style: tt.bodyLarge),
@@ -258,11 +212,7 @@ class _Consent extends StatelessWidget {
             spacing: Space.sm,
             runSpacing: Space.sm,
             children: [
-              for (final h in plugin.hosts)
-                Chip(
-                  avatar: const Icon(Icons.language_rounded, size: 18),
-                  label: Text(h),
-                ),
+              for (final h in plugin.hosts) Chip(avatar: const Icon(Icons.language_rounded, size: 18), label: Text(h)),
             ],
           ),
           const SizedBox(height: Space.xl),
@@ -277,29 +227,19 @@ class _Consent extends StatelessWidget {
               children: [
                 Icon(Icons.shield_outlined, color: cs.onSurfaceVariant),
                 const SizedBox(width: Space.md),
-                Expanded(
-                  child: Text(l10n.sourcesConsentBody, style: tt.bodyMedium),
-                ),
+                Expanded(child: Text(l10n.sourcesConsentBody, style: tt.bodyMedium)),
               ],
             ),
           ),
-          if (!plugin.available) ...[
-            const SizedBox(height: Space.lg),
-            InlineError(text: l10n.sourcesUnavailable),
-          ],
+          if (!plugin.available) ...[const SizedBox(height: Space.lg), InlineError(text: l10n.sourcesUnavailable)],
           const SizedBox(height: Space.xl),
           Row(
             children: [
               const Spacer(),
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.commonCancel),
-              ),
+              TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
               const SizedBox(width: Space.sm),
               FilledButton(
-                onPressed: plugin.available
-                    ? () => Navigator.pop(context, true)
-                    : null,
+                onPressed: plugin.available ? () => Navigator.pop(context, true) : null,
                 child: Text(l10n.sourcesInstallPlugin),
               ),
             ],
@@ -319,9 +259,7 @@ class SourcePluginCard extends StatelessWidget {
     try {
       switch (v) {
         case 'toggle':
-          await app.api.put('/api/sources/${plugin.id}', {
-            'enabled': !plugin.enabled,
-          });
+          await app.api.put('/api/sources/${plugin.id}', {'enabled': !plugin.enabled});
         case 'remove':
           await removeSourcePlugin(context, plugin);
           return;
@@ -339,16 +277,9 @@ class SourcePluginCard extends StatelessWidget {
     return Card.filled(
       margin: EdgeInsets.zero,
       color: cs.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Corners.xl),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corners.xl)),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          Space.xl,
-          Space.lg,
-          Space.sm,
-          Space.lg,
-        ),
+        padding: const EdgeInsets.fromLTRB(Space.xl, Space.lg, Space.sm, Space.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -364,13 +295,8 @@ class SourcePluginCard extends StatelessWidget {
                       Text(plugin.title, style: tt.titleLarge),
                       const SizedBox(height: Space.xxs),
                       Text(
-                        [
-                          l10n.sourcesVersion(plugin.version),
-                          if (!plugin.enabled) l10n.sourcesDisabled,
-                        ].join(' · '),
-                        style: tt.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
+                        [l10n.sourcesVersion(plugin.version), if (!plugin.enabled) l10n.sourcesDisabled].join(' · '),
+                        style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -381,14 +307,9 @@ class SourcePluginCard extends StatelessWidget {
                   itemBuilder: (_) => [
                     PopupMenuItem(
                       value: 'toggle',
-                      child: Text(
-                        plugin.enabled ? l10n.commonDisable : l10n.commonEnable,
-                      ),
+                      child: Text(plugin.enabled ? l10n.commonDisable : l10n.commonEnable),
                     ),
-                    PopupMenuItem(
-                      value: 'remove',
-                      child: Text(l10n.sourcesRemovePlugin),
-                    ),
+                    PopupMenuItem(value: 'remove', child: Text(l10n.sourcesRemovePlugin)),
                   ],
                 ),
               ],
@@ -397,17 +318,11 @@ class SourcePluginCard extends StatelessWidget {
               const SizedBox(height: Space.sm),
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: Space.lg),
-                child: Text(
-                  plugin.summary,
-                  style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                ),
+                child: Text(plugin.summary, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
               ),
             ],
             if (plugin.enabled)
-              for (final s in plugin.sources) ...[
-                const SizedBox(height: Space.md),
-                _SourceRow(source: s),
-              ],
+              for (final s in plugin.sources) ...[const SizedBox(height: Space.md), _SourceRow(source: s)],
           ],
         ),
       ),
@@ -425,26 +340,14 @@ class _SourceRow extends StatelessWidget {
     final s = source;
     final failed = s.process == 'error';
     final (icon, color, status) = switch (s) {
-      _ when failed => (
-        Icons.error_outline_rounded,
-        cs.error,
-        l10n.sourceFailed(s.error),
-      ),
-      _ when s.expired => (
-        Icons.lock_clock_outlined,
-        cs.error,
-        l10n.sourceExpired,
-      ),
+      _ when failed => (Icons.error_outline_rounded, cs.error, l10n.sourceFailed(s.error)),
+      _ when s.expired => (Icons.lock_clock_outlined, cs.error, l10n.sourceExpired),
       _ when s.signedIn => (
         Icons.check_circle_rounded,
         cs.primary,
         s.account.isEmpty ? l10n.sourceSignedInPlain : l10n.sourceSignedInAs(s.account),
       ),
-      _ => (
-        Icons.radio_button_unchecked_rounded,
-        cs.onSurfaceVariant,
-        l10n.sourceSignedOut,
-      ),
+      _ => (Icons.radio_button_unchecked_rounded, cs.onSurfaceVariant, l10n.sourceSignedOut),
     };
     final app = context.read<AppState>();
     final Widget action;
@@ -485,10 +388,7 @@ class _SourceRow extends StatelessWidget {
           contentPadding: const EdgeInsetsDirectional.only(end: Space.sm),
           leading: Icon(icon, color: color),
           title: Text(s.title),
-          subtitle: Text(
-            status,
-            style: failed || s.expired ? TextStyle(color: cs.error) : null,
-          ),
+          subtitle: Text(status, style: failed || s.expired ? TextStyle(color: cs.error) : null),
           trailing: action,
         ),
         if (s.signedIn && s.hasLms)
@@ -497,9 +397,7 @@ class _SourceRow extends StatelessWidget {
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const LmsPage()),
-                ),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LmsPage())),
                 icon: const Icon(Icons.assignment_outlined),
                 label: Text(l10n.lmsTitle),
               ),

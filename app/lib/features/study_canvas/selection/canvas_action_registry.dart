@@ -15,33 +15,24 @@ enum CanvasGroup { edit, organize, learn, extra }
 /// A menu may outlive a document save, a plugin reload or another selection.
 @immutable
 class SelectionContext {
-  SelectionContext(
-    CanvasScope scope,
-    StudyDocument d, {
-    required this.clipboard,
-  }) : canvasId = scope.widget.canvasId,
-       revision = d.revision,
-       edit = d.edit,
-       ids = Set.unmodifiable(scope.edits.selection),
-       strokes = Set.unmodifiable(scope.edits.detail.strokeIds),
-       types = Set.unmodifiable(
-         d.cardsById(scope.edits.selection).map((c) => c.type),
-       ),
-       sections = Set.unmodifiable({
-         for (final c in d.cardsById(scope.edits.selection))
-           if (c.isSection) c.id else if (c.sectionId.isNotEmpty) c.sectionId,
-       }),
-       locked =
-           d
-               .cardsById(scope.edits.selection)
-               .any((c) => !d.canTransformCard(c)) ||
-           scope.edits.detail.strokeIds.any(
-             (id) => !d.editable(d.strokeById(id)?.layer ?? ''),
-           ),
-       tool = scope.tools.activeTool,
-       writable = d.editable(d.activeLayer),
-       busy = scope.edits.selectionBusy || scope.repository.importing,
-       region = scope.edits.regionSelection;
+  SelectionContext(CanvasScope scope, StudyDocument d, {required this.clipboard})
+    : canvasId = scope.widget.canvasId,
+      revision = d.revision,
+      edit = d.edit,
+      ids = Set.unmodifiable(scope.edits.selection),
+      strokes = Set.unmodifiable(scope.edits.detail.strokeIds),
+      types = Set.unmodifiable(d.cardsById(scope.edits.selection).map((c) => c.type)),
+      sections = Set.unmodifiable({
+        for (final c in d.cardsById(scope.edits.selection))
+          if (c.isSection) c.id else if (c.sectionId.isNotEmpty) c.sectionId,
+      }),
+      locked =
+          d.cardsById(scope.edits.selection).any((c) => !d.canTransformCard(c)) ||
+          scope.edits.detail.strokeIds.any((id) => !d.editable(d.strokeById(id)?.layer ?? '')),
+      tool = scope.tools.activeTool,
+      writable = d.editable(d.activeLayer),
+      busy = scope.edits.selectionBusy || scope.repository.importing,
+      region = scope.edits.regionSelection;
   final String canvasId;
   final int revision, edit;
   final Set<String> ids, strokes, types, sections;
@@ -57,7 +48,7 @@ class SelectionContext {
       canvasId == scope.widget.canvasId &&
       // A successful save of exactly this edit promotes its provisional
       // revision. Any other revision transition invalidates the action.
-      (d.revision == revision || d.localSave == (d.revision,edit)) &&
+      (d.revision == revision || d.localSave == (d.revision, edit)) &&
       d.edit == edit &&
       tool == scope.tools.activeTool &&
       region == scope.edits.regionSelection &&
@@ -98,11 +89,7 @@ class CanvasAction {
 class CanvasActionRegistry {
   CanvasActionRegistry(this.scope, {bool? clipboard})
     : document = scope.document!,
-      selection = SelectionContext(
-        scope,
-        scope.document!,
-        clipboard: clipboard ?? ClipboardAvailability.available,
-      );
+      selection = SelectionContext(scope, scope.document!, clipboard: clipboard ?? ClipboardAvailability.available);
   final CanvasScope scope;
   final StudyDocument document;
   final SelectionContext selection;
@@ -121,16 +108,12 @@ class CanvasActionRegistry {
   }
 
   static List<CanvasAction> primary(Iterable<CanvasAction> all, double width) {
-    final available =
-        all.where((a) => a.enabled && !a.extension && a.primary > 0).toList()
-          ..sort((a, b) => b.primary.compareTo(a.primary));
+    final available = all.where((a) => a.enabled && !a.extension && a.primary > 0).toList()
+      ..sort((a, b) => b.primary.compareTo(a.primary));
     return available.take(((width - 58) / 44).floor().clamp(0, 5)).toList();
   }
 
-  static Map<CanvasGroup, List<CanvasAction>> menu(
-    Iterable<CanvasAction> all, {
-    int pluginLimit = 4,
-  }) {
+  static Map<CanvasGroup, List<CanvasAction>> menu(Iterable<CanvasAction> all, {int pluginLimit = 4}) {
     final groups = <CanvasGroup, List<CanvasAction>>{};
     var plugins = 0;
     for (final a in all) {

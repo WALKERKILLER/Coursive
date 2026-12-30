@@ -53,7 +53,6 @@ class DrawerController extends DrawerBase with StudyAgentUI, StudyAssistant, Stu
 
   @override
   /// Conversations mounted this session; a hidden one keeps its run going.
-
   /// Last known turn count and question per conversation, for thread nodes.
   final threadSummary = <String, Map>{};
   @override
@@ -124,10 +123,7 @@ class DrawerController extends DrawerBase with StudyAgentUI, StudyAssistant, Stu
         });
       }
       final effective = snapshot?.query ?? query;
-      final ids = <String>{
-        ...(effective['objects'] as List? ?? []).whereType<String>(),
-        if (beside != null) beside.id,
-      };
+      final ids = <String>{...(effective['objects'] as List? ?? []).whereType<String>(), if (beside != null) beside.id};
       for (final card in document!.cards.where((c) => ids.contains(c.id))) {
         final selection =
             (query['selections'] as Map?)?[card.id] ??
@@ -151,9 +147,7 @@ class DrawerController extends DrawerBase with StudyAgentUI, StudyAssistant, Stu
           a = selectedFabricAnchor(canvasScope, card);
         }
         if (a == null && (card.type == 'video' || card.type == 'lecture')) {
-          final ms = card.type == 'lecture'
-              ? query['video_ms']
-              : (query['object_video_ms'] as Map?)?[card.id];
+          final ms = card.type == 'lecture' ? query['video_ms'] : (query['object_video_ms'] as Map?)?[card.id];
           if (ms is int) {
             a = StudyAnchor(
               id: 'object-${card.id}',
@@ -182,8 +176,7 @@ class DrawerController extends DrawerBase with StudyAgentUI, StudyAssistant, Stu
             }
           else
             'anchor': ?selected,
-          if (a != null && a.quote.isNotEmpty)
-            'quote': (passageQuote ?? a.quote).characters.take(1800).toString(),
+          if (a != null && a.quote.isNotEmpty) 'quote': (passageQuote ?? a.quote).characters.take(1800).toString(),
         });
       }
       drawer.attach(focus, snapshot);
@@ -238,14 +231,14 @@ class DrawerController extends DrawerBase with StudyAgentUI, StudyAssistant, Stu
     final source = d.cards.where((c) => anchors.any((a) => a.objectId == c.id)).firstOrNull;
     final rect = placeNear(source?.visualBounds, const Size(400, 300));
     final card = StudyCard(
-        id: studyId(),
-        type: 'text',
-        layer: d.activeLayer,
-        rect: rect,
-        title: (title ?? question).characters.take(60).toString(),
-        text: answer,
-        generation: studyPinGeneration(conversation, '${turn['id']}'),
-        sources: anchors,
+      id: studyId(),
+      type: 'text',
+      layer: d.activeLayer,
+      rect: rect,
+      title: (title ?? question).characters.take(60).toString(),
+      text: answer,
+      generation: studyPinGeneration(conversation, '${turn['id']}'),
+      sources: anchors,
     );
     final thread = threadSessions.values.where((s) => s.threadCard.conversationId == conversation).firstOrNull;
     final historical = d.cards.where((c) => c.canvasAside && c.conversationId == conversation).firstOrNull;
@@ -388,5 +381,6 @@ class DrawerController extends DrawerBase with StudyAgentUI, StudyAssistant, Stu
 
   @override
   CanvasThreadSessionBase openThreadSession(StudyCard card, Map? initial) =>
-      threadSessions.putIfAbsent(card.id, () => CanvasThreadSession(canvasScope, card, initial)..load())..threadCard = card;
+      threadSessions.putIfAbsent(card.id, () => CanvasThreadSession(canvasScope, card, initial)..load())
+        ..threadCard = card;
 }

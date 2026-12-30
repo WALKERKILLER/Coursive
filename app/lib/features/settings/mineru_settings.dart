@@ -106,7 +106,12 @@ class _MinerUSettingsState extends State<MinerUSettings> {
     if (st == null && _loadError != null) {
       return ErrorState(error: _loadError!, onRetry: _load);
     }
-    if (st == null) return const Padding(padding: EdgeInsets.all(Space.lg), child: Center(child: CircularProgressIndicator()));
+    if (st == null) {
+      return const Padding(
+        padding: EdgeInsets.all(Space.lg),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
     final configured = st['configured'] == true;
     final opts = ((st['options'] as Map?) ?? const {}).cast<String, dynamic>();
     final used = (st['today_pages'] as num?)?.toInt() ?? 0;
@@ -117,190 +122,255 @@ class _MinerUSettingsState extends State<MinerUSettings> {
     final expAt = exp > 0 ? DateTime.fromMillisecondsSinceEpoch(exp * 1000) : null;
     final expDays = expAt?.difference(DateTime.now()).inDays;
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: Space.sm),
-        child: Text(l10n.mineruIntro,
-            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.6)),
-      ),
-      const SizedBox(height: Space.sm),
-      // Token card
-      Container(
-        padding: const EdgeInsets.all(Space.lg),
-        decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(Corners.lg)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            ClipRRect(borderRadius: BorderRadius.circular(Corners.sm), child: Image.asset('assets/brands/mineru.png', width: 36, height: 36)),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('MinerU', style: tt.titleMedium),
-                Text(
-                  configured ? l10n.mineruPrecise((st['token_tail'] ?? '') as Object) : l10n.mineruLite,
-                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                ),
-              ]),
-            ),
-            if (configured && !_editing) ...[
-              TextButton(onPressed: _busy ? null : _runTest, child: Text(l10n.commonTest)),
-              IconButton(tooltip: l10n.mineruChangeToken, onPressed: () => setState(() => _editing = true), icon: const Icon(Icons.edit_outlined)),
-            ],
-          ]),
-          if (expAt != null && !_editing)
-            Padding(
-              padding: const EdgeInsets.only(top: Space.sm, left: 48),
-              child: Text(
-                expDays! < 0 ? l10n.mineruTokenExpired(_date(expAt)) : l10n.mineruTokenExpires(_date(expAt), expDays < 14 ? l10n.mineruTokenDaysLeft(expDays) : ''),
-                style: tt.bodySmall?.copyWith(color: expDays < 14 ? cs.error : cs.onSurfaceVariant),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.sm),
+          child: Text(l10n.mineruIntro, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.6)),
+        ),
+        const SizedBox(height: Space.sm),
+        // Token card
+        Container(
+          padding: const EdgeInsets.all(Space.lg),
+          decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(Corners.lg)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(Corners.sm),
+                    child: Image.asset('assets/brands/mineru.png', width: 36, height: 36),
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('MinerU', style: tt.titleMedium),
+                        Text(
+                          configured ? l10n.mineruPrecise((st['token_tail'] ?? '') as Object) : l10n.mineruLite,
+                          style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (configured && !_editing) ...[
+                    TextButton(onPressed: _busy ? null : _runTest, child: Text(l10n.commonTest)),
+                    IconButton(
+                      tooltip: l10n.mineruChangeToken,
+                      onPressed: () => setState(() => _editing = true),
+                      icon: const Icon(Icons.edit_outlined),
+                    ),
+                  ],
+                ],
               ),
-            ),
-          if (_test != null && !_editing)
-            Padding(
-              padding: const EdgeInsets.only(top: Space.sm, left: 48),
-              child: Row(children: [
-                Icon(_testOk! ? Icons.check_circle_rounded : Icons.error_outline_rounded, size: 16, color: _testOk! ? cs.primary : cs.error),
-                const SizedBox(width: Space.xs),
-                Expanded(child: Text(_test!, style: tt.bodySmall?.copyWith(color: _testOk! ? cs.primary : cs.error))),
-              ]),
-            ),
-          AnimatedSize(
-            duration: Motion.durationOf(context, Motion.medium2),
-            curve: Motion.emphasized,
-            alignment: Alignment.topCenter,
-            child: !configured || _editing
-                ? Padding(
-                    padding: const EdgeInsets.only(top: Space.md),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      TextField(
-                        controller: _token,
-                        obscureText: _obscure,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        onSubmitted: (_) => _saveToken(),
-                        decoration: InputDecoration(
-                          labelText: 'API Token',
-                          hintText: l10n.mineruTokenHint,
-                          border: const OutlineInputBorder(),
-                          suffixIcon: IconButton(
-                            onPressed: () => setState(() => _obscure = !_obscure),
-                            icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                          ),
-                        ),
+              if (expAt != null && !_editing)
+                Padding(
+                  padding: const EdgeInsets.only(top: Space.sm, left: 48),
+                  child: Text(
+                    expDays! < 0
+                        ? l10n.mineruTokenExpired(_date(expAt))
+                        : l10n.mineruTokenExpires(_date(expAt), expDays < 14 ? l10n.mineruTokenDaysLeft(expDays) : ''),
+                    style: tt.bodySmall?.copyWith(color: expDays < 14 ? cs.error : cs.onSurfaceVariant),
+                  ),
+                ),
+              if (_test != null && !_editing)
+                Padding(
+                  padding: const EdgeInsets.only(top: Space.sm, left: 48),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _testOk! ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+                        size: 16,
+                        color: _testOk! ? cs.primary : cs.error,
                       ),
-                      const SizedBox(height: Space.sm),
-                      Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: Space.xs, children: [
-                        TextButton.icon(
-                          onPressed: () => launchUrl(Uri.parse(_tokenPage)),
-                          icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                          label: Text(l10n.mineruGetToken),
+                      const SizedBox(width: Space.xs),
+                      Expanded(
+                        child: Text(_test!, style: tt.bodySmall?.copyWith(color: _testOk! ? cs.primary : cs.error)),
+                      ),
+                    ],
+                  ),
+                ),
+              AnimatedSize(
+                duration: Motion.durationOf(context, Motion.medium2),
+                curve: Motion.emphasized,
+                alignment: Alignment.topCenter,
+                child: !configured || _editing
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: Space.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            TextField(
+                              controller: _token,
+                              obscureText: _obscure,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              onSubmitted: (_) => _saveToken(),
+                              decoration: InputDecoration(
+                                labelText: 'API Token',
+                                hintText: l10n.mineruTokenHint,
+                                border: const OutlineInputBorder(),
+                                suffixIcon: IconButton(
+                                  onPressed: () => setState(() => _obscure = !_obscure),
+                                  icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: Space.sm),
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: Space.xs,
+                              children: [
+                                TextButton.icon(
+                                  onPressed: () => launchUrl(Uri.parse(_tokenPage)),
+                                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                                  label: Text(l10n.mineruGetToken),
+                                ),
+                                if (configured) ...[
+                                  TextButton(
+                                    onPressed: _busy
+                                        ? null
+                                        : () async {
+                                            final cleared = await _put({'token': ''});
+                                            if (mounted && cleared) setState(() => _editing = false);
+                                          },
+                                    style: TextButton.styleFrom(foregroundColor: cs.error),
+                                    child: Text(l10n.commonRemove),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => setState(() => _editing = false),
+                                    child: Text(l10n.commonCancel),
+                                  ),
+                                ],
+                                FilledButton(onPressed: _busy ? null : _saveToken, child: Text(l10n.commonSave)),
+                              ],
+                            ),
+                          ],
                         ),
-                        if (configured) ...[
-                          TextButton(
-                            onPressed: _busy
-                                ? null
-                                : () async {
-                                    final cleared = await _put({'token': ''});
-                                    if (mounted && cleared) setState(() => _editing = false);
-                                  },
-                            style: TextButton.styleFrom(foregroundColor: cs.error),
-                            child: Text(l10n.commonRemove),
-                          ),
-                          TextButton(onPressed: () => setState(() => _editing = false), child: Text(l10n.commonCancel)),
-                        ],
-                        FilledButton(onPressed: _busy ? null : _saveToken, child: Text(l10n.commonSave)),
-                      ]),
-                    ]),
-                  )
-                : const SizedBox(width: double.infinity),
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
+            ],
           ),
-        ]),
-      ),
-      const SizedBox(height: Space.lg),
-      // Quota
-      if (configured) ...[
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(l10n.mineruQuotaToday, style: tt.titleSmall),
-          const Spacer(),
-          Text.rich(
-            TextSpan(children: [
-              TextSpan(text: '$used', style: tt.titleMedium?.copyWith(color: used >= daily ? cs.error : cs.onSurface)),
-              TextSpan(text: l10n.mineruQuotaPages(daily), style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-            ]),
-            style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
-          ),
-        ]),
-        const SizedBox(height: Space.sm),
-        LinearProgressIndicator(
-          value: (used / daily).clamp(0.0, 1.0),
-          minHeight: 8,
-          borderRadius: BorderRadius.circular(4),
-          color: used >= daily ? cs.error : null,
-        ),
-        const SizedBox(height: Space.xs),
-        Text(
-          l10n.mineruQuotaBody(files, daily, fmtBytes((st['max_bytes'] as num?) ?? 0), (st['max_pages'] ?? 200) as Object),
-          style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.5),
         ),
         const SizedBox(height: Space.lg),
-      ] else ...[
-        Text(l10n.mineruLiteBody,
-            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.5)),
-        const SizedBox(height: Space.lg),
-      ],
-      // Options
-      if (configured) ...[
-        Text(l10n.mineruModel, style: tt.titleSmall),
-        const SizedBox(height: Space.sm),
-        SegmentedButton<String>(
-          segments: [
-            ButtonSegment(value: 'vlm', label: Text(l10n.mineruVlm), icon: Icon(Icons.auto_awesome_outlined)),
-            ButtonSegment(value: 'pipeline', label: Text('Pipeline'), icon: Icon(Icons.account_tree_outlined)),
-          ],
-          selected: {'${opts['model'] ?? 'vlm'}'},
-          onSelectionChanged: (v) => _put({'options': {...opts, 'model': v.first}}),
-        ),
-        const SizedBox(height: Space.xs),
-        Text(
-          opts['model'] == 'pipeline' ? l10n.mineruPipelineHint : l10n.mineruVlmHint,
-          style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-        ),
+        // Quota
+        if (configured) ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(l10n.mineruQuotaToday, style: tt.titleSmall),
+              const Spacer(),
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '$used',
+                      style: tt.titleMedium?.copyWith(color: used >= daily ? cs.error : cs.onSurface),
+                    ),
+                    TextSpan(
+                      text: l10n.mineruQuotaPages(daily),
+                      style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+                style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.sm),
+          LinearProgressIndicator(
+            value: (used / daily).clamp(0.0, 1.0),
+            minHeight: 8,
+            borderRadius: BorderRadius.circular(4),
+            color: used >= daily ? cs.error : null,
+          ),
+          const SizedBox(height: Space.xs),
+          Text(
+            l10n.mineruQuotaBody(
+              files,
+              daily,
+              fmtBytes((st['max_bytes'] as num?) ?? 0),
+              (st['max_pages'] ?? 200) as Object,
+            ),
+            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.5),
+          ),
+          const SizedBox(height: Space.lg),
+        ] else ...[
+          Text(l10n.mineruLiteBody, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.5)),
+          const SizedBox(height: Space.lg),
+        ],
+        // Options
+        if (configured) ...[
+          Text(l10n.mineruModel, style: tt.titleSmall),
+          const SizedBox(height: Space.sm),
+          SegmentedButton<String>(
+            segments: [
+              ButtonSegment(value: 'vlm', label: Text(l10n.mineruVlm), icon: Icon(Icons.auto_awesome_outlined)),
+              ButtonSegment(value: 'pipeline', label: Text('Pipeline'), icon: Icon(Icons.account_tree_outlined)),
+            ],
+            selected: {'${opts['model'] ?? 'vlm'}'},
+            onSelectionChanged: (v) => _put({
+              'options': {...opts, 'model': v.first},
+            }),
+          ),
+          const SizedBox(height: Space.xs),
+          Text(
+            opts['model'] == 'pipeline' ? l10n.mineruPipelineHint : l10n.mineruVlmHint,
+            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(l10n.mineruForceOcr),
+            subtitle: Text(l10n.mineruForceOcrHint),
+            value: opts['ocr'] == true,
+            onChanged: (v) => _put({
+              'options': {...opts, 'ocr': v},
+            }),
+          ),
+        ],
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(l10n.mineruForceOcr),
-          subtitle: Text(l10n.mineruForceOcrHint),
-          value: opts['ocr'] == true,
-          onChanged: (v) => _put({'options': {...opts, 'ocr': v}}),
+          title: Text(l10n.mineruAutoParse),
+          subtitle: Text(l10n.mineruAutoParseHint),
+          value: st['auto'] == true,
+          onChanged: (v) => _put({'auto': v}),
         ),
-      ],
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(l10n.mineruAutoParse),
-        subtitle: Text(l10n.mineruAutoParseHint),
-        value: st['auto'] == true,
-        onChanged: (v) => _put({'auto': v}),
-      ),
-      if (recent.isNotEmpty) ...[
-        const SizedBox(height: Space.sm),
-        Text(l10n.mineruRecent, style: tt.titleSmall),
-        const SizedBox(height: Space.xs),
-        for (final u in recent.take(5))
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(children: [
-              Icon(u['ok'] == true ? Icons.check_circle_outline_rounded : Icons.error_outline_rounded, size: 16, color: u['ok'] == true ? cs.primary : cs.error),
-              const SizedBox(width: Space.sm),
-              Expanded(child: Text('${u['file']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.bodySmall)),
-              Text(
-                [
-                  if (u['ok'] == true) l10n.commonPages(u['pages'] as Object),
-                  u['mode'] == 'flash' ? l10n.mineruModeLite : l10n.mineruModePrecise,
-                  fmtRelative(DateTime.fromMillisecondsSinceEpoch(((u['at'] as num?) ?? 0).toInt() * 1000)),
-                ].join(' · '),
-                style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+        if (recent.isNotEmpty) ...[
+          const SizedBox(height: Space.sm),
+          Text(l10n.mineruRecent, style: tt.titleSmall),
+          const SizedBox(height: Space.xs),
+          for (final u in recent.take(5))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: [
+                  Icon(
+                    u['ok'] == true ? Icons.check_circle_outline_rounded : Icons.error_outline_rounded,
+                    size: 16,
+                    color: u['ok'] == true ? cs.primary : cs.error,
+                  ),
+                  const SizedBox(width: Space.sm),
+                  Expanded(
+                    child: Text('${u['file']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.bodySmall),
+                  ),
+                  Text(
+                    [
+                      if (u['ok'] == true) l10n.commonPages(u['pages'] as Object),
+                      u['mode'] == 'flash' ? l10n.mineruModeLite : l10n.mineruModePrecise,
+                      fmtRelative(DateTime.fromMillisecondsSinceEpoch(((u['at'] as num?) ?? 0).toInt() * 1000)),
+                    ].join(' · '),
+                    style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ],
               ),
-            ]),
-          ),
+            ),
+        ],
       ],
-    ]);
+    );
   }
 }

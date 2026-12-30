@@ -64,12 +64,10 @@ class ChatMessageView extends StatelessWidget {
     final owner = links?.owner;
     final drawer = links?.regenerate != null;
     final userBubble = _Question(question: question, turn: turn);
-    final thinking =
-        '${turn['thinking'] ?? (turn['result'] is Map ? (turn['result'] as Map)['thinking'] : null) ?? ''}'
-            .trim();
+    final thinking = '${turn['thinking'] ?? (turn['result'] is Map ? (turn['result'] as Map)['thinking'] : null) ?? ''}'
+        .trim();
     final thinkingMs =
-        (turn['thinking_ms'] ?? (turn['result'] is Map ? (turn['result'] as Map)['thinking_ms'] : null))
-            as num?;
+        (turn['thinking_ms'] ?? (turn['result'] is Map ? (turn['result'] as Map)['thinking_ms'] : null)) as num?;
     final showThinking = thinking.isNotEmpty && (prefs?.showThinking ?? true);
 
     final children = <Widget>[
@@ -119,10 +117,7 @@ class ChatMessageView extends StatelessWidget {
               if (thinkingOpen)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.sm),
-                  child: Text(
-                    thinking,
-                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.45),
-                  ),
+                  child: Text(thinking, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.45)),
                 ),
             ],
           ),
@@ -150,10 +145,8 @@ class ChatMessageView extends StatelessWidget {
     // A valid inline reference takes the place of its automatic tool card.
     // Keep the approval, undo and tool history controls in the host.
     late final inline = {
-      for (final part in model.blocks
-          .where((b) => b.kind == 'text')
-          .expand((b) => fabricBlocks(b.text))
-          .take(maxFabricBlocks))
+      for (final part
+          in model.blocks.where((b) => b.kind == 'text').expand((b) => fabricBlocks(b.text)).take(maxFabricBlocks))
         ?part.reference,
     };
     bool referenced(String kind, Object? id) =>
@@ -239,7 +232,8 @@ class ChatMessageView extends StatelessWidget {
             children.add(PluginView(view: view.cast<String, dynamic>()));
           }
           final timeline = result?['timeline'] ?? d?['timeline'];
-          if (timeline is List && timeline.isNotEmpty &&
+          if (timeline is List &&
+              timeline.isNotEmpty &&
               !referenced('timeline', result?['lecture_id'] ?? d?['lecture_id'])) {
             children.add(
               AssistantOutlineCard(
@@ -251,8 +245,16 @@ class ChatMessageView extends StatelessWidget {
           }
         default:
           if (b.text.isNotEmpty) {
-            children.add(ChatCitations(model: model, text: b.text, lecture: ctxLecture, live: live, fabricPrefix: fabricIndex.preceding,
-              fabricRepeats: model.blocks.length == 1 ? const {} : fabricIndex.add(b.text)));
+            children.add(
+              ChatCitations(
+                model: model,
+                text: b.text,
+                lecture: ctxLecture,
+                live: live,
+                fabricPrefix: fabricIndex.preceding,
+                fabricRepeats: model.blocks.length == 1 ? const {} : fabricIndex.add(b.text),
+              ),
+            );
           }
       }
     }
@@ -309,10 +311,7 @@ class ChatMessageView extends StatelessWidget {
           ),
       if (turn['result'] case {'quiz': final Map quiz}) ...[
         if (quiz['undone'] != true && !referenced('quiz', quiz['quiz_id']))
-          QuizCard(
-            quiz: Quiz({'id': quiz['quiz_id'], 'title': quiz['title'], 'count': quiz['count']}),
-            dense: true,
-          ),
+          QuizCard(quiz: Quiz({'id': quiz['quiz_id'], 'title': quiz['title'], 'count': quiz['count']}), dense: true),
         if (quiz['undone'] != true)
           TextButton(
             onPressed: links?.undoQuiz == null ? null : () => links!.undoQuiz!(quiz),
@@ -331,10 +330,7 @@ class ChatMessageView extends StatelessWidget {
         Container(
           margin: const EdgeInsets.only(top: Space.sm),
           padding: const EdgeInsets.all(Space.md),
-          decoration: BoxDecoration(
-            color: cs.errorContainer,
-            borderRadius: BorderRadius.circular(Corners.md),
-          ),
+          decoration: BoxDecoration(color: cs.errorContainer, borderRadius: BorderRadius.circular(Corners.md)),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -342,8 +338,11 @@ class ChatMessageView extends StatelessWidget {
               const SizedBox(width: Space.sm),
               Expanded(
                 child: Text(
-                  model.error!.isEmpty ? l10n.studyTurnInterrupted
-                      : drawer ? drawerFailure(model.error!) : model.error!,
+                  model.error!.isEmpty
+                      ? l10n.studyTurnInterrupted
+                      : drawer
+                      ? drawerFailure(model.error!)
+                      : model.error!,
                   style: tt.bodySmall?.copyWith(color: cs.onErrorContainer),
                 ),
               ),
@@ -531,10 +530,7 @@ class _Question extends StatelessWidget {
                             color: cs.surface.withValues(alpha: 0.45),
                             borderRadius: BorderRadius.circular(Corners.full),
                           ),
-                          child: Text(
-                            '${c['label']}',
-                            style: tt.labelSmall?.copyWith(color: cs.onPrimaryContainer),
-                          ),
+                          child: Text('${c['label']}', style: tt.labelSmall?.copyWith(color: cs.onPrimaryContainer)),
                         ),
                     ],
                   ),

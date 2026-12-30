@@ -7,41 +7,28 @@ import '../../theme/tokens.dart';
 /// Scope density to the transformed canvas. The surrounding chat drawer
 /// and the assistant keep their own desktop frame style.
 class FabricFrameScope extends InheritedWidget {
-  const FabricFrameScope({
-    required this.dense,
-    required super.child,
-    super.key,
-  });
+  const FabricFrameScope({required this.dense, required super.child, super.key});
 
   final bool dense;
 
   static bool flat(BuildContext context) =>
       defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.iOS ||
-      context.dependOnInheritedWidgetOfExactType<FabricFrameScope>()?.dense ==
-          true;
+      context.dependOnInheritedWidgetOfExactType<FabricFrameScope>()?.dense == true;
 
   @override
-  bool updateShouldNotify(FabricFrameScope oldWidget) =>
-      dense != oldWidget.dense;
+  bool updateShouldNotify(FabricFrameScope oldWidget) => dense != oldWidget.dense;
 }
 
 /// A component sits on paper, a glass pane or a page. A translucent tint and
 /// hairline separate it from any of them; an opaque tone would vanish on one.
-ShapeDecoration fabricSurface(
-  BuildContext context, {
-  double radius = Corners.lg,
-  double tint = 1,
-  bool flat = false,
-}) {
+ShapeDecoration fabricSurface(BuildContext context, {double radius = Corners.lg, double tint = 1, bool flat = false}) {
   final cs = Theme.of(context).colorScheme;
   final dark = Theme.of(context).brightness == Brightness.dark;
   return ShapeDecoration(
     color: cs.onSurface.withValues(alpha: (dark ? .055 : .03) * tint),
     shape: fabricFrame(flat, radius).copyWith(
-      side: BorderSide(
-        color: cs.outlineVariant.withValues(alpha: dark ? .55 : .8),
-      ),
+      side: BorderSide(color: cs.outlineVariant.withValues(alpha: dark ? .55 : .8)),
     ),
   );
 }
@@ -51,13 +38,10 @@ OutlinedBorder fabricFrame(bool flat, double radius) => flat
     : RoundedSuperellipseBorder(borderRadius: Corners.all(radius));
 
 /// Inset tone for a region inside a component, such as a plot or raw source.
-ShapeDecoration fabricInset(BuildContext context, {Color? color}) =>
-    ShapeDecoration(
-      color:
-          color ??
-          Theme.of(context).colorScheme.onSurface.withValues(alpha: .045),
-      shape: RoundedSuperellipseBorder(borderRadius: Corners.all(Corners.md)),
-    );
+ShapeDecoration fabricInset(BuildContext context, {Color? color}) => ShapeDecoration(
+  color: color ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: .045),
+  shape: RoundedSuperellipseBorder(borderRadius: Corners.all(Corners.md)),
+);
 
 /// Titles take the size of the prose around the component: 14 in a chat
 /// drawer, 16 on a canvas card or in the reader.
@@ -71,8 +55,7 @@ TextStyle fabricTitleStyle(BuildContext context, [Color? color]) {
   );
 }
 
-TextStyle fabricFigures(TextStyle style) =>
-    style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+TextStyle fabricFigures(TextStyle style) => style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
 (IconData, String, Color, Color) fabricKind(BuildContext context, String kind) {
   final cs = Theme.of(context).colorScheme;
@@ -80,11 +63,7 @@ TextStyle fabricFigures(TextStyle style) =>
   final secondary = (cs.secondaryContainer, cs.onSecondaryContainer);
   final tertiary = (cs.tertiaryContainer, cs.onTertiaryContainer);
   final (icon, label, (fill, ink)) = switch (kind) {
-    'steps' => (
-      Icons.format_list_numbered_rounded,
-      l10n.fabricSteps,
-      secondary,
-    ),
+    'steps' => (Icons.format_list_numbered_rounded, l10n.fabricSteps, secondary),
     'check' => (Icons.quiz_rounded, l10n.fabricCheck, tertiary),
     'compare' => (Icons.compare_arrows_rounded, l10n.fabricCompare, secondary),
     'formula' => (Icons.functions_rounded, l10n.fabricFormula, primary),
@@ -107,10 +86,7 @@ class FabricBadge extends StatelessWidget {
       color: fill,
       shape: RoundedSuperellipseBorder(borderRadius: Corners.all(Corners.md)),
     ),
-    child: SizedBox.square(
-      dimension: 32,
-      child: Icon(icon, size: 18, color: ink),
-    ),
+    child: SizedBox.square(dimension: 32, child: Icon(icon, size: 18, color: ink)),
   );
 }
 
@@ -163,24 +139,16 @@ class FabricDisclosure extends StatelessWidget {
         children: [
           InkWell(
             onTap: onToggle,
-            customBorder: RoundedSuperellipseBorder(
-              borderRadius: Corners.all(Corners.md),
-            ),
+            customBorder: RoundedSuperellipseBorder(borderRadius: Corners.all(Corners.md)),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Space.md,
-                  vertical: Space.sm,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
                 child: Row(
                   children: [
                     FabricChevron(open: open, color: cs.onSurfaceVariant),
                     const SizedBox(width: Space.sm),
-                    if (leading != null) ...[
-                      leading!,
-                      const SizedBox(width: Space.sm),
-                    ],
+                    if (leading != null) ...[leading!, const SizedBox(width: Space.sm)],
                     Expanded(child: title),
                   ],
                 ),
@@ -189,15 +157,7 @@ class FabricDisclosure extends StatelessWidget {
           ),
           FabricReveal(
             open: open,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.md,
-                0,
-                Space.md,
-                Space.md,
-              ),
-              child: child,
-            ),
+            child: Padding(padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.md), child: child),
           ),
         ],
       ),
@@ -230,12 +190,7 @@ class FabricReveal extends StatelessWidget {
     // AnimatedSize cannot run a zero-length animation inside layout.
     if (duration == Duration.zero) return body;
     return ClipRect(
-      child: AnimatedSize(
-        duration: duration,
-        curve: Motion.emphasized,
-        alignment: Alignment.topCenter,
-        child: body,
-      ),
+      child: AnimatedSize(duration: duration, curve: Motion.emphasized, alignment: Alignment.topCenter, child: body),
     );
   }
 }
@@ -287,11 +242,7 @@ class _FabricSideScrollState extends State<FabricSideScroll> {
             ],
             stops: [0, fade / rect.width, 1 - fade / rect.width, 1],
           ).createShader(rect),
-          child: SingleChildScrollView(
-            controller: _controller,
-            scrollDirection: Axis.horizontal,
-            child: widget.child,
-          ),
+          child: SingleChildScrollView(controller: _controller, scrollDirection: Axis.horizontal, child: widget.child),
         ),
       ),
     );

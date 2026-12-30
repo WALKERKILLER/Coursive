@@ -20,9 +20,7 @@ class CanvasViewActions {
 
   bool fitSelection() {
     final r = scope.edits.boundsOfSelection() ?? scope.edits.regionSelection;
-    if (r == null ||
-        !r.isFinite ||
-        scope.evidence.openArea(mayDismiss: false).isEmpty) {
+    if (r == null || !r.isFinite || scope.evidence.openArea(mayDismiss: false).isEmpty) {
       return false;
     }
     viewport.fitBounds(r);

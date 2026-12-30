@@ -33,17 +33,28 @@ function checkActionResult(m, r) {
 	if (r.view) {
 		if (!m.views.includes(r.view.kind)) throw bad(`插件没有声明视图 ${r.view.kind}`, 502);
 		if (Buffer.byteLength(JSON.stringify(r.view.data ?? null)) > MAX_VIEW_BYTES) throw bad("视图数据过大", 502);
-		return { view: { kind: r.view.kind, version: 1, plugin: m.id, data: r.view.data, title: String(r.view.title ?? m.title).slice(0, 40) }, toast: r.toast ? String(r.toast).slice(0, 120) : undefined };
+		return {
+			view: {
+				kind: r.view.kind,
+				version: 1,
+				plugin: m.id,
+				data: r.view.data,
+				title: String(r.view.title ?? m.title).slice(0, 40),
+			},
+			toast: r.toast ? String(r.toast).slice(0, 120) : undefined,
+		};
 	}
 	if (typeof r.prompt === "string") return { prompt: r.prompt.slice(0, 4000) };
 	if (typeof r.open === "string") return { open: r.open };
-	if (typeof r.toast === "string") return { toast: r.toast.slice(0, 120), ...(r.state && typeof r.state === "object" ? { state: r.state } : {}) };
+	if (typeof r.toast === "string")
+		return { toast: r.toast.slice(0, 120), ...(r.state && typeof r.state === "object" ? { state: r.state } : {}) };
 	throw bad("插件动作返回了未知结果", 502);
 }
 
-
 export class PluginActions {
-	constructor(host) { this.host = host; }
+	constructor(host) {
+		this.host = host;
+	}
 	/**
 	 * Runs a contributed action for the app. The handler gets `{signal}`; on
 	 * timeout the signal aborts, its plugin fetches are cancelled, and the
@@ -64,11 +75,23 @@ export class PluginActions {
 	 * only with `approved`, the proposal the user approved in the app; without
 	 * it the bridge has turned the write into a pending proposal.
 	 */
-	async bridgeAction(id, actionId, /** @type {{args?: any, state?: any, viewId?: string, instanceId?: string, deadlineMs?: number, approved?: string}} */ { args = {}, state = {}, viewId = "", instanceId = "", deadlineMs = 0, approved = "" } = {}) {
+	async bridgeAction(
+		id,
+		actionId,
+		/** @type {{args?: any, state?: any, viewId?: string, instanceId?: string, deadlineMs?: number, approved?: string}} */ {
+			args = {},
+			state = {},
+			viewId = "",
+			instanceId = "",
+			deadlineMs = 0,
+			approved = "",
+		} = {},
+	) {
 		const rec = this.host.enabled(id);
 		const action = rec.manifest.contributes.actions.find((a) => a.id === actionId);
 		if (!action) throw bad(`插件没有动作 ${actionId}`, 404);
-		if (action.write !== Boolean(approved)) throw bad(action.write ? `写入动作 ${actionId} 需要你先批准` : `动作 ${actionId} 不是写入动作`, 409);
+		if (action.write !== Boolean(approved))
+			throw bad(action.write ? `写入动作 ${actionId} 需要你先批准` : `动作 ${actionId} 不是写入动作`, 409);
 		const handler = rec.actions.get(action.action);
 		if (!handler) throw bad(`插件没有注册动作 ${action.action}`, 404);
 		const timeoutMs = deadlineMs > 0 ? Math.min(deadlineMs, this.host.actionTimeoutMs) : this.host.actionTimeoutMs;
@@ -77,14 +100,20 @@ export class PluginActions {
 		/** @type {{state: any, viewId: string, instanceId: string, approved?: string, assist?: () => Promise<any>}} */
 		const extra = { state: object(state), viewId, instanceId, ...(approved ? { approved: String(approved) } : {}) };
 		let active = true;
-		if (args?.study_request && approved && action.permission === "library.write" && rec.manifest.permissions.includes("library.read") && this.host.assist) {
-			const {prompt,png} = args.study_request;
+		if (
+			args?.study_request &&
+			approved &&
+			action.permission === "library.write" &&
+			rec.manifest.permissions.includes("library.read") &&
+			this.host.assist
+		) {
+			const { prompt, png } = args.study_request;
 			let used = false;
 			extra.assist = async () => {
 				const signal = actionScope.getStore();
-				if (!active || used || !signal || signal.aborted || this.host.enabled(id) !== rec) throw bad("请求已失效",409);
+				if (!active || used || !signal || signal.aborted || this.host.enabled(id) !== rec) throw bad("请求已失效", 409);
 				used = true;
-				return this.host.assist({prompt,png},signal);
+				return this.host.assist({ prompt, png }, signal);
 			};
 		}
 		try {
@@ -98,9 +127,18 @@ export class PluginActions {
 		const handlers = [];
 		for (const [id, rec] of this.host.loaded) {
 			const m = rec.manifest;
-			if (m?.schema !== 3 || !this.host.state.plugins[id]?.enabled || !this.host.state.plugins[id].granted.includes("library.read") || rec.error || !m.permissions.includes("library.read") ||
-					m.permissions.some(p => ["network", "exec"].includes(p))) continue;
-			const action = m.contributes.actions.find(a => a.id === "on_card_ink" && !a.write && a.permission === "library.read");
+			if (
+				m?.schema !== 3 ||
+				!this.host.state.plugins[id]?.enabled ||
+				!this.host.state.plugins[id].granted.includes("library.read") ||
+				rec.error ||
+				!m.permissions.includes("library.read") ||
+				m.permissions.some((p) => ["network", "exec"].includes(p))
+			)
+				continue;
+			const action = m.contributes.actions.find(
+				(a) => a.id === "on_card_ink" && !a.write && a.permission === "library.read",
+			);
 			if (!action) continue;
 			const handler = rec.actions.get(action.action);
 			if (handler) handlers.push(handler);
@@ -109,35 +147,62 @@ export class PluginActions {
 	}
 
 	async emitCardInk(event) {
-		const {schema, traceId, scope, timeout_ms, cards} = event;
-		if (schema !== "canvas.card.ink@1" || typeof traceId !== "string" || !/^[a-f0-9]{64}$/.test(scope) ||
-				!Array.isArray(cards) || cards.length > 4000 || !Number.isInteger(timeout_ms) || timeout_ms < 1 || timeout_ms > 3000) {
+		const { schema, traceId, scope, timeout_ms, cards } = event;
+		if (
+			schema !== "canvas.card.ink@1" ||
+			typeof traceId !== "string" ||
+			!/^[a-f0-9]{64}$/.test(scope) ||
+			!Array.isArray(cards) ||
+			cards.length > 4000 ||
+			!Number.isInteger(timeout_ms) ||
+			timeout_ms < 1 ||
+			timeout_ms > 3000
+		) {
 			throw bad("无效的笔迹事件", 400);
 		}
-		const rows = cards.map(({card_id, added, erased, last_active_ms}) => {
-			if (typeof card_id !== "string" || !/^[a-zA-Z0-9._:-]{1,100}$/.test(card_id) ||
-					![added, erased, last_active_ms].every(n => Number.isSafeInteger(n) && n >= 0)) throw bad("笔迹摘要无效", 400);
-			return {card_id, added, erased, last_active_ms};
+		const rows = cards.map(({ card_id, added, erased, last_active_ms }) => {
+			if (
+				typeof card_id !== "string" ||
+				!/^[a-zA-Z0-9._:-]{1,100}$/.test(card_id) ||
+				![added, erased, last_active_ms].every((n) => Number.isSafeInteger(n) && n >= 0)
+			)
+				throw bad("笔迹摘要无效", 400);
+			return { card_id, added, erased, last_active_ms };
 		});
-		const calls = this.host.inkHandlers().map(handler =>
-			invoke(handler, {schema, traceId, scope, timeout_ms, cards: structuredClone(rows)}, {}, timeout_ms));
+		const calls = this.host
+			.inkHandlers()
+			.map((handler) =>
+				invoke(handler, { schema, traceId, scope, timeout_ms, cards: structuredClone(rows) }, {}, timeout_ms),
+			);
 		await Promise.allSettled(calls);
-		return {observers: calls.length};
+		return { observers: calls.length };
 	}
 
-	async parsePage(id, {page, png, version}) {
+	async parsePage(id, { page, png, version }) {
 		const m = this.host.enabled(id).manifest;
-		if (m.schema !== 3 || m.permissions.length !== 1 || m.permissions[0] !== "library.read" ||
-				!/^1(?:\.|$)/.test(version) || !m.provides.some(p => p.service === "document.parse" && p.version === version) ||
-				!m.contributes.actions.some(a => a.id === "parse_page" && !a.write && a.permission === "library.read")) {
+		if (
+			m.schema !== 3 ||
+			m.permissions.length !== 1 ||
+			m.permissions[0] !== "library.read" ||
+			!/^1(?:\.|$)/.test(version) ||
+			!m.provides.some((p) => p.service === "document.parse" && p.version === version) ||
+			!m.contributes.actions.some((a) => a.id === "parse_page" && !a.write && a.permission === "library.read")
+		) {
 			throw bad("本地解析器不可用", 403);
 		}
-		if (!Number.isInteger(page) || page < 1 || page > 5000 || typeof png !== "string" ||
-				!png.startsWith("iVBORw0KGgo") || Buffer.byteLength(png, "base64") > (8 << 20)) throw bad("无效的页面", 400);
+		if (
+			!Number.isInteger(page) ||
+			page < 1 ||
+			page > 5000 ||
+			typeof png !== "string" ||
+			!png.startsWith("iVBORw0KGgo") ||
+			Buffer.byteLength(png, "base64") > 8 << 20
+		)
+			throw bad("无效的页面", 400);
 		const result = await this.host.bridgeAction(id, "parse_page", { args: { page, png }, viewId: "document.parse" });
 		const patch = result.viewPatch?.patch;
 		if (patch?.page !== page || typeof patch.markdown !== "string") throw bad("无效的解析结果", 502);
-		return {page, markdown:patch.markdown};
+		return { page, markdown: patch.markdown };
 	}
 
 	/**
@@ -155,7 +220,8 @@ export class PluginActions {
 		const files = await readWeb(rec.dir, rec.manifest.web);
 		const paths = new Set([...Object.keys(recorded), ...files.map((f) => f.path)]);
 		for (const p of paths) {
-			if (recorded[p] !== files.find((f) => f.path === p)?.sha256) throw bad(`网页资源 ${p} 与安装时不一致，请重新安装插件`, 409);
+			if (recorded[p] !== files.find((f) => f.path === p)?.sha256)
+				throw bad(`网页资源 ${p} 与安装时不一致，请重新安装插件`, 409);
 		}
 		return {
 			pluginId: id,
@@ -163,9 +229,8 @@ export class PluginActions {
 			title: page.title,
 			entry: page.entry,
 			styles: page.styles,
-			hosts: rec.manifest.hosts.filter(name => this.host.state.plugins[id].hosts?.includes(name)),
+			hosts: rec.manifest.hosts.filter((name) => this.host.state.plugins[id].hosts?.includes(name)),
 			files: files.map((f) => ({ path: f.path, type: f.type, sha256: f.sha256, data: f.bytes.toString("base64") })),
 		};
 	}
-
 }

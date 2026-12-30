@@ -59,9 +59,7 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
     );
   }
 
-  const organize = CanvasGroup.organize,
-      learn = CanvasGroup.learn,
-      extra = CanvasGroup.extra;
+  const organize = CanvasGroup.organize, learn = CanvasGroup.learn, extra = CanvasGroup.extra;
   add(
     'fit',
     l10n.studyFit,
@@ -83,14 +81,7 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
     reason: empty,
     menu: selected,
   );
-  add(
-    'actual',
-    l10n.studyCanvasActual,
-    Icons.zoom_in_map,
-    view.actual,
-    shortcut: '0',
-    menu: false,
-  );
+  add('actual', l10n.studyCanvasActual, Icons.zoom_in_map, view.actual, shortcut: '0', menu: false);
   add(
     'previous',
     l10n.studyCanvasPrevious,
@@ -99,9 +90,7 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
       view.visit(false);
     },
     shortcut: '[',
-    reason: scope.viewport.motion.canVisit(d, false)
-        ? null
-        : l10n.canvasNoPrevious,
+    reason: scope.viewport.motion.canVisit(d, false) ? null : l10n.canvasNoPrevious,
     menu: false,
   );
   add(
@@ -112,27 +101,11 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
       view.visit(true);
     },
     shortcut: ']',
-    reason: scope.viewport.motion.canVisit(d, true)
-        ? null
-        : l10n.canvasNoNext,
+    reason: scope.viewport.motion.canVisit(d, true) ? null : l10n.canvasNoNext,
     menu: false,
   );
-  add(
-    'zoom-in',
-    l10n.studyZoomIn,
-    Icons.add,
-    () => scope.viewport.zoomBy(1.2),
-    shortcut: '+',
-    menu: false,
-  );
-  add(
-    'zoom-out',
-    l10n.studyZoomOut,
-    Icons.remove,
-    () => scope.viewport.zoomBy(1 / 1.2),
-    shortcut: '−',
-    menu: false,
-  );
+  add('zoom-in', l10n.studyZoomIn, Icons.add, () => scope.viewport.zoomBy(1.2), shortcut: '+', menu: false);
+  add('zoom-out', l10n.studyZoomOut, Icons.remove, () => scope.viewport.zoomBy(1 / 1.2), shortcut: '−', menu: false);
   add(
     'undo',
     l10n.commonUndo,
@@ -157,45 +130,13 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
     (StudyTool.pen, l10n.studyPenTool, Icons.edit_outlined, 'D'),
     (StudyTool.eraser, l10n.studyEraser, Icons.auto_fix_normal, 'E'),
   ]) {
-    add(
-      tool.name,
-      label,
-      icon,
-      () => scope.tools.chooseTool(tool),
-      menu: false,
-      shortcut: key,
-    );
+    add(tool.name, label, icon, () => scope.tools.chooseTool(tool), menu: false, shortcut: key);
   }
-  add(
-    'pages',
-    l10n.canvasPageList,
-    Icons.view_sidebar_outlined,
-    scope.bars.pageIndex,
-    menu: false,
-  );
-  add(
-    'folder',
-    l10n.folderRoot,
-    Icons.folder_open_outlined,
-    scope.bars.openMaterialFolder,
-    menu: false,
-  );
-  add(
-    'paper',
-    l10n.canvasPaper,
-    Icons.wallpaper_outlined,
-    scope.bars.paperSettings,
-    menu: false,
-  );
+  add('pages', l10n.canvasPageList, Icons.view_sidebar_outlined, scope.bars.pageIndex, menu: false);
+  add('folder', l10n.folderRoot, Icons.folder_open_outlined, scope.bars.openMaterialFolder, menu: false);
+  add('paper', l10n.canvasPaper, Icons.wallpaper_outlined, scope.bars.paperSettings, menu: false);
   add('layers', l10n.studyLayers, Icons.layers_outlined, e.layers, menu: false);
-  add(
-    'media',
-    l10n.studyInsertMedia,
-    Icons.add,
-    scope.transfer.chooseImport,
-    menu: false,
-    reason: write,
-  );
+  add('media', l10n.studyInsertMedia, Icons.add, scope.transfer.chooseImport, menu: false, reason: write);
   add(
     'shelf',
     l10n.studyShelf,
@@ -204,24 +145,16 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
     menu: false,
     reason: scope.drawer.usesCourses ? null : l10n.canvasNoCourse,
   );
-  add(
-    'conversation',
-    l10n.studyOpenAIConversation,
-    Icons.forum_outlined,
-    () async {
-      final archive = scope.drawer.threads
-          .where(
-            (c) => !c.canvasAside && c.id == scope.drawer.activeConversation,
-          )
-          .firstOrNull;
-      if (archive != null && s.empty) {
-        scope.drawer.activateThread(archive.id);
-      } else {
-        await e.ask();
-      }
-    },
-    menu: false,
-  );
+  add('conversation', l10n.studyOpenAIConversation, Icons.forum_outlined, () async {
+    final archive = scope.drawer.threads
+        .where((c) => !c.canvasAside && c.id == scope.drawer.activeConversation)
+        .firstOrNull;
+    if (archive != null && s.empty) {
+      scope.drawer.activateThread(archive.id);
+    } else {
+      await e.ask();
+    }
+  }, menu: false);
   add(
     'ask',
     l10n.studyAskHint,
@@ -232,14 +165,7 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
     reason: empty,
     menu: selected,
   );
-  add(
-    'new-text',
-    l10n.studyInsertTextNote,
-    Icons.text_fields,
-    () => e.text(),
-    reason: write,
-    menu: !selected,
-  );
+  add('new-text', l10n.studyInsertTextNote, Icons.text_fields, () => e.text(), reason: write, menu: !selected);
   if (card != null) {
     final c = card;
     if (!c.isSection) {
@@ -259,45 +185,55 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
       );
     }
     final writable = d.editable(c.layer) ? busy : l10n.studyLocked;
-    if (c.type == 'text' &&
-        !c.passageNote &&
-        !c.importControl &&
-        !c.isSection &&
-        c.portal.isEmpty) {
-      if(c.markdownReader){
-        add('reflow',l10n.paperReflow,Icons.format_line_spacing,()async{
-          final width=await showDialog<double>(context:scope.context,builder:(ctx)=>SimpleDialog(
-            title:Text(l10n.paperReflow),children:[for(final w in [480.0,600.0,760.0,960.0,1200.0])
-              SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,w),child:Text('${w.toInt()} dp'))]));
-          if(width==null||width==c.paperWidth||!scope.mounted||scope.document!=d||!d.editable(c.layer)||d.cardById(c.id)!=c)return;
-          final view=d.passageViews[c.id];
-          final surface=d.surfaceFor(c)!;
-          final origins=<String,(Locator,Offset)>{};
-          if(view!=null){
-            for(final s in d.inkOnCard(c.id)){
-              if(s.space!=InkSpace.markdown||!d.editable(s.layer))continue;
-              final point=view.passageAt(surface.world(s.bounds.center));
-              if(point==null)continue;
-              final box=view.passageRect(point);
-              if(box!=null)origins[s.id]=(point,surface.local(box.topLeft));
+    if (c.type == 'text' && !c.passageNote && !c.importControl && !c.isSection && c.portal.isEmpty) {
+      if (c.markdownReader) {
+        add('reflow', l10n.paperReflow, Icons.format_line_spacing, () async {
+          final width = await showDialog<double>(
+            context: scope.context,
+            builder: (ctx) => SimpleDialog(
+              title: Text(l10n.paperReflow),
+              children: [
+                for (final w in [480.0, 600.0, 760.0, 960.0, 1200.0])
+                  SimpleDialogOption(onPressed: () => Navigator.pop(ctx, w), child: Text('${w.toInt()} dp')),
+              ],
+            ),
+          );
+          if (width == null ||
+              width == c.paperWidth ||
+              !scope.mounted ||
+              scope.document != d ||
+              !d.editable(c.layer) ||
+              d.cardById(c.id) != c) {
+            return;
+          }
+          final view = d.passageViews[c.id];
+          final surface = d.surfaceFor(c)!;
+          final origins = <String, (Locator, Offset)>{};
+          if (view != null) {
+            for (final s in d.inkOnCard(c.id)) {
+              if (s.space != InkSpace.markdown || !d.editable(s.layer)) continue;
+              final point = view.passageAt(surface.world(s.bounds.center));
+              if (point == null) continue;
+              final box = view.passageRect(point);
+              if (box != null) origins[s.id] = (point, surface.local(box.topLeft));
             }
           }
           d.checkpoint();
-          c.paperWidth=width;
+          c.paperWidth = width;
           d.changed();
-          final revision=d.edit;
+          final revision = d.edit;
           await WidgetsBinding.instance.endOfFrame;
-          if(!scope.mounted||scope.document!=d||d.edit!=revision||origins.isEmpty)return;
-          final next=d.surfaceFor(c)!;
-          for(final entry in origins.entries){
-            final box=d.passageViews[c.id]?.passageRect(entry.value.$1);
-            final s=d.strokeById(entry.key);
-            if(box==null||s==null)continue;
-            final delta=next.local(box.topLeft)-entry.value.$2;
-            d.strokes[d.strokeSlot(s.id)]=s.withPoints(s.mappedPoints((p)=>p+delta));
+          if (!scope.mounted || scope.document != d || d.edit != revision || origins.isEmpty) return;
+          final next = d.surfaceFor(c)!;
+          for (final entry in origins.entries) {
+            final box = d.passageViews[c.id]?.passageRect(entry.value.$1);
+            final s = d.strokeById(entry.key);
+            if (box == null || s == null) continue;
+            final delta = next.local(box.topLeft) - entry.value.$2;
+            d.strokes[d.strokeSlot(s.id)] = s.withPoints(s.mappedPoints((p) => p + delta));
           }
           d.changed();
-        },reason:writable);
+        }, reason: writable);
       }
       add(
         'edit',
@@ -356,9 +292,7 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
     }
     if (c.type == 'video' || c.type == 'lecture') {
       final id = scope.media.lectureLinks.recordingId(c);
-      final docs = id.isEmpty
-          ? const <StudyCard>[]
-          : scope.media.lectureLinks.relatedDocuments(id);
+      final docs = id.isEmpty ? const <StudyCard>[] : scope.media.lectureLinks.relatedDocuments(id);
       if (docs.isNotEmpty) {
         add(
           'handouts',
@@ -378,29 +312,14 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
       );
     }
     if (c.origin case final origin?) {
-      add(
-        'origin',
-        l10n.studyCardOrigin,
-        Icons.call_split_rounded,
-        () => e.openOrigin(origin),
-        group: learn,
-      );
+      add('origin', l10n.studyCardOrigin, Icons.call_split_rounded, () => e.openOrigin(origin), group: learn);
     }
-    add(
-      'memory',
-      l10n.studyCardMemory,
-      Icons.psychology_alt_outlined,
-      () => e.editCardMemory(c),
-      group: learn,
-    );
+    add('memory', l10n.studyCardMemory, Icons.psychology_alt_outlined, () => e.editCardMemory(c), group: learn);
     if (!c.generated) {
-      for (final (index, source)
-          in c.sources.skip(c.derivedAsideCard ? 1 : 0).indexed) {
+      for (final (index, source) in c.sources.skip(c.derivedAsideCard ? 1 : 0).indexed) {
         add(
           'source-$index',
-          l10n.studySelectionSource(
-            source.page > 0 ? '${source.kind} · ${source.page}' : source.kind,
-          ),
+          l10n.studySelectionSource(source.page > 0 ? '${source.kind} · ${source.page}' : source.kind),
           Icons.link,
           () async {
             if (c.originAnchor == null) {
@@ -414,22 +333,13 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
       }
     }
     if (c.derivedAsideCard && !c.fitsAsideHeight && !c.collapsed) {
-      add(
-        'fit-content',
-        l10n.studyCardFitContent,
-        Icons.fit_screen_outlined,
-        () {
-          d.checkpoint();
-          c.expandedH = 0;
-          d.changed();
-        },
-        reason: locked,
-      );
+      add('fit-content', l10n.studyCardFitContent, Icons.fit_screen_outlined, () {
+        d.checkpoint();
+        c.expandedH = 0;
+        d.changed();
+      }, reason: locked);
     }
-    if (!c.derivedAsideCard &&
-        !(c.type == 'pdfdoc' && c.pdfColumn.isNotEmpty) &&
-        c.quarterTurns == 0 &&
-        !c.isSection) {
+    if (!c.derivedAsideCard && !(c.type == 'pdfdoc' && c.pdfColumn.isNotEmpty) && c.quarterTurns == 0 && !c.isSection) {
       add(
         'collapse',
         c.collapsed ? l10n.studyCardExpand : l10n.studyCardCollapse,
@@ -487,15 +397,11 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
       add(
         'course-scope',
         l10n.studyCourseScopeChip,
-        thread?.usesCourseSources == true
-            ? Icons.check_box_outlined
-            : Icons.check_box_outline_blank,
+        thread?.usesCourseSources == true ? Icons.check_box_outlined : Icons.check_box_outline_blank,
         () {
           thread?.setCourseScope(!thread.usesCourseSources);
         },
-        reason: thread == null || thread.data == null || thread.busy
-            ? l10n.canvasBusy
-            : null,
+        reason: thread == null || thread.data == null || thread.busy ? l10n.canvasBusy : null,
         group: learn,
       );
     }
@@ -569,9 +475,7 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
         e.groupTransform ? Icons.check : Icons.aspect_ratio,
         () => scope.update(() {
           e.groupTransform = !e.groupTransform;
-          e.selectionBounds = e.groupTransform
-              ? e.boundsOfSelection()
-              : e.regionSelection;
+          e.selectionBounds = e.groupTransform ? e.boundsOfSelection() : e.regionSelection;
           scope.input.cursor.value++;
         }),
         primary: 90,
@@ -593,9 +497,7 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
         Icons.delete_outline_rounded,
         e.deleteSelection,
         primary: 79,
-        reason: card != null && !d.canRemoveCard(card)
-            ? l10n.studyLocked
-            : locked,
+        reason: card != null && !d.canRemoveCard(card) ? l10n.studyLocked : locked,
       );
       add(
         'rotate',
@@ -611,12 +513,7 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
           l10n.studyRestoreUpright,
           Icons.rotate_left,
           () {
-            final session = StudyTransformSession(
-              d,
-              Set.of(s.ids),
-              {},
-              pivot: card.rect.center,
-            );
+            final session = StudyTransformSession(d, Set.of(s.ids), {}, pivot: card.rect.center);
             session.preview(angle: -StudyCardTransform(card).angle);
             session.commit();
             scope.scene.invalidateScene();
@@ -634,13 +531,7 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
         group: extra,
       );
     }
-    add(
-      'clear',
-      l10n.studySelectionClear,
-      Icons.deselect,
-      e.clearSelection,
-      group: extra,
-    );
+    add('clear', l10n.studySelectionClear, Icons.deselect, e.clearSelection, group: extra);
   }
   final reviewing = d.review.busy;
   final paper = card != null && (card.markdownReader || card.type == 'pdf' || card.type == 'pdfdoc');
@@ -657,9 +548,7 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
   if (ink || paper || s.region != null) {
     add(
       'ink-beautify',
-      paper
-          ? l10n.inkBeautyPage
-          : l10n.inkBeauty,
+      paper ? l10n.inkBeautyPage : l10n.inkBeauty,
       Icons.auto_awesome,
       () => e.beautifyInk(card: paper ? card : null),
       group: learn,
@@ -719,34 +608,10 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
       reason: locked,
       primary: 92,
     );
-    add(
-      'width',
-      l10n.studySelectionWidth,
-      Icons.line_weight,
-      e.setSelectionWidth,
-      reason: locked,
-    );
-    add(
-      'shape',
-      l10n.studyEditShape,
-      Icons.shape_line,
-      () => e.selectionJob(e.editSelectedShape),
-      reason: locked,
-    );
-    add(
-      'level',
-      l10n.inkLevel,
-      Icons.horizontal_rule,
-      () => e.selectionJob(e.levelInk),
-      reason: locked,
-    );
-    add(
-      'fair-copy',
-      l10n.inkFairCopy,
-      Icons.draw,
-      () => e.selectionJob(e.copyInk),
-      reason: write,
-    );
+    add('width', l10n.studySelectionWidth, Icons.line_weight, e.setSelectionWidth, reason: locked);
+    add('shape', l10n.studyEditShape, Icons.shape_line, () => e.selectionJob(e.editSelectedShape), reason: locked);
+    add('level', l10n.inkLevel, Icons.horizontal_rule, () => e.selectionJob(e.levelInk), reason: locked);
+    add('fair-copy', l10n.inkFairCopy, Icons.draw, () => e.selectionJob(e.copyInk), reason: write);
     add(
       'recognize',
       l10n.studyRecognizeInk,
@@ -789,13 +654,7 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
       group: organize,
     );
   }
-  add(
-    'filters',
-    l10n.studySelectionFilters,
-    Icons.filter_alt_outlined,
-    e.editSelectionFilters,
-    group: extra,
-  );
+  add('filters', l10n.studySelectionFilters, Icons.filter_alt_outlined, e.editSelectionFilters, group: extra);
   add(
     'plugins',
     l10n.studyPlugins,
@@ -844,13 +703,9 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
   );
   add(
     'record',
-    scope.media.recordingCard == null
-        ? l10n.studyRecordStart
-        : l10n.studyRecordStop,
+    scope.media.recordingCard == null ? l10n.studyRecordStart : l10n.studyRecordStop,
     Icons.mic,
-    scope.media.recordingCard == null
-        ? scope.media.startRecording
-        : scope.media.finishRecording,
+    scope.media.recordingCard == null ? scope.media.startRecording : scope.media.finishRecording,
     global: true,
     menu: false,
     reason: scope.media.recordingTransition ? l10n.canvasBusy : null,
@@ -864,31 +719,9 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
     global: true,
     shortcut: '⌘V',
   );
-  add(
-    'fork',
-    l10n.studyForkCard,
-    Icons.call_split,
-    e.forkCard,
-    global: true,
-    menu: !selected,
-    reason: write,
-  );
-  add(
-    'brush',
-    l10n.canvasBrushSettings,
-    Icons.brush,
-    scope.tools.advancedPenSettings,
-    global: true,
-    menu: false,
-  );
-  add(
-    'links',
-    l10n.canvasEditLinks,
-    Icons.link,
-    scope.drawer.connectionSettings,
-    global: true,
-    menu: false,
-  );
+  add('fork', l10n.studyForkCard, Icons.call_split, e.forkCard, global: true, menu: !selected, reason: write);
+  add('brush', l10n.canvasBrushSettings, Icons.brush, scope.tools.advancedPenSettings, global: true, menu: false);
+  add('links', l10n.canvasEditLinks, Icons.link, scope.drawer.connectionSettings, global: true, menu: false);
   add(
     'export',
     l10n.cleanExport,
@@ -899,14 +732,7 @@ CanvasActionRegistry canvasActions(CanvasScope scope, {bool? clipboard}) {
     group: extra,
   );
   if (scope.widget.onNewCanvas case final create?) {
-    add(
-      'new-canvas',
-      l10n.studyCreateBlankCanvas,
-      Icons.add,
-      create,
-      global: true,
-      menu: false,
-    );
+    add('new-canvas', l10n.studyCreateBlankCanvas, Icons.add, create, global: true, menu: false);
   }
   registerGraphActions(r, card);
   registerPluginActions(r, card);

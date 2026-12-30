@@ -45,22 +45,12 @@ class GlassNavRail extends StatelessWidget {
         builder: (context, box) => Column(
           children: [
             const SizedBox(height: Space.lg),
-            if (brand != null && box.maxHeight >= _brandHeight) ...[
-              brand!,
-              const SizedBox(height: Space.lg),
-            ],
+            if (brand != null && box.maxHeight >= _brandHeight) ...[brand!, const SizedBox(height: Space.lg)],
             if (leading != null) ...[leading!, const SizedBox(height: Space.md)],
             Expanded(
-              child: _Destinations(
-                items: items,
-                selected: selected,
-                onSelected: onSelected,
-              ),
+              child: _Destinations(items: items, selected: selected, onSelected: onSelected),
             ),
-            if (trailing != null) ...[
-              const SizedBox(height: Space.md),
-              trailing!,
-            ],
+            if (trailing != null) ...[const SizedBox(height: Space.md), trailing!],
             const SizedBox(height: Space.lg),
           ],
         ),
@@ -70,11 +60,7 @@ class GlassNavRail extends StatelessWidget {
 }
 
 class _Destinations extends StatefulWidget {
-  const _Destinations({
-    required this.items,
-    required this.selected,
-    required this.onSelected,
-  });
+  const _Destinations({required this.items, required this.selected, required this.onSelected});
   final List<GlassNavItem> items;
   final int selected;
   final ValueChanged<int> onSelected;
@@ -135,10 +121,7 @@ class _DestinationsState extends State<_Destinations> {
                     width: _indicator.width,
                     height: _indicator.height,
                     child: DecoratedBox(
-                      decoration: ShapeDecoration(
-                        color: cs.secondaryContainer,
-                        shape: const StadiumBorder(),
-                      ),
+                      decoration: ShapeDecoration(color: cs.secondaryContainer, shape: const StadiumBorder()),
                     ),
                   ),
                 Column(
@@ -206,10 +189,7 @@ class _RailItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final icon = IconTheme.merge(
-      data: IconThemeData(
-        color: selected ? cs.onSecondaryContainer : cs.onSurfaceVariant,
-        size: 24,
-      ),
+      data: IconThemeData(color: selected ? cs.onSecondaryContainer : cs.onSurfaceVariant, size: 24),
       child: selected ? item.selectedIcon : item.icon,
     );
     final body = Column(
@@ -242,9 +222,7 @@ class _RailItem extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: Space.xs),
         child: InkWell(
           onTap: onTap,
-          customBorder: RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.circular(Corners.lg),
-          ),
+          customBorder: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(Corners.lg)),
           child: body,
         ),
       ),

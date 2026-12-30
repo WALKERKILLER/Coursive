@@ -6,12 +6,7 @@ import '../../widgets/pickers.dart';
 import '../../l10n/l10n.dart';
 
 class PluginSettingsForm extends StatefulWidget {
-  const PluginSettingsForm({
-    super.key,
-    required this.schema,
-    required this.values,
-    required this.onSave,
-  });
+  const PluginSettingsForm({super.key, required this.schema, required this.values, required this.onSave});
   final Map<String, dynamic> schema;
   final Map<String, dynamic> values;
   final ValueChanged<Map<String, dynamic>> onSave;
@@ -35,9 +30,7 @@ class _PluginSettingsFormState extends State<PluginSettingsForm> {
     for (final MapEntry(:key, :value) in _props.entries) {
       if (value['type'] == 'boolean' || value['enum'] != null) continue;
       final cur = _v[key] ?? value['default'];
-      _text[key] = TextEditingController(
-        text: cur == null ? '' : (cur is List ? cur.join(', ') : '$cur'),
-      );
+      _text[key] = TextEditingController(text: cur == null ? '' : (cur is List ? cur.join(', ') : '$cur'));
     }
   }
 
@@ -59,12 +52,7 @@ class _PluginSettingsFormState extends State<PluginSettingsForm> {
       case 'array':
         final items = s.split(RegExp(r'[,，\s]+')).where((x) => x.isNotEmpty);
         final t = (p['items'] as Map?)?['type'];
-        return [
-          for (final x in items)
-            t == 'string'
-                ? x
-                : (t == 'integer' ? int.tryParse(x) : num.tryParse(x)),
-        ];
+        return [for (final x in items) t == 'string' ? x : (t == 'integer' ? int.tryParse(x) : num.tryParse(x))];
       default:
         return s;
     }
@@ -78,17 +66,11 @@ class _PluginSettingsFormState extends State<PluginSettingsForm> {
       final v = _parse(p, value.text);
       if (v == null || (v is List && v.contains(null))) {
         _errors[key] = l10n.pluginsSettingRequired(
-          p['type'] == 'string'
-              ? l10n.pluginsSettingText
-              : l10n.pluginsSettingNumber,
+          p['type'] == 'string' ? l10n.pluginsSettingText : l10n.pluginsSettingNumber,
         );
       } else if (v is num &&
-          ((p['minimum'] is num && v < (p['minimum'] as num)) ||
-              (p['maximum'] is num && v > (p['maximum'] as num)))) {
-        _errors[key] = l10n.pluginsSettingRange(
-          (p['minimum'] ?? '') as Object,
-          (p['maximum'] ?? '') as Object,
-        );
+          ((p['minimum'] is num && v < (p['minimum'] as num)) || (p['maximum'] is num && v > (p['maximum'] as num)))) {
+        _errors[key] = l10n.pluginsSettingRange((p['minimum'] ?? '') as Object, (p['maximum'] ?? '') as Object);
       } else {
         out[key] = v;
       }
@@ -108,9 +90,7 @@ class _PluginSettingsFormState extends State<PluginSettingsForm> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text('${p['title'] ?? key}'),
-              subtitle: p['description'] == null
-                  ? null
-                  : Text('${p['description']}'),
+              subtitle: p['description'] == null ? null : Text('${p['description']}'),
               value: (_v[key] ?? p['default']) == true,
               onChanged: (v) => setState(() => _v[key] = v),
             )
@@ -143,27 +123,18 @@ class _PluginSettingsFormState extends State<PluginSettingsForm> {
               padding: const EdgeInsets.symmetric(vertical: Space.sm),
               child: TextField(
                 controller: _text[key],
-                keyboardType: p['type'] == 'string'
-                    ? TextInputType.text
-                    : TextInputType.number,
-                inputFormatters: p['type'] == 'integer'
-                    ? [FilteringTextInputFormatter.digitsOnly]
-                    : null,
+                keyboardType: p['type'] == 'string' ? TextInputType.text : TextInputType.number,
+                inputFormatters: p['type'] == 'integer' ? [FilteringTextInputFormatter.digitsOnly] : null,
                 decoration: InputDecoration(
                   labelText: '${p['title'] ?? key}',
-                  helperText: p['description'] == null
-                      ? null
-                      : '${p['description']}',
+                  helperText: p['description'] == null ? null : '${p['description']}',
                   errorText: _errors[key],
                   suffixIcon: p['format'] == 'path'
                       ? IconButton(
                           tooltip: l10n.pickerChooseFolder,
                           icon: const Icon(Icons.folder_open_outlined),
                           onPressed: () async {
-                            final dir = await pickDirectory(
-                              context,
-                              initial: _text[key]!.text.trim(),
-                            );
+                            final dir = await pickDirectory(context, initial: _text[key]!.text.trim());
                             if (dir != null) _text[key]!.text = dir;
                           },
                         )

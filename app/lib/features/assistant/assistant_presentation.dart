@@ -26,21 +26,13 @@ void openAssistantPanel(BuildContext context) {
   Navigator.of(context, rootNavigator: true).push(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
-      builder: (context) => Scaffold(
-        body: SafeArea(
-          child: buildAssistantView(context, AssistantPlacement.fullscreen),
-        ),
-      ),
+      builder: (context) => Scaffold(body: SafeArea(child: buildAssistantView(context, AssistantPlacement.fullscreen))),
     ),
   );
 }
 
 /// Opens a course's agent in the assistant (the course page's 课程助手).
-Future<void> openCourseAssistant(
-  BuildContext context,
-  String courseId,
-  String title,
-) async {
+Future<void> openCourseAssistant(BuildContext context, String courseId, String title) async {
   final a = context.read<AssistantController>();
   openAssistantPanel(context);
   await a.openCourseAgent(courseId, title);
@@ -55,10 +47,8 @@ Future<void> showAssistantSheet(BuildContext context) {
     showDragHandle: true,
     useSafeArea: true,
     constraints: const BoxConstraints(maxWidth: 720),
-    builder: (context) => FractionallySizedBox(
-      heightFactor: 0.85,
-      child: buildAssistantView(context, AssistantPlacement.embedded),
-    ),
+    builder: (context) =>
+        FractionallySizedBox(heightFactor: 0.85, child: buildAssistantView(context, AssistantPlacement.embedded)),
   );
 }
 
@@ -67,10 +57,7 @@ Future<void> showAssistantSheet(BuildContext context) {
 Future<void> askInSheet(BuildContext context, String prompt) async {
   final a = context.read<AssistantController>();
   if (!a.ready || a.busy) {
-    showToast(
-      context,
-      a.busy ? l10n.quizAssistantBusy : l10n.quizAssistantNotReady,
-    );
+    showToast(context, a.busy ? l10n.quizAssistantBusy : l10n.quizAssistantNotReady);
     return;
   }
   unawaited(a.send(prompt));

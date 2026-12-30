@@ -97,8 +97,7 @@ kind: quiz id: missing
 
 Future<void> _font(String family, String path) async {
   final bytes = File(path).readAsBytesSync();
-  final loader = FontLoader(family)
-    ..addFont(Future.value(ByteData.sublistView(bytes)));
+  final loader = FontLoader(family)..addFont(Future.value(ByteData.sublistView(bytes)));
   await loader.load();
 }
 
@@ -112,12 +111,8 @@ void main() {
       UiFabricSurface.canvas,
       UiFabricSurface.reader,
     ]) {
-      testWidgets('Fabric on ${surface.name} with ${mode.name} app theme', (
-        t,
-      ) async {
-        final chat =
-            surface == UiFabricSurface.sidebar ||
-            surface == UiFabricSurface.assistant;
+      testWidgets('Fabric on ${surface.name} with ${mode.name} app theme', (t) async {
+        final chat = surface == UiFabricSurface.sidebar || surface == UiFabricSurface.assistant;
         final reader = surface == UiFabricSurface.reader;
         final width = reader
             ? 800.0
@@ -183,15 +178,8 @@ void main() {
                             ? colors.primaryContainer
                             : paper,
                         child: chat
-                            ? GlassSurface(
-                                depth: GlassDepth.panel,
-                                padding: const EdgeInsets.all(12),
-                                child: body,
-                              )
-                            : Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: body,
-                              ),
+                            ? GlassSurface(depth: GlassDepth.panel, padding: const EdgeInsets.all(12), child: body)
+                            : Padding(padding: const EdgeInsets.all(16), child: body),
                       ),
                     ),
                   );
@@ -211,19 +199,14 @@ void main() {
         expect(find.byTooltip('钉到画布'), chat ? findsNWidgets(7) : findsNothing);
         expect(find.byTooltip('提交答案'), findsOneWidget);
         expect(find.text('0/100'), findsNothing);
-        final surfaceBox = t.renderObject<RenderRepaintBoundary>(
-          find.byKey(key),
-        );
+        final surfaceBox = t.renderObject<RenderRepaintBoundary>(find.byKey(key));
         expect(surfaceBox.size.width, width);
         if (out != null) {
           await t.runAsync(() async {
             final image = await surfaceBox.toImage();
             try {
-              final bytes = (await image.toByteData(
-                format: ui.ImageByteFormat.png,
-              ))!;
-              await File('$out/${surface.name}-${mode.name}.png')
-                  .writeAsBytes(bytes.buffer.asUint8List());
+              final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+              await File('$out/${surface.name}-${mode.name}.png').writeAsBytes(bytes.buffer.asUint8List());
             } finally {
               image.dispose();
             }

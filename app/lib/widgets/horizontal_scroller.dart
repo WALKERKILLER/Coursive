@@ -15,7 +15,15 @@ import '../l10n/l10n.dart';
 /// [CarouselController]) and [itemExtent] when it has one, so the buttons
 /// move by whole items.
 class HorizontalScroller extends StatefulWidget {
-  const HorizontalScroller({super.key, required this.builder, this.controller, this.carousel = false, this.itemExtent, this.fade = false, this.buttons = true});
+  const HorizontalScroller({
+    super.key,
+    required this.builder,
+    this.controller,
+    this.carousel = false,
+    this.itemExtent,
+    this.fade = false,
+    this.buttons = true,
+  });
   final Widget Function(ScrollController controller) builder;
 
   /// Defaults to one owned by this widget.
@@ -39,7 +47,8 @@ class _HorizontalScrollerState extends State<HorizontalScroller> {
   bool _hover = false, _before = false, _after = false;
   ScrollController? _own;
 
-  ScrollController get _controller => widget.controller ?? (_own ??= widget.carousel ? CarouselController() : ScrollController());
+  ScrollController get _controller =>
+      widget.controller ?? (_own ??= widget.carousel ? CarouselController() : ScrollController());
 
   @override
   void dispose() {
@@ -106,13 +115,22 @@ class _HorizontalScrollerState extends State<HorizontalScroller> {
         child: MouseRegion(
           onEnter: (_) => setState(() => _hover = true),
           onExit: (_) => setState(() => _hover = false),
-          child: Stack(alignment: Alignment.center, children: [
-            content,
-            if (widget.buttons) ...[
-              Positioned(left: Space.xs, child: _EdgeButton(back: true, visible: _hover && _before, onPressed: () => _step(-1))),
-              Positioned(right: Space.xs, child: _EdgeButton(back: false, visible: _hover && _after, onPressed: () => _step(1))),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              content,
+              if (widget.buttons) ...[
+                Positioned(
+                  left: Space.xs,
+                  child: _EdgeButton(back: true, visible: _hover && _before, onPressed: () => _step(-1)),
+                ),
+                Positioned(
+                  right: Space.xs,
+                  child: _EdgeButton(back: false, visible: _hover && _after, onPressed: () => _step(1)),
+                ),
+              ],
             ],
-          ]),
+          ),
         ),
       ),
     );

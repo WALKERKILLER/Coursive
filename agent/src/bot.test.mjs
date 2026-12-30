@@ -29,7 +29,12 @@ async function fresh() {
 }
 
 test("identity patches are validated", () => {
-	assert.deepEqual(validateBotPatch({ name: " 小 C ", shape: "ghost", color: "teal", memory: { auto: false } }), { name: "小 C", shape: "ghost", color: "teal", memory: { auto: false } });
+	assert.deepEqual(validateBotPatch({ name: " 小 C ", shape: "ghost", color: "teal", memory: { auto: false } }), {
+		name: "小 C",
+		shape: "ghost",
+		color: "teal",
+		memory: { auto: false },
+	});
 	assert.throws(() => validateBotPatch({ name: "" }), /1–12/);
 	assert.throws(() => validateBotPatch({ name: "一二三四五六七八九十一二三" }), /1–12/);
 	assert.throws(() => validateBotPatch({ shape: "square" }), /形象/);
@@ -49,7 +54,10 @@ test("a bot.json replaced on disk (data sync) is picked up, not overwritten", as
 		await bot.advanceMarks([{ id: "s", from: 0, to: 1 }]);
 		const again = fixtureBot(dir);
 		await again.load();
-		assert.deepEqual([again.identity().name, again.identity().shape, again.identity().color, again.mark("s")], ["阿布", "capsule", "green", 1]);
+		assert.deepEqual(
+			[again.identity().name, again.identity().shape, again.identity().color, again.mark("s")],
+			["阿布", "capsule", "green", 1],
+		);
 	} finally {
 		await done();
 	}
@@ -68,7 +76,17 @@ test("a partial sync cannot publish mixed bot state or run a stale proposal", as
 			await bot.fresh();
 			assert.equal(bot.identity().name, "before");
 			let calls = 0;
-			await assert.rejects(bot.transition(p.id, ["pending"], "applied", () => { calls++; }, String));
+			await assert.rejects(
+				bot.transition(
+					p.id,
+					["pending"],
+					"applied",
+					() => {
+						calls++;
+					},
+					String,
+				),
+			);
 			assert.equal(calls, 0);
 			await assert.rejects(bot.update({ name: "local" }));
 			assert.equal(await readFile(bot.proposalsFile, "utf8"), incomplete);
@@ -136,26 +154,73 @@ test("identity, kinds and marks persist privately", async () => {
 test("proposals apply once, undo once and expire", async () => {
 	const { bot, done } = await fresh();
 	try {
-		const p = await bot.propose({ kind: "download", title: "下载", lines: ["a"], op: { type: "download" }, undo: { type: "x" } });
+		const p = await bot.propose({
+			kind: "download",
+			title: "下载",
+			lines: ["a"],
+			op: { type: "download" },
+			undo: { type: "x" },
+		});
 		assert.equal(p.state, "pending");
 		const ran = [];
-		const r = await bot.transition(p.id, ["pending"], "applied", async (x) => (ran.push(x.op.type), { jobs: 2 }), (s) => `refused ${s}`);
+		const r = await bot.transition(
+			p.id,
+			["pending"],
+			"applied",
+			async (x) => (ran.push(x.op.type), { jobs: 2 }),
+			(s) => `refused ${s}`,
+		);
 		assert.deepEqual(r, { state: "applied", result: { jobs: 2 }, undoable: true });
-		await assert.rejects(bot.transition(p.id, ["pending"], "applied", async () => ran.push("again"), (s) => `refused ${s}`), (e) => e.status === 409 && /refused applied/.test(e.message));
+		await assert.rejects(
+			bot.transition(
+				p.id,
+				["pending"],
+				"applied",
+				async () => ran.push("again"),
+				(s) => `refused ${s}`,
+			),
+			(e) => e.status === 409 && /refused applied/.test(e.message),
+		);
 		assert.deepEqual(ran, ["download"]);
-		await bot.transition(p.id, ["applied"], "undone", async () => ({ ok: true }), (s) => s);
-		await assert.rejects(bot.transition(p.id, ["applied"], "undone", null, (s) => s), (e) => e.status === 409);
+		await bot.transition(
+			p.id,
+			["applied"],
+			"undone",
+			async () => ({ ok: true }),
+			(s) => s,
+		);
+		await assert.rejects(
+			bot.transition(p.id, ["applied"], "undone", null, (s) => s),
+			(e) => e.status === 409,
+		);
 
 		const failing = await bot.propose({ kind: "task", title: "t", op: { type: "task" } });
-		await assert.rejects(bot.transition(failing.id, ["pending"], "applied", async () => {
-			throw new Error("boom");
-		}, (s) => s));
+		await assert.rejects(
+			bot.transition(
+				failing.id,
+				["pending"],
+				"applied",
+				async () => {
+					throw new Error("boom");
+				},
+				(s) => s,
+			),
+		);
 		assert.equal(bot.proposal(failing.id).state, "failed");
 
 		const old = await bot.propose({ kind: "plugin", title: "p", op: { type: "plugin" } });
 		assert.equal(bot.proposal(old.id, Date.now() + PROPOSAL_TTL_MS + 1).state, "expired");
-		await assert.rejects(Promise.resolve().then(() => bot.proposal("nope")), (e) => e.status === 404);
-		const applied = await bot.propose({ kind: "course", title: "c", op: { type: "course" }, undo: { type: "course" }, applied: true });
+		await assert.rejects(
+			Promise.resolve().then(() => bot.proposal("nope")),
+			(e) => e.status === 404,
+		);
+		const applied = await bot.propose({
+			kind: "course",
+			title: "c",
+			op: { type: "course" },
+			undo: { type: "course" },
+			applied: true,
+		});
 		assert.deepEqual(bot.view(applied).state, "applied");
 		assert.equal(bot.view(applied).undoable, true);
 		assert.equal("op" in bot.view(applied), false);
@@ -167,7 +232,13 @@ test("proposals apply once, undo once and expire", async () => {
 test("turns drop context blocks, thinking and tool results", () => {
 	const turns = turnsOf([
 		{ role: "user", content: [{ type: "text", text: "<context>\npage: course\n</context>\n\n以后回答短一点" }] },
-		{ role: "assistant", content: [{ type: "thinking", thinking: "secret plan" }, { type: "toolCall", name: "x" }] },
+		{
+			role: "assistant",
+			content: [
+				{ type: "thinking", thinking: "secret plan" },
+				{ type: "toolCall", name: "x" },
+			],
+		},
 		{ role: "toolResult", content: [{ type: "text", text: "tool output" }] },
 		{ role: "assistant", content: [{ type: "text", text: "好的" }] },
 		{ role: "user", content: "第二个问题" },
@@ -178,7 +249,9 @@ test("turns drop context blocks, thinking and tool results", () => {
 	]);
 	const [batch] = consolidationBatches([{ id: "a", title: "A", from: 0, turns }]);
 	assert.doesNotMatch(batch.text, /secret plan|tool output|page: course/);
-	const [long] = consolidationBatches([{ id: "a", title: "A", from: 3, turns: [{ user: "x".repeat(25000), assistant: "y" }] }]);
+	const [long] = consolidationBatches([
+		{ id: "a", title: "A", from: 3, turns: [{ user: "x".repeat(25000), assistant: "y" }] },
+	]);
 	assert.ok(long.text.length <= 24000);
 	assert.match(long.text, /截断/);
 	assert.deepEqual(long.progress, [{ id: "a", from: 3, to: 4 }]);
@@ -221,7 +294,10 @@ test("consolidation runs once at a time, moves marks only on success and logs", 
 		waiting = [];
 		assert.equal((await c.now()).status, "empty");
 		const runs = await bot.runs();
-		assert.deepEqual(runs.map((r) => r.status), ["empty", "error", "ok", "ok"]);
+		assert.deepEqual(
+			runs.map((r) => r.status),
+			["empty", "error", "ok", "ok"],
+		);
 		assert.ok(events.includes("consolidated") && events.includes("failed"));
 		c.stop();
 	} finally {
@@ -234,7 +310,15 @@ test("six waiting turns consolidate without the idle wait; auto off does nothing
 	try {
 		let runs = 0;
 		const six = Array.from({ length: 6 }, () => ({ user: "u", assistant: "a" }));
-		const c = new Consolidator(bot, { candidates: async () => [{ id: "s", title: "t", from: bot.mark("s"), turns: six }], run: async () => (runs++, { changes: [] }), notify: () => {} }, { idleMs: 60_000, turns: 6 });
+		const c = new Consolidator(
+			bot,
+			{
+				candidates: async () => [{ id: "s", title: "t", from: bot.mark("s"), turns: six }],
+				run: async () => (runs++, { changes: [] }),
+				notify: () => {},
+			},
+			{ idleMs: 60_000, turns: 6 },
+		);
 		await c.touch();
 		await c.running;
 		assert.equal(runs, 1);
@@ -289,37 +373,44 @@ test("failed bot writes cannot leak into the next successful edit", async () => 
 	}
 });
 
-test("forget retries just the unfinished cleanup after the identity write fails", {
-	skip: process.platform === "win32" || process.getuid?.() === 0,
-}, async () => {
-	const { bot, dir, done } = await fresh();
-	try {
-		await bot.setSession("removed");
-		await bot.setKind("removed", { kind: "bot" });
-		await bot.setKind("other", { kind: "course", course_id: "os" });
-		await bot.advanceMarks([{ id: "removed", from: 0, to: 3 }, { id: "other", from: 0, to: 2 }]);
-		await chmod(bot.dir, 0o500);
+test(
+	"forget retries just the unfinished cleanup after the identity write fails",
+	{
+		skip: process.platform === "win32" || process.getuid?.() === 0,
+	},
+	async () => {
+		const { bot, dir, done } = await fresh();
 		try {
-			await assert.rejects(bot.forget("removed"), { code: "EACCES" });
-			assert.equal(bot.state.session_id, "removed");
-			assert.equal(bot.mark("removed"), 3);
-			assert.equal(Object.hasOwn(bot.meta, "removed"), false);
-			assert.deepEqual(bot.meta, JSON.parse(await readFile(bot.metaFile, "utf8")));
-			assert.deepEqual(bot.state, JSON.parse(await readFile(bot.file, "utf8")));
+			await bot.setSession("removed");
+			await bot.setKind("removed", { kind: "bot" });
+			await bot.setKind("other", { kind: "course", course_id: "os" });
+			await bot.advanceMarks([
+				{ id: "removed", from: 0, to: 3 },
+				{ id: "other", from: 0, to: 2 },
+			]);
+			await chmod(bot.dir, 0o500);
+			try {
+				await assert.rejects(bot.forget("removed"), { code: "EACCES" });
+				assert.equal(bot.state.session_id, "removed");
+				assert.equal(bot.mark("removed"), 3);
+				assert.equal(Object.hasOwn(bot.meta, "removed"), false);
+				assert.deepEqual(bot.meta, JSON.parse(await readFile(bot.metaFile, "utf8")));
+				assert.deepEqual(bot.state, JSON.parse(await readFile(bot.file, "utf8")));
+			} finally {
+				await chmod(bot.dir, 0o700);
+			}
+			await bot.forget("removed");
+			const reopened = fixtureBot(dir);
+			await reopened.load();
+			assert.equal(reopened.identity().session_id, null);
+			assert.equal(reopened.mark("removed"), 0);
+			assert.equal(reopened.mark("other"), 2);
+			assert.deepEqual(reopened.kindOf("other"), { kind: "course", course_id: "os" });
 		} finally {
-			await chmod(bot.dir, 0o700);
+			await done();
 		}
-		await bot.forget("removed");
-		const reopened = fixtureBot(dir);
-		await reopened.load();
-		assert.equal(reopened.identity().session_id, null);
-		assert.equal(reopened.mark("removed"), 0);
-		assert.equal(reopened.mark("other"), 2);
-		assert.deepEqual(reopened.kindOf("other"), { kind: "course", course_id: "os" });
-	} finally {
-		await done();
-	}
-});
+	},
+);
 
 test("concurrent consolidation history publications keep the last hundred in submission order", async () => {
 	const { bot, done } = await fresh();
@@ -327,8 +418,14 @@ test("concurrent consolidation history publications keep the last hundred in sub
 		await writeFile(bot.runsFile, '{"id":"legacy"}\npartial\n');
 		await Promise.all(Array.from({ length: 105 }, (_, i) => bot.addRun({ id: String(i) })));
 		const ids = (await bot.runs()).map((r) => r.id);
-		assert.deepEqual(ids, Array.from({ length: 100 }, (_, i) => String(104 - i)));
-		const disk = (await readFile(bot.runsFile, "utf8")).trimEnd().split("\n").map((line) => JSON.parse(line).id);
+		assert.deepEqual(
+			ids,
+			Array.from({ length: 100 }, (_, i) => String(104 - i)),
+		);
+		const disk = (await readFile(bot.runsFile, "utf8"))
+			.trimEnd()
+			.split("\n")
+			.map((line) => JSON.parse(line).id);
 		assert.deepEqual(disk, [...ids].reverse());
 		assert.equal((await stat(bot.runsFile)).mode & 0o777, 0o600);
 	} finally {
@@ -340,10 +437,18 @@ test("turning automatic memory off cancels an idle run but permits an explicit r
 	const { bot, done } = await fresh();
 	t.mock.timers.enable({ apis: ["setTimeout"] });
 	let calls = 0;
-	const c = new Consolidator(bot, {
-		candidates: async () => [{ id: "s", from: bot.mark("s"), turns: [{ user: "question", assistant: "answer" }] }],
-		run: async () => { calls++; return { changes: [] }; }, notify: () => {},
-	}, { idleMs: 100 });
+	const c = new Consolidator(
+		bot,
+		{
+			candidates: async () => [{ id: "s", from: bot.mark("s"), turns: [{ user: "question", assistant: "answer" }] }],
+			run: async () => {
+				calls++;
+				return { changes: [] };
+			},
+			notify: () => {},
+		},
+		{ idleMs: 100 },
+	);
 	try {
 		await c.touch();
 		await bot.update({ memory: { auto: false } });
@@ -364,18 +469,27 @@ test("a queued automatic trigger rechecks consent and an explicit follow-up take
 		for (const manualFollowUp of [false, true]) {
 			await bot.update({ memory: { auto: true } });
 			let signalStart, finish;
-			const started = new Promise((resolve) => { signalStart = resolve; });
-			const hold = new Promise((resolve) => { finish = resolve; });
+			const started = new Promise((resolve) => {
+				signalStart = resolve;
+			});
+			const hold = new Promise((resolve) => {
+				finish = resolve;
+			});
 			let calls = 0;
-			const c = new Consolidator(bot, {
-				candidates: async () => [{ id: "s", from: bot.mark("s"), turns: [{ user: "q", assistant: "a" }] }],
-				run: async () => {
-					calls++;
-					signalStart();
-					await hold;
-					return { changes: [] };
-				}, notify: () => {},
-			}, { turns: 1 });
+			const c = new Consolidator(
+				bot,
+				{
+					candidates: async () => [{ id: "s", from: bot.mark("s"), turns: [{ user: "q", assistant: "a" }] }],
+					run: async () => {
+						calls++;
+						signalStart();
+						await hold;
+						return { changes: [] };
+					},
+					notify: () => {},
+				},
+				{ turns: 1 },
+			);
 			const first = c.now();
 			await started;
 			if (manualFollowUp) c.now();
@@ -394,12 +508,22 @@ test("a queued automatic trigger rechecks consent and an explicit follow-up take
 
 test("turns omitted by the transcript limit are still pending after restart", async () => {
 	const { bot, dir, done } = await fresh();
-	const turns = [{ user: "A".repeat(14000), assistant: "" }, { user: "B".repeat(14000), assistant: "" }, { user: "later preference", assistant: "" }];
+	const turns = [
+		{ user: "A".repeat(14000), assistant: "" },
+		{ user: "B".repeat(14000), assistant: "" },
+		{ user: "later preference", assistant: "" },
+	];
 	const received = [];
 	function organizer(owner) {
 		return new Consolidator(owner, {
-			candidates: async () => [{ id: "s", title: "Test", kind: "bot", from: owner.mark("s"), turns: turns.slice(owner.mark("s")) }],
-			run: async (text) => { received.push(text); return { changes: [], cost: 0 }; }, notify: () => {},
+			candidates: async () => [
+				{ id: "s", title: "Test", kind: "bot", from: owner.mark("s"), turns: turns.slice(owner.mark("s")) },
+			],
+			run: async (text) => {
+				received.push(text);
+				return { changes: [], cost: 0 };
+			},
+			notify: () => {},
 		});
 	}
 	try {
@@ -430,7 +554,8 @@ test("successful course memory keeps its checkpoint when a different scope fails
 		const scopes = [];
 		let fail = true;
 		const c = new Consolidator(bot, {
-			candidates: async () => candidates.map((item) => ({ ...item, from: bot.mark(item.id), turns: item.turns.slice(bot.mark(item.id)) })),
+			candidates: async () =>
+				candidates.map((item) => ({ ...item, from: bot.mark(item.id), turns: item.turns.slice(bot.mark(item.id)) })),
 			run: async (text, path, evidenceSince) => {
 				scopes.push(path);
 				if (path === "courses/os.md") {
@@ -444,7 +569,8 @@ test("successful course memory keeps its checkpoint when a different scope fails
 				assert.equal(evidenceSince, 7);
 				if (fail) throw new Error("global unavailable");
 				return { changes: [], cost: 0 };
-			}, notify: () => {},
+			},
+			notify: () => {},
 		});
 		const first = await c.now();
 		assert.equal(first.status, "error");
@@ -462,7 +588,14 @@ test("successful course memory keeps its checkpoint when a different scope fails
 });
 
 test("all scopes share the transcript limit including course instructions and conversation wrappers", () => {
-	const conversation = (id, size) => ({ id, kind: "course", course_id: id, title: id, from: 0, turns: [{ user: id.repeat(size), assistant: "", at: 9 }] });
+	const conversation = (id, size) => ({
+		id,
+		kind: "course",
+		course_id: id,
+		title: id,
+		from: 0,
+		turns: [{ user: id.repeat(size), assistant: "", at: 9 }],
+	});
 	const input = [conversation("a", 180), conversation("b", 200), conversation("c", 10)];
 	const full = consolidationBatches(input);
 	const exact = full[0].text.length + full[1].text.length;
@@ -481,7 +614,9 @@ test("a completed call cannot regress a synced checkpoint or restore a deleted s
 				if (exists) await bot.advanceMarks([{ id: "s", from: 0, to: 7 }]);
 				else await bot.forget("s");
 				return { changes: [] };
-			}, sessionExists: async () => exists, notify: () => {},
+			},
+			sessionExists: async () => exists,
+			notify: () => {},
 		});
 		assert.equal((await c.now()).status, "error");
 		assert.equal(bot.mark("s"), 7);
@@ -494,22 +629,24 @@ test("a completed call cannot regress a synced checkpoint or restore a deleted s
 	}
 });
 
-test("consolidation reports failure instead of success when the history commit fails", async t => {
+test("consolidation reports failure instead of success when the history commit fails", async (t) => {
 	const { bot, done } = await fresh();
 	t.after(done);
 	const events = [];
-	t.mock.method(bot, "addRun", async () => { throw Object.assign(Error("disk full"), { code: "ENOSPC" }); });
+	t.mock.method(bot, "addRun", async () => {
+		throw Object.assign(Error("disk full"), { code: "ENOSPC" });
+	});
 	const c = new Consolidator(bot, {
 		candidates: async () => [{ id: "s", title: "t", from: 0, turns: [{ user: "u", assistant: "a" }] }],
 		run: async () => ({ changes: [] }),
-		notify: event => events.push(event.kind),
+		notify: (event) => events.push(event.kind),
 	});
 	await assert.rejects(c.now(), { code: "ENOSPC" });
 	assert.deepEqual(events, ["consolidating", "failed"]);
 	assert.equal(c.running, null);
 });
 
-test("stopping consolidation drops queued triggers while the current call settles", async t => {
+test("stopping consolidation drops queued triggers while the current call settles", async (t) => {
 	const { bot, done } = await fresh();
 	t.after(done);
 	const candidates = t.mock.fn(async () => []);

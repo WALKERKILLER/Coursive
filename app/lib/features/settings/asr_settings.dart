@@ -83,93 +83,118 @@ class _AsrSettingsState extends State<AsrSettings> {
     final conc = ((widget.server['asr.concurrency'] as num?) ?? 2).toDouble();
     final local = _chans.where((c) => c['local'] == true).firstOrNull;
     final localMark = asrModelMark(local?['model']);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: Space.sm),
-        child: Text(l10n.asrIntro,
-            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.6)),
-      ),
-      Card.filled(
-        margin: const EdgeInsets.only(top: Space.sm),
-        color: local != null ? cs.secondaryContainer : cs.primaryContainer,
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xs),
-          shape: RoundedRectangleBorder(borderRadius: Corners.all(Corners.lg)),
-          leading: localMark != null
-              ? AsrMarkImage(localMark, size: 24)
-              : Icon(local != null ? Icons.offline_bolt_rounded : Icons.computer_rounded,
-                  color: local != null ? cs.onSecondaryContainer : cs.onPrimaryContainer),
-          title: Text(local != null ? l10n.asrLocalEnabled : l10n.asrTryLocal,
-              style: TextStyle(color: local != null ? cs.onSecondaryContainer : cs.onPrimaryContainer)),
-          subtitle: Text(local != null ? l10n.asrLocalUnlimited(local['name'] as Object) : l10n.asrLocalHint,
-              style: TextStyle(color: local != null ? cs.onSecondaryContainer : cs.onPrimaryContainer)),
-          trailing: Icon(Icons.chevron_right_rounded, color: local != null ? cs.onSecondaryContainer : cs.onPrimaryContainer),
-          onTap: () async {
-            await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LocalAsrPage()));
-            _load();
-          },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.sm),
+          child: Text(l10n.asrIntro, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.6)),
         ),
-      ),
-      for (final c in _chans)
-        Padding(padding: const EdgeInsets.only(top: Space.sm), child: _ChannelCard(c: c, onToggle: (v) => _toggle('${c['id']}', v))),
-      const SizedBox(height: Space.lg),
-      Text(l10n.asrDistribution, style: tt.titleSmall),
-      const SizedBox(height: Space.sm),
-      // Chips like the download choices: short one-line labels that wrap as
-      // a group; the local channel's model name stays in its tooltip.
-      Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
-        ChoiceChip(
-          avatar: const Icon(Icons.balance_rounded),
-          label: Text(l10n.asrBalanced),
-          selected: strategy == 'balance',
-          onSelected: (_) => widget.put('asr.strategy', 'balance'),
+        Card.filled(
+          margin: const EdgeInsets.only(top: Space.sm),
+          color: local != null ? cs.secondaryContainer : cs.primaryContainer,
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xs),
+            shape: RoundedRectangleBorder(borderRadius: Corners.all(Corners.lg)),
+            leading: localMark != null
+                ? AsrMarkImage(localMark, size: 24)
+                : Icon(
+                    local != null ? Icons.offline_bolt_rounded : Icons.computer_rounded,
+                    color: local != null ? cs.onSecondaryContainer : cs.onPrimaryContainer,
+                  ),
+            title: Text(
+              local != null ? l10n.asrLocalEnabled : l10n.asrTryLocal,
+              style: TextStyle(color: local != null ? cs.onSecondaryContainer : cs.onPrimaryContainer),
+            ),
+            subtitle: Text(
+              local != null ? l10n.asrLocalUnlimited(local['name'] as Object) : l10n.asrLocalHint,
+              style: TextStyle(color: local != null ? cs.onSecondaryContainer : cs.onPrimaryContainer),
+            ),
+            trailing: Icon(
+              Icons.chevron_right_rounded,
+              color: local != null ? cs.onSecondaryContainer : cs.onPrimaryContainer,
+            ),
+            onTap: () async {
+              await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LocalAsrPage()));
+              _load();
+            },
+          ),
         ),
         for (final c in _chans)
-          Tooltip(
-            message: '${c['name']}',
-            child: ChoiceChip(
-              label: Text(l10n.asrPrefer(_shortName(c)), maxLines: 1, overflow: TextOverflow.ellipsis),
-              selected: strategy == '${c['id']}',
-              onSelected: (_) => widget.put('asr.strategy', '${c['id']}'),
-            ),
+          Padding(
+            padding: const EdgeInsets.only(top: Space.sm),
+            child: _ChannelCard(c: c, onToggle: (v) => _toggle('${c['id']}', v)),
           ),
-      ]),
-      const SizedBox(height: Space.sm),
-      Text(
-        strategy == 'balance'
-            ? l10n.asrBalancedHint
-            : l10n.asrPreferHint(_shortName(_chans.where((c) => c['id'] == strategy).firstOrNull ?? const {'name': ''})),
-        style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-      ),
-      const SizedBox(height: Space.lg),
-      Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(l10n.asrConcurrency, style: tt.titleSmall),
-            Text(_slotsHint(), style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-          ]),
+        const SizedBox(height: Space.lg),
+        Text(l10n.asrDistribution, style: tt.titleSmall),
+        const SizedBox(height: Space.sm),
+        // Chips like the download choices: short one-line labels that wrap as
+        // a group; the local channel's model name stays in its tooltip.
+        Wrap(
+          spacing: Space.sm,
+          runSpacing: Space.sm,
+          children: [
+            ChoiceChip(
+              avatar: const Icon(Icons.balance_rounded),
+              label: Text(l10n.asrBalanced),
+              selected: strategy == 'balance',
+              onSelected: (_) => widget.put('asr.strategy', 'balance'),
+            ),
+            for (final c in _chans)
+              Tooltip(
+                message: '${c['name']}',
+                child: ChoiceChip(
+                  label: Text(l10n.asrPrefer(_shortName(c)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  selected: strategy == '${c['id']}',
+                  onSelected: (_) => widget.put('asr.strategy', '${c['id']}'),
+                ),
+              ),
+          ],
         ),
-        Text(l10n.asrSegments(conc.round()), style: tt.labelLarge?.copyWith(color: cs.primary)),
-      ]),
-      Slider(
-        value: conc.clamp(1, 4),
-        min: 1,
-        max: 4,
-        divisions: 3,
-        label: '${conc.round()}',
-        onChanged: (v) => setState(() => widget.server['asr.concurrency'] = v.round()),
-        onChangeEnd: (v) => widget.put('asr.concurrency', v.round()),
-      ),
-      if (_events.isNotEmpty) _EventLog(events: _events),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        secondary: const Icon(Icons.auto_delete_outlined),
-        title: Text(l10n.asrDeleteVideo),
-        subtitle: Text(l10n.asrDeleteVideoHint),
-        value: widget.server['transcript.delete_video'] == true,
-        onChanged: (v) => widget.put('transcript.delete_video', v),
-      ),
-    ]);
+        const SizedBox(height: Space.sm),
+        Text(
+          strategy == 'balance'
+              ? l10n.asrBalancedHint
+              : l10n.asrPreferHint(
+                  _shortName(_chans.where((c) => c['id'] == strategy).firstOrNull ?? const {'name': ''}),
+                ),
+          style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+        ),
+        const SizedBox(height: Space.lg),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.asrConcurrency, style: tt.titleSmall),
+                  Text(_slotsHint(), style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                ],
+              ),
+            ),
+            Text(l10n.asrSegments(conc.round()), style: tt.labelLarge?.copyWith(color: cs.primary)),
+          ],
+        ),
+        Slider(
+          value: conc.clamp(1, 4),
+          min: 1,
+          max: 4,
+          divisions: 3,
+          label: '${conc.round()}',
+          onChanged: (v) => setState(() => widget.server['asr.concurrency'] = v.round()),
+          onChangeEnd: (v) => widget.put('asr.concurrency', v.round()),
+        ),
+        if (_events.isNotEmpty) _EventLog(events: _events),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.auto_delete_outlined),
+          title: Text(l10n.asrDeleteVideo),
+          subtitle: Text(l10n.asrDeleteVideoHint),
+          value: widget.server['transcript.delete_video'] == true,
+          onChanged: (v) => widget.put('transcript.delete_video', v),
+        ),
+      ],
+    );
   }
 }
 
@@ -202,60 +227,96 @@ class _ChannelCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.sm, Space.md),
         decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(Corners.lg)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            _Mark(
-              text: '${c['name']}'.split(' · ').last.characters.first,
-              mark: local ? asrModelMark(c['model']) : _channelMarks[c['id']],
-              busy: state == 'busy',
-            ),
-            const SizedBox(width: Space.md),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Flexible(child: Text('${c['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.titleSmall)),
-                  const SizedBox(width: Space.sm),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(Corners.full)),
-                    child: Text(label, style: tt.labelSmall?.copyWith(color: color)),
-                  ),
-                ]),
-                const SizedBox(height: 2),
-                Text('${c['note']}', style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-              ]),
-            ),
-            Switch(value: enabled, onChanged: onToggle),
-          ]),
-          const SizedBox(height: Space.md),
-          if (!local)
-            Padding(
-              padding: const EdgeInsets.only(right: Space.md),
-              child: Row(children: [
-                Expanded(
-                  child: LinearProgressIndicator(
-                    value: (used / quota).clamp(0.0, 1.0),
-                    minHeight: 4,
-                    borderRadius: BorderRadius.circular(4),
-                    color: used >= quota ? cs.error : cs.primary,
-                  ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                _Mark(
+                  text: '${c['name']}'.split(' · ').last.characters.first,
+                  mark: local ? asrModelMark(c['model']) : _channelMarks[c['id']],
+                  busy: state == 'busy',
                 ),
                 const SizedBox(width: Space.md),
-                Text(l10n.asrQuotaUsage(_dur(used), _dur(quota)), style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
-              ]),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              '${c['name']}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: tt.titleSmall,
+                            ),
+                          ),
+                          const SizedBox(width: Space.sm),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(Corners.full),
+                            ),
+                            child: Text(label, style: tt.labelSmall?.copyWith(color: color)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text('${c['note']}', style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                    ],
+                  ),
+                ),
+                Switch(value: enabled, onChanged: onToggle),
+              ],
             ),
-          const SizedBox(height: Space.xs),
-          Text(
-            [l10n.asrOkSegments((c['ok'] ?? 0) as Object), l10n.asrFailedSegments((c['fail'] ?? 0) as Object), if ((c['last_used'] ?? 0) != 0) l10n.commonLastUsed(fmtRelative(DateTime.fromMillisecondsSinceEpoch((c['last_used'] as num).toInt() * 1000)))]
-                .join(' · '),
-            style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-          ),
-          if (lastErr.isNotEmpty && state == 'cooling')
-            Padding(
-              padding: const EdgeInsets.only(top: 2, right: Space.md),
-              child: Text(lastErr, maxLines: 2, overflow: TextOverflow.ellipsis, style: tt.labelSmall?.copyWith(color: cs.error)),
+            const SizedBox(height: Space.md),
+            if (!local)
+              Padding(
+                padding: const EdgeInsets.only(right: Space.md),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: LinearProgressIndicator(
+                        value: (used / quota).clamp(0.0, 1.0),
+                        minHeight: 4,
+                        borderRadius: BorderRadius.circular(4),
+                        color: used >= quota ? cs.error : cs.primary,
+                      ),
+                    ),
+                    const SizedBox(width: Space.md),
+                    Text(
+                      l10n.asrQuotaUsage(_dur(used), _dur(quota)),
+                      style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: Space.xs),
+            Text(
+              [
+                l10n.asrOkSegments((c['ok'] ?? 0) as Object),
+                l10n.asrFailedSegments((c['fail'] ?? 0) as Object),
+                if ((c['last_used'] ?? 0) != 0)
+                  l10n.commonLastUsed(
+                    fmtRelative(DateTime.fromMillisecondsSinceEpoch((c['last_used'] as num).toInt() * 1000)),
+                  ),
+              ].join(' · '),
+              style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
             ),
-        ]),
+            if (lastErr.isNotEmpty && state == 'cooling')
+              Padding(
+                padding: const EdgeInsets.only(top: 2, right: Space.md),
+                child: Text(
+                  lastErr,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: tt.labelSmall?.copyWith(color: cs.error),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -290,26 +351,49 @@ class _EventLog extends StatelessWidget {
         tilePadding: EdgeInsets.zero,
         leading: const Icon(Icons.history_rounded),
         title: Text(l10n.asrRecent),
-        subtitle: Text(l10n.asrRecentSummary(events.length, fails), style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+        subtitle: Text(
+          l10n.asrRecentSummary(events.length, fails),
+          style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+        ),
         children: [
           for (final e in events.take(12))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: Space.xs),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(e['ok'] == true ? Icons.check_circle_outline_rounded : Icons.error_outline_rounded,
-                    size: 18, color: e['ok'] == true ? cs.primary : cs.error),
-                const SizedBox(width: Space.md),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(
-                      l10n.asrEventLine(_ChannelCard._hm((e['at'] as num).toInt()), e['channel'] as Object, e['chunk'] as Object, _ChannelCard._dur((e['secs'] as num).toDouble()), (e['took'] as num).round()),
-                      style: tt.labelMedium,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    e['ok'] == true ? Icons.check_circle_outline_rounded : Icons.error_outline_rounded,
+                    size: 18,
+                    color: e['ok'] == true ? cs.primary : cs.error,
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.asrEventLine(
+                            _ChannelCard._hm((e['at'] as num).toInt()),
+                            e['channel'] as Object,
+                            e['chunk'] as Object,
+                            _ChannelCard._dur((e['secs'] as num).toDouble()),
+                            (e['took'] as num).round(),
+                          ),
+                          style: tt.labelMedium,
+                        ),
+                        if ('${e['error'] ?? ''}'.isNotEmpty)
+                          Text(
+                            '${e['error']}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: tt.labelSmall?.copyWith(color: cs.error),
+                          ),
+                      ],
                     ),
-                    if ('${e['error'] ?? ''}'.isNotEmpty)
-                      Text('${e['error']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: tt.labelSmall?.copyWith(color: cs.error)),
-                  ]),
-                ),
-              ]),
+                  ),
+                ],
+              ),
             ),
         ],
       ),
@@ -340,7 +424,10 @@ class _Mark extends StatelessWidget {
         duration: Motion.durationOf(context, Motion.long2),
         curve: Motion.emphasized,
         builder: (_, t, child) => CustomPaint(painter: _MarkPainter(t, cs.surfaceContainerLowest), child: child),
-        child: SizedBox.square(dimension: 40, child: Center(child: AsrMarkImage(mark!, size: 22, label: text))),
+        child: SizedBox.square(
+          dimension: 40,
+          child: Center(child: AsrMarkImage(mark!, size: 22, label: text)),
+        ),
       );
     }
     if (icon != null) {
@@ -349,20 +436,26 @@ class _Mark extends StatelessWidget {
         duration: Motion.durationOf(context, Motion.long2),
         curve: Motion.emphasized,
         builder: (_, t, child) => ClipPath(clipper: _MarkClipper(t), child: child),
-        child: Image.asset(icon, width: 40, height: 40, fit: BoxFit.cover, filterQuality: FilterQuality.medium, semanticLabel: text),
+        child: Image.asset(
+          icon,
+          width: 40,
+          height: 40,
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.medium,
+          semanticLabel: text,
+        ),
       );
     }
     return TweenAnimationBuilder<double>(
       tween: Tween(end: busy ? 1 : 0),
       duration: Motion.durationOf(context, Motion.long2),
       curve: Motion.emphasized,
-      builder: (_, t, child) => CustomPaint(
-        painter: _MarkPainter(t, cs.secondaryContainer),
-        child: child,
-      ),
+      builder: (_, t, child) => CustomPaint(painter: _MarkPainter(t, cs.secondaryContainer), child: child),
       child: SizedBox.square(
         dimension: 40,
-        child: Center(child: Text(text, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: cs.onSecondaryContainer))),
+        child: Center(
+          child: Text(text, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: cs.onSecondaryContainer)),
+        ),
       ),
     );
   }

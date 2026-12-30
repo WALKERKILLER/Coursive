@@ -3,7 +3,20 @@ import { replaceFile } from "../atomic-file.mjs";
 import { spawn as spawnProcess } from "node:child_process";
 import { mkdir, readFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { PERMISSIONS, bad, NAME, MAX_VIEW_BYTES, actionScope, checkNotTimedOut, taskScope, toolCourse, checkNotInTask, READ_ONLY, DAEMON_ROUTES, daemonRoute } from "./policy.mjs";
+import {
+	PERMISSIONS,
+	bad,
+	NAME,
+	MAX_VIEW_BYTES,
+	actionScope,
+	checkNotTimedOut,
+	taskScope,
+	toolCourse,
+	checkNotInTask,
+	READ_ONLY,
+	DAEMON_ROUTES,
+	daemonRoute,
+} from "./policy.mjs";
 
 export async function runEffects(rec) {
 	for (const dispose of rec.effects.splice(0).reverse()) {
@@ -22,14 +35,20 @@ export function stubPi() {
 }
 
 export class RuntimeAPI {
-	constructor(host) { this.host = host; }
+	constructor(host) {
+		this.host = host;
+	}
 	// A course extension gets the original grant intersected with its course.
 	// Resolve lecture membership from the host, never from plugin arguments.
 	courseApi(rec, course, spaceId) {
 		const installation = this.host.state.plugins[rec.manifest.id];
-		const allowed = () => this.host.loaded.get(rec.manifest.id) === rec && !rec.error &&
-			this.host.state.plugins[rec.manifest.id] === installation && installation?.enabled &&
-			rec.manifest.permissions.includes("library.read") && installation.granted.includes("library.read");
+		const allowed = () =>
+			this.host.loaded.get(rec.manifest.id) === rec &&
+			!rec.error &&
+			this.host.state.plugins[rec.manifest.id] === installation &&
+			installation?.enabled &&
+			rec.manifest.permissions.includes("library.read") &&
+			installation.granted.includes("library.read");
 		// Only the filtering closure receives this transport. Activation and
 		// registration retain a handle that cannot call course routes.
 		const daemon = this.host.coursiveApi(rec, course).daemon;
@@ -39,20 +58,32 @@ export class RuntimeAPI {
 			const route = path.split("?")[0];
 			if (route === "/api/courses") {
 				const rows = await daemon.get(route);
-				return rows.filter(row => row.id === course);
+				return rows.filter((row) => row.id === course);
 			}
 			if (route === lectures) return daemon.get(route);
 			const match = /^\/api\/lectures\/([^/]+)/.exec(route);
-			if (!match || !(await daemon.get(lectures)).lectures.some(row => row.id === decodeURIComponent(match[1])) ||
-				!allowed()) throw bad("超出课程范围", 403);
+			if (
+				!match ||
+				!(await daemon.get(lectures)).lectures.some((row) => row.id === decodeURIComponent(match[1])) ||
+				!allowed()
+			)
+				throw bad("超出课程范围", 403);
 			return daemon[method.toLowerCase()](path, body);
 		};
 		return Object.freeze({
 			...rec.coursive,
-			get currentCourseId() { return allowed() ? course : undefined; },
-			get courseId() { return allowed() ? course : undefined; },
-			get spaceId() { return allowed() ? spaceId : undefined; },
-			daemon: Object.freeze(Object.fromEntries(Object.keys(DAEMON_ROUTES).map(method => [method.toLowerCase(), scoped(method)]))),
+			get currentCourseId() {
+				return allowed() ? course : undefined;
+			},
+			get courseId() {
+				return allowed() ? course : undefined;
+			},
+			get spaceId() {
+				return allowed() ? spaceId : undefined;
+			},
+			daemon: Object.freeze(
+				Object.fromEntries(Object.keys(DAEMON_ROUTES).map((method) => [method.toLowerCase(), scoped(method)])),
+			),
 		});
 	}
 
@@ -61,13 +92,23 @@ export class RuntimeAPI {
 		const host = this.host;
 		const registered = new Set();
 		/** @type {Set<string | symbol>} */
-		const blocked = new Set(["registerProvider", "unregisterProvider", "registerVirtualModel", "registerMcpServer", "unregisterMcpServer", "setModel", "setThinkingLevel", "setActiveTools"]);
+		const blocked = new Set([
+			"registerProvider",
+			"unregisterProvider",
+			"registerVirtualModel",
+			"registerMcpServer",
+			"unregisterMcpServer",
+			"setModel",
+			"setThinkingLevel",
+			"setActiveTools",
+		]);
 		return new Proxy(pi, {
 			get(target, prop) {
 				if (prop === "registerTool") {
 					return (def) => {
 						if (!NAME.test(def?.name ?? "")) throw new Error(`工具名 ${def?.name} 无效`);
-						if (typeof def.execute !== "function" || typeof def.parameters !== "object" || !def.parameters) throw new Error(`工具 ${def.name} 需要 parameters 和 execute`);
+						if (typeof def.execute !== "function" || typeof def.parameters !== "object" || !def.parameters)
+							throw new Error(`工具 ${def.name} 需要 parameters 和 execute`);
 						const name = `${id}__${def.name}`;
 						if (registered.has(name)) throw new Error(`重复注册工具 ${def.name}`);
 						registered.add(name);
@@ -109,7 +150,8 @@ export class RuntimeAPI {
 			const active = conv ?? conversation;
 			const scope = active?.kind === "course" ? active.course_id : null;
 			return toolCourse.run(scope, () =>
-				(conv ? this.host.guard(conv, tool) : tool).execute(callId, params, signal, onUpdate, ctx));
+				(conv ? this.host.guard(conv, tool) : tool).execute(callId, params, signal, onUpdate, ctx),
+			);
 		};
 	}
 
@@ -123,7 +165,15 @@ export class RuntimeAPI {
 				const active = toolCourse.getStore();
 				if (active !== undefined && (active ?? null) !== (course ?? null)) throw bad("超出课程范围", 403);
 			}
-			if (host.state.plugins[id] !== installation || !installation?.enabled || host.loaded.get(id) !== rec || rec.error || !m.permissions.includes(p) || !granted().includes(p)) throw new Error(`插件 ${m.title} 没有「${PERMISSIONS[p]}」权限`);
+			if (
+				host.state.plugins[id] !== installation ||
+				!installation?.enabled ||
+				host.loaded.get(id) !== rec ||
+				rec.error ||
+				!m.permissions.includes(p) ||
+				!granted().includes(p)
+			)
+				throw new Error(`插件 ${m.title} 没有「${PERMISSIONS[p]}」权限`);
 		};
 		const settings = () => host.state.plugins[id]?.settings ?? {};
 		const dataDir = join(host.root, "data", id);
@@ -169,7 +219,10 @@ export class RuntimeAPI {
 				need("views");
 				if (!m.views.includes(kind)) throw new Error(`插件没有声明视图 ${kind}`);
 				if (Buffer.byteLength(JSON.stringify(data ?? null)) > MAX_VIEW_BYTES) throw new Error("视图数据过大");
-				return { content: [{ type: "text", text: text ?? `已在界面中显示「${kind}」视图。` }], details: { view: { kind, version: 1, plugin: id, data } } };
+				return {
+					content: [{ type: "text", text: text ?? `已在界面中显示「${kind}」视图。` }],
+					details: { view: { kind, version: 1, plugin: id, data } },
+				};
 			},
 			action(name, handler) {
 				if (!NAME.test(name) || typeof handler !== "function") throw new Error(`动作 ${name} 无效`);
@@ -211,7 +264,8 @@ export class RuntimeAPI {
 				need("folder");
 				const p = m.settings.properties[key];
 				const v = settings()[key];
-				if (p?.format !== "path" || typeof v !== "string" || !isAbsolute(v)) throw new Error("请先在插件设置中选择文件夹");
+				if (p?.format !== "path" || typeof v !== "string" || !isAbsolute(v))
+					throw new Error("请先在插件设置中选择文件夹");
 				return v;
 			},
 			/** Resolves `rel` inside `base`, refusing escapes. */
@@ -224,8 +278,14 @@ export class RuntimeAPI {
 			spawn(command, args = [], opts = {}) {
 				checkNotTimedOut();
 				need("exec");
-				if (!m.exec.includes(command) || !Array.isArray(installation.exec) || !installation.exec.includes(command)) throw new Error(`插件没有声明命令 ${command}`);
-				const child = spawnProcess(command, args, { cwd: opts.cwd, env: { ...process.env, COURSIVE_TOKEN: "", ...(opts.env ?? {}) }, stdio: opts.stdio ?? "pipe", shell: false });
+				if (!m.exec.includes(command) || !Array.isArray(installation.exec) || !installation.exec.includes(command))
+					throw new Error(`插件没有声明命令 ${command}`);
+				const child = spawnProcess(command, args, {
+					cwd: opts.cwd,
+					env: { ...process.env, COURSIVE_TOKEN: "", ...(opts.env ?? {}) },
+					stdio: opts.stdio ?? "pipe",
+					shell: false,
+				});
 				rec.effects.push(() => child.exitCode === null && child.kill());
 				return child;
 			},
@@ -238,7 +298,12 @@ export class RuntimeAPI {
 					if (!ports().has(Number(u.port))) throw new Error(`插件设置中没有端口 ${u.port}`);
 				} else {
 					need("network");
-					if (!m.hosts.includes(u.hostname) || !Array.isArray(installation.hosts) || !installation.hosts.includes(u.hostname)) throw new Error(`插件没有声明域名 ${u.hostname}`);
+					if (
+						!m.hosts.includes(u.hostname) ||
+						!Array.isArray(installation.hosts) ||
+						!installation.hosts.includes(u.hostname)
+					)
+						throw new Error(`插件没有声明域名 ${u.hostname}`);
 				}
 				const action = actionScope.getStore();
 				const signal = init?.signal ?? AbortSignal.timeout(30_000);
@@ -261,5 +326,4 @@ export class RuntimeAPI {
 			},
 		});
 	}
-
 }

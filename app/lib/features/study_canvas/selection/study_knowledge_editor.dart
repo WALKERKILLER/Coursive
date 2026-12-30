@@ -9,12 +9,7 @@ import '../model/study_content.dart';
 /// Owns a private working copy supplied by the caller. Fields retain selection
 /// across keyboard and window changes, and are disposed with the dialog.
 class KnowledgeEditor extends StatefulWidget {
-  const KnowledgeEditor({
-    super.key,
-    required this.title,
-    required this.blocks,
-    required this.ready,
-  });
+  const KnowledgeEditor({super.key, required this.title, required this.blocks, required this.ready});
 
   final String title;
   final List<StudyBlock> blocks;
@@ -64,9 +59,7 @@ class _KnowledgeEditorState extends State<KnowledgeEditor> {
                 maxLength: 240,
                 decoration: InputDecoration(labelText: l10n.commonTitle),
                 onChanged: (value) => _title = value,
-                validator: (_) => utf8.encode(_title).length > 960
-                    ? l10n.studyCanvasLabelTooLong
-                    : null,
+                validator: (_) => utf8.encode(_title).length > 960 ? l10n.studyCanvasLabelTooLong : null,
               ),
               for (final block in widget.blocks) ...[
                 const SizedBox(height: Space.md),
@@ -81,9 +74,7 @@ class _KnowledgeEditorState extends State<KnowledgeEditor> {
                     initialValue: block.answer,
                     minLines: 2,
                     maxLines: 5,
-                    decoration: InputDecoration(
-                      labelText: l10n.studyKnowledgeAnswer,
-                    ),
+                    decoration: InputDecoration(labelText: l10n.studyKnowledgeAnswer),
                     onChanged: (v) => block.answer = v,
                   ),
                 ],
@@ -94,10 +85,7 @@ class _KnowledgeEditorState extends State<KnowledgeEditor> {
       ),
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(l10n.commonCancel),
-      ),
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonCancel)),
       FilledButton(onPressed: _submit, child: Text(l10n.commonSave)),
     ],
   );
@@ -129,9 +117,7 @@ class _KnowledgeEditorState extends State<KnowledgeEditor> {
         if (table) {
           // Spreadsheet clipboards delimit records with LF or CRLF.
           // Keep a trailing tab (an empty cell) but ignore the record terminator.
-          final rows = LineSplitter.split(text)
-              .map((line) => line.split('\t'))
-              .toList();
+          final rows = LineSplitter.split(text).map((line) => line.split('\t')).toList();
           block.columns = rows.firstOrNull ?? [''];
           block.rows = rows.skip(1).toList();
         } else if (list) {
@@ -162,10 +148,7 @@ class _KnowledgeEditorState extends State<KnowledgeEditor> {
     ].any((value) => utf8.encode(value).length > 8000)) {
       return l10n.studyKnowledgeCell;
     }
-    if (utf8.encode(block.text).length +
-            utf8.encode(block.hint).length +
-            utf8.encode(block.answer).length >
-        48000) {
+    if (utf8.encode(block.text).length + utf8.encode(block.hint).length + utf8.encode(block.answer).length > 48000) {
       return l10n.studyKnowledgeLength;
     }
     return null;

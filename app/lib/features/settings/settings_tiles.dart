@@ -7,12 +7,7 @@ import '../../shell_layout.dart';
 import '../../l10n/l10n.dart';
 
 class SettingsCategoryTile extends StatelessWidget {
-  const SettingsCategoryTile({
-    super.key,
-    required this.category,
-    required this.selected,
-    required this.onTap,
-  });
+  const SettingsCategoryTile({super.key, required this.category, required this.selected, required this.onTap});
   final SettingsCategory category;
   final bool selected;
   final VoidCallback onTap;
@@ -29,39 +24,22 @@ class SettingsCategoryTile extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: selected
-                  ? cs.surface.withValues(alpha: 0.6)
-                  : cs.surfaceContainerHigh,
+              color: selected ? cs.surface.withValues(alpha: 0.6) : cs.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(Corners.md),
             ),
-            child: Icon(
-              category.icon,
-              size: 22,
-              color: selected ? cs.onSecondaryContainer : cs.onSurfaceVariant,
-            ),
+            child: Icon(category.icon, size: 22, color: selected ? cs.onSecondaryContainer : cs.onSurfaceVariant),
           );
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.xxs),
       child: ListTile(
         shape: const StadiumBorder(),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: Space.md,
-          vertical: Space.xxs,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.xxs),
         selected: selected,
         selectedTileColor: cs.secondaryContainer,
         selectedColor: cs.onSecondaryContainer,
         leading: leading,
-        title: Text(
-          account ? userDisplayName(context) : category.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text(
-          category.summary,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        title: Text(account ? userDisplayName(context) : category.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(category.summary, maxLines: 1, overflow: TextOverflow.ellipsis),
         onTap: onTap,
       ),
     );
@@ -88,17 +66,11 @@ class SettingsDestinationTile extends StatelessWidget {
       child: ListTile(
         key: ValueKey('settings-go-${Tabs.names[tab]}'),
         shape: const StadiumBorder(),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: Space.md,
-          vertical: Space.xxs,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.xxs),
         leading: Container(
           width: 40,
           height: 40,
-          decoration: BoxDecoration(
-            color: cs.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(Corners.md),
-          ),
+          decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(Corners.md)),
           child: Icon(destination.icon, size: 22, color: cs.onSurfaceVariant),
         ),
         title: Text(destination.label),
@@ -145,11 +117,7 @@ class SettingsSliderTile extends StatelessWidget {
               Text(label, style: tt.labelLarge?.copyWith(color: cs.primary)),
             ],
           ),
-          if (subtitle != null)
-            Text(
-              subtitle!,
-              style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-            ),
+          if (subtitle != null) Text(subtitle!, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
           Slider(
             value: value.clamp(min, max),
             min: min,
@@ -170,13 +138,7 @@ class SettingsSliderTile extends StatelessWidget {
 /// The local profile, and the sources that bring courses in.
 
 class SettingsCategory {
-  const SettingsCategory(
-    this.id,
-    this.title,
-    this.icon,
-    this.summary,
-    this.items,
-  );
+  const SettingsCategory(this.id, this.title, this.icon, this.summary, this.items);
   final String id, title, summary;
   final IconData icon;
 

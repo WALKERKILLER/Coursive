@@ -42,14 +42,12 @@ class PlaybackFocus {
     await play();
   });
 
-  Future<void> withOwner(Object owner, Future<void> Function() action) =>
-      _serialize(() async {
-        if (identical(_owner, owner)) await action();
-      });
+  Future<void> withOwner(Object owner, Future<void> Function() action) => _serialize(() async {
+    if (identical(_owner, owner)) await action();
+  });
 
-  Future<void> stop(Object owner, Future<void> Function() stop) =>
-      _serialize(() async {
-        await stop();
-        if (identical(_owner, owner)) _owner = _releaseOwner = null;
-      });
+  Future<void> stop(Object owner, Future<void> Function() stop) => _serialize(() async {
+    await stop();
+    if (identical(_owner, owner)) _owner = _releaseOwner = null;
+  });
 }

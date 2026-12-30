@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/features/plugins/canvas_fallback.dart';
 
-Widget host(Widget child) => MaterialApp(home: Scaffold(body: Center(child: child)));
+Widget host(Widget child) => MaterialApp(
+  home: Scaffold(body: Center(child: child)),
+);
 
 void main() {
   testWidgets('shows the title, source and text summary of a stored object', (tester) async {
@@ -56,7 +58,12 @@ void main() {
 
   testWidgets('hides the export action when there is no data', (tester) async {
     await tester.pumpWidget(
-      host(const CanvasFallback(model: CanvasFallbackModel(id: 'obj-1', title: '符号解释'), onExport: _ignore)),
+      host(
+        const CanvasFallback(
+          model: CanvasFallbackModel(id: 'obj-1', title: '符号解释'),
+          onExport: _ignore,
+        ),
+      ),
     );
 
     expect(find.text('导出数据'), findsNothing);
@@ -95,7 +102,12 @@ void main() {
   test('the fallback model is empty only when nothing readable is left', () {
     expect(CanvasFallbackModel.fromJson(const {'revision': 4}).isEmpty, isTrue);
     expect(CanvasFallbackModel.fromJson(const {'id': 'obj-1'}).isEmpty, isFalse);
-    expect(CanvasFallbackModel.fromJson(const {'data': {'steps': 3}}).isEmpty, isFalse);
+    expect(
+      CanvasFallbackModel.fromJson(const {
+        'data': {'steps': 3},
+      }).isEmpty,
+      isFalse,
+    );
   });
 }
 

@@ -43,12 +43,15 @@ export function parseRef(ref) {
 			return seg[0] && Number.isInteger(idx) && idx >= 0 ? { kind: "slide", lecture: seg[0], idx } : null;
 		}
 		case "courseware":
-			return seg[0] && u.searchParams.get("file") ? { kind: "courseware", lecture: seg[0], file: u.searchParams.get("file") } : null;
+			return seg[0] && u.searchParams.get("file")
+				? { kind: "courseware", lecture: seg[0], file: u.searchParams.get("file") }
+				: null;
 	}
 	return null;
 }
 
-const clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+const clock = (sec) =>
+	`${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
 /**
  * Returns an error message, or "" when the set may be saved.
@@ -57,7 +60,8 @@ const clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${Strin
  */
 export function checkQuiz({ questions, lecture_id, partial }, reads, coverage) {
 	if (lecture_id && !partial) {
-		if (!coverage) return "还没有读这节课的字幕。整节课出题前先用 read_transcript 从头读完；没有转写稿或只针对部分内容出题时传 partial: true，并用 PPT 或课件作为出处。";
+		if (!coverage)
+			return "还没有读这节课的字幕。整节课出题前先用 read_transcript 从头读完；没有转写稿或只针对部分内容出题时传 partial: true，并用 PPT 或课件作为出处。";
 		if (coverage.ratio > 0.1) {
 			const list = coverage.gaps.map(([a, b]) => `[${clock(a / 1000)}]–[${clock(b / 1000)}]`).join("、");
 			return `字幕还有 ${list} 没有读（约 ${Math.round(coverage.ratio * 100)}%）。先读完再出题；只针对部分内容出题时传 partial: true。`;
@@ -66,8 +70,10 @@ export function checkQuiz({ questions, lecture_id, partial }, reads, coverage) {
 	for (const [i, q] of questions.entries()) {
 		const n = i + 1;
 		const r = parseRef(q.ref ?? "");
-		if (!r) return `第 ${n} 题的 ref 无效。出处写成 coursive://lecture/<id>?t=<秒>、coursive://slide/<id>/<序号> 或 search_courseware 给出的课件链接。`;
-		if (lecture_id && r.lecture !== lecture_id) return `第 ${n} 题的出处指向另一节课（${r.lecture}），应引用本节 ${lecture_id} 的材料。`;
+		if (!r)
+			return `第 ${n} 题的 ref 无效。出处写成 coursive://lecture/<id>?t=<秒>、coursive://slide/<id>/<序号> 或 search_courseware 给出的课件链接。`;
+		if (lecture_id && r.lecture !== lecture_id)
+			return `第 ${n} 题的出处指向另一节课（${r.lecture}），应引用本节 ${lecture_id} 的材料。`;
 		if (r.kind === "time") {
 			const spans = reads?.[r.lecture]?.spans ?? [];
 			const ms = (r.sec ?? 0) * 1000;

@@ -88,12 +88,7 @@ class _DrawerComposerState extends State<DrawerComposer> {
     final duration = Motion.durationOf(context, Motion.short4);
     return duration == Duration.zero
         ? field
-        : AnimatedSize(
-            duration: duration,
-            curve: Motion.emphasized,
-            alignment: Alignment.topLeft,
-            child: field,
-          );
+        : AnimatedSize(duration: duration, curve: Motion.emphasized, alignment: Alignment.topLeft, child: field);
   }
 
   Widget _controls(BuildContext context) {

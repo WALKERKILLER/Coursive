@@ -13,9 +13,7 @@ Rect inkBounds(List<Offset> points) {
 /// candidate strokes. Line and dot bounds are deliberately inclusive.
 class InkEraser {
   InkEraser(List<Offset> trail, this.paper, this.radius, this.mode)
-    : line = [
-        for (final p in trail) Offset(p.dx * paper.width, p.dy * paper.height),
-      ] {
+    : line = [for (final p in trail) Offset(p.dx * paper.width, p.dy * paper.height)] {
     region = inkBounds(line).inflate(radius);
     if (mode == 'lasso') polygon = Path()..addPolygon(line, true);
   }
@@ -58,20 +56,14 @@ class InkEraser {
     if ((p - line.first).distanceSquared <= r2) return true;
     for (var i = 1; i < line.length; i++) {
       final a = line[i - 1], v = line[i] - a, d = p - a;
-      final t = v.distanceSquared == 0
-          ? 0.0
-          : ((d.dx * v.dx + d.dy * v.dy) / v.distanceSquared).clamp(0.0, 1.0);
+      final t = v.distanceSquared == 0 ? 0.0 : ((d.dx * v.dx + d.dy * v.dy) / v.distanceSquared).clamp(0.0, 1.0);
       if ((d - v * t).distanceSquared <= r2) return true;
     }
     return false;
   }
 
-  List<List<Offset>> clip(List<Offset> points, {Rect? bounds}) => clipSamples(
-    points,
-    position: (p) => p,
-    interpolate: (a, b, t) => Offset.lerp(a, b, t)!,
-    bounds: bounds,
-  );
+  List<List<Offset>> clip(List<Offset> points, {Rect? bounds}) =>
+      clipSamples(points, position: (p) => p, interpolate: (a, b, t) => Offset.lerp(a, b, t)!, bounds: bounds);
 
   List<List<T>> clipSamples<T>(
     List<T> points, {
@@ -79,8 +71,7 @@ class InkEraser {
     required T Function(T, T, double) interpolate,
     Rect? bounds,
   }) {
-    if (points.isEmpty ||
-        !touchesBounds(bounds ?? inkBounds(points.map(position).toList()))) {
+    if (points.isEmpty || !touchesBounds(bounds ?? inkBounds(points.map(position).toList()))) {
       return [points];
     }
     Offset px(Offset p) => Offset(p.dx * paper.width, p.dy * paper.height);
@@ -105,9 +96,7 @@ class InkEraser {
     for (var i = 1; i < points.length; i++) {
       final end = px(position(points[i]));
       if (Rect.fromPoints(previous, end).inflate(.5).overlaps(region)) {
-        final steps = ((end - previous).distance / math.max(2, radius / 2))
-            .ceil()
-            .clamp(1, 4096);
+        final steps = ((end - previous).distance / math.max(2, radius / 2)).ceil().clamp(1, 4096);
         for (var j = 1; j <= steps; j++) {
           final t = j / steps;
           if (sample(
@@ -128,12 +117,5 @@ class InkEraser {
   }
 }
 
-List<List<Offset>> clipInk(
-  List<Offset> points,
-  List<Offset> trail,
-  Size paper,
-  double radius,
-  String mode,
-) => trail.isEmpty
-    ? [points]
-    : InkEraser(trail, paper, radius, mode).clip(points);
+List<List<Offset>> clipInk(List<Offset> points, List<Offset> trail, Size paper, double radius, String mode) =>
+    trail.isEmpty ? [points] : InkEraser(trail, paper, radius, mode).clip(points);

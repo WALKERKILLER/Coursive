@@ -17,29 +17,19 @@ mixin StudyClipTranscription on MediaBase {
     final from = lecture
         ? widget.ctl.position.value.inMilliseconds
         : video?.positionMs ?? localVideoTimes[card.id] ?? 0;
-    final duration = lecture
-        ? widget.ctl.duration.inMilliseconds
-        : video?.session?.duration.inMilliseconds ?? 0;
+    final duration = lecture ? widget.ctl.duration.inMilliseconds : video?.session?.duration.inMilliseconds ?? 0;
     final to = duration > 0 ? math.min(duration, from + 30000) : from + 30000;
     if (from >= to) {
       toast(l10n.studyClipNoSpeech);
       return;
     }
-    if (!await canvasScope.mount.flush() ||
-        !context.mounted ||
-        document != doc ||
-        !doc.cards.contains(card)) {
+    if (!await canvasScope.mount.flush() || !context.mounted || document != doc || !doc.cards.contains(card)) {
       return;
     }
     await showDialog<void>(
       context: context,
-      builder: (_) => _ClipTranscriptDialog(
-        api: widget.api,
-        canvas: widget.apiWorkspace,
-        card: card.id,
-        from: from,
-        to: to,
-      ),
+      builder: (_) =>
+          _ClipTranscriptDialog(api: widget.api, canvas: widget.apiWorkspace, card: card.id, from: from, to: to),
     );
   }
 }
@@ -102,7 +92,9 @@ class _ClipTranscriptDialogState extends State<_ClipTranscriptDialog> {
         if (snapshot.connectionState != ConnectionState.done) {
           return const LinearProgressIndicator();
         }
-        return SingleChildScrollView(child: SelectableText(snapshot.hasError ? errorText(snapshot.error!) : snapshot.data!));
+        return SingleChildScrollView(
+          child: SelectableText(snapshot.hasError ? errorText(snapshot.error!) : snapshot.data!),
+        );
       },
     ),
     actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonClose))],

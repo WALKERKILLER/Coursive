@@ -30,8 +30,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
   bool _selecting = false;
   final _picked = <String>{};
 
-  static bool _pickable(Job j) =>
-      j.active || j.state == 'paused' || j.state == 'failed';
+  static bool _pickable(Job j) => j.active || j.state == 'paused' || j.state == 'failed';
 
   void _toggle(Job j) => setState(() {
     _selecting = true;
@@ -68,10 +67,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l10n.commonCancel),
-            ),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
             FilledButton(
               style: files
                   ? FilledButton.styleFrom(
@@ -80,11 +76,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                     )
                   : null,
               onPressed: () => Navigator.pop(context, true),
-              child: Text(
-                files
-                    ? l10n.downloadsClearAndDelete
-                    : l10n.downloadsClearRecords,
-              ),
+              child: Text(files ? l10n.downloadsClearAndDelete : l10n.downloadsClearRecords),
             ),
           ],
         ),
@@ -94,12 +86,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
     try {
       final freed = await app.clearFinished(files: files);
       if (mounted) {
-        showToast(
-          context,
-          files
-              ? l10n.downloadsClearedFreed(fmtBytes(freed))
-              : l10n.downloadsCleared,
-        );
+        showToast(context, files ? l10n.downloadsClearedFreed(fmtBytes(freed)) : l10n.downloadsCleared);
       }
     } catch (e) {
       if (mounted) showToast(context, errorText(e), kind: ToastKind.error);
@@ -116,12 +103,8 @@ class _DownloadsPageState extends State<DownloadsPage> {
     final jobs = app.sortedJobs;
     final active = jobs.where((j) => j.active || j.state == 'paused').toList();
     final failed = jobs.where((j) => j.state == 'failed').toList();
-    final done = jobs
-        .where((j) => j.state == 'done' || j.state == 'canceled')
-        .toList();
-    final speed = jobs
-        .where((j) => j.state == 'running')
-        .fold<int>(0, (s, j) => s + j.speed);
+    final done = jobs.where((j) => j.state == 'done' || j.state == 'canceled').toList();
+    final speed = jobs.where((j) => j.state == 'running').fold<int>(0, (s, j) => s + j.speed);
     final running = jobs.where((j) => j.state == 'running').length;
     final pausable = jobs.where((j) => j.active).length;
     final paused = jobs.where((j) => j.state == 'paused').length;
@@ -136,12 +119,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
     final header = SliverToBoxAdapter(
       child: ContentWidth(
         child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            pad,
-            compact ? Space.xl : Space.xxl,
-            pad,
-            Space.md,
-          ),
+          padding: EdgeInsets.fromLTRB(pad, compact ? Space.xl : Space.xxl, pad, Space.md),
           // Full width, so the header shares the list's leading edge.
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -150,10 +128,8 @@ class _DownloadsPageState extends State<DownloadsPage> {
               const SizedBox(height: Space.xs),
               AnimatedSwitcher(
                 duration: Motion.durationOf(context, Motion.short4),
-                layoutBuilder: (current, previous) => Stack(
-                  alignment: AlignmentDirectional.centerStart,
-                  children: [...previous, ?current],
-                ),
+                layoutBuilder: (current, previous) =>
+                    Stack(alignment: AlignmentDirectional.centerStart, children: [...previous, ?current]),
                 child: Text(
                   key: ValueKey(running > 0),
                   running > 0
@@ -163,9 +139,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                       : paused > 0
                       ? l10n.downloadsPausedSummary(paused)
                       : l10n.downloadsNoneRunning,
-                  style: tt.bodyLarge?.copyWith(
-                    color: running > 0 ? cs.primary : cs.onSurfaceVariant,
-                  ),
+                  style: tt.bodyLarge?.copyWith(color: running > 0 ? cs.primary : cs.onSurfaceVariant),
                 ),
               ),
               const SizedBox(height: Space.lg),
@@ -186,9 +160,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                         label: Text(
                           active.length + failed.length == 0
                               ? l10n.commonTasks
-                              : l10n.commonTasksCount(
-                                  active.length + failed.length,
-                                ),
+                              : l10n.commonTasksCount(active.length + failed.length),
                         ),
                       ),
                       ButtonSegment(
@@ -201,9 +173,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                     onSelectionChanged: (v) => setState(() => _view = v.first),
                   ),
                   if (_view == 0 && pickable.isNotEmpty && !selecting)
-                    SelectionStartButton(
-                      onPressed: () => setState(() => _selecting = true),
-                    ),
+                    SelectionStartButton(onPressed: () => setState(() => _selecting = true)),
                 ],
               ),
             ],
@@ -227,12 +197,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                   PinnedHeaderSliver(
                     child: ContentWidth(
                       child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          pad - Space.xs,
-                          Space.xs,
-                          pad - Space.xs,
-                          Space.sm,
-                        ),
+                        padding: EdgeInsets.fromLTRB(pad - Space.xs, Space.xs, pad - Space.xs, Space.sm),
                         child: SelectionBar(
                           count: picked.length,
                           allSelected: picked.length == pickable.length,
@@ -246,9 +211,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                             SelectionAction(
                               icon: Icons.pause_rounded,
                               label: l10n.commonPause,
-                              onPressed: picked.any((j) => j.active)
-                                  ? () => _bulkPicked('pause', picked)
-                                  : null,
+                              onPressed: picked.any((j) => j.active) ? () => _bulkPicked('pause', picked) : null,
                             ),
                             SelectionAction(
                               icon: Icons.play_arrow_rounded,
@@ -261,8 +224,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                               SelectionAction(
                                 icon: Icons.refresh_rounded,
                                 label: l10n.commonRetry,
-                                onPressed:
-                                    picked.any((j) => j.state == 'failed')
+                                onPressed: picked.any((j) => j.state == 'failed')
                                     ? () => _bulkPicked('retry', picked)
                                     : null,
                               ),
@@ -270,10 +232,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                               icon: Icons.stop_circle_outlined,
                               label: l10n.downloadsCancelConfirm,
                               destructive: true,
-                              onPressed:
-                                  picked.any(
-                                    (j) => j.active || j.state == 'paused',
-                                  )
+                              onPressed: picked.any((j) => j.active || j.state == 'paused')
                                   ? () => _bulkPicked('cancel', picked)
                                   : null,
                             ),
@@ -333,19 +292,12 @@ class _DownloadsPageState extends State<DownloadsPage> {
                   actions: [
                     TextButton.icon(
                       onPressed: _clearFinished,
-                      icon: const Icon(
-                        Icons.cleaning_services_outlined,
-                        size: 18,
-                      ),
+                      icon: const Icon(Icons.cleaning_services_outlined, size: 18),
                       label: Text(l10n.downloadsClearDone),
                     ),
                   ],
                 ),
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: Space.huge + MediaQuery.paddingOf(context).bottom,
-                  ),
-                ),
+                SliverToBoxAdapter(child: SizedBox(height: Space.huge + MediaQuery.paddingOf(context).bottom)),
               ],
             ),
     );
@@ -362,11 +314,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
         'cancel': l10n.commonCancelled,
       }[action]!;
       if (mounted && n > 0) {
-        showToast(
-          context,
-          l10n.downloadsBulkDone(verb, n),
-          kind: ToastKind.success,
-        );
+        showToast(context, l10n.downloadsBulkDone(verb, n), kind: ToastKind.success);
       }
     } catch (e) {
       if (mounted) showToast(context, errorText(e), kind: ToastKind.error);
@@ -394,14 +342,8 @@ class _DownloadsPageState extends State<DownloadsPage> {
           title: Text(l10n.downloadsCancelTitle(ids.length)),
           content: Text(l10n.downloadsCancelBody),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l10n.downloadsKeep),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(l10n.downloadsCancelConfirm),
-            ),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.downloadsKeep)),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.downloadsCancelConfirm)),
           ],
         ),
       );
@@ -425,12 +367,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
       SliverToBoxAdapter(
         child: ContentWidth(
           child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              pad,
-              Space.lg,
-              pad - Space.sm,
-              Space.xs,
-            ),
+            padding: EdgeInsets.fromLTRB(pad, Space.lg, pad - Space.sm, Space.xs),
             child: SizedBox(
               width: double.infinity,
               child: Wrap(
@@ -441,8 +378,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                     padding: const EdgeInsets.symmetric(vertical: Space.sm),
                     child: Text(
                       '$title · ${list.length}',
-                      style: Theme.of(context).textTheme.titleSmall
-                          ?.copyWith(color: cs.onSurfaceVariant),
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(color: cs.onSurfaceVariant),
                     ),
                   ),
                   // The toolbar takes over while picking jobs.

@@ -16,12 +16,7 @@ class StudyLayer {
   String name;
   bool visible, locked;
   StudyLayer copy() => StudyLayer(id, name, visible: visible, locked: locked);
-  Map<String, dynamic> json() => {
-    'id': id,
-    'name': name,
-    'visible': visible,
-    'locked': locked,
-  };
+  Map<String, dynamic> json() => {'id': id, 'name': name, 'visible': visible, 'locked': locked};
 }
 
 class StudyCard {
@@ -40,8 +35,8 @@ class StudyCard {
     this.page = 0,
     this.pageCount = 0,
     this.pageAspect = .75,
-    this.paperWidth=760,
-    this.readingMarks=const [],
+    this.paperWidth = 760,
+    this.readingMarks = const [],
     this.textBoxes = const [],
     this._generation = '',
     this.conversationId = '',
@@ -78,10 +73,8 @@ class StudyCard {
   String layer, title, headerTitle, text, path, source, format;
   // A card may be shared by a fixture or a second in-memory document.
   final _indexes = <void Function(StudyCard)>{};
-  void observeGeometry(void Function(StudyCard) listener) =>
-      _indexes.add(listener);
-  void stopObservingGeometry(void Function(StudyCard) listener) =>
-      _indexes.remove(listener);
+  void observeGeometry(void Function(StudyCard) listener) => _indexes.add(listener);
+  void stopObservingGeometry(void Function(StudyCard) listener) => _indexes.remove(listener);
 
   void _geometryChanged() {
     for (final index in _indexes) {
@@ -136,9 +129,7 @@ class StudyCard {
     final delta = (worldWidth - contentRect.width) / 2;
     final angle = rotation + quarterTurns * math.pi / 2;
     return Rect.fromCenter(
-      center:
-          rect.center +
-          Offset(delta * math.cos(angle), delta * math.sin(angle)),
+      center: rect.center + Offset(delta * math.cos(angle), delta * math.sin(angle)),
       width: quarterTurns.isEven ? worldWidth : rect.width,
       height: quarterTurns.isEven ? rect.height : worldWidth,
     );
@@ -154,25 +145,16 @@ class StudyCard {
     _geometryChanged();
   }
 
-  double pageAspect,paperWidth;
+  double pageAspect, paperWidth;
   List<Map> readingMarks;
   Offset mapWorld(Offset world, double angle) {
     final v = world - rect.center;
     return rect.center +
-        Offset(
-          v.dx * math.cos(angle) - v.dy * math.sin(angle),
-          v.dx * math.sin(angle) + v.dy * math.cos(angle),
-        );
+        Offset(v.dx * math.cos(angle) - v.dy * math.sin(angle), v.dx * math.sin(angle) + v.dy * math.cos(angle));
   }
 
   List<Offset> get corners => [
-    for (final p in [
-      rect.topLeft,
-      rect.topRight,
-      rect.bottomRight,
-      rect.bottomLeft,
-    ])
-      mapWorld(p, rotation),
+    for (final p in [rect.topLeft, rect.topRight, rect.bottomRight, rect.bottomLeft]) mapWorld(p, rotation),
   ];
   Rect get visualBounds {
     final cached = _visualBoundsCache;
@@ -184,10 +166,7 @@ class StudyCard {
     final points = corners;
     final bounds = points
         .skip(1)
-        .fold(
-          Rect.fromPoints(points.first, points.first),
-          (r, p) => r.expandToInclude(Rect.fromPoints(p, p)),
-        );
+        .fold(Rect.fromPoints(points.first, points.first), (r, p) => r.expandToInclude(Rect.fromPoints(p, p)));
     _visualBoundsCache = bounds;
     return bounds;
   }
@@ -204,13 +183,7 @@ class StudyCard {
     for (var i = 0; i < polygon.length; i++) {
       final a = polygon[i], b = polygon[(i + 1) % polygon.length];
       for (var j = 0; j < frame.length; j++) {
-        if (segmentsNear(
-          a,
-          b,
-          frame[j],
-          frame[(j + 1) % frame.length],
-          tolerance,
-        )) {
+        if (segmentsNear(a, b, frame[j], frame[(j + 1) % frame.length], tolerance)) {
           return true;
         }
       }
@@ -218,39 +191,22 @@ class StudyCard {
     return false;
   }
 
-  Rect get contentRect => quarterTurns.isEven
-      ? rect
-      : Rect.fromCenter(
-          center: rect.center,
-          width: rect.height,
-          height: rect.width,
-        );
-  Offset contentPoint(Offset p) =>
-      mapWorld(p, -rotation - quarterTurns * math.pi / 2);
-  bool containsWorld(Offset p) => isSection
-      ? (rect.topLeft & Size(rect.width, 42)).contains(p)
-      : rect.contains(mapWorld(p, -rotation));
+  Rect get contentRect =>
+      quarterTurns.isEven ? rect : Rect.fromCenter(center: rect.center, width: rect.height, height: rect.width);
+  Offset contentPoint(Offset p) => mapWorld(p, -rotation - quarterTurns * math.pi / 2);
+  bool containsWorld(Offset p) =>
+      isSection ? (rect.topLeft & Size(rect.width, 42)).contains(p) : rect.contains(mapWorld(p, -rotation));
   List<Map> textBoxes;
   List<StudyBlock> blocks;
   List<StudyAnchor> sources;
   Map<String, String> responses;
   bool get lessonNote =>
-      type == 'text' &&
-      generation == 'lesson-note' &&
-      RegExp(r'^lesson-[0-9a-f]{32}$').hasMatch(documentId);
-  bool get linkedNote =>
-      type == 'text' && generation == 'linked-note' && documentId.isNotEmpty;
+      type == 'text' && generation == 'lesson-note' && RegExp(r'^lesson-[0-9a-f]{32}$').hasMatch(documentId);
+  bool get linkedNote => type == 'text' && generation == 'linked-note' && documentId.isNotEmpty;
   bool get importControl =>
       transcript != null ||
-      const {
-        'import-pending',
-        'office-original',
-        'file-original',
-        'web-link',
-        'audio-recording',
-      }.contains(generation);
-  bool get assistantMarkdown =>
-      format == 'markdown' || lessonNote || pinnedAnswer;
+      const {'import-pending', 'office-original', 'file-original', 'web-link', 'audio-recording'}.contains(generation);
+  bool get assistantMarkdown => format == 'markdown' || lessonNote || pinnedAnswer;
   bool get markdownReader =>
       type == 'text' &&
       (format == 'markdown' ||
@@ -260,26 +216,23 @@ class StudyCard {
                   pinnedAnswer ||
                   source.toLowerCase().endsWith('.md') ||
                   source.toLowerCase().endsWith('.markdown')));
-  bool get passageAside =>
-      type == 'conversation' && generation == 'markdown-aside';
-  bool get selectionAside =>
-      type == 'conversation' && generation == 'selection-aside';
+  bool get passageAside => type == 'conversation' && generation == 'markdown-aside';
+  bool get selectionAside => type == 'conversation' && generation == 'selection-aside';
   bool get canvasAside => passageAside || selectionAside;
   // For asides, a zero saved expanded height means fit the content.
   bool get fitsAsideHeight => derivedAsideCard && expandedH == 0;
-  bool get passageNote =>
-      type == 'text' &&
-      (generation == 'markdown-annotation' || generation == 'pdf-annotation');
+  bool get passageNote => type == 'text' && (generation == 'markdown-annotation' || generation == 'pdf-annotation');
   bool get passageLinked => canvasAside || passageNote;
   bool get textPinnedAnswer => type == 'text' && pinnedAnswer;
   bool get derivedAsideCard => passageLinked || textPinnedAnswer;
   bool hiddenBySection = false;
   bool get onCanvas => !hiddenBySection && (type != 'conversation' || canvasAside);
   bool get duplicable => type != 'lecture' && type != 'conversation';
+
   /// Slides are drawn page by page in the daemon. Only a real PDF opens in the
   /// native viewer, which also owns its ink.
-  bool get slides =>
-      (type == 'pdfdoc' || type == 'pdf') && RegExp(r'\.pptx?$', caseSensitive: false).hasMatch(source);
+  bool get slides => (type == 'pdfdoc' || type == 'pdf') && RegExp(r'\.pptx?$', caseSensitive: false).hasMatch(source);
+
   /// Fills the card from a page the daemon rendered.
   void showPage(Map page) {
     path = page['file'] as String;
@@ -291,23 +244,14 @@ class StudyCard {
   bool get nativePdf => type == 'pdfdoc' && !slides;
   bool get readerCard => generated || markdownReader;
   bool get pdfSheet => type == 'pdf' || type == 'pdfdoc';
-  bool get readingSurface =>
-      readerCard ||
-      canvasAside ||
-      type == 'text' ||
-      pdfSheet;
-  bool get pinnedAnswer =>
-      (type == 'text' || type == 'practice') &&
-      generation.startsWith('canvas-turn:');
-  bool get generated =>
-      const {'note', 'explanation', 'knowledge', 'practice'}.contains(type);
+  bool get readingSurface => readerCard || canvasAside || type == 'text' || pdfSheet;
+  bool get pinnedAnswer => (type == 'text' || type == 'practice') && generation.startsWith('canvas-turn:');
+  bool get generated => const {'note', 'explanation', 'knowledge', 'practice'}.contains(type);
   String get contentText {
     if (type == 'widget') return format == 'svg' ? l10n.widgetSvgSummary : l10n.widgetHtmlSummary;
     final value = generated ? blocks.map((b) => b.plainText).join('\n') : text;
     final keys = responses.keys.where((k) => !k.startsWith('_ui.')).toList()..sort();
-    return keys.isEmpty
-        ? value
-        : '$value\n用户作答\n${keys.map((k) => '$k: ${responses[k]}').join('\n')}';
+    return keys.isEmpty ? value : '$value\n用户作答\n${keys.map((k) => '$k: ${responses[k]}').join('\n')}';
   }
 
   factory StudyCard.fromJson(Map m) {
@@ -315,12 +259,7 @@ class StudyCard {
       id: '${m['id']}',
       type: '${m['type']}',
       layer: '${m['layer']}',
-      rect: Rect.fromLTWH(
-        studyNumber(m['x']),
-        studyNumber(m['y']),
-        studyNumber(m['w'], 600),
-        studyNumber(m['h'], 440),
-      ),
+      rect: Rect.fromLTWH(studyNumber(m['x']), studyNumber(m['y']), studyNumber(m['w'], 600), studyNumber(m['h'], 440)),
       title: '${m['title'] ?? ''}',
       headerTitle: '${m['header_title'] ?? ''}',
       format: '${m['format'] ?? ''}',
@@ -331,8 +270,8 @@ class StudyCard {
       page: (m['page'] as num? ?? 0).toInt(),
       pageCount: (m['page_count'] as num? ?? 0).toInt(),
       pageAspect: studyNumber(m['page_aspect'], .75),
-      paperWidth:studyNumber(m['paper_width'],760).clamp(240,2400),
-      readingMarks:List.unmodifiable((m['reading_marks'] as List? ?? []).whereType<Map>()),
+      paperWidth: studyNumber(m['paper_width'], 760).clamp(240, 2400),
+      readingMarks: List.unmodifiable((m['reading_marks'] as List? ?? []).whereType<Map>()),
       textBoxes: (m['text_boxes'] as List? ?? []).cast<Map>(),
       generation: '${m['generation'] ?? ''}',
       conversationId: '${m['conversation_id'] ?? ''}',
@@ -358,23 +297,14 @@ class StudyCard {
       termScope: m['term_scope'] as String? ?? '',
       termSlug: m['term_slug'] as String? ?? '',
       responses: Map<String, String>.from(m['responses'] as Map? ?? {}),
-      blocks: [
-        for (final b in m['blocks'] as List? ?? [])
-          StudyBlock.fromJson(b as Map),
-      ],
-      sources: [
-        for (final a in m['sources'] as List? ?? [])
-          StudyAnchor.fromJson(a as Map),
-      ],
+      blocks: [for (final b in m['blocks'] as List? ?? []) StudyBlock.fromJson(b as Map)],
+      sources: [for (final a in m['sources'] as List? ?? []) StudyAnchor.fromJson(a as Map)],
     );
     if (card.type == 'widget') {
       if (!validWidgetSource(card.format, card.text)) throw FormatException(l10n.widgetInvalid);
       card.pruneFabricState();
     }
-    if (card.textPinnedAnswer &&
-        !card.collapsed &&
-        card.expandedH == 0 &&
-        m['fit_content'] != true) {
+    if (card.textPinnedAnswer && !card.collapsed && card.expandedH == 0 && m['fit_content'] != true) {
       final height = card.contentRect.height;
       if ((height - 240).abs() > .01 && (height - 300).abs() > .01) {
         card.expandedH = height;
@@ -398,7 +328,9 @@ class StudyCard {
           documentId: documentId,
           page: page,
           pageCount: pageCount,
-          pageAspect: pageAspect,paperWidth:paperWidth,readingMarks:readingMarks,
+          pageAspect: pageAspect,
+          paperWidth: paperWidth,
+          readingMarks: readingMarks,
           textBoxes: [for (final box in textBoxes) Map.of(box)],
           generation: generation,
           conversationId: conversationId,
@@ -449,9 +381,7 @@ class StudyCard {
   }
 
   Map<String, dynamic> fields() {
-    final frame = collapsed && unfoldedLayoutWidth != null
-        ? withLayoutWidth(unfoldedLayoutWidth!)
-        : rect;
+    final frame = collapsed && unfoldedLayoutWidth != null ? withLayoutWidth(unfoldedLayoutWidth!) : rect;
     return {
       'id': id,
       'type': type,
@@ -470,8 +400,8 @@ class StudyCard {
       'page': page,
       'page_count': pageCount,
       'page_aspect': pageAspect,
-      if(markdownReader&&paperWidth!=760)'paper_width':paperWidth,
-      if(readingMarks.isNotEmpty)'reading_marks':readingMarks,
+      if (markdownReader && paperWidth != 760) 'paper_width': paperWidth,
+      if (readingMarks.isNotEmpty) 'reading_marks': readingMarks,
       'text_boxes': textBoxes,
       'generation': generation,
       'conversation_id': conversationId,
@@ -506,26 +436,13 @@ class StudyCard {
 
 /// The card a copy was made from, at the source canvas's revision then.
 class PdfOrigin {
-  const PdfOrigin(
-    this.cardId,
-    this.source,
-    this.first,
-    this.last, {
-    this.canvasId,
-    this.spaceId,
-    this.materialId,
-  });
+  const PdfOrigin(this.cardId, this.source, this.first, this.last, {this.canvasId, this.spaceId, this.materialId});
   final String? canvasId, spaceId, materialId;
   final String cardId, source;
   final int first, last;
 
   static PdfOrigin? read(Object? value) => switch (value) {
-    {
-      'objectId': String id,
-      'source': String file,
-      'first_page': int a,
-      'last_page': int b,
-    }
+    {'objectId': String id, 'source': String file, 'first_page': int a, 'last_page': int b}
         when a > 0 && b >= a && b <= 5000 =>
       PdfOrigin(
         id,
@@ -554,8 +471,7 @@ class StudyOrigin {
   const StudyOrigin(this.canvasId, this.cardId, this.revision, this.forkedAt);
   final String canvasId, cardId;
   final int revision, forkedAt;
-  static StudyOrigin? fromJson(Object? m) =>
-      m is Map && m['canvas_id'] is String && m['card_id'] is String
+  static StudyOrigin? fromJson(Object? m) => m is Map && m['canvas_id'] is String && m['card_id'] is String
       ? StudyOrigin(
           m['canvas_id'] as String,
           m['card_id'] as String,
@@ -573,18 +489,12 @@ class StudyOrigin {
 
 enum StudySelectionKind { ink, text, document, video, other }
 
-StudySelectionKind studyCardSelectionKind(StudyCard card) =>
-    switch (card.type) {
-      'text' ||
-      'note' ||
-      'explanation' ||
-      'knowledge' ||
-      'practice' => StudySelectionKind.text,
-      'pdfdoc' || 'pdf' || 'image' => StudySelectionKind.document,
-      'lecture' || 'video' => StudySelectionKind.video,
-      _ => StudySelectionKind.other,
-    };
+StudySelectionKind studyCardSelectionKind(StudyCard card) => switch (card.type) {
+  'text' || 'note' || 'explanation' || 'knowledge' || 'practice' => StudySelectionKind.text,
+  'pdfdoc' || 'pdf' || 'image' => StudySelectionKind.document,
+  'lecture' || 'video' => StudySelectionKind.video,
+  _ => StudySelectionKind.other,
+};
 
 /// Only an explicitly requested card set enters batch review.
-bool studyAnswerNeedsDraft(Map turn) =>
-    turn['result']?['keep_intent'] == 'cards';
+bool studyAnswerNeedsDraft(Map turn) => turn['result']?['keep_intent'] == 'cards';

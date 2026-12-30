@@ -86,9 +86,7 @@ class PluginActionOutcome {
       statePatch: result == null ? null : _statePatch(result['statePatch']),
       navigation: result == null ? null : _navigation(result['navigation']),
       viewPatch: result == null ? null : _viewPatch(result['viewPatch']),
-      notification: result == null
-          ? null
-          : _notification(result['notification']),
+      notification: result == null ? null : _notification(result['notification']),
       proposal: result == null ? null : _proposal(result['proposal']),
       failure: _failure(json['error']),
     );
@@ -122,11 +120,7 @@ class PluginActionOutcome {
   static PluginNavigation? _navigation(Object? v) {
     final m = _map(v);
     if (m == null) return null;
-    return PluginNavigation(
-      route: '${m['route'] ?? ''}',
-      title: '${m['title'] ?? ''}',
-      replace: m['replace'] == true,
-    );
+    return PluginNavigation(route: '${m['route'] ?? ''}', title: '${m['title'] ?? ''}', replace: m['replace'] == true);
   }
 
   static PluginViewPatch? _viewPatch(Object? v) {
@@ -142,10 +136,7 @@ class PluginActionOutcome {
   static PluginNotification? _notification(Object? v) {
     final m = _map(v);
     if (m == null) return null;
-    return PluginNotification(
-      text: '${m['text'] ?? ''}',
-      level: '${m['level'] ?? 'info'}',
-    );
+    return PluginNotification(text: '${m['text'] ?? ''}', level: '${m['level'] ?? 'info'}');
   }
 
   static PluginProposal? _proposal(Object? v) {
@@ -178,12 +169,7 @@ class PluginActionOutcome {
 /// A refused action. [recoverable] marks the cases a view can retry after
 /// reloading its state: a stale revision, a timeout or a cancellation.
 class PluginActionFailure {
-  PluginActionFailure({
-    required this.code,
-    required this.message,
-    this.details = const {},
-    this.recoverable = false,
-  });
+  PluginActionFailure({required this.code, required this.message, this.details = const {}, this.recoverable = false});
   final String code;
   final String message;
   final Map<String, dynamic> details;
@@ -212,11 +198,7 @@ class PluginStatePatch {
 
 /// A view's plugin state at its current revision.
 class PluginViewState {
-  PluginViewState({
-    required this.viewId,
-    required this.revision,
-    required this.state,
-  });
+  PluginViewState({required this.viewId, required this.revision, required this.state});
   final String viewId;
   final int revision;
   final Map<String, dynamic> state;
@@ -224,11 +206,7 @@ class PluginViewState {
 
 /// A request to open a route the host already knows.
 class PluginNavigation {
-  PluginNavigation({
-    required this.route,
-    this.title = '',
-    this.replace = false,
-  });
+  PluginNavigation({required this.route, this.title = '', this.replace = false});
   final String route;
   final String title;
   final bool replace;
@@ -236,11 +214,7 @@ class PluginNavigation {
 
 /// A partial replacement of a rendered view.
 class PluginViewPatch {
-  PluginViewPatch({
-    required this.viewId,
-    required this.revision,
-    required this.patch,
-  });
+  PluginViewPatch({required this.viewId, required this.revision, required this.patch});
   final String viewId;
   final int revision;
   final Map<String, dynamic> patch;
@@ -314,8 +288,7 @@ class PluginActionClient {
 
   /// The last revision the daemon reported for a plugin view; send it as the
   /// next request's `contextRevision`.
-  int revisionOf(String pluginId, String viewId) =>
-      _revisions['$pluginId/$viewId'] ?? 0;
+  int revisionOf(String pluginId, String viewId) => _revisions['$pluginId/$viewId'] ?? 0;
 
   /// Reads a view's state and revision from the daemon and remembers the
   /// revision, so a view that mounts again is not refused as stale.
@@ -338,24 +311,17 @@ class PluginActionClient {
   /// Runs a pending write the user approved. The daemon checks the plugin and
   /// its permission again and answers like an action, so the result form is
   /// dispatched the same way.
-  Future<PluginActionOutcome> apply(PluginProposal proposal) =>
-      _settle(proposal, 'apply');
+  Future<PluginActionOutcome> apply(PluginProposal proposal) => _settle(proposal, 'apply');
 
   /// Discards a pending write without running it.
-  Future<PluginActionOutcome> reject(PluginProposal proposal) =>
-      _settle(proposal, 'reject');
+  Future<PluginActionOutcome> reject(PluginProposal proposal) => _settle(proposal, 'reject');
 
-  Future<PluginActionOutcome> _settle(
-    PluginProposal proposal,
-    String verb,
-  ) async {
+  Future<PluginActionOutcome> _settle(PluginProposal proposal, String verb) async {
     final raw = await call(
       'POST',
       '/api/plugin-actions/proposals/${Uri.encodeComponent(proposal.id)}/$verb',
     ).timeout(const Duration(seconds: 30));
-    final outcome = PluginActionOutcome.fromJson(
-      raw is Map ? raw.cast<String, dynamic>() : const {},
-    );
+    final outcome = PluginActionOutcome.fromJson(raw is Map ? raw.cast<String, dynamic>() : const {});
     if (outcome.ok && verb == 'apply' && (current?.call() ?? true)) {
       _dispatch(
         PluginActionRequest(
@@ -389,17 +355,16 @@ class PluginActionClient {
   }
 
   Future<PluginActionOutcome> _send(PluginActionRequest request) async {
-    final raw = await call('POST', '/api/plugin-actions', request.toJson())
-        .timeout(Duration(milliseconds: request.deadlineMs + 500));
-    final outcome = PluginActionOutcome.fromJson(
-      raw is Map ? raw.cast<String, dynamic>() : const {},
-    );
+    final raw = await call(
+      'POST',
+      '/api/plugin-actions',
+      request.toJson(),
+    ).timeout(Duration(milliseconds: request.deadlineMs + 500));
+    final outcome = PluginActionOutcome.fromJson(raw is Map ? raw.cast<String, dynamic>() : const {});
     // A timeout or a cancellation wrote nothing, so it is not settled: a retry
     // with the same requestId may still reach the daemon.
     final failure = outcome.failure;
-    final retryable =
-        failure != null &&
-        (failure.code == 'deadline_exceeded' || failure.code == 'canceled');
+    final retryable = failure != null && (failure.code == 'deadline_exceeded' || failure.code == 'canceled');
     if (!retryable) {
       _settled[request.requestId] = outcome;
       if (_settled.length > keep) _settled.remove(_settled.keys.first);
@@ -418,8 +383,7 @@ class PluginActionClient {
     }
     final viewPatch = outcome.viewPatch;
     if (viewPatch != null) {
-      _revisions['${request.pluginId}/${viewPatch.viewId}'] =
-          viewPatch.revision;
+      _revisions['${request.pluginId}/${viewPatch.viewId}'] = viewPatch.revision;
       onViewPatch?.call(viewPatch);
     }
     if (outcome.navigation case final navigation?) {
@@ -434,7 +398,6 @@ class PluginActionClient {
   }
 }
 
-Map<String, dynamic>? _map(Object? v) =>
-    v is Map ? v.cast<String, dynamic>() : null;
+Map<String, dynamic>? _map(Object? v) => v is Map ? v.cast<String, dynamic>() : null;
 
 int _int(Object? v) => v is num ? v.toInt() : 0;

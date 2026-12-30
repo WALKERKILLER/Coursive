@@ -22,14 +22,22 @@ async function readCapped(res, max) {
 export const execFileP = promisify(execFile);
 
 export class CatalogService {
-	constructor(host) { this.host = host; }
+	constructor(host) {
+		this.host = host;
+	}
 	async officialCatalog() {
 		const c = JSON.parse(await readFile(join(this.host.bundledDir, "catalog.json"), "utf8"));
 		const out = [];
 		for (const e of c.plugins ?? []) {
 			try {
 				const m = await this.host.readManifest(join(this.host.bundledDir, e.source));
-				out.push({ ...publicManifest(m), source: `bundled:${e.source.replace(/^\.\//, "")}`, official: true, featured: e.featured === true, catalog: c.name ?? "official" });
+				out.push({
+					...publicManifest(m),
+					source: `bundled:${e.source.replace(/^\.\//, "")}`,
+					official: true,
+					featured: e.featured === true,
+					catalog: c.name ?? "official",
+				});
 			} catch (err) {
 				console.error(`official plugin ${e.source}: ${err.message}`);
 			}
@@ -113,7 +121,11 @@ export class CatalogService {
 			index,
 			plugins: entries.map((e) => {
 				const s = this.host.state.plugins[e.id];
-				return { ...e, installed: s ? { version: s.version, enabled: s.enabled } : null, update: s && e.version && compareVersions(e.version, s.version) > 0 };
+				return {
+					...e,
+					installed: s ? { version: s.version, enabled: s.enabled } : null,
+					update: s && e.version && compareVersions(e.version, s.version) > 0,
+				};
 			}),
 		};
 	}
@@ -150,10 +162,12 @@ export class CatalogService {
 		const official = source.startsWith("bundled:");
 		const listed = /^index:([a-z][a-z0-9-]{1,31})@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.exec(source);
 		if (source.startsWith("index:") && !listed) throw bad("插件目录来源应为 index:id@版本");
-		if (!official && !listed && !this.host.state.allow_third_party) throw bad("第三方插件未开启：设置 → 插件 → 允许第三方插件", 403);
+		if (!official && !listed && !this.host.state.allow_third_party)
+			throw bad("第三方插件未开启：设置 → 插件 → 允许第三方插件", 403);
 		const token = randomBytes(12).toString("hex");
 		const dir = join(this.host.root, "staging", token);
-		let community = false, signedFiles;
+		let community = false,
+			signedFiles;
 		await mkdir(dir, { recursive: true });
 		try {
 			if (official) {
@@ -163,14 +177,18 @@ export class CatalogService {
 			} else if (listed) {
 				// The daemon downloads along the user's routes and checks the
 				// package against the signed index before handing it over.
-				const staged = await this.host.hostDaemon("POST", `/api/plugins/index/${listed[1]}/stage`, { version: listed[2] });
+				const staged = await this.host.hostDaemon("POST", `/api/plugins/index/${listed[1]}/stage`, {
+					version: listed[2],
+				});
 				community = staged.official !== true;
 				signedFiles = staged.files;
 				try {
 					await cp(staged.dir, dir, { recursive: true });
 				} finally {
 					// Staging cleanup must preserve the original copy result, including any failure.
-					await this.host.hostDaemon("DELETE", `/api/plugins/index/staged/${encodeURIComponent(staged.token)}`).catch(() => {});
+					await this.host
+						.hostDaemon("DELETE", `/api/plugins/index/staged/${encodeURIComponent(staged.token)}`)
+						.catch(() => {});
 				}
 			} else if (source.startsWith("path:")) {
 				const p = source.slice(5);
@@ -178,14 +196,20 @@ export class CatalogService {
 				await cp(p, dir, { recursive: true, filter: (f) => !f.includes(`${join(p, "node_modules")}`) });
 			} else if (source.startsWith("npm:")) {
 				const spec = source.slice(4);
-				if (!/^(@[\w.-]+\/)?[\w.-]+@\d+\.\d+\.\d+$/.test(spec)) throw bad("npm 来源需要固定版本，例如 npm:@scope/name@1.2.3");
-				const { stdout } = await execFileP("npm", ["pack", spec, "--pack-destination", dir, "--json", "--ignore-scripts"], { timeout: 120_000 });
+				if (!/^(@[\w.-]+\/)?[\w.-]+@\d+\.\d+\.\d+$/.test(spec))
+					throw bad("npm 来源需要固定版本，例如 npm:@scope/name@1.2.3");
+				const { stdout } = await execFileP(
+					"npm",
+					["pack", spec, "--pack-destination", dir, "--json", "--ignore-scripts"],
+					{ timeout: 120_000 },
+				);
 				const file = JSON.parse(stdout)[0].filename;
 				await execFileP("tar", ["-xzf", join(dir, file), "-C", dir, "--strip-components=1"], { timeout: 60_000 });
 				await rm(join(dir, file), { force: true });
 			} else if (source.startsWith("git:")) {
 				const [url, ref] = source.slice(4).split("#");
-				if (!/^https:\/\//.test(url) || !ref) throw bad("git 来源需要 https 地址和固定版本，例如 git:https://github.com/a/b#v1.0.0");
+				if (!/^https:\/\//.test(url) || !ref)
+					throw bad("git 来源需要 https 地址和固定版本，例如 git:https://github.com/a/b#v1.0.0");
 				await execFileP("git", ["clone", "--depth", "1", "--branch", ref, "--", url, dir], { timeout: 120_000 });
 				await rm(join(dir, ".git"), { recursive: true, force: true });
 			} else {

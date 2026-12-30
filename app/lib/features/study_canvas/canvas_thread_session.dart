@@ -87,17 +87,13 @@ class CanvasThreadSession extends CanvasThreadSessionBase with CanvasThreadPrese
   @override
   Future<void> load() async {
     try {
-      final value = await owner.widget.api.studyConversation(
-        owner.widget.apiWorkspace,
-        threadCard.conversationId,
-      );
+      final value = await owner.widget.api.studyConversation(owner.widget.apiWorkspace, threadCard.conversationId);
       if (!mounted) return;
       data = Map<String, dynamic>.from(value as Map);
       core.store.restore(data!);
       core.store.index(turns);
       data!['draft_attachments'] ??= <dynamic>[];
-      data!['context_scope'] ??=
-          _asideAnchor != null && owner.drawer.usesCourses && (data!['revision'] ?? 0) == 0
+      data!['context_scope'] ??= _asideAnchor != null && owner.drawer.usesCourses && (data!['revision'] ?? 0) == 0
           ? 'course'
           : 'selected';
       final draft = '${data!['draft'] ?? ''}', passage = _asideAnchor;
@@ -298,9 +294,7 @@ class CanvasThreadSession extends CanvasThreadSessionBase with CanvasThreadPrese
       if (!await owner.mount.flush()) {
         if (mounted) {
           change(() {
-            error = owner.repository.remotePending
-                ? l10n.studyConversationConflict
-                : l10n.studyConversationUnsaved;
+            error = owner.repository.remotePending ? l10n.studyConversationConflict : l10n.studyConversationUnsaved;
             preview = null;
           });
         }
@@ -387,10 +381,8 @@ class CanvasThreadSession extends CanvasThreadSessionBase with CanvasThreadPrese
 
   String _fingerprint(Map source) => studyVisualFingerprint(source, quarterTurns: _turnsOf(source));
 
-  bool _rotatedOnly(String id, Map source) => List.generate(
-    4,
-    (t) => studyVisualFingerprint(source, quarterTurns: t),
-  ).contains(visualFingerprints[id]);
+  bool _rotatedOnly(String id, Map source) =>
+      List.generate(4, (t) => studyVisualFingerprint(source, quarterTurns: t)).contains(visualFingerprints[id]);
 
   @override
   /// 「看图」 was off when this selection was bound, so nothing was captured.

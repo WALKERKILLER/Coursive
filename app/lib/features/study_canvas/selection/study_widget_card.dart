@@ -114,10 +114,7 @@ class _WidgetWorkbenchState extends State<WidgetWorkbench> {
       builder: (context, lease, child) {
         final card = owner.document?.cardById(lease?.id ?? '');
         final visible =
-            lease?.split == true &&
-            card != null &&
-            card.format == 'html' &&
-            owner.document!.visible(card.layer);
+            lease?.split == true && card != null && card.format == 'html' && owner.document!.visible(card.layer);
         return LayoutBuilder(
           builder: (_, box) {
             final width = box.maxWidth;
@@ -385,9 +382,7 @@ class _LiveDemoState extends State<_LiveDemo> {
       // scaled surface while keeping the native view in screen coordinates.
       final scale = widget.scale;
       if (!scale.isFinite || scale <= 0) return;
-      await _controller?.runJavaScript(
-        "document.documentElement.style.setProperty('--view-scale', '$scale')",
-      );
+      await _controller?.runJavaScript("document.documentElement.style.setProperty('--view-scale', '$scale')");
     } catch (_) {
       if (active) setState(() => _failed = true);
     }
@@ -534,9 +529,7 @@ class _LiveDemoState extends State<_LiveDemo> {
       if (ref.lectureId.isEmpty && (id == null || id.isEmpty)) return;
       if (ref.lectureId.isNotEmpty &&
           ref.lectureId != id &&
-          !_doc.cards.any(
-            (c) => c.type == 'lecture' && _doc.visible(c.layer) && c.sourceLectureId == ref.lectureId,
-          )) {
+          !_doc.cards.any((c) => c.type == 'lecture' && _doc.visible(c.layer) && c.sourceLectureId == ref.lectureId)) {
         return;
       }
       _owner.reader.openMarkdownReference(ref);
@@ -594,9 +587,7 @@ class _LiveDemoState extends State<_LiveDemo> {
               const SizedBox(height: Space.sm),
               Text(l10n.canvasWidgetFailed, textAlign: TextAlign.center),
               TextButton.icon(
-                onPressed: current
-                    ? () => _session(_owner).value = _Lease(_card.id, split: widget.focus)
-                    : null,
+                onPressed: current ? () => _session(_owner).value = _Lease(_card.id, split: widget.focus) : null,
                 icon: const Icon(Icons.refresh, size: 16),
                 label: Text(l10n.commonRetry),
               ),

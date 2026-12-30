@@ -100,8 +100,7 @@ class _DeclarativeRendererState extends State<DeclarativeRenderer> {
     } on DeclarativeError catch (e) {
       return widget.fallback ?? DeclarativeErrorView(message: e.message);
     } catch (_) {
-      return widget.fallback ??
-          const DeclarativeErrorView(message: 'invalid document');
+      return widget.fallback ?? const DeclarativeErrorView(message: 'invalid document');
     }
   }
 
@@ -140,19 +139,13 @@ class DeclarativeErrorView extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.all(Space.lg),
-      decoration: BoxDecoration(
-        color: cs.errorContainer,
-        borderRadius: BorderRadius.circular(Corners.lg),
-      ),
+      decoration: BoxDecoration(color: cs.errorContainer, borderRadius: BorderRadius.circular(Corners.lg)),
       child: Row(
         children: [
           Icon(Icons.error_outline_rounded, color: cs.onErrorContainer),
           const SizedBox(width: Space.sm),
           Expanded(
-            child: Text(
-              l10n.pluginViewUnsupported,
-              style: TextStyle(color: cs.onErrorContainer),
-            ),
+            child: Text(l10n.pluginViewUnsupported, style: TextStyle(color: cs.onErrorContainer)),
           ),
         ],
       ),
@@ -188,18 +181,13 @@ class _NodeRenderer {
         return Column(
           crossAxisAlignment: _cross(node['align']),
           mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final child in children) build(context, child, depth + 1),
-          ],
+          children: [for (final child in children) build(context, child, depth + 1)],
         );
       case 'row':
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final child in children)
-              Flexible(child: build(context, child, depth + 1)),
-          ],
+          children: [for (final child in children) Flexible(child: build(context, child, depth + 1))],
         );
       case 'card':
         final face = _display(node['flipKey']);
@@ -208,9 +196,7 @@ class _NodeRenderer {
           margin: const EdgeInsets.symmetric(vertical: Space.xs),
           child: Padding(
             padding: const EdgeInsets.all(Space.lg),
-            child: children.isEmpty
-                ? const SizedBox.shrink()
-                : build(context, children.first, depth + 1),
+            child: children.isEmpty ? const SizedBox.shrink() : build(context, children.first, depth + 1),
           ),
         );
         return face.isEmpty ? card : FabricFlip(child: card);
@@ -224,9 +210,7 @@ class _NodeRenderer {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final child in children) build(context, child, depth + 1),
-          ],
+          children: [for (final child in children) build(context, child, depth + 1)],
         );
       case 'table':
         return _table(context, node, depth);
@@ -239,8 +223,7 @@ class _NodeRenderer {
       case 'divider':
         return const Divider();
       case 'chart':
-        final source =
-            node['values'] ?? node['data'] ?? node['points'] ?? node['items'];
+        final source = node['values'] ?? node['data'] ?? node['points'] ?? node['items'];
         // Check the series length before resolving any of its samples.
         final raw = source is List ? source : _binding(source);
         if (raw is! List || raw.isEmpty || raw.length > 240) {
@@ -249,9 +232,7 @@ class _NodeRenderer {
         final samples = <double>[];
         for (final item in raw) {
           final sample = _binding(item);
-          final value = sample is Map
-              ? _binding(sample['value'] ?? sample['y'])
-              : sample;
+          final value = sample is Map ? _binding(sample['value'] ?? sample['y']) : sample;
           if (value is! num || !value.isFinite) {
             throw const DeclarativeError('invalid sample');
           }
@@ -259,20 +240,11 @@ class _NodeRenderer {
         }
         return FabricSeries(samples);
       case 'math':
-        return FabricMath(
-          _bounded(
-            node['tex'] ?? node['latex'] ?? node['text'] ?? node['value'],
-          ),
-        );
+        return FabricMath(_bounded(node['tex'] ?? node['latex'] ?? node['text'] ?? node['value']));
       case 'mediaRef':
       case 'sourceRef':
         final label = _bounded(
-          node['label'] ??
-              node['text'] ??
-              node['time'] ??
-              node['title'] ??
-              node['ref'] ??
-              node['id'],
+          node['label'] ?? node['text'] ?? node['time'] ?? node['title'] ?? node['ref'] ?? node['id'],
         );
         final press = node['onPress'];
         final spec = press is Map ? press : const <dynamic, dynamic>{};
@@ -280,18 +252,11 @@ class _NodeRenderer {
         final args = _resolve(node['args'] ?? spec['args']);
         void open() {
           if (action.isEmpty) return;
-          onAction?.call(
-            action,
-            args is Map ? args.cast<String, dynamic>() : const {},
-          );
+          onAction?.call(action, args is Map ? args.cast<String, dynamic>() : const {});
         }
         return type == 'mediaRef'
             ? TimestampChip(label: label, onTap: open)
-            : RefChip(
-                icon: Icons.menu_book_outlined,
-                label: label,
-                onTap: open,
-              );
+            : RefChip(icon: Icons.menu_book_outlined, label: label, onTap: open);
       case 'canvasGraph':
         return _unsupported(context, type);
       default:
@@ -326,15 +291,11 @@ class _NodeRenderer {
   Widget _button(BuildContext context, Map<String, dynamic> node) {
     final label = _display(node['text'] ?? '');
     final action = '${node['action'] ?? node['onPress']?['action'] ?? ''}';
-    final rawArgs =
-        node['args'] ?? node['onPress']?['args'] ?? const <String, dynamic>{};
+    final rawArgs = node['args'] ?? node['onPress']?['args'] ?? const <String, dynamic>{};
     void press() {
       if (action.isEmpty) return;
       final args = _resolve(rawArgs);
-      onAction?.call(
-        action,
-        args is Map ? args.cast<String, dynamic>() : const {},
-      );
+      onAction?.call(action, args is Map ? args.cast<String, dynamic>() : const {});
     }
 
     if (node['shortcutId'] case final String id) buttons[id] = press;
@@ -349,18 +310,12 @@ class _NodeRenderer {
 
   Widget _input(BuildContext context, Map<String, dynamic> node) {
     final id = '${node['id'] ?? node['ref'] ?? 'input'}';
-    final controller = controllers.putIfAbsent(
-      id,
-      () => TextEditingController(text: _display(node['value'] ?? '')),
-    );
+    final controller = controllers.putIfAbsent(id, () => TextEditingController(text: _display(node['value'] ?? '')));
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: Space.xs),
       child: TextField(
         controller: controller,
-        decoration: InputDecoration(
-          labelText: _display(node['label'] ?? ''),
-          hintText: _display(node['hint'] ?? ''),
-        ),
+        decoration: InputDecoration(labelText: _display(node['label'] ?? ''), hintText: _display(node['hint'] ?? '')),
         onChanged: (value) {
           values[id] = value;
           onChanged();
@@ -370,15 +325,11 @@ class _NodeRenderer {
   }
 
   Widget _table(BuildContext context, Map<String, dynamic> node, int depth) {
-    final columns = [
-      for (final c in (node['columns'] as List?) ?? const []) _display(c),
-    ];
+    final columns = [for (final c in (node['columns'] as List?) ?? const []) _display(c)];
     final rows = (node['rows'] as List?) ?? const [];
     if (columns.isEmpty || rows.isEmpty) return const SizedBox.shrink();
     return Table(
-      border: TableBorder.all(
-        color: Theme.of(context).colorScheme.outlineVariant,
-      ),
+      border: TableBorder.all(color: Theme.of(context).colorScheme.outlineVariant),
       children: [
         TableRow(
           children: [
@@ -393,11 +344,7 @@ class _NodeRenderer {
           if (row is List)
             TableRow(
               children: [
-                for (final cell in row)
-                  Padding(
-                    padding: const EdgeInsets.all(Space.sm),
-                    child: Text(_display(cell)),
-                  ),
+                for (final cell in row) Padding(padding: const EdgeInsets.all(Space.sm), child: Text(_display(cell))),
               ],
             ),
       ],
@@ -419,10 +366,7 @@ class _NodeRenderer {
                 children: [
                   SizedBox(
                     width: 56,
-                    child: Text(
-                      _display(item['time'] ?? ''),
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
+                    child: Text(_display(item['time'] ?? ''), style: Theme.of(context).textTheme.labelSmall),
                   ),
                   Expanded(child: Text(_display(item['text'] ?? ''))),
                 ],
@@ -458,14 +402,8 @@ class _NodeRenderer {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        for (final child
-                            in ((tab['children'] as List?) ?? const []))
-                          if (child is Map)
-                            build(
-                              context,
-                              child.cast<String, dynamic>(),
-                              depth + 1,
-                            ),
+                        for (final child in ((tab['children'] as List?) ?? const []))
+                          if (child is Map) build(context, child.cast<String, dynamic>(), depth + 1),
                       ],
                     ),
                   ),
@@ -490,20 +428,12 @@ class _NodeRenderer {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: Space.xs),
       padding: const EdgeInsets.all(Space.md),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(Corners.md),
-      ),
+      decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(Corners.md)),
       child: Row(
         children: [
           Icon(Icons.widgets_outlined, size: 18, color: cs.onSurfaceVariant),
           const SizedBox(width: Space.sm),
-          Expanded(
-            child: Text(
-              l10n.pluginViewUnknown(type),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
+          Expanded(child: Text(l10n.pluginViewUnknown(type), style: Theme.of(context).textTheme.bodySmall)),
         ],
       ),
     );
@@ -554,9 +484,7 @@ class _NodeRenderer {
         current = current[part];
       } else if (current is List) {
         final index = int.tryParse(part);
-        current = index != null && index >= 0 && index < current.length
-            ? current[index]
-            : null;
+        current = index != null && index >= 0 && index < current.length ? current[index] : null;
       } else {
         return null;
       }

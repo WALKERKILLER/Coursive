@@ -83,22 +83,14 @@ class CanvasFloatingLayout extends SingleChildLayoutDelegate {
     final free = studyFloatingPosition(
       anchor,
       keepAbove
-          ? Rect.fromLTRB(
-              viewport.left,
-              viewport.top,
-              viewport.right,
-              math.min(viewport.bottom, anchor.top - gap),
-            )
+          ? Rect.fromLTRB(viewport.left, viewport.top, viewport.right, math.min(viewport.bottom, anchor.top - gap))
           : viewport,
       obstacles,
       childSize,
       gap: gap,
     );
     if (free != null) return free;
-    final x = (anchor.center.dx - childSize.width / 2).clamp(
-      edge,
-      math.max(edge, size.width - childSize.width - edge),
-    );
+    final x = (anchor.center.dx - childSize.width / 2).clamp(edge, math.max(edge, size.width - childSize.width - edge));
     final top = viewport.top, bottom = viewport.bottom;
     if (keepAbove) {
       // Near the window edge, keep the actions next to the top controls.
@@ -144,8 +136,8 @@ class CanvasAppear extends StatelessWidget {
 
 class CanvasInteractionFeedback extends CustomPainter {
   CanvasInteractionFeedback(this.state, Listenable repaint)
-      : badgeStyle = Theme.of(state.context).textTheme.labelMedium!,
-        super(repaint: repaint);
+    : badgeStyle = Theme.of(state.context).textTheme.labelMedium!,
+      super(repaint: repaint);
   final TextStyle badgeStyle;
   final CanvasScope state;
   @override
@@ -167,16 +159,26 @@ class CanvasInteractionFeedback extends CustomPainter {
 
     void badge(String text, Offset at) {
       final label = TextPainter(
-        text: TextSpan(text: text, style: badgeStyle.copyWith(color: state.chrome.paper,
-          fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()])),
+        text: TextSpan(
+          text: text,
+          style: badgeStyle.copyWith(
+            color: state.chrome.paper,
+            fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
         textDirection: TextDirection.ltr,
       )..layout();
       const padding = EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xs);
       final width = label.width + padding.horizontal, height = label.height + padding.vertical;
-      final start = Offset((at.dx - width / 2).clamp(0.0, math.max(0.0, size.width - width)),
-          at.dy.clamp(0.0, math.max(0.0, size.height - height)));
-      canvas.drawRRect(RRect.fromRectAndRadius(start & Size(width, height), const Radius.circular(Corners.sm)),
-          Paint()..color = accent);
+      final start = Offset(
+        (at.dx - width / 2).clamp(0.0, math.max(0.0, size.width - width)),
+        at.dy.clamp(0.0, math.max(0.0, size.height - height)),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(start & Size(width, height), const Radius.circular(Corners.sm)),
+        Paint()..color = accent,
+      );
       label.paint(canvas, start + padding.topLeft);
       label.dispose();
     }
@@ -225,7 +227,9 @@ class CanvasInteractionFeedback extends CustomPainter {
     final guides = s.edits.selectionTransform;
     final alpha = guides.opacity;
     if (alpha > 0 && guides.guides.isNotEmpty) {
-      final pen = Paint()..color = accent.withValues(alpha: alpha)..strokeWidth = 1.2;
+      final pen = Paint()
+        ..color = accent.withValues(alpha: alpha)
+        ..strokeWidth = 1.2;
       for (final guide in guides.guides) {
         final a = screen(guide.from), b = screen(guide.to);
         canvas.drawLine(a, b, pen);
@@ -262,11 +266,7 @@ class CanvasInteractionFeedback extends CustomPainter {
     if (cursor != null &&
         (s.tools.activeTool == StudyTool.eraser || s.input.usingTemporaryEraser) &&
         s.tools.eraserMode != 'lasso') {
-      canvas.drawCircle(
-        cursor,
-        s.input.cursorRadius,
-        Paint()..color = state.chrome.paper.withValues(alpha: .24),
-      );
+      canvas.drawCircle(cursor, s.input.cursorRadius, Paint()..color = state.chrome.paper.withValues(alpha: .24));
       canvas.drawCircle(
         cursor,
         s.input.cursorRadius,

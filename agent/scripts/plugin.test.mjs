@@ -6,13 +6,22 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-test("init refuses overwrite, validates entries, exercises selection and packs", async t => {
+test("init refuses overwrite, validates entries, exercises selection and packs", async (t) => {
 	const root = await mkdtemp(join(tmpdir(), "plugin-cli-"));
-	t.after(() => rm(root, {recursive: true, force: true}));
-	const run = (...args) => spawnSync(process.execPath, [fileURLToPath(new URL("./plugin.mjs", import.meta.url)), ...args], {cwd: root, encoding: "utf8"});
+	t.after(() => rm(root, { recursive: true, force: true }));
+	const run = (...args) =>
+		spawnSync(process.execPath, [fileURLToPath(new URL("./plugin.mjs", import.meta.url)), ...args], {
+			cwd: root,
+			encoding: "utf8",
+		});
 	const id = "new-plugin";
 	assert.notEqual(run("init", "../invalid").status, 0);
-	for (const args of [["init", id], ["validate", id, "--host", "3.1.0"], ["sim", id], ["pack", id, "--out", "dist"]]) {
+	for (const args of [
+		["init", id],
+		["validate", id, "--host", "3.1.0"],
+		["sim", id],
+		["pack", id, "--out", "dist"],
+	]) {
 		const r = run(...args);
 		assert.equal(r.status, 0, r.stdout + r.stderr);
 		if (args[0] === "sim") assert.match(r.stdout, /selection quote only/);

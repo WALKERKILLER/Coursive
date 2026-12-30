@@ -32,20 +32,15 @@ class WavyProgress extends StatefulWidget {
   State<WavyProgress> createState() => _WavyProgressState();
 }
 
-class _WavyProgressState extends State<WavyProgress>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 2),
-  );
+class _WavyProgressState extends State<WavyProgress> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 2));
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Reduced motion keeps the wave still; indeterminate still travels, slowly
     // being the only sign of work.
-    if (!TickerMode.valuesOf(context).enabled ||
-        (MediaQuery.disableAnimationsOf(context) && widget.value != null)) {
+    if (!TickerMode.valuesOf(context).enabled || (MediaQuery.disableAnimationsOf(context) && widget.value != null)) {
       _c.stop();
     } else if (!_c.isAnimating) {
       _c.repeat();
@@ -64,8 +59,7 @@ class _WavyProgressState extends State<WavyProgress>
     final v = widget.value;
     return Semantics(
       label: widget.semanticsLabel,
-      value:
-          widget.semanticsValue ?? (v == null ? null : '${(v * 100).round()}%'),
+      value: widget.semanticsValue ?? (v == null ? null : '${(v * 100).round()}%'),
       child: RepaintBoundary(
         child: SizedBox(
           height: widget.amplitude * 2 + widget.strokeWidth + 4,
@@ -140,8 +134,7 @@ class _WavyPainter extends CustomPainter {
       final segments = <(double, double)>[];
       for (final (offset, length) in const [(0.0, 0.42), (0.55, 0.22)]) {
         final head = ((t + offset) % 1.0) * (w + w * length);
-        final from = math.max(half, head - w * length),
-            to = math.min(w - half, head);
+        final from = math.max(half, head - w * length), to = math.min(w - half, head);
         if (to - from >= 1) segments.add((from, to));
       }
       segments.sort((a, b) => a.$1.compareTo(b.$1));
@@ -174,11 +167,7 @@ class _WavyPainter extends CustomPainter {
             .clamp(0.0, 1.0);
     final trackFrom = end + _gap + stroke;
     if (trackFrom < w - half) {
-      canvas.drawLine(
-        Offset(trackFrom, mid),
-        Offset(w - half, mid),
-        line..color = track,
-      );
+      canvas.drawLine(Offset(trackFrom, mid), Offset(w - half, mid), line..color = track);
     }
     // The stop marks where the bar ends.
     if (v < 1) {
@@ -189,9 +178,5 @@ class _WavyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WavyPainter old) =>
-      old.value != value ||
-      old.t != t ||
-      old.color != color ||
-      old.track != track ||
-      old.rtl != rtl;
+      old.value != value || old.t != t || old.color != color || old.track != track || old.rtl != rtl;
 }

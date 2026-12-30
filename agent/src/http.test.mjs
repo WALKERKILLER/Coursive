@@ -46,7 +46,10 @@ test("an oversized chunked upload gets 413 and a closed connection while still s
 	await new Promise((r) => server.listen(0, "127.0.0.1", r));
 	t.after(() => server.close());
 	const res = await new Promise((resolve, reject) => {
-		const rq = request({ port: server.address().port, method: "POST", headers: { "Transfer-Encoding": "chunked" } }, resolve);
+		const rq = request(
+			{ port: server.address().port, method: "POST", headers: { "Transfer-Encoding": "chunked" } },
+			resolve,
+		);
 		rq.on("error", () => {}); // the server hangs up on the rest of the body
 		const timer = setInterval(() => rq.write("x".repeat(500)), 5);
 		rq.on("close", () => clearInterval(timer));
@@ -58,7 +61,7 @@ test("an oversized chunked upload gets 413 and a closed connection while still s
 	await new Promise((r) => res.on("close", r));
 });
 
-test("declared and chunked UTF-8 requests share the exact default byte limit", async t => {
+test("declared and chunked UTF-8 requests share the exact default byte limit", async (t) => {
 	const server = createServer(async (incoming, outgoing) => {
 		try {
 			const { input } = await readJson(incoming);
@@ -67,15 +70,20 @@ test("declared and chunked UTF-8 requests share the exact default byte limit", a
 			replyError(incoming, outgoing, error);
 		}
 	});
-	await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+	await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 	t.after(() => server.close());
 	for (const chunked of [false, true]) {
 		for (const bytes of [1048575, 1048576, 1048577]) {
-			const raw = Buffer.from(JSON.stringify({ input: "课" + "x".repeat(bytes - Buffer.byteLength('{"input":"课"}')) }));
+			const raw = Buffer.from(
+				JSON.stringify({ input: "课" + "x".repeat(bytes - Buffer.byteLength('{"input":"课"}')) }),
+			);
 			assert.equal(raw.length, bytes);
 			const response = await new Promise((resolve, reject) => {
 				const headers = chunked ? { "Transfer-Encoding": "chunked" } : { "Content-Length": raw.length };
-				const client = request({ host: "127.0.0.1", port: server.address().port, path: "/chat", method: "POST", headers }, resolve);
+				const client = request(
+					{ host: "127.0.0.1", port: server.address().port, path: "/chat", method: "POST", headers },
+					resolve,
+				);
 				client.on("error", reject);
 				client.write(raw.subarray(0, 11)); // Split the Chinese character across body chunks.
 				client.end(raw.subarray(11));

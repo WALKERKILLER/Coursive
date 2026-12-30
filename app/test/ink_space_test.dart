@@ -7,23 +7,19 @@ import 'support/study_pdf.dart';
 void main() {
   test('one cut across interleaved paper and world ink preserves slots through cancel, undo and redo', () async {
     final d = StudyDocument()
-      ..cards.add(StudyCard(
-        id: 'paper',
-        type: 'text',
-        format: 'markdown',
-        layer: 'main',
-        rect: const Rect.fromLTWH(10, 20, 380, 320),
-      ));
+      ..cards.add(
+        StudyCard(
+          id: 'paper',
+          type: 'text',
+          format: 'markdown',
+          layer: 'main',
+          rect: const Rect.fromLTWH(10, 20, 380, 320),
+        ),
+      );
     addTearDown(d.dispose);
     const center = Offset(100, 120);
-    StudyStroke dot(String id, Offset p, {String anchor = ''}) => StudyStroke(
-      id: id,
-      layer: 'main',
-      anchor: anchor,
-      color: 0xff112233,
-      width: 3,
-      points: [InkPoint(p, .6)],
-    );
+    StudyStroke dot(String id, Offset p, {String anchor = ''}) =>
+        StudyStroke(id: id, layer: 'main', anchor: anchor, color: 0xff112233, width: 3, points: [InkPoint(p, .6)]);
     d.addStroke(dot('local', center, anchor: 'paper'));
     d.addStroke(dot('world', center));
     d.addStroke(dot('untouched', const Offset(280, 220)));

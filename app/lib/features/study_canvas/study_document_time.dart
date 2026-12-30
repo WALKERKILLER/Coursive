@@ -74,8 +74,7 @@ class MediaController extends MediaBase with CanvasAudio, StudyClipTranscription
     if (ref.lectureId.isNotEmpty) return;
     final doc = document;
     for (final a in card.sources) {
-      if (!DocumentLectureLinks.receipt(a) ||
-          !DocumentLectureLinks.covers(a, ref.startMs ?? ref.seconds * 1000)) {
+      if (!DocumentLectureLinks.receipt(a) || !DocumentLectureLinks.covers(a, ref.startMs ?? ref.seconds * 1000)) {
         continue;
       }
       final key = DocumentLectureLinks.receiptKey(a);
@@ -233,8 +232,7 @@ class MediaController extends MediaBase with CanvasAudio, StudyClipTranscription
     final recordings = lectureLinks.recordings;
     final ids = match.candidates.isEmpty ? recordings.keys : match.candidates;
     final options = {
-      for (final id in ids)
-        id: recordings[id] == null ? id : canvasScope.scene.cardHeader(recordings[id]!.first),
+      for (final id in ids) id: recordings[id] == null ? id : canvasScope.scene.cardHeader(recordings[id]!.first),
     };
     bool hasBindingTarget(String id) => !widget.standalone || recordings.containsKey(id);
     final canBind = !widget.standalone || options.keys.any(hasBindingTarget);
@@ -253,12 +251,8 @@ class MediaController extends MediaBase with CanvasAudio, StudyClipTranscription
                   items: [
                     DropdownMenuItem(value: _RememberTime.once, child: Text(l10n.handoutJumpOnce)),
                     if (canRewrite)
-                      DropdownMenuItem(
-                        value: _RememberTime.timestamp,
-                        child: Text(l10n.handoutBindTimestamp),
-                      ),
-                    if (canBind)
-                      DropdownMenuItem(value: _RememberTime.card, child: Text(l10n.handoutBindCard)),
+                      DropdownMenuItem(value: _RememberTime.timestamp, child: Text(l10n.handoutBindTimestamp)),
+                    if (canBind) DropdownMenuItem(value: _RememberTime.card, child: Text(l10n.handoutBindCard)),
                   ],
                   onChanged: (v) {
                     if (v != null) update(() => remember = v);
@@ -335,9 +329,7 @@ class MediaController extends MediaBase with CanvasAudio, StudyClipTranscription
     final id = lectureLinks.resolve(card, TimeRef('', p.seconds)).lectureId;
     final text = id == p.lectureId ? '[$label] ' : '[$label](${lectureTimeUri(p.lectureId, p.seconds)}) ';
     final value = canvasScope.edits.textInput.value;
-    final range = value.selection.isValid
-        ? value.selection
-        : TextSelection.collapsed(offset: value.text.length);
+    final range = value.selection.isValid ? value.selection : TextSelection.collapsed(offset: value.text.length);
     canvasScope.edits.textInput.value = TextEditingValue(
       text: value.text.replaceRange(range.start, range.end, text),
       selection: TextSelection.collapsed(offset: range.start + text.length),

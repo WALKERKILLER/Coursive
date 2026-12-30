@@ -90,16 +90,12 @@ class _TurnActionsState extends State<AssistantTurnActions> {
   @override
   Widget build(BuildContext context) {
     final blocks = widget.reply.blocks;
-    final pending = blocks
-        .where((b) => b.proposal?['state'] == 'pending' && b.proposal?['undoable'] == true)
-        .toList();
+    final pending = blocks.where((b) => b.proposal?['state'] == 'pending' && b.proposal?['undoable'] == true).toList();
     final applied = blocks
         .where(
           (b) =>
               b.proposal?['state'] == 'applied' && b.proposal?['undoable'] == true ||
-              b.proposal == null &&
-                  (b.appOp?['proposal_id'] ?? '').toString().isNotEmpty &&
-                  b.appOp?['undone'] != true,
+              b.proposal == null && (b.appOp?['proposal_id'] ?? '').toString().isNotEmpty && b.appOp?['undone'] != true,
         )
         .toList();
     final a = context.watch<AssistantController>();
@@ -162,8 +158,7 @@ class _TurnActionsState extends State<AssistantTurnActions> {
             padding: const EdgeInsets.only(left: Space.xs),
             child: Text(
               meta,
-              style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: Theme.of(context).colorScheme.outline),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Theme.of(context).colorScheme.outline),
             ),
           ),
       ],

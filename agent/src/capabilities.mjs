@@ -22,7 +22,16 @@ export const CAPABILITY_GROUP = {
 };
 
 // States a registry may report. An unknown state never reads as usable.
-const STATES = new Set(["ready", "enabled", "disabled", "degraded", "failed", "needs_consent", "needs_auth", "unavailable"]);
+const STATES = new Set([
+	"ready",
+	"enabled",
+	"disabled",
+	"degraded",
+	"failed",
+	"needs_consent",
+	"needs_auth",
+	"unavailable",
+]);
 const USABLE = new Set(["ready", "enabled"]);
 const SLOT_MODES = new Set(["list", "single", "keyed", "chain", "hoc"]);
 const TIERS = new Set(["free", "cheap", "metered", "expensive"]);
@@ -37,7 +46,11 @@ const SECRET = /\b(sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{8,}|Bearer\s+\S+|COURSIV
  */
 function line(value, max) {
 	const raw = typeof value === "string" ? value : value === undefined || value === null ? "" : String(value);
-	const flat = raw.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").replace(SECRET, "‹已隐去›").trim();
+	const flat = raw
+		.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ")
+		.replace(/\s+/g, " ")
+		.replace(SECRET, "‹已隐去›")
+		.trim();
 	return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }
 
@@ -66,7 +79,10 @@ function permissionsOf(list, granted) {
 
 function pluginEntry(raw, granted) {
 	const state = stateOf(raw?.state);
-	const { ids, missing } = permissionsOf(raw?.permissions, Array.isArray(raw?.granted) ? new Set(raw.granted) : granted);
+	const { ids, missing } = permissionsOf(
+		raw?.permissions,
+		Array.isArray(raw?.granted) ? new Set(raw.granted) : granted,
+	);
 	return {
 		kind: "plugin",
 		id: token(raw?.id),
@@ -82,7 +98,10 @@ function pluginEntry(raw, granted) {
 
 function toolEntry(raw, granted) {
 	const state = stateOf(raw?.state);
-	const { ids, missing } = permissionsOf(raw?.permissions, Array.isArray(raw?.granted) ? new Set(raw.granted) : granted);
+	const { ids, missing } = permissionsOf(
+		raw?.permissions,
+		Array.isArray(raw?.granted) ? new Set(raw.granted) : granted,
+	);
 	return {
 		kind: "tool",
 		id: token(raw?.name ?? raw?.id),
@@ -100,7 +119,10 @@ function toolEntry(raw, granted) {
 
 function serviceEntry(raw, granted) {
 	const state = stateOf(raw?.state);
-	const { ids, missing } = permissionsOf(raw?.permissions, Array.isArray(raw?.granted) ? new Set(raw.granted) : granted);
+	const { ids, missing } = permissionsOf(
+		raw?.permissions,
+		Array.isArray(raw?.granted) ? new Set(raw.granted) : granted,
+	);
 	const name = token(raw?.id);
 	const version = token(raw?.version, 16);
 	return {
@@ -185,12 +207,15 @@ function counted(label, c) {
  * @param {number} [o.maxItems] capabilities listed before the reply is truncated
  */
 export function createCapabilityInspector({ registry, maxItems = 30 } = {}) {
-	if (!registry || typeof registry.snapshot !== "function") throw new TypeError("能力目录需要一个提供 snapshot() 的 registry");
+	if (!registry || typeof registry.snapshot !== "function")
+		throw new TypeError("能力目录需要一个提供 snapshot() 的 registry");
 	const source = registry;
 
 	async function load() {
 		const data = await source.snapshot();
-		const granted = new Set((Array.isArray(data?.granted) ? data.granted : []).map((p) => token(p, 40)).filter(Boolean));
+		const granted = new Set(
+			(Array.isArray(data?.granted) ? data.granted : []).map((p) => token(p, 40)).filter(Boolean),
+		);
 		const services = [];
 		const schemas = new Map();
 		for (const raw of Array.isArray(data?.services) ? data.services : []) {
@@ -238,7 +263,9 @@ export function createCapabilityInspector({ registry, maxItems = 30 } = {}) {
 				state: e.state,
 				usable: e.usable,
 				owner: e.owner ?? e.plugin ?? "",
-				reason: e.usable ? "" : e.reason || ((e.missing_permissions ?? []).length ? `缺少权限 ${e.missing_permissions.join("、")}` : ""),
+				reason: e.usable
+					? ""
+					: e.reason || ((e.missing_permissions ?? []).length ? `缺少权限 ${e.missing_permissions.join("、")}` : ""),
 			}));
 			return {
 				summary: line(
@@ -269,8 +296,16 @@ export function createCapabilityInspector({ registry, maxItems = 30 } = {}) {
 			const at = want.lastIndexOf("@");
 			const name = byProvider[0]?.service ?? (at > 0 ? want.slice(0, at) : want);
 			const version = byProvider[0]?.version ?? (at > 0 ? want.slice(at + 1) : "");
-			const providers = byProvider.length ? byProvider : snap.services.filter((s) => s.service === name && (!version || s.version === version));
-			if (!providers.length) return { service: name, version, providers: [], error: `没有服务 ${want}：先用 list_capabilities 看可用的服务` };
+			const providers = byProvider.length
+				? byProvider
+				: snap.services.filter((s) => s.service === name && (!version || s.version === version));
+			if (!providers.length)
+				return {
+					service: name,
+					version,
+					providers: [],
+					error: `没有服务 ${want}：先用 list_capabilities 看可用的服务`,
+				};
 			const selected = providers.find((s) => s.selected) ?? null;
 			return {
 				service: name,
@@ -304,7 +339,12 @@ function schemaOf(raw) {
 	if (!raw || typeof raw !== "object") return { ref: "", fields: [] };
 	const fields = (Array.isArray(raw.fields) ? raw.fields : [])
 		.slice(0, 40)
-		.map((f) => ({ name: token(f?.name, 40), type: token(f?.type, 24), required: f?.required === true, note: line(f?.note, LIMIT.detail) }))
+		.map((f) => ({
+			name: token(f?.name, 40),
+			type: token(f?.type, 24),
+			required: f?.required === true,
+			note: line(f?.note, LIMIT.detail),
+		}))
 		.filter((f) => f.name);
 	return { ref: line(raw.ref, LIMIT.id), fields };
 }
@@ -340,25 +380,49 @@ export function pluginHostRegistry(host, resolved) {
 						label: plugin?.title ?? g.label,
 						description: g.descriptions?.[name] ?? "",
 						state: plugin ? pluginState(plugin) : "failed",
-						permissions: declared.get(pluginId) ?? [], granted: plugin?.granted,
+						permissions: declared.get(pluginId) ?? [],
+						granted: plugin?.granted,
 					});
 				}
 			}
 			// A v3 plugin's provides are its services; its slot entries group by target.
-			const selected = new Set(plugins.flatMap(p => p.resolution?.results ?? []).filter(r => !r.consent).map(r => r.provider));
-			const services = (catalog?.services ?? []).map(s => ({
-				...s, state: s.availability.state, reason: s.availability.reason,
-				granted: plugins.find(p => p.id === s.owner)?.granted,
+			const selected = new Set(
+				plugins
+					.flatMap((p) => p.resolution?.results ?? [])
+					.filter((r) => !r.consent)
+					.map((r) => r.provider),
+			);
+			const services = (catalog?.services ?? []).map((s) => ({
+				...s,
+				state: s.availability.state,
+				reason: s.availability.reason,
+				granted: plugins.find((p) => p.id === s.owner)?.granted,
 				selected: selected.has(s.providerId),
 			}));
 			const slots = new Map();
 			for (const p of plugins) {
-				for (const x of catalog ? [] : p.provides ?? []) {
-					services.push({ id: x.service, version: x.version, providerId: p.id, owner: p.id, title: p.title, state: pluginState(p), permissions: declared.get(p.id) ?? [], reason: p.error ?? "" });
+				for (const x of catalog ? [] : (p.provides ?? [])) {
+					services.push({
+						id: x.service,
+						version: x.version,
+						providerId: p.id,
+						owner: p.id,
+						title: p.title,
+						state: pluginState(p),
+						permissions: declared.get(p.id) ?? [],
+						reason: p.error ?? "",
+					});
 				}
 				for (const e of p.contributes?.slots ?? []) {
 					const slot = slots.get(e.target) ?? { id: e.target, mode: e.mode, entries: [] };
-					slot.entries.push({ pluginId: p.id, entryId: e.id, order: e.order, priority: e.priority, state: pluginState(p), reason: p.error ?? "" });
+					slot.entries.push({
+						pluginId: p.id,
+						entryId: e.id,
+						order: e.order,
+						priority: e.priority,
+						state: pluginState(p),
+						reason: p.error ?? "",
+					});
 					slots.set(e.target, slot);
 				}
 			}
@@ -370,7 +434,8 @@ export function pluginHostRegistry(host, resolved) {
 					version: p.version,
 					state: pluginState(p),
 					reason: p.error ?? "",
-					permissions: declared.get(p.id) ?? [], granted: p.granted,
+					permissions: declared.get(p.id) ?? [],
+					granted: p.granted,
 				})),
 				tools,
 				services,
@@ -425,7 +490,8 @@ export function capabilityTools(inspector) {
 		{
 			name: "inspect_slot",
 			label: "插槽详情",
-			description: "Inspect one UI slot (e.g. canvas.card.actions): its mode, scope and the plugin entries in the order the app renders them.",
+			description:
+				"Inspect one UI slot (e.g. canvas.card.actions): its mode, scope and the plugin entries in the order the app renders them.",
 			parameters: Type.Object({ id: Type.String({ description: "Slot id, e.g. canvas.card.actions" }) }),
 			execute: async (_id, { id }) => show(await inspector.inspectSlot(id)),
 		},

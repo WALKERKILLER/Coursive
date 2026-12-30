@@ -1,7 +1,6 @@
 import '../study_canvas/model/study_document.dart' show StudyStroke, InkPoint;
+
 import 'package:flutter/material.dart';
-
-
 
 class DockInk extends CustomPainter {
   DockInk(
@@ -38,22 +37,19 @@ class DockInk extends CustomPainter {
         ..blendMode = mark.marker ? BlendMode.darken : BlendMode.srcOver
         ..color = Color(mark.color);
       if (line.isEmpty) continue;
-      if(mark.marker||line.length<2||line.every((p)=>p.pressure==1)){
-        paint.strokeWidth=w*mark.sampleWidth(0);
-        canvas.drawPath(mark.pathFor(Size(w,h),live:live),paint);
-      }else{
-        Offset pos(InkPoint p)=>Offset(p.p.dx*w,p.p.dy*h);
-        for(int j=1;j<line.length;j++){
-          paint.strokeWidth=w*(mark.sampleWidth(j-1)+mark.sampleWidth(j))/2;
-          canvas.drawLine(pos(line[j-1]),pos(line[j]),paint);
+      if (mark.marker || line.length < 2 || line.every((p) => p.pressure == 1)) {
+        paint.strokeWidth = w * mark.sampleWidth(0);
+        canvas.drawPath(mark.pathFor(Size(w, h), live: live), paint);
+      } else {
+        Offset pos(InkPoint p) => Offset(p.p.dx * w, p.p.dy * h);
+        for (int j = 1; j < line.length; j++) {
+          paint.strokeWidth = w * (mark.sampleWidth(j - 1) + mark.sampleWidth(j)) / 2;
+          canvas.drawLine(pos(line[j - 1]), pos(line[j]), paint);
         }
       }
     }
     if (lasso case final trail? when trail.length > 1) {
-      final path = Path()
-        ..addPolygon([
-          for (final p in trail) Offset(p.dx * w, p.dy * h),
-        ], false);
+      final path = Path()..addPolygon([for (final p in trail) Offset(p.dx * w, p.dy * h)], false);
       canvas.drawPath(
         path,
         Paint()
@@ -76,11 +72,7 @@ class DockInk extends CustomPainter {
   @override
   bool shouldRepaint(DockInk old) {
     final limit = end ?? lines.length;
-    if (live ||
-        old.w != w ||
-        old.h != h ||
-        old.start != start ||
-        (old.end ?? old.lines.length) != limit) {
+    if (live || old.w != w || old.h != h || old.start != start || (old.end ?? old.lines.length) != limit) {
       return true;
     }
     if (identical(lines, old.lines)) return false;

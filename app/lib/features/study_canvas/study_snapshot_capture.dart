@@ -1,4 +1,5 @@
 import '../../core/api.dart' show errorText;
+
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -189,25 +190,21 @@ mixin StudySnapshotCapture on ImportExportBase {
         key: const ValueKey('study-snapshot-attach'),
         style: canvasToolFeedback(context),
         tooltip: l10n.studySnapshotDrag,
-        onPressed: canvasScope.edits.selectionBusy || snapshotPreparing
-            ? null
-            : attachSnapshot,
-        icon: snapshotPreparing
-            ? const ReadingOrb()
-            : const Icon(Icons.add_photo_alternate_outlined, size: 16),
+        onPressed: canvasScope.edits.selectionBusy || snapshotPreparing ? null : attachSnapshot,
+        icon: snapshotPreparing ? const ReadingOrb() : const Icon(Icons.add_photo_alternate_outlined, size: 16),
       ),
     );
   }
 
   @override
   Future<void> attachSnapshot() => canvasScope.edits.selectionJob(() async {
-                update(() => snapshotPreparing = true);
-                try {
-                  await acceptSnapshot(StudySelectionDrop()..snapshot = prepareSelectionSnapshot());
-                } finally {
-                  if (mounted) update(() => snapshotPreparing = false);
-                }
-              });
+    update(() => snapshotPreparing = true);
+    try {
+      await acceptSnapshot(StudySelectionDrop()..snapshot = prepareSelectionSnapshot());
+    } finally {
+      if (mounted) update(() => snapshotPreparing = false);
+    }
+  });
 
   @override
   Future<void> acceptSnapshot(StudySelectionDrop drop, {String? threadId}) async {
@@ -258,10 +255,14 @@ Future<StudySnapshot> captureInk(StudyDocument d, InkCluster cluster) async {
         region: r,
         strokeIds: strokes.map((s) => s.id).toList(),
       );
-      return StudySnapshot(data.buffer.asUint8List(), {
-        'bounds': [r.left, r.top, r.width, r.height],
-        'sources': [source.json()],
-      },query:{'local_ink_edit':edit});
+      return StudySnapshot(
+        data.buffer.asUint8List(),
+        {
+          'bounds': [r.left, r.top, r.width, r.height],
+          'sources': [source.json()],
+        },
+        query: {'local_ink_edit': edit},
+      );
     } finally {
       image.dispose();
     }

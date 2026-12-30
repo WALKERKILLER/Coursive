@@ -5,8 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Map<String, dynamic> _at(String stage, [int done = 0, int total = 0, String op = 'a']) =>
-    {'state': 'upgrading', 'stage': stage, 'done': done, 'total': total, 'operationId': op};
+Map<String, dynamic> _at(String stage, [int done = 0, int total = 0, String op = 'a']) => {
+  'state': 'upgrading',
+  'stage': stage,
+  'done': done,
+  'total': total,
+  'operationId': op,
+};
 
 Widget _host(Widget child, {bool still = false}) => MaterialApp(
   builder: (context, child) => ToastHost(child: child!),
@@ -99,13 +104,17 @@ void main() {
     addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
     var retries = 0;
     const error = 'unresolved legacy reference coursive://slide/1/2';
-    await t.pumpWidget(_host(LibraryUpgradeView(
-      status: const {'state': 'failed', 'stage': 'rolled_back', 'error': error},
-      onRetry: () async {
-        retries++;
-        throw StateError('busy');
-      },
-    )));
+    await t.pumpWidget(
+      _host(
+        LibraryUpgradeView(
+          status: const {'state': 'failed', 'stage': 'rolled_back', 'error': error},
+          onRetry: () async {
+            retries++;
+            throw StateError('busy');
+          },
+        ),
+      ),
+    );
     await t.pump(const Duration(seconds: 1));
     expect(find.text(l10n.upgradeFailedTitle), findsOneWidget);
     expect(find.text(error), findsNothing);
@@ -127,18 +136,22 @@ void main() {
 
   testWidgets('repairs read as plain sentences and can be dismissed', (t) async {
     var dismissed = 0;
-    await t.pumpWidget(_host(Scaffold(
-      body: UpgradeRepairs(
-        repairs: const [
-          {'kind': 'course_merged', 'path': 'courses/海洋地质学-b0'},
-          {'kind': 'links_redirected', 'missing': 'slide', 'count': 11},
-          {'kind': 'links_redirected', 'missing': 'link', 'count': 1},
-          {'kind': 'canvas_preserved', 'path': 'courses/c/copy'},
-          {'kind': 'records_preserved', 'count': 4},
-        ],
-        onDismiss: () => dismissed++,
+    await t.pumpWidget(
+      _host(
+        Scaffold(
+          body: UpgradeRepairs(
+            repairs: const [
+              {'kind': 'course_merged', 'path': 'courses/海洋地质学-b0'},
+              {'kind': 'links_redirected', 'missing': 'slide', 'count': 11},
+              {'kind': 'links_redirected', 'missing': 'link', 'count': 1},
+              {'kind': 'canvas_preserved', 'path': 'courses/c/copy'},
+              {'kind': 'records_preserved', 'count': 4},
+            ],
+            onDismiss: () => dismissed++,
+          ),
+        ),
       ),
-    )));
+    );
     expect(find.text(l10n.upgradeRepaired(5)), findsOneWidget);
     expect(find.text('· ${l10n.upgradeRepairCourse('courses/海洋地质学-b0')}'), findsOneWidget);
     expect(find.text('· ${l10n.upgradeRepairLinks(11, l10n.upgradeMissingSlide)}'), findsOneWidget);

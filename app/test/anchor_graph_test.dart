@@ -12,13 +12,31 @@ void main() {
     for (final term in [true, false]) {
       final d = StudyDocument();
       addTearDown(d.dispose);
-      d.cards.add(StudyCard(id: 'lock', type: 'text', layer: 'main',
-          rect: const Rect.fromLTWH(0, 0, 100, 100), positionLocked: true));
+      d.cards.add(
+        StudyCard(
+          id: 'lock',
+          type: 'text',
+          layer: 'main',
+          rect: const Rect.fromLTWH(0, 0, 100, 100),
+          positionLocked: true,
+        ),
+      );
       expect(d.json()['version'], 8);
-      d.cards.add(StudyCard(id: 'source', type: 'text', layer: 'main',
+      d.cards.add(
+        StudyCard(
+          id: 'source',
+          type: 'text',
+          layer: 'main',
           rect: const Rect.fromLTWH(0, 160, 100, 100),
-          termScope: term ? 'space' : '', termSlug: term ? 'word' : '',
-          anchorLinks: term ? const [] : const [{'future': 1}]));
+          termScope: term ? 'space' : '',
+          termSlug: term ? 'word' : '',
+          anchorLinks: term
+              ? const []
+              : const [
+                  {'future': 1},
+                ],
+        ),
+      );
       expect(d.json()['version'], 9);
     }
   });
@@ -33,9 +51,14 @@ void main() {
       'preview': 'Word',
     };
     final card = StudyCard(
-      id: 'a', layer: 'main', type: 'text', format: 'markdown',
+      id: 'a',
+      layer: 'main',
+      type: 'text',
+      format: 'markdown',
       rect: const Rect.fromLTWH(0, 0, 360, 220),
-      text: source, anchorLinks: [link], responses: {'0': 'answer'},
+      text: source,
+      anchorLinks: [link],
+      responses: {'0': 'answer'},
     );
     final hash = fabricBlocks(source).single.hash;
     CanvasCardFabricStateStore(card, () {}).write('a', hash, 'steps', '1');
@@ -52,25 +75,16 @@ void main() {
   });
 
   test('foreign fields survive but cannot change the typed navigation target', () {
-    final raw = {
-      'card':'t', 'kind':'card', 'page':99, 'start':'future', 'from_ms':-1, 'region':'future'
-    };
+    final raw = {'card': 't', 'kind': 'card', 'page': 99, 'start': 'future', 'from_ms': -1, 'region': 'future'};
     final l = Locator.read(raw)!;
-    expect(l.json(),raw);
-    expect(l.start,0);
-    expect(l.page,0);
-    expect(l.fromMs,0);
-    expect(l.region,isNull);
+    expect(l.json(), raw);
+    expect(l.start, 0);
+    expect(l.page, 0);
+    expect(l.fromMs, 0);
+    expect(l.region, isNull);
   });
   test('all locators round trip and stale UTF-16 offsets never guess', () {
-    final text = {
-      'kind': 'text',
-      'card': 'a',
-      'start': 0,
-      'end': 2,
-      'quote': '🌱',
-      'future': 42,
-    };
+    final text = {'kind': 'text', 'card': 'a', 'start': 0, 'end': 2, 'quote': '🌱', 'future': 42};
     for (final raw in <Map>[
       text,
       {
@@ -89,10 +103,7 @@ void main() {
     expect(l.relocate('x🌱')!.start, 1);
     expect(l.relocate('x🌱🌱'), isNull);
     expect(l.relocate('lost'), isNull);
-    expect(
-      Locator.read({...text, 'quote': '', 'end': 1})!.relocate('🌱'),
-      isNull,
-    );
+    expect(Locator.read({...text, 'quote': '', 'end': 1})!.relocate('🌱'), isNull);
     expect(
       Locator.read({
         'kind': 'pdf',
@@ -102,22 +113,12 @@ void main() {
       }),
       isNull,
     );
-    expect(
-      Locator.read({'kind': 'media', 'card': 'l', 'from_ms': 1, 'to_ms': 1}),
-      isNull,
-    );
+    expect(Locator.read({'kind': 'media', 'card': 'l', 'from_ms': 1, 'to_ms': 1}), isNull);
   });
   test('v9 keeps future data, undo copies and derived asides without duplicate writes', () {
     final link = {
       'id': 'e',
-      'source': {
-        'kind': 'text',
-        'card': 'a',
-        'start': 0,
-        'end': 2,
-        'quote': 'ab',
-        'ext': 42,
-      },
+      'source': {'kind': 'text', 'card': 'a', 'start': 0, 'end': 2, 'quote': 'ab', 'ext': 42},
       'target': {'kind': 'card', 'card': 't'},
       'relation': 'define',
       'preview': 'Term',
@@ -125,12 +126,8 @@ void main() {
     };
     final d = StudyDocument();
     addTearDown(d.dispose);
-    StudyCard card(String id) => StudyCard(
-      id: id,
-      type: 'text',
-      layer: 'main',
-      rect: const Rect.fromLTWH(0, 0, 300, 220),
-    );
+    StudyCard card(String id) =>
+        StudyCard(id: id, type: 'text', layer: 'main', rect: const Rect.fromLTWH(0, 0, 300, 220));
     d.cards.addAll([
       StudyCard.fromJson({
         ...card('a').json(),
@@ -141,24 +138,11 @@ void main() {
           {'future': 1},
         ],
       }),
-      StudyCard.fromJson({
-        ...card('t').json(),
-        'term_scope': 'space',
-        'term_slug': 'word',
-      }),
+      StudyCard.fromJson({...card('t').json(), 'term_scope': 'space', 'term_slug': 'word'}),
       StudyCard.fromJson({
         ...card('old').json(),
         'generation': 'markdown-annotation',
-        'sources': [
-          StudyAnchor(
-            id: 'src',
-            objectId: 'a',
-            kind: 'text',
-            start: 0,
-            end: 1,
-            quote: 'a',
-          ).json(),
-        ],
+        'sources': [StudyAnchor(id: 'src', objectId: 'a', kind: 'text', start: 0, end: 1, quote: 'a').json()],
       }),
     ]);
     final raw = d.json();
@@ -191,11 +175,7 @@ void main() {
     expect(decoded.cards[1].copy().termSlug, 'word');
   });
   test('new routes preserve encoded words and reject invalid locators', () {
-    for (final uri in [
-      'coursive://card/a',
-      'coursive-app://term/course/%E8%AF%8D',
-      'coursive://quiz/id?q=0',
-    ]) {
+    for (final uri in ['coursive://card/a', 'coursive-app://term/course/%E8%AF%8D', 'coursive://quiz/id?q=0']) {
       expect((CoursiveRef.parse(uri) as LibraryRef).uri.toString(), uri);
     }
     for (final uri in [

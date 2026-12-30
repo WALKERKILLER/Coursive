@@ -2,14 +2,8 @@ import 'fabric_parser.dart';
 
 // Same wire projection as daemon/internal/portable/ui_fallback.go. No
 // widget state, locale or model is consulted while exporting.
-final _unsafe = RegExp(
-  r'!?\[([^\]\n]*)\]\(\s*(?:javascript|data|vbscript):[^)\n]*\)',
-  caseSensitive: false,
-);
-String _clean(String value) => value
-    .replaceAll(fabricMarkers, '')
-    .replaceAllMapped(_unsafe, (m) => m[1]!)
-    .trim();
+final _unsafe = RegExp(r'!?\[([^\]\n]*)\]\(\s*(?:javascript|data|vbscript):[^)\n]*\)', caseSensitive: false);
+String _clean(String value) => value.replaceAll(fabricMarkers, '').replaceAllMapped(_unsafe, (m) => m[1]!).trim();
 
 String portableFabricMarkdown(String text) => replaceFabricBlocks(text, _lower);
 
@@ -36,9 +30,7 @@ String _lower(FabricBlock b) {
   if (b.fallback) return '> ${_clean(b.body).replaceAll('\n', '\n> ')}';
   final title = _clean(b.title);
   if (b.kind == 'ref') {
-    final name = title.isEmpty
-        ? _clean('${b.value("kind")} ${b.value("id")}')
-        : title;
+    final name = title.isEmpty ? _clean('${b.value("kind")} ${b.value("id")}') : title;
     return name.isEmpty ? '' : '**$name**';
   }
   final parts = <String>[if (title.isNotEmpty) '### $title'];
@@ -48,9 +40,7 @@ String _lower(FabricBlock b) {
       final lines = <String>[];
       for (final (i, item) in items.indexed) {
         final pipe = fabricPipe(item);
-        final line = pipe < 0
-            ? item
-            : '**${item.substring(0, pipe).trim()}**: ${item.substring(pipe + 1).trim()}';
+        final line = pipe < 0 ? item : '**${item.substring(0, pipe).trim()}**: ${item.substring(pipe + 1).trim()}';
         lines.add('${i + 1}. $line');
       }
       if (lines.isNotEmpty) parts.add(lines.join('\n'));
@@ -61,18 +51,14 @@ String _lower(FabricBlock b) {
       }
       final params = [
         for (final (k, v) in b.fields)
-          if (k.startsWith('param ') || k == 'x' || k == 'mark')
-            '- ${k.replaceFirst("param ", "")}: ${_clean(v)}',
+          if (k.startsWith('param ') || k == 'x' || k == 'mark') '- ${k.replaceFirst("param ", "")}: ${_clean(v)}',
       ];
       if (params.isNotEmpty) parts.add(params.join('\n'));
       parts.addAll(b.values('note').map(_clean));
       parts.addAll(items);
     case 'check':
       for (final (i, q) in fabricQuestions(b).indexed) {
-        final answer = [
-          _clean(q.answer),
-          _clean(q.why),
-        ].where((s) => s.isNotEmpty).join(' — ');
+        final answer = [_clean(q.answer), _clean(q.why)].where((s) => s.isNotEmpty).join(' — ');
         parts.add(
           [
             '${i + 1}. ${_clean(q.prompt)}',
@@ -99,13 +85,7 @@ String _lower(FabricBlock b) {
         }
         return '| ${cells.join(" | ")} |';
       }
-      parts.add(
-        [
-          row(cols),
-          '|${" --- |" * cols.length}',
-          for (final item in items) row(fabricCells(item)),
-        ].join('\n'),
-      );
+      parts.add([row(cols), '|${" --- |" * cols.length}', for (final item in items) row(fabricCells(item))].join('\n'));
       final verdict = _clean(b.value('verdict'));
       if (verdict.isNotEmpty) parts.add('> $verdict');
     case 'flow':

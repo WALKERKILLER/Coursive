@@ -91,10 +91,8 @@ Future<void> openCanvasMenu(CanvasScope scope, {BuildContext? anchor, Offset? at
 
 // Popup routes do not perform a backdrop blur. Pre-composite the glass tint
 // so text on the paper cannot bleed through a menu.
-Color canvasMenuFill(BuildContext context) => Color.alphaBlend(
-  GlassSurface.fillOf(context, depth: GlassDepth.float),
-  Theme.of(context).colorScheme.surface,
-);
+Color canvasMenuFill(BuildContext context) =>
+    Color.alphaBlend(GlassSurface.fillOf(context, depth: GlassDepth.float), Theme.of(context).colorScheme.surface);
 
 ShapeBorder canvasMenuShape(BuildContext context) => RoundedSuperellipseBorder(
   borderRadius: Corners.all(Corners.lg),
@@ -129,8 +127,7 @@ PopupMenuItem<String> canvasMenuItem(BuildContext context, CanvasAction action, 
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(action.label, style: theme.textTheme.bodyMedium?.copyWith(color: foreground)),
-              if (reason != null)
-                Text(reason, style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+              if (reason != null) Text(reason, style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
             ],
           ),
         ),

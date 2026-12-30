@@ -1,4 +1,5 @@
 import 'video_recovery.dart';
+
 import 'dart:ui' show PointerDeviceKind;
 import 'dart:async';
 
@@ -73,26 +74,28 @@ class PlayerViewState extends State<PlayerView> {
   void initState() {
     super.initState();
     ctl.attachView();
-    _wasPlaying=ctl.playing;
+    _wasPlaying = ctl.playing;
     ctl.addListener(_playState);
     _bump();
   }
-  bool _wasPlaying=false;
-  final _controlPointers=<int>{};
-  void _playState(){
-    if (_wasPlaying==ctl.playing) return;
-    _wasPlaying=ctl.playing;
+
+  bool _wasPlaying = false;
+  final _controlPointers = <int>{};
+  void _playState() {
+    if (_wasPlaying == ctl.playing) return;
+    _wasPlaying = ctl.playing;
     _bump();
   }
+
   @override
-  void didUpdateWidget(PlayerView oldWidget){
+  void didUpdateWidget(PlayerView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if(oldWidget.ctl!=ctl){
+    if (oldWidget.ctl != ctl) {
       oldWidget.ctl.removeListener(_playState);
       oldWidget.ctl.detachView();
       ctl.attachView();
       ctl.addListener(_playState);
-      _wasPlaying=ctl.playing;
+      _wasPlaying = ctl.playing;
       _bump();
     }
   }
@@ -163,8 +166,7 @@ class PlayerViewState extends State<PlayerView> {
     final prefs = context.watch<UiPrefs>();
     final cardHold = VideoCardHoldScope.maybeOf(context);
     final mobile =
-        Theme.of(context).platform == TargetPlatform.android ||
-        Theme.of(context).platform == TargetPlatform.iOS;
+        Theme.of(context).platform == TargetPlatform.android || Theme.of(context).platform == TargetPlatform.iOS;
     return ListenableBuilder(
       listenable: ctl,
       builder: (context, _) {
@@ -189,22 +191,26 @@ class PlayerViewState extends State<PlayerView> {
           children: [
             const ColoredBox(color: Colors.black),
             if (ctl.video == null && widget.posterUrl != null)
-              Image.network(widget.posterUrl!, fit: BoxFit.contain, cacheWidth: 640,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink()),
-            if (ctl.video != null) Video(
-              controller: ctl.video!,
-              controls: NoVideoControls as VideoControlsBuilder?,
-              fill: Colors.black,
-              wakelock: true,
-            ),
+              Image.network(
+                widget.posterUrl!,
+                fit: BoxFit.contain,
+                cacheWidth: 640,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            if (ctl.video != null)
+              Video(
+                controller: ctl.video!,
+                controls: NoVideoControls as VideoControlsBuilder?,
+                fill: Colors.black,
+                wakelock: true,
+              ),
             // Picture gestures sit below the playback controls.
             VideoCardHoldRegion(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (details) {
                   if (cardHold?.writing == true &&
-                      (details.kind == PointerDeviceKind.stylus ||
-                          details.kind == PointerDeviceKind.invertedStylus)) {
+                      (details.kind == PointerDeviceKind.stylus || details.kind == PointerDeviceKind.invertedStylus)) {
                     return;
                   }
                   if (mobile) {
@@ -257,19 +263,13 @@ class PlayerViewState extends State<PlayerView> {
                         }
                         setState(() {
                           if (_horizontal) {
-                            final span = (ctl.duration.inMilliseconds)
-                                .clamp(60000, 600000)
-                                .toDouble();
-                            _dragSeekMs =
-                                (_dragSeekMs! + d.delta.dx / size.width * span)
-                                    .clamp(
-                                      0,
-                                      ctl.duration.inMilliseconds.toDouble(),
-                                    );
+                            final span = (ctl.duration.inMilliseconds).clamp(60000, 600000).toDouble();
+                            _dragSeekMs = (_dragSeekMs! + d.delta.dx / size.width * span).clamp(
+                              0,
+                              ctl.duration.inMilliseconds.toDouble(),
+                            );
                           } else {
-                            _dragVol =
-                                (_dragVol! - d.delta.dy / size.height * 150)
-                                    .clamp(0, 100);
+                            _dragVol = (_dragVol! - d.delta.dy / size.height * 150).clamp(0, 100);
                             ctl.setVolume(_dragVol!);
                           }
                         });
@@ -329,17 +329,12 @@ class PlayerViewState extends State<PlayerView> {
                 right: 24,
                 bottom: widget.embedded ? 10 : (showUi ? 152 : 28),
                 child: IgnorePointer(
-                  child: _Subtitle(
-                    ctl: ctl,
-                    scale: prefs.subtitleScale * (widget.fullscreen ? 1.25 : 1),
-                  ),
+                  child: _Subtitle(ctl: ctl, scale: prefs.subtitleScale * (widget.fullscreen ? 1.25 : 1)),
                 ),
               ),
             // Buffering
             if (ctl.buffering && ctl.error == null)
-              const Center(
-                child: IgnorePointer(child: ExpressiveLoader(size: 56)),
-              ),
+              const Center(child: IgnorePointer(child: ExpressiveLoader(size: 56))),
             if (ctl.error != null)
               Center(
                 child: _ErrorBox(text: ctl.error!, onRetry: ctl.retryPlayback),
@@ -355,17 +350,12 @@ class PlayerViewState extends State<PlayerView> {
                     duration: Motion.durationOf(context, Motion.short4),
                     transitionBuilder: (c, a) => FadeTransition(
                       opacity: a,
-                      child: ScaleTransition(
-                        scale: Tween(begin: 0.8, end: 1.0).animate(a),
-                        child: c,
-                      ),
+                      child: ScaleTransition(scale: Tween(begin: 0.8, end: 1.0).animate(a), child: c),
                     ),
                     child: ctl.boosting
                         ? _Pill(
                             icon: Icons.fast_forward_rounded,
-                            text: l10n.playerBoosting(
-                              speedLabel(prefs.boostSpeed),
-                            ),
+                            text: l10n.playerBoosting(speedLabel(prefs.boostSpeed)),
                             key: const ValueKey('b'),
                           )
                         : const SizedBox.shrink(),
@@ -382,8 +372,7 @@ class PlayerViewState extends State<PlayerView> {
                       ? _Pill(
                           key: const ValueKey('ds'),
                           icon: Icons.swap_horiz_rounded,
-                          text:
-                              '${fmtClock(_dragSeekMs!.round())} / ${fmtClock(ctl.duration.inMilliseconds)}',
+                          text: '${fmtClock(_dragSeekMs!.round())} / ${fmtClock(ctl.duration.inMilliseconds)}',
                           big: true,
                         )
                       : _dragVol != null
@@ -394,12 +383,7 @@ class PlayerViewState extends State<PlayerView> {
                           big: true,
                         )
                       : _toast != null
-                      ? _Pill(
-                          key: ValueKey(_toast),
-                          icon: _toastIcon!,
-                          text: _toast!,
-                          big: true,
-                        )
+                      ? _Pill(key: ValueKey(_toast), icon: _toastIcon!, text: _toast!, big: true)
                       : const SizedBox.shrink(),
                 ),
               ),
@@ -418,10 +402,7 @@ class PlayerViewState extends State<PlayerView> {
                 transitionBuilder: (c, a) => FadeTransition(
                   opacity: a,
                   child: SlideTransition(
-                    position: Tween(
-                      begin: const Offset(-0.15, 0),
-                      end: Offset.zero,
-                    ).animate(a),
+                    position: Tween(begin: const Offset(-0.15, 0), end: Offset.zero).animate(a),
                     child: c,
                   ),
                 ),
@@ -447,21 +428,14 @@ class PlayerViewState extends State<PlayerView> {
                   child: VideoCardControls(child: _topBar(context)),
                 ),
               ),
-              _fade(
-                showUi,
-                Align(alignment: Alignment.bottomCenter, child: controls),
-              ),
+              _fade(showUi, Align(alignment: Alignment.bottomCenter, child: controls)),
             ],
           ],
         );
         return MouseRegion(
-          cursor: widget.embedded || showUi
-              ? MouseCursor.defer
-              : SystemMouseCursors.none,
+          cursor: widget.embedded || showUi ? MouseCursor.defer : SystemMouseCursors.none,
           onHover: (_) => _bump(),
-          child: widget.embedded
-              ? _EmbeddedVideoFrame(picture: picture, controls: controls)
-              : picture,
+          child: widget.embedded ? _EmbeddedVideoFrame(picture: picture, controls: controls) : picture,
         );
       },
     );
@@ -504,14 +478,34 @@ class PlayerViewState extends State<PlayerView> {
                   switchInCurve: Motion.emphasizedDecelerate,
                   transitionBuilder: (child, a) => FadeTransition(
                     opacity: a,
-                    child: SlideTransition(position: Tween(begin: const Offset(0, 0.4), end: Offset.zero).animate(a), child: child),
+                    child: SlideTransition(
+                      position: Tween(begin: const Offset(0, 0.4), end: Offset.zero).animate(a),
+                      child: child,
+                    ),
                   ),
-                  child: Row(key: ValueKey(i), mainAxisSize: MainAxisSize.min, children: [
-                    Text('${i + 1}/${ctl.chapters.length}', style: tt.labelMedium?.copyWith(color: Colors.white60, fontFeatures: const [FontFeature.tabularFigures()])),
-                    const SizedBox(width: Space.sm),
-                    Flexible(child: Text(c.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.labelLarge?.copyWith(color: Colors.white))),
-                    const Icon(Icons.chevron_right_rounded, size: 18, color: Colors.white70),
-                  ]),
+                  child: Row(
+                    key: ValueKey(i),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${i + 1}/${ctl.chapters.length}',
+                        style: tt.labelMedium?.copyWith(
+                          color: Colors.white60,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(width: Space.sm),
+                      Flexible(
+                        child: Text(
+                          c.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: tt.labelLarge?.copyWith(color: Colors.white),
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right_rounded, size: 18, color: Colors.white70),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -522,9 +516,14 @@ class PlayerViewState extends State<PlayerView> {
   }
 
   Widget _fade(bool show, Widget child) => IgnorePointer(
-        ignoring: !show,
-        child: AnimatedOpacity(opacity: show ? 1 : 0, duration: show ? Motion.short4 : Motion.medium2, curve: Motion.standard, child: child),
-      );
+    ignoring: !show,
+    child: AnimatedOpacity(
+      opacity: show ? 1 : 0,
+      duration: show ? Motion.short4 : Motion.medium2,
+      curve: Motion.standard,
+      child: child,
+    ),
+  );
 
   Widget _topBar(BuildContext context) {
     final tt = Theme.of(context).textTheme;
@@ -536,32 +535,54 @@ class PlayerViewState extends State<PlayerView> {
       padding: const EdgeInsets.fromLTRB(Space.sm, Space.sm, Space.sm, Space.xl),
       child: SafeArea(
         bottom: false,
-        child: Row(children: [
-          if (widget.onBack != null) IconButton(onPressed: widget.onBack, icon: const Icon(Icons.arrow_back_rounded), color: Colors.white, tooltip: l10n.commonBack),
-          const SizedBox(width: Space.xs),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(l?.shortTitle ?? ctl.source?.label ?? '', style: tt.titleMedium?.copyWith(color: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
-              if (ctl.course != null)
-                Text(ctl.course!.title, style: tt.bodySmall?.copyWith(color: Colors.white70), maxLines: 1, overflow: TextOverflow.ellipsis),
-            ]),
-          ),
-          if (ctl.sources.length > 1) _sourcePicker(context),
-          if (widget.onCanvas != null)
-            IconButton(
-              tooltip: l10n.playerToCanvas,
-              onPressed: widget.onCanvas,
-              color: Colors.white,
-              icon: const Icon(Icons.dashboard_customize_outlined),
+        child: Row(
+          children: [
+            if (widget.onBack != null)
+              IconButton(
+                onPressed: widget.onBack,
+                icon: const Icon(Icons.arrow_back_rounded),
+                color: Colors.white,
+                tooltip: l10n.commonBack,
+              ),
+            const SizedBox(width: Space.xs),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l?.shortTitle ?? ctl.source?.label ?? '',
+                    style: tt.titleMedium?.copyWith(color: Colors.white),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (ctl.course != null)
+                    Text(
+                      ctl.course!.title,
+                      style: tt.bodySmall?.copyWith(color: Colors.white70),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
+              ),
             ),
-          if (widget.onTogglePanel != null)
-            IconButton(
-              tooltip: widget.panelOpen == true ? l10n.playerCollapsePanel : l10n.playerExpandPanel,
-              onPressed: widget.onTogglePanel,
-              color: Colors.white,
-              icon: Icon(widget.panelOpen == true ? Icons.view_sidebar_rounded : Icons.view_sidebar_outlined),
-            ),
-        ]),
+            if (ctl.sources.length > 1) _sourcePicker(context),
+            if (widget.onCanvas != null)
+              IconButton(
+                tooltip: l10n.playerToCanvas,
+                onPressed: widget.onCanvas,
+                color: Colors.white,
+                icon: const Icon(Icons.dashboard_customize_outlined),
+              ),
+            if (widget.onTogglePanel != null)
+              IconButton(
+                tooltip: widget.panelOpen == true ? l10n.playerCollapsePanel : l10n.playerExpandPanel,
+                onPressed: widget.onTogglePanel,
+                color: Colors.white,
+                icon: Icon(widget.panelOpen == true ? Icons.view_sidebar_rounded : Icons.view_sidebar_outlined),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -585,7 +606,11 @@ class PlayerViewState extends State<PlayerView> {
         SubmenuButton(
           leadingIcon: const Icon(Icons.picture_in_picture_alt_rounded),
           menuChildren: [
-            MenuItemButton(onPressed: () => ctl.setPip(null), leadingIcon: Icon(ctl.pipIdx == null ? Icons.check_rounded : null), child: Text(l10n.commonClose)),
+            MenuItemButton(
+              onPressed: () => ctl.setPip(null),
+              leadingIcon: Icon(ctl.pipIdx == null ? Icons.check_rounded : null),
+              child: Text(l10n.commonClose),
+            ),
             for (var i = 0; i < ctl.sources.length; i++)
               if (i != ctl.sourceIdx && !ctl.sources[i].local)
                 MenuItemButton(
@@ -611,11 +636,7 @@ class PlayerViewState extends State<PlayerView> {
       decoration: BoxDecoration(
         gradient: widget.embedded
             ? null
-            : const LinearGradient(
-                begin: Alignment.bottomCenter,
-                end: Alignment.topCenter,
-                colors: _scrim,
-              ),
+            : const LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: _scrim),
       ),
       child: SafeArea(
         top: false,
@@ -632,8 +653,7 @@ class PlayerViewState extends State<PlayerView> {
                 track: SeekBar(ctl: ctl, onInteract: _bump),
                 clock: ValueListenableBuilder(
                   valueListenable: ctl.position,
-                  builder: (_, p, _) =>
-                      recordingTime(p.inMilliseconds, ctl.duration.inMilliseconds),
+                  builder: (_, p, _) => recordingTime(p.inMilliseconds, ctl.duration.inMilliseconds),
                 ),
                 playing: ctl.playing,
                 onPlay: ctl.togglePlayback,
@@ -648,10 +668,7 @@ class PlayerViewState extends State<PlayerView> {
                     : () async {
                         final bookmark = await ctl.addBookmark();
                         if (mounted && bookmark != null) {
-                          toast(
-                            l10n.playerBookmarkAdded(fmtClock(bookmark.tMs)),
-                            Icons.bookmark_added_rounded,
-                          );
+                          toast(l10n.playerBookmarkAdded(fmtClock(bookmark.tMs)), Icons.bookmark_added_rounded);
                         }
                       },
                 onMenuOpen: () => _menuOpen = true,
@@ -702,10 +719,20 @@ class _Subtitle extends StatelessWidget {
                 : Container(
                     key: ValueKey(seg.idx),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.62), borderRadius: BorderRadius.circular(Corners.sm)),
-                    child: Text(seg.text,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.white, fontSize: 17 * scale, height: 1.35, fontWeight: FontWeight.w500)),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.62),
+                      borderRadius: BorderRadius.circular(Corners.sm),
+                    ),
+                    child: Text(
+                      seg.text,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 17 * scale,
+                        height: 1.35,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
           ),
         );
@@ -717,7 +744,13 @@ class _Subtitle extends StatelessWidget {
 /// "Resumed from mm:ss · 从头播放", with a hairline that runs out as the
 /// prompt times out.
 class _ResumePrompt extends StatelessWidget {
-  const _ResumePrompt({super.key, required this.fromMs, required this.duration, required this.onRestart, required this.onClose});
+  const _ResumePrompt({
+    super.key,
+    required this.fromMs,
+    required this.duration,
+    required this.onRestart,
+    required this.onClose,
+  });
   final int fromMs;
   final Duration duration;
   final VoidCallback onRestart, onClose;
@@ -735,40 +768,55 @@ class _ResumePrompt extends StatelessWidget {
       color: const Color(0xE6202124),
       borderRadius: BorderRadius.circular(Corners.md),
       clipBehavior: Clip.antiAlias,
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Space.lg, Space.xs, Space.xs, Space.xs),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.history_rounded, size: 18, color: Colors.white70),
-            const SizedBox(width: Space.sm),
-            Flexible(
-              child: Text(l10n.playerResumedFrom(fmtClock(fromMs)), maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.bodyMedium?.copyWith(color: Colors.white)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.lg, Space.xs, Space.xs, Space.xs),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.history_rounded, size: 18, color: Colors.white70),
+                const SizedBox(width: Space.sm),
+                Flexible(
+                  child: Text(
+                    l10n.playerResumedFrom(fmtClock(fromMs)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tt.bodyMedium?.copyWith(color: Colors.white),
+                  ),
+                ),
+                const SizedBox(width: Space.sm),
+                TextButton(
+                  onPressed: onRestart,
+                  style: TextButton.styleFrom(foregroundColor: cs.inversePrimary, visualDensity: VisualDensity.compact),
+                  child: Text(l10n.playerStartOver),
+                ),
+                IconButton(
+                  tooltip: l10n.commonClose,
+                  onPressed: onClose,
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 18,
+                  color: Colors.white70,
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
             ),
-            const SizedBox(width: Space.sm),
-            TextButton(
-              onPressed: onRestart,
-              style: TextButton.styleFrom(foregroundColor: cs.inversePrimary, visualDensity: VisualDensity.compact),
-              child: Text(l10n.playerStartOver),
-            ),
-            IconButton(
-              tooltip: l10n.commonClose,
-              onPressed: onClose,
-              visualDensity: VisualDensity.compact,
-              iconSize: 18,
-              color: Colors.white70,
-              icon: const Icon(Icons.close_rounded),
-            ),
-          ]),
-        ),
-        TweenAnimationBuilder<double>(
-          tween: Tween(begin: 1, end: 0),
-          duration: duration,
-          builder: (_, v, _) => Align(
-            alignment: Alignment.centerLeft,
-            child: FractionallySizedBox(widthFactor: v, child: Container(height: 2, color: cs.inversePrimary.withValues(alpha: 0.7))),
           ),
-        ),
-      ]),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 1, end: 0),
+            duration: duration,
+            builder: (_, v, _) => Align(
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: v,
+                child: Container(height: 2, color: cs.inversePrimary.withValues(alpha: 0.7)),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -780,7 +828,12 @@ class _EmbeddedVideoFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: const Color(0xff16181c),
-    child: Column(children: [Expanded(child: picture), controls]),
+    child: Column(
+      children: [
+        Expanded(child: picture),
+        controls,
+      ],
+    ),
   );
 }
 
@@ -855,14 +908,28 @@ class _Pill extends StatelessWidget {
   final bool big;
   @override
   Widget build(BuildContext context) => Container(
-        padding: EdgeInsets.symmetric(horizontal: big ? 18 : 14, vertical: big ? 10 : 6),
-        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.66), borderRadius: BorderRadius.circular(Corners.full)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, color: Colors.white, size: big ? 22 : 18),
-          const SizedBox(width: 8),
-          Text(text, style: TextStyle(color: Colors.white, fontSize: big ? 16 : 14, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
-        ]),
-      );
+    padding: EdgeInsets.symmetric(horizontal: big ? 18 : 14, vertical: big ? 10 : 6),
+    decoration: BoxDecoration(
+      color: Colors.black.withValues(alpha: 0.66),
+      borderRadius: BorderRadius.circular(Corners.full),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: Colors.white, size: big ? 22 : 18),
+        const SizedBox(width: 8),
+        Text(
+          text,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: big ? 16 : 14,
+            fontWeight: FontWeight.w500,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _ErrorBox extends StatelessWidget {
@@ -871,19 +938,35 @@ class _ErrorBox extends StatelessWidget {
   final VoidCallback onRetry;
   @override
   Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(maxWidth: 420),
-        padding: const EdgeInsets.all(Space.xl),
-        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(Corners.xl)),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.error_outline_rounded, color: Colors.white, size: 36),
-          const SizedBox(height: Space.md),
-          Text(l10n.playerError, style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.white)),
-          const SizedBox(height: Space.xs),
-          Text(text, style: const TextStyle(color: Colors.white70), textAlign: TextAlign.center, maxLines: 4, overflow: TextOverflow.ellipsis),
-          const SizedBox(height: Space.lg),
-          FilledButton.tonalIcon(onPressed: onRetry, icon: const Icon(Icons.refresh_rounded), label: Text(l10n.playerReload)),
-        ]),
-      );
+    constraints: const BoxConstraints(maxWidth: 420),
+    padding: const EdgeInsets.all(Space.xl),
+    decoration: BoxDecoration(
+      color: Colors.black.withValues(alpha: 0.7),
+      borderRadius: BorderRadius.circular(Corners.xl),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.error_outline_rounded, color: Colors.white, size: 36),
+        const SizedBox(height: Space.md),
+        Text(l10n.playerError, style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.white)),
+        const SizedBox(height: Space.xs),
+        Text(
+          text,
+          style: const TextStyle(color: Colors.white70),
+          textAlign: TextAlign.center,
+          maxLines: 4,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: Space.lg),
+        FilledButton.tonalIcon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh_rounded),
+          label: Text(l10n.playerReload),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Draggable floating second camera that snaps to the nearest corner.
@@ -901,53 +984,69 @@ class _PipWindowState extends State<_PipWindow> {
   Offset? _drag;
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, c) {
-      final w = (c.maxWidth * 0.26).clamp(160.0, 360.0);
-      final h = w * 9 / 16;
-      const m = 16.0;
-      final base = Offset(
-        _corner.x < 0 ? m : c.maxWidth - w - m,
-        _corner.y < 0 ? 72 : c.maxHeight - h - 112,
-      );
-      final pos = _drag ?? base;
-      return Stack(children: [
-        AnimatedPositioned(
-          duration: _drag == null ? Motion.medium4 : Duration.zero,
-          curve: Motion.emphasized,
-          left: pos.dx,
-          top: pos.dy,
-          width: w,
-          height: h,
-          child: GestureDetector(
-            onPanStart: (_) => setState(() => _drag = base),
-            onPanUpdate: (d) => setState(() => _drag = _drag! + d.delta),
-            onPanEnd: (_) => setState(() {
-              final cx = _drag!.dx + w / 2, cy = _drag!.dy + h / 2;
-              _corner = Alignment(cx < c.maxWidth / 2 ? -1 : 1, cy < c.maxHeight / 2 ? -1 : 1);
-              _drag = null;
-            }),
-            child: Material(
-              elevation: 6,
-              color: Colors.black,
-              borderRadius: BorderRadius.circular(Corners.lg),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(fit: StackFit.expand, children: [
-                Video(controller: widget.controller, controls: NoVideoControls as VideoControlsBuilder?, wakelock: false),
-                Positioned(
-                  left: 8,
-                  top: 6,
-                  child: Text(widget.label, style: const TextStyle(color: Colors.white, fontSize: 12, shadows: [Shadow(blurRadius: 4)])),
+    return LayoutBuilder(
+      builder: (context, c) {
+        final w = (c.maxWidth * 0.26).clamp(160.0, 360.0);
+        final h = w * 9 / 16;
+        const m = 16.0;
+        final base = Offset(_corner.x < 0 ? m : c.maxWidth - w - m, _corner.y < 0 ? 72 : c.maxHeight - h - 112);
+        final pos = _drag ?? base;
+        return Stack(
+          children: [
+            AnimatedPositioned(
+              duration: _drag == null ? Motion.medium4 : Duration.zero,
+              curve: Motion.emphasized,
+              left: pos.dx,
+              top: pos.dy,
+              width: w,
+              height: h,
+              child: GestureDetector(
+                onPanStart: (_) => setState(() => _drag = base),
+                onPanUpdate: (d) => setState(() => _drag = _drag! + d.delta),
+                onPanEnd: (_) => setState(() {
+                  final cx = _drag!.dx + w / 2, cy = _drag!.dy + h / 2;
+                  _corner = Alignment(cx < c.maxWidth / 2 ? -1 : 1, cy < c.maxHeight / 2 ? -1 : 1);
+                  _drag = null;
+                }),
+                child: Material(
+                  elevation: 6,
+                  color: Colors.black,
+                  borderRadius: BorderRadius.circular(Corners.lg),
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Video(
+                        controller: widget.controller,
+                        controls: NoVideoControls as VideoControlsBuilder?,
+                        wakelock: false,
+                      ),
+                      Positioned(
+                        left: 8,
+                        top: 6,
+                        child: Text(
+                          widget.label,
+                          style: const TextStyle(color: Colors.white, fontSize: 12, shadows: [Shadow(blurRadius: 4)]),
+                        ),
+                      ),
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        child: IconButton(
+                          onPressed: widget.onClose,
+                          iconSize: 18,
+                          color: Colors.white,
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                Positioned(
-                  right: 0,
-                  top: 0,
-                  child: IconButton(onPressed: widget.onClose, iconSize: 18, color: Colors.white, icon: const Icon(Icons.close_rounded)),
-                ),
-              ]),
+              ),
             ),
-          ),
-        ),
-      ]);
-    });
+          ],
+        );
+      },
+    );
   }
 }

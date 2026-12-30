@@ -129,15 +129,15 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
       canvasScope.input.cancelInteraction();
       return KeyEventResult.handled;
     }
-    return canvasShortcut(canvasScope, event.logicalKey, early: true)
-        ? KeyEventResult.handled
-        : KeyEventResult.ignored;
+    return canvasShortcut(canvasScope, event.logicalKey, early: true) ? KeyEventResult.handled : KeyEventResult.ignored;
   }
 
   bool _cancelFit(LogicalKeyboardKey key) {
     final keys = HardwareKeyboard.instance;
     if (key != LogicalKeyboardKey.escape &&
-        !(key == LogicalKeyboardKey.keyZ && !keys.isShiftPressed && !keys.isAltPressed &&
+        !(key == LogicalKeyboardKey.keyZ &&
+            !keys.isShiftPressed &&
+            !keys.isAltPressed &&
             (keys.isControlPressed || keys.isMetaPressed))) {
       return false;
     }
@@ -163,8 +163,7 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
       canvasScope.edits.dismissConnection();
       return true;
     }
-    if (e.logicalKey == LogicalKeyboardKey.escape &&
-        canvasScope.drawer.panelKey.currentState?.expanded == true) {
+    if (e.logicalKey == LogicalKeyboardKey.escape && canvasScope.drawer.panelKey.currentState?.expanded == true) {
       canvasScope.drawer.panelKey.currentState?.dismiss();
       return true;
     }
@@ -349,8 +348,7 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
                           child: FabricSideScroll(child: navigation),
                         ),
                       ),
-                      if (canvasScope.drawer.panelKey.currentState?.expanded != true)
-                        const SizedBox(width: 128),
+                      if (canvasScope.drawer.panelKey.currentState?.expanded != true) const SizedBox(width: 128),
                       actions,
                     ],
                   ),
@@ -450,14 +448,8 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
       _topAction(l10n.studyLayers, Icons.layers_outlined, _run('layers')),
       _topAction(l10n.canvasPaper, Icons.wallpaper_outlined, _run('paper')),
       if (canvasScope.repository.remotePending) ...[
-        TextButton(
-          onPressed: () => canvasScope.repository.resolveRemote(true),
-          child: Text(l10n.canvasKeepLocal),
-        ),
-        TextButton(
-          onPressed: () => canvasScope.repository.resolveRemote(false),
-          child: Text(l10n.canvasUseRemote),
-        ),
+        TextButton(onPressed: () => canvasScope.repository.resolveRemote(true), child: Text(l10n.canvasKeepLocal)),
+        TextButton(onPressed: () => canvasScope.repository.resolveRemote(false), child: Text(l10n.canvasUseRemote)),
       ],
     ];
   }
@@ -653,9 +645,7 @@ class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCard
                               : Icons.description_outlined,
                         ),
                         title: Text(
-                          canvasScope.scene.cardHeader(card).isEmpty
-                              ? card.type
-                              : canvasScope.scene.cardHeader(card),
+                          canvasScope.scene.cardHeader(card).isEmpty ? card.type : canvasScope.scene.cardHeader(card),
                           maxLines: 2,
                         ),
                         onTap: () => Navigator.pop<VoidCallback>(c, () => _locateMaterial(card)),

@@ -20,7 +20,16 @@ import { readFile, realpath, stat } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
-import { SCHEMA_ID, SLOT_TARGETS, SOURCE_CAPABILITIES, entryPaths, insidePackage, problems, hostSupportsApi, trimDotSlash } from "../src/plugin-manifest.mjs";
+import {
+	SCHEMA_ID,
+	SLOT_TARGETS,
+	SOURCE_CAPABILITIES,
+	entryPaths,
+	insidePackage,
+	problems,
+	hostSupportsApi,
+	trimDotSlash,
+} from "../src/plugin-manifest.mjs";
 
 const USAGE = `Usage: node agent/scripts/validate-plugin.mjs <plugin-dir | package.json> [options]
 
@@ -131,11 +140,13 @@ async function checkFiles(packageDir, pkg, report) {
 	const c = pkg?.coursive ?? {};
 	for (const [i, runtime] of (Array.isArray(c.runtime) ? c.runtime : []).entries()) {
 		for (const path of entryPaths(runtime?.entry) ?? []) await check(path, `coursive.runtime[${i}].entry`);
-		for (const path of Array.isArray(runtime?.skills) ? runtime.skills : []) await check(path, `coursive.runtime[${i}].skills`);
+		for (const path of Array.isArray(runtime?.skills) ? runtime.skills : [])
+			await check(path, `coursive.runtime[${i}].skills`);
 	}
 	const sources = Array.isArray(c.contributes?.sources) ? c.contributes.sources : [];
 	for (const [i, source] of sources.entries()) {
-		for (const path of entryPaths(source?.executable) ?? []) await check(path, `coursive.contributes.sources[${i}].executable`);
+		for (const path of entryPaths(source?.executable) ?? [])
+			await check(path, `coursive.contributes.sources[${i}].executable`);
 	}
 }
 
@@ -174,7 +185,9 @@ export async function validate(target, { files = false, host = "" } = {}) {
 export function formatReport(report) {
 	const name = `${report.plugin.id || "(no id)"}@${report.plugin.version || "(no version)"}`;
 	if (report.ok) return `${report.manifest}: OK — ${name}, api ${report.plugin.api || "(none)"}`;
-	const lines = [`${report.manifest}: ${report.problems.length} problem${report.problems.length === 1 ? "" : "s"} in ${name}`];
+	const lines = [
+		`${report.manifest}: ${report.problems.length} problem${report.problems.length === 1 ? "" : "s"} in ${name}`,
+	];
 	for (const p of report.problems) {
 		lines.push(`  ${p.path} [${p.code}] ${p.message}`);
 		if (p.hint) lines.push(`    hint: ${p.hint}`);

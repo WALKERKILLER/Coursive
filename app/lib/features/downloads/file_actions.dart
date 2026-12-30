@@ -23,10 +23,7 @@ Future<void> confirmDeleteFiles(
       title: Text(l10n.downloadsDeleteFilesTitle),
       content: Text(l10n.downloadsDeleteFilesBody(what)),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(l10n.commonCancel),
-        ),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.error,
@@ -42,11 +39,7 @@ Future<void> confirmDeleteFiles(
   try {
     final freed = await run();
     if (context.mounted) {
-      showToast(
-        context,
-        l10n.downloadsDeletedFreed(fmtBytes(freed)),
-        kind: ToastKind.success,
-      );
+      showToast(context, l10n.downloadsDeletedFreed(fmtBytes(freed)), kind: ToastKind.success);
     }
   } catch (e) {
     if (context.mounted) {
@@ -57,9 +50,7 @@ Future<void> confirmDeleteFiles(
 
 Future<void> revealLecture(BuildContext context, String lectureId) async {
   try {
-    final r = await context.read<AppState>().api.get(
-      '/api/lectures/$lectureId',
-    ) as Map;
+    final r = await context.read<AppState>().api.get('/api/lectures/$lectureId') as Map;
     final dir = (r['lecture'] as Map)['dir']?.toString() ?? '';
     final root = r['library_root']?.toString() ?? '';
     final ok = dir.isNotEmpty && await openPath(p.join(root, dir));

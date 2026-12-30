@@ -15,16 +15,18 @@ class _FakeApi {
   Future<dynamic> call(String method, String path, [Object? body]) {
     methods.add(method);
     paths.add(path);
-    final sent = body is Map
-        ? body.cast<String, dynamic>()
-        : <String, dynamic>{};
+    final sent = body is Map ? body.cast<String, dynamic>() : <String, dynamic>{};
     bodies.add(sent);
     return answer(sent);
   }
 }
 
-Map<String, dynamic> _ok(Map<String, dynamic> result, {String id = 'req-1'}) =>
-    {'ok': true, 'requestId': id, 'traceId': 'trace-1', 'result': result};
+Map<String, dynamic> _ok(Map<String, dynamic> result, {String id = 'req-1'}) => {
+  'ok': true,
+  'requestId': id,
+  'traceId': 'trace-1',
+  'result': result,
+};
 
 void main() {
   test('the request carries the action contract', () {
@@ -64,12 +66,7 @@ void main() {
     final api = _FakeApi((_) async => _ok(const {}));
     final client = PluginActionClient(call: api.call);
     await client.invoke(
-      PluginActionRequest(
-        pluginId: 'review',
-        actionId: 'refresh',
-        viewId: 'review.main',
-        requestId: 'req-1',
-      ),
+      PluginActionRequest(pluginId: 'review', actionId: 'refresh', viewId: 'review.main', requestId: 'req-1'),
     );
     expect(api.methods, ['POST']);
     expect(api.paths, ['/api/plugin-actions']);
@@ -89,17 +86,9 @@ void main() {
       }),
     );
     final applied = <PluginStatePatch>[];
-    final client = PluginActionClient(
-      call: api.call,
-      onStatePatch: applied.add,
-    );
+    final client = PluginActionClient(call: api.call, onStatePatch: applied.add);
     final outcome = await client.invoke(
-      PluginActionRequest(
-        pluginId: 'review',
-        actionId: 'refresh',
-        viewId: 'review.main',
-        requestId: 'req-1',
-      ),
+      PluginActionRequest(pluginId: 'review', actionId: 'refresh', viewId: 'review.main', requestId: 'req-1'),
     );
     expect(outcome.ok, isTrue);
     expect(applied.single.revision, 4);
@@ -119,10 +108,7 @@ void main() {
     final client = PluginActionClient(call: api.call);
     final view = await client.readState('review', 'review.main');
     expect(api.methods.single, 'GET');
-    expect(
-      api.paths.single,
-      '/api/plugin-actions/state?pluginId=review&viewId=review.main',
-    );
+    expect(api.paths.single, '/api/plugin-actions/state?pluginId=review&viewId=review.main');
     expect(view.revision, 3);
     expect(view.state['page'], 2);
     expect(client.revisionOf('review', 'review.main'), 3);
@@ -131,37 +117,32 @@ void main() {
   test('navigation, a view patch, a notification and a proposal each reach '
       'their callback', () async {
     final seen = <String>[];
-    Future<dynamic> answer(Map<String, dynamic> body) async =>
-        _ok(switch (body['actionId']) {
-          'open' => {
-            'navigation': {
-              'route': 'review.home',
-              'title': '复习',
-              'replace': true,
-            },
-          },
-          'repaint' => {
-            'viewPatch': {
-              'viewId': 'review.main',
-              'revision': 5,
-              'patch': {'title': '新'},
-            },
-          },
-          'sync' => {
-            'notification': {'text': '已同步', 'level': 'warning'},
-          },
-          _ => {
-            'proposal': {
-              'id': 'proposal-1',
-              'pluginId': 'review',
-              'actionId': 'save',
-              'summary': '保存复习卡',
-              'approvalMode': 'ask',
-              'status': 'pending',
-              'preview': {'cardId': 'c-1'},
-            },
-          },
-        });
+    Future<dynamic> answer(Map<String, dynamic> body) async => _ok(switch (body['actionId']) {
+      'open' => {
+        'navigation': {'route': 'review.home', 'title': '复习', 'replace': true},
+      },
+      'repaint' => {
+        'viewPatch': {
+          'viewId': 'review.main',
+          'revision': 5,
+          'patch': {'title': '新'},
+        },
+      },
+      'sync' => {
+        'notification': {'text': '已同步', 'level': 'warning'},
+      },
+      _ => {
+        'proposal': {
+          'id': 'proposal-1',
+          'pluginId': 'review',
+          'actionId': 'save',
+          'summary': '保存复习卡',
+          'approvalMode': 'ask',
+          'status': 'pending',
+          'preview': {'cardId': 'c-1'},
+        },
+      },
+    });
     final api = _FakeApi(answer);
     final client = PluginActionClient(
       call: api.call,
@@ -172,12 +153,7 @@ void main() {
     );
     for (final action in ['open', 'repaint', 'sync', 'save']) {
       await client.invoke(
-        PluginActionRequest(
-          pluginId: 'review',
-          actionId: action,
-          viewId: 'review.main',
-          requestId: 'req-$action',
-        ),
+        PluginActionRequest(pluginId: 'review', actionId: action, viewId: 'review.main', requestId: 'req-$action'),
       );
     }
     expect(seen, [
@@ -211,12 +187,7 @@ void main() {
       onProposal: (_) => dispatched++,
     );
     final outcome = await client.invoke(
-      PluginActionRequest(
-        pluginId: 'review',
-        actionId: 'refresh',
-        viewId: 'review.main',
-        requestId: 'req-1',
-      ),
+      PluginActionRequest(pluginId: 'review', actionId: 'refresh', viewId: 'review.main', requestId: 'req-1'),
     );
     expect(outcome.ok, isFalse);
     expect(outcome.failure?.code, 'revision_conflict');
@@ -235,20 +206,14 @@ void main() {
       });
     });
     var dispatched = 0;
-    final client = PluginActionClient(
-      call: api.call,
-      onNotification: (_) => dispatched++,
-    );
+    final client = PluginActionClient(call: api.call, onNotification: (_) => dispatched++);
     final request = PluginActionRequest(
       pluginId: 'review',
       actionId: 'sync',
       viewId: 'review.main',
       requestId: 'req-1',
     );
-    final both = await Future.wait([
-      client.invoke(request),
-      client.invoke(request),
-    ]);
+    final both = await Future.wait([client.invoke(request), client.invoke(request)]);
     expect(calls, 1);
     expect(dispatched, 1);
     expect(both[0].requestId, both[1].requestId);
@@ -267,11 +232,7 @@ void main() {
         return {
           'ok': false,
           'requestId': 'req-1',
-          'error': {
-            'code': 'deadline_exceeded',
-            'message': '插件动作超时',
-            'recoverable': true,
-          },
+          'error': {'code': 'deadline_exceeded', 'message': '插件动作超时', 'recoverable': true},
         };
       }
       return _ok({
@@ -279,15 +240,8 @@ void main() {
       });
     });
     var dispatched = 0;
-    final client = PluginActionClient(
-      call: api.call,
-      onNotification: (_) => dispatched++,
-    );
-    final request = PluginActionRequest(
-      pluginId: 'review',
-      actionId: 'sync',
-      requestId: 'req-1',
-    );
+    final client = PluginActionClient(call: api.call, onNotification: (_) => dispatched++);
+    final request = PluginActionRequest(pluginId: 'review', actionId: 'sync', requestId: 'req-1');
     final timedOut = await client.invoke(request);
     expect(timedOut.failure?.code, 'deadline_exceeded');
     final retried = await client.invoke(request);
@@ -306,11 +260,7 @@ void main() {
       });
     });
     final client = PluginActionClient(call: api.call);
-    final request = PluginActionRequest(
-      pluginId: 'review',
-      actionId: 'sync',
-      requestId: 'req-1',
-    );
+    final request = PluginActionRequest(pluginId: 'review', actionId: 'sync', requestId: 'req-1');
     await expectLater(client.invoke(request), throwsA(isA<ApiError>()));
     final outcome = await client.invoke(request);
     expect(outcome.ok, isTrue);

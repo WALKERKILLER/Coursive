@@ -39,17 +39,12 @@ Future<void> importCanvasFiles(BuildContext context, List<XFile> files) async {
   Map? last;
   var shared = false;
   for (final file in bundles) {
-    last = await context.read<AppState>().api.importCanvasBundle(
-      file.openRead(),
-      await file.length(),
-    ) as Map;
+    last = await context.read<AppState>().api.importCanvasBundle(file.openRead(), await file.length()) as Map;
     if (!context.mounted) return;
     shared |= last['bundle_mode'] == 'share';
   }
   if (shared) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l10n.bundleSharedImport)),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.bundleSharedImport)));
   }
   if (last != null && files.isEmpty) {
     await openCanvasSummary(context, last);
@@ -57,11 +52,7 @@ Future<void> importCanvasFiles(BuildContext context, List<XFile> files) async {
   }
   if (files.isEmpty) return;
   final title = path.basenameWithoutExtension(files.first.name);
-  await startCanvas(
-    context,
-    title: title.characters.take(100).toString(),
-    files: files,
-  );
+  await startCanvas(context, title: title.characters.take(100).toString(), files: files);
 }
 
 class CanvasGrid extends StatefulWidget {
@@ -94,13 +85,7 @@ class _CanvasGridState extends State<CanvasGrid> {
   void initState() {
     super.initState();
     events = context.read<AppState>().events.listen((e) {
-      if (e.concerns(const {
-        'canvas_changed',
-        'canvas_opened',
-        'sync_done',
-        'notes_changed',
-        'lecture_changed',
-      })) {
+      if (e.concerns(const {'canvas_changed', 'canvas_opened', 'sync_done', 'notes_changed', 'lecture_changed'})) {
         refresh();
       }
     });
@@ -149,8 +134,7 @@ class _CanvasGridState extends State<CanvasGrid> {
         context,
         '${item['title'] ?? l10n.canvasUntitled}',
         CanvasFormat.bundle,
-        (file) =>
-            BundleExporter(api).write(item['id'] as String, file, mode: mode),
+        (file) => BundleExporter(api).write(item['id'] as String, file, mode: mode),
       );
       if (mounted && target != null) {
         showToast(
@@ -189,6 +173,7 @@ class _CanvasGridState extends State<CanvasGrid> {
         void save() {
           if (form.currentState!.validate()) Navigator.pop(c, name.trim());
         }
+
         return AlertDialog(
           title: Text(l10n.commonRename),
           content: Form(
@@ -229,16 +214,9 @@ class _CanvasGridState extends State<CanvasGrid> {
       context: context,
       builder: (c) => AlertDialog(
         title: Text(l10n.canvasDeleteTitle),
-        content: Text(
-          isLecture
-              ? l10n.canvasDeleteLectureBody(title)
-              : l10n.canvasDeleteBody(title),
-        ),
+        content: Text(isLecture ? l10n.canvasDeleteLectureBody(title) : l10n.canvasDeleteBody(title)),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: Text(l10n.commonCancel),
-          ),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l10n.commonCancel)),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(c).colorScheme.error,
@@ -279,20 +257,16 @@ class _CanvasGridState extends State<CanvasGrid> {
         builder: (context, box) {
           // Cards keep a paper-like ratio within whatever height they get.
           final dense = widget.dense;
-          final h = box.maxHeight.isFinite
-              ? box.maxHeight
-              : (dense ? 64.0 : 196.0);
+          final h = box.maxHeight.isFinite ? box.maxHeight : (dense ? 64.0 : 196.0);
           final w = dense ? 228.0 : (h * 1.08).clamp(176.0, 232.0);
           final first = dense ? 176.0 : w;
           return FutureBuilder<List>(
             future: canvases,
             initialData: app.home?.valid == true ? app.home!.canvases : null,
             builder: (context, snap) {
-              final loading =
-                  snap.connectionState != ConnectionState.done && !snap.hasData;
+              final loading = snap.connectionState != ConnectionState.done && !snap.hasData;
               final items = snap.data ?? const [];
-              final count =
-                  1 + (loading ? 2 : items.length) + (snap.hasError ? 1 : 0);
+              final count = 1 + (loading ? 2 : items.length) + (snap.hasError ? 1 : 0);
               return SizedBox(
                 height: h,
                 child: HorizontalScroller(
@@ -325,10 +299,7 @@ class _CanvasGridState extends State<CanvasGrid> {
                         );
                       }
                       if (loading) {
-                        return SizedBox(
-                          width: w,
-                          child: const CanvasCardSkeleton(),
-                        );
+                        return SizedBox(width: w, child: const CanvasCardSkeleton());
                       }
                       if (i > items.length) {
                         return Center(

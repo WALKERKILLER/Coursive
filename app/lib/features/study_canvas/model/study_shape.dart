@@ -59,10 +59,7 @@ class StudyShape {
         control = index == 2
             ? target * 2 - (a + b) / 2
             : (a + b) / 2 +
-                  _rotate(
-                        mid * 2 - (start + _tip),
-                        (b - a).direction - (_tip - start).direction,
-                      ) *
+                  _rotate(mid * 2 - (start + _tip), (b - a).direction - (_tip - start).direction) *
                       ((b - a).distance / (_tip - start).distance);
       }
       final shaft = _shaft(a, b, control);
@@ -85,8 +82,7 @@ class StudyShape {
       if (v.distanceSquared < .000001) return this;
       final factor = (_dot(target - c, v) / v.distanceSquared).clamp(.1, 10.0);
       return StudyShape('ellipse', [
-        for (final p in points)
-          p + v * ((factor - 1) * _dot(p - c, v) / v.distanceSquared),
+        for (final p in points) p + v * ((factor - 1) * _dot(p - c, v) / v.distanceSquared),
       ]);
     }
     final next = points.toList()..[index] = target;
@@ -104,9 +100,7 @@ class StudyShape {
     if (from.distance < 1) return points;
     final scale = (to.distance / from.distance).clamp(.2, 5.0);
     final angle = to.direction - from.direction;
-    return [
-      for (final p in points) center + _rotate(p - center, angle) * scale,
-    ];
+    return [for (final p in points) center + _rotate(p - center, angle) * scale];
   }
 
   /// Match path length and traversal direction before animating. A loop may
@@ -120,14 +114,10 @@ class StudyShape {
       if (distance(i) < distance(first)) first = i;
     }
     final direction = _area(original) * _area(ring) < 0 ? -1 : 1;
-    return [
-      for (var i = 0; i < ring.length; i++)
-        ring[(first + i * direction) % ring.length],
-    ];
+    return [for (var i = 0; i < ring.length; i++) ring[(first + i * direction) % ring.length]];
   }
 
-  static List<Offset> transitionSource(List<Offset> points) =>
-      _resample(points, 96);
+  static List<Offset> transitionSource(List<Offset> points) => _resample(points, 96);
 }
 
 typedef _Fit = ({StudyShape shape, double cost});
@@ -135,11 +125,7 @@ typedef _Fit = ({StudyShape shape, double cost});
 /// Distances are in world units. Scores use the trace diameter and a small
 /// screen-space noise floor, so zoom cannot promote a tiny mark into a shape.
 StudyShape? recognizeStudyShape(List<Offset> input, {double zoom = 1}) {
-  if (input.length < 3 ||
-      input.length > 20000 ||
-      !zoom.isFinite ||
-      zoom <= 0 ||
-      input.any((p) => !p.isFinite)) {
+  if (input.length < 3 || input.length > 20000 || !zoom.isFinite || zoom <= 0 || input.any((p) => !p.isFinite)) {
     return null;
   }
   final samples = _resample(_despike(input, zoom), 193);
@@ -148,10 +134,7 @@ StudyShape? recognizeStudyShape(List<Offset> input, {double zoom = 1}) {
   if (!d.isFinite || d * zoom < 28) return null;
   final length = _length(samples);
   if (length > d * 4.2) return null;
-  final candidates = <_Fit>[
-    ..._openFits(samples, zoom),
-    ?_fitArrow(samples, d, zoom),
-  ];
+  final candidates = <_Fit>[..._openFits(samples, zoom), ?_fitArrow(samples, d, zoom)];
   if (length >= d * 1.65) {
     final loop = _close(samples, d, zoom);
     if (loop != null) {
@@ -204,10 +187,7 @@ _Line _line(List<Offset> points) {
     }
     final angle = .5 * math.atan2(2 * xy, xx - yy);
     final axis = Offset.fromDirection(angle);
-    return (
-      center: mean,
-      axis: _dot(axis, trace.last - trace.first) < 0 ? -axis : axis,
-    );
+    return (center: mean, axis: _dot(axis, trace.last - trace.first) < 0 ? -axis : axis);
   }
 
   final initial = regress(points);
@@ -229,19 +209,12 @@ List<Offset> _resample(List<Offset> points, int count) {
   var edge = 1, passed = 0.0;
   for (var i = 1; i < count - 1; i++) {
     final target = length * i / (count - 1);
-    while (edge < points.length - 1 &&
-        passed + (points[edge] - points[edge - 1]).distance < target) {
+    while (edge < points.length - 1 && passed + (points[edge] - points[edge - 1]).distance < target) {
       passed += (points[edge] - points[edge - 1]).distance;
       edge++;
     }
     final d = (points[edge] - points[edge - 1]).distance;
-    result.add(
-      Offset.lerp(
-        points[edge - 1],
-        points[edge],
-        d < .001 ? 0 : ((target - passed) / d).clamp(0, 1),
-      )!,
-    );
+    result.add(Offset.lerp(points[edge - 1], points[edge], d < .001 ? 0 : ((target - passed) / d).clamp(0, 1))!);
   }
   return [...result, points.last];
 }
@@ -249,8 +222,7 @@ List<Offset> _resample(List<Offset> points, int count) {
 double _segmentDistance(Offset p, Offset a, Offset b) {
   final d = b - a;
   if (d.distanceSquared < .000001) return (p - a).distance;
-  return (p - a - d * (_dot(p - a, d) / d.distanceSquared).clamp(0, 1))
-      .distance;
+  return (p - a - d * (_dot(p - a, d) / d.distanceSquared).clamp(0, 1)).distance;
 }
 
 double _length(List<Offset> points) {
@@ -271,18 +243,12 @@ double _area(List<Offset> ring) {
 
 Rect _bounds(List<Offset> points) => points
     .skip(1)
-    .fold(
-      Rect.fromPoints(points.first, points.first),
-      (r, p) => r.expandToInclude(Rect.fromPoints(p, p)),
-    );
+    .fold(Rect.fromPoints(points.first, points.first), (r, p) => r.expandToInclude(Rect.fromPoints(p, p)));
 double _dot(Offset a, Offset b) => a.dx * b.dx + a.dy * b.dy;
 double _cross(Offset a, Offset b) => a.dx * b.dy - a.dy * b.dx;
-Offset _rotate(Offset p, double angle) => Offset(
-  p.dx * math.cos(angle) - p.dy * math.sin(angle),
-  p.dx * math.sin(angle) + p.dy * math.cos(angle),
-);
-double _angleDelta(double value) =>
-    math.atan2(math.sin(value), math.cos(value));
+Offset _rotate(Offset p, double angle) =>
+    Offset(p.dx * math.cos(angle) - p.dy * math.sin(angle), p.dx * math.sin(angle) + p.dy * math.cos(angle));
+double _angleDelta(double value) => math.atan2(math.sin(value), math.cos(value));
 Offset _axisSnap(Offset start, Offset end) {
   final d = end - start;
   if (d.dy.abs() < d.dx.abs() * .07) return Offset(end.dx, start.dy);
@@ -302,24 +268,13 @@ List<Offset> _shaft(Offset a, Offset b, Offset? c) => [
   b,
 ];
 
-StudyShape _withHead(
-  List<Offset> shaft,
-  Offset? control,
-  double back,
-  double side,
-  double sign,
-) {
+StudyShape _withHead(List<Offset> shaft, Offset? control, double back, double side, double sign) {
   final tip = shaft.last;
   final tangent = tip - (control ?? shaft.first);
   final axis = Offset.fromDirection(tangent.direction);
   final base = tip - axis * back;
   final wing = Offset(-axis.dy, axis.dx) * (sign * side);
-  return StudyShape(control == null ? 'arrow' : 'curvedArrow', [
-    ...shaft,
-    base + wing,
-    tip,
-    base - wing,
-  ]);
+  return StudyShape(control == null ? 'arrow' : 'curvedArrow', [...shaft, base + wing, tip, base - wing]);
 }
 
 List<_Fit> _openFits(List<Offset> points, double zoom) {
@@ -331,10 +286,7 @@ List<_Fit> _openFits(List<Offset> points, double zoom) {
   final line = _line(points);
   final result = <_Fit>[];
   if (ratio < 1.15) {
-    final residual = _quantile(
-      points.map((p) => _cross(p - line.center, line.axis).abs()),
-      .9,
-    );
+    final residual = _quantile(points.map((p) => _cross(p - line.center, line.axis).abs()), .9);
     // A long shaft with a small head has nearly zero line residual, but
     // the tip reverses twice. Penalize sustained backward travel explicitly.
     var reverse = 0.0;
@@ -349,10 +301,7 @@ List<_Fit> _openFits(List<Offset> points, double zoom) {
         (end - target).distance / size +
         reverse / math.max(5 / zoom, size * .025);
     if (cost < 1 && (target - end).distance <= 2.5 * scale) {
-      result.add((
-        shape: StudyShape('line', [start, _axisSnap(start, target)]),
-        cost: cost,
-      ));
+      result.add((shape: StudyShape('line', [start, _axisSnap(start, target)]), cost: cost));
     }
   }
   final arc = _arc(points, size, zoom);
@@ -368,8 +317,7 @@ _Fit? _arc(List<Offset> points, double size, double zoom) {
   final offsets = points.map((p) => _cross(axis, p - a));
   final bend = _quantile(offsets.map((v) => v.abs()), .86);
   if (bend < math.max(6 / zoom, size * .052) || size * zoom < 44) return null;
-  if (_quantile(offsets, .1) < -.15 * bend &&
-      _quantile(offsets, .9) > .15 * bend) {
+  if (_quantile(offsets, .1) < -.15 * bend && _quantile(offsets, .9) > .15 * bend) {
     return null;
   }
 
@@ -387,9 +335,7 @@ _Fit? _arc(List<Offset> points, double size, double zoom) {
       final t = ts[i];
       final tangent = (control - a) * (2 * (1 - t)) + (b - control) * (2 * t);
       if (tangent.distance < .001) return null;
-      final delta =
-          _dot(points[i] - _quadratic(a, control, b, t), tangent) /
-          tangent.distanceSquared;
+      final delta = _dot(points[i] - _quadratic(a, control, b, t), tangent) / tangent.distanceSquared;
       ts[i] = (t + delta).clamp(0, 1);
     }
   }
@@ -403,21 +349,15 @@ _Fit? _arc(List<Offset> points, double size, double zoom) {
     residuals.add((_quadratic(a, control, b, ts[i]) - points[i]).distance);
     if (i > 0) reverse += math.max(0, ts[i - 1] - ts[i]);
     if (i >= window && i + window < points.length) {
-      final before = points[i] - points[i - window],
-          after = points[i + window] - points[i];
+      final before = points[i] - points[i - window], after = points[i + window] - points[i];
       if (_dot(before, after) < .65 * before.distance * after.distance) {
         return null;
       }
     }
   }
   if (reverse > .06) return null;
-  final cost =
-      _quantile(residuals, .9) / math.max(2 / zoom, size * .026) +
-      reverse +
-      .09;
-  return cost < 1
-      ? (shape: StudyShape('arc', _shaft(a, b, control)), cost: cost)
-      : null;
+  final cost = _quantile(residuals, .9) / math.max(2 / zoom, size * .026) + reverse + .09;
+  return cost < 1 ? (shape: StudyShape('arc', _shaft(a, b, control)), cost: cost) : null;
 }
 
 /// Detect the three head turns separately from the shaft. The first turn
@@ -434,14 +374,11 @@ _Fit? _fitArrow(List<Offset> points, double d, double zoom) {
     final turns = <int>[];
     final strength = List.filled(n, 0.0);
     for (var i = n ~/ 3; i <= n - radius; i++) {
-      final a = points[i] - points[i - radius],
-          b = points[i + radius] - points[i];
+      final a = points[i] - points[i - radius], b = points[i + radius] - points[i];
       strength[i] = _angleDelta(a.direction - b.direction).abs();
     }
     for (var i = n ~/ 3; i <= n - radius; i++) {
-      if (strength[i] > 1.15 &&
-          strength[i] >= strength[i - 1] &&
-          strength[i] > strength[i + 1]) {
+      if (strength[i] > 1.15 && strength[i] >= strength[i - 1] && strength[i] > strength[i + 1]) {
         turns.add(i);
       }
     }
@@ -465,12 +402,8 @@ _Fit? _fitArrow(List<Offset> points, double d, double zoom) {
       if (headLength > span * 3.95 || headLength < span * 2.1) continue;
       for (final fit in _openFits([...points.take(i), tip], zoom)) {
         final shaft = fit.shape.points;
-        final control = fit.shape.kind == 'arc'
-            ? shaft[_arcSteps ~/ 2] * 2 - (shaft.first + shaft.last) / 2
-            : null;
-        final axis = Offset.fromDirection(
-          (shaft.last - (control ?? shaft.first)).direction,
-        );
+        final control = fit.shape.kind == 'arc' ? shaft[_arcSteps ~/ 2] * 2 - (shaft.first + shaft.last) / 2 : null;
+        final axis = Offset.fromDirection((shaft.last - (control ?? shaft.first)).direction);
         final sideA = _cross(axis, wing1), sideB = _cross(axis, wing2);
         final backA = -_dot(axis, wing1), backB = -_dot(axis, wing2);
         if (sideA * sideB >= 0 ||
@@ -481,15 +414,9 @@ _Fit? _fitArrow(List<Offset> points, double d, double zoom) {
         final side = (sideA.abs() + sideB.abs()) / 2;
         final back = (backA + backB) / 2;
         final cost =
-            fit.cost * .56 +
-            gap / span * .35 +
-            ((sideA + sideB).abs() + (backA - backB).abs()) / span * .22 +
-            .08;
+            fit.cost * .56 + gap / span * .35 + ((sideA + sideB).abs() + (backA - backB).abs()) / span * .22 + .08;
         if (cost < (best?.cost ?? 1)) {
-          best = (
-            shape: _withHead(shaft, control, back, side, sideA.sign),
-            cost: cost,
-          );
+          best = (shape: _withHead(shaft, control, back, side, sideA.sign), cost: cost);
         }
       }
     }
@@ -528,9 +455,7 @@ List<Offset>? _close(List<Offset> p, double d, double zoom) {
   }
   final loop = [?crossing, ...p.getRange(from, to + 1), ?crossing];
   final gap = (loop.first - loop.last).distance;
-  if (gap > math.max(16 / zoom, .35 * d) ||
-      _area(loop).abs() < .025 * d * d ||
-      _length(loop) + gap < d * 1.78) {
+  if (gap > math.max(16 / zoom, .35 * d) || _area(loop).abs() < .025 * d * d || _length(loop) + gap < d * 1.78) {
     return null;
   }
   return loop;
@@ -546,23 +471,15 @@ Iterable<_Fit> _polygons(List<Offset> loop, double d, double zoom) sync* {
   for (final radius in [3, 6, 10]) {
     final turns = [
       for (var i = 0; i < n; i++)
-        _angleDelta(
-          (ring[(i + radius) % n] - ring[i]).direction -
-              (ring[i] - ring[(i - radius) % n]).direction,
-        ).abs(),
+        _angleDelta((ring[(i + radius) % n] - ring[i]).direction - (ring[i] - ring[(i - radius) % n]).direction).abs(),
     ];
     final peaks = [
       for (var i = 0; i < n; i++)
-        if (turns[i] > .28 &&
-            turns[i] >= turns[(i - 1) % n] &&
-            turns[i] > turns[(i + 1) % n])
-          i,
+        if (turns[i] > .28 && turns[i] >= turns[(i - 1) % n] && turns[i] > turns[(i + 1) % n]) i,
     ]..sort((a, b) => turns[b].compareTo(turns[a]));
     final corners = <int>[];
     for (final peak in peaks) {
-      if (corners.any(
-        (i) => math.min((i - peak).abs(), n - (i - peak).abs()) < radius,
-      )) {
+      if (corners.any((i) => math.min((i - peak).abs(), n - (i - peak).abs()) < radius)) {
         continue;
       }
       corners.add(peak);
@@ -581,15 +498,10 @@ _Fit? _fitPolygon(List<int> indices, List<Offset> ring, double d, double zoom) {
   final n = indices.length;
   final lines = <_Line>[];
   for (var i = 0; i < n; i++) {
-    final first = indices[i],
-        last = i + 1 == n ? indices.first + ring.length : indices[i + 1];
+    final first = indices[i], last = i + 1 == n ? indices.first + ring.length : indices[i + 1];
     final trim = ((last - first) * .18).floor();
     if (last - first < 3) return null;
-    lines.add(
-      _line([
-        for (var j = first + trim; j <= last - trim; j++) ring[j % ring.length],
-      ]),
-    );
+    lines.add(_line([for (var j = first + trim; j <= last - trim; j++) ring[j % ring.length]]));
   }
   var winding = 0.0;
   final vertices = <Offset>[];
@@ -598,8 +510,7 @@ _Fit? _fitPolygon(List<int> indices, List<Offset> ring, double d, double zoom) {
     final det = _cross(a.axis, b.axis);
     if (winding * det < 0 || det.abs() < .26) return null;
     winding = det;
-    final corner =
-        a.center + a.axis * (_cross(b.center - a.center, b.axis) / det);
+    final corner = a.center + a.axis * (_cross(b.center - a.center, b.axis) / det);
     if ((corner - ring[indices[i]]).distance > .14 * d) return null;
     vertices.add(corner);
   }
@@ -607,9 +518,7 @@ _Fit? _fitPolygon(List<int> indices, List<Offset> ring, double d, double zoom) {
   if (area < .028 * d * d || (_area(ring).abs() / area - 1).abs() > .24) {
     return null;
   }
-  final sides = [
-    for (var i = 0; i < n; i++) vertices[(i + 1) % n] - vertices[i],
-  ];
+  final sides = [for (var i = 0; i < n; i++) vertices[(i + 1) % n] - vertices[i]];
   if (sides.any((side) => side.distance < math.max(5 / zoom, d * .031))) {
     return null;
   }
@@ -620,30 +529,18 @@ _Fit? _fitPolygon(List<int> indices, List<Offset> ring, double d, double zoom) {
   for (final p in ring) {
     var error = double.infinity;
     for (var i = 0; i < n; i++) {
-      error = math.min(
-        error,
-        _segmentDistance(p, vertices[i], vertices[(i + 1) % n]),
-      );
+      error = math.min(error, _segmentDistance(p, vertices[i], vertices[(i + 1) % n]));
     }
     errors.add(error);
   }
   final tolerance = math.max(1.5 / zoom, d * (n <= 4 ? .036 : .025));
-  final cost =
-      (.65 * _quantile(errors, .86) + .35 * _quantile(errors, .6)) / tolerance +
-      .05 * (n - 3) +
-      coverage;
+  final cost = (.65 * _quantile(errors, .86) + .35 * _quantile(errors, .6)) / tolerance + .05 * (n - 3) + coverage;
   if (cost > 1 || _quantile(errors, .98) > tolerance * 2.1) return null;
 
-  if (n == 4 &&
-      lines.indexed.every(
-        (entry) =>
-            _dot(entry.$2.axis, lines[(entry.$1 + 1) % 4].axis).abs() < .29,
-      )) {
+  if (n == 4 && lines.indexed.every((entry) => _dot(entry.$2.axis, lines[(entry.$1 + 1) % 4].axis).abs() < .29)) {
     // Average all four directions, weighted by edge length. A long
     // highlighter frame should be oriented by its two long sides.
-    final axis = sides.indexed
-        .map((e) => _rotate(e.$2, -winding.sign * e.$1 * math.pi / 2))
-        .reduce((a, b) => a + b);
+    final axis = sides.indexed.map((e) => _rotate(e.$2, -winding.sign * e.$1 * math.pi / 2)).reduce((a, b) => a + b);
     final angle = axis.direction;
     final projected = vertices.map((p) => _rotate(p, -angle)).toList();
     final center = projected.reduce((a, b) => a + b) / 4;
@@ -651,19 +548,9 @@ _Fit? _fitPolygon(List<int> indices, List<Offset> ring, double d, double zoom) {
     final ry = (sides[1].distance + sides[3].distance) / 4;
     final corners = [
       for (final p in projected)
-        _rotate(
-          center +
-              Offset(
-                (p.dx - center.dx).sign * rx,
-                (p.dy - center.dy).sign * ry,
-              ),
-          angle,
-        ),
+        _rotate(center + Offset((p.dx - center.dx).sign * rx, (p.dy - center.dy).sign * ry), angle),
     ];
-    return (
-      shape: StudyShape('rectangle', [...corners, corners.first]),
-      cost: cost,
-    );
+    return (shape: StudyShape('rectangle', [...corners, corners.first]), cost: cost);
   }
   final kind = n == 3
       ? 'triangle'
@@ -738,10 +625,7 @@ _Fit? _fitEllipse(List<Offset> loop, double d, double zoom) {
       final x = p.dx, y = p.dy;
       final grad = Offset(2 * a * x + b * y + u, b * x + 2 * c * y + v);
       final g = math.max(grad.distanceSquared, 1e-8);
-      errors.add(
-        (a * x * x + b * x * y + c * y * y + u * x + v * y + w).abs() /
-            math.sqrt(g),
-      );
+      errors.add((a * x * x + b * x * y + c * y * y + u * x + v * y + w).abs() / math.sqrt(g));
       weights[i] = 1 / g;
     }
     final limit = _quantile(errors, .91);
@@ -764,33 +648,15 @@ _Fit? _fitEllipse(List<Offset> loop, double d, double zoom) {
     }
     previous = unit.direction;
   }
-  if (turn.abs() < 4.75 ||
-      turn.abs() > 6.85 ||
-      travel - turn.abs() > .95 ||
-      _quantile(deviations, .96) > .21) {
+  if (turn.abs() < 4.75 || turn.abs() > 6.85 || travel - turn.abs() > .95 || _quantile(deviations, .96) > .21) {
     return null;
   }
   final circle = rx / ry > .91;
   if (circle) rx = ry = (rx + ry) / 2;
   final pts = [
     for (var i = 0; i < 96; i++)
-      origin +
-          (center +
-                  _rotate(
-                    Offset(
-                      rx * math.cos(i * math.pi / 48),
-                      ry * math.sin(i * math.pi / 48),
-                    ),
-                    angle,
-                  )) *
-              d,
+      origin + (center + _rotate(Offset(rx * math.cos(i * math.pi / 48), ry * math.sin(i * math.pi / 48)), angle)) * d,
   ];
-  final cost =
-      _quantile(deviations, .85) / .145 +
-      .05 +
-      .12 * (turn.abs() / (2 * math.pi) - 1).abs();
-  return (
-    shape: StudyShape(circle ? 'circle' : 'ellipse', [...pts, pts.first]),
-    cost: cost,
-  );
+  final cost = _quantile(deviations, .85) / .145 + .05 + .12 * (turn.abs() / (2 * math.pi) - 1).abs();
+  return (shape: StudyShape(circle ? 'circle' : 'ellipse', [...pts, pts.first]), cost: cost);
 }

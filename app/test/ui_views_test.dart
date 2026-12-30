@@ -35,9 +35,20 @@ void main() {
   testWidgets('the leased view names the selection and page without their content', (t) async {
     final doc = StudyDocument()
       ..cards.addAll([
-        StudyCard(id: 'note', type: 'text', layer: 'main', text: 'private words', rect: const Rect.fromLTWH(-600, 0, 200, 100)),
         StudyCard(
-          id: 'paper', type: 'pdf', layer: 'main', title: 'Slides', page: 3, pageCount: 9,
+          id: 'note',
+          type: 'text',
+          layer: 'main',
+          text: 'private words',
+          rect: const Rect.fromLTWH(-600, 0, 200, 100),
+        ),
+        StudyCard(
+          id: 'paper',
+          type: 'pdf',
+          layer: 'main',
+          title: 'Slides',
+          page: 3,
+          pageCount: 9,
           rect: const Rect.fromLTWH(0, 0, 300, 200),
         ),
       ]);

@@ -63,9 +63,7 @@ class FabricRegistry extends StatelessWidget {
       child: SelectionContainer.disabled(
         child: Padding(
           // A run of task lines reads as one list.
-          padding: EdgeInsets.symmetric(
-            vertical: block.kind == 'task' ? 0 : Space.sm,
-          ),
+          padding: EdgeInsets.symmetric(vertical: block.kind == 'task' ? 0 : Space.sm),
           child: StatefulBuilder(
             builder: (context, update) {
               final view = FabricBinding(
@@ -77,11 +75,7 @@ class FabricRegistry extends StatelessWidget {
                     ? markdown
                     : (field, {style, selectable = true}) => ExcludeFocus(
                         child: IgnorePointer(
-                          child: markdown(
-                            field,
-                            style: style,
-                            selectable: selectable,
-                          ),
+                          child: markdown(field, style: style, selectable: selectable),
                         ),
                       ),
                 () => update(() {}),
@@ -119,15 +113,8 @@ class _FallbackState extends State<_Fallback> {
     return FabricDisclosure(
       open: _open,
       onToggle: () => setState(() => _open = !_open),
-      leading: Icon(
-        Icons.code_rounded,
-        size: 18,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-      title: Text(
-        title.isEmpty ? l10n.fabricDetails : title,
-        style: fabricTitleStyle(context),
-      ),
+      leading: Icon(Icons.code_rounded, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+      title: Text(title.isEmpty ? l10n.fabricDetails : title, style: fabricTitleStyle(context)),
       child: FabricRaw(block.body),
     );
   }
@@ -170,12 +157,7 @@ class _ShellState extends State<_Shell> {
     final pin = host.onPinBlock;
     final titled = block.title.isNotEmpty && block.title != host.displayedTitle;
     final header = Padding(
-      padding: const EdgeInsets.fromLTRB(
-        Space.md,
-        Space.md,
-        Space.xs,
-        Space.md,
-      ),
+      padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.xs, Space.md),
       child: Row(
         children: [
           FabricBadge(icon, fill, ink),
@@ -186,17 +168,8 @@ class _ShellState extends State<_Shell> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        label,
-                        style: tt.labelSmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                          letterSpacing: .4,
-                        ),
-                      ),
-                      view.markdown(
-                        block.title,
-                        style: fabricTitleStyle(context),
-                      ),
+                      Text(label, style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant, letterSpacing: .4)),
+                      view.markdown(block.title, style: fabricTitleStyle(context)),
                     ],
                   )
                 : Text(label, style: fabricTitleStyle(context)),
@@ -275,28 +248,12 @@ class _ShellState extends State<_Shell> {
             header,
             if (!block.closed)
               Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  Space.md,
-                  0,
-                  Space.md,
-                  Space.sm,
-                ),
-                child: LinearProgressIndicator(
-                  minHeight: Space.xs,
-                  borderRadius: Corners.all(Corners.full),
-                ),
+                padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.sm),
+                child: LinearProgressIndicator(minHeight: Space.xs, borderRadius: Corners.all(Corners.full)),
               ),
             FabricReveal(
               open: reveal,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  Space.md,
-                  0,
-                  Space.md,
-                  Space.md,
-                ),
-                child: body,
-              ),
+              child: Padding(padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.md), child: body),
             ),
           ],
         ),

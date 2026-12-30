@@ -48,21 +48,15 @@ class PluginViewPatchScope extends InheritedWidget {
       context.getInheritedWidgetOfExactType<PluginViewPatchScope>();
 
   @override
-  bool updateShouldNotify(PluginViewPatchScope oldWidget) =>
-      onPatch != oldWidget.onPatch;
+  bool updateShouldNotify(PluginViewPatchScope oldWidget) => onPatch != oldWidget.onPatch;
 }
 
 /// Keeps a broken renderer from hiding the stored object.
 class PluginRenderFallback extends InheritedWidget {
-  const PluginRenderFallback({
-    super.key,
-    required this.fallback,
-    required super.child,
-  });
+  const PluginRenderFallback({super.key, required this.fallback, required super.child});
   final Widget fallback;
   @override
-  bool updateShouldNotify(PluginRenderFallback oldWidget) =>
-      fallback != oldWidget.fallback;
+  bool updateShouldNotify(PluginRenderFallback oldWidget) => fallback != oldWidget.fallback;
 }
 
 /// Feeds the pages and slots of active plugins from [store] into the host
@@ -70,11 +64,7 @@ class PluginRenderFallback extends InheritedWidget {
 /// plugin revokes them. A plugin whose route or keyed slot collides with one
 /// already taken is left out whole and named in [skipped]; the others stay.
 class PluginContributionBinder {
-  PluginContributionBinder({
-    required this.store,
-    required this.pages,
-    required this.slots,
-  }) {
+  PluginContributionBinder({required this.store, required this.pages, required this.slots}) {
     store.addListener(sync);
     sync();
   }
@@ -95,51 +85,42 @@ class PluginContributionBinder {
     for (final plugin in store.active) {
       final id = '${plugin['id']}';
       try {
-      final ownPages = [
-        for (final e in _entries(plugin, 'pages'))
-          if (e.raw['document'] is Map || e.renderer == 'web-ui')
-            PluginPageContribution.fromEntry(e),
-      ];
-      final ownSlots = [
-        for (final e in _entries(plugin, 'slots')) ?grantedSlotContribution(e),
-      ];
-      final ownRoutes = {for (final p in ownPages) p.routeId};
-      final ownKeys = {
-        for (final s in ownSlots)
-          if (s.mode == UiSlotMode.keyed) '${s.target}/${s.slotKey}',
-      };
-      final clash = [
-        ...ownRoutes.where(routes.contains),
-        ...ownKeys.where(keys.contains),
-      ];
-      if (ownRoutes.length!=ownPages.length ||
-          ownKeys.length!=ownSlots.where((c)=>c.mode==UiSlotMode.keyed).length ||
-          ownSlots.map((c)=>'${c.target}/${c.id}').toSet().length!=ownSlots.length) {
-        skipped[id]='duplicate contribution';
-        continue;
-      }
-      if (clash.isNotEmpty) {
-        skipped[id] = clash.first;
-        continue;
-      }
-      routes.addAll(ownRoutes);
-      keys.addAll(ownKeys);
-      nextPages.addAll(ownPages);
-      nextSlots.addAll(ownSlots);
+        final ownPages = [
+          for (final e in _entries(plugin, 'pages'))
+            if (e.raw['document'] is Map || e.renderer == 'web-ui') PluginPageContribution.fromEntry(e),
+        ];
+        final ownSlots = [for (final e in _entries(plugin, 'slots')) ?grantedSlotContribution(e)];
+        final ownRoutes = {for (final p in ownPages) p.routeId};
+        final ownKeys = {
+          for (final s in ownSlots)
+            if (s.mode == UiSlotMode.keyed) '${s.target}/${s.slotKey}',
+        };
+        final clash = [...ownRoutes.where(routes.contains), ...ownKeys.where(keys.contains)];
+        if (ownRoutes.length != ownPages.length ||
+            ownKeys.length != ownSlots.where((c) => c.mode == UiSlotMode.keyed).length ||
+            ownSlots.map((c) => '${c.target}/${c.id}').toSet().length != ownSlots.length) {
+          skipped[id] = 'duplicate contribution';
+          continue;
+        }
+        if (clash.isNotEmpty) {
+          skipped[id] = clash.first;
+          continue;
+        }
+        routes.addAll(ownRoutes);
+        keys.addAll(ownKeys);
+        nextPages.addAll(ownPages);
+        nextSlots.addAll(ownSlots);
       } catch (_) {
-        skipped[id]='invalid contribution';
+        skipped[id] = 'invalid contribution';
       }
     }
     pages.replaceAll(nextPages);
-    slots.replaceAll(nextSlots,invalid:skipped.keys);
+    slots.replaceAll(nextSlots, invalid: skipped.keys);
   }
 
   void dispose() => store.removeListener(sync);
 
-  static Iterable<PluginEntry> _entries(
-    Map<String, dynamic> plugin,
-    String kind,
-  ) sync* {
+  static Iterable<PluginEntry> _entries(Map<String, dynamic> plugin, String kind) sync* {
     for (final e in jsonList((plugin['contributes'] as Map?)?[kind])) {
       if (e is Map) yield PluginEntry(plugin, kind, e);
     }
@@ -164,9 +145,7 @@ UiSlotContribution? slotContribution(PluginEntry e) {
   final document = e.raw['document'];
   if (mode == null || mode.name != e.mode || document is! Map) return null;
   final renderer = e.target == 'canvas.card.renderer';
-  if (renderer &&
-      e.raw['key'] != null &&
-      e.slotKey != '${e.pluginId}/${e.id}') {
+  if (renderer && e.raw['key'] != null && e.slotKey != '${e.pluginId}/${e.id}') {
     return null;
   }
   return UiSlotContribution(
@@ -193,21 +172,14 @@ UiSlotContribution? slotContribution(PluginEntry e) {
 
 /// The `declarative` page renderer: the page document wired to the action
 /// bridge.
-Widget declarativePageBuilder(
-  BuildContext context,
-  PluginPageContribution page,
-) {
+Widget declarativePageBuilder(BuildContext context, PluginPageContribution page) {
   final document = page.view['document'];
   if (document is! Map) {
     return DeclarativeErrorView(message: 'missing document');
   }
   return SingleChildScrollView(
     padding: const EdgeInsets.all(Space.md),
-    child: PluginDeclarativeView(
-      pluginId: page.pluginId,
-      viewId: page.id,
-      document: document.cast<String, dynamic>(),
-    ),
+    child: PluginDeclarativeView(pluginId: page.pluginId, viewId: page.id, document: document.cast<String, dynamic>()),
   );
 }
 
@@ -254,16 +226,13 @@ class _PluginDeclarativeViewState extends State<PluginDeclarativeView> {
       onNavigation: _open,
       onViewPatch: (patch) {
         if (mounted && patch.patch['speech'] is Map) {
-          final voice = OfflineSpeech(
-            widget.call ?? context.read<AppState>().api.call,
-          );
+          final voice = OfflineSpeech(widget.call ?? context.read<AppState>().api.call);
           voice.speak(patch.patch['speech'] as Map<dynamic, dynamic>).then((ok) {
             if (!ok && mounted) _say(l10n.studyVoiceUnavailable);
           });
         }
         if (mounted) {
-          PluginViewPatchScope.maybeOf(context)
-              ?.onPatch(widget.pluginId, patch);
+          PluginViewPatchScope.maybeOf(context)?.onPatch(widget.pluginId, patch);
         }
       },
       onNotification: (n) => _say(n.text),
@@ -292,12 +261,9 @@ class _PluginDeclarativeViewState extends State<PluginDeclarativeView> {
         if (prompt.trim().isEmpty || prompt.length > 1500) {
           return;
         }
-        final image = request['ink'] == true
-            ? await PluginViewPatchScope.maybeOf(context)?.inkPreview?.call()
-            : null;
+        final image = request['ink'] == true ? await PluginViewPatchScope.maybeOf(context)?.inkPreview?.call() : null;
         if (!mounted) return;
-        if (request['ink'] == true &&
-            (image == null || image.length > 150000)) {
+        if (request['ink'] == true && (image == null || image.length > 150000)) {
           _say(l10n.studyInkMissing);
           return;
         }
@@ -308,40 +274,26 @@ class _PluginDeclarativeViewState extends State<PluginDeclarativeView> {
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(prompt),
-                  if (image != null) Image.memory(image, width: 320),
-                ],
+                children: [Text(prompt), if (image != null) Image.memory(image, width: 320)],
               ),
             ),
             actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialog, false),
-                child: Text(l10n.commonCancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialog, true),
-                child: Text(l10n.studyAskContinue),
-              ),
+              TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
+              FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(l10n.studyAskContinue)),
             ],
           ),
         );
         if (!mounted || allow != true) return;
         args = {
           ...args,
-          'study_request': {
-            'prompt': prompt,
-            if (image != null) 'png': base64Encode(image),
-          },
+          'study_request': {'prompt': prompt, if (image != null) 'png': base64Encode(image)},
         };
       }
       final outcome = await _client.invoke(
         PluginActionRequest(
           pluginId: widget.pluginId,
           actionId: action,
-          deadlineMs: args.containsKey('study_request')
-              ? 60000
-              : PluginActionRequest.defaultDeadlineMs,
+          deadlineMs: args.containsKey('study_request') ? 60000 : PluginActionRequest.defaultDeadlineMs,
           viewId: widget.viewId,
           args: args,
           contextRevision: _client.revisionOf(widget.pluginId, widget.viewId),
@@ -368,26 +320,16 @@ class _PluginDeclarativeViewState extends State<PluginDeclarativeView> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.pluginProposalTitle(proposal.summary)),
-        content: Text(
-          l10n.pluginProposalBody('${plugin?['title'] ?? widget.pluginId}'),
-        ),
+        content: Text(l10n.pluginProposalBody('${plugin?['title'] ?? widget.pluginId}')),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.pluginProposalReject),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.pluginProposalApply),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.pluginProposalReject)),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.pluginProposalApply)),
         ],
       ),
     );
     try {
       if (!mounted || PluginViewPatchScope.maybeOf(context)?.current?.call() == false) return;
-      final outcome = approved == true
-          ? await _client.apply(proposal)
-          : await _client.reject(proposal);
+      final outcome = approved == true ? await _client.apply(proposal) : await _client.reject(proposal);
       if (outcome.failure case final failure?) {
         _say(l10n.pluginActionFailed(proposal.summary, failure.message));
       }
@@ -399,14 +341,9 @@ class _PluginDeclarativeViewState extends State<PluginDeclarativeView> {
   void _open(PluginNavigation navigation) {
     final registry = context.read<PluginNavigationRegistry>();
     final page =
-        registry.byRoute(navigation.route) ??
-        registry.byRoute('plugin:${widget.pluginId}:${navigation.route}');
+        registry.byRoute(navigation.route) ?? registry.byRoute('plugin:${widget.pluginId}:${navigation.route}');
     if (page == null) {
-      _say(
-        l10n.pluginRouteMissing(
-          navigation.title.isEmpty ? navigation.route : navigation.title,
-        ),
-      );
+      _say(l10n.pluginRouteMissing(navigation.title.isEmpty ? navigation.route : navigation.title));
       return;
     }
     final scope = PluginViewPatchScope.maybeOf(context);
@@ -424,9 +361,7 @@ class _PluginDeclarativeViewState extends State<PluginDeclarativeView> {
             ),
     );
     final navigator = Navigator.of(context, rootNavigator: true);
-    navigation.replace
-        ? navigator.pushReplacement(route)
-        : navigator.push(route);
+    navigation.replace ? navigator.pushReplacement(route) : navigator.push(route);
   }
 
   String _title(String action) {
@@ -446,9 +381,7 @@ class _PluginDeclarativeViewState extends State<PluginDeclarativeView> {
   Widget build(BuildContext context) => DeclarativeRenderer(
     document: widget.document,
     state: {..._state, 'context': widget.hostContext},
-    fallback: context
-        .dependOnInheritedWidgetOfExactType<PluginRenderFallback>()
-        ?.fallback,
+    fallback: context.dependOnInheritedWidgetOfExactType<PluginRenderFallback>()?.fallback,
     onAction: _act,
   );
 }

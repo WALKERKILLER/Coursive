@@ -33,63 +33,77 @@ class _SeekBarState extends State<SeekBar> {
     final cs = Theme.of(context).colorScheme;
     final active = _hoverX != null || _dragFrac != null;
     final marks = context.watch<ScheduleStore>().forLecture(ctl.lectureId).where((it) => it.tMs >= 0).toList();
-    return LayoutBuilder(builder: (context, c) {
-      _width = c.maxWidth;
-      return MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onHover: (e) => setState(() => _hoverX = e.localPosition.dx),
-        onExit: (_) => setState(() => _hoverX = null),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: (d) {
-            widget.onInteract?.call();
-            setState(() => _dragFrac = _frac(d.localPosition.dx));
-          },
-          onHorizontalDragUpdate: (d) {
-            widget.onInteract?.call();
-            setState(() => _dragFrac = _frac(d.localPosition.dx));
-          },
-          onHorizontalDragEnd: (_) {
-            if (_dragFrac != null && _durMs > 0) ctl.seekTo((_dragFrac! * _durMs).round());
-            setState(() => _dragFrac = null);
-          },
-          onTapUp: (d) {
-            widget.onInteract?.call();
-            if (_durMs > 0) ctl.seekTo((_frac(d.localPosition.dx) * _durMs).round());
-          },
-          child: SizedBox(
-            height: 32,
-            child: Stack(clipBehavior: Clip.none, children: [
-              Positioned.fill(
-                child: ValueListenableBuilder(
-                  valueListenable: ctl.position,
-                  builder: (context, pos, _) => ValueListenableBuilder(
-                    valueListenable: ctl.buffer,
-                    builder: (context, buf, _) => AnimatedBuilder(
-                      animation: ctl,
-                      builder: (context, _) => CustomPaint(
-                        painter: _BarPainter(
-                          played: _dragFrac ?? (_durMs > 0 ? pos.inMilliseconds / _durMs : 0),
-                          buffered: _durMs > 0 ? buf.inMilliseconds / _durMs : 0,
-                          slides: _durMs > 0 ? [for (final s in ctl.slides) if (s.isKey) s.tSec * 1000 / _durMs] : const [],
-                          bookmarks: _durMs > 0 ? [for (final b in ctl.bookmarks) b.tMs / _durMs] : const [],
-                          chapters: _durMs > 0 ? [for (final c in ctl.chapters.skip(1)) c.startMs / _durMs] : const [],
-                          marks: _durMs > 0 ? [for (final it in marks) (it.tMs / _durMs, KindStyle.of(context, it.kind).accent)] : const [],
-                          hover: _hoverX == null ? null : _frac(_hoverX!),
-                          thick: active,
-                          cs: cs,
+    return LayoutBuilder(
+      builder: (context, c) {
+        _width = c.maxWidth;
+        return MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onHover: (e) => setState(() => _hoverX = e.localPosition.dx),
+          onExit: (_) => setState(() => _hoverX = null),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragStart: (d) {
+              widget.onInteract?.call();
+              setState(() => _dragFrac = _frac(d.localPosition.dx));
+            },
+            onHorizontalDragUpdate: (d) {
+              widget.onInteract?.call();
+              setState(() => _dragFrac = _frac(d.localPosition.dx));
+            },
+            onHorizontalDragEnd: (_) {
+              if (_dragFrac != null && _durMs > 0) ctl.seekTo((_dragFrac! * _durMs).round());
+              setState(() => _dragFrac = null);
+            },
+            onTapUp: (d) {
+              widget.onInteract?.call();
+              if (_durMs > 0) ctl.seekTo((_frac(d.localPosition.dx) * _durMs).round());
+            },
+            child: SizedBox(
+              height: 32,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned.fill(
+                    child: ValueListenableBuilder(
+                      valueListenable: ctl.position,
+                      builder: (context, pos, _) => ValueListenableBuilder(
+                        valueListenable: ctl.buffer,
+                        builder: (context, buf, _) => AnimatedBuilder(
+                          animation: ctl,
+                          builder: (context, _) => CustomPaint(
+                            painter: _BarPainter(
+                              played: _dragFrac ?? (_durMs > 0 ? pos.inMilliseconds / _durMs : 0),
+                              buffered: _durMs > 0 ? buf.inMilliseconds / _durMs : 0,
+                              slides: _durMs > 0
+                                  ? [
+                                      for (final s in ctl.slides)
+                                        if (s.isKey) s.tSec * 1000 / _durMs,
+                                    ]
+                                  : const [],
+                              bookmarks: _durMs > 0 ? [for (final b in ctl.bookmarks) b.tMs / _durMs] : const [],
+                              chapters: _durMs > 0
+                                  ? [for (final c in ctl.chapters.skip(1)) c.startMs / _durMs]
+                                  : const [],
+                              marks: _durMs > 0
+                                  ? [for (final it in marks) (it.tMs / _durMs, KindStyle.of(context, it.kind).accent)]
+                                  : const [],
+                              hover: _hoverX == null ? null : _frac(_hoverX!),
+                              thick: active,
+                              cs: cs,
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
+                  if ((_dragFrac != null || _hoverX != null) && _durMs > 0) _preview(context),
+                ],
               ),
-              if ((_dragFrac != null || _hoverX != null) && _durMs > 0) _preview(context),
-            ]),
+            ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
   }
 
   Widget _preview(BuildContext context) {
@@ -108,29 +122,53 @@ class _SeekBarState extends State<SeekBar> {
       bottom: 34,
       width: w,
       child: IgnorePointer(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (slide != null)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(Corners.md),
-              child: AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Image.network(ctl.slideUrl(slide), fit: BoxFit.cover, gaplessPlayback: true,
-                    headers: ctl.media?.headers, errorBuilder: (_, _, _) => const ColoredBox(color: Colors.black54)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (slide != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(Corners.md),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Image.network(
+                    ctl.slideUrl(slide),
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                    headers: ctl.media?.headers,
+                    errorBuilder: (_, _, _) => const ColoredBox(color: Colors.black54),
+                  ),
+                ),
+              ),
+            const SizedBox(height: Space.xs),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.78),
+                borderRadius: BorderRadius.circular(chapter == null ? Corners.full : Corners.md),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (chapter != null)
+                    Text(
+                      chapter,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: tt.labelMedium?.copyWith(color: Colors.white, height: 1.3),
+                    ),
+                  Text(
+                    fmtClock(ms),
+                    style: (chapter == null ? tt.labelMedium : tt.labelSmall)?.copyWith(
+                      color: chapter == null ? Colors.white : Colors.white70,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
               ),
             ),
-          const SizedBox(height: Space.xs),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.78), borderRadius: BorderRadius.circular(chapter == null ? Corners.full : Corners.md)),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              if (chapter != null)
-                Text(chapter, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: tt.labelMedium?.copyWith(color: Colors.white, height: 1.3)),
-              Text(fmtClock(ms),
-                  style: (chapter == null ? tt.labelMedium : tt.labelSmall)
-                      ?.copyWith(color: chapter == null ? Colors.white : Colors.white70, fontFeatures: const [FontFeature.tabularFigures()])),
-            ]),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -149,26 +187,37 @@ class RecordingSeekBar extends StatefulWidget {
 class _RecordingSeekBarState extends State<RecordingSeekBar> {
   double? _drag;
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, bounds) {
-    double fraction(double x) => (x / bounds.maxWidth).clamp(0.0, 1.0);
-    void seek(double value) => widget.onSeek((value * widget.durationMs).round());
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: (e) => seek(fraction(e.localPosition.dx)),
-      onHorizontalDragStart: (e) => setState(() => _drag = fraction(e.localPosition.dx)),
-      onHorizontalDragUpdate: (e) => setState(() => _drag = fraction(e.localPosition.dx)),
-      onHorizontalDragCancel: () => setState(() => _drag = null),
-      onHorizontalDragEnd: (_) {
-        if (_drag case final value?) seek(value);
-        setState(() => _drag = null);
-      },
-      child: CustomPaint(size: Size(bounds.maxWidth, 32), painter: _BarPainter(
-        played: _drag ?? (widget.durationMs > 0 ? widget.positionMs / widget.durationMs : 0.0), buffered: 0,
-        slides: const [], bookmarks: const [], chapters: const [], marks: const [],
-        hover: null, thick: _drag != null, cs: Theme.of(context).colorScheme,
-      )),
-    );
-  });
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      double fraction(double x) => (x / bounds.maxWidth).clamp(0.0, 1.0);
+      void seek(double value) => widget.onSeek((value * widget.durationMs).round());
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (e) => seek(fraction(e.localPosition.dx)),
+        onHorizontalDragStart: (e) => setState(() => _drag = fraction(e.localPosition.dx)),
+        onHorizontalDragUpdate: (e) => setState(() => _drag = fraction(e.localPosition.dx)),
+        onHorizontalDragCancel: () => setState(() => _drag = null),
+        onHorizontalDragEnd: (_) {
+          if (_drag case final value?) seek(value);
+          setState(() => _drag = null);
+        },
+        child: CustomPaint(
+          size: Size(bounds.maxWidth, 32),
+          painter: _BarPainter(
+            played: _drag ?? (widget.durationMs > 0 ? widget.positionMs / widget.durationMs : 0.0),
+            buffered: 0,
+            slides: const [],
+            bookmarks: const [],
+            chapters: const [],
+            marks: const [],
+            hover: null,
+            thick: _drag != null,
+            cs: Theme.of(context).colorScheme,
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class _BarPainter extends CustomPainter {
@@ -232,7 +281,10 @@ class _BarPainter extends CustomPainter {
     }
     // Schedule mentions: small rounded squares in the kind's color.
     for (final (f, c) in marks) {
-      final r = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(w * f, y - h / 2 - 6), width: 7, height: 7), const Radius.circular(2));
+      final r = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(w * f, y - h / 2 - 6), width: 7, height: 7),
+        const Radius.circular(2),
+      );
       canvas.drawRRect(r, Paint()..color = Colors.black.withValues(alpha: 0.5));
       canvas.drawRRect(r.deflate(1), Paint()..color = c);
     }
@@ -240,7 +292,6 @@ class _BarPainter extends CustomPainter {
     final radius = thick ? 7.0 : 5.0;
     final center = Offset(px.clamp(radius, (w - radius).clamp(radius, double.infinity)), y);
     canvas.drawCircle(center, radius, Paint()..color = Colors.white);
-
   }
 
   @override

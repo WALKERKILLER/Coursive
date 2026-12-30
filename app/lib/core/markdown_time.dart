@@ -3,13 +3,8 @@ import 'study_reference.dart';
 /// Raw UTF-16 offset of the student-visible body of a Coursive note.
 int coursiveMarkdownBodyStart(String markdown) {
   if (!markdown.startsWith('---')) return 0;
-  final prefix = RegExp(r'^---\r?\n(?:[^\n]*\n){0,24}?---(?:\r?\n|$)')
-      .firstMatch(markdown);
-  if (prefix == null ||
-      !RegExp(
-        r'^schema: coursive/note@1\r?$',
-        multiLine: true,
-      ).hasMatch(prefix[0]!)) {
+  final prefix = RegExp(r'^---\r?\n(?:[^\n]*\n){0,24}?---(?:\r?\n|$)').firstMatch(markdown);
+  if (prefix == null || !RegExp(r'^schema: coursive/note@1\r?$', multiLine: true).hasMatch(prefix[0]!)) {
     return 0;
   }
   return prefix.end;
@@ -22,10 +17,7 @@ String lectureTimeUri(String id, int seconds, [int? endMs]) => Uri(
   scheme: 'coursive',
   host: id.isEmpty ? 'seek' : 'lecture',
   pathSegments: id.isEmpty ? null : [id],
-  queryParameters: {
-    't': '$seconds',
-    if (endMs != null) 'end': '${endMs ~/ 1000}',
-  },
+  queryParameters: {'t': '$seconds', if (endMs != null) 'end': '${endMs ~/ 1000}'},
 ).toString();
 
 const _clock = r'\d{1,2}:\d{2}(?::\d{2})?';
@@ -39,44 +31,29 @@ final _timestamp = RegExp(
   '(?<![!\\\\])\\[($_clock)\\](?:\\s*[–—~-]\\s*\\[($_clock)\\])?(?![\\[(])',
 );
 
-int _seconds(String clock) =>
-    clock.split(':').fold(0, (a, b) => a * 60 + int.parse(b));
+int _seconds(String clock) => clock.split(':').fold(0, (a, b) => a * 60 + int.parse(b));
 
-String linkifyPlain(
-  String text, {
-  String lectureId = '',
-  int offset = 0,
-  String? Function(MarkdownTime)? onTime,
-}) => text.replaceAllMapped(_timestamp, (m) {
-  final raw = m[0]!;
-  final url = m[2];
-  if (url != null) {
-    final ref = CoursiveRef.parse(url);
-    // Named recording citations retain the existing preview and return navigation.
-    if (ref is! TimeRef || onTime == null || !_clockLabel.hasMatch(m[1]!)) {
-      return raw;
-    }
-    final target = onTime((
-      offset: offset + m.start,
-      raw: raw,
-      label: m[1]!,
-      ref: ref,
-    ));
-    return target == null ? raw : '[${m[1]}]($target)';
-  }
-  final start = _seconds(m[3]!);
-  final end = m[4] == null ? null : _seconds(m[4]!) * 1000;
-  final label = m[4] == null ? m[3]! : '${m[3]}–${m[4]}';
-  final target =
-      onTime?.call((
-        offset: offset + m.start,
-        raw: raw,
-        label: label,
-        ref: TimeRef('', start, endMs: end),
-      )) ??
-      lectureTimeUri(lectureId, start, end);
-  return '[$label]($target)';
-});
+String linkifyPlain(String text, {String lectureId = '', int offset = 0, String? Function(MarkdownTime)? onTime}) =>
+    text.replaceAllMapped(_timestamp, (m) {
+      final raw = m[0]!;
+      final url = m[2];
+      if (url != null) {
+        final ref = CoursiveRef.parse(url);
+        // Named recording citations retain the existing preview and return navigation.
+        if (ref is! TimeRef || onTime == null || !_clockLabel.hasMatch(m[1]!)) {
+          return raw;
+        }
+        final target = onTime((offset: offset + m.start, raw: raw, label: m[1]!, ref: ref));
+        return target == null ? raw : '[${m[1]}]($target)';
+      }
+      final start = _seconds(m[3]!);
+      final end = m[4] == null ? null : _seconds(m[4]!) * 1000;
+      final label = m[4] == null ? m[3]! : '${m[3]}–${m[4]}';
+      final target =
+          onTime?.call((offset: offset + m.start, raw: raw, label: label, ref: TimeRef('', start, endMs: end))) ??
+          lectureTimeUri(lectureId, start, end);
+      return '[$label]($target)';
+    });
 
 // Regions that must reach the renderer untouched, in priority order, plus the
 // two repairs: bare math environments and `$ x $` with padding spaces.
@@ -106,8 +83,7 @@ String? _displayFence(String line) {
 
 bool _closesDisplayFence(String line, String marker) {
   final candidate = line.trim();
-  return candidate.startsWith(marker) &&
-      candidate.split('').every((c) => c == marker[0]);
+  return candidate.startsWith(marker) && candidate.split('').every((c) => c == marker[0]);
 }
 
 final _rewriteMarker = RegExp(r'\[|==|\\|\$');
@@ -118,11 +94,7 @@ final _cjk = RegExp(r'[㐀-鿿]');
 /// all math stay as written; bare `\begin{aligned}…` blocks get `$$`
 /// delimiters, `$ x $` loses its padding when it is clearly math, and
 /// `[mm:ss]` timestamps elsewhere become `coursive://` links.
-String prepareMarkdown(
-  String md, {
-  String lectureId = '',
-  String? Function(MarkdownTime)? onTime,
-}) {
+String prepareMarkdown(String md, {String lectureId = '', String? Function(MarkdownTime)? onTime}) {
   // Only timestamps, highlights, bare environments and padded math rewrite prose.
   if (!_rewriteMarker.hasMatch(md)) {
     // The line loop also emits a newline for a final empty line.
@@ -159,47 +131,30 @@ String prepareMarkdown(
   return md.endsWith('\n') ? s : s.substring(0, s.length - 1);
 }
 
-String _highlightProse(String text)=>text.replaceAllMapped(
+String _highlightProse(String text) => text.replaceAllMapped(
   RegExp(r'(?<![\\=])==([^\s=\[\]\n](?:[^=\[\]\n]*?[^\s=\[\]\n])?)==(?![=])'),
-  (m)=>'[${m[1]}](coursive-highlight:mark)',
+  (m) => '[${m[1]}](coursive-highlight:mark)',
 );
 
-String _prepareText(
-  String s,
-  String lectureId,
-  int offset,
-  String? Function(MarkdownTime)? onTime,
-) {
+String _prepareText(String s, String lectureId, int offset, String? Function(MarkdownTime)? onTime) {
   final buf = StringBuffer();
   var at = 0;
   for (final m in _regions.allMatches(s)) {
     buf.write(
-      _highlightProse(linkifyPlain(
-        s.substring(at, m.start),
-        lectureId: lectureId,
-        offset: offset + at,
-        onTime: onTime,
-      )),
+      _highlightProse(
+        linkifyPlain(s.substring(at, m.start), lectureId: lectureId, offset: offset + at, onTime: onTime),
+      ),
     );
     if (m[5] != null) {
       buf.write('\n\$\$\n${m[5]}\n\$\$\n');
     } else if (m[7] != null) {
       final body = m[7]!;
-      buf.write(
-        _mathy.hasMatch(body) && !_cjk.hasMatch(body) ? '\$$body\$' : m[0],
-      );
+      buf.write(_mathy.hasMatch(body) && !_cjk.hasMatch(body) ? '\$$body\$' : m[0]);
     } else {
       buf.write(m[0]);
     }
     at = m.end;
   }
-  buf.write(
-    _highlightProse(linkifyPlain(
-      s.substring(at),
-      lectureId: lectureId,
-      offset: offset + at,
-      onTime: onTime,
-    )),
-  );
+  buf.write(_highlightProse(linkifyPlain(s.substring(at), lectureId: lectureId, offset: offset + at, onTime: onTime)));
   return buf.toString();
 }

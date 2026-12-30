@@ -74,8 +74,7 @@ mixin CanvasPaperSelection on MaterialReaderBase {
     // Resolve extension actions inside the card's plugin scope.
     return Builder(
       builder: (context) {
-        if (canvasScope.tools.activeTool != StudyTool.select ||
-            canvasScope.transfer.snapshotting) {
+        if (canvasScope.tools.activeTool != StudyTool.select || canvasScope.transfer.snapshotting) {
           return const SizedBox.shrink();
         }
         return PdfTextSurface(
@@ -113,23 +112,18 @@ mixin CanvasPaperSelection on MaterialReaderBase {
                 unawaited(_applyPdfSelection(card, selection, command));
               },
             );
-            return passageSelectionToolbar(
-              context,
-              selection,
-              TextSelectionToolbarAnchors(primaryAnchor: at),
-              [
-                action(l10n.studyPdfAnnotate, _PaperAction.annotate),
-                action(l10n.studyPdfAsk, _PaperAction.ask),
-                ContextMenuButtonItem(
-                  type: ContextMenuButtonType.copy,
-                  onPressed: () {
-                    dismiss();
-                    unawaited(Clipboard.setData(ClipboardData(text: selection.quote)));
-                  },
-                ),
-                action(l10n.studyPdfLink, _PaperAction.link),
-              ],
-            );
+            return passageSelectionToolbar(context, selection, TextSelectionToolbarAnchors(primaryAnchor: at), [
+              action(l10n.studyPdfAnnotate, _PaperAction.annotate),
+              action(l10n.studyPdfAsk, _PaperAction.ask),
+              ContextMenuButtonItem(
+                type: ContextMenuButtonType.copy,
+                onPressed: () {
+                  dismiss();
+                  unawaited(Clipboard.setData(ClipboardData(text: selection.quote)));
+                },
+              ),
+              action(l10n.studyPdfLink, _PaperAction.link),
+            ]);
           },
         );
       },
@@ -156,10 +150,7 @@ mixin CanvasPaperSelection on MaterialReaderBase {
 
   Future<void> _applyPdfSelection(StudyCard card, SelectionContext selection, _PaperAction action) async {
     final d = document;
-    if (!mounted ||
-        d == null ||
-        !d.cards.contains(card) ||
-        canvasScope.tools.activeTool != StudyTool.select) {
+    if (!mounted || d == null || !d.cards.contains(card) || canvasScope.tools.activeTool != StudyTool.select) {
       return;
     }
     final data = selection.toJson(), range = data['utf16_range'] as List<int>, page = data['page'] as int;

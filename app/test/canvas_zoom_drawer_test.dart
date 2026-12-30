@@ -7,16 +7,10 @@ import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart' show sheet;
 
 void main() {
-  testWidgets('zoom leaves the visible half of a narrow canvas anchored', (
-    t,
-  ) async {
+  testWidgets('zoom leaves the visible half of a narrow canvas anchored', (t) async {
     final source = sheet();
     addTearDown(source.dispose);
-    final key = await fixture.open(
-      t,
-      fixture.FixtureApi(source.json()),
-      notebook: true,
-    );
+    final key = await fixture.open(t, fixture.FixtureApi(source.json()), notebook: true);
     final d = key.currentState!.document!;
     t.view.physicalSize = const Size(640, 800);
     await t.pumpAndSettle();
@@ -40,9 +34,7 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets('fit and zoom share the reading centre with a pinned drawer', (
-    t,
-  ) async {
+  testWidgets('fit and zoom share the reading centre with a pinned drawer', (t) async {
     final source = sheet()
       ..cards.add(
         StudyCard(
@@ -54,17 +46,13 @@ void main() {
         ),
       );
     addTearDown(source.dispose);
-    final key = await fixture.open(
-      t,
-      fixture.FixtureApi(source.json()),
-      notebook: true,
-    );
+    final key = await fixture.open(t, fixture.FixtureApi(source.json()), notebook: true);
     final d = key.currentState!.document!;
     await t.tap(find.byKey(const ValueKey('drawer-capsule')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('drawer-more')));
-        await t.pumpAndSettle();
-        await t.tap(find.text('钉住抽屉'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('钉住抽屉'));
     await t.pumpAndSettle();
     await t.tapAt(const Offset(820, 600));
     await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
@@ -82,10 +70,7 @@ void main() {
     double gap() => t.getTopLeft(drawer).dx - t.getTopRight(fit).dx;
     final before = gap();
     expect(before, greaterThan(0));
-    await t.drag(
-      find.byKey(const ValueKey('drawer-resize-handle')),
-      const Offset(-100, 0),
-    );
+    await t.drag(find.byKey(const ValueKey('drawer-resize-handle')), const Offset(-100, 0));
     await t.pumpAndSettle();
     expect(gap(), closeTo(before, .01));
     await t.tap(fit.hitTestable());

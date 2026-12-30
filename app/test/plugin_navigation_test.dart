@@ -5,21 +5,10 @@ import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/core/plugin_navigation.dart';
 import 'package:coursive/core/plugins.dart';
-import 'package:coursive/features/plugins/plugins_page.dart'
-    show PluginPageLauncher;
+import 'package:coursive/features/plugins/plugins_page.dart' show PluginPageLauncher;
 
-PluginPageContribution _page(
-  String id, {
-  String plugin = 'demo',
-  int order = 100,
-  String? route,
-}) => PluginPageContribution(
-  id: id,
-  pluginId: plugin,
-  title: id,
-  order: order,
-  route: route,
-);
+PluginPageContribution _page(String id, {String plugin = 'demo', int order = 100, String? route}) =>
+    PluginPageContribution(id: id, pluginId: plugin, title: id, order: order, route: route);
 
 void main() {
   test('pages sort deterministically and registration is reversible', () {
@@ -37,13 +26,7 @@ void main() {
   test('duplicate route rejects the whole replaceAll batch', () {
     final registry = PluginNavigationRegistry();
     registry.register(_page('keep'));
-    expect(
-      () => registry.replaceAll([
-        _page('a', route: 'same'),
-        _page('b', route: 'same'),
-      ]),
-      throwsArgumentError,
-    );
+    expect(() => registry.replaceAll([_page('a', route: 'same'), _page('b', route: 'same')]), throwsArgumentError);
     expect(registry.pages.single.id, 'keep');
   });
 
@@ -70,18 +53,9 @@ void main() {
     expect(page.order, 7);
     expect(page.requiredServices, ['library.read']);
     expect(page.requiredPermissions, ['views']);
-    expect(
-      page.availableOnThisHost(hostVersion: '0.1.9', platform: 'linux'),
-      isFalse,
-    );
-    expect(
-      page.availableOnThisHost(hostVersion: '0.2.0', platform: 'linux'),
-      isTrue,
-    );
-    expect(
-      page.availableOnThisHost(hostVersion: '0.2.0', platform: 'windows'),
-      isFalse,
-    );
+    expect(page.availableOnThisHost(hostVersion: '0.1.9', platform: 'linux'), isFalse);
+    expect(page.availableOnThisHost(hostVersion: '0.2.0', platform: 'linux'), isTrue);
+    expect(page.availableOnThisHost(hostVersion: '0.2.0', platform: 'windows'), isFalse);
 
     final registry = PluginNavigationRegistry();
     registry.register(page);
@@ -90,36 +64,26 @@ void main() {
     expect(registry.pages.map((p) => p.pluginId), ['other']);
   });
 
-  testWidgets(
-    'page outlet uses the registered renderer and falls back safely',
-    (tester) async {
-      final builders = PluginPageBuilderRegistry({
-        'declarative': (context, page) => Text('body:${page.title}'),
-      });
-      await tester.pumpWidget(
-        MaterialApp(
-          home: PluginPageOutlet(page: _page('review'), builders: builders),
-        ),
-      );
-      expect(find.text('review'), findsOneWidget);
-      expect(find.text('body:review'), findsOneWidget);
+  testWidgets('page outlet uses the registered renderer and falls back safely', (tester) async {
+    final builders = PluginPageBuilderRegistry({'declarative': (context, page) => Text('body:${page.title}')});
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PluginPageOutlet(page: _page('review'), builders: builders),
+      ),
+    );
+    expect(find.text('review'), findsOneWidget);
+    expect(find.text('body:review'), findsOneWidget);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: PluginPageOutlet(
-            page: _page('unknown').copyWithRenderer('missing'),
-            builders: builders,
-          ),
-        ),
-      );
-      expect(find.text('unknown'), findsWidgets);
-      expect(find.textContaining('当前版本的应用还不能显示'), findsOneWidget);
-    },
-  );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PluginPageOutlet(page: _page('unknown').copyWithRenderer('missing'), builders: builders),
+      ),
+    );
+    expect(find.text('unknown'), findsWidgets);
+    expect(find.textContaining('当前版本的应用还不能显示'), findsOneWidget);
+  });
 
-  testWidgets('launcher opens a page with a document in the host outlet', (
-    tester,
-  ) async {
+  testWidgets('launcher opens a page with a document in the host outlet', (tester) async {
     final store = PluginStore(AppState(DaemonService()))
       ..installed = [
         {
@@ -141,9 +105,7 @@ void main() {
           },
         },
       ];
-    final builders = PluginPageBuilderRegistry({
-      'declarative': (context, page) => Text('opened:${page.title}'),
-    });
+    final builders = PluginPageBuilderRegistry({'declarative': (context, page) => Text('opened:${page.title}')});
     await tester.pumpWidget(
       Provider<PluginPageBuilderRegistry>.value(
         value: builders,
@@ -158,9 +120,7 @@ void main() {
     expect(find.text('opened:记忆复习'), findsOneWidget);
   });
 
-  testWidgets('launcher shows only the registered owner of a document route', (
-    tester,
-  ) async {
+  testWidgets('launcher shows only the registered owner of a document route', (tester) async {
     final store = PluginStore(AppState(DaemonService()))
       ..installed = [
         for (final owner in ['accepted', 'collision'])
@@ -169,22 +129,13 @@ void main() {
             'state': 'enabled',
             'contributes': {
               'pages': [
-                {
-                  'id': 'deck',
-                  'route': 'review',
-                  'title': 'page-$owner',
-                  'document': <dynamic, dynamic>{},
-                },
+                {'id': 'deck', 'route': 'review', 'title': 'page-$owner', 'document': <dynamic, dynamic>{}},
               ],
             },
           },
       ];
     final pages = PluginNavigationRegistry()
-      ..register(
-        PluginPageContribution.fromEntry(
-          store.entries('pages').firstWhere((e) => e.pluginId == 'accepted'),
-        ),
-      );
+      ..register(PluginPageContribution.fromEntry(store.entries('pages').firstWhere((e) => e.pluginId == 'accepted')));
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: pages,
@@ -197,66 +148,40 @@ void main() {
     expect(find.text('page-collision'), findsNothing);
   });
 
-  testWidgets(
-    'an upgraded page refreshes and a revoked covered route leaves only itself',
-    (tester) async {
-      const original = PluginPageContribution(
-        id: 'deck',
-        pluginId: 'owner',
-        route: 'review',
-        title: 'first',
-      );
-      final pages = PluginNavigationRegistry()..register(original);
-      final navKey = GlobalKey<NavigatorState>();
-      final builders = PluginPageBuilderRegistry({
-        'declarative': (_, page) => Text('body-${page.title}'),
-      });
-      await tester.pumpWidget(
-        ChangeNotifierProvider.value(
-          value: pages,
-          child: MaterialApp(navigatorKey: navKey, home: const Text('home')),
-        ),
-      );
-      final nav = navKey.currentState!;
-      nav.push(
-        MaterialPageRoute<void>(
-          builder: (_) => PluginPageOutlet(page: original, builders: builders),
-        ),
-      );
-      await tester.pumpAndSettle();
-      pages.replaceAll([
-        const PluginPageContribution(
-          id: 'deck',
-          pluginId: 'owner',
-          route: 'review',
-          title: 'updated',
-        ),
-      ]);
-      await tester.pumpAndSettle();
-      expect(find.text('body-updated'), findsOneWidget);
-      nav.push(
-        MaterialPageRoute<void>(builder: (_) => const Text('unrelated route')),
-      );
-      await tester.pumpAndSettle();
-      pages.replaceAll([
-        const PluginPageContribution(
-          id: 'deck',
-          pluginId: 'other',
-          route: 'review',
-          title: 'different owner',
-        ),
-      ]);
-      await tester.pumpAndSettle();
-      expect(find.text('unrelated route'), findsOneWidget);
-      nav.pop();
-      await tester.pumpAndSettle();
-      expect(find.text('home'), findsOneWidget);
-    },
-  );
+  testWidgets('an upgraded page refreshes and a revoked covered route leaves only itself', (tester) async {
+    const original = PluginPageContribution(id: 'deck', pluginId: 'owner', route: 'review', title: 'first');
+    final pages = PluginNavigationRegistry()..register(original);
+    final navKey = GlobalKey<NavigatorState>();
+    final builders = PluginPageBuilderRegistry({'declarative': (_, page) => Text('body-${page.title}')});
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: pages,
+        child: MaterialApp(navigatorKey: navKey, home: const Text('home')),
+      ),
+    );
+    final nav = navKey.currentState!;
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => PluginPageOutlet(page: original, builders: builders),
+      ),
+    );
+    await tester.pumpAndSettle();
+    pages.replaceAll([const PluginPageContribution(id: 'deck', pluginId: 'owner', route: 'review', title: 'updated')]);
+    await tester.pumpAndSettle();
+    expect(find.text('body-updated'), findsOneWidget);
+    nav.push(MaterialPageRoute<void>(builder: (_) => const Text('unrelated route')));
+    await tester.pumpAndSettle();
+    pages.replaceAll([
+      const PluginPageContribution(id: 'deck', pluginId: 'other', route: 'review', title: 'different owner'),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('unrelated route'), findsOneWidget);
+    nav.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('home'), findsOneWidget);
+  });
 
-  testWidgets('launcher runs a v1 page action instead of an empty document', (
-    tester,
-  ) async {
+  testWidgets('launcher runs a v1 page action instead of an empty document', (tester) async {
     final runs = <String>[];
     final store = _RecordingStore(runs)
       ..installed = [
@@ -266,19 +191,12 @@ void main() {
           'state': 'enabled',
           'contributes': {
             'pages': [
-              {
-                'id': 'main',
-                'title': '记忆复习',
-                'icon': 'style',
-                'action': 'open',
-              },
+              {'id': 'main', 'title': '记忆复习', 'icon': 'style', 'action': 'open'},
             ],
           },
         },
       ];
-    final builders = PluginPageBuilderRegistry({
-      'declarative': (context, page) => Text('opened:${page.title}'),
-    });
+    final builders = PluginPageBuilderRegistry({'declarative': (context, page) => Text('opened:${page.title}')});
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -302,30 +220,26 @@ class _RecordingStore extends PluginStore {
   final List<String> runs;
 
   @override
-  Future<Map<String, dynamic>> run(
-    PluginEntry e,
-    Map<String, dynamic> ctx,
-  ) async {
+  Future<Map<String, dynamic>> run(PluginEntry e, Map<String, dynamic> ctx) async {
     runs.add('${e.pluginId}/${e.action}');
     return const {};
   }
 }
 
 extension on PluginPageContribution {
-  PluginPageContribution copyWithRenderer(String renderer) =>
-      PluginPageContribution(
-        id: id,
-        pluginId: pluginId,
-        title: title,
-        icon: icon,
-        renderer: renderer,
-        route: route,
-        order: order,
-        requiredServices: requiredServices,
-        requiredPermissions: requiredPermissions,
-        availableOn: availableOn,
-        minHostVersion: minHostVersion,
-        fallbackRoute: fallbackRoute,
-        view: view,
-      );
+  PluginPageContribution copyWithRenderer(String renderer) => PluginPageContribution(
+    id: id,
+    pluginId: pluginId,
+    title: title,
+    icon: icon,
+    renderer: renderer,
+    route: route,
+    order: order,
+    requiredServices: requiredServices,
+    requiredPermissions: requiredPermissions,
+    availableOn: availableOn,
+    minHostVersion: minHostVersion,
+    fallbackRoute: fallbackRoute,
+    view: view,
+  );
 }

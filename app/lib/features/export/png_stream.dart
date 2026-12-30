@@ -9,13 +9,7 @@ typedef RenderTile = Future<Uint8List> Function(int x, int y, int w, int h);
 
 /// Assemble a single PNG in scanline order without allocating the complete
 /// bitmap or asking the GPU for a surface larger than one tile.
-Future<void> streamPng(
-  File target,
-  int width,
-  int height,
-  int dpi,
-  RenderTile render,
-) async {
+Future<void> streamPng(File target, int width, int height, int dpi, RenderTile render) async {
   if (width <= 0 || height <= 0 || width > 0x7fffffff || height > 0x7fffffff) {
     throw RangeError('Invalid image size');
   }
@@ -70,8 +64,7 @@ Future<void> streamPng(
 class _PngChunks implements Sink<List<int>> {
   _PngChunks(this.out);
   final IOSink out;
-  void word(int n) =>
-      out.add((ByteData(4)..setUint32(0, n)).buffer.asUint8List());
+  void word(int n) => out.add((ByteData(4)..setUint32(0, n)).buffer.asUint8List());
   void chunk(String name, List<int> bytes) {
     final tag = ascii.encode(name);
     word(bytes.length);

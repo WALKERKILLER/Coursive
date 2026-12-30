@@ -62,7 +62,20 @@ enum MaterialKind {
       '.mp3' || '.m4a' || '.wav' || '.flac' || '.aac' || '.ogg' || '.opus' => audio,
       '.png' || '.jpg' || '.jpeg' || '.gif' || '.webp' || '.bmp' || '.heic' => image,
       '.zip' || '.rar' || '.7z' || '.tar' || '.gz' => archive,
-      '.py' || '.ipynb' || '.dart' || '.js' || '.ts' || '.c' || '.cpp' || '.h' || '.java' || '.go' || '.rs' || '.m' || '.r' || '.sh' => code,
+      '.py' ||
+      '.ipynb' ||
+      '.dart' ||
+      '.js' ||
+      '.ts' ||
+      '.c' ||
+      '.cpp' ||
+      '.h' ||
+      '.java' ||
+      '.go' ||
+      '.rs' ||
+      '.m' ||
+      '.r' ||
+      '.sh' => code,
       '.json' || '.yaml' || '.yml' || '.xml' || '.toml' => data,
       _ => other,
     };
@@ -108,10 +121,13 @@ enum MaterialKind {
   ({Color container, Color on}) tones(ColorScheme cs) {
     final hue = this.hue;
     if (hue != null) {
-      final s = _palette.putIfAbsent((hue, cs.brightness), () => ColorScheme.fromSeed(
-        seedColor: HSLColor.fromAHSL(1, hue.toDouble(), .55, .5).toColor(),
-        brightness: cs.brightness,
-      ));
+      final s = _palette.putIfAbsent(
+        (hue, cs.brightness),
+        () => ColorScheme.fromSeed(
+          seedColor: HSLColor.fromAHSL(1, hue.toDouble(), .55, .5).toColor(),
+          brightness: cs.brightness,
+        ),
+      );
       return (container: s.primaryContainer, on: s.onPrimaryContainer);
     }
     return switch (this) {
@@ -138,11 +154,8 @@ String materialDisplayName(String rel) {
 final _suffix = RegExp(r'-(\d{8}-)?[0-9a-f]{12}$');
 
 /// `PDF · 2.4 MB`, or the kind alone for folders.
-String materialMeta(MaterialKind kind, Map item, {String? place}) => [
-  ?place,
-  kind.label,
-  if (!kind.isFolder && item['size'] is num) fmtBytes(item['size'] as num),
-].join(' · ');
+String materialMeta(MaterialKind kind, Map item, {String? place}) =>
+    [?place, kind.label, if (!kind.isFolder && item['size'] is num) fmtBytes(item['size'] as num)].join(' · ');
 
 /// A kind's glyph: folders keep a folder silhouette with their role inside,
 /// files sit in the organic shape of their kind.
@@ -169,14 +182,17 @@ class MaterialBadge extends StatelessWidget {
       glyph = SizedBox.square(
         key: ValueKey(kind),
         dimension: size,
-        child: Stack(alignment: Alignment.center, children: [
-          Icon(Icons.folder_rounded, size: size * 1.08, color: t.container),
-          if (kind != MaterialKind.folder)
-            Padding(
-              padding: EdgeInsets.only(top: size * .14),
-              child: Icon(kind.icon, size: size * .38, color: t.on),
-            ),
-        ]),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Icon(Icons.folder_rounded, size: size * 1.08, color: t.container),
+            if (kind != MaterialKind.folder)
+              Padding(
+                padding: EdgeInsets.only(top: size * .14),
+                child: Icon(kind.icon, size: size * .38, color: t.on),
+              ),
+          ],
+        ),
       );
     } else {
       glyph = CustomPaint(
@@ -247,12 +263,7 @@ class MaterialEntryRow extends StatelessWidget {
     if (onSelect != null) {
       badge = Semantics(
         checked: selected,
-        child: InkResponse(
-          key: selectKey,
-          onTap: onSelect,
-          radius: 28,
-          child: badge,
-        ),
+        child: InkResponse(key: selectKey, onTap: onSelect, radius: 28, child: badge),
       );
     }
     return Material(
@@ -266,27 +277,29 @@ class MaterialEntryRow extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 64),
           child: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(Space.md, Space.sm, Space.xs, Space.sm),
-            child: Row(children: [
-              badge,
-              const SizedBox(width: Space.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyLarge),
-                    const SizedBox(height: Space.xxs),
-                    Text(
-                      meta,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                    ),
-                  ],
+            child: Row(
+              children: [
+                badge,
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyLarge),
+                      const SizedBox(height: Space.xxs),
+                      Text(
+                        meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              ...trailing,
-            ]),
+                ...trailing,
+              ],
+            ),
           ),
         ),
       ),

@@ -44,8 +44,7 @@ export function realpathSync(path) {
 }
 realpathSync.native = realpathSync;
 export function mkdirSync(path, options) {
-	if (path !== "/agent" || !options?.recursive)
-		storage.sync("mkdir", path, { recursive: options?.recursive });
+	if (path !== "/agent" || !options?.recursive) storage.sync("mkdir", path, { recursive: options?.recursive });
 }
 export function readdirSync(path, options) {
 	return storage.sync("list", path).map((e) => (options?.withFileTypes ? storage.entry(e) : e.name));
@@ -75,10 +74,7 @@ export function openSync(path, flags) {
 export function readSync(fd, buf, offset, length, position) {
 	const file = descriptors.get(fd);
 	if (!file) throw new Error("Invalid descriptor");
-	const data = Buffer.from(
-		storage.sync("read", file.path, { offset: position ?? file.offset, length }),
-		"base64",
-	);
+	const data = Buffer.from(storage.sync("read", file.path, { offset: position ?? file.offset, length }), "base64");
 	data.copy(buf, offset);
 	if (position == null) file.offset += data.length;
 	return data.length;

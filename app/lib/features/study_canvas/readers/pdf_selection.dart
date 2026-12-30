@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import '../model/canvas_pointer_policy.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -15,19 +17,10 @@ class PdfTextGeometry {
   PdfTextGeometry(this.text, List boxes) {
     for (final b in boxes.whereType<Map>()) {
       final start = b['start'], end = b['end'];
-      if (start is! int ||
-          end is! int ||
-          start < 0 ||
-          end <= start ||
-          end > text.length) {
+      if (start is! int || end is! int || start < 0 || end <= start || end > text.length) {
         continue;
       }
-      if ([
-        b['x'],
-        b['y'],
-        b['w'],
-        b['h'],
-      ].any((v) => v is! num || !v.isFinite)) {
+      if ([b['x'], b['y'], b['w'], b['h']].any((v) => v is! num || !v.isFinite)) {
         continue;
       }
       final r = Rect.fromLTWH(
@@ -51,11 +44,8 @@ class PdfTextGeometry {
     var distance = initial ? 12.0 * 12 : double.infinity;
     for (final word in _words) {
       final r = word.rect;
-      final dx =
-          point.dx - point.dx.clamp(r.left * size.width, r.right * size.width);
-      final dy =
-          point.dy -
-          point.dy.clamp(r.top * size.height, r.bottom * size.height);
+      final dx = point.dx - point.dx.clamp(r.left * size.width, r.right * size.width);
+      final dy = point.dy - point.dy.clamp(r.top * size.height, r.bottom * size.height);
       final d = dx * dx + dy * dy;
       if (d < distance) {
         best = word;
@@ -66,17 +56,10 @@ class PdfTextGeometry {
     return best;
   }
 
-  SelectionContext? select(
-    String cardId,
-    int page,
-    Size size,
-    Offset from,
-    Offset to,
-  ) {
+  SelectionContext? select(String cardId, int page, Size size, Offset from, Offset to) {
     final sheet = Offset.zero & size;
     if (size.isEmpty || !sheet.contains(from) || !sheet.contains(to)) return null;
-    final a = _nearest(from, size, initial: true),
-        b = _nearest(to, size, initial: false);
+    final a = _nearest(from, size, initial: true), b = _nearest(to, size, initial: false);
     if (a == null || b == null) return null;
     final start = math.min(a.start, b.start), end = math.max(a.end, b.end);
     if (end - start > 8192) return null;
@@ -88,8 +71,7 @@ class PdfTextGeometry {
       'quote': text.substring(start, end),
       'rects': [
         for (final w in _words)
-          if (w.start < end && w.end > start)
-            [w.rect.left, w.rect.top, w.rect.width, w.rect.height],
+          if (w.start < end && w.end > start) [w.rect.left, w.rect.top, w.rect.width, w.rect.height],
       ],
     });
   }
@@ -108,12 +90,7 @@ class PdfTextSurface extends StatefulWidget {
   final String cardId;
   final int page;
   final Future<PdfTextGeometry> Function() load;
-  final Widget Function(
-    SelectionContext selection,
-    Offset global,
-    VoidCallback dismiss,
-  )
-  toolbar;
+  final Widget Function(SelectionContext selection, Offset global, VoidCallback dismiss) toolbar;
   final void Function(bool empty) unavailable;
 
   /// Takes the dragged area of a page without a text layer, as two opposite
@@ -181,13 +158,7 @@ class _PdfTextSurfaceState extends State<PdfTextSurface> {
     if (geometry == null || _from == null) return;
     final box = context.findRenderObject() as RenderBox;
     if (widget.onFrame case final onFrame? when geometry.isEmpty) return _drawFrame(box, onFrame);
-    final selection = geometry.select(
-      widget.cardId,
-      widget.page,
-      box.size,
-      _from!,
-      _to!,
-    );
+    final selection = geometry.select(widget.cardId, widget.page, box.size, _from!, _to!);
     final before = _value?.toJson()['utf16_range'] as List<int>?;
     final after = selection?.toJson()['utf16_range'] as List<int>?;
     if (before?.first != after?.first || before?.last != after?.last) {
@@ -200,10 +171,8 @@ class _PdfTextSurfaceState extends State<PdfTextSurface> {
       final at = box.localToGlobal(_to!);
       _menu.show(
         context: context,
-        contextMenuBuilder: (_) => TapRegion(
-          onTapOutside: (_) => _menu.remove(),
-          child: widget.toolbar(selection, at, _menu.remove),
-        ),
+        contextMenuBuilder: (_) =>
+            TapRegion(onTapOutside: (_) => _menu.remove(), child: widget.toolbar(selection, at, _menu.remove)),
       );
     }
   }
@@ -222,47 +191,34 @@ class _PdfTextSurfaceState extends State<PdfTextSurface> {
       child: RawGestureDetector(
         behavior: HitTestBehavior.translucent,
         gestures: {
-          PanGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
-                () => PanGestureRecognizer(
-                  supportedDevices: CanvasPointerPolicy.precise,
-                ),
-                (r) {
-                  r.dragStartBehavior = DragStartBehavior.down;
-                  r.onStart = (d) => unawaited(_start(d.localPosition));
-                  r.onUpdate = (d) => _update(d.localPosition);
-                  r.onEnd = (_) => _finish();
-                  r.onCancel = _cancel;
-                },
-              ),
-          LongPressGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-                () => LongPressGestureRecognizer(
-                  supportedDevices: const {PointerDeviceKind.touch},
-                ),
-                (r) {
-                  r.onLongPressStart = (d) =>
-                      unawaited(_start(d.localPosition));
-                  r.onLongPressMoveUpdate = (d) => _update(d.localPosition);
-                  r.onLongPressEnd = (_) => _finish();
-                  r.onLongPressCancel = _cancel;
-                },
-              ),
+          PanGestureRecognizer: GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
+            () => PanGestureRecognizer(supportedDevices: CanvasPointerPolicy.precise),
+            (r) {
+              r.dragStartBehavior = DragStartBehavior.down;
+              r.onStart = (d) => unawaited(_start(d.localPosition));
+              r.onUpdate = (d) => _update(d.localPosition);
+              r.onEnd = (_) => _finish();
+              r.onCancel = _cancel;
+            },
+          ),
+          LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+            () => LongPressGestureRecognizer(supportedDevices: const {PointerDeviceKind.touch}),
+            (r) {
+              r.onLongPressStart = (d) => unawaited(_start(d.localPosition));
+              r.onLongPressMoveUpdate = (d) => _update(d.localPosition);
+              r.onLongPressEnd = (_) => _finish();
+              r.onLongPressCancel = _cancel;
+            },
+          ),
         },
         child: IgnorePointer(
           child: CustomPaint(
-            painter: _SelectionPaint(
-              _value,
-              _frame,
-              Theme.of(context).colorScheme.primary.withValues(alpha: .24),
-            ),
+            painter: _SelectionPaint(_value, _frame, Theme.of(context).colorScheme.primary.withValues(alpha: .24)),
           ),
         ),
       ),
     );
   }
-
-
 }
 
 class _SelectionPaint extends CustomPainter {
@@ -289,8 +245,7 @@ class _SelectionPaint extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SelectionPaint old) =>
-      value != old.value || frame != old.frame || color != old.color;
+  bool shouldRepaint(_SelectionPaint old) => value != old.value || frame != old.frame || color != old.color;
 }
 
 /// Use native glyphs only when their non-space sequence matches the daemon

@@ -32,19 +32,14 @@ final pluginsView = ValueNotifier<int>(0);
 final pluginMarketCategory = ValueNotifier<String>('');
 
 /// Shows the 插件 tab, closing the assistant first when it covers the window.
-void openPlugins(
-  BuildContext context, {
-  bool installed = false,
-  String category = '',
-}) {
+void openPlugins(BuildContext context, {bool installed = false, String category = ''}) {
   Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
   pluginMarketCategory.value = category;
   pluginsView.value = installed ? 1 : 0;
   ShellNav.goTo(Tabs.plugins);
 }
 
-bool pluginNeedsAttention(Map p) =>
-    p['state'] == 'needs_consent' || p['state'] == 'error';
+bool pluginNeedsAttention(Map p) => p['state'] == 'needs_consent' || p['state'] == 'error';
 
 /// Turns third-party plugins on (after a warning) or off.
 Future<void> pluginSetThirdParty(BuildContext context, bool v) async {
@@ -57,14 +52,8 @@ Future<void> pluginSetThirdParty(BuildContext context, bool v) async {
         title: Text(l10n.pluginsAllowThirdPartyTitle),
         content: Text(l10n.pluginsAllowThirdPartyBody),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.commonAllow),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.commonAllow)),
         ],
       ),
     );
@@ -101,14 +90,9 @@ class PluginSettingsSection extends StatelessWidget {
                 ? l10n.pluginsAfterAssistant
                 : store.installed.isEmpty && sources.isEmpty
                 ? l10n.pluginsNoneInstalled
-                : l10n.pluginsEnabledSummary(
-                    on,
-                    attention > 0 ? l10n.pluginsAttentionSuffix(attention) : '',
-                  ),
+                : l10n.pluginsEnabledSummary(on, attention > 0 ? l10n.pluginsAttentionSuffix(attention) : ''),
           ),
-          trailing: attention > 0
-              ? Badge(label: Text('$attention'))
-              : const Icon(Icons.chevron_right_rounded),
+          trailing: attention > 0 ? Badge(label: Text('$attention')) : const Icon(Icons.chevron_right_rounded),
           enabled: app.connected || store.ready,
           onTap: () => openPlugins(context, installed: true),
         ),

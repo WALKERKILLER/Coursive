@@ -34,10 +34,7 @@ Map<int, Disclosure> markdownDisclosures(String text) {
             titleEnd = at;
             bodyStart = end;
           case '</details>':
-            if (start != null &&
-                titleStart != null &&
-                titleEnd != null &&
-                bodyStart != null) {
+            if (start != null && titleStart != null && titleEnd != null && bodyStart != null) {
               result[start] = (
                 title: text.substring(titleStart, titleEnd).trim(),
                 body: text.substring(bodyStart, at).trim(),

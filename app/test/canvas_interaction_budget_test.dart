@@ -139,21 +139,13 @@ void main() {
           text: '<p>Demo $i</p>',
           rect: Rect.fromLTWH(2800, 180 + i * 680.0, 600, 440),
         ),
-      StudyCard(
-        id: 'page',
-        type: 'pdf',
-        layer: 'main',
-        rect: const Rect.fromLTWH(3700, 180, 580, 820),
-      ),
+      StudyCard(id: 'page', type: 'pdf', layer: 'main', rect: const Rect.fromLTWH(3700, 180, 580, 820)),
     ]);
     addTearDown(doc.dispose);
     await fixture.open(t, fixture.FixtureApi(doc.json()));
     await t.tap(find.byKey(const ValueKey('study-tool-pan')));
     await t.pumpAndSettle();
-    final faces = {
-      for (final card in doc.cards)
-        card.id: t.element(find.byKey(ValueKey('study-face/${card.id}'))),
-    };
+    final faces = {for (final card in doc.cards) card.id: t.element(find.byKey(ValueKey('study-face/${card.id}')))};
     final covers = find.byType(WidgetCover);
     expect(covers, findsNWidgets(9));
     final coverElements = covers.evaluate().toList();
@@ -228,18 +220,14 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets('pan, pen and guide movement preserve mounted Markdown readers', (
-    t,
-  ) async {
+  testWidgets('pan, pen and guide movement preserve mounted Markdown readers', (t) async {
     var readers = 0, worlds = 0, siblings = 0, recordings = 0;
     final previous = debugOnRebuildDirtyWidget;
     debugOnRebuildDirtyWidget = (element, built) {
       final w = element.widget;
       if (w is SingleChildScrollView &&
           w.key is PageStorageKey<String> &&
-          (w.key! as PageStorageKey<String>).value.startsWith(
-            'study-reader/md',
-          )) {
+          (w.key! as PageStorageKey<String>).value.startsWith('study-reader/md')) {
         readers++;
       }
       if (w.key == const ValueKey('study-world')) worlds++;
@@ -289,9 +277,7 @@ void main() {
     // MarkdownReader. Observe actual paragraph layouts, with a positive
     // control so an absent reader or a changed debug hook fails the test.
     final paragraphs = t
-        .renderObjectList<RenderParagraph>(
-          find.descendant(of: reader, matching: find.byType(RichText)),
-        )
+        .renderObjectList<RenderParagraph>(find.descendant(of: reader, matching: find.byType(RichText)))
         .toList();
     expect(paragraphs, isNotEmpty);
     final ids = paragraphs.map((p) => describeIdentity(p)).toSet();
@@ -326,10 +312,7 @@ void main() {
 
     await tool('select');
     final a = find.byKey(const ValueKey('study-card/md0'));
-    final drag = await t.startGesture(
-      t.getTopLeft(a) + const Offset(96, 15),
-      kind: PointerDeviceKind.mouse,
-    );
+    final drag = await t.startGesture(t.getTopLeft(a) + const Offset(96, 15), kind: PointerDeviceKind.mouse);
     await drag.moveBy(const Offset(12, 0));
     await t.pump();
     reset();

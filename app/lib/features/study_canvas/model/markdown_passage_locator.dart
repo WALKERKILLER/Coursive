@@ -30,14 +30,10 @@ PassageRange? markdownRenderedOffsets(String id) {
 }
 
 bool _boundary(String text, int at) =>
-    at >= 0 &&
-    at <= text.length &&
-    (at == 0 || at == text.length || text.codeUnitAt(at) & 0xfc00 != 0xdc00);
+    at >= 0 && at <= text.length && (at == 0 || at == text.length || text.codeUnitAt(at) & 0xfc00 != 0xdc00);
 
 bool _valid(String text, PassageRange range) =>
-    range.end > range.start &&
-    _boundary(text, range.start) &&
-    _boundary(text, range.end);
+    range.end > range.start && _boundary(text, range.start) && _boundary(text, range.end);
 
 /// Validates both native selection fingerprints and daemon source_slice hashes.
 class PassageRevision {
@@ -55,16 +51,10 @@ class PassageRevision {
   PassageRange? source(String quote, PassageRange saved, String fingerprint) {
     if (quote.isEmpty || !accepts(fingerprint)) return null;
     if (saved != (start: 0, end: 0)) {
-      return _valid(text, saved) &&
-              text.substring(saved.start, saved.end) == quote
-          ? saved
-          : null;
+      return _valid(text, saved) && text.substring(saved.start, saved.end) == quote ? saved : null;
     }
     final at = text.indexOf(quote);
-    return at >= 0 &&
-            _boundary(text, at) &&
-            _boundary(text, at + quote.length) &&
-            at == text.lastIndexOf(quote)
+    return at >= 0 && _boundary(text, at) && _boundary(text, at + quote.length) && at == text.lastIndexOf(quote)
         ? (start: at, end: at + quote.length)
         : null;
   }
@@ -94,15 +84,9 @@ class MarkdownPassageLocator {
   List<int?> _align() {
     final result = List<int?>.filled(display.length, null);
     // Link destinations are not selectable. Mask them without changing offsets.
-    var searchable = body.replaceAllMapped(
-      RegExp(r'\]\([^()\n]*\)'),
-      (m) => '\u0000' * m[0]!.length,
-    );
+    var searchable = body.replaceAllMapped(RegExp(r'\]\([^()\n]*\)'), (m) => '\u0000' * m[0]!.length);
     if (runs.contains('•')) {
-      searchable = searchable.replaceAllMapped(
-        RegExp(r'^([ \t]*)[-*+](?=[ \t])', multiLine: true),
-        (m) => '${m[1]}•',
-      );
+      searchable = searchable.replaceAllMapped(RegExp(r'^([ \t]*)[-*+](?=[ \t])', multiLine: true), (m) => '${m[1]}•');
     }
     var cursor = 0;
     final earliest = <int>[];
@@ -148,11 +132,7 @@ class MarkdownPassageLocator {
         return null;
       }
     }
-    if (sawPlaceholder &&
-        !_rawContainsQuotedFormulas(
-          revision.text.substring(start, last + 1),
-          quote,
-        )) {
+    if (sawPlaceholder && !_rawContainsQuotedFormulas(revision.text.substring(start, last + 1), quote)) {
       return null;
     }
     return (start: start, end: last + 1);
@@ -180,8 +160,7 @@ class MarkdownPassageLocator {
   bool _matches(PassageRange range, String quote) {
     final slice = display.substring(range.start, range.end);
     if (!slice.contains('\uFFFC')) {
-      return slice == quote ||
-          slice.replaceAll('\n', '') == quote.replaceAll('\n', '');
+      return slice == quote || slice.replaceAll('\n', '') == quote.replaceAll('\n', '');
     }
     if (mathSources.length != runs.length) return false;
     final cleanQuote = quote.replaceAll('\n', '');
@@ -205,9 +184,7 @@ class MarkdownPassageLocator {
           pattern.write(r'\$\$?([^\$\n]+)\$\$?');
         }
       } else {
-        pattern.write(
-          RegExp.escape(run.substring(from, to).replaceAll('\n', '')),
-        );
+        pattern.write(RegExp.escape(run.substring(from, to).replaceAll('\n', '')));
       }
     }
     pattern.write(r'$');
@@ -231,9 +208,7 @@ class MarkdownPassageLocator {
     int? currentSectionOffset,
   }) {
     if (!revision.accepts(fingerprint) || quote.isEmpty) return null;
-    if (saved == (start: 0, end: 0) &&
-        isReaderSection &&
-        readerSectionOffset != null) {
+    if (saved == (start: 0, end: 0) && isReaderSection && readerSectionOffset != null) {
       final sameSection =
           readerSectionOffset == currentSectionOffset &&
           fingerprint == 'source-${revision.hash}' &&
@@ -242,35 +217,20 @@ class MarkdownPassageLocator {
           _matches(rendered, quote);
       return sameSection ? rendered : null;
     }
-    if (saved == (start: 0, end: 0) &&
-        rendered != null &&
-        _valid(display, rendered) &&
-        _matches(rendered, quote)) {
-      final wholeCard =
-          !isReaderSection &&
-          readerSectionOffset == null &&
-          fingerprint == revision.hash;
+    if (saved == (start: 0, end: 0) && rendered != null && _valid(display, rendered) && _matches(rendered, quote)) {
+      final wholeCard = !isReaderSection && readerSectionOffset == null && fingerprint == revision.hash;
       if (wholeCard) return rendered;
     }
     final raw = revision.source(quote, saved, fingerprint);
     if (raw == null) return null;
-    final start = _offsets.indexOf(raw.start),
-        end = _offsets.indexOf(raw.end - 1);
+    final start = _offsets.indexOf(raw.start), end = _offsets.indexOf(raw.end - 1);
     if (start >= 0 && end >= start) return (start: start, end: end + 1);
     // A daemon slice can include surrounding Markdown delimiters.
-    final first = _offsets.indexWhere(
-      (at) => at != null && at >= raw.start && at < raw.end,
-    );
-    final last = _offsets.lastIndexWhere(
-      (at) => at != null && at >= raw.start && at < raw.end,
-    );
+    final first = _offsets.indexWhere((at) => at != null && at >= raw.start && at < raw.end);
+    final last = _offsets.lastIndexWhere((at) => at != null && at >= raw.start && at < raw.end);
     if (first < 0 ||
-        !_delimiters.hasMatch(
-          revision.text.substring(raw.start, _offsets[first]!),
-        ) ||
-        !_delimiters.hasMatch(
-          revision.text.substring(_offsets[last]! + 1, raw.end),
-        )) {
+        !_delimiters.hasMatch(revision.text.substring(raw.start, _offsets[first]!)) ||
+        !_delimiters.hasMatch(revision.text.substring(_offsets[last]! + 1, raw.end))) {
       return null;
     }
     return (start: first, end: last + 1);
@@ -281,17 +241,13 @@ class MarkdownPassageLocator {
 
 /// The unchanged ends of an edit are the only ranges safe to translate.
 class MarkdownPassageEdit {
-  MarkdownPassageEdit(String before, String after)
-    : old = PassageRevision(before),
-      next = PassageRevision(after) {
+  MarkdownPassageEdit(String before, String after) : old = PassageRevision(before), next = PassageRevision(after) {
     final shorter = before.length < after.length ? before.length : after.length;
-    while (_prefix < shorter &&
-        before.codeUnitAt(_prefix) == after.codeUnitAt(_prefix)) {
+    while (_prefix < shorter && before.codeUnitAt(_prefix) == after.codeUnitAt(_prefix)) {
       _prefix++;
     }
     while (_suffix < shorter - _prefix &&
-        before.codeUnitAt(before.length - _suffix - 1) ==
-            after.codeUnitAt(after.length - _suffix - 1)) {
+        before.codeUnitAt(before.length - _suffix - 1) == after.codeUnitAt(after.length - _suffix - 1)) {
       _suffix++;
     }
   }
@@ -299,8 +255,7 @@ class MarkdownPassageEdit {
   int _prefix = 0, _suffix = 0;
 
   PassageRange? move(PassageRange range, String quote, String fingerprint) {
-    if (range.end <= range.start ||
-        old.source(quote, range, fingerprint) == null) {
+    if (range.end <= range.start || old.source(quote, range, fingerprint) == null) {
       return null;
     }
     if (range.end <= _prefix) return range;

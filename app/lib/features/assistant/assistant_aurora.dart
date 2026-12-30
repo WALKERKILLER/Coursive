@@ -7,12 +7,7 @@ import '../../theme/tokens.dart';
 
 /// A status line; while [live] a soft highlight sweeps across it.
 class AssistantLiveText extends StatefulWidget {
-  const AssistantLiveText(
-    this.text, {
-    super.key,
-    required this.live,
-    this.style,
-  });
+  const AssistantLiveText(this.text, {super.key, required this.live, this.style});
   final String text;
   final bool live;
   final TextStyle? style;
@@ -21,12 +16,8 @@ class AssistantLiveText extends StatefulWidget {
   State<AssistantLiveText> createState() => _AssistantLiveTextState();
 }
 
-class _AssistantLiveTextState extends State<AssistantLiveText>
-    with SingleTickerProviderStateMixin {
-  late final _sweep = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1800),
-  );
+class _AssistantLiveTextState extends State<AssistantLiveText> with SingleTickerProviderStateMixin {
+  late final _sweep = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
 
   @override
   void dispose() {
@@ -36,12 +27,7 @@ class _AssistantLiveTextState extends State<AssistantLiveText>
 
   @override
   Widget build(BuildContext context) {
-    final text = Text(
-      widget.text,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: widget.style,
-    );
+    final text = Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: widget.style);
     final on = widget.live && !MediaQuery.disableAnimationsOf(context);
     on ? (_sweep.isAnimating ? null : _sweep.repeat()) : _sweep.stop();
     if (!on) return text;
@@ -54,16 +40,8 @@ class _AssistantLiveTextState extends State<AssistantLiveText>
         shaderCallback: (r) {
           final x = -0.6 + _sweep.value * 2.2;
           return LinearGradient(
-            colors: [
-              base.withValues(alpha: 0.55),
-              glint,
-              base.withValues(alpha: 0.55),
-            ],
-            stops: [
-              x - 0.25,
-              x,
-              x + 0.25,
-            ].map((s) => s.clamp(0.0, 1.0)).toList(),
+            colors: [base.withValues(alpha: 0.55), glint, base.withValues(alpha: 0.55)],
+            stops: [x - 0.25, x, x + 0.25].map((s) => s.clamp(0.0, 1.0)).toList(),
           ).createShader(r);
         },
         child: child,
@@ -77,13 +55,7 @@ class _AssistantLiveTextState extends State<AssistantLiveText>
 /// rest, a brighter one when [strong], and a slowly turning glow while the
 /// bot is [active]. Reduced motion keeps the ring still.
 class AuroraEdge extends StatefulWidget {
-  const AuroraEdge({
-    super.key,
-    required this.child,
-    this.active = false,
-    this.strong = false,
-    this.radius,
-  });
+  const AuroraEdge({super.key, required this.child, this.active = false, this.strong = false, this.radius});
 
   final Widget child;
   final bool active;
@@ -97,10 +69,7 @@ class AuroraEdge extends StatefulWidget {
 }
 
 class _AuroraEdgeState extends State<AuroraEdge> with TickerProviderStateMixin {
-  late final _turn = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 3200),
-  );
+  late final _turn = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200));
   late final _glow = AnimationController(vsync: this, duration: Motion.long4);
 
   @override
@@ -148,11 +117,8 @@ class _AuroraEdgeState extends State<AuroraEdge> with TickerProviderStateMixin {
 List<Color> auroraColors(ColorScheme cs) {
   final p = HSLColor.fromColor(cs.primary);
   final light = cs.brightness == Brightness.dark ? 0.7 : 0.58;
-  Color at(double turn) => p
-      .withHue((p.hue + turn) % 360)
-      .withSaturation(math.max(p.saturation, 0.72))
-      .withLightness(light)
-      .toColor();
+  Color at(double turn) =>
+      p.withHue((p.hue + turn) % 360).withSaturation(math.max(p.saturation, 0.72)).withLightness(light).toColor();
   return [at(0), at(50), at(110), at(170), at(0)];
 }
 
@@ -176,14 +142,8 @@ class _AuroraPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final rr = RRect.fromRectAndRadius(
-      rect,
-      Radius.circular(radius ?? size.shortestSide / 2),
-    );
-    final sweep = SweepGradient(
-      colors: colors,
-      transform: GradientRotation(turn * 2 * math.pi),
-    ).createShader(rect);
+    final rr = RRect.fromRectAndRadius(rect, Radius.circular(radius ?? size.shortestSide / 2));
+    final sweep = SweepGradient(colors: colors, transform: GradientRotation(turn * 2 * math.pi)).createShader(rect);
     if (ring) {
       final alpha = strong ? 0.9 : 0.42 + 0.5 * glow;
       canvas.drawRRect(
@@ -211,9 +171,5 @@ class _AuroraPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_AuroraPainter o) =>
-      o.turn != turn ||
-      o.glow != glow ||
-      o.strong != strong ||
-      !listEquals(o.colors, colors) ||
-      o.radius != radius;
+      o.turn != turn || o.glow != glow || o.strong != strong || !listEquals(o.colors, colors) || o.radius != radius;
 }

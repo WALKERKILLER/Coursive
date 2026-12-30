@@ -18,25 +18,19 @@ class PackageWorkspace extends Workspace {
 }
 
 void main() {
-  test(
-    'PDF setup uses local tools and restores busy state after failure',
-    () async {
-      final packages = PackageWorkspace();
-      addTearDown(packages.dispose);
-      await packages.installPDF();
-      expect(
-        packages.commands.single,
-        contains('poppler-utils fonts-dejavu-core fonts-noto-cjk'),
-      );
-      expect(packages.busy, isFalse);
-      expect(await packages.pdfAvailable(), isTrue);
-      packages.exitCode = 100;
-      await expectLater(packages.installPDF(), throwsA(anything));
-      expect(packages.busy, isFalse);
-      expect(packages.error, contains('安装 PDF 组件失败'));
-      expect(await packages.pdfAvailable(), isFalse);
-    },
-  );
+  test('PDF setup uses local tools and restores busy state after failure', () async {
+    final packages = PackageWorkspace();
+    addTearDown(packages.dispose);
+    await packages.installPDF();
+    expect(packages.commands.single, contains('poppler-utils fonts-dejavu-core fonts-noto-cjk'));
+    expect(packages.busy, isFalse);
+    expect(await packages.pdfAvailable(), isTrue);
+    packages.exitCode = 100;
+    await expectLater(packages.installPDF(), throwsA(anything));
+    expect(packages.busy, isFalse);
+    expect(packages.error, contains('安装 PDF 组件失败'));
+    expect(await packages.pdfAvailable(), isFalse);
+  });
 
   late Directory tmp;
   late Workspace ws;
@@ -46,8 +40,7 @@ void main() {
     ws = Workspace(
       info: () async => {
         // Android's real library path contains '=' (see Workspace.guestNative).
-        'nativeLibraryDir':
-            '/data/app/~~aB==/io.github.walkerkiller.coursive-xY==/lib/arm64',
+        'nativeLibraryDir': '/data/app/~~aB==/io.github.walkerkiller.coursive-xY==/lib/arm64',
         'filesDir': '${tmp.path}/files',
         'cacheDir': '${tmp.path}/cache',
         'abi': 'arm64-v8a',
@@ -64,25 +57,9 @@ void main() {
       ['${Workspace.guestNative}/libcoursive_daemon.so', '-data', ws.dataDir],
       env: {'COURSIVE_TOKEN': 't'},
     );
-    expect(
-      exe,
-      '/data/app/~~aB==/io.github.walkerkiller.coursive-xY==/lib/arm64/libproot.so',
-    );
-    expect(
-      args,
-      containsAllInOrder([
-        '-r',
-        '${tmp.path}/files/ubuntu',
-        '-b',
-        '${tmp.path}/files',
-      ]),
-    );
-    expect(
-      args,
-      contains(
-        '/data/app/~~aB==/io.github.walkerkiller.coursive-xY==/lib/arm64:/opt/coursive',
-      ),
-    );
+    expect(exe, '/data/app/~~aB==/io.github.walkerkiller.coursive-xY==/lib/arm64/libproot.so');
+    expect(args, containsAllInOrder(['-r', '${tmp.path}/files/ubuntu', '-b', '${tmp.path}/files']));
+    expect(args, contains('/data/app/~~aB==/io.github.walkerkiller.coursive-xY==/lib/arm64:/opt/coursive'));
     // env reads NAME=VALUE words up to the command, so nothing after it may be
     // mistaken for one and the command itself must not contain '='.
     final cmd = args.indexOf('/opt/coursive/libcoursive_daemon.so');
@@ -90,20 +67,14 @@ void main() {
       args.sublist(args.indexOf('/usr/bin/env'), cmd),
       containsAll(['-i', 'TZ=Asia/Shanghai', 'COURSIVE_TOKEN=t', 'HOME=/root']),
     );
-    expect(args.sublist(cmd), [
-      '/opt/coursive/libcoursive_daemon.so',
-      '-data',
-      '${tmp.path}/files/coursive-data',
-    ]);
+    expect(args.sublist(cmd), ['/opt/coursive/libcoursive_daemon.so', '-data', '${tmp.path}/files/coursive-data']);
     expect(env['PROOT_LOADER'], endsWith('/lib/arm64/libproot_loader.so'));
     expect(Directory(env['PROOT_TMP_DIR']!).existsSync(), isTrue);
     expect(ws.device, 'Google Pixel 8');
     expect(ws.installed, isFalse);
   });
 
-  testWidgets('setup page fits a small phone and shows a failed step', (
-    tester,
-  ) async {
+  testWidgets('setup page fits a small phone and shows a failed step', (tester) async {
     tester.view.physicalSize = const Size(720, 1280);
     tester.view.devicePixelRatio = 2; // 360 × 640 dp
     addTearDown(tester.view.reset);
@@ -113,10 +84,7 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: daemon,
-        child: MaterialApp(
-          theme: ThemeData(useMaterial3: true),
-          home: const WorkspaceSetupPage(),
-        ),
+        child: MaterialApp(theme: ThemeData(useMaterial3: true), home: const WorkspaceSetupPage()),
       ),
     );
     await tester.pumpAndSettle();

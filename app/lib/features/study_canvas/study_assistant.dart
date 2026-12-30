@@ -1,4 +1,5 @@
 import 'scope/canvas_ports.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -15,15 +16,12 @@ import 'model/study_transform.dart';
 mixin StudyAssistant on DrawerBase {
   @override
   Future<void> refreshLinkedNotes(StudyDocument d, {String? noteId}) async {
-    for (final card
-        in d.cards.where((c) => c.linkedNote && (noteId == null || c.documentId == noteId)).toList()) {
+    for (final card in d.cards.where((c) => c.linkedNote && (noteId == null || c.documentId == noteId)).toList()) {
       final priorText = card.text;
       try {
         final n = await widget.api.get('/api/notes/${Uri.encodeComponent(card.documentId)}') as Map;
         if (!mounted || document != d || !d.cards.contains(card)) return;
-        if (!courses.contains(n['course_id']) ||
-            card.text != priorText ||
-            canvasScope.edits.textCard?.id == card.id) {
+        if (!courses.contains(n['course_id']) || card.text != priorText || canvasScope.edits.textCard?.id == card.id) {
           continue;
         }
         final text = n['body'] as String? ?? '';
@@ -47,10 +45,7 @@ mixin StudyAssistant on DrawerBase {
     if (canvasScope.viewport.size.isEmpty) return;
     final r = card.visualBounds;
     final zoom = math
-        .min(
-          (canvasScope.viewport.size.width - 72) / r.width,
-          (canvasScope.viewport.size.height - 130) / r.height,
-        )
+        .min((canvasScope.viewport.size.width - 72) / r.width, (canvasScope.viewport.size.height - 130) / r.height)
         .clamp(.05, 1.5)
         .toDouble();
     canvasScope.viewport.flyTo(canvasScope.viewport.size.center(Offset.zero) - r.center * zoom, zoom);
@@ -136,9 +131,7 @@ mixin StudyAssistant on DrawerBase {
         }
         await canvasScope.edits.setPDFView(c, view);
         return mounted &&
-            (view == 'column'
-                ? c.pdfColumn.isNotEmpty
-                : c.pdfColumn.isEmpty && c.pdfPaged == (view == 'paged'));
+            (view == 'column' ? c.pdfColumn.isNotEmpty : c.pdfColumn.isEmpty && c.pdfPaged == (view == 'paged'));
     }
     return false;
   }

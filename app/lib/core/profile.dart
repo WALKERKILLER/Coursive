@@ -44,10 +44,7 @@ class UserProfile extends ChangeNotifier {
   final SharedPreferences _sp;
 
   static Future<UserProfile> load({Directory? cacheDirectory}) async {
-    final profile = UserProfile._(
-      await SharedPreferences.getInstance(),
-      cacheDirectory,
-    );
+    final profile = UserProfile._(await SharedPreferences.getInstance(), cacheDirectory);
     await profile._read();
     return profile;
   }
@@ -72,8 +69,7 @@ class UserProfile extends ChangeNotifier {
   Future<void>? _running;
   Timer? _retry;
 
-  String displayName(String fallback) =>
-      nickname.isNotEmpty ? nickname : fallback;
+  String displayName(String fallback) => nickname.isNotEmpty ? nickname : fallback;
 
   void _apply(Map m) {
     nickname = (m['nickname'] ?? '') as String;
@@ -82,9 +78,7 @@ class UserProfile extends ChangeNotifier {
     tone = (m['tone'] ?? 0) as int;
     frame = AvatarFrame.values.byName((m['frame'] ?? 'circle') as String);
     showQuote = (m['show_quote'] ?? m['showQuote'] ?? true) as bool;
-    quoteTypes = List<String>.from(
-      (m['quote_types'] ?? m['quoteTypes'] ?? const ['d', 'i', 'k']) as Iterable<Object?>,
-    );
+    quoteTypes = List<String>.from((m['quote_types'] ?? m['quoteTypes'] ?? const ['d', 'i', 'k']) as Iterable<Object?>);
     _version = (m['updated_at'] ?? 0) as int;
   }
 
@@ -129,13 +123,9 @@ class UserProfile extends ChangeNotifier {
     }
   }
 
-  static final _imageName = RegExp(
-    r'^avatar-[0-9a-f]{64}\.(png|jpg|webp|gif)$',
-  );
+  static final _imageName = RegExp(r'^avatar-[0-9a-f]{64}\.(png|jpg|webp|gif)$');
   Future<Directory> _cacheDir() async {
-    return _cacheDirectory ??= Directory(
-      p.join((await getApplicationSupportDirectory()).path, 'profile-images'),
-    );
+    return _cacheDirectory ??= Directory(p.join((await getApplicationSupportDirectory()).path, 'profile-images'));
   }
 
   Future<Uint8List> _readCached(String name) async {
@@ -196,8 +186,7 @@ class UserProfile extends ChangeNotifier {
   Future<void> _keepOfflineEdit() async {
     final entry = jsonEncode(_snapshot());
     final copies = [...?_sp.getStringList(_conflictKey)];
-    if (!copies.contains(entry) &&
-        !await _sp.setStringList(_conflictKey, [...copies, entry])) {
+    if (!copies.contains(entry) && !await _sp.setStringList(_conflictKey, [...copies, entry])) {
       throw StateError('Offline profile copy failed');
     }
   }
@@ -260,24 +249,17 @@ class UserProfile extends ChangeNotifier {
           continue;
         }
         final version = remote['updated_at'] as int;
-        final initialize =
-            version == 0 && (_legacy || _pending || _version > 0);
+        final initialize = version == 0 && (_legacy || _pending || _version > 0);
         if (initialize || (_pending && version == _version)) {
           final adopt = initialize && !_pending;
           final document = _document();
-          if (kind == AvatarKind.file &&
-              (remote['kind'] != 'file' || remote['value'] != value)) {
+          if (kind == AvatarKind.file && (remote['kind'] != 'file' || remote['value'] != value)) {
             final image = avatarBytes;
             if (image == null) return;
             // The raw upload assigns the portable name. Host paths never leave Flutter.
             document['kind'] = 'initial';
             document['value'] = '';
-            remote = await api.putProfileAvatar(
-              image,
-              document,
-              version,
-              adopt: adopt,
-            );
+            remote = await api.putProfileAvatar(image, document, version, adopt: adopt);
           } else {
             remote = await api.call(
               'PUT',
@@ -316,9 +298,7 @@ class UserProfile extends ChangeNotifier {
           continue;
         }
         if (image != null) {
-          cacheName = identical(image, avatarBytes) && _imageFile != null
-              ? _imageFile
-              : await _cache(image);
+          cacheName = identical(image, avatarBytes) && _imageFile != null ? _imageFile : await _cache(image);
         }
         if (_disposed || revision != _revision || !identical(api, _api)) {
           continue;
@@ -344,8 +324,7 @@ class UserProfile extends ChangeNotifier {
     }
   }
 
-  static bool _matches(String name, Uint8List bytes) =>
-      name == 'avatar-${sha256.convert(bytes)}.${_extension(bytes)}';
+  static bool _matches(String name, Uint8List bytes) => name == 'avatar-${sha256.convert(bytes)}.${_extension(bytes)}';
 
   void _save() {
     _revision++;
@@ -387,10 +366,7 @@ class UserProfile extends ChangeNotifier {
   Future<void> setQQ(String qq) => _setAvatar(AvatarKind.url, qqAvatarUrl(qq));
   Future<void> reset() => _setAvatar(AvatarKind.initial, '');
 
-  static Future<Uint8List> _readImage(
-    String source, {
-    bool legacy = false,
-  }) async {
+  static Future<Uint8List> _readImage(String source, {bool legacy = false}) async {
     final file = File(source);
     const limit = 4 << 20;
     if (await file.length() > limit) {
@@ -416,10 +392,7 @@ class UserProfile extends ChangeNotifier {
     try {
       final descriptor = await ui.ImageDescriptor.encoded(buffer);
       try {
-        final scale = math.min(
-          1.0,
-          800 / math.max(descriptor.width, descriptor.height),
-        );
+        final scale = math.min(1.0, 800 / math.max(descriptor.width, descriptor.height));
         codec = await descriptor.instantiateCodec(
           targetWidth: math.max(1, (descriptor.width * scale).round()),
           targetHeight: math.max(1, (descriptor.height * scale).round()),
@@ -433,9 +406,7 @@ class UserProfile extends ChangeNotifier {
     try {
       final frame = await codec.getNextFrame();
       try {
-        final png = await frame.image.toByteData(
-          format: ui.ImageByteFormat.png,
-        );
+        final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
         if (png == null || png.lengthInBytes > 4 << 20) {
           throw FormatException(l10n.studyVisualFileTooLarge);
         }
@@ -450,8 +421,7 @@ class UserProfile extends ChangeNotifier {
 
   static String? _extension(Uint8List b) {
     bool starts(List<int> prefix, [int at = 0]) =>
-        b.length >= at + prefix.length &&
-        listEquals(b.sublist(at, at + prefix.length), prefix);
+        b.length >= at + prefix.length && listEquals(b.sublist(at, at + prefix.length), prefix);
     if (starts([137, 80, 78, 71, 13, 10, 26, 10])) return 'png';
     if (starts([255, 216, 255])) return 'jpg';
     if (starts(ascii.encode('GIF87a')) || starts(ascii.encode('GIF89a'))) {
@@ -479,11 +449,9 @@ class UserProfile extends ChangeNotifier {
     super.dispose();
   }
 
-  static String qqAvatarUrl(String qq) =>
-      'https://q2.qlogo.cn/headimg_dl?dst_uin=$qq&spec=640';
+  static String qqAvatarUrl(String qq) => 'https://q2.qlogo.cn/headimg_dl?dst_uin=$qq&spec=640';
   static final _qq = RegExp(r'^[1-9]\d{4,11}$');
   static bool validQQ(String s) => _qq.hasMatch(s.trim());
 
-  static String randomSeed() =>
-      math.Random().nextInt(1 << 31).toRadixString(36);
+  static String randomSeed() => math.Random().nextInt(1 << 31).toRadixString(36);
 }

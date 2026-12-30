@@ -159,9 +159,7 @@ const _points = {
 
 void main() {
   for (final brightness in Brightness.values) {
-    testWidgets('last live and first committed pixels agree after camera and paper moves ($brightness)', (
-      t,
-    ) async {
+    testWidgets('last live and first committed pixels agree after camera and paper moves ($brightness)', (t) async {
       final owner = await _open(t, brightness);
       final d = owner.document!;
       for (final zoom in [.75, 1.0, 1.5]) {

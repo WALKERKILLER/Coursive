@@ -105,22 +105,35 @@ mixin CanvasRichDeskPreview on DeskBase {
           children: [
             for (final op in (draft['operations'] as List).whereType<Map>())
               if (op['op'] == 'link_anchor' &&
-                  op['source'] is Map && op['source']['card'] is String &&
-                  op['target'] is Map && op['target']['card'] is String)
+                  op['source'] is Map &&
+                  op['source']['card'] is String &&
+                  op['target'] is Map &&
+                  op['target']['card'] is String)
                 ListTile(
                   leading: const Icon(Icons.link),
                   title: Text('${op['preview']}'),
                   subtitle: Text('${op['source']['card']} → ${op['target']['card']} · ${op['relation']}'),
                 )
-              else if (const {'add', 'add_widget_card', 'update', 'upsert_term_card', 'add_quiz_card', 'add_lecture_card', 'add_material_card'}.contains(op['op']))
+              else if (const {
+                'add',
+                'add_widget_card',
+                'update',
+                'upsert_term_card',
+                'add_quiz_card',
+                'add_lecture_card',
+                'add_material_card',
+              }.contains(op['op']))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${op['title'] ?? document?.cardById(op['id'] as String)?.title ?? ''}', style: Theme.of(context).textTheme.titleMedium),
+                      Text(
+                        '${op['title'] ?? document?.cardById(op['id'] as String)?.title ?? ''}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                       if (op['teaching_plan'] case final Map plan)
-                        for (final key in ['bottleneck','interaction','visual_mapping','initial_example'])
+                        for (final key in ['bottleneck', 'interaction', 'visual_mapping', 'initial_example'])
                           if (plan[key] case final String value) Text(value),
                       if (op['op'] == 'add_material_card')
                         _previewDeskFile(draft['id'] as String, op)
@@ -251,8 +264,7 @@ class _DeskLecturePreviewState extends State<CanvasDeskLecturePreview> {
               TextButton.icon(
                 icon: const Icon(Icons.download_outlined),
                 label: Text(l10n.recordingDownloadOffline),
-                onPressed: () =>
-                    showDownloadSheet(context, [widget.lecture], title: lecture.title, kinds: ['video']),
+                onPressed: () => showDownloadSheet(context, [widget.lecture], title: lecture.title, kinds: ['video']),
               ),
           ],
         ),

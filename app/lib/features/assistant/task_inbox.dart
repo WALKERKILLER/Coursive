@@ -32,7 +32,9 @@ class TaskInbox extends ChangeNotifier {
   void _onApp() {
     if (_sub != null || !app.agentReady) return;
     _sub = app.events.listen((e) {
-      if (e['type'] == DaemonEvent.resync || e['type'] == 'agent_task' && (e['data'] as Map?)?['phase'] == 'finished') load();
+      if (e['type'] == DaemonEvent.resync || e['type'] == 'agent_task' && (e['data'] as Map?)?['phase'] == 'finished') {
+        load();
+      }
     });
     load();
   }

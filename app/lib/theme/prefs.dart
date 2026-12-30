@@ -31,10 +31,7 @@ class UiPrefs extends ChangeNotifier {
     final prefs = UiPrefs._(await SharedPreferences.getInstance()).._read();
     final order = prefs.railOrder;
     if (order != null && order.any((name) => !Tabs.inRail(name))) {
-      final retained = order
-          .take(prefs.railMain.clamp(0, order.length))
-          .where(Tabs.inRail)
-          .length;
+      final retained = order.take(prefs.railMain.clamp(0, order.length)).where(Tabs.inRail).length;
       prefs.railOrder = order.where(Tabs.inRail).toList();
       prefs.railMain = retained.clamp(1, Tabs.rail.length);
       await prefs._sp.setString('ui', jsonEncode(prefs._toJson()));
@@ -138,9 +135,7 @@ class UiPrefs extends ChangeNotifier {
     glass = (m['glass'] ?? true) as bool;
     chatBubbles = (m['chatBubbles'] ?? true) as bool;
     showThinking = (m['showThinking'] ?? true) as bool;
-    streamAnimation = GptMarkdownAnimation.values.byName(
-      (m['streamAnimation'] ?? streamAnimation.name) as String,
-    );
+    streamAnimation = GptMarkdownAnimation.values.byName((m['streamAnimation'] ?? streamAnimation.name) as String);
     chatTextScale = (m['chatTextScale'] ?? 1.0).toDouble() as double;
     drawerVisuals = (m['drawerVisuals'] ?? true) as bool;
     drawerAutoApply = (m['drawerAutoApply'] ?? false) as bool;

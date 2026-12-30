@@ -46,11 +46,7 @@ class _Feed extends FakeApi {
   }
 
   @override
-  Stream<Map<String, dynamic>> sse(
-    String path, {
-    String method = 'GET',
-    Object? body,
-  }) {
+  Stream<Map<String, dynamic>> sse(String path, {String method = 'GET', Object? body}) {
     connecting.complete();
     return replies.stream;
   }
@@ -69,15 +65,12 @@ void main() {
     feed.close();
   });
 
-  test(
-    'unrecognized plugin contributions cannot disable other plugins',
-    () async {
-      final plugins = PluginStore(app);
-      addTearDown(plugins.dispose);
-      await plugins.load();
-      expect(plugins.entries('actions').single.pluginId, 'one');
-    },
-  );
+  test('unrecognized plugin contributions cannot disable other plugins', () async {
+    final plugins = PluginStore(app);
+    addTearDown(plugins.dispose);
+    await plugins.load();
+    expect(plugins.entries('actions').single.pluginId, 'one');
+  });
 
   test('a superseded schedule read cannot roll back a newer result', () async {
     final store = ScheduleStore(app);

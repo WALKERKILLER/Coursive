@@ -235,10 +235,13 @@ void main() {
     final rows = [
       for (final offset in [Offset.zero, const Offset(2400, 0)])
         for (var i = 0; i < 84; i++)
-          (stroke('${offset.dx}-$i').withPoints([
-            InkPoint(offset + Offset(i % 8 * 40.0, i ~/ 8 * 12.0), .5),
-            InkPoint(offset + Offset(i % 8 * 40.0 + 16, i ~/ 8 * 12.0 + 2), .5),
-          ]), false),
+          (
+            stroke('${offset.dx}-$i').withPoints([
+              InkPoint(offset + Offset(i % 8 * 40.0, i ~/ 8 * 12.0), .5),
+              InkPoint(offset + Offset(i % 8 * 40.0 + 16, i ~/ 8 * 12.0 + 2), .5),
+            ]),
+            false,
+          ),
     ];
     for (final preview in [false, true]) {
       final dense = inkRasterTiles(rows.sublist(0, 84), budget, preview: preview).single;
@@ -268,7 +271,10 @@ void main() {
     }
 
     // The 31st stroke of each line crosses the 4096-pixel edge.
-    final lines = [for (var y = 0; y < 3; y++) for (var x = 0; x < 31; x++) mark(34.0 * x, 20.0 * y)];
+    final lines = [
+      for (var y = 0; y < 3; y++)
+        for (var x = 0; x < 31; x++) mark(34.0 * x, 20.0 * y),
+    ];
     final tint = mark(1020, 42, brush: const StudyBrush(opacity: .5));
     final batch = [for (var i = 0; i < 84; i++) mark(9.5 * i, 0)];
     for (final preview in [false, true]) {
@@ -292,10 +298,13 @@ void main() {
     final budget = CanvasRasterBudget(TargetPlatform.android, 2.5);
     final rows = [
       for (var i = 0; i < 250; i++)
-        (stroke('s$i').withPoints([
-          InkPoint(Offset(i % 25 * 55.0, i ~/ 25 * 75.0), .5),
-          InkPoint(Offset(i % 25 * 55.0 + 23, i ~/ 25 * 75.0 + 4), .5),
-        ]), false),
+        (
+          stroke('s$i').withPoints([
+            InkPoint(Offset(i % 25 * 55.0, i ~/ 25 * 75.0), .5),
+            InkPoint(Offset(i % 25 * 55.0 + 23, i ~/ 25 * 75.0 + 4), .5),
+          ]),
+          false,
+        ),
     ];
     final original = inkRasterTiles(rows, budget, preview: false, zoom: .8);
     final bands = inkRasterTiles(rows, budget, preview: false, zoom: 1.25);
@@ -317,10 +326,13 @@ void main() {
     final budget = CanvasRasterBudget(TargetPlatform.android, 2.5);
     final rows = [
       for (int i = 0; i < 350; i++)
-        (stroke('s$i', y: (i ~/ 35) * 75.0).withPoints([
-          InkPoint(Offset(i % 35 * 55.0, i ~/ 35 * 75.0), .5),
-          InkPoint(Offset(i % 35 * 55.0 + 23, i ~/ 35 * 75.0 + 6), .5),
-        ]), false),
+        (
+          stroke('s$i', y: (i ~/ 35) * 75.0).withPoints([
+            InkPoint(Offset(i % 35 * 55.0, i ~/ 35 * 75.0), .5),
+            InkPoint(Offset(i % 35 * 55.0 + 23, i ~/ 35 * 75.0 + 6), .5),
+          ]),
+          false,
+        ),
     ];
     for (final preview in [false, true]) {
       final tiles = inkRasterTiles(rows, budget, preview: preview);
@@ -453,9 +465,7 @@ void main() {
           tool: id == 'marker' ? 'highlighter' : 'pen',
           brush: brush,
           color: 0xff345678,
-          points: [
-            for (var i = 0; i <= 20; i++) InkPoint(Offset(i * 12.0, 50), i >= 10 && i <= 12 ? 1 : .05),
-          ],
+          points: [for (var i = 0; i <= 20; i++) InkPoint(Offset(i * 12.0, 50), i >= 10 && i <= 12 ? 1 : .05)],
         ),
       );
     }
@@ -465,11 +475,7 @@ void main() {
       final box = Rect.fromLTWH(x, 52, 2, 3);
       final full = <String>{
         for (final s in d.strokes)
-          if (!Path.combine(
-            PathOperation.intersect,
-            Path()..addRect(box),
-            studyStrokeOutline(s),
-          ).getBounds().isEmpty)
+          if (!Path.combine(PathOperation.intersect, Path()..addRect(box), studyStrokeOutline(s)).getBounds().isEmpty)
             s.id,
       };
       expect(d.strokesInPolygon([box.topLeft, box.topRight, box.bottomRight, box.bottomLeft]), full);
@@ -515,10 +521,7 @@ void main() {
     d.strokes.addAll([line('crossing', 60), line('graze', 43)]);
     expect(d.strokesInPolygon(polygon, preview: true), {'crossing', 'graze'});
     expect(d.strokesInPolygon(polygon), {'crossing'});
-    d.layers.addAll([
-      StudyLayer('locked', 'Locked', locked: true),
-      StudyLayer('hidden', 'Hidden', visible: false),
-    ]);
+    d.layers.addAll([StudyLayer('locked', 'Locked', locked: true), StudyLayer('hidden', 'Hidden', visible: false)]);
     for (final id in ['locked', 'hidden']) {
       final mark = line(id, 60);
       d.strokes.add(mark.withPoints(mark.points, layer: id));

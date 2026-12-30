@@ -7,8 +7,7 @@ import 'package:coursive/features/settings/library_sync_page.dart';
 import 'package:coursive/features/settings/settings_common.dart';
 
 import '../test/support/study_canvas.dart' as fixture;
-import '../test/support/canvas_assistant_drawer.dart'
-    show DrawerApi, board, show, query, byKey;
+import '../test/support/canvas_assistant_drawer.dart' show DrawerApi, board, show, query, byKey;
 
 // Run with flutter test --no-pub --concurrency=1 benchmark/ui_rebuilds_test.dart.
 // Trial zero warms the scene. Compare trials 1–10 on the same Flutter engine.
@@ -23,11 +22,7 @@ void main() {
       MaterialApp(
         home: LibrarySyncPage(
           events: events.stream,
-          api: (_, _, [_]) async => {
-            'configured': true,
-            'running': true,
-            'url': 'https://example.invalid/',
-          },
+          api: (_, _, [_]) async => {'configured': true, 'running': true, 'url': 'https://example.invalid/'},
         ),
       ),
     );
@@ -61,8 +56,7 @@ void main() {
     addTearDown(events.close);
   });
   testWidgets('10 partial answers while reading a long thread', (t) async {
-    final api = DrawerApi(board().json())
-      ..answer = 'Previous answer with text wrapping across the drawer. ' * 100;
+    final api = DrawerApi(board().json())..answer = 'Previous answer with text wrapping across the drawer. ' * 100;
     await fixture.open(t, api);
     await show(t);
     await query(t, 'Previous question');
@@ -72,11 +66,7 @@ void main() {
     final question = byKey("drawer-turn-${api.request!['turn_id']}");
     final position = Scrollable.of(t.element(question)).position;
     Future<void> partial(int length) async {
-      api.pending!.complete({
-        'id': 'job',
-        'state': 'running',
-        'partial_answer': 'w' * length,
-      });
+      api.pending!.complete({'id': 'job', 'state': 'running', 'partial_answer': 'w' * length});
       api.pending = Completer<Map>();
       await t.pump(const Duration(milliseconds: 180));
       await t.pump(const Duration(milliseconds: 180));

@@ -55,8 +55,7 @@ class CanvasInkPictures {
   int get length => _entries.length;
   int get points => _points;
 
-  _Key _key((StudyStroke, bool) row) =>
-      (_identity[row.$1] ??= Object(), row.$2);
+  _Key _key((StudyStroke, bool) row) => (_identity[row.$1] ??= Object(), row.$2);
 
   bool _matches(_Batch batch, List<(StudyStroke, bool)> ink, int start) {
     if (start + batch.keys.length > ink.length) return false;
@@ -97,8 +96,7 @@ class CanvasInkPictures {
       final row = ink[i];
       final key = _key(row);
       // Splice a newly visible prefix without disturbing a cached suffix.
-      if (_entries.containsKey(key) ||
-          samples + row.$1.points.length > maxPoints) {
+      if (_entries.containsKey(key) || samples + row.$1.points.length > maxPoints) {
         break;
       }
       keys.add(key);

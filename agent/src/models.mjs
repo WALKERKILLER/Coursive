@@ -1,4 +1,4 @@
-import {preferences} from "./builtin-skills.mjs";
+import { preferences } from "./builtin-skills.mjs";
 // Model pipeline for the embedded Pi agent.
 //
 // App-owned files in AGENT_DATA_DIR (never the user's ~/.pi unless imported):
@@ -24,9 +24,13 @@ export const DATA_DIR = process.env.AGENT_DATA_DIR ?? join(homedir(), ".local/sh
 const MODELS = join(DATA_DIR, "models.json");
 const AUTH = join(DATA_DIR, "auth.json");
 const methods = new Set(["api_key", "oauth", "signed_out"]);
-const hasAccount = (credential) => credential?.type === "oauth" &&
-	typeof credential.access === "string" && !!credential.access &&
-	typeof credential.refresh === "string" && !!credential.refresh && Number.isFinite(credential.expires);
+const hasAccount = (credential) =>
+	credential?.type === "oauth" &&
+	typeof credential.access === "string" &&
+	!!credential.access &&
+	typeof credential.refresh === "string" &&
+	!!credential.refresh &&
+	Number.isFinite(credential.expires);
 const ACCESS = join(DATA_DIR, "provider-access.json");
 const KEYS = join(DATA_DIR, "keys.json");
 const PREFS = join(DATA_DIR, "assistant.json");
@@ -40,7 +44,7 @@ const APIS = ["openai-completions", "openai-responses", "anthropic-messages", "g
 
 async function providerKeys() {
 	const keys = await readStoredJSON(KEYS, {});
-	if (!Object.values(keys).every(key => typeof key === "string")) throw new Error("keys.json 格式无效");
+	if (!Object.values(keys).every((key) => typeof key === "string")) throw new Error("keys.json 格式无效");
 	return keys;
 }
 
@@ -75,7 +79,16 @@ function keyHint(key) {
 
 // vision: "provider/model" that transcribes images for text-only chat models.
 // approval: "auto" runs operations at once with undo, "ask" makes them cards.
-const DEFAULT_PREFS = Object.freeze({ provider: "", model: "", thinking: "medium", persona: "", plainReplies: false, autoTitle: true, vision: "", approval: "auto" });
+const DEFAULT_PREFS = Object.freeze({
+	provider: "",
+	model: "",
+	thinking: "medium",
+	persona: "",
+	plainReplies: false,
+	autoTitle: true,
+	vision: "",
+	approval: "auto",
+});
 
 function validateStoredPrefs(prefs) {
 	if (!["ask", "auto"].includes(prefs.approval)) throw new Error("assistant.json 中的审批模式无效");
@@ -84,18 +97,24 @@ function validateStoredPrefs(prefs) {
 
 // A connection probe is a single text completion. Specialized endpoints can be
 // configured and selected explicitly even when they cannot serve that probe.
-const specialModel = /(?:deep[\s_-]*research|embed(?:ding)?|rerank|(?:^|[^a-z])(?:tts|asr|stt|audio|realtime|transcri(?:be|ption)|whisper|speech|imagen|veo|sora|dall[\s_-]*e|flux|stable[\s_-]*diffusion|video|image)(?:[^a-z]|$)|imagegen|videogen|text.to.(?:image|video|speech))/i;
+const specialModel =
+	/(?:deep[\s_-]*research|embed(?:ding)?|rerank|(?:^|[^a-z])(?:tts|asr|stt|audio|realtime|transcri(?:be|ption)|whisper|speech|imagen|veo|sora|dall[\s_-]*e|flux|stable[\s_-]*diffusion|video|image)(?:[^a-z]|$)|imagegen|videogen|text.to.(?:image|video|speech))/i;
 const lightModel = /(?:^|[^a-z])(?:flash|lite|mini|nano)(?:[^a-z]|$)/i;
 
-function probeModel(models, prices = m => m) {
-	const label = m => m.id + " " + (m.name ?? "");
-	const price = m => {
+function probeModel(models, prices = (m) => m) {
+	const label = (m) => m.id + " " + (m.name ?? "");
+	const price = (m) => {
 		const { cost_in, cost_out } = prices(m);
 		return Number.isFinite(cost_in) && Number.isFinite(cost_out) ? cost_in + cost_out : Infinity;
 	};
-	return models.filter(m => m.id && m.available !== false && !specialModel.test(label(m)))
-		.sort((a, b) => Number(lightModel.test(label(b))) - Number(lightModel.test(label(a)))
-			|| price(a) - price(b) || a.id.localeCompare(b.id))[0];
+	return models
+		.filter((m) => m.id && m.available !== false && !specialModel.test(label(m)))
+		.sort(
+			(a, b) =>
+				Number(lightModel.test(label(b))) - Number(lightModel.test(label(a))) ||
+				price(a) - price(b) ||
+				a.id.localeCompare(b.id),
+		)[0];
 }
 
 function modelPrices(m, configured) {
@@ -105,7 +124,7 @@ function modelPrices(m, configured) {
 }
 
 function probeFailure(error) {
-	const message = typeof error === "string" ? error : error?.message ?? "";
+	const message = typeof error === "string" ? error : (error?.message ?? "");
 	const status = Number(error?.status ?? error?.statusCode ?? message.match(/\b(401|403|404|429)\b/)?.[1]);
 	return Object.assign(new Error("测试模型请求失败"), { status: [401, 403, 404, 429].includes(status) ? status : 502 });
 }
@@ -191,14 +210,17 @@ export class ModelPipeline {
 			onRefresh: () => {
 				if (this.runtime === runtime) for (const fn of this.listeners) fn();
 			},
-		}).then(reg => reg?.refreshed).catch(() => {
-			// Optional CLI registration cannot change the selected paid provider.
-		});
+		})
+			.then((reg) => reg?.refreshed)
+			.catch(() => {
+				// Optional CLI registration cannot change the selected paid provider.
+			});
 		let customModels = new Map();
 		try {
 			const custom = providerEntries(await readStoredJSON(MODELS, {}));
-			customModels = new Map(Object.entries(custom).flatMap(([id, p]) =>
-				(p.models ?? []).map(m => [id + "/" + m.id, m])));
+			customModels = new Map(
+				Object.entries(custom).flatMap(([id, p]) => (p.models ?? []).map((m) => [id + "/" + m.id, m])),
+			);
 		} catch {
 			providerError = "无法读取 models.json，已暂停模型调用。请检查本机模型配置后重试。";
 		}
@@ -213,7 +235,7 @@ export class ModelPipeline {
 	}
 
 	#availableProbe(models) {
-		return probeModel(models, m => modelPrices(m, this.#customModels.get(m.provider + "/" + m.id)));
+		return probeModel(models, (m) => modelPrices(m, this.#customModels.get(m.provider + "/" + m.id)));
 	}
 
 	/** An explicit preference stays authoritative even while its model is unavailable. */
@@ -224,7 +246,7 @@ export class ModelPipeline {
 		const available = await rt.getAvailable();
 		const picked = provider && model ? available.find((m) => m.provider === provider && m.id === model) : undefined;
 		if (provider || model) return picked;
-		const eligible = available.filter(m => m.provider !== AGY_PROVIDER_ID);
+		const eligible = available.filter((m) => m.provider !== AGY_PROVIDER_ID);
 		return this.#availableProbe(eligible);
 	}
 
@@ -235,7 +257,9 @@ export class ModelPipeline {
 		const at = v.indexOf("/");
 		if (at <= 0) return undefined;
 		const available = await this.runtime.getAvailable();
-		return available.find((m) => m.provider === v.slice(0, at) && m.id === v.slice(at + 1) && (m.input ?? []).includes("image"));
+		return available.find(
+			(m) => m.provider === v.slice(0, at) && m.id === v.slice(at + 1) && (m.input ?? []).includes("image"),
+		);
 	}
 
 	async describe() {
@@ -248,7 +272,7 @@ export class ModelPipeline {
 			const status = rt.getProviderAuthStatus(p.id);
 			const c = custom[p.id];
 			const baseUrl = c?.baseUrl ?? p.baseUrl;
-			const configured = new Map((c?.models ?? []).map(m => [m.id, m]));
+			const configured = new Map((c?.models ?? []).map((m) => [m.id, m]));
 			const models = rt.getModels(p.id).map((m) => ({
 				id: m.id,
 				name: m.name ?? m.id,
@@ -268,33 +292,67 @@ export class ModelPipeline {
 				api: c?.api ?? "",
 				custom: !!c,
 				catalog_id: links[p.id]?.catalogId ?? "",
-				configured: !this.#providerError && !!status?.configured && (p.id !== "openai" || this.openaiMethod !== "signed_out" &&
-					(this.openaiMethod === "oauth") === rt.isUsingOAuth("openai")),
-				access_method: p.id === "openai" ? this.openaiMethod : status?.source ?? "",
+				configured:
+					!this.#providerError &&
+					!!status?.configured &&
+					(p.id !== "openai" ||
+						(this.openaiMethod !== "signed_out" && (this.openaiMethod === "oauth") === rt.isUsingOAuth("openai"))),
+				access_method: p.id === "openai" ? this.openaiMethod : (status?.source ?? ""),
 				auth_source: status?.source ?? "",
 				key_hint: keyHint(keys[p.id] ?? (typeof c?.apiKey === "string" && !c.apiKey.startsWith("$") ? c.apiKey : "")),
 				models,
 			};
 		});
-		providers.sort((a, b) => Number(b.configured) - Number(a.configured) || Number(b.custom) - Number(a.custom) || a.name.localeCompare(b.name));
+		providers.sort(
+			(a, b) =>
+				Number(b.configured) - Number(a.configured) ||
+				Number(b.custom) - Number(a.custom) ||
+				a.name.localeCompare(b.name),
+		);
 		const cur = await this.currentModel();
 		return {
 			providers,
 			apis: APIS,
-			selected: cur ? { provider: cur.provider, model: cur.id, reasoning: !!cur.reasoning, vision: (cur.input ?? []).includes("image"), available: true } : (this.prefs.provider && this.prefs.model ? { provider: this.prefs.provider, model: this.prefs.model, available: false } : null),
+			selected: cur
+				? {
+						provider: cur.provider,
+						model: cur.id,
+						reasoning: !!cur.reasoning,
+						vision: (cur.input ?? []).includes("image"),
+						available: true,
+					}
+				: this.prefs.provider && this.prefs.model
+					? { provider: this.prefs.provider, model: this.prefs.model, available: false }
+					: null,
 			vision_ready: !!(await this.visionModel()),
 			prefs: this.prefs,
 			catalog_updated: this.catalog.fetchedAt || null,
 			pi_cli_available: await canImport(join(this.#piDir, "models.json")),
-			error: this.#prefsError ?? this.#accessError ?? this.#providerError ?? (rt.getError() ? "无法读取模型配置，请检查 models.json。" : null),
+			error:
+				this.#prefsError ??
+				this.#accessError ??
+				this.#providerError ??
+				(rt.getError() ? "无法读取模型配置，请检查 models.json。" : null),
 		};
 	}
 
 	async setPrefs(patch) {
-		const allowed = ["provider", "model", "thinking", "persona", "autoTitle", "vision", "approval", "socratic", "plainReplies"];
-		if ("plainReplies" in patch && typeof patch.plainReplies !== "boolean") throw Object.assign(new Error("plainReplies 必须为布尔值"), {status: 400});
-		if("socratic" in patch)patch={...patch,socratic:preferences(patch.socratic)};
-		if ("approval" in patch && !["ask", "auto"].includes(patch.approval)) throw Object.assign(new Error("approval 只能是 ask 或 auto"), { status: 400 });
+		const allowed = [
+			"provider",
+			"model",
+			"thinking",
+			"persona",
+			"autoTitle",
+			"vision",
+			"approval",
+			"socratic",
+			"plainReplies",
+		];
+		if ("plainReplies" in patch && typeof patch.plainReplies !== "boolean")
+			throw Object.assign(new Error("plainReplies 必须为布尔值"), { status: 400 });
+		if ("socratic" in patch) patch = { ...patch, socratic: preferences(patch.socratic) };
+		if ("approval" in patch && !["ask", "auto"].includes(patch.approval))
+			throw Object.assign(new Error("approval 只能是 ask 或 auto"), { status: 400 });
 		const changes = Object.fromEntries(allowed.filter((k) => Object.hasOwn(patch, k)).map((k) => [k, patch[k]]));
 		await this.#savePrefs(() => changes);
 	}
@@ -344,20 +402,23 @@ export class ModelPipeline {
 	// billing filter while checking the new account's catalog.
 	loginRuntime() {
 		return ModelRuntime.create({
-			credentials: new InMemoryCredentialStore(), modelsPath: null,
-			allowModelNetwork: false, refreshOnCreate: false,
+			credentials: new InMemoryCredentialStore(),
+			modelsPath: null,
+			allowModelNetwork: false,
+			refreshOnCreate: false,
 		});
 	}
 
 	async chooseOpenAI(method, account) {
-		if (!methods.has(method)) throw Object.assign(new Error("认证方式无效"), {status: 400});
+		if (!methods.has(method)) throw Object.assign(new Error("认证方式无效"), { status: 400 });
 		if (method === "signed_out") return this.#disconnect(false);
-		const files = {access: ACCESS, keys: KEYS};
+		const files = { access: ACCESS, keys: KEYS };
 		if (method === "oauth") files.auth = AUTH;
-		await this.#updateProviders(files, ({access, keys, auth}) => {
-			if (method === "api_key" && !keys.openai) throw Object.assign(new Error("请先填写 API Key"), {status: 400});
+		await this.#updateProviders(files, ({ access, keys, auth }) => {
+			if (method === "api_key" && !keys.openai) throw Object.assign(new Error("请先填写 API Key"), { status: 400 });
 			if (method === "oauth") {
-				if (!hasAccount(account ?? auth.openai)) throw Object.assign(new Error("请先登录 ChatGPT 账号"), {status: 401});
+				if (!hasAccount(account ?? auth.openai))
+					throw Object.assign(new Error("请先登录 ChatGPT 账号"), { status: 401 });
 				if (account) auth.openai = account;
 			}
 			access.openai = method;
@@ -365,15 +426,19 @@ export class ModelPipeline {
 	}
 
 	#disconnect(forgetKey) {
-		return this.#updateProviders({access: ACCESS, keys: KEYS}, ({access, keys}) => {
-			access.openai = "signed_out";
-			if (forgetKey) delete keys.openai;
-		}, () => this.runtime.logout("openai"));
+		return this.#updateProviders(
+			{ access: ACCESS, keys: KEYS },
+			({ access, keys }) => {
+				access.openai = "signed_out";
+				if (forgetKey) delete keys.openai;
+			},
+			() => this.runtime.logout("openai"),
+		);
 	}
 
 	async setKey(provider, apiKey) {
 		if (provider === "openai" && !apiKey) return this.#disconnect(true);
-		const paths = {keys: KEYS};
+		const paths = { keys: KEYS };
 		if (provider === "openai") paths.access = ACCESS;
 		await this.#updateProviders(paths, ({ keys, access }) => {
 			if (provider === "openai") access.openai = "api_key";
@@ -386,7 +451,8 @@ export class ModelPipeline {
 	async upsertProvider({ id, baseUrl, api, apiKey, headers, models, catalogId }) {
 		// Invalid input is the caller's problem, not a server fault: the app shows
 		// this message, so it must arrive as 400 rather than an opaque 500.
-		if (!/^[a-z0-9][a-z0-9._-]{0,40}$/i.test(id ?? "")) throw httpError(400, "提供商 ID 只能包含字母、数字、点、下划线和短横线");
+		if (!/^[a-z0-9][a-z0-9._-]{0,40}$/i.test(id ?? ""))
+			throw httpError(400, "提供商 ID 只能包含字母、数字、点、下划线和短横线");
 		if (!APIS.includes(api)) throw httpError(400, `不支持的 API 类型: ${api}`);
 		const origin = endpointOrigin(baseUrl);
 		if (!origin) throw invalidEndpoint();
@@ -398,11 +464,14 @@ export class ModelPipeline {
 			// A legacy key override must not shadow that reference on the next call.
 			if (String(process.platform) === "ios") delete keys[id];
 			const prev = Object.hasOwn(file.providers, id) ? file.providers[id] : {};
-			const previous = prev.baseUrl ?? this.runtime?.getProviders().find(p => p.id === id)?.baseUrl;
-			if (endpointOrigin(previous) !== origin && (
-				keys[id] || (apiKey === undefined && prev.apiKey && prev.apiKey !== "none") ||
-				(!headers && Object.keys(prev.headers ?? {}).length)
-			)) throw changedEndpoint();
+			const previous = prev.baseUrl ?? this.runtime?.getProviders().find((p) => p.id === id)?.baseUrl;
+			if (
+				endpointOrigin(previous) !== origin &&
+				(keys[id] ||
+					(apiKey === undefined && prev.apiKey && prev.apiKey !== "none") ||
+					(!headers && Object.keys(prev.headers ?? {}).length))
+			)
+				throw changedEndpoint();
 			if (catalogId) links[id] = { ...links[id], catalogId };
 			const hint = catalogId ?? links[id]?.catalogId;
 			file.providers[id] = {
@@ -457,39 +526,52 @@ export class ModelPipeline {
 	async importPiCli() {
 		const source = (file) => readStoredJSON(join(this.#piDir, file), {});
 		let settings;
-		return this.#updateProviders({ models: MODELS, keys: KEYS }, async ({ models, keys }) => {
-			const providers = providerEntries(await source("models.json"));
-			const auth = await source("auth.json");
-			settings = await source("settings.json");
-			models.providers = { ...models.providers, ...providers };
-			let keyCount = 0;
-			for (const [id, cred] of Object.entries(auth)) {
-				const key = typeof cred === "string" ? cred : cred?.type === "api_key" ? (cred.key ?? cred.apiKey) : undefined;
-				if (key) {
-					keys[id] = key;
-					keyCount++;
+		return this.#updateProviders(
+			{ models: MODELS, keys: KEYS },
+			async ({ models, keys }) => {
+				const providers = providerEntries(await source("models.json"));
+				const auth = await source("auth.json");
+				settings = await source("settings.json");
+				models.providers = { ...models.providers, ...providers };
+				let keyCount = 0;
+				for (const [id, cred] of Object.entries(auth)) {
+					const key =
+						typeof cred === "string" ? cred : cred?.type === "api_key" ? (cred.key ?? cred.apiKey) : undefined;
+					if (key) {
+						keys[id] = key;
+						keyCount++;
+					}
 				}
-			}
-			return { providers: Object.keys(providers).length, keys: keyCount };
-		}, async () => {
-			if (settings.defaultProvider && settings.defaultModel) {
-				await this.#savePrefs((current) => current.provider ? null : {
-					provider: settings.defaultProvider, model: settings.defaultModel,
-				}, false);
-			}
-		});
+				return { providers: Object.keys(providers).length, keys: keyCount };
+			},
+			async () => {
+				if (settings.defaultProvider && settings.defaultModel) {
+					await this.#savePrefs(
+						(current) =>
+							current.provider
+								? null
+								: {
+										provider: settings.defaultProvider,
+										model: settings.defaultModel,
+									},
+						false,
+					);
+				}
+			},
+		);
 	}
 
 	/** List model IDs an endpoint offers (OpenAI / Anthropic / Gemini model APIs). */
 	async discover({ baseUrl, api, apiKey, provider, catalogId }) {
 		if (provider) {
 			const custom = providerEntries(await readStoredJSON(MODELS, {}))[provider];
-			const saved = custom?.baseUrl ?? this.runtime?.getProviders().find(p => p.id === provider)?.baseUrl;
+			const saved = custom?.baseUrl ?? this.runtime?.getProviders().find((p) => p.id === provider)?.baseUrl;
 			baseUrl ||= saved;
 			api ||= custom?.api;
 			if (!apiKey && (provider !== "openai" || this.openaiMethod === "api_key")) {
 				const keys = await providerKeys();
-				const key = (Object.hasOwn(keys, provider) && keys[provider]) ||
+				const key =
+					(Object.hasOwn(keys, provider) && keys[provider]) ||
 					(typeof custom?.apiKey === "string" && !custom.apiKey.startsWith("$") ? custom.apiKey : "");
 				if (key && key !== "none") {
 					if (!endpointOrigin(saved) || endpointOrigin(saved) !== endpointOrigin(baseUrl)) throw changedEndpoint();
@@ -510,8 +592,9 @@ export class ModelPipeline {
 		} else if (apiKey && apiKey !== "none") {
 			headers.Authorization = `Bearer ${apiKey}`;
 		}
-		const res = await fetch(url, { headers, redirect: "error", signal: AbortSignal.timeout(20_000) })
-			.catch(() => { throw httpError(502, "无法获取模型列表，请检查服务地址和网络连接。"); });
+		const res = await fetch(url, { headers, redirect: "error", signal: AbortSignal.timeout(20_000) }).catch(() => {
+			throw httpError(502, "无法获取模型列表，请检查服务地址和网络连接。");
+		});
 		if (!res.ok) {
 			// Error bodies may echo credentials or request headers.
 			await res.body?.cancel();
@@ -528,9 +611,12 @@ export class ModelPipeline {
 		const ids = list
 			.map((m) => (typeof m === "string" ? m : (m.id ?? m.name ?? "")).replace(/^models\//, ""))
 			.filter(Boolean);
-		const hint = catalogId ?? (provider ? (await readStoredJSON(LINKS, {}))[provider]?.catalogId : undefined) ?? provider;
+		const hint =
+			catalogId ?? (provider ? (await readStoredJSON(LINKS, {}))[provider]?.catalogId : undefined) ?? provider;
 		return Promise.all(
-			[...new Set(ids)].sort().map(async (id) => ({ id, ...((await this.catalog.lookup(id, hint)) ?? { name: id, known: false }) })),
+			[...new Set(ids)]
+				.sort()
+				.map(async (id) => ({ id, ...((await this.catalog.lookup(id, hint)) ?? { name: id, known: false }) })),
 		);
 	}
 
@@ -560,7 +646,11 @@ export class ModelPipeline {
 		}
 		this.usage?.record(entryFrom(res, { purpose: "test" }));
 		if (res.stopReason === "error") throw probeFailure(res.errorMessage);
-		const reply = res.content.filter((c) => c.type === "text").map((c) => c.text).join("").trim();
+		const reply = res.content
+			.filter((c) => c.type === "text")
+			.map((c) => c.text)
+			.join("")
+			.trim();
 		return { model: `${m.provider}/${m.id}`, latency_ms: Date.now() - t0, reply: reply.slice(0, 80) };
 	}
 }

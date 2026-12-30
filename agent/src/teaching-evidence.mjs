@@ -3,8 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-export const digest = (value) =>
-	createHash("sha256").update(value).digest("hex");
+export const digest = (value) => createHash("sha256").update(value).digest("hex");
 
 // These entries are disposable derivatives. The source library and saved notes remain authoritative.
 export function teachingCache(directory) {
@@ -41,9 +40,7 @@ const stop = new Set(
 );
 function words(text) {
 	return [...segmenter.segment(text.normalize("NFKC").toLowerCase())]
-		.filter(
-			(s) => s.isWordLike && s.segment.length >= 2 && !stop.has(s.segment),
-		)
+		.filter((s) => s.isWordLike && s.segment.length >= 2 && !stop.has(s.segment))
 		.map((s) => s.segment);
 }
 
@@ -61,33 +58,18 @@ export function transcriptIndex(windows) {
 	return function search(query) {
 		const terms = [...new Set(words(query))];
 		if (!terms.length) return [];
-		const weight = (term) =>
-			Math.log(1 + (1 + docs.length) / (1 + (df.get(term) ?? 0)));
+		const weight = (term) => Math.log(1 + (1 + docs.length) / (1 + (df.get(term) ?? 0)));
 		const total = terms.reduce((v, t) => v + weight(t), 0);
 		const hits = [];
 		for (const { item, rows } of docs) {
 			let best;
 			for (let i = 0; i < rows.length; i++) {
 				const context = rows.slice(i, i + 5);
-				const matched = terms.filter((t) =>
-					context.some(
-						(r) => r.words.has(t) || r.text.toLowerCase().includes(t),
-					),
-				);
+				const matched = terms.filter((t) => context.some((r) => r.words.has(t) || r.text.toLowerCase().includes(t)));
 				const score = matched.reduce((v, t) => v + weight(t), 0);
-				if (
-					!score ||
-					score < total * 0.24 ||
-					(terms.length > 2 && matched.length < 2)
-				)
-					continue;
-				const first = context.find((r) =>
-					matched.some(
-						(t) => r.words.has(t) || r.text.toLowerCase().includes(t),
-					),
-				);
-				if (!best || score > best.score)
-					best = { item, seconds: first.row.seconds, score };
+				if (!score || score < total * 0.24 || (terms.length > 2 && matched.length < 2)) continue;
+				const first = context.find((r) => matched.some((t) => r.words.has(t) || r.text.toLowerCase().includes(t)));
+				if (!best || score > best.score) best = { item, seconds: first.row.seconds, score };
 			}
 			if (best) hits.push(best);
 		}
@@ -96,12 +78,7 @@ export function transcriptIndex(windows) {
 }
 
 export function locateQuote(item, quote) {
-	if (
-		typeof quote !== "string" ||
-		quote.trim().length < 2 ||
-		quote.length > 400 ||
-		!item.text.includes(quote)
-	)
+	if (typeof quote !== "string" || quote.trim().length < 2 || quote.length > 400 || !item.text.includes(quote))
 		return null;
 	const q = quote.trim(),
 		at = item.text.indexOf(q);
@@ -112,10 +89,8 @@ export function locateQuote(item, quote) {
 		if (!start) return null;
 		url.searchParams.set("t", String(start.seconds));
 		const last = item.segments.findLast((s) => s.at < at + q.length);
-		if (Number.isFinite(start.startMs))
-			url.searchParams.set("start_ms", String(start.startMs));
-		if (Number.isFinite(last.endMs))
-			url.searchParams.set("end_ms", String(last.endMs));
+		if (Number.isFinite(start.startMs)) url.searchParams.set("start_ms", String(start.startMs));
+		if (Number.isFinite(last.endMs)) url.searchParams.set("end_ms", String(last.endMs));
 	}
 	if (item.imageHash) url.searchParams.set("image_rev", item.imageHash);
 	url.searchParams.set("q", q);

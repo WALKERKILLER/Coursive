@@ -37,16 +37,13 @@ class ViewportController extends ViewportBase with StudyViewport {
   @override
   Offset toScreen(Offset p) => transform.screen(p);
   @override
-  StudyTool get brushTool =>
-      canvasScope.tools.brush.family == 'highlighter' ? StudyTool.highlighter : StudyTool.pen;
+  StudyTool get brushTool => canvasScope.tools.brush.family == 'highlighter' ? StudyTool.highlighter : StudyTool.pen;
   @override
   bool get inking =>
       canvasScope.tools.activeTool == StudyTool.pen || canvasScope.tools.activeTool == StudyTool.highlighter;
   @override
   bool get writing =>
-      inking ||
-      canvasScope.tools.activeTool == StudyTool.eraser ||
-      canvasScope.tools.activeTool == StudyTool.region;
+      inking || canvasScope.tools.activeTool == StudyTool.eraser || canvasScope.tools.activeTool == StudyTool.region;
   @override
   void cameraChanged() {
     motion.interrupt();
@@ -80,10 +77,7 @@ class ViewportController extends ViewportBase with StudyViewport {
     if (e is! PointerScrollEvent ||
         canvasScope.edits.links.press != null ||
         canvasScope.input.contacts.active ||
-        canvasScope.input.overControls(
-          e.position,
-          includePdf: canvasScope.tools.activeTool != StudyTool.pan,
-        ) ||
+        canvasScope.input.overControls(e.position, includePdf: canvasScope.tools.activeTool != StudyTool.pan) ||
         (canvasScope.tools.activeTool == StudyTool.select &&
             canvasScope.input.overReader(e.localPosition) &&
             !HardwareKeyboard.instance.isMetaPressed &&
@@ -92,7 +86,10 @@ class ViewportController extends ViewportBase with StudyViewport {
     }
     GestureBinding.instance.pointerSignalResolver.register(e, (_) {
       final d = document!;
-      motion.wheel(d, e.localPosition, e.scrollDelta,
+      motion.wheel(
+        d,
+        e.localPosition,
+        e.scrollDelta,
         windows: defaultTargetPlatform == TargetPlatform.windows && e.kind == PointerDeviceKind.mouse,
         zooming: HardwareKeyboard.instance.isMetaPressed || HardwareKeyboard.instance.isControlPressed,
         reduceMotion: MediaQuery.disableAnimationsOf(context),
@@ -120,6 +117,7 @@ class ViewportController extends ViewportBase with StudyViewport {
     void include(Rect r) {
       if (r.isFinite) extent = extent?.expandToInclude(r) ?? r;
     }
+
     for (final c in d.cards) {
       if (c.onCanvas && d.visible(c.layer)) include(c.visualBounds);
     }
@@ -138,8 +136,10 @@ class ViewportController extends ViewportBase with StudyViewport {
     final available = canvasScope.evidence.openArea(mayDismiss: false);
     if (!r.isFinite || available.isEmpty) return;
     final area = available.shortestSide > 80 ? available.deflate(24) : available;
-    final zoom = math.min(area.width / math.max(1, r.width), area.height / math.max(1, r.height))
-        .clamp(.05, 1.5).toDouble();
+    final zoom = math
+        .min(area.width / math.max(1, r.width), area.height / math.max(1, r.height))
+        .clamp(.05, 1.5)
+        .toDouble();
     final camera = area.center - r.center * zoom;
     if (animate) {
       flyTo(camera, zoom);

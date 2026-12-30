@@ -20,17 +20,12 @@ import 'package:coursive/features/study_canvas/model/study_document.dart';
 
 void main() => runProbe();
 
-Future<void> runProbe({
-  Future<void> Function(Directory, Map<String, dynamic>)? setup,
-}) async {
+Future<void> runProbe({Future<void> Function(Directory, Map<String, dynamic>)? setup}) async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   final root = Platform.isAndroid
       ? (await getExternalStorageDirectory())!
-      : Directory(
-          Platform.environment['COURSIVE_BENCH_OUTPUT'] ??
-              Directory.systemTemp.path,
-        );
+      : Directory(Platform.environment['COURSIVE_BENCH_OUTPUT'] ?? Directory.systemTemp.path);
   await root.create(recursive: true);
   final report = <String, dynamic>{'platform': Platform.operatingSystem};
   try {
@@ -44,8 +39,7 @@ Future<void> runProbe({
     runApp(MaterialApp(home: _DeviceProbe(root, report)));
   } catch (e) {
     report['benchmark_error'] = e.runtimeType.toString();
-    await File(path.join(root.path, 'mixed-media.json'))
-        .writeAsString(jsonEncode(report));
+    await File(path.join(root.path, 'mixed-media.json')).writeAsString(jsonEncode(report));
   }
 }
 
@@ -91,22 +85,10 @@ class _ProbeState extends State<_DeviceProbe> {
           .where((f) => f is File)
           .cast<File>()
           .toList();
-      final clips = files
-          .where((f) => f.path.toLowerCase().endsWith('.mp4'))
-          .toList();
-      final pages = files
-          .where(
-            (f) =>
-                f.path.toLowerCase().endsWith('.pdf') && !f.path.contains('批注'),
-          )
-          .toList();
+      final clips = files.where((f) => f.path.toLowerCase().endsWith('.mp4')).toList();
+      final pages = files.where((f) => f.path.toLowerCase().endsWith('.pdf') && !f.path.contains('批注')).toList();
       final docs = files
-          .where(
-            (f) => RegExp(
-              r'\.(pdf|md|json|png|srt|vtt|jpg)$',
-              caseSensitive: false,
-            ).hasMatch(f.path),
-          )
+          .where((f) => RegExp(r'\.(pdf|md|json|png|srt|vtt|jpg)$', caseSensitive: false).hasMatch(f.path))
           .take(192);
       r['real_videos_available'] = clips.length;
       r['pdf_files_available'] = pages.length;
@@ -121,29 +103,19 @@ class _ProbeState extends State<_DeviceProbe> {
           await handle.close();
         }
       }
-      r['file_reads'] = {
-        'count': reads,
-        'bytes': bytes,
-        'ms': timer.elapsedMilliseconds,
-      };
+      r['file_reads'] = {'count': reads, 'bytes': bytes, 'ms': timer.elapsedMilliseconds};
       if (pages.isEmpty || clips.isEmpty) {
         throw StateError('course fixtures missing');
       }
       final mediaErrors = <String>[];
-      final sub = player.stream.error.listen(
-        (e) => mediaErrors.add('decoder error'),
-      );
+      final sub = player.stream.error.listen((e) => mediaErrors.add('decoder error'));
       await player.setVolume(0);
       int decoded = 0;
       // Use the real platform decoder and require a decoded image from each clip.
       for (final f in clips.take(4)) {
         await player.open(Media(f.path), play: true);
-        await player.stream.position
-            .firstWhere((d) => d.inMilliseconds > 200)
-            .timeout(const Duration(seconds: 22));
-        final pixels = await player.screenshot().timeout(
-          const Duration(seconds: 12),
-        );
+        await player.stream.position.firstWhere((d) => d.inMilliseconds > 200).timeout(const Duration(seconds: 22));
+        final pixels = await player.screenshot().timeout(const Duration(seconds: 12));
         if (pixels == null || pixels.isEmpty) {
           throw StateError('empty decoded video frame');
         }
@@ -151,12 +123,8 @@ class _ProbeState extends State<_DeviceProbe> {
       }
       r['videos_decoded'] = decoded;
       r['stage'] = 'PDF';
-      final folder = await Directory(path.join(temp.path, 'courseware'))
-          .create();
-      final original = pages.firstWhere(
-        (f) => f.path.contains('课件截图版'),
-        orElse: () => pages.first,
-      );
+      final folder = await Directory(path.join(temp.path, 'courseware')).create();
+      final original = pages.firstWhere((f) => f.path.contains('课件截图版'), orElse: () => pages.first);
       final out = path.join(folder.path, 'probe-annotated.pdf');
       final helper = Platform.isWindows
           ? path.join(
@@ -176,12 +144,8 @@ class _ProbeState extends State<_DeviceProbe> {
       Offset? prev;
       for (var i = 0; i <= 24; i++) {
         final a = 2 * math.pi * i / 24;
-        final pos = Offset(
-          physical.width * (.38 + .16 * math.cos(a)),
-          physical.height * (.42 + .12 * math.sin(a)),
-        );
-        Offset normalized(Offset p) =>
-            Offset(p.dx / physical.width, p.dy / physical.height);
+        final pos = Offset(physical.width * (.38 + .16 * math.cos(a)), physical.height * (.42 + .12 * math.sin(a)));
+        Offset normalized(Offset p) => Offset(p.dx / physical.width, p.dy / physical.height);
         if (prev == null) {
           ink.add(normalized(pos));
         } else {
@@ -200,10 +164,7 @@ class _ProbeState extends State<_DeviceProbe> {
       }
       final restored = pdf.strokes.last.points;
       if (restored.length != ink.length ||
-          List.generate(
-            ink.length,
-            (i) => (restored[i].p - ink[i]).distance,
-          ).any((d) => d > .0001)) {
+          List.generate(ink.length, (i) => (restored[i].p - ink[i]).distance).any((d) => d > .0001)) {
         throw StateError('PDF coordinates changed');
       }
       r['pdf'] = {
@@ -212,11 +173,7 @@ class _ProbeState extends State<_DeviceProbe> {
         'persisted_points': restored.length,
         'round_trip': true,
       };
-      for (final i in {
-        1,
-        math.max(1, pdf.sizes.length ~/ 2),
-        pdf.sizes.length,
-      }) {
+      for (final i in {1, math.max(1, pdf.sizes.length ~/ 2), pdf.sizes.length}) {
         page = await pdf.render(i);
         if (page!.isEmpty) throw StateError('empty page');
         setState(() {});
@@ -230,10 +187,7 @@ class _ProbeState extends State<_DeviceProbe> {
             layer: 'main',
             width: 2,
             color: 0xff334466,
-            points: [
-              for (var j = 0; j < 16; j++)
-                InkPoint(Offset(x + j, y + math.sin(j * .22) * 2), .7),
-            ],
+            points: [for (var j = 0; j < 16; j++) InkPoint(Offset(x + j, y + math.sin(j * .22) * 2), .7)],
           ),
         );
       }
@@ -253,10 +207,7 @@ class _ProbeState extends State<_DeviceProbe> {
             layer: 'main',
             width: 2.2,
             color: 0xff102e64,
-            points: [
-              for (var n = 0; n < 25; n++)
-                InkPoint(Offset(x + n, y + math.sin(n * .2) * 4), .6),
-            ],
+            points: [for (var n = 0; n < 25; n++) InkPoint(Offset(x + n, y + math.sin(n * .2) * 4), .6)],
           ),
         );
         writes.add(t.elapsedMicroseconds);
@@ -278,12 +229,8 @@ class _ProbeState extends State<_DeviceProbe> {
         'elapsed_ms': wall.elapsedMilliseconds,
         'video_advanced_ms': advance,
         'frames': frames.length,
-        'build_p95_us': p95(
-          frames.map((f) => f.buildDuration.inMicroseconds).toList(),
-        ),
-        'raster_p95_us': p95(
-          frames.map((f) => f.rasterDuration.inMicroseconds).toList(),
-        ),
+        'build_p95_us': p95(frames.map((f) => f.buildDuration.inMicroseconds).toList()),
+        'raster_p95_us': p95(frames.map((f) => f.rasterDuration.inMicroseconds).toList()),
         'erase_p95_us': p95(hits),
         'commit_p95_us': p95(writes),
       };
@@ -293,18 +240,14 @@ class _ProbeState extends State<_DeviceProbe> {
       await sub.cancel();
       r['stage'] = 'complete';
     } catch (e, st) {
-      r['benchmark_error'] = e.toString().replaceAll(
-        RegExp(r'Bearer [^ ]+'),
-        '[redacted]',
-      );
+      r['benchmark_error'] = e.toString().replaceAll(RegExp(r'Bearer [^ ]+'), '[redacted]');
       r['failure_site'] = st.toString().split('\n').take(2).toList();
     } finally {
       SchedulerBinding.instance.removeTimingsCallback(collect);
       await player.pause();
       await pdf?.close();
       if (temp != null && temp.existsSync()) await temp.delete(recursive: true);
-      await File(path.join(widget.root.path, 'mixed-media.json'))
-          .writeAsString(jsonEncode(r), flush: true);
+      await File(path.join(widget.root.path, 'mixed-media.json')).writeAsString(jsonEncode(r), flush: true);
     }
   }
 

@@ -43,15 +43,36 @@ const BASE_OF = {
 };
 
 // When a bare model ID appears under several providers, prefer the maker.
-const PRIORITY = ["openai", "anthropic", "google", "deepseek", "moonshotai", "moonshotai-cn", "zhipuai", "alibaba", "alibaba-cn", "xai", "mistral", "minimax", "openrouter"];
+const PRIORITY = [
+	"openai",
+	"anthropic",
+	"google",
+	"deepseek",
+	"moonshotai",
+	"moonshotai-cn",
+	"zhipuai",
+	"alibaba",
+	"alibaba-cn",
+	"xai",
+	"mistral",
+	"minimax",
+	"openrouter",
+];
 
 function parseCatalog(text) {
 	const value = JSON.parse(text);
-	const record = item => item && typeof item === "object" && !Array.isArray(item);
-	if (!record(value) || !Object.keys(value).length || !Object.values(value).every(provider =>
-		typeof provider?.id === "string" && record(provider.models ?? {}) &&
-		Object.values(provider.models ?? {}).every(model => typeof model?.id === "string")
-	)) throw new Error("模型目录格式无效");
+	const record = (item) => item && typeof item === "object" && !Array.isArray(item);
+	if (
+		!record(value) ||
+		!Object.keys(value).length ||
+		!Object.values(value).every(
+			(provider) =>
+				typeof provider?.id === "string" &&
+				record(provider.models ?? {}) &&
+				Object.values(provider.models ?? {}).every((model) => typeof model?.id === "string"),
+		)
+	)
+		throw new Error("模型目录格式无效");
 	return value;
 }
 

@@ -140,8 +140,8 @@ class PDFSheetState extends State<PDFSheet> {
     if (e.pointer != pointer) return;
     if (_handle != null) {
       final adjusted = _drag, tail = _tail;
-      final changed = adjusted != null && tail != null &&
-          tail.replace([tail.last.withPoints(_samples(adjusted.points))]);
+      final changed =
+          adjusted != null && tail != null && tail.replace([tail.last.withPoints(_samples(adjusted.points))]);
       finishPointer();
       if (changed) widget.onChanged(erased: false);
       return;
@@ -301,9 +301,7 @@ class PDFSheetState extends State<PDFSheet> {
       } else {
         _inkCurve.append(_local(live.last), _local(p), _zoom, (position, t) {
           final q = _normal(position);
-          live.add(
-            t == 1 ? p : Offset(q.dx.clamp(0, 1 + widget.pdf.margin / 100), q.dy.clamp(0, 1)),
-          );
+          live.add(t == 1 ? p : Offset(q.dx.clamp(0, 1 + widget.pdf.margin / 100), q.dy.clamp(0, 1)));
           final previous = active!.points.last.pressure;
           final pressure = isPen(event) && event is! PointerUpEvent
               ? penPressure(event, pencil: widget.brush?.family == 'pencil')
@@ -398,11 +396,13 @@ class PDFSheetState extends State<PDFSheet> {
                       future: image,
                       builder: (ctx, s) {
                         if (s.hasError) {
-                          return Center(child: PdfNotice(
-                            l10n.canvasPdfPageFailed,
-                            () => setState(() => image = pdf.render(widget.number)),
-                            label: l10n.canvasPdfReload,
-                          ));
+                          return Center(
+                            child: PdfNotice(
+                              l10n.canvasPdfPageFailed,
+                              () => setState(() => image = pdf.render(widget.number)),
+                              label: l10n.canvasPdfReload,
+                            ),
+                          );
                         }
                         if (!s.hasData) {
                           return const Center(child: CircularProgressIndicator.adaptive());
@@ -436,29 +436,13 @@ class PDFSheetState extends State<PDFSheet> {
                                 RepaintBoundary(
                                   child: CustomPaint(
                                     isComplex: true,
-                                    painter: DockInk(
-                                      marks,
-                                      w,
-                                      h,
-                                      null,
-                                      0,
-                                      start: block,
-                                      end: block + 64,
-                                    ),
+                                    painter: DockInk(marks, w, h, null, 0, start: block, end: block + 64),
                                   ),
                                 ),
                               RepaintBoundary(
                                 child: CustomPaint(
                                   key: const ValueKey('pdf-committed-ink'),
-                                  painter: DockInk(
-                                    marks,
-                                    w,
-                                    h,
-                                    null,
-                                    0,
-                                    start: tail,
-                                    end: marks.length,
-                                  ),
+                                  painter: DockInk(marks, w, h, null, 0, start: tail, end: marks.length),
                                 ),
                               ),
                             ],
@@ -472,16 +456,12 @@ class PDFSheetState extends State<PDFSheet> {
                           if (event.kind == PointerDeviceKind.touch && pointer == null) _dismissHandles();
                         },
                         onTapOutside: (_) => _dismissHandles(),
-                        child: CustomPaint(
-                          key: const ValueKey('pdf-live-ink'),
-                          painter: DockLivePageInk(this, w, h),
-                        ),
+                        child: CustomPaint(key: const ValueKey('pdf-live-ink'), painter: DockLivePageInk(this, w, h)),
                       ),
                     ),
                   ],
                 ),
-                if (widget.textLayer case final layer?)
-                  Positioned(left: 0, top: 0, width: w, height: h, child: layer),
+                if (widget.textLayer case final layer?) Positioned(left: 0, top: 0, width: w, height: h, child: layer),
               ],
             ),
           );
@@ -493,7 +473,7 @@ class PDFSheetState extends State<PDFSheet> {
 
 class DockLivePageInk extends CustomPainter {
   DockLivePageInk(this.sheet, this.w, this.h)
-      : super(repaint: Listenable.merge([sheet._motion, sheet.widget.pdf.canvasChanges]));
+    : super(repaint: Listenable.merge([sheet._motion, sheet.widget.pdf.canvasChanges]));
   final PDFSheetState sheet;
   final double w, h;
   Offset? get cursor => sheet.erase && sheet.pointer != null ? sheet.live.last : null;
@@ -513,6 +493,7 @@ class DockLivePageInk extends CustomPainter {
         final p = sheet._normal(local);
         return Offset(p.dx * w, p.dy * h);
       }
+
       final scale = sheet._zoom;
       final outline = Paint()
         ..color = const Color(0xff42639a)

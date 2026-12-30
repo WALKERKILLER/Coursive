@@ -15,9 +15,7 @@ class _Player implements LecturePlayer {
 }
 
 void main() {
-  testWidgets('a collapsed recording volume control owns no slider overlay', (
-    tester,
-  ) async {
+  testWidgets('a collapsed recording volume control owns no slider overlay', (tester) async {
     final player = _Player();
     await tester.pumpWidget(
       MaterialApp(

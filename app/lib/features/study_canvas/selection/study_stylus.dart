@@ -1,5 +1,6 @@
 import '../scope/canvas_config.dart';
 import '../scope/canvas_ports.dart';
+
 import 'dart:async';
 import 'dart:ui';
 
@@ -98,10 +99,7 @@ mixin StudyStylus on InkInputBase {
       if (!inkGesture.motion.accepts(p - actual, previous)) break;
       previous = p - actual;
       preview.add(
-        InkPoint(
-          canvasScope.viewport.toWorld(box.globalToLocal(p)),
-          (sample[2] as num).toDouble().clamp(.05, 1),
-        ),
+        InkPoint(canvasScope.viewport.toWorld(box.globalToLocal(p)), (sample[2] as num).toDouble().clamp(.05, 1)),
       );
     }
     clearPrediction();

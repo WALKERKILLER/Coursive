@@ -7,7 +7,8 @@ import '../l10n/l10n.dart';
 /// running, or a sync. A low-priority notification says what is going on;
 /// it goes away when the work is done.
 class BackgroundWork {
-  BackgroundWork(this.app, {Future<void> Function(bool on, String? text)? apply}) : _apply = apply ?? ((on, text) => AndroidBridge.keepAlive(on, text: text)) {
+  BackgroundWork(this.app, {Future<void> Function(bool on, String? text)? apply})
+    : _apply = apply ?? ((on, text) => AndroidBridge.keepAlive(on, text: text)) {
     app.addListener(_update);
   }
 
@@ -17,13 +18,13 @@ class BackgroundWork {
 
   void _update() {
     final active = app.jobs.values.where((j) => j.state == 'running' || j.state == 'queued').length;
-    final text = app.importing||app.upgrade['state']=='upgrading'||app.frozen
+    final text = app.importing || app.upgrade['state'] == 'upgrading' || app.frozen
         ? l10n.upgradeInspect
         : active > 0
         ? l10n.backgroundJobs(active)
         : app.syncing
-            ? l10n.backgroundSyncing
-            : null;
+        ? l10n.backgroundSyncing
+        : null;
     if (text == _shown) return;
     _shown = text;
     _apply(text != null, text).catchError((_) {});

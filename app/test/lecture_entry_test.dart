@@ -24,12 +24,7 @@ class _Playing implements PlayerHandle {
   void seekTo(int ms) => positionMs = ms;
 }
 
-const _lecture = {
-  'id': 'lesson',
-  'title': 'Current lesson',
-  'canvasId': 'lesson-board',
-  'spaceId': 'lesson-space',
-};
+const _lecture = {'id': 'lesson', 'title': 'Current lesson', 'canvasId': 'lesson-board', 'spaceId': 'lesson-space'};
 
 void _recording(shell.ShellFixtureApi api) {
   api.responses.addAll({
@@ -37,13 +32,8 @@ void _recording(shell.ShellFixtureApi api) {
       'lecture': _lecture,
       'playback': {'position_ms': 42000},
     },
-    '/api/lectures/lesson/media': {
-      'transcript_only': true,
-      'streams': <dynamic>[],
-      'duration': 600,
-    },
-    for (final path in ['slides', 'transcript', 'courseware'])
-      '/api/lectures/lesson/$path': <dynamic>[],
+    '/api/lectures/lesson/media': {'transcript_only': true, 'streams': <dynamic>[], 'duration': 600},
+    for (final path in ['slides', 'transcript', 'courseware']) '/api/lectures/lesson/$path': <dynamic>[],
   });
 }
 
@@ -51,17 +41,11 @@ Future<BuildContext> _search(WidgetTester t) async {
   final (api, _) = await shell.pump(
     t,
     Builder(
-      builder: (context) =>
-          UnifiedResults(api: context.read<AppState>().api, query: 'passage'),
+      builder: (context) => UnifiedResults(api: context.read<AppState>().api, query: 'passage'),
     ),
     searchHits: [
       for (final ms in [12950, 0, -1800])
-        {
-          'kind': 'transcript',
-          'lecture_id': 'lesson',
-          'title': 'Passage $ms',
-          'start_ms': ms,
-        },
+        {'kind': 'transcript', 'lecture_id': 'lesson', 'title': 'Passage $ms', 'start_ms': ms},
     ],
   );
   _recording(api);
@@ -70,10 +54,7 @@ Future<BuildContext> _search(WidgetTester t) async {
   return t.element(find.byType(UnifiedResults));
 }
 
-Future<shell.ShellFixtureApi> _continueLesson(
-  WidgetTester t, {
-  required bool canvas,
-}) async {
+Future<shell.ShellFixtureApi> _continueLesson(WidgetTester t, {required bool canvas}) async {
   final (api, _) = await shell.pump(
     t,
     Builder(
@@ -95,9 +76,7 @@ Future<shell.ShellFixtureApi> _continueLesson(
 
 void main() {
   for (final canvas in [true, false]) {
-    testWidgets('continue respects lectureCanvas=$canvas and resumes', (
-      t,
-    ) async {
+    testWidgets('continue respects lectureCanvas=$canvas and resumes', (t) async {
       await _continueLesson(t, canvas: canvas);
       final page = t.widget<PlayerPage>(find.byType(PlayerPage));
       expect(page.lectureId, 'lesson');
@@ -112,9 +91,7 @@ void main() {
     });
   }
 
-  testWidgets('a delayed or failed save never overtakes the last position', (
-    t,
-  ) async {
+  testWidgets('a delayed or failed save never overtakes the last position', (t) async {
     final api = await _continueLesson(t, canvas: false);
     final ctl = t.widget<PlayerView>(find.byType(PlayerView)).ctl;
     const path = '/api/lectures/lesson/playback';
@@ -140,38 +117,30 @@ void main() {
   });
 
   for (final saving in [false, true]) {
-    testWidgets(
-      'returning from playback refreshes progress (already saving: $saving)',
-      (t) async {
-        final api = await _continueLesson(t, canvas: false);
-        final save = Completer<Map>();
-        api.responses['/api/lectures/lesson/playback'] = save.future;
-        final player = t.widget<PlayerView>(find.byType(PlayerView)).ctl;
-        final pending = saving ? player.save() : Future<void>.value();
-        await t.pump();
-        Navigator.of(t.element(find.byType(PlayerPage))).pop();
-        await t.pumpAndSettle();
-        expect(find.byType(PlayerPage), findsNothing);
-        final bar = find.descendant(
-          of: find.byType(HomeContinueTile),
-          matching: find.byType(LinearProgressIndicator),
-        );
-        expect(t.widget<LinearProgressIndicator>(bar).value, 0);
-        api.responses['/api/recent'] = [
-          {..._lecture, 'position_ms': 42000, 'duration_s': 84},
-        ];
-        save.complete({'ok': true});
-        await t.pump();
-        await pending;
-        await t.pumpAndSettle();
-        expect(t.widget<LinearProgressIndicator>(bar).value, .5);
-      },
-    );
+    testWidgets('returning from playback refreshes progress (already saving: $saving)', (t) async {
+      final api = await _continueLesson(t, canvas: false);
+      final save = Completer<Map>();
+      api.responses['/api/lectures/lesson/playback'] = save.future;
+      final player = t.widget<PlayerView>(find.byType(PlayerView)).ctl;
+      final pending = saving ? player.save() : Future<void>.value();
+      await t.pump();
+      Navigator.of(t.element(find.byType(PlayerPage))).pop();
+      await t.pumpAndSettle();
+      expect(find.byType(PlayerPage), findsNothing);
+      final bar = find.descendant(of: find.byType(HomeContinueTile), matching: find.byType(LinearProgressIndicator));
+      expect(t.widget<LinearProgressIndicator>(bar).value, 0);
+      api.responses['/api/recent'] = [
+        {..._lecture, 'position_ms': 42000, 'duration_s': 84},
+      ];
+      save.complete({'ok': true});
+      await t.pump();
+      await pending;
+      await t.pumpAndSettle();
+      expect(t.widget<LinearProgressIndicator>(bar).value, .5);
+    });
   }
 
-  testWidgets('closing a second lecture restores the previous active player', (
-    t,
-  ) async {
+  testWidgets('closing a second lecture restores the previous active player', (t) async {
     final api = await _continueLesson(t, canvas: false);
     final context = t.element(find.byType(PlayerPage));
     final hub = context.read<PlayerHub>();
@@ -179,8 +148,7 @@ void main() {
     api.responses['/api/lectures/second'] = {
       'lecture': {'id': 'second', 'title': 'Another lesson'},
     };
-    api.responses['/api/lectures/second/media'] =
-        api.responses['/api/lectures/lesson/media'];
+    api.responses['/api/lectures/second/media'] = api.responses['/api/lectures/lesson/media'];
     seekOrOpen(context, 'second', 9);
     await t.pumpAndSettle();
     expect(hub.value?.lectureId, 'second');
@@ -205,9 +173,7 @@ void main() {
     await t.pumpAndSettle();
   });
 
-  testWidgets('search seeks the active player and legacy links use seconds', (
-    t,
-  ) async {
+  testWidgets('search seeks the active player and legacy links use seconds', (t) async {
     final context = await _search(t);
     final player = _Playing();
     context.read<PlayerHub>().value = player;

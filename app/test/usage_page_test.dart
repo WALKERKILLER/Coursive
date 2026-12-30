@@ -17,25 +17,51 @@ Map<String, dynamic> _summary({required bool empty}) {
       {'date': '2026-10-02', ...zero},
       {'date': '2026-10-03', ...(empty ? zero : day)},
     ],
-    'by_model': empty ? <dynamic>[] : [{'key': 'deepseek/deepseek-chat', ...totals}],
-    'by_purpose': empty ? <dynamic>[] : [{'key': 'chat', ...totals}],
-    'by_session': empty ? <dynamic>[] : [{'key': 's1', 'title': '第一章复习', ...totals}],
+    'by_model': empty
+        ? <dynamic>[]
+        : [
+            {'key': 'deepseek/deepseek-chat', ...totals},
+          ],
+    'by_purpose': empty
+        ? <dynamic>[]
+        : [
+            {'key': 'chat', ...totals},
+          ],
+    'by_session': empty
+        ? <dynamic>[]
+        : [
+            {'key': 's1', 'title': '第一章复习', ...totals},
+          ],
   };
 }
 
 Future<void> _pump(WidgetTester tester, {required bool empty}) async {
   await tester.binding.setSurfaceSize(const Size(1000, 1600));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  await tester.pumpWidget(MaterialApp(
-    home: UsagePage(
-      fetch: (path, query) async => path.endsWith('/summary')
-          ? _summary(empty: empty)
-          : [
-              if (!empty)
-                {'ts': DateTime(2026, 10, 3, 9, 5).millisecondsSinceEpoch, 'provider': 'deepseek', 'model': 'deepseek-chat', 'purpose': 'chat', 'input': 100, 'output': 20, 'cache_read': 300, 'cache_write': 0, 'cost': 0.002, 'ms': 1800, 'ok': true},
-            ],
+  await tester.pumpWidget(
+    MaterialApp(
+      home: UsagePage(
+        fetch: (path, query) async => path.endsWith('/summary')
+            ? _summary(empty: empty)
+            : [
+                if (!empty)
+                  {
+                    'ts': DateTime(2026, 10, 3, 9, 5).millisecondsSinceEpoch,
+                    'provider': 'deepseek',
+                    'model': 'deepseek-chat',
+                    'purpose': 'chat',
+                    'input': 100,
+                    'output': 20,
+                    'cache_read': 300,
+                    'cache_write': 0,
+                    'cost': 0.002,
+                    'ms': 1800,
+                    'ok': true,
+                  },
+              ],
+      ),
     ),
-  ));
+  );
   await tester.pumpAndSettle();
 }
 

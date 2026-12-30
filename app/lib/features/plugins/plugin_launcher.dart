@@ -27,9 +27,7 @@ class PluginPageLauncher extends StatelessWidget {
       final page = PluginPageContribution.fromEntry(entry);
       // Legacy action pages are invoked directly. Document pages must match
       // the contribution accepted by the running host.
-      final active = registry != null && page.hostRendered
-          ? registry.currentPage(page)
-          : page;
+      final active = registry != null && page.hostRendered ? registry.currentPage(page) : page;
       if (active != null) pages.add((entry, active));
     }
     if (pages.isEmpty) return const SizedBox.shrink();
@@ -40,28 +38,20 @@ class PluginPageLauncher extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(Space.md, Space.md, 0, Space.sm),
-          child: Text(
-            l10n.pluginPages,
-            style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant),
-          ),
+          child: Text(l10n.pluginPages, style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
         ),
         for (final (entry, page) in pages)
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: Space.md),
             leading: Icon(pluginIcon(page.icon), color: cs.primary),
             title: Text(page.title),
-            subtitle: Text(
-              page.pluginId,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            subtitle: Text(page.pluginId, maxLines: 1, overflow: TextOverflow.ellipsis),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => page.hostRendered
-                ? Navigator.of(context, rootNavigator: true).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PluginPageOutlet(page: page),
-                    ),
-                  )
+                ? Navigator.of(
+                    context,
+                    rootNavigator: true,
+                  ).push(MaterialPageRoute<void>(builder: (_) => PluginPageOutlet(page: page)))
                 : runPluginEntry(context, entry, const {}),
           ),
       ],

@@ -40,20 +40,13 @@ class SpatialList<T> extends ListBase<T> {
 
   // Oversized objects are indexed once. Huge viewports inspect occupied
   // buckets instead of enumerating millions of empty coordinates.
-  void _visit(
-    Rect area,
-    int limit,
-    void Function((int, int)) visit,
-    VoidCallback overflow,
-  ) {
+  void _visit(Rect area, int limit, void Function((int, int)) visit, VoidCallback overflow) {
     if (!area.isFinite) {
       overflow();
       return;
     }
-    final l = (area.left / cellSize).floor(),
-        r = (area.right / cellSize).floor();
-    final t = (area.top / cellSize).floor(),
-        b = (area.bottom / cellSize).floor();
+    final l = (area.left / cellSize).floor(), r = (area.right / cellSize).floor();
+    final t = (area.top / cellSize).floor(), b = (area.bottom / cellSize).floor();
     if (r - l > limit || b - t > limit || (r - l + 1) * (b - t + 1) > limit) {
       overflow();
       return;
@@ -70,7 +63,10 @@ class SpatialList<T> extends ListBase<T> {
     if (old == next) return;
     // Small drags often stay in the same set of cells. The precise hit
     // bounds and dependent edges must still see every movement.
-    if (old != null && next != null && old.isFinite && next.isFinite &&
+    if (old != null &&
+        next != null &&
+        old.isFinite &&
+        next.isFinite &&
         (old.left / cellSize).floor() == (next.left / cellSize).floor() &&
         (old.right / cellSize).floor() == (next.right / cellSize).floor() &&
         (old.top / cellSize).floor() == (next.top / cellSize).floor() &&
@@ -198,9 +194,7 @@ class SpatialList<T> extends ListBase<T> {
 
   @override
   void add(T element) {
-    final page = isEmpty || _items.last.page.count >= _capacity
-        ? _Page(length)
-        : _items.last.page;
+    final page = isEmpty || _items.last.page.count >= _capacity ? _Page(length) : _items.last.page;
     final slot = _Slot(element, page, page.count++);
     _items.add(slot);
     _attach(slot);
@@ -216,8 +210,7 @@ class SpatialList<T> extends ListBase<T> {
   @override
   void insert(int index, T element) => replaceRange(index, index, [element]);
   @override
-  void insertAll(int index, Iterable<T> iterable) =>
-      replaceRange(index, index, iterable);
+  void insertAll(int index, Iterable<T> iterable) => replaceRange(index, index, iterable);
   @override
   T removeAt(int index) {
     final old = this[index];

@@ -85,9 +85,7 @@ void main() {
     expect(find.textContaining(RegExp('下载|录像|录播')), findsNothing);
   });
 
-  testWidgets('one row keeps versions, edit, retry and copy together and handles a rejected switch', (
-    t,
-  ) async {
+  testWidgets('one row keeps versions, edit, retry and copy together and handles a rejected switch', (t) async {
     final (api, a) = await pump(t, panel);
     api.rejectBranch = true;
     api.responses['/agent/sessions/current'] = {'messages': <dynamic>[]};
@@ -126,10 +124,7 @@ void main() {
       );
       a.notifyListeners();
       await t.pump();
-      expect(
-        find.descendant(of: bar, matching: find.text(l10n.chatBatch)),
-        n == 1 ? findsNothing : findsOneWidget,
-      );
+      expect(find.descendant(of: bar, matching: find.text(l10n.chatBatch)), n == 1 ? findsNothing : findsOneWidget);
     }
     // The docked panel's default width: the consent control must be fully
     // on screen, not behind the reply row's horizontal scroll.

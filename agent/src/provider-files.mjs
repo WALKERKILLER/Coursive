@@ -51,7 +51,8 @@ export async function editProviderFiles(paths, edit, afterPublish) {
 				failures.push(failure);
 			}
 		}
-		if (failures.length) throw new AggregateError([error, ...failures], "模型配置保存失败，部分文件未能还原，请检查后重试");
+		if (failures.length)
+			throw new AggregateError([error, ...failures], "模型配置保存失败，部分文件未能还原，请检查后重试");
 		throw error;
 	}
 	return result;

@@ -15,13 +15,7 @@ import '../model/study_ink.dart';
 import '../model/study_theme.dart';
 
 // Stable values written to study.brush-presets.v1.
-const brushNames = {
-  'ballpoint': '圆珠笔',
-  'fountain': '钢笔',
-  'pencil': '铅笔',
-  'brush': '软笔',
-  'highlighter': '荧光笔',
-};
+const brushNames = {'ballpoint': '圆珠笔', 'fountain': '钢笔', 'pencil': '铅笔', 'brush': '软笔', 'highlighter': '荧光笔'};
 
 Map<String, String> get localizedBrushNames => {
   'ballpoint': l10n.canvasBallpoint,
@@ -89,14 +83,7 @@ class CanvasBrushPreview extends CustomPainter {
           .1 + .9 * math.sin(i / 99 * math.pi),
         ),
     ];
-    paintInk(
-      canvas,
-      points,
-      color,
-      width,
-      brush.family == 'highlighter' ? 'highlighter' : 'pen',
-      brush: brush,
-    );
+    paintInk(canvas, points, color, width, brush.family == 'highlighter' ? 'highlighter' : 'pen', brush: brush);
     canvas.restore();
   }
 
@@ -145,11 +132,7 @@ Widget artworkFeedback(BuildContext context, Set<WidgetState> states, Widget? ch
       borderRadius: Corners.all(Corners.xs),
       border: focused ? Border.all(color: Theme.of(context).colorScheme.primary) : null,
     ),
-    child: AnimatedOpacity(
-      opacity: opacity,
-      duration: Motion.durationOf(context, Motion.short2),
-      child: child,
-    ),
+    child: AnimatedOpacity(opacity: opacity, duration: Motion.durationOf(context, Motion.short2), child: child),
   );
 }
 

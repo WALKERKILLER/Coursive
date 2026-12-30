@@ -55,68 +55,62 @@ class _App extends AppState {
 }
 
 void main() {
-  testWidgets(
-    'assistant failure does not skip media checks; recheck sees installation',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1300, 1800));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      final api = _Api();
-      final daemon = DaemonService()..state = DaemonState.ready;
-      final app = _App(api, daemon)..agent = {'state': 'failed'};
-      addTearDown(app.dispose);
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider<AppState>.value(value: app),
-            ChangeNotifierProvider<DaemonService>.value(value: daemon),
-          ],
-          child: const MaterialApp(
-            home: Scaffold(body: SingleChildScrollView(child: Diagnostics())),
-          ),
+  testWidgets('assistant failure does not skip media checks; recheck sees installation', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1300, 1800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final api = _Api();
+    final daemon = DaemonService()..state = DaemonState.ready;
+    final app = _App(api, daemon)..agent = {'state': 'failed'};
+    addTearDown(app.dispose);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppState>.value(value: app),
+          ChangeNotifierProvider<DaemonService>.value(value: daemon),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: SingleChildScrollView(child: Diagnostics())),
         ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('缺少组件：ffmpeg, ffprobe'), findsOneWidget);
-      expect(find.text('缺少组件：pdftotext'), findsOneWidget);
-      expect(find.textContaining('没有启用的识别渠道'), findsOneWidget);
-      expect(find.text('安装说明'), findsNWidgets(2));
-      await tester.tap(find.text('安装说明').first);
-      await tester.pumpAndSettle();
-      if (Platform.isMacOS) {
-        expect(find.text('brew install ffmpeg'), findsOneWidget);
-      } else if (Platform.isLinux) {
-        expect(find.text('sudo apt install ffmpeg'), findsOneWidget);
-      }
-      expect(
-        find.textContaining('https://ffmpeg.org/download.html'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('关闭'));
-      await tester.pumpAndSettle();
-      api.installed = true;
-      await tester.tap(find.text('重新检查'));
-      await tester.pumpAndSettle();
-      expect(find.text('组件已找到（未测试解码）'), findsNWidgets(2));
-      expect(find.text('安装说明'), findsNothing);
-      expect(app.health['ffmpeg'], isTrue);
-      api.healthFails = true;
-      await tester.tap(find.text('重新检查'));
-      await tester.pumpAndSettle();
-      expect(find.text('组件已找到（未测试解码）'), findsNothing);
-      api.healthFails = false;
-      api.installed = false;
-      api.backend = 'pdfkit';
-      await tester.tap(find.text('重新检查'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('内置 PDF 组件缺失'), findsOneWidget);
-      expect(find.text('缺少组件：pdftotext'), findsNothing);
-      api.backend = 'unsupported';
-      await tester.tap(find.text('重新检查'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('当前平台的画布 PDF 导入尚未支持'), findsOneWidget);
-      expect(find.text('安装说明'), findsOneWidget);
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('缺少组件：ffmpeg, ffprobe'), findsOneWidget);
+    expect(find.text('缺少组件：pdftotext'), findsOneWidget);
+    expect(find.textContaining('没有启用的识别渠道'), findsOneWidget);
+    expect(find.text('安装说明'), findsNWidgets(2));
+    await tester.tap(find.text('安装说明').first);
+    await tester.pumpAndSettle();
+    if (Platform.isMacOS) {
+      expect(find.text('brew install ffmpeg'), findsOneWidget);
+    } else if (Platform.isLinux) {
+      expect(find.text('sudo apt install ffmpeg'), findsOneWidget);
+    }
+    expect(find.textContaining('https://ffmpeg.org/download.html'), findsOneWidget);
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+    api.installed = true;
+    await tester.tap(find.text('重新检查'));
+    await tester.pumpAndSettle();
+    expect(find.text('组件已找到（未测试解码）'), findsNWidgets(2));
+    expect(find.text('安装说明'), findsNothing);
+    expect(app.health['ffmpeg'], isTrue);
+    api.healthFails = true;
+    await tester.tap(find.text('重新检查'));
+    await tester.pumpAndSettle();
+    expect(find.text('组件已找到（未测试解码）'), findsNothing);
+    api.healthFails = false;
+    api.installed = false;
+    api.backend = 'pdfkit';
+    await tester.tap(find.text('重新检查'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('内置 PDF 组件缺失'), findsOneWidget);
+    expect(find.text('缺少组件：pdftotext'), findsNothing);
+    api.backend = 'unsupported';
+    await tester.tap(find.text('重新检查'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('当前平台的画布 PDF 导入尚未支持'), findsOneWidget);
+    expect(find.text('安装说明'), findsOneWidget);
 
-      expect(find.text('未检查成功，请重新检查'), findsWidgets);
-    },
-  );
+    expect(find.text('未检查成功，请重新检查'), findsWidgets);
+  });
 }

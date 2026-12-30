@@ -10,13 +10,13 @@ import '../l10n/l10n.dart';
 /// note view, an exporter or a page (docs/specs/0004-plugin-platform.md).
 class PluginEntry {
   PluginEntry(this.plugin, this.kind, Map e)
-      : raw = e.cast<String, dynamic>(),
-        id = '${e['id']}',
-        title = '${e['title']}',
-        icon = '${e['icon'] ?? 'extension'}',
-        action = '${e['action']}',
-        surface = '${e['surface'] ?? ''}',
-        scope = '${e['scope'] ?? ''}';
+    : raw = e.cast<String, dynamic>(),
+      id = '${e['id']}',
+      title = '${e['title']}',
+      icon = '${e['icon'] ?? 'extension'}',
+      action = '${e['action']}',
+      surface = '${e['surface'] ?? ''}',
+      scope = '${e['scope'] ?? ''}';
   final Map<String, dynamic> plugin;
 
   /// actions, noteViews, exporters, pages or slots.
@@ -132,11 +132,12 @@ class PluginStore extends ChangeNotifier {
 
   /// Contributions of active plugins. [kind] is a key of `contributes`.
   List<PluginEntry> entries(String kind, {String? surface, String? scope}) => [
-        for (final p in active)
-          if (p['contributes'] case final Map<String, Object?> contributions)
-          for (final e in jsonList(contributions[kind]))
-            if (e is Map && (surface == null || e['surface'] == surface) && (scope == null || e['scope'] == scope)) PluginEntry(p, kind, e),
-      ];
+    for (final p in active)
+      if (p['contributes'] case final Map<String, Object?> contributions)
+        for (final e in jsonList(contributions[kind]))
+          if (e is Map && (surface == null || e['surface'] == surface) && (scope == null || e['scope'] == scope))
+            PluginEntry(p, kind, e),
+  ];
 
   /// The plugin owning a prefixed tool name (`<id>__<tool>`).
   Map<String, dynamic>? toolPlugin(String name) {
@@ -157,14 +158,19 @@ class PluginStore extends ChangeNotifier {
     return contributions is Map<String, Object?> && jsonList(contributions['blocks']).contains(kind);
   });
 
-  Future<Map<String, dynamic>> catalog() async => (await app.api.get('/agent/plugins/catalog') as Map).cast<String, dynamic>();
+  Future<Map<String, dynamic>> catalog() async =>
+      (await app.api.get('/agent/plugins/catalog') as Map).cast<String, dynamic>();
 
   /// Fetches and validates a package; nothing is installed until [confirm].
   Future<Map<String, dynamic>> preview(String source) async =>
-      (await app.api.post('/agent/plugins/install', {'source': source}, const Duration(minutes: 5)) as Map).cast<String, dynamic>();
+      (await app.api.post('/agent/plugins/install', {'source': source}, const Duration(minutes: 5)) as Map)
+          .cast<String, dynamic>();
 
   Future<Map<String, dynamic>> confirm(String token, {List<String> added = const []}) async {
-    final r = (await app.api.post('/agent/plugins/install/confirm', {'token': token, 'added_permissions': added}, const Duration(minutes: 6)) as Map).cast<String, dynamic>();
+    final r = (await app.api.post('/agent/plugins/install/confirm', {
+      'token': token,
+      'added_permissions': added,
+    }, const Duration(minutes: 6)) as Map).cast<String, dynamic>();
     await load();
     return byId('${r['id']}') ?? r;
   }
@@ -192,7 +198,9 @@ class PluginStore extends ChangeNotifier {
   /// Runs a contributed action; the result holds one of view, prompt, open
   /// or toast (and optionally a new status).
   Future<Map<String, dynamic>> run(PluginEntry e, Map<String, dynamic> context) async {
-    final r = (await app.api.post('/agent/plugins/${e.pluginId}/actions/${e.action}', {'context': context}, const Duration(seconds: 75)) as Map).cast<String, dynamic>();
+    final r = (await app.api.post('/agent/plugins/${e.pluginId}/actions/${e.action}', {
+      'context': context,
+    }, const Duration(seconds: 75)) as Map).cast<String, dynamic>();
     if (r['state'] is Map) setStatus(e.pluginId, r['state']);
     return r;
   }

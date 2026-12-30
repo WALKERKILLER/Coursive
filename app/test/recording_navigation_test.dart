@@ -9,9 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('chapter and caption navigation seek the same idle recording', (
-    t,
-  ) async {
+  testWidgets('chapter and caption navigation seek the same idle recording', (t) async {
     SharedPreferences.setMockInitialValues({});
     final player =
         LecturePlayer(
@@ -31,10 +29,7 @@ void main() {
         home: Builder(
           builder: (context) {
             return Scaffold(
-              body: TextButton(
-                onPressed: () => navigateRecording(context, player),
-                child: const Text('Navigate'),
-              ),
+              body: TextButton(onPressed: () => navigateRecording(context, player), child: const Text('Navigate')),
             );
           },
         ),
