@@ -5,88 +5,69 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
-	"runtime"
+	"slices"
 	"strings"
 )
+
+// A name such as "notes...pdf" is ordinary. Only a whole ".." component leaves
+// its folder, in either slash style.
+func parentStep(p string) bool {
+	return slices.Contains(strings.FieldsFunc(p, func(r rune) bool { return r == '/' || r == '\\' }), "..")
+}
 
 // ValidRelative accepts slash-separated paths supplied by a client or package.
 // Check the original spelling before any operation that could discard a component.
 func ValidRelative(rel string) bool {
-	if strings.Contains(rel, "..") || !validLeaf(rel) {
-		return false
-	}
-	return filepath.IsLocal(filepath.FromSlash(rel))
+	return !parentStep(rel) && validLeaf(rel) && filepath.IsLocal(filepath.FromSlash(rel))
 }
 
 func ValidSegment(name string) bool {
-	return !strings.Contains(name, "..") && !strings.ContainsAny(name, "/\\:\x00") &&
-		name != "" && name != "." && filepath.Base(name) == name && filepath.IsLocal(name)
+	return ValidRelative(name) && !strings.Contains(name, "/")
 }
 
 // ExternalPath validates a user selection before normalization. The selection
 // itself can be outside the library. Descendants must use the retained root.
 func ExternalPath(raw string) (string, error) {
-	if raw == "" || strings.Contains(raw, "..") || strings.ContainsRune(raw, 0) {
+	if raw == "" || parentStep(raw) || strings.ContainsRune(raw, 0) {
 		return "", fs.ErrInvalid
 	}
-	abs, err := filepath.Abs(filepath.Clean(raw))
-	if err != nil {
-		return "", err
-	}
-	if strings.Contains(abs, "..") || !filepath.IsAbs(abs) {
-		return "", fs.ErrInvalid
-	}
-	return abs, nil
+	return filepath.Abs(raw)
 }
 
+// OpenExternalRoot follows links on the way to the selection. Homes and course
+// disks are often reached through one, and on Android the folders above the
+// app cannot be opened at all. Nothing below the root can leave it.
 func OpenExternalRoot(raw string) (*os.Root, error) {
-	return externalRoot(raw, false, 0)
-}
-
-// Start at the volume instead of following links in the selected directory's
-// ancestors. macOS exposes its temporary directories through system aliases.
-func externalRoot(raw string, create bool, mode fs.FileMode) (*os.Root, error) {
 	abs, err := ExternalPath(raw)
 	if err != nil {
 		return nil, err
 	}
-	base := filepath.VolumeName(abs) + string(filepath.Separator)
-	if runtime.GOOS == "darwin" {
-		switch {
-		case abs == "/var" || strings.HasPrefix(abs, "/var/"):
-			base = "/var"
-		case abs == "/tmp" || strings.HasPrefix(abs, "/tmp/"):
-			base = "/tmp"
-		}
-	}
-	if strings.Contains(base, "..") || !strings.HasPrefix(abs, base) {
-		return nil, fs.ErrInvalid
-	}
-	root, err := os.OpenRoot(base)
-	if err != nil || base == abs {
-		return root, err
-	}
-	defer root.Close()
-	rel := strings.TrimPrefix(filepath.ToSlash(strings.TrimPrefix(abs, base)), "/")
-	if !ValidRelative(rel) {
-		return nil, fs.ErrInvalid
-	}
-	return directory(root, rel, create, mode)
+	return os.OpenRoot(abs)
 }
 
-// RootPath gives overlap checks the canonical spelling of the system aliases
-// accepted above. Keep the caller's spelling in Root.Name for exported paths.
-func RootPath(root *os.Root) string {
-	name := filepath.Clean(root.Name())
-	if runtime.GOOS == "darwin" && (name == "/var" || name == "/tmp" ||
-		strings.HasPrefix(name, "/var/") || strings.HasPrefix(name, "/tmp/")) {
-		return "/private" + name
+// RootPath returns the real location of an open root, for overlap checks.
+func RootPath(root *os.Root) (string, error) {
+	name, err := filepath.EvalSymlinks(root.Name())
+	if err != nil {
+		return "", err
 	}
-	return name
+	here, err := os.Stat(name)
+	if err != nil {
+		return "", err
+	}
+	opened, err := root.Stat(".")
+	if err != nil {
+		return "", err
+	}
+	if !os.SameFile(here, opened) {
+		return "", fs.ErrInvalid
+	}
+	return name, nil
 }
 
-// ExternalParent pins the containing directory of a single external entry.
+// ExternalParent opens the containing directory of a single external entry.
 // In particular a volume root cannot be treated as a removable leaf.
 func ExternalParent(raw string) (*os.Root, string, error) {
 	abs, err := ExternalPath(raw)
@@ -94,11 +75,25 @@ func ExternalParent(raw string) (*os.Root, string, error) {
 		return nil, "", err
 	}
 	dir, name := filepath.Dir(abs), filepath.Base(abs)
-	if !ValidSegment(name) || !strings.HasPrefix(abs, dir) || filepath.Join(dir, name) != abs {
+	if !filepath.IsLocal(name) || filepath.Join(dir, name) != abs {
 		return nil, "", fs.ErrInvalid
 	}
-	root, err := OpenExternalRoot(dir)
+	root, err := os.OpenRoot(dir)
 	return root, name, err
+}
+
+// OpenSelected opens a regular file below a folder the learner chose. Its names
+// come from their own disk, so they may hold characters the library refuses.
+func OpenSelected(root *os.Root, rel string) (*os.File, error) {
+	if !fs.ValidPath(rel) {
+		return nil, fs.ErrInvalid
+	}
+	dir, err := root.OpenRoot(filepath.FromSlash(path.Dir(rel)))
+	if err != nil {
+		return nil, err
+	}
+	defer dir.Close()
+	return openRegular(dir, path.Base(rel))
 }
 
 func OpenExternalFile(raw string) (*os.File, error) {
@@ -107,7 +102,7 @@ func OpenExternalFile(raw string) (*os.File, error) {
 		return nil, err
 	}
 	defer dir.Close()
-	return OpenFile(dir, name)
+	return openRegular(dir, name)
 }
 
 func ReadExternalFile(raw string) ([]byte, error) {

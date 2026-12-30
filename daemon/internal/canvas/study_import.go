@@ -25,8 +25,14 @@ func (l *Service) ImportStudyModule(ctx context.Context, id, name string, reader
 	return l.importStudyAsset(ctx, id, name, reader, true)
 }
 
+// The name is a title and an extension, never a path. Files on a learner's disk
+// may be called "Week 1: notes...pdf".
+func validImportName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, "/\\\x00")
+}
+
 func (l *Service) importStudyAsset(ctx context.Context, id, name string, reader io.Reader, paged bool) (StudyImport, error) {
-	if !vault.ValidSegment(name) {
+	if !validImportName(name) {
 		return StudyImport{}, ErrStudyInvalid
 	}
 	l.Entities.Lock()
@@ -47,7 +53,7 @@ func (l *Service) importStudyAsset(ctx context.Context, id, name string, reader 
 // A draft records only newly published, private batches for rollback by its owning decision.
 func (l *Service) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name string, reader io.Reader, paged bool, created *[]string) (StudyImport, error) {
 	var out StudyImport
-	if !vault.ValidSegment(name) {
+	if !validImportName(name) {
 		return out, ErrStudyInvalid
 	}
 	ext := strings.ToLower(filepath.Ext(name))

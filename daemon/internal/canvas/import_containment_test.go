@@ -52,6 +52,10 @@ func TestImportContainment(t *testing.T) {
 	if err != nil || len(result.Objects) != 1 || result.Objects[0].Text != "external" {
 		t.Fatalf("valid import: %v %v", result, err)
 	}
+	result, err = s.importStudyAssetAt(t.Context(), root, board, "Week 1: notes...md", strings.NewReader("x"), false, nil)
+	if err != nil || len(result.Objects) != 1 {
+		t.Fatalf("an ordinary file name: %v %v", result, err)
+	}
 	for _, name := range []string{"../reading.md", "..\\reading.pdf", "unsafe-page.pdf"} {
 		_, err := s.importStudyAssetAt(t.Context(), root, board, name, strings.NewReader("x"), true, nil)
 		if !errors.Is(err, ErrStudyInvalid) {

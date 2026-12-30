@@ -29,10 +29,10 @@ func TestReadLocalChecksSelectionAndProfileName(t *testing.T) {
 		t.Fatal("accepted invalid logical name")
 	}
 	link := filepath.Join(t.TempDir(), "alias")
-	if err := os.Symlink(base, link); err != nil {
+	if err := os.Symlink(staged, link); err != nil {
 		t.Skip(err)
 	}
-	if _, _, err := ReadLocal(filepath.Join(link, "digest"), Document); err == nil {
-		t.Fatal("read through linked directory")
+	if _, _, err := ReadLocal(link, Document); err == nil {
+		t.Fatal("read a linked file")
 	}
 }

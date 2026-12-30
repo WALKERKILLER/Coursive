@@ -26,7 +26,6 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/notify"
 	"github.com/walkerkiller/coursive/daemon/internal/sources"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
-	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 const (
@@ -788,9 +787,9 @@ func (s *Service) Files(ctx context.Context, source, course string) ([]sources.F
 	return fs, err
 }
 
-// Download saves one file into dir and returns its path. An existing file of
+// Download saves one file into dir and returns its name. An existing file of
 // the same name is kept unless the platform reports another size.
-func (s *Service) Download(ctx context.Context, source, course, fileID, dir string) (string, error) {
+func (s *Service) Download(ctx context.Context, source, course, fileID string, dir *os.Root) (string, error) {
 	src, ok := s.source(source)
 	if !ok {
 		return "", ErrNoSource
@@ -807,18 +806,12 @@ func (s *Service) Download(ctx context.Context, source, course, fileID, dir stri
 		if !vault.ValidSegment(name) {
 			return "", os.ErrInvalid
 		}
-		root, err := vault.CreateRoot(dir, 0755)
-		if err != nil {
-			return "", err
-		}
-		defer root.Close()
-		dest := filepath.Join(dir, name)
-		if fi, err := root.Lstat(name); err == nil {
+		if fi, err := dir.Lstat(name); err == nil {
 			if !fi.Mode().IsRegular() {
 				return "", os.ErrInvalid
 			}
 			if f.Size <= 0 || fi.Size() == f.Size {
-				return dest, nil
+				return name, nil
 			}
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return "", err
@@ -827,23 +820,17 @@ func (s *Service) Download(ctx context.Context, source, course, fileID, dir stri
 		if err != nil {
 			return "", err
 		}
-		// The download engine takes a host path and manages its own sidecars.
-		// Give it only a private scratch path. Keep the old version until publication.
-		temp, err := os.MkdirTemp("", "coursive-lms-")
-		if err != nil {
+		// The engine takes a host path and keeps its progress beside it, so a
+		// hidden name on the same disk lets a large file resume and keeps the
+		// old version until the new one is complete.
+		pending := "." + name
+		if err := vault.At(dir).Remove(pending); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return "", err
 		}
-		defer os.RemoveAll(temp)
-		scratch := filepath.Join(temp, "download")
-		if err := s.Fetch(ctx, a, scratch); err != nil {
+		if err := s.Fetch(ctx, a, filepath.Join(dir.Name(), pending)); err != nil {
 			return "", err
 		}
-		in, err := vault.OpenExternalFile(scratch)
-		if err != nil {
-			return "", err
-		}
-		defer in.Close()
-		return dest, filecommit.Replace(root, name, in, 0644)
+		return name, vault.At(dir).Rename(pending, name)
 	}
 	return "", ErrNotFound
 }

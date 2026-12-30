@@ -327,7 +327,12 @@ func (s *Service) localStorage(path string) (*folderStorage, error) {
 	if e != nil {
 		return nil, errors.New("请选择本机普通目录，不支持符号链接")
 	}
-	real := vault.RootPath(dir)
+	st, statErr := os.Lstat(dir.Name())
+	real, e := vault.RootPath(dir)
+	if e != nil || statErr != nil || st.Mode()&os.ModeSymlink != 0 {
+		dir.Close()
+		return nil, errors.New("请选择本机普通目录，不支持符号链接")
+	}
 	for _, root := range []string{s.Roots.Library, s.Roots.Data} {
 		r, err := filepath.EvalSymlinks(root)
 		if err != nil {

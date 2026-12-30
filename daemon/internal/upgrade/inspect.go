@@ -23,6 +23,11 @@ type Inventory struct {
 
 // Inspect never opens the index, follows links or mutates an unmarked root.
 func Inspect(name string) (Inventory, error) {
+	if st, err := os.Lstat(name); err != nil {
+		return Inventory{}, err
+	} else if !st.IsDir() {
+		return Inventory{}, fs.ErrInvalid
+	}
 	root, err := vault.OpenExternalRoot(name)
 	if err != nil {
 		return Inventory{}, err
@@ -92,7 +97,10 @@ func Preflight(ctx context.Context, source, active string) (Inventory, error) {
 		return inv, e
 	}
 	defer root.Close()
-	src := vault.RootPath(root)
+	src, e := vault.RootPath(root)
+	if e != nil {
+		return inv, e
+	}
 	live, e := filepath.EvalSymlinks(active)
 	if e != nil {
 		return inv, e
@@ -131,12 +139,8 @@ func Preflight(ctx context.Context, source, active string) (Inventory, error) {
 }
 
 func HasBackup(active string) bool {
-	backup, err := vault.OpenExternalRoot(active + ".v4.bak")
-	if err != nil {
-		return false
-	}
-	backup.Close()
-	return true
+	info, e := os.Lstat(active + ".v4.bak")
+	return e == nil && info.IsDir()
 }
 
 // Only a matching immutable source inventory may be explicitly deleted.

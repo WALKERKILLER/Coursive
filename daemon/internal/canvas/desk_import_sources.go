@@ -35,7 +35,7 @@ func underDeskRoot(name, root string) bool {
 }
 
 func AllowedDeskSource(name string, privateRoots []string) bool {
-	if strings.Contains(name, "..") || strings.ContainsRune(name, 0) || !filepath.IsAbs(name) ||
+	if strings.ContainsRune(name, 0) || !filepath.IsAbs(name) ||
 		name != filepath.Clean(name) || strings.HasPrefix(filepath.ToSlash(name), "//") {
 		return false
 	}
@@ -80,7 +80,7 @@ func AllowedDeskSource(name string, privateRoots []string) bool {
 // and the canonical path must still match after the handle is acquired.
 func openDeskSource(name string, roots []string) (*os.File, materialStamp, error) {
 	bad := func() (*os.File, materialStamp, error) { return nil, materialStamp{}, ErrStudyInvalid }
-	if strings.Contains(name, "..") || !AllowedDeskSource(name, roots) {
+	if !AllowedDeskSource(name, roots) {
 		return bad()
 	}
 	volume := filepath.VolumeName(name)

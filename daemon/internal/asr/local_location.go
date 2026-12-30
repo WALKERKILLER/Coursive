@@ -266,7 +266,14 @@ func (m *LocalManager) moveAll(from, to string, dst *os.Root) error {
 		return err
 	}
 	defer src.Close()
-	old, next := vault.RootPath(src), vault.RootPath(dst)
+	old, err := vault.RootPath(src)
+	if err != nil {
+		return err
+	}
+	next, err := vault.RootPath(dst)
+	if err != nil {
+		return err
+	}
 	if within(old, next) || within(next, old) {
 		return errors.New("新位置不能在当前位置里面，也不能包含当前位置")
 	}

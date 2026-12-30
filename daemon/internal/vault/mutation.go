@@ -111,7 +111,14 @@ func (m Mutations) Rename(from, to string) error {
 }
 
 func CreateRoot(name string, mode fs.FileMode) (*os.Root, error) {
-	return externalRoot(name, true, mode)
+	abs, err := ExternalPath(name)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(abs, mode); err != nil {
+		return nil, err
+	}
+	return os.OpenRoot(abs)
 }
 
 // CreateInput pins a private renderer's working directory and never replaces

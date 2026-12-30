@@ -149,7 +149,7 @@ func openTestExportRoot(t *testing.T, base, out string) (*os.Root, error) {
 func TestObsidianExternalNoteAndAssetContainment(t *testing.T) {
 	base := t.TempDir()
 	lib := &Service{Courses: &courses.Service{Boards: &canvas.Service{Root: t.TempDir()}}}
-	for _, folder := range []string{"notes/../hidden", "notes\\..\\hidden", "notes..hidden"} {
+	for _, folder := range []string{"notes/../hidden", "notes\\..\\hidden"} {
 		if _, err := lib.ObsidianRoot(base, folder); err == nil {
 			t.Fatalf("accepted %q", folder)
 		}
@@ -164,7 +164,7 @@ func TestObsidianExternalNoteAndAssetContainment(t *testing.T) {
 	}
 	defer dir.Close()
 	e := obsidianExport{dir: dir, files: map[string]string{}}
-	for _, rel := range []string{"../keep.md", "notes/../keep.md", "images\\..\\x.png", "a..b.png"} {
+	for _, rel := range []string{"../keep.md", "notes/../keep.md", "images\\..\\x.png"} {
 		if e.put(rel, "bad") == nil || e.copy(rel) == nil {
 			t.Errorf("accepted %q", rel)
 		}

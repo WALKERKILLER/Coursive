@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"path/filepath"
 	"slices"
 	"time"
 
@@ -174,11 +173,21 @@ func (s *Server) lmsDownload(_ http.ResponseWriter, r *http.Request) (any, error
 	// Finish the file even if the app stops waiting.
 	dctx, cancel := context.WithTimeout(s.Ctx, 15*time.Minute)
 	defer cancel()
-	p, err := s.LMS.Download(dctx, in.Source, in.Course, in.File, s.Lib.Boards.Abs(rel))
+	lib, err := vault.OpenExternalRoot(s.Lib.Root)
+	if err != nil {
+		return nil, err
+	}
+	defer lib.Close()
+	dir, err := vault.Directory(lib, rel, true)
+	if err != nil {
+		return nil, badRequest("无效的课程目录")
+	}
+	defer dir.Close()
+	saved, err := s.LMS.Download(dctx, in.Source, in.Course, in.File, dir)
 	if err != nil {
 		return nil, lmsErr(err)
 	}
-	source := rel + "/" + filepath.Base(p)
+	source := rel + "/" + saved
 	if linked != "" {
 		if err := s.Lib.Courses.PublishPlatformMaterial(dctx, linked, source); err != nil {
 			return nil, materialError(err)

@@ -93,7 +93,10 @@ func (l *Service) exportPath(dir *os.Root, folder string) (string, error) {
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return "", invalid
 	}
-	realVault := vault.RootPath(dir)
+	realVault, err := vault.RootPath(dir)
+	if err != nil {
+		return "", err
+	}
 	root := filepath.Join(realVault, filepath.FromSlash(folder))
 	if !inside(root, realVault) || root == realVault {
 		return "", invalid
@@ -566,10 +569,10 @@ func hashOf(b []byte) string {
 // relative to the returned handle and cannot leave it.
 func openExportRoot(dir *os.Root, root string) (*os.Root, error) {
 	changed := errors.New("导出文件夹在检查后发生了变化，已停止导出")
-	if strings.Contains(root, "..") {
-		return nil, changed
+	realVault, err := vault.RootPath(dir)
+	if err != nil {
+		return nil, err
 	}
-	realVault := vault.RootPath(dir)
 	rel, err := filepath.Rel(realVault, root)
 	if err != nil || !vault.ValidRelative(filepath.ToSlash(rel)) || !inside(root, realVault) {
 		return nil, changed

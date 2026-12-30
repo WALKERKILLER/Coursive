@@ -684,7 +684,7 @@ func TestInspectRejectsUncleanOrLinkedSelection(t *testing.T) {
 	if err := os.Symlink(base, link); err != nil {
 		t.Skip(err)
 	}
-	if _, err := Inspect(filepath.Join(link, "courses")); err == nil {
-		t.Fatal("accepted linked parent")
+	if _, err := Inspect(link); err == nil {
+		t.Fatal("accepted a linked library")
 	}
 }

@@ -108,7 +108,7 @@ func FingerprintVideo(ctx context.Context, f *os.File) (MediaRef, error) {
 func (l *Service) mediaLibrary() string { return l.Native.Snapshot().Format.LibraryID }
 
 func (l *Service) BindVideos(ctx context.Context, refs []MediaRef, path string, offset int64) (int, error) {
-	if strings.Contains(path, "..") || !filepath.IsAbs(path) || offset < -86400000 || offset > 86400000 {
+	if !filepath.IsAbs(path) || offset < -86400000 || offset > 86400000 {
 		return 0, ErrStudyInvalid
 	}
 	wanted := map[string]MediaRef{}
@@ -131,7 +131,7 @@ func (l *Service) BindVideos(ctx context.Context, refs []MediaRef, path string, 
 		return 0, err
 	}
 	if info.IsDir() {
-		root, err = vault.Directory(parent, start, false)
+		root, err = parent.OpenRoot(start)
 		if err != nil {
 			return 0, err
 		}
@@ -154,7 +154,7 @@ func (l *Service) BindVideos(ctx context.Context, refs []MediaRef, path string, 
 		if len(candidates) == 0 {
 			return nil
 		}
-		f, e := vault.OpenFile(root, rel)
+		f, e := vault.OpenSelected(root, rel)
 		if e != nil {
 			return e
 		}
@@ -217,9 +217,6 @@ func (l *Service) BindVideos(ctx context.Context, refs []MediaRef, path string, 
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
-		}
-		if file != "." && !vault.ValidRelative(file) {
-			return ErrStudyInvalid
 		}
 		if d.Type()&os.ModeSymlink != 0 {
 			return nil
