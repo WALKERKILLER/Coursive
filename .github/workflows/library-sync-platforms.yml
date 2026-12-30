@@ -1,7 +1,5 @@
 name: Library sync platforms
 on:
-  push:
-    branches: ['feat/**']
   pull_request:
     branches: [dev, main]
     paths: ['daemon/internal/datasync/**', 'daemon/internal/cloudsync/**', 'daemon/internal/devicelink/**', 'daemon/internal/canvasfiles/**', 'app/android/sync-test/**', '**/SyncFolderBridge.kt', '**/FolderDocumentPublication*.kt', '**/FolderObjectIndex*.kt', '**/BackupStaging*.kt', '.github/workflows/library-sync-platforms.yml']
@@ -9,6 +7,11 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: library-sync-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   desktop:
     strategy:
