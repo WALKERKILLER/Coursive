@@ -6269,6 +6269,8 @@
   "devicesUnnamed": "未命名设备",
   "devicesJoining": "正在加入资料库…",
   "devicesRemovedHere": "对方已移除这台设备，请重新配对",
+  "devicesCopied": "应用资料的另一份副本正在连接，这一份已停止同步",
+  "devicesUseCopy": "改用这一份",
   "devicesOffline": "离线 · 上次连接 {time}",
   "@devicesOffline": {
     "placeholders": {

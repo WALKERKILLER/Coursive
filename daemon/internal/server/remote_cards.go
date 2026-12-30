@@ -369,7 +369,7 @@ func (s *Server) answerRemoteCard(n *devicelink.Node, r *http.Request) (any, err
 	var out cardOutcome
 	status, err := n.Call(ctx, id, http.MethodPost, cardsPath+"/"+url.PathEscape(card), in, &out)
 	switch {
-	case errors.Is(err, devicelink.ErrUnreachable), errors.Is(err, devicelink.ErrRemoved), errors.Is(err, devicelink.ErrUnknown):
+	case errors.Is(err, devicelink.ErrUnreachable), errors.Is(err, devicelink.ErrRemoved), errors.Is(err, devicelink.ErrReplaced), errors.Is(err, devicelink.ErrUnknown):
 		return nil, err
 	case err != nil:
 		out = cardOutcome{"unknown", "没有收到答复，请在那台设备上查看结果"}

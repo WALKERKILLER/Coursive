@@ -76,6 +76,10 @@ func (s *Server) deviceRoutes(h func(string, func(http.ResponseWriter, *http.Req
 		}
 		return nil, n.Join(s.Ctx, in.Link)
 	}))
+	h("POST /api/devices/claim", device(func(n *devicelink.Node, _ *http.Request) (any, error) {
+		n.Claim()
+		return nil, nil
+	}))
 	h("DELETE /api/devices/join", device(func(n *devicelink.Node, _ *http.Request) (any, error) {
 		n.CancelJoin()
 		return nil, nil

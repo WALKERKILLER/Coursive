@@ -953,6 +953,8 @@
   "devicesUnnamed": "Unnamed device",
   "devicesJoining": "Joining the library…",
   "devicesRemovedHere": "The other device removed this one. Pair again",
+  "devicesCopied": "Another copy of these app files is connected. This one has stopped syncing",
+  "devicesUseCopy": "Use this one instead",
   "devicesOffline": "Offline · last connected {time}",
   "devicesOfflineUnsent": "{count, plural, =1{Offline · 1 changed item waiting} other{Offline · {count} changed items waiting}} · last connected {time}",
   "devicesSyncingLeft": "Syncing · {count} left",

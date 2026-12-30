@@ -12040,6 +12040,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get devicesRemovedHere => 'The other device removed this one. Pair again';
 
   @override
+  String get devicesCopied => 'Another copy of these app files is connected. This one has stopped syncing';
+
+  @override
+  String get devicesUseCopy => 'Use this one instead';
+
+  @override
   String devicesOffline(String time) {
     return 'Offline · last connected $time';
   }

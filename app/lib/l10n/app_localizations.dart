@@ -21689,6 +21689,18 @@ abstract class AppLocalizations {
   /// **'对方已移除这台设备，请重新配对'**
   String get devicesRemovedHere;
 
+  /// No description provided for @devicesCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用资料的另一份副本正在连接，这一份已停止同步'**
+  String get devicesCopied;
+
+  /// No description provided for @devicesUseCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'改用这一份'**
+  String get devicesUseCopy;
+
   /// No description provided for @devicesOffline.
   ///
   /// In zh, this message translates to:
