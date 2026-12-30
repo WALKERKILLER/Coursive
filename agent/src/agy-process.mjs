@@ -107,6 +107,11 @@ async function stopTree(child) {
 	throw new Error("CLI_CLEANUP");
 }
 
+/**
+ * @param {string} binary
+ * @param {string[]} args
+ * @param {{env?: NodeJS.ProcessEnv, signal?: AbortSignal, timeoutMs?: number, input?: string, onLine?: (line: string) => void}} options
+ */
 export async function runAgy(binary, args, { env, signal, timeoutMs, input, onLine }) {
 	signal?.throwIfAborted();
 	const cwd = await mkdtemp(join(tmpdir(), "coursive-agy-"));
@@ -119,7 +124,7 @@ export async function runAgy(binary, args, { env, signal, timeoutMs, input, onLi
 			stopping.catch(() => {});
 		}
 	};
-	const abort = () => stop(signal.reason);
+	const abort = () => stop(signal?.reason);
 	try {
 		/** @type {import("node:child_process").SpawnOptionsWithoutStdio} */
 		const options = {

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { readStoredJSON } from "../stored-json.mjs";
 import { replaceFile, settleFileWrites } from "../atomic-file.mjs";
 import { randomBytes } from "node:crypto";
@@ -29,6 +28,7 @@ export class PluginHost {
 	 * @param {(e: object) => void} [o.notify] plugin events for the app
 	 * @param {(sessionId: string) => any} [o.convOf] conversation for a session id (tool guard)
 	 * @param {(conv: any, tool: object) => object} [o.guard] wraps a tool with the turn budget
+	 * @param {(request: any, signal?: AbortSignal) => Promise<any>} [o.assist] answers a question a plugin asks
 	 * @param {(method: string, path: string, body?: any) => Promise<any>} [o.hostDaemon] daemon client for host-only routes (index installs)
 	 * @param {Function} [o.fetch] for user catalogs
 	 * @param {Function} [o.inkInterest] report whether any active observer can receive ink
@@ -132,6 +132,7 @@ export class PluginHost {
 	}
 
 
+	/** @type {any} the methods below pass their arguments on */
 	catalogService = new CatalogService(this);
 	officialCatalog(...args) { return this.catalogService.officialCatalog(...args); }
 	indexCatalog(...args) { return this.catalogService.indexCatalog(...args); }
@@ -143,12 +144,14 @@ export class PluginHost {
 	isOfficialId(...args) { return this.catalogService.isOfficialId(...args); }
 	dropStaged(...args) { return this.catalogService.dropStaged(...args); }
 
+	/** @type {any} */
 	runtimeService = new RuntimeAPI(this);
 	courseApi(...args) { return this.runtimeService.courseApi(...args); }
 	wrapPi(...args) { return this.runtimeService.wrapPi(...args); }
 	guardedExecute(...args) { return this.runtimeService.guardedExecute(...args); }
 	coursiveApi(...args) { return this.runtimeService.coursiveApi(...args); }
 
+	/** @type {any} */
 	actionsService = new PluginActions(this);
 	runAction(...args) { return this.actionsService.runAction(...args); }
 	bridgeAction(...args) { return this.actionsService.bridgeAction(...args); }
@@ -218,7 +221,7 @@ export class PluginHost {
 		}
 	}
 
-	async update(id, { enabled, settings, grant } = {}) {
+	async update(id, /** @type {{enabled?: boolean, settings?: any, grant?: any}} */ { enabled, settings, grant } = {}) {
 		if (this.installing) throw bad("插件正在安装", 409);
 		const s = this.state.plugins[id];
 		if (!s) throw bad("插件未安装", 404);
@@ -309,6 +312,7 @@ export class PluginHost {
 		this.generation++;
 		for (const [id, s] of Object.entries(this.state.plugins)) {
 			if (!s.enabled) continue;
+			/** @type {any} */
 			const rec = { manifest: null, dir: null, mod: null, tools: [], skills: [], actions: new Map(), effects: [], error: null, coursive: null, status: null };
 			this.loaded.set(id, rec);
 			try {
