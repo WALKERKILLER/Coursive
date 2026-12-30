@@ -1,25 +1,26 @@
 import 'dart:ui';
 
+import '../../core/app_state.dart' show LiveCanvas;
+import '../../core/contracts.g.dart';
 import 'canvas_ports.dart';
 import 'study_document.dart';
 
-/// What the canvas shows, for [ScreenContext.attachCanvas]: identities and
-/// positions only, never text or strokes.
-Map<String, Object?> liveCanvasView(CanvasScope scope) {
+/// What the canvas shows, for [ScreenContext.attachCanvas].
+LiveCanvas liveCanvasView(CanvasScope scope) {
   final d = scope.document;
-  if (d == null) return const {};
+  if (d == null) return (cards: const [], strokes: 0, document: null, viewport: null);
   final reading = scope.reader.focusedMaterial;
   final cards = [
     for (final c in d.cards)
       if (scope.edits.selection.contains(c.id)) c,
   ];
   final paper = _paperInFront(d, reading, cards, scope.viewport.visibleWorld);
-  return {
-    if (cards.isNotEmpty) 'selected_cards': [for (final c in cards.take(64)) c.id],
-    if (scope.edits.detail.strokeIds.isNotEmpty) 'selected_strokes': scope.edits.detail.strokeIds.length,
-    if (paper != null) 'document': {'card_id': paper.id, 'page': paper.page < 1 ? 1 : paper.page},
-    ...?scope.repository.externalViewport,
-  };
+  return (
+    cards: [for (final c in cards.take(64)) c.id],
+    strokes: scope.edits.detail.strokeIds.length,
+    document: paper == null ? null : UiDocument(cardId: paper.id, page: paper.page < 1 ? 1 : paper.page),
+    viewport: scope.repository.externalViewport?['viewport'] as List<double>?,
+  );
 }
 
 /// "This page" means the open reader, then the selected paper, then the one

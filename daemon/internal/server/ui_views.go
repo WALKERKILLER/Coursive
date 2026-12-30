@@ -79,6 +79,11 @@ func (v uiView) sameTarget(o uiView) bool {
 		document(v.Document) == document(o.Document)
 }
 
+// uiLease answers a report with the epoch of the reported view.
+type uiLease struct {
+	Epoch string `json:"epoch"`
+}
+
 type leasedView struct {
 	uiView
 	Epoch string `json:"epoch"`
@@ -172,7 +177,7 @@ func (s *Server) reportView(w http.ResponseWriter, r *http.Request) (any, error)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]string{"epoch": leased.Epoch}, nil
+	return uiLease{leased.Epoch}, nil
 }
 
 func (s *Server) uiSnapshot(_ http.ResponseWriter, r *http.Request) (any, error) {

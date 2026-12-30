@@ -96,7 +96,7 @@ void main() {
 
     // The learner's pen comes first.
     screen
-      ..attachCanvas('owner', 'board', () => const {}, busy: () => busy)
+      ..attachCanvas('owner', 'board', () => (cards: const [], strokes: 0, document: null, viewport: null), busy: () => busy)
       ..set(const {'page': 'canvas', 'canvas_id': 'board'});
     busy = true;
     await send('writing', schedule);

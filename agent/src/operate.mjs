@@ -189,9 +189,10 @@ async function runCreation(kind, body, deps, proposal) {
  * Any other outcome is an error that says so; nothing is reported as sent.
  */
 async function runCommand(command, deps, proposal, step = "apply") {
-	const outcome = await deps.api("POST", "/api/ui/commands", {
-		request_id: proposal?.id ? `${proposal.id}:${step}` : randomUUID(), op: command,
-	});
+	/** @type {import("./contracts.gen.d.ts").UiCommandRequest} */
+	const request = { request_id: proposal?.id ? `${proposal.id}:${step}` : randomUUID(), op: command };
+	/** @type {import("./contracts.gen.d.ts").UiOutcome} */
+	const outcome = await deps.api("POST", "/api/ui/commands", request);
 	if (outcome?.state === "done" || outcome?.state === "unchanged") return { command, view: outcome.views?.[0] };
 	if (outcome?.state === "unknown") throw bad("应用没有回应，无法确认是否已执行。请先查看当前页面，不要直接重试", 504);
 	throw bad(`应用没有执行：${outcome?.reason || "页面已经改变"}`, 409);

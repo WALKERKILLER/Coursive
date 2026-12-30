@@ -60,7 +60,7 @@ jobs:
             pattern="^(${part}/|\.github/workflows/ci\.yml$)"
             # Files outside a part that its tests read or run.
             pattern="$pattern|^docs/(specs/fixtures|schemas)/|^scripts/preview/|^daemon/internal/(testfixture|pluginfabric/testdata)/"
-            if [ "$part" = daemon ]; then pattern="$pattern|^agent/"; fi
+            if [ "$part" = daemon ]; then pattern="$pattern|^agent/|^app/lib/core/contracts\.g\.dart$"; fi
             if [ "$part" = agent ]; then pattern="$pattern|^daemon/internal/(server|moejsexec/testdata)/|^app/android/workspace/"; fi
             if [ "$part" = app ]; then pattern="$pattern|^daemon/internal/canvas/|^scripts/(flutter-architecture/|desktop/|list-app-tests\.sh$|test-canvas-interaction\.sh$)"; fi
             if [ "$all" = true ] || printf '%s\n' "$code" | grep -Eq "$pattern"; then

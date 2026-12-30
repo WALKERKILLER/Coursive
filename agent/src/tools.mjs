@@ -201,6 +201,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				const sent = conv.context ?? { screen: "unknown" };
 				const epoch = sent.view_epoch;
 				// Unattended runs may not read the screen, and the view is optional elsewhere.
+				/** @type {import("./contracts.gen.d.ts").UiSnapshot | null} */
 				const live = await get(`/api/ui/snapshot${epoch ? `?epoch=${enc(epoch)}` : ""}`).catch(() => null);
 				return text(json(Array.isArray(live?.views) && live.views.length ? { ...sent, live } : sent));
 			},
