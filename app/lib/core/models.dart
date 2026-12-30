@@ -243,19 +243,6 @@ class Bookmark {
   String get label => _s(j['label']);
 }
 
-class Hit {
-  Hit(this.j);
-  final Map<String, Object?> j;
-  String get kind => _s(j['kind']);
-  String get courseId => _s(j['course_id']);
-  String get courseTitle => _s(j['course_title']);
-  String get lectureId => _s(j['lecture_id']);
-  String get lecture => _s(j['lecture']);
-  String get noteId => _s(j['note_id']);
-  int get startMs => _i(j['start_ms']);
-  String get snippet => _s(j['snippet']);
-}
-
 class PlaybackStream {
   PlaybackStream(this.j);
   final Map<String, Object?> j;

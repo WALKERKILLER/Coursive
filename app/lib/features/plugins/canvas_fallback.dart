@@ -4,12 +4,7 @@ import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 
 /// The fallback view model for a canvas object whose plugin is missing.
-///
-/// The daemon builds it from the stored object (`pluginfabric.FallbackFor`), and
-/// the canvas shows it instead of the plugin's own renderer. Uninstalling a
-/// plugin deletes neither the object nor its references, so the title, the
-/// source and the text stay readable and the data stays exportable
-/// (docs/specs/0032-ui-extension-protocol.md, Canvas plugin objects).
+/// The stored title, source and text stay readable and the data stays exportable (spec 0032).
 class CanvasFallbackModel {
   const CanvasFallbackModel({
     this.id = '',

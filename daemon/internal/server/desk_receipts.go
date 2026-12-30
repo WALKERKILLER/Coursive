@@ -127,7 +127,7 @@ func (s *Server) saveReceipt(rec deskReceipt) error {
 	}
 	return filecommit.PrivateBytes(root, rec.ID+".json", b)
 }
-func trackedWrite(name string) bool { return deskPolicies[name].receipt }
+
 func (s *Server) trackedDeskTool(w http.ResponseWriter, r *http.Request, g appGrant) (any, error) {
 	name := r.PathValue("tool")
 	if !s.deskPolicyFor(name).receipt {

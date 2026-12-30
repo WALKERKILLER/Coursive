@@ -14,10 +14,10 @@ const taskRevision = (bytes) => (bytes === null ? null : createHash("sha256").up
 const proposalTaskPrefix = "proposal-";
 const proposalTaskId = (id) => proposalTaskPrefix + id;
 
-export const CATCH_UP_MS = 12 * 3600_000;
+const CATCH_UP_MS = 12 * 3600_000;
 // Without catch-up a run still starts if the check comes a little late.
-export const LATE_MS = 5 * 60_000;
-export const RUNS_KEPT = 50;
+const LATE_MS = 5 * 60_000;
+const RUNS_KEPT = 50;
 
 // Recognized historical grant names. Loading a task discards these grants.
 export const TASK_WRITES = { notes: "保存笔记与大纲", schedule: "标记与修改日程", quiz: "创建练习" };

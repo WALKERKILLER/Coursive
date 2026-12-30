@@ -52,7 +52,7 @@ coursive-daemon uses `-node` when given (`source: flag`); otherwise the Node.js 
 - 设置 → 助手 shows 运行环境: Node.js version and source, dependencies, and 修复 (the same install).
 
 ## Plan
-1. coursive-daemon: `internal/runtime` (resolve, download, verify, extract, npm, state), routes, supervisor restart and wait, startup fallback.
+1. coursive-daemon: `internal/agent/env.go` (resolve, download, verify, extract, npm, state), routes, supervisor restart and wait, startup fallback.
 2. Clients: `api.dart` and `daemon.mjs` route list; app card and settings tile.
 
 ## Verification
@@ -62,7 +62,7 @@ coursive-daemon uses `-node` when given (`source: flag`); otherwise the Node.js 
 
 ## Evidence
 - [CLI policy, bounded streaming, cancellation and discovery tests](../../agent/src/antigravity-cli.test.mjs) and [model settings and picker tests](../../app/test/model_picker_scroll_test.dart).
-- coursive-daemon: [agentenv.go](../../daemon/internal/agentenv/agentenv.go) with [agentenv_test.go](../../daemon/internal/agentenv/agentenv_test.go) (full install with a fake Node, checksum mismatch, version resolution, archive entries escaping the target refused, the npm time limit, a second start refused while one runs); supervisor restart in [supervisor.go](../../daemon/internal/agent/supervisor.go) with [supervisor_test.go](../../daemon/internal/agent/supervisor_test.go); routes in [server.go](../../daemon/internal/server/server.go).
+- coursive-daemon: [env.go](../../daemon/internal/agent/env.go) with [env_test.go](../../daemon/internal/agent/env_test.go) (full install with a fake Node, checksum mismatch, version resolution, archive entries escaping the target refused, the npm time limit, a second start refused while one runs); supervisor restart in [supervisor.go](../../daemon/internal/agent/supervisor.go) with [supervisor_test.go](../../daemon/internal/agent/supervisor_test.go); routes in [server.go](../../daemon/internal/server/server.go).
 - App: [runtime_setup.dart](../../app/lib/features/assistant/runtime_setup.dart) with [runtime_setup_test.dart](../../app/test/runtime_setup_test.dart) (mirror choice, progress events, failure and retry); entry points in the assistant panel and 设置 → 助手 → 运行环境.
 - Live check (2026-10-21, release build): `GET /api/agent/runtime` reported the system Node.js (`source: flag`) and the agent's dependencies as ready.
 - Not verified: a real download and install of Node.js and the npm dependencies on a machine without them.

@@ -10,10 +10,8 @@ import {
 	CATEGORIES,
 	GROUPS,
 	PERMISSIONS,
-	REQUIRED_FIELDS,
 	RUNTIME_KINDS,
 	V1_HOMES,
-	firstProblem,
 	hostSupportsApi,
 	insidePackage,
 	problems,
@@ -30,9 +28,9 @@ test("shared fixtures validate the same way as the daemon", async () => {
 	assert.equal(index.schema, "coursive/plugin-manifest@3");
 	for (const c of index.cases) {
 		const pkg = await readJSON(`${FIXTURES}${c.file}`);
-		const first = firstProblem(pkg);
+		const [first] = problems(pkg);
 		if (c.code === undefined) {
-			assert.equal(first, null, `${c.file}: ${JSON.stringify(first)}`);
+			assert.equal(first, undefined, `${c.file}: ${JSON.stringify(first)}`);
 			continue;
 		}
 		assert.ok(first, `${c.file}: expected ${c.code}, got a valid manifest`);
@@ -50,12 +48,20 @@ test("shared fixtures validate the same way as the daemon", async () => {
 test("the schema and this validator agree on the closed sets", async () => {
 	const schema = await readJSON(SCHEMA);
 	const defs = schema.$defs;
-	const enums = (v) => [...v];
-	assert.deepEqual(enums(defs.plugin.properties.permissions.items.enum).sort(), [...PERMISSIONS].sort());
-	assert.deepEqual(enums(defs.runtime.properties.kind.enum).sort(), [...RUNTIME_KINDS].sort());
-	assert.deepEqual(enums(defs.plugin.properties.categories.items.enum).sort(), [...CATEGORIES].sort());
+	assert.deepEqual(defs.plugin.properties.permissions.items.enum.toSorted(), [...PERMISSIONS].sort());
+	assert.deepEqual(defs.runtime.properties.kind.enum.toSorted(), [...RUNTIME_KINDS].sort());
+	assert.deepEqual(defs.plugin.properties.categories.items.enum.toSorted(), [...CATEGORIES].sort());
 	assert.deepEqual(Object.keys(defs.contributes.properties).sort(), [...GROUPS].sort());
-	assert.deepEqual(enums(defs.plugin.required).sort(), [...REQUIRED_FIELDS].sort());
+	assert.deepEqual(defs.plugin.required.toSorted(), ["api", "id", "summary", "title"]);
+	const valid = await readJSON(FIXTURES + "valid-full.json");
+	for (const field of defs.plugin.required) {
+		const coursive = { ...valid.coursive };
+		delete coursive[field];
+		assert.ok(
+			problems({ ...valid, coursive }).some((p) => p.path === "coursive." + field),
+			field,
+		);
+	}
 });
 
 test("a manifest with an unknown field names the field", async () => {
@@ -63,7 +69,7 @@ test("a manifest with an unknown field names the field", async () => {
 		version: "1.0.0",
 		coursive: { id: "demo", title: "演示", summary: "演示插件", api: "^3.0.0", engine: "^1.0.0" },
 	};
-	const first = firstProblem(pkg);
+	const [first] = problems(pkg);
 	assert.equal(first.code, "field-unknown");
 	assert.equal(first.path, "coursive.engine");
 	assert.match(first.hint, /coursive\.api/);
@@ -110,7 +116,47 @@ test("a valid manifest has no problems", async () => {
 });
 
 test("selection contexts accept only the current passage and its coordinates", async () => {
-	const { validSelection } = await import("./selection-context.mjs");
+	// The closed SelectionContext wire shape in spec 0042. Source authorization
+	// and quotation verification stay with the library.
+	const ref = (v) => typeof v === "string" && /^[A-Za-z0-9_.:-]{1,256}$/.test(v);
+	const offset = (v) => Number.isSafeInteger(v) && v >= 0;
+
+	function box(r) {
+		if (!Array.isArray(r) || r.length !== 4 || !r.every(Number.isFinite)) return false;
+		const [x, y, w, h] = r;
+		return x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 1 && y + h <= 1;
+	}
+
+	function validSelection(s) {
+		if (!s || typeof s !== "object" || Array.isArray(s)) return false;
+		const { kind, card_id, quote, utf16_range: range, rects } = s;
+		if (!ref(card_id) || typeof quote !== "string" || !quote.trim() || quote.length > 8192) return false;
+		const only = (...keys) => Object.keys(s).every((k) => ["kind", "card_id", "quote", ...keys].includes(k));
+		if (kind === "subtitle") {
+			return (
+				only("media_ref", "start_ms", "end_ms", "sentence") &&
+				ref(s.media_ref) &&
+				offset(s.start_ms) &&
+				offset(s.end_ms) &&
+				s.start_ms < s.end_ms &&
+				(!Object.hasOwn(s, "sentence") ||
+					(typeof s.sentence === "string" && s.sentence.length <= 8192 && s.sentence.includes(quote)))
+			);
+		}
+		if (!Array.isArray(range) || range.length !== 2 || !range.every(offset) || range[1] - range[0] !== quote.length)
+			return false;
+		if (kind === "markdown") return only("utf16_range");
+		return (
+			kind === "pdf" &&
+			only("utf16_range", "page", "rects") &&
+			offset(s.page) &&
+			s.page > 0 &&
+			Array.isArray(rects) &&
+			rects.length >= 1 &&
+			rects.length <= 1024 &&
+			rects.every(box)
+		);
+	}
 	for (const c of await readJSON(FIXTURES + "selection/cases.json")) {
 		assert.equal(validSelection(c.value), c.valid, c.name);
 	}

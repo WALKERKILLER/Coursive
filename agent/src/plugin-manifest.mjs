@@ -54,7 +54,7 @@ export function requirement(value) {
 export const GROUPS = ["navigation", "pages", "slots", "tools", "views", "actions", "settings", "sources"];
 
 /** Fields `coursive` may hold; anything else was written for another version. */
-export const PLUGIN_FIELDS = [
+const PLUGIN_FIELDS = [
 	"id",
 	"title",
 	"summary",
@@ -72,9 +72,6 @@ export const PLUGIN_FIELDS = [
 	"examples",
 	"contributes",
 ];
-
-/** Fields `coursive` must hold. */
-export const REQUIRED_FIELDS = ["id", "title", "summary", "api"];
 
 /**
  * A v1 manifest field and its v3 home, so an unmigrated package gets an
@@ -356,6 +353,3 @@ export function problems(pkg) {
 	}
 	return out;
 }
-
-/** The first problem of a manifest, or null when it is acceptable. */
-export const firstProblem = (pkg) => problems(pkg)[0] ?? null;

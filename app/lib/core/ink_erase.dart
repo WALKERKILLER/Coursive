@@ -62,9 +62,6 @@ class InkEraser {
     return false;
   }
 
-  List<List<Offset>> clip(List<Offset> points, {Rect? bounds}) =>
-      clipSamples(points, position: (p) => p, interpolate: (a, b, t) => Offset.lerp(a, b, t)!, bounds: bounds);
-
   List<List<T>> clipSamples<T>(
     List<T> points, {
     required Offset Function(T) position,
@@ -116,6 +113,3 @@ class InkEraser {
     return result;
   }
 }
-
-List<List<Offset>> clipInk(List<Offset> points, List<Offset> trail, Size paper, double radius, String mode) =>
-    trail.isEmpty ? [points] : InkEraser(trail, paper, radius, mode).clip(points);

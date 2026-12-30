@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/walkerkiller/coursive/daemon/internal/notify"
+	"github.com/walkerkiller/coursive/daemon/internal/events"
 	"github.com/walkerkiller/coursive/daemon/internal/sources"
 )
 
@@ -72,12 +72,12 @@ func (p *pausedPlatform) LMSCourses(ctx context.Context) ([]sources.LMSCourse, e
 
 func at(d time.Duration) *time.Time { t := time.Now().Add(d); return &t }
 
-func newService(t *testing.T, p *fakePlatform) (*Service, *[]notify.Item) {
-	var got []notify.Item
+func newService(t *testing.T, p *fakePlatform) (*Service, *[]events.Notification) {
+	var got []events.Notification
 	s := &Service{
 		Path:    filepath.Join(t.TempDir(), "lms.json"),
 		Sources: func() []Source { return []Source{{ID: "demo", Title: "Demo", Platform: p}} },
-		Notify:  func(it notify.Item) bool { got = append(got, it); return true },
+		Notify:  func(it events.Notification) bool { got = append(got, it); return true },
 	}
 	return s, &got
 }
@@ -95,7 +95,7 @@ func demo() *fakePlatform {
 	}
 }
 
-func kinds(items []notify.Item) string {
+func kinds(items []events.Notification) string {
 	var k []string
 	for _, it := range items {
 		k = append(k, it.Kind)
@@ -392,8 +392,8 @@ func TestForgetInvalidatesAnInFlightRefreshWithoutAffectingAReinstalledSource(t 
 	var providers atomic.Value
 	providers.Store([]Source{{ID: "demo", Platform: old}})
 	s.Sources = func() []Source { return providers.Load().([]Source) }
-	notifications := make(chan notify.Item, 8)
-	s.Notify = func(it notify.Item) bool { notifications <- it; return true }
+	notifications := make(chan events.Notification, 8)
+	s.Notify = func(it events.Notification) bool { notifications <- it; return true }
 	oldDone, freshDone := make(chan error, 1), make(chan error, 1)
 	go func() { oldDone <- s.Sync(ctx) }()
 	select {

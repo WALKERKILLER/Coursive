@@ -1,8 +1,4 @@
-// Package notify keeps the in-app notification feed: new lectures, replays
-// that became available, learning-platform assignments and announcements. Items are
-// deduplicated by ID, kept in a small JSON file and announced on the bus.
-// Contract: docs/specs/0010-live-refresh.md
-package notify
+package events
 
 import (
 	"encoding/json"
@@ -12,9 +8,9 @@ import (
 	"time"
 )
 
-const keep = 200
+const keepNotifications = 200
 
-type Item struct {
+type Notification struct {
 	ID        string `json:"id"`   // stable key, e.g. "lecture_ready:<lecture id>"
 	Kind      string `json:"kind"` // lecture_added | lecture_ready | assignment_new | assignment_due | announcement
 	Title     string `json:"title"`
@@ -26,16 +22,17 @@ type Item struct {
 	Read      bool   `json:"read"`
 }
 
+// Feed persists notifications by ID and publishes new arrivals (spec 0010).
 type Feed struct {
 	path    string
-	publish func(Item)
+	publish func(Notification)
 
 	mu    sync.Mutex
-	items []Item
+	items []Notification
 }
 
-// Open loads the feed from path ("" keeps it in memory).
-func Open(path string, publish func(Item)) *Feed {
+// OpenFeed loads the feed from path ("" keeps it in memory).
+func OpenFeed(path string, publish func(Notification)) *Feed {
 	f := &Feed{path: path, publish: publish}
 	if b, err := os.ReadFile(path); err == nil {
 		json.Unmarshal(b, &f.items)
@@ -44,7 +41,7 @@ func Open(path string, publish func(Item)) *Feed {
 }
 
 // Add records a new item and announces it; an ID seen before is ignored.
-func (f *Feed) Add(it Item) bool {
+func (f *Feed) Add(it Notification) bool {
 	if it.At == 0 {
 		it.At = time.Now().Unix()
 	}
@@ -57,8 +54,8 @@ func (f *Feed) Add(it Item) bool {
 	}
 	f.items = append(f.items, it)
 	sort.SliceStable(f.items, func(i, j int) bool { return f.items[i].At > f.items[j].At })
-	if len(f.items) > keep {
-		f.items = f.items[:keep]
+	if len(f.items) > keepNotifications {
+		f.items = f.items[:keepNotifications]
 	}
 	f.saveLocked()
 	f.mu.Unlock()
@@ -68,23 +65,11 @@ func (f *Feed) Add(it Item) bool {
 	return true
 }
 
-// Seen reports whether an item with this ID was ever recorded (and kept).
-func (f *Feed) Seen(id string) bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, x := range f.items {
-		if x.ID == id {
-			return true
-		}
-	}
-	return false
-}
-
 // List returns the items, newest first, and the unread count.
-func (f *Feed) List() ([]Item, int) {
+func (f *Feed) List() ([]Notification, int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	out := append([]Item{}, f.items...)
+	out := append([]Notification{}, f.items...)
 	unread := 0
 	for _, x := range out {
 		if !x.Read {

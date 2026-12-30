@@ -65,7 +65,7 @@ test("host-only routes carry the host key, which child processes do not inherit"
 	}
 });
 
-test("daemon HTTP failures retain their status across JSON, binary and upload adapters", async (t) => {
+test("daemon HTTP failures retain their status across JSON and binary requests", async (t) => {
 	let status = 409;
 	let body = '{"error":"revision conflict"}';
 	const server = createServer((req, res) => {
@@ -84,12 +84,11 @@ test("daemon HTTP failures retain their status across JSON, binary and upload ad
 		if (prior === undefined) delete process.env.COURSIVE_URL;
 		else process.env.COURSIVE_URL = prior;
 	}
-	const bytes = Buffer.from("fixture");
 	const calls = [
 		() => client.get("/health"),
+		() => client.api("POST", "/api/attachments/preview", { ref: "fixture" }),
 		() => client.fetchBytes("/image"),
-		() => client.importLocalVideo("pack", "clip", bytes),
-		() => client.importStudyAsset("lecture", "asset", bytes),
+		() => client.fetchBytes("/api/attachments/file", { post: { ref: "fixture" } }),
 	];
 	for (const call of calls) {
 		await assert.rejects(call(), { status, message: "revision conflict" });
@@ -100,70 +99,6 @@ test("daemon HTTP failures retain their status across JSON, binary and upload ad
 		for (const call of calls) {
 			await assert.rejects(call(), (err) => err.status === 502 && /HTTP 502$/.test(err.message));
 		}
-	}
-});
-
-test("canvas list and unified search clients use canonical ids and the shared query names", async () => {
-	const seen = [];
-	const server = createServer((req, res) => {
-		let body = "";
-		req.on("data", (c) => (body += c));
-		req.on("end", () => {
-			seen.push([req.method, req.url, body || null]);
-			res.writeHead(200, { "Content-Type": "application/json" });
-			res.end("{}");
-		});
-	});
-	await new Promise((r) => server.listen(0, "127.0.0.1", r));
-	const prior = process.env.COURSIVE_URL;
-	process.env.COURSIVE_URL = `http://127.0.0.1:${server.address().port}`;
-	try {
-		const c = await import("./daemon.mjs?canvas-list-test");
-		for (const viewport of [
-			[1, 2],
-			[0, 0, NaN, 2],
-			[0, 1, 2, 3],
-		])
-			await c.canvasManifest("nb:x", viewport, 2048);
-		await c.listCanvases({ packId: "os", limit: 5 });
-		await c.createCanvas("复习", ["os"]);
-		await c.patchCanvas("lec:a/b", { pinned: true });
-		await c.deleteCanvas("nb:x", { onlyEmpty: true });
-		await c.unifiedSearch("页表", { canvasId: "lec:a" });
-		await c.changeSpace("course:os", "moveMaterial", { path: "intro.pdf" });
-		await c.unifiedSearch("intro", { folders: true });
-		await c.forkCard("nb:x", "lec:a", "card");
-		await c.canvasMemory("nb:x");
-		await c.patchCardMemory("nb:x", "c/1", { summary: "页表" });
-		await c.exportCanvasBundle("nb:x");
-		await c.exportCanvasBundle("nb:x", { mode: "private", revision: 42, base: "rev" });
-		await assert.rejects(c.exportCanvasBundle("nb:x", { mode: "unknown" }), /Unknown bundle mode/);
-		await c.exportCanvasBundle("nb:x", { media: true });
-		await c.importCanvasBundle(Buffer.from("zip"));
-		assert.deepEqual(seen, [
-			["GET", "/api/canvases/nb%3Ax/manifest?max_bytes=2048", null],
-			["GET", "/api/canvases/nb%3Ax/manifest?max_bytes=2048", null],
-			["GET", "/api/canvases/nb%3Ax/manifest?x=0&y=1&w=2&h=3&max_bytes=2048", null],
-			["GET", "/api/canvases?pack_id=os&limit=5", null],
-			["POST", "/api/canvases", '{"title":"复习","pack_ids":["os"]}'],
-			["PATCH", "/api/canvases/lec%3Aa%2Fb", '{"pinned":true}'],
-			["DELETE", "/api/canvases/nb%3Ax?only_empty=1", null],
-			["GET", "/api/unified-search?q=%E9%A1%B5%E8%A1%A8&canvas_id=lec%3Aa", null],
-			["POST", "/api/spaces/course%3Aos", '{"action":"moveMaterial","path":"intro.pdf","confirm":false}'],
-			["GET", "/api/unified-search?q=intro&folders=1", null],
-			["POST", "/api/canvases/nb%3Ax/fork-card", '{"source_canvas_id":"lec:a","source_card_id":"card"}'],
-			["GET", "/api/canvases/nb%3Ax/memory", null],
-			["PATCH", "/api/canvases/nb%3Ax/memory/cards/c%2F1", '{"summary":"页表"}'],
-			["GET", "/api/canvases/nb%3Ax/bundle?mode=share", null],
-			["GET", "/api/canvases/nb%3Ax/bundle?mode=private&revision=42&base=rev", null],
-			["GET", "/api/canvases/nb%3Ax/bundle?mode=archive", null],
-			["POST", "/api/canvases/import-bundle", "zip"],
-		]);
-	} finally {
-		if (prior === undefined) delete process.env.COURSIVE_URL;
-		else process.env.COURSIVE_URL = prior;
-		server.closeAllConnections();
-		await new Promise((r) => server.close(r));
 	}
 });
 

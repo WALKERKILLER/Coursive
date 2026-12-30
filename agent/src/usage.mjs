@@ -7,7 +7,7 @@ import { readStoredBytes } from "./stored-json.mjs";
 import { open, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-export const PURPOSES = [
+const PURPOSES = [
 	"chat",
 	"timeline",
 	"vision",
@@ -333,10 +333,10 @@ export class UsageLedger {
 	}
 }
 
-export const MAX_PAGE = 200;
+const MAX_PAGE = 200;
 
 /** Longest summary range: a leap year, the app's longest preset (本年). */
-export const MAX_SPAN_DAYS = 366;
+const MAX_SPAN_DAYS = 366;
 
 /** How long calls are kept: two longest ranges (one and its previous period) and a week. */
 export const KEEP_DAYS = 2 * MAX_SPAN_DAYS + 7;

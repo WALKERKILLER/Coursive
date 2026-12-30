@@ -23,7 +23,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/walkerkiller/coursive/daemon/internal/notify"
+	"github.com/walkerkiller/coursive/daemon/internal/events"
 	"github.com/walkerkiller/coursive/daemon/internal/sources"
 	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
@@ -83,7 +83,7 @@ type Service struct {
 	// Path is the state file (lms.json in the data directory).
 	Path    string
 	Sources func() []Source
-	Notify  func(notify.Item) bool
+	Notify  func(events.Notification) bool
 	Publish func(kind string, data any)
 	// Fetch downloads an address to a file.
 	Fetch func(ctx context.Context, a sources.Address, dest string) error
@@ -342,18 +342,18 @@ func itemID(source, assignment string) string { return "lms:" + source + ":" + a
 // newsLocked lists notifications for unseen assignments, assignments due
 // within a day and unseen announcements. The first sync only marks
 // everything seen, except deadlines within a day.
-func (s *Service) newsLocked(source string, ps *platformState, first bool) []notify.Item {
+func (s *Service) newsLocked(source string, ps *platformState, first bool) []events.Notification {
 	if ps.Seen == nil {
 		ps.Seen = map[string]bool{}
 	}
 	seen := map[string]bool{}
-	var out []notify.Item
+	var out []events.Notification
 	now := time.Now()
 	names := map[string]string{}
 	for _, co := range ps.Courses {
 		names[co.ID] = co.Title
 	}
-	mark := func(key string, it notify.Item) {
+	mark := func(key string, it events.Notification) {
 		seen[key] = true
 		if !ps.Seen[key] && !first {
 			it.ID, it.At = "lms:"+source+":"+key, now.UnixMilli()
@@ -370,19 +370,22 @@ func (s *Service) newsLocked(source string, ps *platformState, first bool) []not
 			if a.DueAt != nil {
 				body += " · 截止 " + a.DueAt.In(time.Local).Format("1月2日 15:04")
 			}
-			mark("a:"+a.ID, notify.Item{Kind: "assignment_new", Title: "新作业：" + a.Title, Body: body, CourseID: lib, URL: a.URL})
+			mark("a:"+a.ID, events.Notification{Kind: "assignment_new", Title: "新作业：" + a.Title,
+				Body: body, CourseID: lib, URL: a.URL})
 			if a.DueAt != nil && !doneLocked(ps, source, a) && a.DueAt.After(now) && a.DueAt.Sub(now) < dueSoon {
 				key := "due:" + a.ID
 				seen[key] = true
 				if !ps.Seen[key] {
-					out = append(out, notify.Item{ID: "lms:" + source + ":" + key, Kind: "assignment_due", Title: "作业即将截止：" + a.Title,
-						Body: body, CourseID: lib, URL: a.URL, At: now.UnixMilli()})
+					out = append(out, events.Notification{
+						ID: "lms:" + source + ":" + key, Kind: "assignment_due",
+						Title: "作业即将截止：" + a.Title,
+						Body:  body, CourseID: lib, URL: a.URL, At: now.UnixMilli()})
 				}
 			}
 		}
 	}
 	for _, an := range ps.Announcements {
-		mark("n:"+an.ID, notify.Item{Kind: "announcement", Title: "课程公告：" + an.Title,
+		mark("n:"+an.ID, events.Notification{Kind: "announcement", Title: "课程公告：" + an.Title,
 			Body: names[an.Course] + " · " + Plain(an.HTML, 80), CourseID: ps.Links[an.Course].Course, URL: an.URL})
 	}
 	ps.Seen = seen

@@ -6,9 +6,8 @@ import { prepareFiles } from "./attachments.mjs";
 import { CanvasWorkspace, activitySummary, historyCoordinates } from "./canvas-workspace.mjs";
 import { randomUUID, createHash } from "node:crypto";
 import { DrawerContext, drawerRequest, drawerIntent, originalTool } from "./canvas-drawer.mjs";
-import { bindCanvasSession } from "./daemon.mjs";
 import { Type } from "typebox";
-import { api, hostApi, fetchBytes, canvasPath } from "./daemon.mjs";
+import { api, hostApi, fetchBytes, canvasPath, bindCanvasSession } from "./daemon.mjs";
 import { documentPassages, neutralize, transcriptLines } from "./canvas-evidence-text.mjs";
 import { ClassroomContext } from "./classroom-context.mjs";
 import { readLessonSlide, seeCanvasImages, VisionFailure } from "./vision.mjs";
@@ -47,7 +46,7 @@ export const CANVAS_TOOLS = [
 
 // Card memory guides the explanation; it is never evidence. Only cards whose
 // text was read this turn can be noted.
-export const CARD_MEMORY_TOOLS = [
+const CARD_MEMORY_TOOLS = [
 	{
 		name: "get_card_memory",
 		description:

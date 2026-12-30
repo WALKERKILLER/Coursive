@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -119,12 +120,19 @@ func TestMoveNewCannotFollowParentOutsideRoot(t *testing.T) {
 }
 
 func TestMoveNewBetweenRetainsBothRoots(t *testing.T) {
-	from, err := os.OpenRoot(t.TempDir())
+	base := t.TempDir()
+	fromPath, toPath := filepath.Join(base, "from"), filepath.Join(base, "to")
+	for _, path := range []string{fromPath, toPath} {
+		if err := os.Mkdir(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	from, err := os.OpenRoot(fromPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer from.Close()
-	to, err := os.OpenRoot(t.TempDir())
+	to, err := os.OpenRoot(toPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,6 +142,20 @@ func TestMoveNewBetweenRetainsBothRoots(t *testing.T) {
 	}
 	if err := to.WriteFile("other", []byte("keep"), 0600); err != nil {
 		t.Fatal(err)
+	}
+	// Reusing either pathname must not redirect a move away from the retained roots.
+	if runtime.GOOS == "darwin" || runtime.GOOS == "linux" {
+		for _, path := range []string{fromPath, toPath} {
+			if err := os.Rename(path, path+"-held"); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(path, 0700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(filepath.Join(fromPath, "source"), []byte("unrelated"), 0600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := MoveNewBetween(from, "source", to, "../escape"); !errors.Is(err, os.ErrInvalid) {
 		t.Fatalf("outside root: %v", err)

@@ -55,7 +55,7 @@ const MATERIAL_USES = {
 /** Names the tool for each use in a listing. The rest need the learner. */
 /** @typedef {import("./contracts.gen.d.ts").LocalMaterials} LocalMaterials */
 /** @param {LocalMaterials} materials */
-export function materialUses({ items, lectures }) {
+function materialUses({ items, lectures }) {
 	const uses = new Set(items.flatMap((item) => item.uses));
 	if (lectures.some((lecture) => lecture.downloads?.length)) uses.add("download");
 	return Object.fromEntries([...uses].map((use) => [use, MATERIAL_USES[use] ?? "in the app only"]));

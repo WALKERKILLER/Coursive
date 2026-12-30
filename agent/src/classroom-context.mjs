@@ -176,7 +176,7 @@ export class ClassroomContext {
 
 // SelectionArea returns rendered text (often several list items). Look only
 // at a uniquely matched block and its immediately following citation row.
-export function adjacentLessonRefs(markdown, excerpt) {
+function adjacentLessonRefs(markdown, excerpt) {
 	const flatten = (text) => text.replace(/^[ \t]*(?:[-*+]|\d+\.)\s+/gm, "").replace(/[\s*_`]/gu, "");
 	const needle = flatten(excerpt);
 	if (needle.length < 4) return [];

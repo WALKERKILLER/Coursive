@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../theme/tokens.dart';
@@ -735,76 +734,6 @@ class _DayRow extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Compact list of what is coming up, for the home page.
-class UpcomingSchedule extends StatelessWidget {
-  const UpcomingSchedule({super.key, required this.onOpen});
-  final ValueChanged<DateTime?> onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final store = context.watch<ScheduleStore>();
-    final items = store.upcoming().take(4).toList();
-    if (items.isEmpty) return const SizedBox.shrink();
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final course = context.read<AppState>();
-    return LayoutBuilder(
-      builder: (context, c) {
-        final cols = (c.maxWidth / 260).floor().clamp(1, 4);
-        final w = (c.maxWidth - Space.md * (cols - 1)) / cols;
-        return Wrap(
-          spacing: Space.md,
-          runSpacing: Space.md,
-          children: [
-            for (final it in items.take(cols * (cols == 1 ? 3 : 1)))
-              SizedBox(
-                width: w,
-                child: Material(
-                  color: cs.surfaceContainer,
-                  borderRadius: BorderRadius.circular(Corners.lg),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => onOpen(it.day),
-                    child: Padding(
-                      padding: const EdgeInsets.all(Space.md),
-                      child: Row(
-                        children: [
-                          DateLeaf(date: it.day, style: KindStyle.of(context, it.kind), size: 44),
-                          const SizedBox(width: Space.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(it.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.titleSmall),
-                                const SizedBox(height: 2),
-                                Text(
-                                  [
-                                    fmtCountdown(it),
-                                    if (it.courseTitle.isNotEmpty)
-                                      it.courseTitle
-                                    else
-                                      course.course(it.courseId)?.title ?? '',
-                                  ].where((s) => s.isNotEmpty).join(' · '),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: tt.bodySmall?.copyWith(color: it.overdue ? cs.error : cs.onSurfaceVariant),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
     );
   }
 }

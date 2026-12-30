@@ -15,9 +15,8 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/walkerkiller/coursive/daemon/internal/agentenv"
+	"github.com/walkerkiller/coursive/daemon/internal/agent"
 	"github.com/walkerkiller/coursive/daemon/internal/bootstrap"
-	"github.com/walkerkiller/coursive/daemon/internal/rootfs"
 )
 
 func defaultDataDir() string {
@@ -53,7 +52,7 @@ func unpack(args []string) {
 		want = args[2]
 	}
 	var last int64
-	err = rootfs.Unpack(f, args[1], want, func(n int64) {
+	err = agent.UnpackRootfs(f, args[1], want, func(n int64) {
 		if n-last >= 1<<20 {
 			last = n
 			fmt.Printf("PROGRESS %d\n", n)
@@ -72,7 +71,7 @@ func unpack(args []string) {
 func prune(dirs []string) {
 	var freed int64
 	for _, d := range dirs {
-		freed += agentenv.PruneModules(d)
+		freed += agent.PruneModules(d)
 	}
 	fmt.Printf("freed %d MB\n", freed>>20)
 }

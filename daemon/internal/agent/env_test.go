@@ -1,4 +1,4 @@
-package agentenv
+package agent
 
 import (
 	"archive/tar"
@@ -31,26 +31,21 @@ mkdir -p node_modules/@earendil-works/pi-coding-agent
 echo '{}' > node_modules/@earendil-works/pi-coding-agent/package.json
 `
 
-type entry struct {
+type tarEntry struct {
 	name, body, link string
-	dir              bool
+	typ              byte
+	mode             int64
 }
 
-func tarball(t *testing.T, entries []entry) []byte {
+func tarball(t *testing.T, entries []tarEntry) []byte {
+	t.Helper()
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
 	for _, e := range entries {
-		h := &tar.Header{Name: e.name, Mode: 0o755}
-		switch {
-		case e.dir:
-			h.Typeflag = tar.TypeDir
-		case e.link != "":
-			h.Typeflag, h.Linkname = tar.TypeSymlink, e.link
-		default:
-			h.Typeflag, h.Size = tar.TypeReg, int64(len(e.body))
-		}
-		if err := tw.WriteHeader(h); err != nil {
+		hd := &tar.Header{Name: e.name, Typeflag: e.typ, Mode: e.mode,
+			Linkname: e.link, Size: int64(len(e.body))}
+		if err := tw.WriteHeader(hd); err != nil {
 			t.Fatal(err)
 		}
 		tw.Write([]byte(e.body))
@@ -63,11 +58,12 @@ func tarball(t *testing.T, entries []entry) []byte {
 const archive = "node-v24.9.0-linux-x64.tar.gz"
 
 func nodeRelease(t *testing.T) []byte {
-	return tarball(t, []entry{
-		{name: "node-v24.9.0-linux-x64/", dir: true},
-		{name: "node-v24.9.0-linux-x64/bin/node", body: fakeNode},
-		{name: "node-v24.9.0-linux-x64/lib/node_modules/npm/bin/npm-cli.js", body: "// npm"},
-		{name: "node-v24.9.0-linux-x64/bin/npm", link: "../lib/node_modules/npm/bin/npm-cli.js"},
+	return tarball(t, []tarEntry{
+		{name: "node-v24.9.0-linux-x64/", typ: tar.TypeDir, mode: 0o755},
+		{name: "node-v24.9.0-linux-x64/bin/node", mode: 0o755, body: fakeNode},
+		{name: "node-v24.9.0-linux-x64/lib/node_modules/npm/bin/npm-cli.js", mode: 0o755, body: "// npm"},
+		{name: "node-v24.9.0-linux-x64/bin/npm", typ: tar.TypeSymlink, mode: 0o755,
+			link: "../lib/node_modules/npm/bin/npm-cli.js"},
 	})
 }
 
@@ -96,21 +92,21 @@ func mirror(t *testing.T, body []byte, sum string) *httptest.Server {
 	return srv
 }
 
-func newManager(t *testing.T, srv *httptest.Server) (*Manager, *[]string) {
+func newManager(t *testing.T, srv *httptest.Server) (*EnvManager, *[]string) {
 	agent := t.TempDir()
 	os.WriteFile(filepath.Join(agent, "package-lock.json"), []byte("{}"), 0o644)
 	var mu sync.Mutex
 	restarts := []string{}
-	m := &Manager{
+	m := &EnvManager{
 		Dir: t.TempDir(), AgentDir: agent, Client: srv.Client(),
-		Mirrors: map[string]Mirror{"test": {Node: srv.URL + "/", Registry: "https://registry.example"}},
+		Mirrors: map[string]EnvMirror{"test": {Node: srv.URL + "/", Registry: "https://registry.example"}},
 		OS:      "linux", Arch: "amd64",
 		Restart: func(node string) { mu.Lock(); restarts = append(restarts, node); mu.Unlock() },
 	}
 	return m, &restarts
 }
 
-func finish(t *testing.T, m *Manager) Install {
+func finish(t *testing.T, m *EnvManager) EnvInstall {
 	t.Helper()
 	deadline := time.Now().Add(20 * time.Second)
 	for time.Now().Before(deadline) {
@@ -120,7 +116,7 @@ func finish(t *testing.T, m *Manager) Install {
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatal("install did not finish")
-	return Install{}
+	return EnvInstall{}
 }
 
 func TestInstallNodeAndDependencies(t *testing.T) {
@@ -196,11 +192,11 @@ func TestResolvePicksNewestLTSOfTheMajor(t *testing.T) {
 }
 
 func TestExtractionStaysInside(t *testing.T) {
-	for name, entries := range map[string][]entry{
-		"dotdot":   {{name: "node/../../evil", body: "x"}},
-		"absolute": {{name: "/etc/evil", body: "x"}},
-		"link out": {{name: "node/bin/x", link: "../../../etc/passwd"}},
-		"abs link": {{name: "node/bin/x", link: "/etc/passwd"}},
+	for name, entries := range map[string][]tarEntry{
+		"dotdot":   {{name: "node/../../evil", mode: 0o755, body: "x"}},
+		"absolute": {{name: "/etc/evil", mode: 0o755, body: "x"}},
+		"link out": {{name: "node/bin/x", typ: tar.TypeSymlink, mode: 0o755, link: "../../../etc/passwd"}},
+		"abs link": {{name: "node/bin/x", typ: tar.TypeSymlink, mode: 0o755, link: "/etc/passwd"}},
 	} {
 		dir := t.TempDir()
 		archive := filepath.Join(dir, "a.tar.gz")
@@ -227,7 +223,7 @@ func TestDependencyInstallTimesOut(t *testing.T) {
 	m.NPMTimeout = 300 * time.Millisecond
 	t.Setenv("SLOW", "1")
 	m.Start(context.Background(), "test")
-	if err := m.Start(context.Background(), "test"); !errors.Is(err, ErrRunning) {
+	if err := m.Start(context.Background(), "test"); !errors.Is(err, ErrEnvRunning) {
 		t.Fatalf("second start: %v", err)
 	}
 	if in := finish(t, m); in.State != "failed" || !strings.Contains(in.Error, "超过") {

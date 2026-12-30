@@ -1,6 +1,4 @@
-// Package rootfs unpacks the Linux root filesystem the Android app runs
-// daemon in. Contract: docs/specs/draft-android-app.md
-package rootfs
+package agent
 
 import (
 	"archive/tar"
@@ -15,8 +13,8 @@ import (
 	"strings"
 )
 
-// ErrChecksum means the archive is not the one asked for.
-var ErrChecksum = errors.New("checksum mismatch")
+// ErrRootfsChecksum means the archive is not the one asked for.
+var ErrRootfsChecksum = errors.New("checksum mismatch")
 
 type counter struct {
 	r    io.Reader
@@ -33,11 +31,11 @@ func (c *counter) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// Unpack extracts a .tar.gz into dir, keeping modes and symlinks. Hard
+// UnpackRootfs extracts a .tar.gz into dir, keeping modes and symlinks. Hard
 // links become copies: Android does not let apps create them. Nothing is
 // written through a symlink, so entries cannot escape dir. With want set,
 // the archive's SHA-256 must match it; progress gets compressed bytes read.
-func Unpack(r io.Reader, dir, want string, progress func(int64)) error {
+func UnpackRootfs(r io.Reader, dir, want string, progress func(int64)) error {
 	h := sha256.New()
 	cr := &counter{r: io.TeeReader(r, h), tick: progress}
 	gz, err := gzip.NewReader(cr)
@@ -59,7 +57,7 @@ func Unpack(r io.Reader, dir, want string, progress func(int64)) error {
 		if err != nil {
 			return err
 		}
-		p, err := inside(root, hd.Name)
+		p, err := rootfsPath(root, hd.Name)
 		if err != nil {
 			return err
 		}
@@ -102,7 +100,7 @@ func Unpack(r io.Reader, dir, want string, progress func(int64)) error {
 				return err
 			}
 		case tar.TypeLink:
-			t, err := inside(root, hd.Linkname)
+			t, err := rootfsPath(root, hd.Linkname)
 			if err != nil {
 				return err
 			}
@@ -113,7 +111,7 @@ func Unpack(r io.Reader, dir, want string, progress func(int64)) error {
 	}
 	io.Copy(io.Discard, cr) // the checksum covers the whole file
 	if want != "" && !strings.EqualFold(hex.EncodeToString(h.Sum(nil)), want) {
-		return ErrChecksum
+		return ErrRootfsChecksum
 	}
 	for _, l := range hard {
 		if err := copyFile(l.target, l.path); err != nil {
@@ -123,7 +121,7 @@ func Unpack(r io.Reader, dir, want string, progress func(int64)) error {
 	return nil
 }
 
-func inside(root, name string) (string, error) {
+func rootfsPath(root, name string) (string, error) {
 	p := filepath.Join(root, filepath.FromSlash(name))
 	if p != root && !strings.HasPrefix(p, root+string(filepath.Separator)) {
 		return "", fmt.Errorf("entry %q leaves the root", name)
