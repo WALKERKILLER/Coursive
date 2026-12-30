@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"io"
@@ -20,11 +19,12 @@ import (
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/cloudsync"
+	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
-const port = "7742"
+const port = devicelink.Port
 const localAddress = "https://127.0.0.1:" + port + "/"
 
 type invite struct {
@@ -32,8 +32,11 @@ type invite struct {
 	Pin  string `json:"tls_pin"`
 	Code string `json:"code"`
 }
+
+// replicaHost serves the clients that share one token. They reach it through
+// the same port as paired devices.
 type replicaHost struct {
-	server     *http.Server
+	link       *devicelink.Node
 	root       *os.Root
 	token, pin string
 	mu         sync.Mutex
@@ -110,30 +113,16 @@ func (s *Service) listen(token string) (*replicaHost, error) {
 	if s.host != nil {
 		return s.host, nil
 	}
-	dir := filepath.Join(s.Roots.Data, "realtime")
-	if e := os.MkdirAll(dir, 0700); e != nil {
-		return nil, e
+	if s.Link == nil {
+		return nil, errors.New("实时主机不可用")
 	}
-	root, e := os.OpenRoot(dir)
-	if e != nil {
-		return nil, e
-	}
-	identity, pin, e := cloudsync.Identity(root)
-	if e != nil {
-		root.Close()
-		return nil, e
-	}
-	l, e := net.Listen("tcp4", ":"+port)
-	if e != nil {
-		root.Close()
-		return nil, e
-	}
+	h := &replicaHost{link: s.Link, root: s.Link.Root(), token: token, pin: s.Link.ID(), codes: map[string]time.Time{}}
 	mux := http.NewServeMux()
-	h := &replicaHost{root: root, token: token, pin: pin, codes: map[string]time.Time{}}
 	mux.HandleFunc("POST /pair", h.redeem)
-	mux.Handle("/", &cloudsync.Handler{Root: root, Token: token})
-	h.server = &http.Server{Handler: mux, ReadHeaderTimeout: 8 * time.Second, ReadTimeout: 30 * time.Minute, WriteTimeout: 30 * time.Minute, IdleTimeout: time.Minute}
-	go h.server.Serve(tls.NewListener(l, identity))
+	mux.Handle("/", &cloudsync.Handler{Root: h.root, Token: token})
+	if e := s.Link.Legacy(mux); e != nil {
+		return nil, e
+	}
 	s.host = h
 	return h, nil
 }
@@ -145,8 +134,7 @@ func (s *Service) StopHost() {
 }
 func (s *Service) stopHost() {
 	if h := s.host; h != nil {
-		h.server.Close()
-		h.root.Close()
+		_ = h.link.Legacy(nil)
 		s.host = nil
 	}
 }
@@ -203,12 +191,8 @@ func (s *Service) Host(ctx context.Context, usb bool) ([]string, error) {
 		}
 	}
 	if usb {
-		adb, e := findADB()
-		if e != nil {
+		if e = ReverseUSB(ctx); e != nil {
 			return nil, e
-		}
-		if e = exec.CommandContext(ctx, adb, "-d", "reverse", "tcp:"+port, "tcp:"+port).Run(); e != nil {
-			return nil, errors.New("请连接一台已授权 USB 调试的平板")
 		}
 		return []string{h.offer(localAddress)}, nil
 	}
@@ -227,6 +211,19 @@ func (s *Service) Host(ctx context.Context, usb bool) ([]string, error) {
 		return nil, errors.New("未找到局域网地址，请使用 USB 直连")
 	}
 	return out, nil
+}
+
+// ReverseUSB lets a tablet on a USB cable reach this computer through its own
+// loopback address.
+func ReverseUSB(ctx context.Context) error {
+	adb, e := findADB()
+	if e != nil {
+		return e
+	}
+	if exec.CommandContext(ctx, adb, "-d", "reverse", "tcp:"+port, "tcp:"+port).Run() != nil {
+		return errors.New("请连接一台已授权 USB 调试的平板")
+	}
+	return nil
 }
 
 func findADB() (string, error) {

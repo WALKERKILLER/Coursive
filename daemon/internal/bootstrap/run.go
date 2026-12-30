@@ -20,6 +20,7 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/asr"
 	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/datasync"
+	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
 	"github.com/walkerkiller/coursive/daemon/internal/dl"
 	"github.com/walkerkiller/coursive/daemon/internal/events"
 	"github.com/walkerkiller/coursive/daemon/internal/jobs"
@@ -269,7 +270,15 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 	g.closeWith(func() { mgr.WaitActive(); srv.WaitStudyMedia() })
 	srv.Notion = &notion.Service{Path: filepath.Join(dataDir, "notion.json"), Docs: srv.NotionDocs, Publish: bus.Publish,
 		HC: &http.Client{Timeout: 2 * time.Minute, Transport: transport}}
-	srv.Data = &datasync.Service{Adopt: h.adopt, Cloud: st, Launch: g.Go, AcquireFolder: g.folder(opts.AcquireFolder), Roots: datasync.Roots{Library: cfg.LibraryRoot, Data: dataDir}, App: server.Version,
+	link, err := devicelink.Open(dataDir)
+	if err != nil {
+		// Only sync between devices needs it. The library stays usable.
+		slog.Warn("device links unavailable", "err", err)
+	} else {
+		link.Name = datasync.DeviceName
+		g.closeWith(link.Close)
+	}
+	srv.Data = &datasync.Service{Link: link, Adopt: h.adopt, Cloud: st, Launch: g.Go, AcquireFolder: g.folder(opts.AcquireFolder), Roots: datasync.Roots{Library: cfg.LibraryRoot, Data: dataDir}, App: server.Version,
 		State: srv.UserState, MergeState: srv.MergeUserState, ApplyFiles: lib.ApplySyncFiles, LearningState: srv.LearningState, MergeLearningState: srv.MergeLearningState, Changed: srv.DataArrived, Publish: bus.Publish,
 		Seal: vault.Seal, Unseal: vault.Unseal}
 	if err = h.prepareReplication(srv.Data); err != nil {
@@ -279,6 +288,12 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 		slog.Warn("sync host unavailable", "err", e)
 	}
 	g.closeWith(srv.Data.StopHost)
+	if link != nil {
+		if e := link.Resume(); e != nil {
+			slog.Warn("paired devices cannot connect", "err", e)
+		}
+		g.Go(func() { link.Run(ctx) })
+	}
 	g.handler = srv.Handler()
 	g.Go(func() { reg.Refresh(ctx) })
 	g.Go(func() { mgr.Run(ctx) })
