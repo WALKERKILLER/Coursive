@@ -149,10 +149,18 @@ func (l *Service) importOriginal(ctx context.Context, root *os.Root, dir, name, 
 		card.W, card.H = 380, 116
 	}
 	if kind == "text" {
-		card.Generation = "office-original"
-		card.Text = text
-		card.W = 380
-		card.H = 116
+		f, e := root.Open(card.Path)
+		if e != nil {
+			return out, e
+		}
+		paged := l.slideCard(ctx, &card, card.Source, f)
+		f.Close()
+		if !paged {
+			card.Generation = "office-original"
+			card.Text = text
+			card.W = 380
+			card.H = 116
+		}
 	}
 	out.Objects = []StudyObject{card}
 	return out, nil
