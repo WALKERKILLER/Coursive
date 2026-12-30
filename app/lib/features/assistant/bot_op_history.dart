@@ -45,10 +45,14 @@ abstract final class BotOpHistory {
   static bool get canGoBack => _backTab != null;
 
   static bool canGoBackFrom(Map<String, dynamic> op) =>
-      canGoBack && mapEquals(op, _lastOpen);
+      canGoBack && mapEquals(_target(op), _lastOpen);
+
+  /// The operation without what its chip adds.
+  static Map<String, dynamic> _target(Map<String, dynamic> op) =>
+      Map.of(op)..removeWhere((key, _) => const {'label', 'ran', 'proposal_id'}.contains(key));
 
   static void beginOpen(Map<String, dynamic> op) {
-    _lastOpen = Map.of(op);
+    _lastOpen = _target(op);
     _backTab = ShellNav.current;
     _pushedTab = null;
     _rootPushed = false;

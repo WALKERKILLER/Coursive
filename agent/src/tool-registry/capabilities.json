@@ -250,6 +250,8 @@
       "POST /api/creation-operations/{kind}/{id}": "Receipt storage for assistant writes",
       "POST /api/desk/{kind}/{id}/focus/{view}/{action}": "View focus reported by the app",
       "PUT /api/ui/views/{view}": "Open view reported by the app",
+      "POST /api/ui/commands": "Delivers navigation, playback and canvas tools of the assistant host",
+      "POST /api/ui/commands/{id}/ack": "Command outcome reported by the app",
       "POST /api/desk/{kind}/{id}/sessions": "Session created by the app",
       "DELETE /api/desk/{kind}/{id}/sessions/{task}": "Session closed by the app",
       "PUT /api/lectures/{id}/playback": "Playback position",

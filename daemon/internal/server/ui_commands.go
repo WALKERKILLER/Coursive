@@ -1,0 +1,181 @@
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"sync"
+	"time"
+)
+
+const (
+	uiCommandWait   = 8 * time.Second
+	uiCommandKeep   = 10 * time.Minute
+	maxUICommands   = 256
+	uiCommandClosed = "Coursive 窗口没有打开"
+)
+
+// uiOutcome is what became of a command. Only the app can report done.
+type uiOutcome struct {
+	State  string `json:"state"`
+	Reason string `json:"reason,omitempty"`
+	// Views is what is shown after the command, or instead of its target.
+	Views []leasedView `json:"views,omitempty"`
+}
+
+type uiCommand struct {
+	view, epoch string
+	op          []byte
+	at          time.Time
+	outcome     uiOutcome
+	settled     chan struct{}
+}
+
+// uiCommands remembers recent commands, so repeating a request reads its
+// outcome instead of acting twice.
+type uiCommands struct {
+	mu    sync.Mutex
+	items map[string]*uiCommand
+}
+
+// committed reports whether the command took effect or may have.
+func (o uiOutcome) committed() bool {
+	return o.State == "" || o.State == "done" || o.State == "unchanged" || o.State == "unknown"
+}
+
+func (u *uiCommands) start(id string, c *uiCommand) (*uiCommand, bool, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	for key, old := range u.items {
+		if c.at.Sub(old.at) > uiCommandKeep {
+			delete(u.items, key)
+		}
+	}
+	if old := u.items[id]; old != nil && old.outcome.committed() {
+		if !bytes.Equal(old.op, c.op) || old.epoch != c.epoch {
+			return nil, false, apiError{409, "这个请求编号已用于另一项操作"}
+		}
+		return old, false, nil
+	}
+	if len(u.items) >= maxUICommands {
+		return nil, false, apiError{429, "应用操作过多，请稍后再试"}
+	}
+	if u.items == nil {
+		u.items = make(map[string]*uiCommand)
+	}
+	u.items[id] = c
+	return c, true, nil
+}
+
+// settle records the first report of the window that received the command. A
+// report after the deadline still replaces unknown.
+func (u *uiCommands) settle(id, view string, o uiOutcome) bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	c := u.items[id]
+	if c == nil || c.view != view || (c.outcome.State != "" && c.outcome.State != "unknown") {
+		return false
+	}
+	first := c.outcome.State == ""
+	c.outcome = o
+	if first {
+		close(c.settled)
+	}
+	return true
+}
+
+func (u *uiCommands) outcome(c *uiCommand) uiOutcome {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return c.outcome
+}
+
+// commandView runs one operation in a window of the app and waits until the
+// app reports what happened (docs/specs/0061-capability-gateway.md).
+func (s *Server) commandView(w http.ResponseWriter, r *http.Request) (any, error) {
+	var q struct {
+		ID    string          `json:"request_id"`
+		Epoch string          `json:"expected_epoch"`
+		Op    json.RawMessage `json:"op"`
+	}
+	if err := deskBodyLimit(w, r, &q, 16<<10); err != nil {
+		return nil, err
+	}
+	var op struct {
+		Name string `json:"op"`
+	}
+	if json.Unmarshal(q.Op, &op) != nil || (op.Name != "open" && op.Name != "player" && op.Name != "canvas") {
+		return nil, badRequest("未知的应用操作")
+	}
+	if q.ID == "" || len(q.ID) > 128 {
+		return nil, badRequest("缺少请求编号")
+	}
+	now := time.Now()
+	c, fresh, err := s.commands.start(q.ID, &uiCommand{epoch: q.Epoch, op: q.Op, at: now, settled: make(chan struct{})})
+	if err != nil {
+		return nil, err
+	}
+	if fresh {
+		shown := s.views.snapshot(q.Epoch, now, nil)
+		target := -1
+		for i, v := range shown.Views {
+			if v.Foreground && (q.Epoch == "" || v.Epoch == q.Epoch) {
+				target = i
+				break
+			}
+		}
+		if target < 0 {
+			o := uiOutcome{State: "refused", Reason: uiCommandClosed}
+			if shown.State == "stale" {
+				o = uiOutcome{State: "stale", Reason: "页面或选择已经改变", Views: shown.Views}
+			}
+			s.commands.settle(q.ID, "", o)
+			return o, nil
+		}
+		s.commands.deliver(c, shown.Views[target].id)
+		s.Bus.Publish("ui_command", map[string]any{
+			"id": q.ID, "view": c.view, "op": q.Op, "deadline_ms": now.Add(uiCommandWait).UnixMilli(),
+		})
+	}
+	deadline := time.NewTimer(time.Until(c.at.Add(uiCommandWait)))
+	defer deadline.Stop()
+	select {
+	case <-c.settled:
+	case <-deadline.C:
+		s.commands.settle(q.ID, c.view, uiOutcome{State: "unknown", Reason: "应用没有回应"})
+	case <-r.Context().Done():
+		return nil, r.Context().Err()
+	}
+	return s.commands.outcome(c), nil
+}
+
+func (u *uiCommands) deliver(c *uiCommand, view string) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	c.view = view
+}
+
+// reportCommand is the app's account of a command it received.
+func (s *Server) reportCommand(w http.ResponseWriter, r *http.Request) (any, error) {
+	var q struct {
+		View   string `json:"view"`
+		State  string `json:"state"`
+		Reason string `json:"reason"`
+	}
+	if err := deskBodyLimit(w, r, &q, 4<<10); err != nil {
+		return nil, err
+	}
+	switch q.State {
+	case "done", "unchanged", "stale", "refused", "failed":
+	default:
+		return nil, badRequest("无效的操作结果")
+	}
+	if !uiViewID.MatchString(q.View) || len(q.Reason) > 512 {
+		return nil, badRequest("无效的操作结果")
+	}
+	o := uiOutcome{State: q.State, Reason: q.Reason, Views: s.views.snapshot("", time.Now(), nil).Views}
+	if !s.commands.settle(r.PathValue("id"), q.View, o) {
+		return nil, apiError{409, "这项操作已有结果"}
+	}
+	return map[string]bool{"ok": true}, nil
+}

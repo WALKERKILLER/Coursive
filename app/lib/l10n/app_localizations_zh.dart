@@ -109,9 +109,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get drawerSee => '看图';
 
   @override
-  String get drawerReview => '预览待确认草稿';
-
-  @override
   String get drawerApply => '自动落盘';
 
   @override
@@ -3431,6 +3428,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String botMoodLabel(Object botName, Object value) {
     return '$botName，$value';
   }
+
+  @override
+  String get assistantLearnerBusy => '你正在画布上书写或编辑，助手没有执行这项操作';
 
   @override
   String assistantLauncherAsk(Object botName) {
@@ -9878,6 +9878,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get drawerPaste => '贴到画布';
+
+  @override
+  String get drawerReview => '预览待确认草稿';
 
   @override
   String get drawerContinue => '在右侧小 C 继续';

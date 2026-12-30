@@ -109,9 +109,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get drawerSee => 'Images';
 
   @override
-  String get drawerReview => 'Review drafts';
-
-  @override
   String get drawerApply => 'Auto-apply';
 
   @override
@@ -3522,6 +3519,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String botMoodLabel(Object botName, Object value) {
     return '$botName，$value';
   }
+
+  @override
+  String get assistantLearnerBusy => '你正在画布上书写或编辑，助手没有执行这项操作';
 
   @override
   String assistantLauncherAsk(Object botName) {
@@ -9996,6 +9996,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get drawerPaste => 'Place on canvas';
+
+  @override
+  String get drawerReview => 'Review drafts';
 
   @override
   String get drawerContinue => '在右侧小 C 继续';

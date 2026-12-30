@@ -290,12 +290,6 @@ abstract class AppLocalizations {
   /// **'看图'**
   String get drawerSee;
 
-  /// No description provided for @drawerReview.
-  ///
-  /// In zh, this message translates to:
-  /// **'预览待确认草稿'**
-  String get drawerReview;
-
   /// No description provided for @drawerApply.
   ///
   /// In zh, this message translates to:
@@ -6349,6 +6343,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{botName}，{value}'**
   String botMoodLabel(Object botName, Object value);
+
+  /// No description provided for @assistantLearnerBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'你正在画布上书写或编辑，助手没有执行这项操作'**
+  String get assistantLearnerBusy;
 
   /// No description provided for @assistantLauncherAsk.
   ///
@@ -17676,6 +17676,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'贴到画布'**
   String get drawerPaste;
+
+  /// No description provided for @drawerReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览待确认草稿'**
+  String get drawerReview;
 
   /// No description provided for @drawerContinue.
   ///

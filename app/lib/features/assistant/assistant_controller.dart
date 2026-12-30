@@ -833,7 +833,8 @@ class AssistantController extends ChangeNotifier {
             b.details = details;
           }
           final op = b.appOp;
-          if (op != null && !b.error) _appOps.add(op);
+          // A command already ran when its tool returned.
+          if (op != null && !b.error && op['ran'] != true) _appOps.add(op);
         }
       case 'message_end':
         if (e['usage'] case final Map<String, Object?> usage) {

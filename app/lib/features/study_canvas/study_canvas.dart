@@ -179,7 +179,12 @@ class StudyCanvasState extends State<StudyCanvas>
       release: _canvasScope.reader.papers.releaseForLibrarySwitch,
     );
     WidgetsBinding.instance.addObserver(this);
-    _screen = context.read<ScreenContext?>()?..attachCanvas(this, widget.canvasId, () => liveCanvasView(_canvasScope));
+    _screen = context.read<ScreenContext?>()?..attachCanvas(
+      this,
+      widget.canvasId,
+      () => liveCanvasView(_canvasScope),
+      busy: () => canvasInUse(_canvasScope),
+    );
     unawaited(ClipboardAvailability.refresh());
     widget.player?.position.addListener(_canvasScope.media.lessonPosition);
     if (widget.player?.playing == true || widget.playheadMs > 0) {

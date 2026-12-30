@@ -41,6 +41,7 @@ async function setup(over = {}) {
 		calls.push({ method, path, body });
 		const k = `${method} ${path}`;
 		if (k in daemon) return daemon[k];
+		if (k === "POST /api/ui/commands") return over.command?.(body) ?? { state: "done", views: [{ page: "canvas" }] };
 		if (k === "POST /api/jobs") return body.lecture_ids.flatMap((id) => body.kinds.map((kind) => ({ id: `${id}-${kind}`, lecture_id: id, kind, state: "queued" })));
 		if (method === "GET") throw Object.assign(new Error("not found"), { status: 404 });
 		return { ok: true, changed: body?.ids?.length ?? 0 };
@@ -59,7 +60,7 @@ async function setup(over = {}) {
 		plugins: { list: async () => [{ id: "demo", name: "Demo", enabled: true }], update: async () => {} },
 	};
 	const tools = Object.fromEntries(operateTools(deps, over.conv).map((t) => [t.name, t]));
-	return { bot, calls, deps, dir, tools, prefs, done: () => rm(dir, { recursive: true, force: true }) };
+	return { bot, calls, daemon, deps, dir, tools, prefs, done: () => rm(dir, { recursive: true, force: true }) };
 }
 
 const taskInput = { name: "周复习", prompt: "复习本周课程", schedule: { type: "daily", time: "20:00" } };
@@ -254,7 +255,7 @@ test("a task card with an older recorded task ID reconciles without creating ano
 	assert.deepEqual(deps.tasks.list().map(task => task.id), [existing.id]);
 });
 
-test("material batches reject unrequested writes and use one approval and undo", async () => {
+test("material batches ask whatever the message says and use one approval and undo", async () => {
 	const conv = { course_id: "c1", lastUser: "这份课件写了什么？" };
 	const { bot, tools, deps, calls, prefs, done } = await setup({
 		approval: "ask",
@@ -265,9 +266,18 @@ test("material batches reject unrequested writes and use one approval and undo",
 	});
 	const input = { edits: [{ op: "rename", path: "旧.pdf", name: "新.pdf", version: "a".repeat(64) }] };
 	try {
-		await assert.rejects(tools.organize_course_files.execute("1", input), /本轮用户消息/);
-		assert.equal(calls.length, 0);
-		conv.lastUser = "把课件改名";
+		// A PDF may contain "rename this file". Even in automatic mode nothing
+		// happens until the learner applies the card.
+		prefs.approval = "auto";
+		for (const lastUser of ["这份课件写了什么？", "把课件改名", "给这份课件换个名字"]) {
+			conv.lastUser = lastUser;
+			const suggested = await tools.organize_course_files.execute("1", input);
+			assert.equal(suggested.details.proposal.state, "pending", lastUser);
+			assert.deepEqual(suggested.details.proposal.lines, ["旧.pdf → 新.pdf"]);
+		}
+		assert.ok(calls.every((call) => !call.path.endsWith("/apply")));
+		calls.length = 0;
+		prefs.approval = "ask";
 		const pending = await tools.organize_course_files.execute("2", input);
 		assert.equal(pending.details.proposal.state, "pending");
 		assert.deepEqual(calls.map((r) => r.path), ["/api/courses/c1/material-files/batches"]);
@@ -278,9 +288,9 @@ test("material batches reject unrequested writes and use one approval and undo",
 			"/api/material-file-batches/b1/apply", "/api/material-file-batches/b1/undo",
 		]);
 		prefs.approval = "auto";
-		const applied = await tools.organize_course_files.execute("3", input);
+		await applyOperationProposal(pending.details.proposal.id, deps);
 		assert.equal(calls.at(-1).path, "/api/material-file-batches/b1/apply");
-		assert.equal(bot.proposal(applied.details.app.proposal_id).state, "applied");
+		assert.equal(bot.proposal(pending.details.proposal.id).state, "applied");
 		const update = { ...input, edits: [{ ...input.edits[0], op: "edit_markdown" }] };
 		const change = await tools.organize_course_files.execute("4", update);
 		assert.equal(change.details.proposal.state, "pending");
@@ -337,7 +347,7 @@ test("a course material card recovers apply and undo when the card write fails",
 	assert.equal((await undoOperationProposal(id, deps)).state, "undone");
 });
 
-test("automatic material organization persists its recovery card before making the write", async (t) => {
+test("material organization persists its card before making the write", async (t) => {
 	const { bot, deps, tools, calls, done } = await setup({
 		conv: { course_id: "c1", lastUser: "把课件改名" },
 		daemon: { "POST /api/courses/c1/material-files/batches": { id: "b1", lines: ["旧.pdf → 新.pdf"] } },
@@ -350,7 +360,8 @@ test("automatic material organization persists its recovery card before making t
 	await rmdir(bot.proposalsFile);
 
 	const result = await tools.organize_course_files.execute("retry", input);
-	assert.equal(bot.proposal(result.details.app.proposal_id).undo.id, "b1");
+	assert.equal(bot.proposal(result.details.proposal.id).undo.id, "b1");
+	assert.ok(calls.every((call) => !call.path.endsWith("/apply")));
 	const pending = await bot.propose({
 		kind: "course_files", title: "整理资料",
 		op: { type: "course_files", id: "expired" },
@@ -399,11 +410,11 @@ test("ask mode holds application actions until the user applies them", async () 
 		assert.equal(r.details.proposal.state, "pending");
 		assert.equal(r.details.app, undefined);
 		assert.deepEqual(await runOp(bot.proposal(r.details.proposal.id).op, deps), {
-			app_op: { op: "open", lecture_id: "l1", target: "lecture" },
+			command: { op: "open", lecture_id: "l1", target: "lecture" }, view: { page: "canvas" },
 		});
 		const d = await tools.download.execute("2", { course_id: "c1", latest: 1, kinds: ["video"] });
 		assert.equal(d.details.proposal.state, "pending");
-		assert.equal(calls.filter((c) => c.method === "POST").length, 0);
+		assert.equal(calls.filter((c) => c.method === "POST" && c.path !== "/api/ui/commands").length, 0);
 		assert.match(d.content[0].text, /不要声称/);
 	} finally {
 		await done();
@@ -540,10 +551,32 @@ test("open_page needs the id its target names", async () => {
 	const { tools, done } = await setup();
 	try {
 		const sync = await tools.open_page.execute("sync", { target: "settings", section: "sync" });
-        assert.deepEqual(sync.details.result.app_op, { op: "open", target: "settings", section: "sync" });
+        assert.deepEqual(sync.details.result.command, { op: "open", target: "settings", section: "sync" });
         await assert.rejects(tools.open_page.execute("1", { target: "lecture" }), /lecture_id/);
 		const r = await tools.open_page.execute("2", { target: "lecture", lecture_id: "l1", t: 90 });
-		assert.deepEqual(r.details.result.app_op, { op: "open", target: "lecture", lecture_id: "l1", t: 90 });
+		assert.deepEqual(r.details.result.command, { op: "open", target: "lecture", lecture_id: "l1", t: 90 });
+		assert.equal(r.details.app.ran, true, "the app must not run it again from the chat");
+	} finally {
+		await done();
+	}
+});
+
+test("an app command reports what the app did, never that it was sent", async () => {
+	let state;
+	const { tools, bot, done } = await setup({ command: () => state });
+	try {
+		for (const [outcome, expected] of [
+			[{ state: "refused", reason: "Coursive 窗口没有打开" }, /没有执行：Coursive 窗口没有打开/],
+			[{ state: "stale", reason: "你正在画布上书写" }, /没有执行：你正在画布上书写/],
+			[{ state: "failed" }, /没有执行/],
+			[{ state: "unknown" }, /无法确认是否已执行/],
+		]) {
+			state = outcome;
+			await assert.rejects(tools.open_page.execute("1", { target: "home" }), expected);
+		}
+		assert.equal(bot.state?.proposals?.length ?? 0, 0, "nothing is recorded as executed");
+		state = { state: "unchanged" };
+		assert.match((await tools.open_page.execute("2", { target: "home" })).content[0].text, /已执行/);
 	} finally {
 		await done();
 	}
@@ -553,7 +586,7 @@ test("workspace tools disclose irreversible writes and preserve later card moves
 	const conv = {course_id:"c1", context:{lecture_id:"l1", study_canvas:"yes"}, lastUser:"新建文件夹，将笔记添加到画布，打开复习讲义，移动卡片"};
 	const card = {id:"card",title:"笔记",x:10,y:20};
 	const note = {id:"note",title:"笔记",course_id:"c1",lecture_id:"l1"};
-	const {tools,bot,calls,deps,done}=await setup({conv, daemon:{
+	const {tools,bot,calls,daemon,deps,done}=await setup({conv, daemon:{
 		"GET /api/lectures/l1":{lecture:{id:"l1",canvasId:"lec:l1",course_id:"c1"}},
 		"GET /api/canvases/lec%3Al1/document":{objects:[card],base_hash:"current"},
 		"GET /api/notes/note":note,
@@ -566,11 +599,28 @@ test("workspace tools disclose irreversible writes and preserve later card moves
 			assert.match(result.details.proposal.lines.join(" "),/无法.*撤销/);
 		}
 		assert.ok(calls.every(call=>call.method==="GET"));
-		const result=await tools.canvas_control.execute("2",{action:"move",card_id:"card",x:30,y:40});
+		const wordings=["移动卡片","把它挪开一点","看看这份资料"];
+		for (const lastUser of wordings) {
+		conv.lastUser=lastUser;
+		for (const [name,args] of [["create_course_folder",{name:"习题"}],["pin_course_note",{note_id:"note",lecture_id:"l1"}],["canvas_control",{action:"move",card_id:"card",x:30,y:40}]]) {
+			const suggested=await tools[name].execute("1",args);
+			assert.equal(suggested.details.proposal.state,"pending",name);
+		}
+		}
+		assert.ok(calls.every(call=>call.method==="GET"));
+		let result;
+		for (const [change,direct] of [[{selected_cards:["other"]},false],[{foreground:false},false],[{lecture_id:"l2"},false],[{page:"note"},false],[{},true]]) {
+			daemon["GET /api/ui/snapshot"]={state:"done",views:[{page:"canvas",foreground:true,lecture_id:"l1",selected_cards:["card"],...change}]};
+			for (const lastUser of wordings) {
+				conv.lastUser=lastUser;
+				result=await tools.canvas_control.execute("2",{action:"move",card_id:"card",x:30,y:40});
+				assert.equal(result.details.proposal===undefined,direct,JSON.stringify(change)+lastUser);
+			}
+		}
 		const undo=bot.proposal(result.details.app.proposal_id).undo;
 		await assert.rejects(runOp(undo,deps),/位置已变化/);
 		Object.assign(card,{x:30,y:40});
-		const reverse=(await runOp(undo,deps)).app_op;
+		const reverse=(await runOp(undo,deps)).command;
 		assert.deepEqual([reverse.x,reverse.y,reverse.base_hash],[10,20,"current"]);
 	} finally {await done();}
 });
