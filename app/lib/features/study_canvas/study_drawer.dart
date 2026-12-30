@@ -1,4 +1,5 @@
 import 'scope/canvas_config.dart';
+import 'drawer_frame.dart';
 import 'drawer_topics.dart';
 import 'scope/canvas_ports.dart';
 import 'study_drawer_view.dart';
@@ -7,8 +8,6 @@ import '../chat/chat_turn_actions.dart';
 import '../../core/api.dart';
 import '../../core/chat_core.dart';
 import '../../l10n/l10n.dart';
-import '../../theme/prefs.dart';
-import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 
 import 'dart:async';
@@ -16,7 +15,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:path/path.dart' as file_path;
 
 import 'model/study_attachment.dart';
@@ -29,8 +27,9 @@ class CanvasDrawer extends StatefulWidget {
   @override State<CanvasDrawer> createState() => CanvasDrawerState();
 }
 
-class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProviderStateMixin, CanvasDrawerView<CanvasDrawer>, CanvasDrawerWorkspace<CanvasDrawer>, DrawerTopics<CanvasDrawer> {
+class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProviderStateMixin, CanvasDrawerView<CanvasDrawer>, CanvasDrawerWorkspace<CanvasDrawer>, DrawerTopics<CanvasDrawer>, DrawerFrame<CanvasDrawer> {
   @override CanvasScope get owner => widget.owner;
+  @override VoidCallback? get onWidthChanged => widget.onWidthChanged;
   @override late final Api api;
   @override late final String canvas, workspace;
   @override late final String session = 'drawer-${drawerHash(canvas)}';
@@ -74,113 +73,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
   });
   @override void ignoreFocus(String id) => setState(() => ignoredFocus = id);
   @override bool expanded = false, pinned = false, busy = false, loaded = false;
-  double? _dragWidth;
-  @override double prefWidth = 0;
-  @override bool resizing = false;
-  @override bool resizeHover = false;
-  final _turnKeys = <String, GlobalKey>{};
   @override final thinkingExpanded = <String, bool>{};
-  @override String? anchorTurnId;
-  @override bool showScrollDown = false;
-
-  @override GlobalKey turnKey(String id) => _turnKeys.putIfAbsent(id, GlobalKey.new);
-
-  @override double drawerWidth(double width) {
-    if (width <= 420) return width;
-    final maxW = math.max(360.0, math.min(680.0, width * 0.65));
-    final custom = _dragWidth ?? (prefWidth > 0 ? prefWidth : null);
-    if (custom != null) return custom.clamp(340.0, maxW);
-    return math.min(width, (width * .38).clamp(360.0, 420.0));
-  }
-
-  @override void setResizeHover(bool hover) {
-    if (resizeHover != hover) setState(() => resizeHover = hover);
-  }
-
-  @override void resizeDrawer(double delta, double viewportWidth) {
-    if (viewportWidth <= 420) return;
-    final maxW = math.max(360.0, math.min(680.0, viewportWidth * 0.65));
-    final current = drawerWidth(viewportWidth);
-    final anchor = _turnKeys[anchorTurnId]?.currentContext?.findRenderObject();
-    final viewport = anchor == null ? null : RenderAbstractViewport.maybeOf(anchor);
-    final position = scroll.hasClients ? scroll.position : null;
-    final previous = viewport != null && anchor is RenderBox && position != null
-        ? viewport.getOffsetToReveal(anchor, 0).offset - position.pixels
-        : null;
-    if (previous != null &&
-        anchor is RenderBox &&
-        previous + anchor.size.height > 0 &&
-        previous < position!.viewportDimension) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !scroll.hasClients || !anchor.attached || !viewport!.attached) {
-          return;
-        }
-        final target = viewport.getOffsetToReveal(anchor, 0).offset - previous;
-        scroll.jumpTo(target.clamp(scroll.position.minScrollExtent, scroll.position.maxScrollExtent));
-      });
-    }
-    setState(() {
-      resizing = true;
-      _dragWidth = (current - delta).clamp(340.0, maxW);
-    });
-    widget.onWidthChanged?.call();
-  }
-
-  @override void finishResizeDrawer(UiPrefs? prefs) {
-    final next = _dragWidth;
-    setState(() {
-      resizing = false;
-      if (next != null) prefWidth = next;
-      _dragWidth = null;
-    });
-    if (next != null && prefs != null) {
-      prefs.update((p) => p.drawerWidth = next);
-    }
-  }
-
-  void _updateScrollDown() {
-    if (!mounted || !scroll.hasClients) return;
-    final pos = scroll.position;
-    final far = pos.maxScrollExtent - pos.pixels > 48;
-    if (far != showScrollDown) setState(() => showScrollDown = far);
-  }
-
-  void _scheduleScrollCheck() => WidgetsBinding.instance.addPostFrameCallback((_) => _updateScrollDown());
-
-  void _scrollToTurn(String id, {bool jumped = false}) => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (!mounted) return;
-    final ctx = _turnKeys[id]?.currentContext;
-    if (ctx != null) {
-      unawaited(
-        Scrollable.ensureVisible(
-          ctx,
-          alignment: 0.0,
-          duration: Motion.durationOf(context, Motion.short4),
-          curve: Curves.easeOutCubic,
-        ).whenComplete(_updateScrollDown),
-      );
-    } else if (!jumped && scroll.hasClients) {
-      scroll.jumpTo(scroll.position.maxScrollExtent);
-      _scrollToTurn(id, jumped: true);
-    } else {
-      _updateScrollDown();
-    }
-  });
-
-  @override void scrollToBottom() {
-    if (!mounted || !scroll.hasClients) return;
-    final target = scroll.position.maxScrollExtent;
-    final dur = Motion.durationOf(context, Motion.short4);
-    if (dur == Duration.zero) {
-      scroll.jumpTo(target);
-      _updateScrollDown();
-    } else {
-      unawaited(
-        scroll.animateTo(target, duration: dur, curve: Curves.easeOutCubic).whenComplete(_updateScrollDown),
-      );
-    }
-  }
-
   @override void toggleThinking(String turnId, bool currentOpen) =>
       setState(() => thinkingExpanded[turnId] = !currentOpen);
 
@@ -215,7 +108,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
       await _save(turns);
       copied.clear();
       anchorTurnId = null;
-      _turnKeys.clear();
+      forgetTurnKeys();
       thinkingExpanded.clear();
       showScrollDown = false;
       problem = null;
@@ -326,7 +219,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     canvas = owner.edits.canvasId;
     unawaited(loadShortcuts());
     input.addListener(_draftChanged);
-    scroll.addListener(_updateScrollDown);
+    scroll.addListener(updateScrollDown);
   }
 
   @override Map<String, Future<void>> get writes => _sessionWrites[api] ??= {};
@@ -849,7 +742,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
         next['result'] = {'run_id': run};
         next['state'] = 'running';
       });
-      _scrollToTurn(id);
+      scrollToTurn(id);
       await _save(turns);
       if (!mounted) return;
       await _poll(next, response);
@@ -918,12 +811,12 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
           }
         }
         setState(() {});
-        _scheduleScrollCheck();
+        scheduleScrollCheck();
         await _save(turns);
         return;
       }
       liveReply.value++;
-      _scheduleScrollCheck();
+      scheduleScrollCheck();
       await Future<void>.delayed(const Duration(milliseconds: 120));
       if (!mounted) return;
       status = await api.canvasRun(run!) as Map;
@@ -934,7 +827,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
   @override void dispose() {
     debounce?.cancel();
     input.removeListener(_draftChanged);
-    scroll.removeListener(_updateScrollDown);
+    scroll.removeListener(updateScrollDown);
     persistDraft();
     liveReply.dispose();
     input.dispose();
