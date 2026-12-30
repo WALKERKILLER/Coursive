@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/walkerkiller/coursive/daemon/internal/courses"
+	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
 )
 
 var updateContracts = flag.Bool("update-contracts", false, "write the types of the app and the assistant")
@@ -30,6 +31,11 @@ var clientTypes = []struct {
 	{of: reflect.TypeFor[uiCommandRequest](), agent: true},
 	{of: reflect.TypeFor[uiOutcome](), agent: true},
 	{of: reflect.TypeFor[courses.LocalMaterials](), agent: true},
+	{of: reflect.TypeFor[devicelink.Devices](), app: "receives"},
+	{of: reflect.TypeFor[devicelink.Invitation](), app: "receives"},
+	{of: reflect.TypeFor[inviteDevice](), app: "sends"},
+	{of: reflect.TypeFor[joinDevice](), app: "sends"},
+	{of: reflect.TypeFor[answerDevice](), app: "sends"},
 }
 
 const contractHeader = "// Generated from the daemon's Go types by contracts_test.go. Do not edit.\n" +
@@ -203,11 +209,15 @@ func dartClass(of reflect.Type, sent, received bool) string {
 			fmt.Fprintf(&parameters, "    this.%s,\n", id)
 			kind = strings.TrimSuffix(kind, "?") + "?"
 			fmt.Fprintf(&read, "    %s: json['%s'] == null ? null : %s,\n", id, f.key, dartRead(f.of, "json['"+f.key+"']"))
-			fmt.Fprintf(&write, "    '%s': ?%s,\n", f.key, dartWrite(f.of, id, true))
+			if sent {
+				fmt.Fprintf(&write, "    '%s': ?%s,\n", f.key, dartWrite(f.of, id, true))
+			}
 		} else {
 			fmt.Fprintf(&parameters, "    required this.%s,\n", id)
 			fmt.Fprintf(&read, "    %s: %s,\n", id, dartRead(f.of, "json['"+f.key+"']"))
-			fmt.Fprintf(&write, "    '%s': %s,\n", f.key, dartWrite(f.of, id, false))
+			if sent {
+				fmt.Fprintf(&write, "    '%s': %s,\n", f.key, dartWrite(f.of, id, false))
+			}
 		}
 		fmt.Fprintf(&declared, "  final %s %s;\n", kind, id)
 	}

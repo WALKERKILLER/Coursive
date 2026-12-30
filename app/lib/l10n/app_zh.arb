@@ -39,11 +39,7 @@
   "restoreVideo": "恢复视频到本地",
   "drawerSee": "看图",
   "drawerApply": "自动落盘",
-  "syncHostStart": "开启实时主机",
-  "syncHostPair": "无线配对",
-  "syncHostUsb": "USB 直连",
   "syncJoin": "输入配对码",
-  "syncHostHint": "选择本机与另一设备能互通的地址。配对码仅可使用一次，5 分钟内有效。",
   "syncAdopt": "备份并加入",
   "syncForeign": "资料库不同。将本机原库保留在同级目录，切换至备份中的空间和画布。设备设置保留在本机。",
   "syncPin": "TLS 证书指纹（可选）",
@@ -6229,8 +6225,6 @@
   "drawerModelMissing": "请先在设置中选择可用的模型。",
   "drawerModelFailed": "回答未完成，请检查模型连接后重试。",
   "canvasNameRequired": "请输入画布名称",
-  "syncScanHint": "用另一台设备扫码，或在同步设置中输入下方配对码。",
-  "syncManualCode": "查看配对码",
   "syncCheckConnection": "同步未完成，请检查连接和资料库访问权限。",
   "actionPermission": "当前没有访问权限，请检查账号或资料库权限。",
   "actionMissing": "找不到这项内容，请刷新后重试。",
@@ -6243,5 +6237,128 @@
   "canvasNoPrevious": "没有更早的视图",
   "canvasNoNext": "没有更新的视图",
   "proposalCardExpired": "这张卡片已过期，请让助手重新生成。",
-  "syncAccountRejected": "WebDAV 账号或应用密码不正确"
+  "syncAccountRejected": "WebDAV 账号或应用密码不正确",
+  "devicesTitle": "我的设备",
+  "devicesPairTile": "配对手机、平板或另一台电脑",
+  "devicesPairHint": "扫码一次，之后自动连接和同步",
+  "devicesIntro": "配对的设备各自保存完整的资料库，离线也能学习，连上后自动同步。",
+  "devicesSelf": "本机：{name}",
+  "@devicesSelf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesAdd": "添加设备",
+  "devicesScan": "扫描配对码",
+  "devicesEnterHint": "在另一台设备的「我的设备」中选择「添加设备」，再复制配对码到这里。",
+  "devicesConnect": "连接",
+  "devicesPaired": "已配对",
+  "devicesNoneComputer": "还没有配对的设备。选择「添加设备」，再用手机或平板扫码。",
+  "devicesNonePhone": "还没有配对的设备。在电脑上打开「我的设备」并选择「添加设备」，再扫描显示的配对码。",
+  "devicesWaiting": "请在另一台设备上确认连接",
+  "devicesDeclined": "另一台设备拒绝了连接",
+  "devicesUnnamed": "未命名设备",
+  "devicesJoining": "正在加入资料库…",
+  "devicesRemovedHere": "对方已移除这台设备，请重新配对",
+  "devicesOffline": "离线 · 上次连接 {time}",
+  "@devicesOffline": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesSyncingLeft": "正在同步 · 还剩 {count} 项",
+  "@devicesSyncingLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "devicesUpToDate": "已同步 · {time}",
+  "@devicesUpToDate": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesNotJoined": "已连接，尚未加入它的资料库",
+  "devicesJoin": "加入资料库",
+  "devicesShared": "已连接 · 共享资料库",
+  "devicesNotShared": "已连接 · 未共享资料库",
+  "devicesShare": "共享资料库",
+  "devicesShareHint": "这台设备可以读取和修改全部课程、笔记与对话",
+  "devicesAddresses": "地址：{value}",
+  "@devicesAddresses": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesFingerprint": "证书指纹：{value}",
+  "@devicesFingerprint": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesRemove": "移除设备",
+  "devicesRemoveTitle": "移除「{name}」？",
+  "@devicesRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesRemoveBody": "它将立即断开，重新配对前不能再连接。已经同步到那台设备的文件会保留在那里。",
+  "devicesReplaceTitle": "改为与「{name}」同步？",
+  "@devicesReplaceTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesReplaceBody": "当前同步：{current}。切换后只与「{name}」同步，两边已有的文件都会保留。",
+  "@devicesReplaceBody": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesReplace": "切换",
+  "devicesInviteNetwork": "让两台设备连接同一网络",
+  "devicesInviteUsb": "用 USB 连接平板，并在平板上允许 USB 调试",
+  "devicesInviteScan": "在另一台设备上打开 设置 › 数据与同步 › 我的设备，扫描配对码",
+  "devicesInviteLife": "配对码 5 分钟内有效，只能使用一次",
+  "devicesNewCode": "重新生成",
+  "devicesCode": "配对码",
+  "devicesCopyCode": "复制配对码",
+  "devicesUseUsb": "改用 USB",
+  "devicesUseNetwork": "改用网络",
+  "devicesRequest": "「{name}」请求连接",
+  "@devicesRequest": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesRequestHint": "请确认这是你自己的设备。",
+  "devicesAccept": "允许连接",
+  "devicesDecline": "拒绝",
+  "devicesScanHint": "将电脑上显示的配对码放入框内",
+  "devicesOtherCode": "这不是 Coursive 配对码，请扫描「添加设备」中显示的配对码",
+  "devicesCameraDenied": "没有相机权限。请在系统设置中允许 Coursive 使用相机，或返回并输入配对码。"
 }

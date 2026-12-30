@@ -17,6 +17,7 @@ import (
 	"time"
 )
 
+var errPreparing = errors.New("对方正在准备资料库，完成后会自动继续")
 var errNotShared = errors.New("对方没有与这台设备共享资料库，请在那台设备上打开同步")
 
 // CloudTransport uses the same immutable object and causal manifest model
@@ -131,6 +132,11 @@ func (f *CloudTransport) request(ctx context.Context, method, p string, r io.Rea
 			return nil, errNotShared
 		}
 		return nil, errors.New("云端授权无效，请更新访问令牌")
+	case http.StatusServiceUnavailable:
+		if f.linked {
+			return nil, errPreparing
+		}
+		fallthrough
 	default:
 		return nil, fmt.Errorf("云端暂时不可用（HTTP %d）", resp.StatusCode)
 	}

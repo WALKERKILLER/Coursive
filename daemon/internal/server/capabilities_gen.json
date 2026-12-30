@@ -572,6 +572,12 @@
 		"where": "plugins"
 	},
 	{
+		"id": "device.pair",
+		"title": "Pair, allow or remove a device",
+		"effect": "human",
+		"where": "settings/devices"
+	},
+	{
 		"id": "sync.connect",
 		"title": "Connect a device or change where the library syncs",
 		"effect": "human",

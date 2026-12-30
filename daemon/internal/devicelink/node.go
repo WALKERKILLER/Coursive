@@ -69,7 +69,9 @@ type Device struct {
 
 type peer struct {
 	Device
-	Grants    Grants   `json:"grants"`
+	Grants Grants `json:"grants"`
+	// Offers are the grants that the other device gave this one.
+	Offers    Grants   `json:"offers"`
 	Addresses []string `json:"addresses,omitempty"`
 	PairedAt  int64    `json:"paired_at"`
 	LastSeen  int64    `json:"last_seen"`
@@ -438,6 +440,16 @@ func (n *Node) Close() {
 
 // Root holds the certificate and the replica that older clients read.
 func (n *Node) Root() *os.Root { return n.root }
+
+// PeerName is what a paired device calls itself.
+func (n *Node) PeerName(id string) string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if p := n.peers[id]; p != nil {
+		return p.Name
+	}
+	return ""
+}
 
 // ID is the digest of this device's certificate.
 func (n *Node) ID() string { return n.id }
