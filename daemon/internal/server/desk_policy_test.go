@@ -14,7 +14,7 @@ func TestPublicToolSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fmt.Sprintf("%x", sha256.Sum256(raw)) != "6ff2cf492dac7b16a8702eeaefc70363a15b71bbfd30427459b37820133936ca" {
+	if fmt.Sprintf("%x", sha256.Sum256(raw)) != "b84e63838f4f9060bf52015b4f80ea0b0d3e9ffcf5eea2c463c2156c747dde5a" {
 		t.Fatal("public MCP contract changed")
 	}
 }
@@ -37,7 +37,7 @@ func TestSchemaParity(t *testing.T) {
 	if err = json.Unmarshal(raw, &contract); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(contract.Scoped, []string{"canvas_map", "source_slice", "locate", "propose"}) || len(contract.App) != 35 || len(deskPolicies) != 35 {
+	if !slices.Equal(contract.Scoped, []string{"canvas_map", "source_slice", "locate", "propose"}) || len(contract.App) != 36 || len(deskPolicies) != 36 {
 		t.Fatal("public surface changed")
 	}
 	for _, tool := range contract.App {

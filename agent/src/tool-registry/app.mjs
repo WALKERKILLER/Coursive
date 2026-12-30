@@ -25,6 +25,7 @@ export const appTools=[
  tool("list_canvases","Discover canvas metadata.",{query:str,course_id:str,offset:num,limit:num}),
  tool("list_courses","List synced courses.",{query:str}),
  tool("list_lectures","List lessons and local recording/transcript readiness.",{course_id:str,query:str},["course_id"]),
+ tool("list_local_materials","List what this device holds for a course or lesson: recordings, slides, transcripts and files with size, pages, parse state and usable reads. how names the tool for each use.",{canvas_id:str,course_id:str,lecture_id:str,kind:{enum:["video","audio","slides","transcript","document","text","image","note","archive"]},query:str,offset:num,limit:num}),
  tool("list_schedule","Read schedule entries for courses in the authorized canvas, within an optional inclusive date range.",{canvas_id:str,from:str,to:str}),
  tool("propose_schedule","Add a reversible calendar item under the configured trust policy.",{title:str,due_date:str,due_time:str,kind:{enum:["task","homework","exam","activity","deadline"]},detail:str,course_id:str,lecture_id:str,...write},["title","due_date"]),
  tool("request_lecture_download","Request local video, slides or courseware within the session quota.",{lecture_ids:{type:"array",items:str,minItems:1,maxItems:32},kinds:{type:"array",items:{enum:["video","slides","courseware"]}},...write},["lecture_ids"]),

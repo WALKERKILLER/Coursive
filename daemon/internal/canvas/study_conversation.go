@@ -250,9 +250,6 @@ func (l *Service) StudyConversation(ctx context.Context, lecture, id string, nex
 	if next.ContextScope == "" {
 		next.ContextScope = "selected"
 	}
-	if IsStandalone(ctx, lecture) && next.ContextScope != "selected" {
-		return old, ErrStudyInvalid
-	}
 	if next.ContextScope != "selected" && next.ContextScope != "course" {
 		return old, ErrStudyInvalid
 	}
@@ -343,11 +340,7 @@ func (l *Service) StudyConversation(ctx context.Context, lecture, id string, nex
 // Original bytes are never changed. External imports still use the existing managed asset boundary.
 func (l *Service) ImportStudyMaterial(ctx context.Context, lecture, rel string) (StudyImport, error) {
 	var out StudyImport
-	lec, e := l.Store.Lecture(ctx, lecture)
-	if e != nil {
-		return out, e
-	}
-	items, e := l.CourseCatalog(ctx, lec.CourseID)
+	items, e := l.studyCourseCatalog(ctx, lecture)
 	if e != nil {
 		return out, e
 	}
@@ -360,7 +353,7 @@ func (l *Service) ImportStudyMaterial(ctx context.Context, lecture, rel string) 
 		}
 	}
 	if item == nil {
-		return out, fmt.Errorf("%w：资料不属于当前课程", ErrStudyInvalid)
+		return out, fmt.Errorf("%w：资料不属于画布关联的课程", ErrStudyInvalid)
 	}
 	root, e := os.OpenRoot(l.Root)
 	if e != nil {
@@ -394,28 +387,12 @@ func (l *Service) ImportStudyMaterial(ctx context.Context, lecture, rel string) 
 
 // Material references stay confined to the indexed course and never relocate large recordings.
 func (l *Service) StudyCourseSource(ctx context.Context, lecture, rel string) (*os.File, error) {
-	if IsStandalone(ctx, lecture) {
-		return nil, ErrStudyInvalid
-	}
-	lec, e := l.Store.Lecture(ctx, lecture)
+	courses, e := l.linkedCourses(ctx, lecture)
 	if e != nil {
 		return nil, e
 	}
-	course, e := l.Store.Course(ctx, lec.CourseID)
-	if e != nil {
+	if rel, e = l.courseFile(ctx, courses, rel); e != nil {
 		return nil, e
-	}
-	if course.Dir == "" || !strings.HasPrefix(rel, course.Dir+"/") || path.Clean(rel) != rel || strings.Contains(rel, "\\") {
-		return nil, ErrStudyInvalid
-	}
-	for _, part := range strings.Split(rel, "/") {
-		if strings.HasPrefix(part, ".") {
-			return nil, ErrStudyInvalid
-		}
-	}
-	rel = l.courses.CurrentCoursewarePath(ctx, rel)
-	if !HasCleanCoursePath(course, rel) {
-		return nil, ErrStudyInvalid
 	}
 	root, e := os.OpenRoot(l.Root)
 	if e != nil {

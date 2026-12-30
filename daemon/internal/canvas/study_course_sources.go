@@ -10,6 +10,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
@@ -124,11 +125,19 @@ func validStudyCourseSource(s StudyCourseSource) bool {
 }
 
 func (l *Service) studyCourseCatalog(ctx context.Context, lecture string) ([]CatalogItem, error) {
-	lec, e := l.Store.Lecture(ctx, lecture)
+	courses, e := l.linkedCourses(ctx, lecture)
 	if e != nil {
 		return nil, e
 	}
-	return l.CourseCatalog(ctx, lec.CourseID)
+	var out []CatalogItem
+	for _, id := range courses {
+		items, e := l.CourseCatalog(ctx, id)
+		if e != nil {
+			return nil, e
+		}
+		out = append(out, items...)
+	}
+	return out, nil
 }
 
 func (l *Service) ReadStudyCourseSource(ctx context.Context, lecture string, q StudySourceRead) (StudyCourseSource, error) {
@@ -301,7 +310,7 @@ func (l *Service) SearchStudyCourseSources(ctx context.Context, lecture, query s
 	if len([]rune(query)) > 500 {
 		return nil, ErrStudyInvalid
 	}
-	lec, e := l.Store.Lecture(ctx, lecture)
+	courses, e := l.linkedCourses(ctx, lecture)
 	if e != nil {
 		return nil, e
 	}
@@ -326,13 +335,15 @@ func (l *Service) SearchStudyCourseSources(ctx context.Context, lecture, query s
 			out = append(out, s)
 		}
 	}
-	lectures, e := l.Store.Lectures(ctx, lec.CourseID)
-	if e != nil {
-		return nil, e
-	}
 	ids := []string{}
-	for _, v := range lectures {
-		ids = append(ids, v.ID)
+	for _, course := range courses {
+		lectures, e := l.Store.Lectures(ctx, course)
+		if e != nil {
+			return nil, e
+		}
+		for _, v := range lectures {
+			ids = append(ids, v.ID)
+		}
 	}
 	if strings.TrimSpace(query) != "" {
 		hits, e := l.SearchCourseware(ctx, ids, query, 12)
@@ -349,9 +360,13 @@ func (l *Service) SearchStudyCourseSources(ctx context.Context, lecture, query s
 				add(s)
 			}
 		}
-		hits2, e := l.Store.Search(ctx, query, lec.CourseID, 12)
-		if e != nil {
-			return nil, e
+		var hits2 []store.Hit
+		for _, course := range courses {
+			found, e := l.Store.Search(ctx, query, course, 12)
+			if e != nil {
+				return nil, e
+			}
+			hits2 = append(hits2, found...)
 		}
 		for _, h := range hits2 {
 			for _, it := range items {

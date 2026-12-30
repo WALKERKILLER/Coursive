@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -19,6 +20,7 @@ import (
 	"unicode/utf16"
 
 	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
+	"github.com/walkerkiller/coursive/daemon/internal/courses"
 	"github.com/walkerkiller/coursive/daemon/internal/office"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
@@ -36,6 +38,7 @@ type catalogInput struct {
 	From            int64    `json:"from_ms"`
 	To              int64    `json:"to_ms"`
 	Kinds           []string `json:"kinds"`
+	Kind            string   `json:"kind"`
 }
 type evidenceRead struct {
 	ImageHash string                     `json:"image_hash,omitempty"`
@@ -158,6 +161,8 @@ func (s *Server) appCatalog(w http.ResponseWriter, r *http.Request, g appGrant, 
 			}
 		}
 		return out, nil
+	case "list_local_materials":
+		return s.deskLocalMaterials(ctx, g, q)
 	case "search_library":
 		if g.Canvas != "" && q.Course != "" {
 			if e := s.checkCourse(ctx, g.Canvas, q.Course); e != nil {
@@ -218,6 +223,72 @@ func (s *Server) appCatalog(w http.ResponseWriter, r *http.Request, g appGrant, 
 		return map[string]any{"text": text, "anchor": proof.Anchor, "source_token": token, "original_fingerprint": proof.Version}, nil
 	}
 	return nil, apiError{404, "未知的本机工具"}
+}
+
+// deskMaterialUses tells an external assistant which tool serves each use. A
+// use without an entry is available to the learner in the app only.
+var deskMaterialUses = map[string]string{
+	"read_transcript":  "read_transcript(canvas_id, lecture_id, from_ms, to_ms)",
+	"read_pages":       "read_material_page(canvas_id, path=folder_path, page)",
+	"read_text":        "read_material_passage(canvas_id, path=folder_path, offset)",
+	"read_office_text": "read_material_passage(canvas_id, path=folder_path, offset)",
+	"transcribe":       "request_material_prepare(canvas_id, path=folder_path, action=asr_full)",
+	"parse":            "request_material_prepare(canvas_id, path=folder_path, action=mineru)",
+	"download":         "request_lecture_download(lecture_ids, kinds)",
+	// read_material_passage has its own parse of a PDF and cannot open the one
+	// the app made, so the pages are what this client can read.
+	"read_parsed_text": "in the app only; read a PDF or slides by page with read_material_page(canvas_id, path=folder_path, page)",
+}
+
+func (s *Server) deskLocalMaterials(ctx context.Context, g appGrant, q catalogInput) (any, error) {
+	if q.Lecture != "" {
+		lec, err := s.St.Lecture(ctx, q.Lecture)
+		if err != nil {
+			return nil, apiError{404, "课次不存在"}
+		}
+		if q.Course != "" && q.Course != lec.CourseID {
+			return nil, board.ErrStudyInvalid
+		}
+		q.Course = lec.CourseID
+	}
+	if q.Course == "" {
+		return nil, badRequest("请指定 course_id 或 lecture_id")
+	}
+	if err := s.checkCourse(ctx, g.Canvas, q.Course); err != nil {
+		return nil, err
+	}
+	found, err := s.Lib.Courses.LocalMaterials(ctx, q.Course, courses.LocalMaterialQuery{Lecture: q.Lecture, Kind: q.Kind, Text: q.Query, Offset: q.Offset, Limit: q.Limit})
+	if err != nil {
+		return nil, err
+	}
+	out := struct {
+		courses.LocalMaterials
+		// Only full trust reveals where the originals are, so that a local
+		// assistant can open them with its own tools.
+		Directory string            `json:"directory,omitempty"`
+		How       map[string]string `json:"how"`
+	}{LocalMaterials: found, How: map[string]string{}}
+	if s.bridge.trust.Mode == "full" && found.Folder != "" {
+		out.Directory = filepath.Join(s.Lib.Root, filepath.FromSlash(found.Folder))
+	}
+	need := func(use string) {
+		if call := deskMaterialUses[use]; call != "" {
+			out.How[use] = call
+		} else {
+			out.How[use] = "in the app only"
+		}
+	}
+	for _, item := range found.Items {
+		for _, use := range item.Uses {
+			need(use)
+		}
+	}
+	for _, lec := range found.Lectures {
+		if len(lec.Downloads) > 0 {
+			need("download")
+		}
+	}
+	return out, nil
 }
 
 // currentWorkspace revalidates authority after a read that released bridge.mu.

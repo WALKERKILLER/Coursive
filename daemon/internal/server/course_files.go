@@ -28,6 +28,16 @@ func (s *Server) courseFiles(_ http.ResponseWriter, r *http.Request) (any, error
 	return out, courseFileError(err)
 }
 
+// localMaterials lists what this device holds for a course or one lecture.
+func (s *Server) localMaterials(_ http.ResponseWriter, r *http.Request) (any, error) {
+	q := r.URL.Query()
+	offset, _ := strconv.Atoi(q.Get("offset"))
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	out, err := s.Lib.Courses.LocalMaterials(r.Context(), r.PathValue("id"),
+		courses.LocalMaterialQuery{Lecture: q.Get("lecture_id"), Kind: q.Get("kind"), Text: q.Get("q"), Offset: offset, Limit: limit})
+	return out, courseFileError(err)
+}
+
 func (s *Server) readCourseFile(_ http.ResponseWriter, r *http.Request) (any, error) {
 	q := r.URL.Query()
 	offset, _ := strconv.Atoi(q.Get("offset"))
