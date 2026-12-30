@@ -75,6 +75,8 @@ PDF 模块标题栏的「在画布展开为一列」将各页按页码竖向铺�
 | 文件导入 | `POST /api/canvases/{id}/assets?name=...` | 原始文件字节；返回 `objects` 卡片数组 |
 | 课件导入 | `POST /api/canvases/{id}/assets?path=...` | 当前课次内的原课件相对路径；返回同一对象结构 |
 | 复制卡片 | `POST /api/canvases/{id}/fork-card` | `source_canvas_id` 与 `source_card_id`（规范画布 ID，不能是目标画布本身）；复制素材后返回 `objects` 与锚定的 `strokes`，坐标沿用原卡片，由应用放置并随文档保存 |
+| 已删除的卡片 | `GET /api/canvases/{id}/deleted?offset=0` | 最近 30 天删除且现在不在画布上的卡片，最新在前，每页 50 张；返回 `cards`（`id`、`type`、`title`、`excerpt`、`deleted_at`、`revision`）与 `more` |
+| 恢复卡片 | `POST /api/canvases/{id}/deleted/{card}/restore` | `revision`、`request_id` 与可选的 `layer`（原图层已删除时放入的图层）；卡片、附着的笔迹和另一端仍在的连线作为新修订写回；重复同一 `request_id` 返回同一结果，卡片已在画布上返回 409 |
 | 清单 | GET `/api/canvases/{id}/manifest` | 返回卡片、连线和文件名。缺省采用文档顺序，传入完整的 x、y、w、h 时优先返回视口附近卡片。max_bytes 限制响应字节数。 |
 | 会话 | GET `/api/canvases/{id}/sessions` | 列出绑定到当前画布的会话 ID。 |
 | 绑定会话 | PUT `/api/canvases/{id}/sessions/{session}` | 仅助手宿主可调用，同一画布重复绑定保留已有课程同步归属。 |

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/courses"
 	"github.com/walkerkiller/coursive/daemon/internal/devicelink"
 )
@@ -31,6 +32,9 @@ var clientTypes = []struct {
 	{of: reflect.TypeFor[uiCommandRequest](), agent: true},
 	{of: reflect.TypeFor[uiOutcome](), agent: true},
 	{of: reflect.TypeFor[courses.LocalMaterials](), agent: true},
+	{of: reflect.TypeFor[canvas.DeletedCards](), app: "receives"},
+	{of: reflect.TypeFor[canvas.RestoreCard](), app: "sends"},
+	{of: reflect.TypeFor[canvas.RestoredCard](), app: "receives"},
 	{of: reflect.TypeFor[devicelink.Devices](), app: "receives"},
 	{of: reflect.TypeFor[devicelink.Invitation](), app: "receives"},
 	{of: reflect.TypeFor[placesElsewhere](), app: "receives"},

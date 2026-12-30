@@ -1018,6 +1018,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyInkMissing => '卡片范围内没有可用的笔迹，请缩小书写区域后再试。';
 
   @override
+  String get studyDeletedCards => '已删除的卡片';
+
+  @override
+  String get studyDeletedNone => '最近 30 天没有删除过卡片';
+
+  @override
+  String get studyDeletedHint => '列出最近 30 天删除的卡片。更早的仍保留在画布历史中。';
+
+  @override
+  String studyRestoredHidden(String layer) {
+    return '卡片已恢复到隐藏的图层「$layer」';
+  }
+
+  @override
   String get studyCanvasFindCards => '查找卡片标题或正文';
 
   @override

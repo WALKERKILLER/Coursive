@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../l10n/l10n.dart';
+import 'contracts.g.dart';
 import 'library_session.dart';
 import 'atomic_output.dart';
 
@@ -329,6 +330,13 @@ class Api {
   /// the returned `objects` and `strokes` and saves them.
   Future<dynamic> forkCard(String id, String sourceCanvasId, String sourceCardId) =>
       post('${canvasPath(id)}/fork-card', {'source_canvas_id': sourceCanvasId, 'source_card_id': sourceCardId});
+
+  Future<DeletedCards> deletedCards(String id, {int offset = 0}) async =>
+      DeletedCards.fromJson(await get('${canvasPath(id)}/deleted', {'offset': '$offset'}) as Map<String, dynamic>);
+  Future<RestoredCard> restoreDeletedCard(String id, String card, RestoreCard request) async => RestoredCard.fromJson(
+    await post('${canvasPath(id)}/deleted/${Uri.encodeComponent(card)}/restore', request.toJson())
+        as Map<String, dynamic>,
+  );
 
   Future<Map> materialPassage(String id, String path, {int offset = 0, int limit = 2000}) async =>
       await get('${canvasPath(id)}/folder/passage', {'path': path, 'offset': '$offset', 'limit': '$limit'}) as Map;

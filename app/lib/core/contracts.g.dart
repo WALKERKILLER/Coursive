@@ -131,6 +131,81 @@ class UiCommandReport {
   };
 }
 
+class DeletedCard {
+  const DeletedCard({
+    required this.id,
+    required this.type,
+    required this.title,
+    required this.excerpt,
+    required this.deletedAt,
+    required this.revision,
+  });
+
+  factory DeletedCard.fromJson(Map json) => DeletedCard(
+    id: json['id'] as String,
+    type: json['type'] as String,
+    title: json['title'] as String,
+    excerpt: json['excerpt'] as String,
+    deletedAt: json['deleted_at'] as int,
+    revision: json['revision'] as String,
+  );
+
+  final String id;
+  final String type;
+  final String title;
+  final String excerpt;
+  final int deletedAt;
+  final String revision;
+}
+
+class DeletedCards {
+  const DeletedCards({
+    required this.cards,
+    required this.more,
+  });
+
+  factory DeletedCards.fromJson(Map json) => DeletedCards(
+    cards: [for (final e in json['cards'] as List) DeletedCard.fromJson(e as Map)],
+    more: json['more'] as bool,
+  );
+
+  final List<DeletedCard> cards;
+  final bool more;
+}
+
+class RestoreCard {
+  const RestoreCard({
+    required this.revision,
+    required this.requestId,
+    this.layer,
+  });
+
+  final String revision;
+  final String requestId;
+  final String? layer;
+
+  Map<String, Object?> toJson() => {
+    'revision': revision,
+    'request_id': requestId,
+    'layer': ?layer,
+  };
+}
+
+class RestoredCard {
+  const RestoredCard({
+    required this.card,
+    required this.baseHash,
+  });
+
+  factory RestoredCard.fromJson(Map json) => RestoredCard(
+    card: json['card'] as String,
+    baseHash: json['base_hash'] as String,
+  );
+
+  final String card;
+  final String baseHash;
+}
+
 class Device {
   const Device({
     required this.id,
