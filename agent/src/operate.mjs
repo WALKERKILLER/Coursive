@@ -18,6 +18,7 @@ const pendingConflict = (message) => Object.assign(bad(message, 409), { keepPend
 const text = (t, details = {}) => ({ content: [{ type: "text", text: t }], details });
 const enc = encodeURIComponent;
 /** The arguments of a capability, which external assistants use as well. */
+/** @type {(id: string) => any} */
 const inputOf = (id) => Type.Unsafe(registry.capabilities.find((c) => c.id === id)?.input ?? {});
 const lit = (values) => Type.Union(values.map((v) => Type.Literal(v)));
 
