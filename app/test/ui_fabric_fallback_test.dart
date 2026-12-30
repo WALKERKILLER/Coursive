@@ -3,8 +3,8 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:coursive/features/study_canvas/study_citations.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_citations.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:coursive/features/export/export_snapshot.dart';
 import 'package:coursive/features/export/markdown_exporter.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_fallback.dart';

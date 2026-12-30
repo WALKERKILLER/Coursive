@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:coursive/features/plugins/speech.dart';
 import 'package:coursive/features/plugins/srs.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:coursive/features/study_canvas/study_learning.dart';
 import 'package:flutter_test/flutter_test.dart';
 

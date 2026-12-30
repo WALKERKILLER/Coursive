@@ -1,15 +1,15 @@
 import '../../core/api.dart' show errorText;
-import 'canvas_portal.dart';
+import 'selection/canvas_portal.dart';
 import 'study_media_reconnect.dart';
-import 'canvas_config.dart';
-import 'study_ui_fabric_bridge.dart';
-import 'canvas_ports.dart';
-import 'canvas_tool_widgets.dart';
+import 'scope/canvas_config.dart';
+import 'selection/study_ui_fabric_bridge.dart';
+import 'scope/canvas_ports.dart';
+import 'scope/canvas_tool_widgets.dart';
 import 'study_markdown_reader.dart';
 import 'study_pdf_selection.dart';
 import 'study_paper_focus.dart';
 import 'study_document_parse.dart';
-import 'knowledge_card.dart';
+import 'readers/knowledge_card.dart';
 import '../../core/mobile_platform.dart';
 import '../../core/models.dart' hide Source;
 import '../../core/stylus_contact.dart';
@@ -26,26 +26,26 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'evidence_navigation.dart';
-import 'markdown_passage_locator.dart';
-import 'markdown_paper_window.dart';
+import 'model/evidence_navigation.dart';
+import 'model/markdown_passage_locator.dart';
+import 'readers/markdown_paper_window.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:gpt_markdown/gpt_markdown.dart' show GptMarkdownTheme, TableOverflow, TableStyle;
 import 'package:url_launcher/url_launcher.dart';
 
-import 'study_canvas_papers.dart';
-import 'study_canvas_paint.dart' show inkPaperTone;
+import 'scope/study_canvas_papers.dart';
+import 'scope/study_canvas_paint.dart' show inkPaperTone;
 import 'study_conversation_ui.dart';
 import 'study_desk_rich.dart';
-import 'study_document.dart';
+import 'model/study_document.dart';
 import 'retained_ink.dart';
 import 'study_video_reader.dart';
 import 'study_drawer_view.dart';
 import 'study_image_reader.dart';
 import 'study_pdf_ui.dart';
-import 'study_widget_card.dart';
+import 'selection/study_widget_card.dart';
 
 class MaterialReaderController extends MaterialReaderBase with StudyMarkdownEditing, CanvasPaperSelection, StudyPaperFocus, CanvasDocumentParse, StudyVideoReader {
   MaterialReaderController(super.canvasScope);

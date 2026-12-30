@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/features/chat/chat_citations.dart';
 import 'package:coursive/features/chat/chat_session_adapter.dart';
-import 'package:coursive/features/study_canvas/study_citations.dart';
+import 'package:coursive/features/study_canvas/model/study_citations.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:coursive/widgets/timestamp_links.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_context.dart';

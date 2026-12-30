@@ -10,7 +10,7 @@ import 'package:coursive/core/ink_erase.dart';
 import 'package:coursive/features/player/dock_document.dart' show DockPageErase;
 import 'package:coursive/features/player/pdf_dock.dart';
 
-import 'package:coursive/features/study_canvas/study_document.dart' show StudyDocument, StudyCard;
+import 'package:coursive/features/study_canvas/model/study_document.dart' show StudyDocument, StudyCard;
 import 'support/pdf_dock.dart';
 
 void main() {

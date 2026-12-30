@@ -1,5 +1,5 @@
 import '../../core/api.dart' show errorText;
-import 'canvas_ports.dart';
+import 'scope/canvas_ports.dart';
 import 'study_conversation_ui.dart';
 import '../../core/chat_core.dart';
 import '../../l10n/l10n.dart';
@@ -12,12 +12,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'study_attachment.dart';
-import 'study_citations.dart';
-import 'study_document.dart';
-import 'study_query.dart';
-import 'study_visual.dart';
-import 'text_fingerprint.dart';
+import 'model/study_attachment.dart';
+import 'model/study_citations.dart';
+import 'model/study_document.dart';
+import 'model/study_query.dart';
+import 'readers/study_visual.dart';
+import 'model/text_fingerprint.dart';
 
 /// One run per card, retained by the open canvas even when the corresponding
 /// reader or aside is offscreen. Only ending the canvas session cancels a run.

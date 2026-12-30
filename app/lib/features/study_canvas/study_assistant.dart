@@ -1,4 +1,4 @@
-import 'canvas_ports.dart';
+import 'scope/canvas_ports.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -8,9 +8,9 @@ import 'package:flutter/material.dart' hide DrawerController;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
-import 'study_document.dart';
-import 'study_pdf_column.dart';
-import 'study_transform.dart';
+import 'model/study_document.dart';
+import 'model/study_pdf_column.dart';
+import 'model/study_transform.dart';
 
 mixin StudyAssistant on DrawerBase {
   @override

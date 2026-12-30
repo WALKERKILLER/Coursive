@@ -16,7 +16,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:coursive/core/ink_curve.dart';
 import 'package:coursive/core/workspace.dart';
 import 'package:coursive/features/player/pdf_dock.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 
 void main() => runProbe();
 

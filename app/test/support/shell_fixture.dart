@@ -17,7 +17,7 @@ import 'package:coursive/features/assistant/assistant_presentation.dart';
 import 'package:coursive/features/assistant/task_inbox.dart';
 import 'package:coursive/features/schedule/schedule_store.dart';
 import 'package:coursive/features/settings/settings_focus.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/theme/prefs.dart';
 

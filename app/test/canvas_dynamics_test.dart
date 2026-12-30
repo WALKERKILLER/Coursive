@@ -1,6 +1,6 @@
-import 'package:coursive/features/study_canvas/canvas_camera_motion.dart';
-import 'package:coursive/features/study_canvas/canvas_dynamics.dart';
-import 'package:coursive/features/study_canvas/canvas_pointer_contacts.dart';
+import 'package:coursive/features/study_canvas/camera/canvas_camera_motion.dart';
+import 'package:coursive/features/study_canvas/camera/canvas_dynamics.dart';
+import 'package:coursive/features/study_canvas/scope/canvas_pointer_contacts.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 

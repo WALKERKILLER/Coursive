@@ -107,6 +107,59 @@ List<String> cycleEdges(Map<String, Set<String>> graph) {
   ]..sort();
 }
 
+const canvasRoot = 'features/study_canvas/';
+const desk = 'study_canvas';
+
+/// Canvas folders by level; the canvas root composes them. A library may
+/// import its own folder and lower levels, so folders that share a level stay
+/// independent of each other.
+const canvasLevels = {
+  'model': 0,
+  'camera': 1,
+  'ink': 1,
+  'readers': 1,
+  'scope': 2,
+  'selection': 3,
+  desk: 4,
+};
+
+List<String> canvasLayerErrors(Map<String, Set<String>> graph) {
+  String? folder(String library) => library.startsWith(canvasRoot)
+      ? p.posix.split(p.posix.dirname(library)).elementAtOrNull(2) ?? desk
+      : null;
+
+  final errors = <String>[];
+  for (final source in graph.keys) {
+    final from = folder(source);
+    if (from == null) continue;
+    final level = canvasLevels[from];
+    if (level == null) {
+      errors.add('$source: unknown canvas folder $from');
+      continue;
+    }
+    // Follow imports through other features too: a detour is still upward.
+    final parent = <String, String?>{source: null};
+    final queue = [source];
+    for (var i = 0; i < queue.length; i++) {
+      for (final target in graph[queue[i]]!) {
+        if (parent.containsKey(target)) continue;
+        parent[target] = queue[i];
+        final to = folder(target);
+        if (to == null) {
+          queue.add(target);
+        } else if (to != from && (canvasLevels[to] ?? 0) >= level) {
+          final path = [target];
+          for (String? at = queue[i]; at != null; at = parent[at]) {
+            path.insert(0, at);
+          }
+          errors.add('$from must not depend on $to: ${path.join(' -> ')}');
+        }
+      }
+    }
+  }
+  return errors..sort();
+}
+
 void main(List<String> args) {
   final graph = libraryGraph(Directory('../../app/lib'));
   if (args.length == 1 && args.single == '--graph') {
@@ -135,7 +188,14 @@ void main(List<String> args) {
     ...testSuiteImports(Directory('../../app/test')),
     ...testSuiteImports(Directory('../../app/benchmark')),
   ];
-  if (added.isNotEmpty || removed.isNotEmpty || suiteImports.isNotEmpty) {
+  final layerErrors = canvasLayerErrors(graph);
+  if (added.isNotEmpty ||
+      removed.isNotEmpty ||
+      layerErrors.isNotEmpty ||
+      suiteImports.isNotEmpty) {
+    for (final error in layerErrors) {
+      stderr.writeln('Canvas layer: $error');
+    }
     for (final edge in added) {
       stderr.writeln('New cyclic dependency: $edge');
     }
@@ -153,6 +213,6 @@ void main(List<String> args) {
   }
   stdout.writeln(
     '${graph.length} Flutter libraries, ${actual.length} reviewed cyclic '
-    'dependencies. Test and benchmark imports verified.',
+    'dependencies. Canvas layers, test and benchmark imports verified.',
   );
 }

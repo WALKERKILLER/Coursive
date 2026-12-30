@@ -9,7 +9,7 @@ import 'package:coursive/features/export/canvas_scene_renderer.dart';
 import 'package:coursive/features/export/export_snapshot.dart';
 import 'package:coursive/features/export/markdown_exporter.dart';
 import 'package:coursive/features/export/unsaved_draft.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const pixel =

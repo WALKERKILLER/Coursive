@@ -2,11 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import 'canvas_ink_pictures.dart';
-import 'ink_changes.dart';
-import 'study_canvas_paint.dart';
-import 'study_document.dart';
-import 'study_viewport_culling.dart';
+import 'ink/canvas_ink_pictures.dart';
+import 'model/ink_changes.dart';
+import 'scope/study_canvas_paint.dart';
+import 'model/study_document.dart';
+import 'ink/study_viewport_culling.dart';
 
 typedef InkRows = List<(StudyStroke, bool)>;
 

@@ -4,7 +4,7 @@ import '../../widgets/ui_fabric/fabric_context.dart';
 import '../../widgets/ui_fabric/fabric_state.dart';
 import 'chat_canvas_actions.dart';
 import 'chat_turn_actions.dart';
-import '../study_canvas/study_citations.dart';
+import '../study_canvas/model/study_citations.dart';
 import '../../core/api.dart';
 import '../../core/chat_core.dart';
 import '../assistant/assistant_controller.dart';

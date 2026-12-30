@@ -1,29 +1,29 @@
 import '../../widgets/ui_fabric/fabric_chrome.dart';
-import 'canvas_action_menu.dart';
-import 'canvas_actions.dart';
-import 'canvas_shortcuts.dart';
-import 'canvas_config.dart';
-import 'canvas_ports.dart';
-import 'canvas_tool_widgets.dart';
+import 'selection/canvas_action_menu.dart';
+import 'selection/canvas_actions.dart';
+import 'selection/canvas_shortcuts.dart';
+import 'scope/canvas_config.dart';
+import 'scope/canvas_ports.dart';
+import 'scope/canvas_tool_widgets.dart';
 import 'study_shelf_ui.dart';
 import '../../core/desktop_window.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
-import 'canvas_toolbar_layout.dart';
+import 'scope/canvas_toolbar_layout.dart';
 
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'material_shelf.dart';
+import 'readers/material_shelf.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'study_canvas_paint.dart';
-import 'study_card.dart';
+import 'scope/study_canvas_paint.dart';
+import 'model/study_card.dart';
 import 'study_conversation_card.dart';
-import 'study_document.dart';
+import 'model/study_document.dart';
 
 class CanvasChrome extends CanvasChromeBase with StudyShelf, CanvasPlaceChatCards {
   CanvasChrome(super.canvasScope);

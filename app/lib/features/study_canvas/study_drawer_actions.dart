@@ -1,8 +1,8 @@
-import 'canvas_config.dart';
-import 'study_ui_fabric_bridge.dart';
+import 'scope/canvas_config.dart';
+import 'selection/study_ui_fabric_bridge.dart';
 import '../../widgets/ui_fabric/fabric_parser.dart';
 import '../chat/chat_session_adapter.dart';
-import 'canvas_ports.dart';
+import 'scope/canvas_ports.dart';
 import '../../core/api.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
@@ -12,7 +12,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart' hide DrawerController;
 
-import 'study_document.dart';
+import 'model/study_document.dart';
 
 mixin CanvasDrawerActions on DrawerBase {
   @override

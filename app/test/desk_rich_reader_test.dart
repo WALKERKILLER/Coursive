@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:coursive/theme/tokens.dart';
 import 'package:flutter/material.dart';

@@ -2,9 +2,9 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:coursive/features/study_canvas/canvas_config.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
-import 'package:coursive/features/study_canvas/study_ui_fabric_bridge.dart';
+import 'package:coursive/features/study_canvas/scope/canvas_config.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/features/study_canvas/selection/study_ui_fabric_bridge.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_chrome.dart';
 import 'package:coursive/widgets/ui_fabric/fabric_context.dart';

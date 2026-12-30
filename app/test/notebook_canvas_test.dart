@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/features/player/pdf_dock.dart';
 
-import 'package:coursive/features/study_canvas/study_canvas_papers.dart';
+import 'package:coursive/features/study_canvas/scope/study_canvas_papers.dart';
 import 'package:coursive/features/library/notebooks.dart';
 
 import 'support/shell_fixture.dart' as shell;
@@ -24,7 +24,7 @@ import 'package:coursive/core/reference_navigation.dart';
 import 'package:coursive/core/study_reference.dart';
 
 import 'package:coursive/features/study_canvas/study_canvas.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:coursive/features/study_canvas/study_canvas_surface.dart';
 import 'package:coursive/theme/prefs.dart';
 import 'package:coursive/theme/theme.dart';

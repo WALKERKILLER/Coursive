@@ -8,7 +8,7 @@ import 'package:pdf/pdf.dart';
 
 import 'export_snapshot.dart';
 import 'ink_geometry.dart';
-import '../study_canvas/study_ink.dart';
+import '../study_canvas/model/study_ink.dart';
 import 'png_stream.dart';
 import 'pdf_text_layer.dart';
 

@@ -1,8 +1,8 @@
-import 'canvas_config.dart';
+import 'scope/canvas_config.dart';
 import '../../core/study_reference.dart';
-import 'canvas_graph_actions.dart';
-import 'canvas_portal.dart';
-import 'canvas_ports.dart';
+import 'selection/canvas_graph_actions.dart';
+import 'selection/canvas_portal.dart';
+import 'scope/canvas_ports.dart';
 import 'study_export.dart';
 import 'study_link_import.dart';
 import 'study_snapshot_capture.dart';
@@ -25,7 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as file_path;
 
-import 'study_document.dart';
+import 'model/study_document.dart';
 
 class ImportExportService extends ImportExportBase with StudySelectionExport, CanvasLinkImport, StudySnapshotCapture {
   ImportExportService(super.canvasScope);

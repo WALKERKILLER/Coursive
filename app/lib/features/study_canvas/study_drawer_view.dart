@@ -1,10 +1,10 @@
-import 'canvas_config.dart';
+import 'scope/canvas_config.dart';
 import 'drawer_composer.dart';
 import '../../widgets/ui_fabric/fabric_chrome.dart';
 import 'study_ink_preview.dart';
 import 'study_audio.dart' show DrawerVoice;
-import 'canvas_ports.dart';
-import 'study_ui_fabric_bridge.dart';
+import 'scope/canvas_ports.dart';
+import 'selection/study_ui_fabric_bridge.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/glass.dart';
 import '../../theme/prefs.dart';
@@ -30,10 +30,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import 'study_attachment.dart';
-import 'study_card.dart';
-import 'study_citations.dart';
-import 'study_document.dart';
+import 'model/study_attachment.dart';
+import 'model/study_card.dart';
+import 'model/study_citations.dart';
+import 'model/study_document.dart';
 
 mixin CanvasDrawerView<W extends StatefulWidget> on CanvasDrawerBase<W> {
   final liveReply = ValueNotifier<int>(0);

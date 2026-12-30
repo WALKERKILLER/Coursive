@@ -1,6 +1,6 @@
-import 'canvas_config.dart';
+import 'scope/canvas_config.dart';
 import 'drawer_topics.dart';
-import 'canvas_ports.dart';
+import 'scope/canvas_ports.dart';
 import 'study_drawer_view.dart';
 import 'study_drawer_workspace.dart';
 import '../chat/chat_turn_actions.dart';
@@ -19,8 +19,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:path/path.dart' as file_path;
 
-import 'study_attachment.dart';
-import 'study_document.dart';
+import 'model/study_attachment.dart';
+import 'model/study_document.dart';
 
 class CanvasDrawer extends StatefulWidget {
   const CanvasDrawer({super.key, required this.owner, this.onWidthChanged});

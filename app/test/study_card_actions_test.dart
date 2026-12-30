@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coursive/l10n/l10n.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart' show sheet;
 import 'support/study_selection.dart' show settleAsync, ToolsApi;

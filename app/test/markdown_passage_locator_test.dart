@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:coursive/features/study_canvas/markdown_passage_locator.dart';
+import 'package:coursive/features/study_canvas/model/markdown_passage_locator.dart';
 
 void main() {
   const header = '---\nschema: coursive/note@1\n---\n';

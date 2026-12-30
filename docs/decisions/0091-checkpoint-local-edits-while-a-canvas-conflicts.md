@@ -30,5 +30,5 @@ Blocking editing avoids late edits but interrupts work during a conflict. Checkp
 ## Links
 
 - [Local canvas contract](../specs/0038-local-canvas-files.md)
-- [Flutter recovery store](../../app/lib/features/study_canvas/study_recovery_draft.dart)
+- [Flutter recovery store](../../app/lib/features/study_canvas/model/study_recovery_draft.dart)
 - [Canvas widget regression](../../app/test/study_canvas_ui_test.dart)

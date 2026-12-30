@@ -4,9 +4,9 @@ import '../../theme/tokens.dart';
 
 import 'package:flutter/material.dart';
 
-import 'reading_glow.dart';
-import 'study_card.dart';
-import 'study_document.dart';
+import 'readers/reading_glow.dart';
+import 'model/study_card.dart';
+import 'model/study_document.dart';
 
 const double _sidebarRadius = Corners.xl;
 

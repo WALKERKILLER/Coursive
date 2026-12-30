@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:coursive/features/study_canvas/pdf_selection.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/readers/pdf_selection.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:coursive/l10n/l10n.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';

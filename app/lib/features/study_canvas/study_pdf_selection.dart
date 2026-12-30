@@ -1,5 +1,5 @@
-import 'canvas_config.dart';
-import 'canvas_ports.dart';
+import 'scope/canvas_config.dart';
+import 'scope/canvas_ports.dart';
 import '../../core/ui_slots.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/markdown_editing.dart' show MarkdownToolbar;
@@ -14,8 +14,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import 'pdf_selection.dart';
-import 'study_document.dart';
+import 'readers/pdf_selection.dart';
+import 'model/study_document.dart';
 import 'study_plugin_ui.dart';
 
 enum _PaperAction { annotate, ask, link }

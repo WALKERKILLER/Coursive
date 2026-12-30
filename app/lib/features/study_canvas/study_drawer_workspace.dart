@@ -1,9 +1,9 @@
-import 'canvas_config.dart';
+import 'scope/canvas_config.dart';
 import '../../theme/prefs.dart';
 
 import 'package:provider/provider.dart';
 
-import 'canvas_ports.dart';
+import 'scope/canvas_ports.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/ui_fabric/fabric_chrome.dart';
@@ -16,10 +16,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'study_document.dart';
+import 'model/study_document.dart';
 import 'drawer_shortcuts.dart';
-import 'study_attachment.dart';
-import 'study_ink_cluster.dart';
+import 'model/study_attachment.dart';
+import 'ink/study_ink_cluster.dart';
 import 'study_snapshot_capture.dart' show captureInk;
 
 mixin CanvasDrawerWorkspace<W extends StatefulWidget> on CanvasDrawerBase<W> {

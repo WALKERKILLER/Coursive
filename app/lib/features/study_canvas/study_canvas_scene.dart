@@ -1,11 +1,11 @@
 import 'card_raster_boundary.dart';
-import 'canvas_commands.dart' show openCanvasCommands;
-import 'canvas_actions.dart' show canvasActions;
-import 'canvas_config.dart';
-import 'canvas_ports.dart';
-import 'canvas_tool_widgets.dart';
+import 'selection/canvas_commands.dart' show openCanvasCommands;
+import 'selection/canvas_actions.dart' show canvasActions;
+import 'scope/canvas_config.dart';
+import 'scope/canvas_ports.dart';
+import 'scope/canvas_tool_widgets.dart';
 import 'study_canvas_cards.dart';
-import 'study_widget_card.dart';
+import 'selection/study_widget_card.dart';
 import 'study_plugin_ui.dart';
 import '../../core/platform_drop_target.dart';
 import '../../core/ui_slots.dart';
@@ -14,7 +14,7 @@ import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/ui_fabric/fabric_chrome.dart' show FabricFrameScope;
 import 'retained_ink.dart';
-import 'canvas_snap.dart';
+import 'camera/canvas_snap.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -26,15 +26,15 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'study_agent_ui.dart';
-import 'study_canvas_paint.dart';
-import 'study_document.dart';
+import 'selection/study_agent_ui.dart';
+import 'scope/study_canvas_paint.dart';
+import 'model/study_document.dart';
 import 'study_drawer.dart';
-import 'study_edge_dock.dart';
+import 'scope/study_edge_dock.dart';
 import 'evidence_painter.dart';
-import 'study_interaction_widgets.dart';
-import 'study_viewport_culling.dart';
-import 'transient_transform_layer.dart';
+import 'selection/study_interaction_widgets.dart';
+import 'ink/study_viewport_culling.dart';
+import 'scope/transient_transform_layer.dart';
 
 class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
   SceneRenderer(super.canvasScope);

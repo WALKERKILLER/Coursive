@@ -7,9 +7,9 @@ import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import 'drawer_topic_panel.dart';
-import 'canvas_ports.dart';
-import 'study_citations.dart';
-import 'study_document.dart';
+import 'scope/canvas_ports.dart';
+import 'model/study_citations.dart';
+import 'model/study_document.dart';
 
 // Compare stable source coordinates. The same selection may acquire a new
 // temporary chip ID or a different field order after a save and reload.

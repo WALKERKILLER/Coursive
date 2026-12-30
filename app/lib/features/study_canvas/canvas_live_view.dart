@@ -1,7 +1,7 @@
 import 'dart:ui';
 
-import 'canvas_ports.dart';
-import 'study_document.dart';
+import 'scope/canvas_ports.dart';
+import 'model/study_document.dart';
 
 /// What the canvas shows, for [ScreenContext.attachCanvas]: identities and
 /// positions only, never text or strokes.

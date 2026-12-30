@@ -1,4 +1,4 @@
-import 'canvas_ports.dart';
+import 'scope/canvas_ports.dart';
 import '../../core/api.dart';
 import '../../core/models.dart' show MediaRef;
 import '../../core/format.dart';
@@ -13,8 +13,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'study_canvas_local_video.dart';
-import 'study_document.dart';
+import 'readers/study_canvas_local_video.dart';
+import 'model/study_document.dart';
 import 'study_pdf_selection.dart';
 
 const _linksPath = '/api/sources/links';

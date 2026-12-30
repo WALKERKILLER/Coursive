@@ -1,10 +1,10 @@
 import 'package:flutter/widgets.dart';
 
 import '../chat/chat_canvas_actions.dart';
-import 'canvas_ports.dart';
-import 'study_ui_fabric_bridge.dart';
-import 'study_card.dart';
-import 'study_content.dart';
+import 'scope/canvas_ports.dart';
+import 'selection/study_ui_fabric_bridge.dart';
+import 'model/study_card.dart';
+import 'model/study_content.dart';
 import 'study_evidence.dart';
 
 class CanvasChatActions implements ChatCanvasActions {

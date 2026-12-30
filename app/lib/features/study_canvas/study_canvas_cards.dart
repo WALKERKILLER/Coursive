@@ -1,13 +1,13 @@
 import 'package:flutter/foundation.dart';
 import '../../widgets/ui_fabric/fabric_chrome.dart';
-import 'reference_picker.dart';
-import 'anchor_hotspot.dart';
-import 'canvas_action_menu.dart';
-import 'canvas_actions.dart';
-import 'canvas_config.dart';
-import 'canvas_pointer_policy.dart';
-import 'canvas_ports.dart';
-import 'canvas_tool_widgets.dart';
+import 'readers/reference_picker.dart';
+import 'selection/anchor_hotspot.dart';
+import 'selection/canvas_action_menu.dart';
+import 'selection/canvas_actions.dart';
+import 'scope/canvas_config.dart';
+import 'model/canvas_pointer_policy.dart';
+import 'scope/canvas_ports.dart';
+import 'scope/canvas_tool_widgets.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
@@ -18,11 +18,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'study_audio.dart';
-import 'study_card.dart';
-import 'study_document.dart';
-import 'study_pdf_column.dart';
-import 'study_transform.dart';
-import 'study_widget_card.dart';
+import 'model/study_card.dart';
+import 'model/study_document.dart';
+import 'model/study_pdf_column.dart';
+import 'model/study_transform.dart';
+import 'selection/study_widget_card.dart';
 import '../player/video_recovery.dart';
 
 /// Blend the section color towards the theme ink until its label remains

@@ -14,9 +14,9 @@ import 'package:coursive/features/schedule/schedule_store.dart';
 import 'package:coursive/core/study_reference.dart';
 import 'package:coursive/features/player/lecture_player.dart';
 import 'package:coursive/features/player/recording_page_builder.dart';
-import 'package:coursive/features/study_canvas/document_lecture_links.dart';
+import 'package:coursive/features/study_canvas/model/document_lecture_links.dart';
 import 'package:coursive/features/study_canvas/study_canvas.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:coursive/widgets/timestamp_links.dart';
 

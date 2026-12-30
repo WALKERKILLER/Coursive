@@ -5,13 +5,13 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
-import 'anchor_graph.dart';
+import 'model/anchor_graph.dart';
 import '../../core/reference_navigation.dart';
 import '../../core/study_reference.dart' show CanvasRef;
-import 'canvas_config.dart';
-import 'canvas_ports.dart';
-import 'study_document.dart';
-import 'text_fingerprint.dart';
+import 'scope/canvas_config.dart';
+import 'scope/canvas_ports.dart';
+import 'model/study_document.dart';
+import 'model/text_fingerprint.dart';
 
 typedef _Peek = ({AnchorLink edge, Offset position, bool drawer});
 

@@ -1,8 +1,8 @@
-import 'canvas_config.dart';
-import 'canvas_ports.dart';
+import 'scope/canvas_config.dart';
+import 'scope/canvas_ports.dart';
 import 'study_viewport.dart';
-import 'canvas_camera_motion.dart';
-import 'canvas_dynamics.dart' show centeredCardView;
+import 'camera/canvas_camera_motion.dart';
+import 'camera/canvas_dynamics.dart' show centeredCardView;
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -12,9 +12,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'study_card.dart';
-import 'study_document.dart';
-import 'study_viewport_culling.dart';
+import 'model/study_card.dart';
+import 'model/study_document.dart';
+import 'ink/study_viewport_culling.dart';
 
 class ViewportController extends ViewportBase with StudyViewport {
   ViewportController(super.canvasScope);

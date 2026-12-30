@@ -6,8 +6,8 @@ import '../../core/api.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/ui_fabric/fabric_chrome.dart';
-import 'study_citations.dart';
-import 'study_document.dart';
+import 'model/study_citations.dart';
+import 'model/study_document.dart';
 
 enum TopicTarget { card, note, archive }
 

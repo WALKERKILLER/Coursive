@@ -10,7 +10,7 @@ import 'package:coursive/core/plugins.dart';
 import 'package:coursive/core/ui_slots.dart';
 import 'package:coursive/features/plugins/plugin_actions.dart';
 import 'package:coursive/features/plugins/plugin_contributions.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:coursive/features/study_canvas/study_document.dart';
-import 'package:coursive/features/study_canvas/study_shape_tail.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/features/study_canvas/ink/study_shape_tail.dart';
 import 'package:coursive/features/player/dock_document.dart' show DockPageErase;
 
 import 'dart:io';

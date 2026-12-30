@@ -1,6 +1,6 @@
 import 'package:coursive/core/study_reference.dart';
 import 'package:coursive/features/study_canvas/drawer_topics.dart';
-import 'package:coursive/features/study_canvas/study_content.dart';
+import 'package:coursive/features/study_canvas/model/study_content.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

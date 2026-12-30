@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../widgets/coursive_markdown.dart';
-import '../study_canvas/study_card.dart';
+import '../study_canvas/model/study_card.dart';
 
 typedef PaperTile = ({Rect region, Uint8List bytes});
 typedef PaperLayout = ({double height, List<PaperTile> tiles});

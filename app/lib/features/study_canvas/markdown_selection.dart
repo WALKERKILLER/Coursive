@@ -1,8 +1,8 @@
-import 'anchor_graph.dart';
-import 'anchor_hotspot.dart';
-import 'canvas_config.dart';
-import 'canvas_pointer_policy.dart';
-import 'canvas_ports.dart';
+import 'model/anchor_graph.dart';
+import 'selection/anchor_hotspot.dart';
+import 'scope/canvas_config.dart';
+import 'model/canvas_pointer_policy.dart';
+import 'scope/canvas_ports.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/reading_selection_menu.dart';
@@ -13,16 +13,16 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'markdown_passage_locator.dart';
+import 'model/markdown_passage_locator.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:val_latex_flutter/val_latex_flutter.dart' hide Segment;
 
-import 'study_document.dart';
+import 'model/study_document.dart';
 import 'study_pdf_selection.dart';
-import 'text_fingerprint.dart';
+import 'model/text_fingerprint.dart';
 
 /// Native selection offsets address rendered text. Only a verified, literal
 /// source match is an exact UTF-16 range the daemon may slice.

@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import '../../core/app_state.dart';
 import '../../l10n/app_localizations.dart';
 import '../library/canvas_navigation.dart';
-import '../study_canvas/canvas_toolbar_layout.dart';
+import '../study_canvas/scope/canvas_toolbar_layout.dart';
 import '../../widgets/states.dart';
 
 /// Surfaces pending requests even when the app started without a canvas.

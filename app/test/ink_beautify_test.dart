@@ -5,11 +5,11 @@ import 'dart:ui';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:coursive/features/study_canvas/study_document.dart';
-import 'package:coursive/features/study_canvas/ink_centerlines.dart';
-import 'package:coursive/features/study_canvas/ink_fit.dart';
-import 'package:coursive/features/study_canvas/ink_review_request.dart';
-import 'package:coursive/features/study_canvas/study_transform.dart';
+import 'package:coursive/features/study_canvas/model/study_document.dart';
+import 'package:coursive/features/study_canvas/ink/ink_centerlines.dart';
+import 'package:coursive/features/study_canvas/ink/ink_fit.dart';
+import 'package:coursive/features/study_canvas/ink/ink_review_request.dart';
+import 'package:coursive/features/study_canvas/model/study_transform.dart';
 import 'package:coursive/features/export/export_snapshot.dart';
 import 'package:coursive/features/export/canvas_scene_renderer.dart';
 
