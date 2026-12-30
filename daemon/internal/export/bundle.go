@@ -3,16 +3,23 @@ package export
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"sort"
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 )
 
+const maxBundleEntries = 100_000
+
 func writeBundle(ctx context.Context, w io.Writer, title, mode string, metadata map[string][]byte, files map[string]func() (io.ReadCloser, error)) (string, error) {
+	if len(metadata) < 0 || len(files) < 0 || len(metadata) > maxBundleEntries || len(files) > maxBundleEntries {
+		return "", errors.New("bundle entry limit exceeded")
+	}
+	totalCap := len(metadata) + len(files)
 	var err error
 	bundle := canvasfiles.NewBundleWriter(w, title, mode)
-	names := make([]string, 0, len(metadata)+len(files))
+	names := make([]string, 0, totalCap)
 	for name := range metadata {
 		names = append(names, name)
 	}
