@@ -6,6 +6,7 @@ import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/l10n/l10n.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/study_canvas.dart' as fixture;
@@ -63,6 +64,22 @@ Future<void> _select(WidgetTester t, {PointerDeviceKind kind=PointerDeviceKind.m
   await g.moveTo(at(.55));
   await g.up();
   await t.pumpAndSettle();
+}
+
+/// Asks about the selection and returns what the question is bound to.
+Future<Map> _asked(WidgetTester t, _Api api) async {
+  api.selection = null;
+  await t.tap(find.text(l10n.studyAskAI).last);
+  await t.pumpAndSettle();
+  return api.selection!;
+}
+
+/// The framed part, relative to the page.
+Rect? _region(Map query) {
+  final region = (query['selection'] as Map)['region'] as List?;
+  if (region == null) return null;
+  final [x, y, w, h] = region.cast<double>();
+  return Rect.fromLTWH(x, y, w, h);
 }
 
 void main() {
@@ -290,19 +307,83 @@ void main() {
     expect(api.uploadedSnapshot, isNull);
     await fixture.close(t);
   });
-  testWidgets(
-    'scans offer guidance and the ink tool removes the selection layer',
-    (t) async {
+  testWidgets('dragging on a scan frames that part of the page', (t) async {
+    for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.stylus, PointerDeviceKind.touch]) {
       final api = _Api()..scan = true;
-      await fixture.open(t, api);
-      await _select(t);
-      expect(find.textContaining(l10n.studyPdfScanHint), findsOneWidget);
-      await t.pump(const Duration(seconds: 6));
+      final key = await fixture.open(t, api);
+      final d = key.currentState!.document!, before = d.cards.single.rect;
+      final page = t.getRect(find.byKey(const ValueKey('pdf-selection/pdf/2')));
+      Offset at(double x, double y) => page.topLeft + Offset(x * page.width, y * page.height);
+      final g = await t.startGesture(at(.2, .3), kind: kind);
+      if (kind == PointerDeviceKind.touch) await t.pump(kLongPressTimeout + kPressTimeout);
+      await g.moveTo(at(.4, .4));
+      await t.pump();
+      await g.moveTo(at(.6, .7));
+      await t.pump();
+      await g.up();
       await t.pumpAndSettle();
-      await t.tap(find.byKey(const ValueKey('study-tool-pen')));
-      await t.pumpAndSettle();
-      expect(find.byType(PdfTextSurface), findsNothing);
+      final query = await _asked(t, api);
+      expect(query['objects'], ['pdf'], reason: 'the question names its source');
+      expect(_region(query), rectMoreOrLessEquals(const Rect.fromLTWH(.2, .3, .4, .4), epsilon: .01), reason: '$kind');
+      expect(d.cards.single.rect, before);
       await fixture.close(t);
-    },
-  );
+    }
+  });
+  testWidgets('the header of a scan still moves the card', (t) async {
+    final key = await fixture.open(t, _Api()..scan = true);
+    final d = key.currentState!.document!, before = d.cards.single.rect;
+    final page = t.getRect(find.byKey(const ValueKey('pdf-selection/pdf/2')));
+    final g = await t.startGesture(
+      Offset(page.left + page.width * .4, t.getTopLeft(find.byKey(const ValueKey('study-input'))).dy +
+          (before.top + 12) * d.zoom + d.camera.dy),
+      kind: PointerDeviceKind.mouse,
+    );
+    await g.moveBy(const Offset(30, 0));
+    await t.pump();
+    await g.moveBy(const Offset(30, 0));
+    await g.up();
+    await t.pumpAndSettle();
+    expect(d.cards.single.rect.left, greaterThan(before.left));
+    expect(find.byKey(const ValueKey('study-selection-bar')), findsNothing);
+    await fixture.close(t);
+  });
+  testWidgets('a lasso inside a page keeps its area, one across the edge picks the card', (t) async {
+    final api = _Api();
+    final key = await fixture.open(t, api);
+    final d = key.currentState!.document!, card = d.cards.single;
+    await t.tap(find.byKey(const ValueKey('study-tool-region')));
+    await t.pumpAndSettle();
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    Future<void> frame(Rect world) async {
+      final a = origin + world.topLeft * d.zoom + d.camera, b = origin + world.bottomRight * d.zoom + d.camera;
+      final g = await t.startGesture(a, kind: PointerDeviceKind.stylus);
+      for (final p in [Offset(b.dx, a.dy), b, Offset(a.dx, b.dy)]) {
+        await g.moveTo(p);
+        await t.pump();
+      }
+      await g.up();
+      await t.pumpAndSettle();
+    }
+
+    final inside = Rect.fromCenter(center: card.rect.center, width: 160, height: 90);
+    await frame(inside);
+    final part = await _asked(t, api);
+    expect(part['objects'], ['pdf']);
+    expect(_region(part)!.width, closeTo(160 / card.rect.width, .01));
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    await frame(Rect.fromLTRB(card.rect.right - 60, card.rect.center.dy - 40, card.rect.right + 40, card.rect.center.dy));
+    final whole = await _asked(t, api);
+    expect(whole['objects'], ['pdf']);
+    expect(_region(whole), isNull);
+    await fixture.close(t);
+  });
+  testWidgets('the ink tool removes the selection layer', (t) async {
+    await fixture.open(t, _Api());
+    expect(find.byType(PdfTextSurface), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('study-tool-pen')));
+    await t.pumpAndSettle();
+    expect(find.byType(PdfTextSurface), findsNothing);
+    await fixture.close(t);
+  });
 }

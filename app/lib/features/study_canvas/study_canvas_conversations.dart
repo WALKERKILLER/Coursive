@@ -165,7 +165,8 @@ class DrawerController extends DrawerBase with StudyAgentUI, StudyAssistant, Stu
           }
         }
         final selected = sources.whereType<Map>().where((a) => a['objectId'] == card.id).firstOrNull;
-        final page = a?.page ?? (card.type == 'pdfdoc' ? card.page : 0);
+        final region = selection is Map ? selection['region'] : null;
+        final page = a?.page ?? (card.type == 'pdfdoc' || region != null ? card.page : 0);
         final label = canvasScope.scene.cardHeader(card);
         focus.add({
           'id': studyId(),
@@ -175,7 +176,10 @@ class DrawerController extends DrawerBase with StudyAgentUI, StudyAssistant, Stu
           if (a != null)
             'anchor': a.json()
           else if (page > 0)
-            'anchor': StudyAnchor(id: studyId(), objectId: card.id, kind: 'pdf', page: page).json()
+            'anchor': {
+              ...StudyAnchor(id: studyId(), objectId: card.id, kind: 'pdf', page: page).json(),
+              'region': ?region,
+            }
           else
             'anchor': ?selected,
           if (a != null && a.quote.isNotEmpty)

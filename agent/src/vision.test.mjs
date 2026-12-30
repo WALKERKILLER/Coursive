@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { seeCanvasImages, VisionFailure } from "./vision.mjs";
+import { chatError, seeCanvasImages, VisionFailure } from "./vision.mjs";
 import { UsageLedger } from "./usage.mjs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -18,6 +18,7 @@ test("vision failures retain only actionable categories and numeric status in th
     ["length",{stopReason:"length",content:[{type:"text",text:"private-payload"}]}],
     ["cancelled",{stopReason:"aborted"}],
     ["unavailable",null],
+    ["unsupported",{stopReason:"error",errorMessage:"400 unknown variant `image_url`, expected `text` private-payload"},400],
     ["network",new Error("fetch failed private-payload")],
     ["service",{stopReason:"error",errorMessage:"private-payload"}],
   ]) {
@@ -32,4 +33,10 @@ test("vision failures retain only actionable categories and numeric status in th
     assert.equal(entry.status_code,status);
   }
   assert.doesNotMatch(await readFile(join(dir,"usage.jsonl"),"utf8"),/private-payload/);
+});
+
+test("a chat model that refuses an image says so", () => {
+  for (const message of ["No endpoints found that support image input", "This model does not support images", "400: image_url is not supported by this model"])
+    assert.match(chatError(message), /不接受图片/, message);
+  for (const message of ["429 rate limit", "overloaded", null]) assert.equal(chatError(message), message);
 });

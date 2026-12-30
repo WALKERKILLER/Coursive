@@ -103,6 +103,7 @@ class PdfTextSurface extends StatefulWidget {
     required this.load,
     required this.toolbar,
     required this.unavailable,
+    this.onFrame,
   });
   final String cardId;
   final int page;
@@ -114,6 +115,10 @@ class PdfTextSurface extends StatefulWidget {
   )
   toolbar;
   final void Function(bool empty) unavailable;
+
+  /// Takes the dragged area of a page without a text layer, as two opposite
+  /// global corners.
+  final void Function(Offset from, Offset to)? onFrame;
   @override
   State<PdfTextSurface> createState() => _PdfTextSurfaceState();
 }
@@ -136,13 +141,24 @@ class _PdfTextSurfaceState extends State<PdfTextSurface> {
   Offset? _from, _to;
   PdfTextGeometry? _geometry;
   SelectionContext? _value;
+  Rect? _frame;
   bool _ended = false;
 
   void _cancel() {
     _menu.remove();
     _epoch++;
     _from = null;
-    if (_value != null) setState(() => _value = null);
+    if (_value != null || _frame != null) setState(() => _value = _frame = null);
+  }
+
+  void _drawFrame(RenderBox box, void Function(Offset from, Offset to) onFrame) {
+    final sheet = Offset.zero & box.size;
+    Offset inside(Offset p) => Offset(p.dx.clamp(0, sheet.right), p.dy.clamp(0, sheet.bottom));
+    final from = inside(_from!), to = inside(_to!);
+    setState(() => _frame = _ended ? null : Rect.fromPoints(from, to));
+    if (!_ended) return;
+    _from = null;
+    onFrame(box.localToGlobal(from), box.localToGlobal(to));
   }
 
   Future<void> _start(Offset p) async {
@@ -164,6 +180,7 @@ class _PdfTextSurfaceState extends State<PdfTextSurface> {
     final geometry = _geometry;
     if (geometry == null || _from == null) return;
     final box = context.findRenderObject() as RenderBox;
+    if (widget.onFrame case final onFrame? when geometry.isEmpty) return _drawFrame(box, onFrame);
     final selection = geometry.select(
       widget.cardId,
       widget.page,
@@ -236,6 +253,7 @@ class _PdfTextSurfaceState extends State<PdfTextSurface> {
           child: CustomPaint(
             painter: _SelectionPaint(
               _value,
+              _frame,
               Theme.of(context).colorScheme.primary.withValues(alpha: .24),
             ),
           ),
@@ -248,13 +266,15 @@ class _PdfTextSurfaceState extends State<PdfTextSurface> {
 }
 
 class _SelectionPaint extends CustomPainter {
-  const _SelectionPaint(this.value, this.color);
+  const _SelectionPaint(this.value, this.frame, this.color);
   final SelectionContext? value;
+  final Rect? frame;
   final Color color;
   @override
   void paint(Canvas canvas, Size size) {
-    if (value == null) return;
     final paint = Paint()..color = color;
+    if (frame != null) canvas.drawRect(frame!, paint);
+    if (value == null) return;
     for (final r in value!.toJson()['rects'] as List) {
       canvas.drawRect(
         Rect.fromLTWH(
@@ -270,7 +290,7 @@ class _SelectionPaint extends CustomPainter {
 
   @override
   bool shouldRepaint(_SelectionPaint old) =>
-      value != old.value || color != old.color;
+      value != old.value || frame != old.frame || color != old.color;
 }
 
 /// Use native glyphs only when their non-space sequence matches the daemon

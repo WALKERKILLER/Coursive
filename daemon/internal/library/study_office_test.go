@@ -32,8 +32,8 @@ func TestPlacedOfficeAndGenericOriginalSurviveCardRemoval(t *testing.T) {
 			t.Fatal(err)
 		}
 		c := place.Objects[0]
-		if c.Type != "text" || (name == "lecture.pptx" && c.Generation != "office-original") || (name == "attachment.bin" && c.Generation != "file-original") {
-			t.Fatalf("unexpected card %s", c.Generation)
+		if (name == "lecture.pptx" && c.Type != "pdfdoc") || (name == "attachment.bin" && (c.Type != "text" || c.Generation != "file-original")) {
+			t.Fatalf("unexpected card %s %s", c.Type, c.Generation)
 		}
 		doc.Objects = append(doc.Objects, c)
 	}

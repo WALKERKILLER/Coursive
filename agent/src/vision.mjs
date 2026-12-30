@@ -47,6 +47,7 @@ async function saveCache() {
 
 const visionHints = {
   auth: "识图账号授权失效，请在设置中重新连接对应账号。",
+  unsupported: "当前模型不接受图片。请换用支持图像的模型，或在设置中为文字模型配置识图模型。",
   unavailable: "请在设置中选择支持图像的模型或配置识图模型。",
   timeout: "识图请求超时，请检查网络后重试。",
   network: "暂时无法连接识图服务，请检查网络后重试。",
@@ -62,6 +63,14 @@ export class VisionFailure extends Error {
     this.category = category;
     this.status = status;
   }
+}
+
+// Providers word this differently, but name the input and that it is refused.
+const REFUSES_IMAGES = /(?:image|vision|multi-?modal)[^.\n]{0,80}(?:not (?:support|allow|accept)|unsupported|only supported)|(?:not support|unsupported|unknown variant|no endpoints found)[^.\n]{0,80}(?:image|vision)/i;
+
+/** The chat error to show: a refused image explains itself, the rest stays. */
+export function chatError(message) {
+  return REFUSES_IMAGES.test(message ?? "") ? visionHints.unsupported : message;
 }
 
 // Provider errors can contain request bodies, headers or account details.
@@ -80,6 +89,7 @@ function failure(error, signal) {
   else if ([401,403].includes(status) || /oauth|invalid.grant|unauthorized|expired.token|token.expired|invalid.api.key|鉴权|授权过期/i.test(message)) category = "auth";
   else if (status === 429 || /rate.limit|too many requests/i.test(message)) category = "rate_limit";
   else if ([408,504].includes(status) || /timeout|timed out|ETIMEDOUT/i.test(message)) category = "timeout";
+  else if (REFUSES_IMAGES.test(message)) category = "unsupported";
   else if (error?.stopReason === "aborted") category = "cancelled";
   else if (/network|fetch failed|ECONN|ENOTFOUND|offline|socket|EAI_AGAIN/i.test(message)) category = "network";
   return new VisionFailure(category, http);
