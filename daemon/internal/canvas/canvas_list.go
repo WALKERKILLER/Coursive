@@ -388,6 +388,14 @@ type canvasRef struct {
 	metaUpdated                              int64
 }
 
+// scope marks ctx so that ref.raw resolves as this canvas and not as a lecture.
+func (ref canvasRef) scope(ctx context.Context) context.Context {
+	if ref.kind == "notebook" {
+		return StandaloneContext(ctx, ref.raw)
+	}
+	return ctx
+}
+
 // CompareCanvasCourses makes an approval and its undo conditional on the
 // membership that was shown. Preserve concurrent edits to other metadata.
 func (l *Service) CompareCanvasCourses(ctx context.Context, id string, before, after []string) error {

@@ -75,14 +75,16 @@ const canvasRunner = new CanvasRunner(pipeline, { drawerMemory:async(canvas,cour
   if(text)entries.push({path,provenance:"历史学习记忆（非原始证据，不可直接签发引用标记）",text:text.replace(/<!-- canvas-signal [^>]*-->/g,"").slice(0,1000)});
  }
  return entries;
-}, learningContext: async (lectureId, includeCourse) => ({
+}, learningContext: async courses => ({
 	preferences: (await memory.current("preferences.md"))?.slice(0, 2500),
 	recall: async scope => {
 		if (scope === "profile") return (await memory.current("profile.md"))?.slice(0, 2500);
-		if (scope !== "course" || !includeCourse) return "";
-		const lecture = await api("GET", "/api/lectures/" + encodeURIComponent(lectureId));
-		const path = courseMemoryPath(lecture?.course?.id);
-		return path ? (await memory.current(path))?.slice(0, 2500) : "";
+		if (scope !== "course" || !courses) return "";
+		const texts = await Promise.all((await courses()).map(id => {
+			const path = courseMemoryPath(id);
+			return path ? memory.current(path) : "";
+		}));
+		return texts.filter(Boolean).join("\n\n").slice(0, 2500);
 	},
 }) });
 /** The app's preferences (registry keys only), pushed with PUT /app-state. */

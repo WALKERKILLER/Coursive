@@ -44,3 +44,25 @@ test("a rendered selection can recover the verified timestamp directly below it"
   assert.deepEqual(await c.linked(markdown.replace("q=example","q=wrong"),selection),[]);
   assert.deepEqual(await c.linked(markdown.replace("lecture/N","lecture/Z"),selection),[]);
 });
+
+test("a canvas without a lecture reads the courses it is linked to", async () => {
+  let linked = ["C", "D"];
+  const responses = {
+    "/api/courses/C/lectures": {lectures:[{id:"L",segments:1}]},
+    "/api/courses/D/lectures": {lectures:[{id:"M",segments:1}]},
+    "/api/library/catalog?course_id=C": [{course_id:"C",lecture_id:"L",file_type:"pdf",name:"讲义"},{course_id:"C",file_type:"pptx",name:"课件"}],
+    "/api/library/catalog?course_id=D": [],
+    "/api/lectures/L/transcript": [{start_ms:0,end_ms:2000,text:"进程共享地址空间。"}],
+    "/api/lectures/M/transcript": [{start_ms:0,end_ms:2000,text:"极限的定义。"}],
+  };
+  const open = () => new ClassroomContext(async (_,url) => url === "/api/canvases/nb" ? {pack_ids:linked} : responses[url] ?? assert.fail(url),
+    undefined, async (_,sources) => sources, null, "/api/canvases/nb");
+  const context = open(), inventory = await context.inventory();
+  assert.deepEqual(inventory.lectures.map(l => l.id),["L","M"]);
+  assert.deepEqual([inventory.materials,inventory.shared_slides.map(f => f.name)],[[],["课件"]]);
+  assert.deepEqual((await context.inventory("L")).materials.map(f => f.name),["讲义"]);
+  assert.deepEqual((await context.find("极限","极限")).map(h => h.lectureId),["M"]);
+  await assert.rejects(context.inventory("other"),/不属于/);
+  linked = [];
+  await assert.rejects(open().inventory(),/没有关联课程/);
+});
