@@ -443,6 +443,8 @@ func (s *Server) appTool(w http.ResponseWriter, r *http.Request) {
 func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) (any, error) {
 	name := r.PathValue("tool")
 	switch name {
+	case "ui_snapshot":
+		return s.externalSnapshot(w, r, g)
 	case "create_course", "create_lecture":
 		return s.courseTool(w, r, g, name)
 	case "attach_lecture_materials":

@@ -583,8 +583,10 @@ class _PlayerPageState extends State<PlayerPage> {
           child: ReportScreen(
             value: {
               'screen': l10n.screenPlayer,
+              'page': _canvasMode ? 'canvas' : 'lecture',
               'lecture_id': widget.lectureId,
               if (_canvasMode) 'study_canvas': 'yes',
+              if (_canvasMode && l != null && l.canvasId.isNotEmpty) 'canvas_id': l.canvasId,
               if (l != null) 'lecture': '${l.date} ${l.shortTitle}',
               if (ctl.course != null) 'course': ctl.course!.title,
               if (ctl.course != null) 'course_id': ctl.course!.id,

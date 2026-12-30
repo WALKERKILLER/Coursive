@@ -35,6 +35,8 @@ class _CoursewarePlayer implements PlayerHandle {
   @override
   int positionMs = 0;
   @override
+  bool get playing => false;
+  @override
   void seekTo(int ms) => positionMs = ms;
 }
 

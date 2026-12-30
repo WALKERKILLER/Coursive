@@ -188,7 +188,9 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   final buffer = ValueNotifier(Duration.zero);
 
   Duration duration = Duration.zero;
-  bool playing = false, buffering = false, boosting = false;
+  @override
+  bool playing = false;
+  bool buffering = false, boosting = false;
   double rate = 1, volume = 100;
   String? error;
 

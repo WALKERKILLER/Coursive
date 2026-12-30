@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/prefs.dart';
+import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
 import '../study_canvas/study_canvas.dart';
 import '../study_canvas/study_canvas_surface.dart';
@@ -192,22 +193,30 @@ class _NotebookPageState extends State<_NotebookPage> {
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop && !leaving && !(canvas.currentState?.returnFromSource() ?? false)) close();
     },
-    child: Scaffold(
-      body: StudyCanvasSurface(
-        prefs: context.watch<UiPrefs>(),
-        child: StudyCanvas.notebook(
-          pdfLibraryRoot: context.read<AppState>().daemon.libraryRoot,
-          key: canvas,
-          api: widget.api,
-          id: widget.id,
-          name: widget.title,
-          initialCardId: widget.initialCardId,
-          initialFiles: widget.files,
-          onNewCanvas: () async {
-            if (await canvas.currentState?.flush() != true || !context.mounted) return;
-            await createBlankCanvas(context, '');
-          },
-          onBack: close,
+    child: ReportScreen(
+      value: {
+        'screen': l10n.documentCanvas,
+        'page': 'canvas',
+        'canvas_id': widget.id,
+        if (widget.title.isNotEmpty) 'canvas': widget.title,
+      },
+      child: Scaffold(
+        body: StudyCanvasSurface(
+          prefs: context.watch<UiPrefs>(),
+          child: StudyCanvas.notebook(
+            pdfLibraryRoot: context.read<AppState>().daemon.libraryRoot,
+            key: canvas,
+            api: widget.api,
+            id: widget.id,
+            name: widget.title,
+            initialCardId: widget.initialCardId,
+            initialFiles: widget.files,
+            onNewCanvas: () async {
+              if (await canvas.currentState?.flush() != true || !context.mounted) return;
+              await createBlankCanvas(context, '');
+            },
+            onBack: close,
+          ),
         ),
       ),
     ),

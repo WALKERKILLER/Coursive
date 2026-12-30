@@ -37,5 +37,6 @@ export const appTools=[
  tool("read_material_passage","Read UTF-16 text coordinates of a canvas material and obtain a source token.",{canvas_id:str,path:str,offset:num,limit:num,expected_fingerprint:str},["canvas_id","path"]),
  tool("create_canvas","Create a canvas. Pass open_in_app=false to keep the current view.",{title:str,course_id:str,open_in_app:{type:"boolean"},...write},["title"]),
  tool("open_canvas","Open a target under the configured trust policy. Poll get_action_status for its foreground binding.",{canvas_id:str,...write},["canvas_id"]),
+ tool("ui_snapshot","Read what the learner is looking at now: the open canvas, selected cards, document page and playback time. Lists only canvases you may read. Pass the epoch you last saw as expected_epoch; state is stale when that view has changed.",{expected_epoch:str}),
  tool("get_action_status","Read the state and receipt of a request from this session.",{request_id:str},["request_id"]),
 ];

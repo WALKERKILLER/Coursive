@@ -33,6 +33,7 @@ mixin StudyViewport on ViewportBase {
     viewportTimer?.cancel();
     viewportTimer = Timer(const Duration(milliseconds: 800), () {
       saveViewport();
+      if (mounted) canvasScope.mount.viewChanged();
       if (mounted && canvasScope.repository.externalAttached) {
         unawaited(canvasScope.repository.touchExternalDesk());
       }

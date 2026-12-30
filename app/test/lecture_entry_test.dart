@@ -19,6 +19,8 @@ class _Playing implements PlayerHandle {
   @override
   int positionMs = 42000;
   @override
+  bool get playing => false;
+  @override
   void seekTo(int ms) => positionMs = ms;
 }
 

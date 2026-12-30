@@ -3,7 +3,7 @@ name: coursive-canvas
 description: Use for Coursive canvas navigation, cited study cards, terms and card connections. Works with the authorized local desk session.
 ---
 
-Read `canvas_map` for visible cards, editable layers and the current base. If the app is closed, explain that Coursive must be opened for local reads. If a grant is missing, use `list_canvases` and `open_canvas` for the requested workspace. Wait for `get_action_status` to confirm the binding.
+Read `canvas_map` for visible cards, editable layers and the current base. If the app is closed, explain that Coursive must be opened for local reads. If a grant is missing, use `list_canvases` and `open_canvas` for the requested workspace. Wait for `get_action_status` to confirm the binding. When the user says "this page" or "this card", read `ui_snapshot` for the selected cards and the open document page.
 
 Use `search_library` to find a page or millisecond range. Inspect the original with `read_material_page` for each one-based page or `read_transcript` for a bounded time interval. Cite only a source token from the current session.
 

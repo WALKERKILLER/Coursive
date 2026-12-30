@@ -611,6 +611,7 @@ class SceneRenderer extends SceneBase with CanvasCards, StudyPlugins {
     return ValueListenableBuilder(
       valueListenable: canvasScope.edits.selectionTransform.controls,
       builder: (_, _, _) {
+        canvasScope.mount.viewChanged();
         // Retain the existing menu through a translation, but do not
         // create one on first contact. Editing content rebuilds this scope.
         final direct =

@@ -131,6 +131,9 @@ abstract interface class CanvasMount implements TickerProvider {
   BuildContext get context;
   bool get mounted;
   void update(VoidCallback action);
+
+  /// The selection, page or viewport may differ from what was last reported.
+  void viewChanged();
   void toast(String message, {ToastKind kind});
   Future<bool> flush({bool commitEditor, bool allowLocalRecovery});
 }

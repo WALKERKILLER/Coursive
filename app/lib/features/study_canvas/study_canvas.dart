@@ -1,4 +1,5 @@
 import '../../core/api.dart';
+import '../../core/app_state.dart' show ScreenContext;
 import '../../core/clipboard_files.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
@@ -6,6 +7,7 @@ import '../player/lecture_player.dart';
 import '../player/pdf_dock.dart';
 import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;
 import 'canvas_config.dart';
+import 'canvas_live_view.dart';
 import 'canvas_workspace.dart';
 import 'canvas_portal.dart';
 export 'canvas_config.dart';
@@ -17,6 +19,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart' show ReadContext;
 
 import 'study_document.dart';
 export 'material_shelf.dart' show StudyAsset;
@@ -160,6 +163,8 @@ class StudyCanvasState extends State<StudyCanvas>
   @override
   void update(VoidCallback action) => setState(action);
   @override
+  void viewChanged() => _screen?.canvasChanges.value++;
+  @override
   void initState() {
     super.initState();
     _detachLibrary = widget.api.leases.register(
@@ -174,6 +179,7 @@ class StudyCanvasState extends State<StudyCanvas>
       release: _canvasScope.reader.papers.releaseForLibrarySwitch,
     );
     WidgetsBinding.instance.addObserver(this);
+    _screen = context.read<ScreenContext?>()?..attachCanvas(this, widget.canvasId, () => liveCanvasView(_canvasScope));
     unawaited(ClipboardAvailability.refresh());
     widget.player?.position.addListener(_canvasScope.media.lessonPosition);
     if (widget.player?.playing == true || widget.playheadMs > 0) {
@@ -314,10 +320,12 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   late final void Function() _detachLibrary;
+  ScreenContext? _screen;
   @override
   void dispose() {
     _canvasScope.drawer.endConversations();
     _detachLibrary();
+    _screen?.detachCanvas(this);
     unawaited(widget.api.flushSync());
     widget.player?.position.removeListener(_canvasScope.media.lessonPosition);
     _canvasScope.media.lecturePosition.dispose();
