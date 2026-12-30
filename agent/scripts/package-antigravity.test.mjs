@@ -22,7 +22,7 @@ test(
 		const config = JSON.parse(await read("mcp_config.json")).mcpServers.desk;
 		assert.equal(config.command, "node");
 		assert.ok((await read("rules/AGENTS.md")).trim().split("\n").length <= 10);
-		for (const name of ["coursive-canvas", "coursive-4layer-review"]) {
+		for (const name of ["coursive-canvas", "coursive-cli", "coursive-4layer-review"]) {
 			const instructions = await read("skills/" + name + "/SKILL.md");
 			assert.ok(instructions.startsWith("---\nname: " + name + "\n"));
 			assert.doesNotMatch(
@@ -30,6 +30,8 @@ test(
 				/link_anchor|upsert_term_card|bind_canvas_course|request_lecture_transcribe|read_material_pages_batch/,
 			);
 		}
+		const help = execFileSync(process.execPath, [join(root, "scripts/cli.mjs"), "help"], { encoding: "utf8" });
+		assert.match(help, /find \[words\]/);
 		const script = config.args[0].replace("$" + "{PLUGIN_ROOT}", root);
 		const proc = spawn(process.execPath, [script], {
 			cwd: home,

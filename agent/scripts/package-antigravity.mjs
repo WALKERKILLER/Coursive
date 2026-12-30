@@ -19,6 +19,7 @@ export async function packageAntigravity(destination) {
 		"rules/AGENTS.md",
 		"scripts/bridge.mjs",
 		"skills/coursive-canvas/SKILL.md",
+		"skills/coursive-cli/SKILL.md",
 		"skills/coursive-4layer-review/SKILL.md",
 	]) {
 		await copy(join(source, path), path);
@@ -30,6 +31,7 @@ export async function packageAntigravity(destination) {
 	const manifest = JSON.parse(await readFile(join(source, "plugin.json"), "utf8"));
 	await writeFile(join(destination, "plugin.json"), JSON.stringify({ ...manifest, logo }, null, 2) + "\n");
 	for (const name of [
+		"cli",
 		"desk-mcp",
 		"desk-modules",
 		"desk-tools",
