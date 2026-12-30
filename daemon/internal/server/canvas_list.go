@@ -37,15 +37,45 @@ func (s *Server) listCanvases(w http.ResponseWriter, r *http.Request) (any, erro
 	if err != nil {
 		return nil, err
 	}
-	q := r.URL.Query()
-	offset := 0
-	if q.Has("offset") {
-		offset, err = strconv.Atoi(q.Get("offset"))
-		if err != nil || offset < 0 {
-			return nil, badRequest("无效的结果偏移量")
-		}
+	offset, err := queryOffset(r)
+	if err != nil {
+		return nil, err
 	}
+	q := r.URL.Query()
 	v, err := s.Lib.Boards.CanvasPage(r.Context(), q.Get("pack_id"), q.Get("q"), limit, offset)
+	return v, studyError(err)
+}
+
+func queryOffset(r *http.Request) (int, error) {
+	q := r.URL.Query()
+	if !q.Has("offset") {
+		return 0, nil
+	}
+	offset, err := strconv.Atoi(q.Get("offset"))
+	if err != nil || offset < 0 {
+		return 0, badRequest("无效的结果偏移量")
+	}
+	return offset, nil
+}
+
+func (s *Server) deletedCards(_ http.ResponseWriter, r *http.Request) (any, error) {
+	offset, err := queryOffset(r)
+	if err != nil {
+		return nil, err
+	}
+	v, err := s.Lib.Boards.DeletedCards(r.Context(), r.PathValue("id"), offset)
+	return v, studyError(err)
+}
+
+func (s *Server) restoreDeletedCard(_ http.ResponseWriter, r *http.Request) (any, error) {
+	var q board.RestoreCard
+	if err := decode(r, &q); err != nil {
+		return nil, err
+	}
+	v, err := s.Lib.Boards.RestoreCard(r.Context(), r.PathValue("id"), r.PathValue("card"), q)
+	if err == nil {
+		s.canvasChanged(r.PathValue("id"))
+	}
 	return v, studyError(err)
 }
 
