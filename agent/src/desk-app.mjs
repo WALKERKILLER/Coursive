@@ -10,9 +10,14 @@ import { activeDeskClient } from "./desk-connection.mjs";
 
 import { appTools } from "./tool-registry/app.mjs";
 export { appTools };
-export function appDeskClient(
-	directory = join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "coursive"),
-) {
+export const appDeskDirectory = () => join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "coursive");
+/**
+ * sessions keeps the catalog session between processes; without it each client
+ * opens its own.
+ * @param {string} [directory]
+ * @param {{read(): Promise<any>, write(session: any): Promise<void>}} [sessions]
+ */
+export function appDeskClient(directory = appDeskDirectory(), sessions) {
 	let current,
 		queue = Promise.resolve();
 	const legacy = activeDeskClient(join(directory, "active-desk.json"));
@@ -77,7 +82,9 @@ export function appDeskClient(
 		async function attachCatalog() {
 			const lease = await post(origin, "/desk/app/attach", descriptor.pair, {}, signal);
 			current = { ...lease, pair: descriptor.pair, origin };
+			await sessions?.write(current);
 		}
+		if (!current && sessions) current = await sessions.read();
 		if (
 			!current ||
 			current.pair !== descriptor.pair ||
