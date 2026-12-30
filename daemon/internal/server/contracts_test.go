@@ -42,6 +42,7 @@ var clientTypes = []struct {
 	{of: reflect.TypeFor[joinDevice](), app: "sends"},
 	{of: reflect.TypeFor[answerDevice](), app: "sends"},
 	{of: reflect.TypeFor[datasync.Unsent](), app: "receives"},
+	{of: reflect.TypeFor[datasync.SharedToken](), app: "receives"},
 }
 
 const contractHeader = "// Generated from the daemon's Go types by contracts_test.go. Do not edit.\n" +

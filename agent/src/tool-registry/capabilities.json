@@ -236,7 +236,7 @@
       "routes": ["POST /api/sources/install", "POST /api/sources/preview", "POST /api/sources/market/install", "POST /api/sources/market/{plugin}/stage", "POST /api/plugins/index/{plugin}/stage", "DELETE /api/plugins/index/staged/{token}", "PUT /api/sources/{plugin}", "DELETE /api/sources/{plugin}", "PUT /api/sources/market/mirrors", "POST /api/sources/market/mirrors/test"],
       "host": ["POST /plugins/install", "POST /plugins/install/confirm", "PUT /plugins/third-party", "POST /plugins/catalogs", "POST /plugins/catalogs/remove", "PUT /plugins/([a-z][a-z0-9-]+)", "DELETE /plugins/([a-z][a-z0-9-]+)"] },
     { "id": "device.pair", "title": "Pair, allow or remove a device", "effect": "human", "where": "settings/devices",
-      "routes": ["POST /api/devices/invitations", "POST /api/devices/join", "DELETE /api/devices/join", "POST /api/devices/requests/{id}", "PATCH /api/devices/{id}", "DELETE /api/devices/{id}"] },
+      "routes": ["POST /api/devices/invitations", "POST /api/devices/join", "DELETE /api/devices/join", "POST /api/devices/requests/{id}", "PATCH /api/devices/{id}", "DELETE /api/devices/{id}", "DELETE /api/devices/shared-token"] },
     { "id": "sync.connect", "title": "Connect a device or change where the library syncs", "effect": "human", "where": "settings/sync",
       "routes": ["PUT /api/sync", "DELETE /api/sync", "POST /api/sync/host", "POST /api/sync/folder/resume"] },
     { "id": "library.replace", "title": "Restore a backup or move the library", "effect": "human", "where": "settings/backup",

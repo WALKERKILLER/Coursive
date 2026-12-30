@@ -62,6 +62,13 @@ func (s *Server) deviceRoutes(h func(string, func(http.ResponseWriter, *http.Req
 		}
 		return n.Invite(usb...)
 	}))
+	h("GET /api/devices/shared-token", func(http.ResponseWriter, *http.Request) (any, error) { return s.Data.SharedToken(), nil })
+	h("DELETE /api/devices/shared-token", func(http.ResponseWriter, *http.Request) (any, error) {
+		if err := s.Data.RetireSharedToken(); err != nil {
+			return nil, dataErr(err)
+		}
+		return s.Data.SharedToken(), nil
+	})
 	h("POST /api/devices/join", device(func(n *devicelink.Node, r *http.Request) (any, error) {
 		var in joinDevice
 		if err := decode(r, &in); err != nil {

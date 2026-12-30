@@ -52,6 +52,9 @@ class _DevicesPageState extends State<DevicesPage> {
 
   /// How many changed items wait for the offline device this one syncs with.
   int _unsent = 0;
+
+  /// Who still uses the token that devices shared before pairing existed.
+  SharedToken? _old;
   Object? _error;
   bool _busy = false;
 
@@ -94,6 +97,7 @@ class _DevicesPageState extends State<DevicesPage> {
       if (!mounted) return;
       _show(Devices.fromJson(devices as Map), (sync as Map).cast());
       unawaited(_countUnsent());
+      unawaited(_loadOld());
     } on ParallelWaitError<Object?, (AsyncError?, AsyncError?)> catch (e) {
       final error = e.errors.$1?.error ?? e.errors.$2?.error;
       if (mounted) setState(() => _error = error);
@@ -110,6 +114,50 @@ class _DevicesPageState extends State<DevicesPage> {
       }
     }
     if (mounted && items != _unsent) setState(() => _unsent = items);
+  }
+
+  Future<void> _loadOld() async {
+    SharedToken? old;
+    if (_sync['embedded'] == true) {
+      try {
+        old = SharedToken.fromJson(await _call('GET', '/api/devices/shared-token') as Map);
+      } on Object {
+        return;
+      }
+    }
+    if (mounted) setState(() => _old = old);
+  }
+
+  Future<void> _retireOld() async {
+    final names = [for (final client in _old!.clients) _oldName(client)];
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(l10n.devicesOldRetireTitle),
+        content: Text(
+          names.isEmpty
+              ? l10n.devicesOldRetireBody
+              : l10n.devicesOldRetireNamed(names.join(l10n.localeName == 'zh' ? '、' : ', ')),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.devicesOldRetire)),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final old = SharedToken.fromJson(await _call('DELETE', '/api/devices/shared-token') as Map);
+      if (!mounted) return;
+      setState(() => _old = old);
+      showToast(context, l10n.devicesOldRetired);
+    } catch (e) {
+      if (mounted) showToast(context, errorText(e), kind: ToastKind.error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   void _show(Devices devices, [Map<String, dynamic>? sync]) {
@@ -357,10 +405,40 @@ class _DevicesPageState extends State<DevicesPage> {
                 ),
             ],
           ),
+        if (_old case final old? when old.active)
+          SettingsGroup(
+            title: l10n.devicesOldTitle,
+            icon: Icons.history_rounded,
+            children: [
+              Text(l10n.devicesOldBody, style: muted?.copyWith(height: 1.6)),
+              const SizedBox(height: Space.md),
+              if (old.clients.isEmpty)
+                Text(l10n.devicesOldNone(_ago(old.since)))
+              else
+                for (final client in old.clients)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                    child: Text(l10n.devicesOldSeen(_oldName(client), _ago(client.lastSeen))),
+                  ),
+              const SizedBox(height: Space.md),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton(onPressed: _busy ? null : _retireOld, child: Text(l10n.devicesOldRetire)),
+              ),
+            ],
+          ),
       ],
     );
   }
 }
+
+String _ago(int at) => fmtRelative(DateTime.fromMillisecondsSinceEpoch(at));
+
+String _oldName(TokenClient client) => switch (client) {
+  TokenClient(:final name) when name.isNotEmpty => name,
+  TokenClient(address: '127.0.0.1' || '::1') => l10n.devicesOldUsb,
+  _ => client.address,
+};
 
 class _Working extends StatelessWidget {
   const _Working({required this.text, this.action});
@@ -455,7 +533,7 @@ class _DeviceTile extends StatelessWidget {
   (String, bool, (String, VoidCallback)?) _state() {
     if (joining) return (l10n.devicesJoining, false, null);
     if (device.state == 'removed') return (l10n.devicesRemovedHere, true, null);
-    final last = fmtRelative(DateTime.fromMillisecondsSinceEpoch(device.lastSeen));
+    final last = _ago(device.lastSeen);
     final seen = l10n.devicesOffline(last);
     final online = device.state == 'online';
     if (sync['peer'] == device.id) {

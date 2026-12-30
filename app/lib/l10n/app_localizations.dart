@@ -21689,6 +21689,66 @@ abstract class AppLocalizations {
   /// **'对方已移除这台设备，请重新配对'**
   String get devicesRemovedHere;
 
+  /// No description provided for @devicesOldTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'旧版连接'**
+  String get devicesOldTitle;
+
+  /// No description provided for @devicesOldBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台电脑仍接受旧版应用共用的连接码。所有设备都重新配对后，可以停用它。'**
+  String get devicesOldBody;
+
+  /// No description provided for @devicesOldSeen.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} · 上次使用 {time}'**
+  String devicesOldSeen(String name, String time);
+
+  /// No description provided for @devicesOldNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'自 {time} 开始记录以来，没有设备使用过它。'**
+  String devicesOldNone(String time);
+
+  /// No description provided for @devicesOldUsb.
+  ///
+  /// In zh, this message translates to:
+  /// **'通过 USB 连接的设备'**
+  String get devicesOldUsb;
+
+  /// No description provided for @devicesOldRetire.
+  ///
+  /// In zh, this message translates to:
+  /// **'停用旧连接码'**
+  String get devicesOldRetire;
+
+  /// No description provided for @devicesOldRetireTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'停用旧连接码？'**
+  String get devicesOldRetireTitle;
+
+  /// No description provided for @devicesOldRetireNamed.
+  ///
+  /// In zh, this message translates to:
+  /// **'这些设备需要重新配对才能继续同步：{names}。它们已有的资料会保留。'**
+  String devicesOldRetireNamed(String names);
+
+  /// No description provided for @devicesOldRetireBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'仍在使用它的设备需要重新配对才能继续同步，已有的资料会保留。'**
+  String get devicesOldRetireBody;
+
+  /// No description provided for @devicesOldRetired.
+  ///
+  /// In zh, this message translates to:
+  /// **'旧连接码已停用'**
+  String get devicesOldRetired;
+
   /// No description provided for @devicesOffline.
   ///
   /// In zh, this message translates to:

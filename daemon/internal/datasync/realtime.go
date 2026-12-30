@@ -41,6 +41,7 @@ type replicaHost struct {
 	token, pin string
 	mu         sync.Mutex
 	codes      map[string]time.Time
+	handOut    func() // The token is about to leave this computer.
 }
 
 func (h *replicaHost) offer(addr string) string {
@@ -64,6 +65,7 @@ func (h *replicaHost) redeem(w http.ResponseWriter, r *http.Request) {
 		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+k)) == 1 && time.Now().Before(t) {
 			delete(h.codes, k)
 			w.Header().Set("Cache-Control", "no-store")
+			h.handOut()
 			io.WriteString(w, h.token)
 			return
 		}
@@ -116,11 +118,11 @@ func (s *Service) listen(token string) (*replicaHost, error) {
 	if s.Link == nil {
 		return nil, errors.New("实时主机不可用")
 	}
-	h := &replicaHost{link: s.Link, root: s.Link.Root(), token: token, pin: s.Link.ID(), codes: map[string]time.Time{}}
+	h := &replicaHost{link: s.Link, root: s.Link.Root(), token: token, pin: s.Link.ID(), codes: map[string]time.Time{}, handOut: s.tokenUse().handOut}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /pair", h.redeem)
 	replica := &cloudsync.Handler{Root: h.root, Token: token}
-	mux.Handle("/", replica)
+	mux.Handle("/", s.noteToken(token, s.DeviceID(), replica))
 	// A paired device proves itself with its certificate and never sees the token.
 	linked := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// A client that arrives before this computer has published its own
@@ -128,6 +130,9 @@ func (s *Service) listen(token string) (*replicaHost, error) {
 		if _, err := h.root.Stat(sum([]byte("owner\x00Coursive")) + "/library.json"); err != nil {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
+		}
+		if s.tokenUse().paired(clientOf(r)) {
+			s.publish("devices_changed", nil)
 		}
 		r.Header.Set("Authorization", "Bearer "+token)
 		replica.ServeHTTP(w, r)
@@ -206,6 +211,7 @@ func (s *Service) startReplica(ctx context.Context) (*replicaHost, error) {
 			s.stopHost()
 			return nil, e
 		}
+		s.tokenUse().reset()
 	}
 	return h, nil
 }
