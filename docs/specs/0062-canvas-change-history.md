@@ -1,7 +1,8 @@
 # Canvas change history
 
 Artifact-Version: 1
-Status: Draft
+Status: Approved
+Approved-By: maintainer, explicit approval of 2026-12-30
 
 ## Intent
 
