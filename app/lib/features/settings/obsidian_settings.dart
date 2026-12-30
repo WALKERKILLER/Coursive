@@ -90,7 +90,7 @@ class _ObsidianPageState extends State<ObsidianPage> {
       final r = await api.post('/api/library/obsidian', {'vault': vault, 'folder': folder}, const Duration(minutes: 5)) as Map;
       if (!mounted) return;
       final conflicts = (r['conflicts'] as List?)?.length ?? 0;
-      final parts = [l10n.obsidianExported(r['written'], r['unchanged'], r['removed'])];
+      final parts = [l10n.obsidianExported(r['written'] as Object, r['unchanged'] as Object, r['removed'] as Object)];
       if (conflicts > 0) parts.add(l10n.obsidianConflicts(conflicts));
       if (r['vault'] != true) parts.add(l10n.obsidianNotVault);
       showToast(context, parts.join(l10n.listSemicolon));
@@ -123,7 +123,7 @@ class _ObsidianPageState extends State<ObsidianPage> {
         // Optional; xdg-mime alone is enough on most desktops.
       }
       if (!mounted) return;
-      showToast(context, r.exitCode == 0 ? l10n.linkRegistered : l10n.linkRegisterPartial(name, r.stderr), kind: r.exitCode == 0 ? ToastKind.success : ToastKind.warning);
+      showToast(context, r.exitCode == 0 ? l10n.linkRegistered : l10n.linkRegisterPartial(name, r.stderr as Object), kind: r.exitCode == 0 ? ToastKind.success : ToastKind.warning);
     } catch (e) {
       if (mounted) showToast(context, l10n.linkRegisterFailed(errorText(e)), kind: ToastKind.error);
     }

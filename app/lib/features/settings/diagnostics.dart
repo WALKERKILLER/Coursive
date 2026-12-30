@@ -115,7 +115,7 @@ class _DiagnosticsState extends State<Diagnostics> {
         l10n.diagDaemon,
         switch (daemon.state) {
           DaemonState.ready => l10n.diagDaemonDetail(
-            h['version'] ?? '—',
+            (h['version'] ?? '—') as Object,
             daemon.port,
           ),
           DaemonState.failed => daemon.error ?? l10n.diagNotStarted,
@@ -177,7 +177,7 @@ class _DiagnosticsState extends State<Diagnostics> {
           'ready' when _runtime?['engine'] == 'webkit' => 'WebKit',
           'ready' =>
             node?['version'] != null
-                ? l10n.diagAgentRunningNode(node!['version'])
+                ? l10n.diagAgentRunningNode(node!['version'] as Object)
                 : l10n.commonRunning,
           'starting' => l10n.commonStarting,
           _ => agentError.isNotEmpty ? agentError : l10n.diagAgentNotRunning,
@@ -257,7 +257,7 @@ class _DiagnosticsState extends State<Diagnostics> {
     'Coursive ${app.health['version'] ?? ''} · $_platform',
     for (final c in checks) l10n.diagReportLine(c.title, c.detail),
     if ('${app.health['library'] ?? ''}'.isNotEmpty)
-      l10n.diagReportLibrary(app.health['library']),
+      l10n.diagReportLibrary(app.health['library'] as Object),
   ].join('\n');
 
   @override

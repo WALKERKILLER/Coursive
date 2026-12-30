@@ -76,16 +76,16 @@ class UserProfile extends ChangeNotifier {
       nickname.isNotEmpty ? nickname : fallback;
 
   void _apply(Map m) {
-    nickname = m['nickname'] ?? '';
-    kind = AvatarKind.values.byName(m['kind'] ?? 'initial');
-    value = m['value'] ?? '';
-    tone = m['tone'] ?? 0;
-    frame = AvatarFrame.values.byName(m['frame'] ?? 'circle');
-    showQuote = m['show_quote'] ?? m['showQuote'] ?? true;
+    nickname = (m['nickname'] ?? '') as String;
+    kind = AvatarKind.values.byName((m['kind'] ?? 'initial') as String);
+    value = (m['value'] ?? '') as String;
+    tone = (m['tone'] ?? 0) as int;
+    frame = AvatarFrame.values.byName((m['frame'] ?? 'circle') as String);
+    showQuote = (m['show_quote'] ?? m['showQuote'] ?? true) as bool;
     quoteTypes = List<String>.from(
-      m['quote_types'] ?? m['quoteTypes'] ?? const ['d', 'i', 'k'],
+      (m['quote_types'] ?? m['quoteTypes'] ?? const ['d', 'i', 'k']) as Iterable<Object?>,
     );
-    _version = m['updated_at'] ?? 0;
+    _version = (m['updated_at'] ?? 0) as int;
   }
 
   Map<String, dynamic> _document() => {

@@ -3,7 +3,10 @@
     "allowJs": true,
     "checkJs": true,
     "noEmit": true,
-    "strict": false,
+    "strict": true,
+    // Parameters without JSDoc stay untyped, and a caught value is used as an Error.
+    "noImplicitAny": false,
+    "useUnknownInCatchVariables": false,
     "skipLibCheck": true,
     "target": "es2024",
     "module": "nodenext",

@@ -24,7 +24,7 @@ class ConversationStore {
       ..addAll((data['inactiveTurns'] as List? ?? []).whereType<Map>().map(ChatTurn.from));
     order
       ..clear()
-      ..addAll(List<String>.from(data['turnOrder'] ?? const []));
+      ..addAll(List<String>.from((data['turnOrder'] ?? const []) as Iterable<Object?>));
   }
 
   // The daemon caps both the stored nodes and their order, including forks.

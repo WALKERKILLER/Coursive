@@ -115,7 +115,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
           ? const <Map>[]
           : (await api.listCanvases() as List).cast<Map>();
       if (!mounted || request != version) return;
-      final originals = List<Map>.from(folder['items']);
+      final originals = List<Map>.from(folder['items'] as Iterable<Object?>);
       final loose = rows.where((row) => ids.contains(row['id'])).toList();
       setState(() {
         activeCourses = active
@@ -274,7 +274,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
         libraryDir: directory,
         images: [
           for (final f in files)
-            if (MaterialKind.of(f['path']) == MaterialKind.image) f['path'],
+            if (MaterialKind.of(f['path'] as String) == MaterialKind.image) f['path'] as String,
         ],
         currentOwner: () => mounted && connected,
       );
@@ -437,24 +437,24 @@ class _MaterialsPageState extends State<MaterialsPage> {
                               children: [
                                 for (final item in files)
                                   _UnfiledItem(
-                                    path: item['path'],
+                                    path: item['path'] as String?,
                                     kind: MaterialKind.of(
-                                      item['path'],
+                                      item['path'] as String,
                                       directory: item['directory'] == true,
                                     ),
                                     meta: materialMeta(
                                       MaterialKind.of(
-                                        item['path'],
+                                        item['path'] as String,
                                         directory: item['directory'] == true,
                                       ),
                                       item,
                                     ),
                                     onOpen: () => item['directory'] == true
-                                        ? _openFolder(item['path'])
-                                        : _openFile(item['path']),
+                                        ? _openFolder(item['path'] as String)
+                                        : _openFile(item['path'] as String),
                                     onMove: item['directory'] == true
                                         ? null
-                                        : () => _move(path: item['path']),
+                                        : () => _move(path: item['path'] as String?),
                                   ),
                                 for (final item in notebooks)
                                   _UnfiledItem(
@@ -464,7 +464,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
                                     kind: MaterialKind.canvas,
                                     meta: l10n.fileKindCanvas,
                                     onOpen: () => openCanvasSummary(context, item),
-                                    onMove: () => _move(canvas: item['id']),
+                                    onMove: () => _move(canvas: item['id'] as String?),
                                   ),
                               ],
                             ),
@@ -503,7 +503,7 @@ class _LibraryIndexState extends State<_LibraryIndex> {
       final response = await widget.api.post('/api/library/reindex');
       if (!mounted) return;
       setState(() {
-        result = l10n.libraryReindexed(response['indexed']);
+        result = l10n.libraryReindexed(response['indexed'] as Object);
         library = widget.api.get('/api/library');
       });
     } catch (error) {
@@ -548,7 +548,7 @@ class _LibraryIndexState extends State<_LibraryIndex> {
                   ),
                   if (canOpenFolders && data['root'] is String)
                     TextButton.icon(
-                      onPressed: () => openPath(data['root']),
+                      onPressed: () => openPath(data['root'] as String),
                       icon: const Icon(Icons.folder_open_outlined),
                       label: Text(l10n.commonOpenFolder),
                     ),

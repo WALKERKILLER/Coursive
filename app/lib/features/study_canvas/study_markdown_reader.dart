@@ -282,8 +282,8 @@ mixin StudyMarkdownEditing on MaterialReaderBase {
                   shrinkWrap: true,
                   children: [
                     for (final t in turns) ...[
-                      Text(t['question'], style: Theme.of(ctx).textTheme.titleSmall),
-                      SelectableText(t['answer']),
+                      Text(t['question'] as String, style: Theme.of(ctx).textTheme.titleSmall),
+                      SelectableText(t['answer'] as String),
                       const Divider(),
                     ],
                   ],

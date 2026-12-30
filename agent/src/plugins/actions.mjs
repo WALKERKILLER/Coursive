@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { bad, MAX_VIEW_BYTES, actionScope } from "./policy.mjs";
 import { readWeb } from "./assets.mjs";
 
@@ -65,7 +64,7 @@ export class PluginActions {
 	 * only with `approved`, the proposal the user approved in the app; without
 	 * it the bridge has turned the write into a pending proposal.
 	 */
-	async bridgeAction(id, actionId, { args = {}, state = {}, viewId = "", instanceId = "", deadlineMs = 0, approved = "" } = {}) {
+	async bridgeAction(id, actionId, /** @type {{args?: any, state?: any, viewId?: string, instanceId?: string, deadlineMs?: number, approved?: string}} */ { args = {}, state = {}, viewId = "", instanceId = "", deadlineMs = 0, approved = "" } = {}) {
 		const rec = this.host.enabled(id);
 		const action = rec.manifest.contributes.actions.find((a) => a.id === actionId);
 		if (!action) throw bad(`插件没有动作 ${actionId}`, 404);
@@ -75,6 +74,7 @@ export class PluginActions {
 		const timeoutMs = deadlineMs > 0 ? Math.min(deadlineMs, this.host.actionTimeoutMs) : this.host.actionTimeoutMs;
 		// The daemon encodes an empty map as null; a handler always gets objects.
 		const object = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
+		/** @type {{state: any, viewId: string, instanceId: string, approved?: string, assist?: () => Promise<any>}} */
 		const extra = { state: object(state), viewId, instanceId, ...(approved ? { approved: String(approved) } : {}) };
 		let active = true;
 		if (args?.study_request && approved && action.permission === "library.write" && rec.manifest.permissions.includes("library.read") && this.host.assist) {

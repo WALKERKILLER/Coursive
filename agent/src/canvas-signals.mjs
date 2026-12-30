@@ -81,6 +81,7 @@ export class CanvasSignalLearner {
   const receipt="<!-- canvas-signal "+key+" ";
   for(let retry=0;retry<3;retry++){
    if(!await this.enabled())return "disabled";
+   /** @type {{content?: string, hash?: string} | null} */
    let previous=null;
    try{previous=await this.store.read(path);}catch(err){if(err.status!==404)throw err;}
    const before=previous?.content??"";

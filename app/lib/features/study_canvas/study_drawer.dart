@@ -251,7 +251,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
     final versions = store.versions(turns, turn);
     return ChatBranch(
       versions: versions,
-      index: versions.indexOf(turn['id']),
+      index: versions.indexOf(turn['id'] as String),
       busy: busy || binding > 0,
       select: (id) async {
         if (busy || !turns.contains(turn)) return;
@@ -272,7 +272,7 @@ class CanvasDrawerState extends CanvasDrawerBase<CanvasDrawer> with TickerProvid
         }
       },
       edit: () async {
-        final value = await editChatQuestion(context, turn['question']);
+        final value = await editChatQuestion(context, turn['question'] as String);
         if (mounted && value != null) {
           await send(preset: value, retryTurn: turn);
         }

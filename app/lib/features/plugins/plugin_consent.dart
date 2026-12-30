@@ -89,8 +89,8 @@ Future<bool> installPlugin(BuildContext context, String source) async {
       showToast(
         context,
         p['state'] == 'error'
-            ? l10n.pluginsInstalledLoadFailed(p['error'])
-            : l10n.pluginsInstalledToast(p['title']),
+            ? l10n.pluginsInstalledLoadFailed(p['error'] as Object)
+            : l10n.pluginsInstalledToast(p['title'] as Object),
         kind: p['state'] == 'error' ? ToastKind.error : ToastKind.success,
       );
     }
@@ -150,8 +150,8 @@ class ConsentDialog extends StatelessWidget {
       icon: PluginGlyph(icon: m['icon'], size: 56),
       title: Text(
         update == null
-            ? l10n.pluginsInstallTitle(m['title'])
-            : l10n.pluginsUpdateTitle(m['title']),
+            ? l10n.pluginsInstallTitle(m['title'] as Object)
+            : l10n.pluginsUpdateTitle(m['title'] as Object),
       ),
       content: SizedBox(
         width: 440,
@@ -168,7 +168,7 @@ class ConsentDialog extends StatelessWidget {
                     '${m['author']}',
                   'v${m['version']}',
                   if (update != null)
-                    l10n.pluginsCurrentVersion(update['from']),
+                    l10n.pluginsCurrentVersion(update['from'] as Object),
                 ].join(' · '),
                 style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 textAlign: TextAlign.center,
@@ -195,7 +195,7 @@ class ConsentDialog extends StatelessWidget {
                           community
                               ? l10n.pluginsCommunityWarning
                               : l10n.pluginsThirdPartyWarning(
-                                  preview['source'],
+                                  preview['source'] as Object,
                                 ),
                           style: tt.bodySmall?.copyWith(
                             color: cs.onTertiaryContainer,

@@ -1,11 +1,10 @@
-// @ts-nocheck
 import {api,fetchBytes} from "./daemon.mjs";
 
 const fail = message => { throw Object.assign(new Error(message),{status:400}); };
 
 // Rebuild only the explicitly submitted files in provider memory. Neither
 // the SDK log nor history responses contain the binary or document text.
-export async function prepareFiles(files,model,{canvas,call=api,load=fetchBytes,signal}={}) {
+export async function prepareFiles(files,model,/** @type {{canvas?: string, call?: typeof api, load?: typeof fetchBytes, signal?: AbortSignal}} */ {canvas,call=api,load=fetchBytes,signal}={}) {
  if(!Array.isArray(files)||files.length>12)fail("每次最多选择 12 份附件。");
  const parts=[];
  let budget=120000,bytes=0;

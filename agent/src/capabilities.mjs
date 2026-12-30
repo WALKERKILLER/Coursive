@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Capability inspector: a read-only view of what the assistant can use —
 // installed plugins and their tools, the service catalog and UI slots — with
 // the reason something is missing, degraded or waiting for consent.
@@ -181,15 +180,16 @@ function counted(label, c) {
 
 /**
  * Creates the inspector over one registry.
- * @param {object} o
- * @param {{snapshot: () => Promise<object>|object}} o.registry read-only source
+ * @param {object} [o]
+ * @param {{snapshot: () => any}} [o.registry] read-only source, required
  * @param {number} [o.maxItems] capabilities listed before the reply is truncated
  */
 export function createCapabilityInspector({ registry, maxItems = 30 } = {}) {
 	if (!registry || typeof registry.snapshot !== "function") throw new TypeError("能力目录需要一个提供 snapshot() 的 registry");
+	const source = registry;
 
 	async function load() {
-		const data = await registry.snapshot();
+		const data = await source.snapshot();
 		const granted = new Set((Array.isArray(data?.granted) ? data.granted : []).map((p) => token(p, 40)).filter(Boolean));
 		const services = [];
 		const schemas = new Map();

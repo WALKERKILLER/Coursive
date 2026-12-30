@@ -297,9 +297,9 @@ Future<void> _transfer(CanvasScope scope, Map<String, dynamic> request) async {
     }
     final current = scope.document!;
     if (request['undo'] != null) {
-      current.removeReceiptUndo(key);
+      current.removeReceiptUndo(key as String);
     } else {
-      current.addReceiptUndo(key, DateTime.now().microsecondsSinceEpoch, () async {
+      current.addReceiptUndo(key as String, DateTime.now().microsecondsSinceEpoch, () async {
         if (!scope.mounted || !await scope.mount.flush() || !scope.mounted) {
           return;
         }

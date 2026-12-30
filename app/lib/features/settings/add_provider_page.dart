@@ -115,7 +115,7 @@ class _AddProviderPageState extends State<AddProviderPage> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corners.lg)),
                     leading: ProviderLogo(providerId: '${c['id']}', name: '${c['name']}', networkLogo: '${c['logo']}'),
                     title: Text('${c['name']}'),
-                    subtitle: Text(l10n.addProviderCatalogEntry(c['models'], c['base_url']), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(l10n.addProviderCatalogEntry(c['models'] as Object, c['base_url'] as Object), maxLines: 1, overflow: TextOverflow.ellipsis),
                     trailing: configured.contains(c['id']) ? Icon(Icons.check_circle_rounded, color: cs.primary) : const Icon(Icons.chevron_right_rounded),
                     onTap: () => _open(ProviderSetupPage.catalog(entry: c)),
                   ),

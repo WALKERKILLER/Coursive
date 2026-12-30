@@ -10,8 +10,8 @@ void main() {
     final data = jsonDecode(
       File('../daemon/internal/testfixture/v4/library.json').readAsStringSync(),
     );
-    for (final link in data['links']) {
-      expect(CoursiveRef.parse(link), isNotNull, reason: link);
+    for (final link in data['links'] as Iterable<dynamic>) {
+      expect(CoursiveRef.parse(link as String), isNotNull, reason: link as String?);
     }
     final memo = data['canvas']['objects'].firstWhere((c) => c['id'] == 'memo');
     final span = memo['sources'].first;

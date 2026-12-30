@@ -154,7 +154,7 @@ void main() {
           pluginId: owner,
           builder: (context, data) {
             scope = PluginViewPatchScope.maybeOf(context)!;
-            current = data['scope'];
+            current = data['scope'] as String;
             return const Text('Jump');
           },
         ),

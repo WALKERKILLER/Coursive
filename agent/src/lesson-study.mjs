@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { createHash } from "node:crypto";
 import { transcriptIndex } from "./teaching-evidence.mjs";
 
@@ -85,12 +84,12 @@ export async function lectureEvidence(call, lectureId, readSlide, verify, {local
     } catch { failed++; }
     return null;
   }
-  async function lookup(query, {visual = false, seconds, question} = {}) {
+  async function lookup(query, /** @type {{visual?: boolean, seconds?: number, question?: string}} */ {visual = false, seconds, question} = {}) {
     if (typeof query !== "string" || !query.trim() || query.length > 140 || ++lookups > 10) return [];
     searchTranscript ??= transcriptIndex(windows);
     const ranked = searchTranscript(query);
     const matches = ranked.map(hit=>({...hit.item, position:hit.seconds, link:"coursive://lecture/"+enc(lectureId)+"?t="+hit.seconds}));
-    const near = Number.isFinite(seconds) ? windows.findLast(w => w.position <= seconds) : null;
+    const near = seconds !== undefined && Number.isFinite(seconds) ? windows.findLast(w => w.position <= seconds) : null;
     if (near && !matches.some(x=>x.id===near.id)) matches.push(near);
     const hits = parsed.size
       ? await call("GET", base+"/courseware/search?limit=8&q="+enc(query)).catch(() => { failed++; return []; })

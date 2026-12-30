@@ -449,7 +449,7 @@ mixin CanvasThreadPresentation on CanvasThreadSessionBase {
         final versions = core.store.versions(turns, turn);
         return ChatBranch(
           versions: versions,
-          index: versions.indexOf(turn['id']),
+          index: versions.indexOf(turn['id'] as String),
           busy: busy,
           select: (id) async {
             if (busy || !turns.contains(turn)) return;
@@ -471,7 +471,7 @@ mixin CanvasThreadPresentation on CanvasThreadSessionBase {
           },
           retry: () => start(retry: turn),
           edit: () async {
-            final value = await editChatQuestion(context, turn['question']);
+            final value = await editChatQuestion(context, turn['question'] as String);
             if (mounted && value != null) {
               await start(retry: turn, question: value);
             }

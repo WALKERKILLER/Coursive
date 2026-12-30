@@ -126,49 +126,49 @@ class UiPrefs extends ChangeNotifier {
   }
 
   void _fromJson(Map<String, dynamic> m) {
-    themeMode = ThemeMode.values.byName(m['themeMode'] ?? 'system');
-    dynamicColor = m['dynamicColor'] ?? dynamicColor;
-    seed = Color(m['seed'] ?? seed.toARGB32());
-    variant = DynamicSchemeVariant.values.byName(m['variant'] ?? variant.name);
-    contrast = ContrastLevel.values.byName(m['contrast'] ?? contrast.name);
-    textScale = (m['textScale'] ?? 1.0).toDouble();
-    fontFamily = m['fontFamily'];
-    compactDensity = m['compactDensity'] ?? false;
-    reduceMotion = m['reduceMotion'] ?? false;
-    glass = m['glass'] ?? true;
-    chatBubbles = m['chatBubbles'] ?? true;
-    showThinking = m['showThinking'] ?? true;
+    themeMode = ThemeMode.values.byName((m['themeMode'] ?? 'system') as String);
+    dynamicColor = (m['dynamicColor'] ?? dynamicColor) as bool;
+    seed = Color((m['seed'] ?? seed.toARGB32()) as int);
+    variant = DynamicSchemeVariant.values.byName((m['variant'] ?? variant.name) as String);
+    contrast = ContrastLevel.values.byName((m['contrast'] ?? contrast.name) as String);
+    textScale = (m['textScale'] ?? 1.0).toDouble() as double;
+    fontFamily = m['fontFamily'] as String?;
+    compactDensity = (m['compactDensity'] ?? false) as bool;
+    reduceMotion = (m['reduceMotion'] ?? false) as bool;
+    glass = (m['glass'] ?? true) as bool;
+    chatBubbles = (m['chatBubbles'] ?? true) as bool;
+    showThinking = (m['showThinking'] ?? true) as bool;
     streamAnimation = GptMarkdownAnimation.values.byName(
-      m['streamAnimation'] ?? streamAnimation.name,
+      (m['streamAnimation'] ?? streamAnimation.name) as String,
     );
-    chatTextScale = (m['chatTextScale'] ?? 1.0).toDouble();
-    drawerVisuals = m['drawerVisuals'] ?? true;
-    drawerAutoApply = m['drawerAutoApply'] ?? false;
-    drawerWidth = (m['drawerWidth'] ?? 0).toDouble();
-    assistantDocked = m['assistantDocked'] ?? true;
-    lecturesNewestFirst = m['lecturesNewestFirst'] ?? false;
-    defaultSpeed = (m['defaultSpeed'] ?? 1.0).toDouble();
-    boostSpeed = (m['boostSpeed'] ?? 2.0).toDouble();
-    seekStepSec = m['seekStepSec'] ?? 10;
-    autoResume = m['autoResume'] ?? true;
-    slideFollow = m['slideFollow'] ?? true;
-    lectureCanvas = m['lectureCanvas'] ?? true;
-    subtitleScale = (m['subtitleScale'] ?? 1.0).toDouble();
-    showSubtitles = m['showSubtitles'] ?? true;
-    outlineDetailed = m['outlineDetailed'] ?? false;
+    chatTextScale = (m['chatTextScale'] ?? 1.0).toDouble() as double;
+    drawerVisuals = (m['drawerVisuals'] ?? true) as bool;
+    drawerAutoApply = (m['drawerAutoApply'] ?? false) as bool;
+    drawerWidth = (m['drawerWidth'] ?? 0).toDouble() as double;
+    assistantDocked = (m['assistantDocked'] ?? true) as bool;
+    lecturesNewestFirst = (m['lecturesNewestFirst'] ?? false) as bool;
+    defaultSpeed = (m['defaultSpeed'] ?? 1.0).toDouble() as double;
+    boostSpeed = (m['boostSpeed'] ?? 2.0).toDouble() as double;
+    seekStepSec = (m['seekStepSec'] ?? 10) as int;
+    autoResume = (m['autoResume'] ?? true) as bool;
+    slideFollow = (m['slideFollow'] ?? true) as bool;
+    lectureCanvas = (m['lectureCanvas'] ?? true) as bool;
+    subtitleScale = (m['subtitleScale'] ?? 1.0).toDouble() as double;
+    showSubtitles = (m['showSubtitles'] ?? true) as bool;
+    outlineDetailed = (m['outlineDetailed'] ?? false) as bool;
     onboardingComplete = m['onboardingComplete'] == true;
     onboardingRequested = m['onboardingRequested'] == true;
     homeTiles = (m['homeTiles'] as List?)?.cast<String>().toList();
     railOrder = (m['railOrder'] as List?)?.cast<String>().toList();
-    railMain = m['railMain'] ?? (railOrder == null ? 3 : 4);
+    railMain = (m['railMain'] ?? (railOrder == null ? 3 : 4)) as int;
     dockTabs = (m['dockTabs'] as List?)?.cast<String>().toList();
-    courseSort = m['courseSort'] ?? 'recent';
-    courseReverse = m['courseReverse'] ?? false;
-    coursePinnedFirst = m['coursePinnedFirst'] ?? true;
-    courseView = m['courseView'] ?? 'cards';
+    courseSort = (m['courseSort'] ?? 'recent') as String;
+    courseReverse = (m['courseReverse'] ?? false) as bool;
+    coursePinnedFirst = (m['coursePinnedFirst'] ?? true) as bool;
+    courseView = (m['courseView'] ?? 'cards') as String;
     courseSize = ((m['courseSize'] ?? 1) as int).clamp(0, 2);
-    courseGroup = m['courseGroup'] ?? true;
-    courseShowHidden = m['courseShowHidden'] ?? false;
+    courseGroup = (m['courseGroup'] ?? true) as bool;
+    courseShowHidden = (m['courseShowHidden'] ?? false) as bool;
     courseOrder = (m['courseOrder'] as List?)?.cast<String>().toList();
     dismissedUpgradeRepairs = m['dismissedUpgradeRepairs'] as String?;
   }

@@ -53,13 +53,13 @@ String topicFor(
   for (final t in history.reversed) {
     if ((t['topicId'] ?? t['id']) != topic) break;
     final chips = t['chips'] as List? ?? const [];
-    if (selection.isNotEmpty && chips.isNotEmpty) return _focus(selection) == _focus(chips) ? topic : id;
+    if (selection.isNotEmpty && chips.isNotEmpty) return (_focus(selection) == _focus(chips) ? topic : id) as String;
     if (selection.isEmpty && ambient != null && t['ambient_focus'] != null) {
-      return _focus([ambient]) == _focus([t['ambient_focus']]) ? topic : id;
+      return (_focus([ambient]) == _focus([t['ambient_focus']]) ? topic : id) as String;
     }
   }
   if (selection.isNotEmpty) return id;
-  return topic;
+  return topic as String;
 }
 
 List<Map<String, dynamic>> topicTurns(List<Map<String, dynamic>> history) {
@@ -79,7 +79,7 @@ List<Map<String, dynamic>> topicTurns(List<Map<String, dynamic>> history) {
 String archiveMarkdown(Iterable<Map> selected) => selected
     .map(
       (t) =>
-          '<details>\n<summary>${const HtmlEscape().convert(t['question'])}</summary>\n\n${t['answer']}\n\n</details>',
+          '<details>\n<summary>${const HtmlEscape().convert(t['question'] as String)}</summary>\n\n${t['answer']}\n\n</details>',
     )
     .join('\n\n');
 
@@ -164,7 +164,7 @@ mixin DrawerTopics<W extends StatefulWidget> on CanvasDrawerBase<W> {
         throw UserFacingError(l10n.drawerPanelFailed);
       }
       sources.add(turns.last);
-      body = studyCanvasAnswer(turns.last['answer']);
+      body = studyCanvasAnswer(turns.last['answer'] as String);
     }
     checkDestination();
     if (body.trim().isEmpty) throw UserFacingError(l10n.drawerPanelFailed);
@@ -184,7 +184,7 @@ mixin DrawerTopics<W extends StatefulWidget> on CanvasDrawerBase<W> {
     final back = Uri(
       scheme: 'coursive',
       host: 'discussion',
-      pathSegments: [canvas, archive, group.first['topicId']],
+      pathSegments: [canvas, archive, group.first['topicId'] as String],
       queryParameters: {'turn': history.map((t) => t['id'] as String).toList()},
     );
     body += '\n\n[${l10n.drawerReturnTopic}]($back)';

@@ -735,7 +735,7 @@ class _CompactProgress extends StatelessWidget {
                   Text(l10n.upgradeFailed, style: theme.textTheme.titleSmall?.copyWith(color: cs.onErrorContainer)),
                   const SizedBox(height: Space.xs),
                   SelectableText(
-                    errorText(error),
+                    errorText(error as Object),
                     style: theme.textTheme.bodySmall?.copyWith(color: cs.onErrorContainer),
                   ),
                   if (_failed(status) && onRetry != null)
@@ -925,7 +925,7 @@ class _LibraryUpgradeActionsState extends State<LibraryUpgradeActions> {
       if (!mounted || app.api != client) return;
       if (!await _confirm(
         l10n.upgradeImport,
-        '${l10n.upgradeItemCount(report['files'])}\n\n${l10n.upgradeConfirm}',
+        '${l10n.upgradeItemCount(report['files'] as Object)}\n\n${l10n.upgradeConfirm}',
       )) {
         return;
       }

@@ -86,7 +86,7 @@ void main() {
     expect(d.json().containsKey('ink_beautify'), false);
     final bottoms = <double>[];
     for (final glyph in glyphs) {
-      final ss = [for (final id in glyph['sourceStrokeIds']) d.strokeById(id)!];
+      final ss = [for (final id in glyph['sourceStrokeIds'] as Iterable<dynamic>) d.strokeById(id as String)!];
       bottoms.add(sampleBounds(ss).bottom);
       expect(
         ss.first.points.last.pressure,
@@ -257,7 +257,7 @@ void main() {
       expect(
         ink.first.points.first.pressure,
         lessThan(.5),
-        reason: glyph['char'],
+        reason: glyph['char'] as String?,
       );
     }
   });
@@ -321,7 +321,7 @@ void main() {
         session.dispose();
         expect(q.apply(d, next), false);
         await d.undo();
-        final copy = StudyDocument.fromJson(jsonDecode(jsonEncode(d.json())));
+        final copy = StudyDocument.fromJson(jsonDecode(jsonEncode(d.json())) as Map<dynamic, dynamic>);
         expect(copy.strokes.first.json(), clean.json());
         await d.undo();
         expect(d.strokes.first, same(s));

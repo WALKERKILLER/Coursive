@@ -123,14 +123,14 @@ mixin CanvasRichDeskPreview on DeskBase {
                         for (final key in ['bottleneck','interaction','visual_mapping','initial_example'])
                           if (plan[key] case final String value) Text(value),
                       if (op['op'] == 'add_material_card')
-                        _previewDeskFile(draft['id'], op)
+                        _previewDeskFile(draft['id'] as String, op)
                       else if (op['op'] == 'add_lecture_card')
                         CanvasDeskLecturePreview(
                           api: widget.api,
-                          lecture: op['lecture_id'],
+                          lecture: op['lecture_id'] as String,
                           open: () {
                             Navigator.pop(dialog);
-                            canvasScope.reader.playReadingReference(op['lecture_id'], 0);
+                            canvasScope.reader.playReadingReference(op['lecture_id'] as String, 0);
                           },
                         )
                       else if (op['format'] == 'markdown')
@@ -139,7 +139,7 @@ mixin CanvasRichDeskPreview on DeskBase {
                         SelectableText('${op['text'] ?? ''}'),
                       if (op['verified'] is List)
                         deskSourceButtons([
-                          for (final p in op['verified']) StudyAnchor.fromJson(p['anchor'] as Map),
+                          for (final p in op['verified'] as Iterable<dynamic>) StudyAnchor.fromJson(p['anchor'] as Map),
                         ]),
                     ],
                   ),
@@ -150,7 +150,7 @@ mixin CanvasRichDeskPreview on DeskBase {
     ),
   );
   Widget _previewDeskFile(String task, Map op) {
-    final path = '$deskPath/drafts/$task/material/${Uri.encodeComponent(op['id'])}';
+    final path = '$deskPath/drafts/$task/material/${Uri.encodeComponent(op['id'] as String)}';
     final ext = file_path.extension(op['path'] as String).toLowerCase();
     final url = widget.api.uri(path, {'token': widget.api.token}).toString();
     if (const {'.pdf', '.markdown', '.md', '.html', '.svg'}.contains(ext)) {
@@ -183,7 +183,7 @@ mixin CanvasRichDeskPreview on DeskBase {
         focused: false,
         onReady: () {},
         api: widget.api,
-        title: op['title'],
+        title: op['title'] as String,
         onPosition: (_) {},
       ),
     );

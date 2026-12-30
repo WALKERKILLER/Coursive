@@ -154,7 +154,7 @@ class _CourseDocumentsState extends State<CourseDocuments> {
                             context,
                             MaterialPageRoute(
                               builder: (_) =>
-                                  MarkdownMaterialPage.note(n['id']),
+                                  MarkdownMaterialPage.note(n['id'] as String?),
                             ),
                           ),
                   ),
