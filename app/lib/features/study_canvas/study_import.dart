@@ -10,7 +10,7 @@ import '../../core/platform_drop_target.dart';
 import '../../core/api.dart';
 import '../../core/models.dart' hide Source;
 import '../../core/android_bridge.dart';
-import '../../core/open_path.dart' show revealPath, openStudyOriginal;
+import '../../core/open_path.dart' show libraryOriginal, openStudyOriginal, revealPath;
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
 
@@ -363,20 +363,22 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
             ))) {
       return;
     }
-    final scope = widget.standalone ? 'notebooks/${widget.notebookId}' : widget.ctl.lecture?.dir;
-    if (scope == null || scope.isEmpty) return;
-    final folder = file_path.join(base, scope, 'study-assets');
-    final path = file_path.normalize(file_path.join(base, card.source));
     try {
-      final local = await File(path).resolveSymbolicLinks();
-      if (file_path.isWithin(await Directory(folder).resolveSymbolicLinks(), local) &&
+      var source = card.source;
+      if (source.startsWith('materials/')) {
+        // Shared materials are addressed inside the workspace that owns this canvas.
+        final folder = await widget.api.listCanvasFolder(widget.canvasId);
+        source = file_path.posix.join(file_path.posix.dirname(folder['library_dir'] as String), source);
+      }
+      final local = await libraryOriginal(base, source);
+      if (local != null &&
           (card.generation == 'file-original' && !Platform.isAndroid
               ? await revealPath(local)
               : await openStudyOriginal(local))) {
         return;
       }
-    } on FileSystemException {
-      /* An externally moved original may be unavailable. */
+    } catch (_) {
+      // The original may have moved, or its workspace may be out of reach.
     }
     if (mounted) toast(l10n.studyOriginalUnavailable, kind: ToastKind.warning);
   }

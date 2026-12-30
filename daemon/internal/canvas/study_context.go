@@ -319,6 +319,28 @@ func StudyRegionSpan(boxes []StudyTextBox, region []float64) (int, int, bool) {
 	return start, end, start >= 0
 }
 
+// boxesOnPageCard maps a page's word boxes onto its card. Regions on a pdf card
+// are relative to the whole card, including its header and the page margins.
+func boxesOnPageCard(o StudyObject) []StudyTextBox {
+	scale := o.ContentScale
+	if scale <= 0 {
+		scale = 1
+	}
+	header := 36 * scale
+	if o.PageAspect <= 0 || o.W <= 0 || o.H <= header {
+		return nil
+	}
+	w := math.Min(o.W, (o.H-header)*o.PageAspect)
+	h := w / o.PageAspect
+	left, top := (o.W-w)/2, header+(o.H-header-h)/2
+	out := make([]StudyTextBox, len(o.TextBoxes))
+	for i, b := range o.TextBoxes {
+		b.X, b.Y, b.W, b.H = (left+b.X*w)/o.W, (top+b.Y*h)/o.H, b.W*w/o.W, b.H*h/o.H
+		out[i] = b
+	}
+	return out
+}
+
 func PathBase(p string) string { parts := strings.Split(p, "/"); return parts[len(parts)-1] }
 
 // StudyContext resolves only explicitly reviewed, visible identifiers against one saved revision.
@@ -449,6 +471,9 @@ func (l *Service) StudyContext(ctx context.Context, id string, q StudyContextReq
 					boxes = page.Boxes
 				}
 			}
+		}
+		if o.Type == "pdf" && o.QuarterTurns%4 == 0 && o.Rotation == 0 {
+			boxes = boxesOnPageCard(o)
 		}
 		officeStatus := ""
 		if o.Generation == "office-original" && o.Text == "" && budget > 0 {

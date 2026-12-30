@@ -290,12 +290,12 @@ class StudyCard {
 
   bool get nativePdf => type == 'pdfdoc' && !slides;
   bool get readerCard => generated || markdownReader;
+  bool get pdfSheet => type == 'pdf' || type == 'pdfdoc';
   bool get readingSurface =>
       readerCard ||
       canvasAside ||
       type == 'text' ||
-      type == 'pdf' ||
-      type == 'pdfdoc';
+      pdfSheet;
   bool get pinnedAnswer =>
       (type == 'text' || type == 'practice') &&
       generation.startsWith('canvas-turn:');

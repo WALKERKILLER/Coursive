@@ -1,0 +1,18 @@
+# Frozen records stay in place under their numbers. Search skips them; use rg --no-ignore to include them.
+/docs/decisions/0004-studio-on-an-orphan-app-branch.md
+/docs/decisions/0009-canvas-through-the-school-sso-session.md
+/docs/decisions/0012-webdav-sync-with-a-shared-manifest.md
+/docs/decisions/0014-nas-services-through-a-local-bridge.md
+/docs/decisions/0021-course-folder-sync-with-device-manifests.md
+/docs/decisions/0025-material-hold-selection.md
+/docs/decisions/0026-canvas-card-input-ownership.md
+/docs/decisions/0027-stylus-card-holds.md
+/docs/decisions/0030-on-device-pdf-export-with-an-embedded-font.md
+/docs/decisions/0097-license-the-project-under-gpl-3-0-only.md
+/docs/decisions/0117-space-projection.md
+/docs/decisions/0134-local-folder-verification.md
+/docs/decisions/0141-source-bound-ink-presentation.md
+/docs/specs/0011-canvas-and-schools.md
+/docs/specs/0015-fudan-icourse.md
+/docs/specs/0017-nas-learning-services.md
+/docs/specs/0028-reviewed-outlines-and-paged-export.md

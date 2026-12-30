@@ -1,6 +1,9 @@
-// Compare the versioned canvas operation list with the daemon registration.
+// Compare the versioned canvas operation list with the daemon registration, and
+// the capability registry with everything the product can do.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+
+import { audit } from './check-capabilities.mjs';
 
 const read = file => readFile(new URL('../' + file, import.meta.url), 'utf8');
 const contract = JSON.parse(await read('daemon/internal/server/testdata/canvas-routes.json'));
@@ -24,3 +27,7 @@ for (const suffix of ['status', 'preflight', 'start', 'cleanup', 'quiesced']) {
     assert.ok(client.includes(suffix === 'quiesced' ? '/quiesced' : route), route);
   }
 }
+
+const { registry, errors } = await audit();
+assert.deepEqual(errors, [], 'classify these in agent/src/tool-registry/capabilities.json');
+console.log('Capabilities verified: ' + registry.capabilities.length + ' definitions cover every tool, changing route and canvas action.');
