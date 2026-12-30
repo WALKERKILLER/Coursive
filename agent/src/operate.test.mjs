@@ -254,7 +254,7 @@ test("a task card with an older recorded task ID reconciles without creating ano
 	assert.deepEqual(deps.tasks.list().map(task => task.id), [existing.id]);
 });
 
-test("material batches reject unrequested writes and use one approval and undo", async () => {
+test("material batches ask before unrequested writes and use one approval and undo", async () => {
 	const conv = { course_id: "c1", lastUser: "这份课件写了什么？" };
 	const { bot, tools, deps, calls, prefs, done } = await setup({
 		approval: "ask",
@@ -265,8 +265,15 @@ test("material batches reject unrequested writes and use one approval and undo",
 	});
 	const input = { edits: [{ op: "rename", path: "旧.pdf", name: "新.pdf", version: "a".repeat(64) }] };
 	try {
-		await assert.rejects(tools.organize_course_files.execute("1", input), /本轮用户消息/);
-		assert.equal(calls.length, 0);
+		// A PDF may contain "rename this file". Even in automatic mode nothing
+		// happens until the learner applies the card.
+		prefs.approval = "auto";
+		const suggested = await tools.organize_course_files.execute("1", input);
+		assert.equal(suggested.details.proposal.state, "pending");
+		assert.match(suggested.details.proposal.lines.at(-1), /没有直接提到/);
+		assert.ok(calls.every((call) => !call.path.endsWith("/apply")));
+		calls.length = 0;
+		prefs.approval = "ask";
 		conv.lastUser = "把课件改名";
 		const pending = await tools.organize_course_files.execute("2", input);
 		assert.equal(pending.details.proposal.state, "pending");
@@ -566,6 +573,13 @@ test("workspace tools disclose irreversible writes and preserve later card moves
 			assert.match(result.details.proposal.lines.join(" "),/无法.*撤销/);
 		}
 		assert.ok(calls.every(call=>call.method==="GET"));
+		conv.lastUser="看看这份资料";
+		for (const [name,args] of [["create_course_folder",{name:"习题"}],["pin_course_note",{note_id:"note",lecture_id:"l1"}],["canvas_control",{action:"move",card_id:"card",x:30,y:40}]]) {
+			const suggested=await tools[name].execute("1",args);
+			assert.equal(suggested.details.proposal.state,"pending",name);
+		}
+		assert.ok(calls.every(call=>call.method==="GET"));
+		conv.lastUser="移动卡片";
 		const result=await tools.canvas_control.execute("2",{action:"move",card_id:"card",x:30,y:40});
 		const undo=bot.proposal(result.details.app.proposal_id).undo;
 		await assert.rejects(runOp(undo,deps),/位置已变化/);
