@@ -163,9 +163,34 @@
       "host": ["POST /canvas/runs", "DELETE /canvas/runs/([^/]+)", "POST /desk/runs", "DELETE /desk/runs/([a-f0-9]{32})"] },
     { "id": "app.open", "title": "Open a page, course, lecture, note or canvas", "effect": "navigate",
       "assistant": ["open_page"],
-      "external": ["open_canvas"] },
+      "external": ["open_canvas"],
+      "op": "open",
+      "input": {
+        "type": "object",
+        "properties": {
+          "target": { "type": "string", "description": "course needs course_id, lecture and canvas need lecture_id, note needs note_id", "enum": ["home", "courses", "course", "lecture", "canvas", "note", "schedule", "downloads", "library", "sources", "lms", "tasks", "plugins", "settings", "activity", "usage", "bot"] },
+          "course_id": { "type": "string" },
+          "lecture_id": { "type": "string" },
+          "note_id": { "type": "string" },
+          "t": { "type": "number", "description": "Seconds into the lecture", "minimum": 0, "maximum": 604800 },
+          "day": { "type": "string", "description": "YYYY-MM-DD, for schedule", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+          "section": { "type": "string", "description": "For settings", "enum": ["appearance", "player", "assistant", "models", "plugins", "downloads", "transcript", "courseware", "knowledge", "storage", "obsidian", "notion", "sync", "backup", "notifications", "diagnostics"] }
+        },
+        "required": ["target"]
+      } },
     { "id": "player.control", "title": "Play, pause, seek or change speed", "effect": "navigate",
-      "assistant": ["player"] },
+      "assistant": ["player"],
+      "op": "player",
+      "input": {
+        "type": "object",
+        "properties": {
+          "action": { "type": "string", "enum": ["play", "pause", "seek", "speed"] },
+          "seconds": { "type": "number", "description": "For seek", "minimum": 0, "maximum": 604800 },
+          "rate": { "type": "number", "description": "For speed", "minimum": 0.5, "maximum": 3 },
+          "lecture_id": { "type": "string", "description": "Refuse unless this lecture is open in the player" }
+        },
+        "required": ["action"]
+      } },
     { "id": "settings.read", "title": "Read ordinary settings", "effect": "read",
       "assistant": ["read_settings"] },
     { "id": "settings.change", "title": "Change ordinary settings", "effect": "reversible",
@@ -191,7 +216,7 @@
       "host": ["POST /sessions/([^/]+)/branch", "POST /sessions/([^/]+)/compact", "DELETE /sessions/([^/]+)", "POST /bot/reset", "PUT /bot"] },
     { "id": "assistant.discover", "title": "Find out what the assistant can use", "effect": "read",
       "assistant": ["find_tools", "app_guide", "suggest_actions", "list_capabilities", "inspect_service", "inspect_slot"],
-      "external": ["get_action_status"] },
+      "external": ["get_action_status", "find_capabilities", "describe_capability", "call_capability"] },
     { "id": "assistant.undo", "title": "Undo something the assistant did", "effect": "reversible",
       "external": ["undo_action"],
       "host": ["POST /proposals/([^/]+)/undo"] },

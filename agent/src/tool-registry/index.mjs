@@ -9,6 +9,8 @@ const catalog = new Set([
 	"list_canvases",
 	"get_action_status",
 	"ui_snapshot",
+	"find_capabilities",
+	"describe_capability",
 ]);
 const review = new Set([
 	"create_course",
@@ -16,6 +18,7 @@ const review = new Set([
 	"attach_lecture_materials",
 	"create_canvas",
 	"open_canvas",
+	"call_capability",
 	"request_lecture_download",
 	"propose_schedule",
 ]);

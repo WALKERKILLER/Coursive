@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../core/contracts.g.dart';
 import '../../core/ui_views.dart';
 import '../../l10n/l10n.dart';
+import '../../widgets/states.dart';
 import 'bot_ops.dart';
 
 /// Runs the commands an assistant sends to this window and reports what
@@ -53,6 +55,19 @@ class UiCommandInbox {
       await app.api.post('/api/ui/commands/${Uri.encodeComponent(id)}/ack', report.toJson());
     } catch (_) {
       // Without this report the assistant reads the outcome as unknown.
+    }
+    if (command.caller case final caller? when outcome.state == 'done' && context.mounted) {
+      showToast(context, l10n.bridgeOperated(caller), action: l10n.commonStop, onAction: _stop);
+    }
+  }
+
+  /// Withdraws every external grant; each later request needs a confirmation.
+  Future<void> _stop() async {
+    try {
+      await app.api.delete('/api/desk-bridge/sessions/all');
+      if (context.mounted) showToast(context, l10n.bridgeRevoked);
+    } catch (error) {
+      if (context.mounted) showToast(context, errorText(error), kind: ToastKind.error);
     }
   }
 

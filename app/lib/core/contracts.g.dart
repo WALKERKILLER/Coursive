@@ -95,6 +95,7 @@ class UiCommandEvent {
     required this.view,
     required this.op,
     required this.deadlineMs,
+    this.caller,
   });
 
   factory UiCommandEvent.fromJson(Map json) => UiCommandEvent(
@@ -102,12 +103,14 @@ class UiCommandEvent {
     view: json['view'] as String,
     op: json['op'],
     deadlineMs: json['deadline_ms'] as int,
+    caller: json['caller'] == null ? null : json['caller'] as String,
   );
 
   final String id;
   final String view;
   final Object? op;
   final int deadlineMs;
+  final String? caller;
 }
 
 class UiCommandReport {

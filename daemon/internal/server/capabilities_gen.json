@@ -1,0 +1,610 @@
+[
+	{
+		"id": "library.search",
+		"title": "Search the library",
+		"effect": "read",
+		"tools": [
+			"search_library"
+		]
+	},
+	{
+		"id": "library.context",
+		"title": "Read what the learner is looking at",
+		"effect": "read"
+	},
+	{
+		"id": "ui.snapshot",
+		"title": "Read the open views, selection and playback position",
+		"effect": "read",
+		"tools": [
+			"ui_snapshot"
+		]
+	},
+	{
+		"id": "library.reindex",
+		"title": "Rebuild the library index",
+		"effect": "reversible"
+	},
+	{
+		"id": "library.export",
+		"title": "Export study material to a folder",
+		"effect": "confirm"
+	},
+	{
+		"id": "space.organize",
+		"title": "Rename, move, archive or restore a space and its contents",
+		"effect": "reversible"
+	},
+	{
+		"id": "course.read",
+		"title": "Read courses, lectures and their files",
+		"effect": "read",
+		"tools": [
+			"list_courses",
+			"list_lectures"
+		]
+	},
+	{
+		"id": "course.create",
+		"title": "Create a local course or lecture",
+		"effect": "reversible",
+		"tools": [
+			"create_course",
+			"create_lecture"
+		]
+	},
+	{
+		"id": "course.update",
+		"title": "Change how a course is shown",
+		"effect": "reversible"
+	},
+	{
+		"id": "course.refresh",
+		"title": "Refresh courses from signed-in sources",
+		"effect": "reversible"
+	},
+	{
+		"id": "course.platform_link",
+		"title": "Link a course to a learning platform",
+		"effect": "reversible"
+	},
+	{
+		"id": "course.import_link",
+		"title": "Add a lecture from a public link",
+		"effect": "reversible"
+	},
+	{
+		"id": "course.import_video",
+		"title": "Add a local recording to a course",
+		"effect": "reversible"
+	},
+	{
+		"id": "transcript.read",
+		"title": "Read a transcript",
+		"effect": "read",
+		"tools": [
+			"read_transcript"
+		]
+	},
+	{
+		"id": "transcript.review",
+		"title": "Review and correct a transcript",
+		"effect": "reversible"
+	},
+	{
+		"id": "outline.read",
+		"title": "Read a lecture outline",
+		"effect": "read"
+	},
+	{
+		"id": "outline.write",
+		"title": "Create or replace a lecture outline",
+		"effect": "reversible"
+	},
+	{
+		"id": "bookmark.manage",
+		"title": "Add or remove a bookmark",
+		"effect": "reversible"
+	},
+	{
+		"id": "slides.read",
+		"title": "Look at lecture slides and images",
+		"effect": "read"
+	},
+	{
+		"id": "download.read",
+		"title": "List downloads and local files",
+		"effect": "read"
+	},
+	{
+		"id": "download.start",
+		"title": "Download lecture video, slides or transcript",
+		"effect": "reversible",
+		"tools": [
+			"request_lecture_download"
+		]
+	},
+	{
+		"id": "download.manage",
+		"title": "Pause, resume, retry or cancel downloads",
+		"effect": "reversible"
+	},
+	{
+		"id": "download.delete_files",
+		"title": "Delete downloaded files",
+		"effect": "confirm"
+	},
+	{
+		"id": "download.restore_video",
+		"title": "Restore a missing recording",
+		"effect": "reversible"
+	},
+	{
+		"id": "material.read",
+		"title": "Read course and canvas materials",
+		"effect": "read",
+		"tools": [
+			"list_local_materials",
+			"list_folder",
+			"list_material_pages",
+			"read_material_page",
+			"read_material_passage"
+		]
+	},
+	{
+		"id": "material.import",
+		"title": "Copy material into the library",
+		"effect": "reversible",
+		"tools": [
+			"attach_lecture_materials",
+			"import_materials"
+		]
+	},
+	{
+		"id": "material.organize",
+		"title": "Create folders and move or rename material",
+		"effect": "reversible",
+		"tools": [
+			"organize_folder"
+		]
+	},
+	{
+		"id": "material.transcribe",
+		"title": "Transcribe a recording on this device",
+		"effect": "reversible",
+		"tools": [
+			"request_material_prepare"
+		]
+	},
+	{
+		"id": "material.cloud_parse",
+		"title": "Send a document to a cloud parser",
+		"effect": "confirm",
+		"tools": [
+			"request_material_prepare"
+		]
+	},
+	{
+		"id": "note.read",
+		"title": "Read notes",
+		"effect": "read"
+	},
+	{
+		"id": "note.write",
+		"title": "Create, edit or pin a note",
+		"effect": "reversible"
+	},
+	{
+		"id": "note.delete",
+		"title": "Delete a note",
+		"effect": "confirm"
+	},
+	{
+		"id": "memory.read",
+		"title": "Read study memory",
+		"effect": "read",
+		"tools": [
+			"read_learning_memory"
+		]
+	},
+	{
+		"id": "memory.write",
+		"title": "Change study memory",
+		"effect": "reversible",
+		"tools": [
+			"note_learning_progress"
+		]
+	},
+	{
+		"id": "quiz.read",
+		"title": "Read quizzes and results",
+		"effect": "read",
+		"tools": [
+			"list_quizzes",
+			"read_quiz_results"
+		]
+	},
+	{
+		"id": "quiz.create",
+		"title": "Create a quiz",
+		"effect": "reversible",
+		"tools": [
+			"create_quiz"
+		]
+	},
+	{
+		"id": "quiz.delete",
+		"title": "Delete a quiz and its attempts",
+		"effect": "confirm"
+	},
+	{
+		"id": "schedule.read",
+		"title": "Read the schedule",
+		"effect": "read",
+		"tools": [
+			"list_schedule"
+		]
+	},
+	{
+		"id": "schedule.write",
+		"title": "Add, change or remove schedule items",
+		"effect": "reversible",
+		"tools": [
+			"propose_schedule"
+		]
+	},
+	{
+		"id": "schedule.import",
+		"title": "Import a calendar",
+		"effect": "reversible"
+	},
+	{
+		"id": "task.manage",
+		"title": "Create, change or run a scheduled task",
+		"effect": "reversible"
+	},
+	{
+		"id": "canvas.read",
+		"title": "Read a canvas, its cards and annotations",
+		"effect": "read",
+		"tools": [
+			"canvas_map",
+			"get_canvas",
+			"source_slice",
+			"read_canvas_region",
+			"list_annotations",
+			"list_canvases"
+		]
+	},
+	{
+		"id": "canvas.create",
+		"title": "Create a canvas",
+		"effect": "reversible",
+		"tools": [
+			"create_canvas"
+		]
+	},
+	{
+		"id": "canvas.update",
+		"title": "Rename a canvas or change its details",
+		"effect": "reversible"
+	},
+	{
+		"id": "canvas.delete",
+		"title": "Delete a canvas",
+		"effect": "confirm"
+	},
+	{
+		"id": "canvas.edit_cards",
+		"title": "Add, edit, connect or remove cards",
+		"effect": "reversible",
+		"tools": [
+			"propose"
+		]
+	},
+	{
+		"id": "canvas.arrange",
+		"title": "Move, resize, group or order cards",
+		"effect": "reversible"
+	},
+	{
+		"id": "canvas.history",
+		"title": "Undo or redo a canvas edit",
+		"effect": "reversible"
+	},
+	{
+		"id": "canvas.view",
+		"title": "Move around an open canvas",
+		"effect": "navigate",
+		"tools": [
+			"locate"
+		]
+	},
+	{
+		"id": "canvas.open_panel",
+		"title": "Open a canvas panel or reader",
+		"effect": "navigate"
+	},
+	{
+		"id": "canvas.select_tool",
+		"title": "Choose the canvas tool",
+		"effect": "navigate"
+	},
+	{
+		"id": "canvas.save",
+		"title": "Save an open canvas now",
+		"effect": "reversible"
+	},
+	{
+		"id": "canvas.export",
+		"title": "Export part of a canvas",
+		"effect": "confirm"
+	},
+	{
+		"id": "canvas.ask",
+		"title": "Ask the assistant about a selection",
+		"effect": "confirm"
+	},
+	{
+		"id": "app.open",
+		"title": "Open a page, course, lecture, note or canvas",
+		"effect": "navigate",
+		"tools": [
+			"open_canvas"
+		],
+		"op": "open",
+		"input": {
+			"type": "object",
+			"properties": {
+				"target": {
+					"type": "string",
+					"description": "course needs course_id, lecture and canvas need lecture_id, note needs note_id",
+					"enum": [
+						"home",
+						"courses",
+						"course",
+						"lecture",
+						"canvas",
+						"note",
+						"schedule",
+						"downloads",
+						"library",
+						"sources",
+						"lms",
+						"tasks",
+						"plugins",
+						"settings",
+						"activity",
+						"usage",
+						"bot"
+					]
+				},
+				"course_id": {
+					"type": "string"
+				},
+				"lecture_id": {
+					"type": "string"
+				},
+				"note_id": {
+					"type": "string"
+				},
+				"t": {
+					"type": "number",
+					"description": "Seconds into the lecture",
+					"minimum": 0,
+					"maximum": 604800
+				},
+				"day": {
+					"type": "string",
+					"description": "YYYY-MM-DD, for schedule",
+					"pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+				},
+				"section": {
+					"type": "string",
+					"description": "For settings",
+					"enum": [
+						"appearance",
+						"player",
+						"assistant",
+						"models",
+						"plugins",
+						"downloads",
+						"transcript",
+						"courseware",
+						"knowledge",
+						"storage",
+						"obsidian",
+						"notion",
+						"sync",
+						"backup",
+						"notifications",
+						"diagnostics"
+					]
+				}
+			},
+			"required": [
+				"target"
+			]
+		}
+	},
+	{
+		"id": "player.control",
+		"title": "Play, pause, seek or change speed",
+		"effect": "navigate",
+		"op": "player",
+		"input": {
+			"type": "object",
+			"properties": {
+				"action": {
+					"type": "string",
+					"enum": [
+						"play",
+						"pause",
+						"seek",
+						"speed"
+					]
+				},
+				"seconds": {
+					"type": "number",
+					"description": "For seek",
+					"minimum": 0,
+					"maximum": 604800
+				},
+				"rate": {
+					"type": "number",
+					"description": "For speed",
+					"minimum": 0.5,
+					"maximum": 3
+				},
+				"lecture_id": {
+					"type": "string",
+					"description": "Refuse unless this lecture is open in the player"
+				}
+			},
+			"required": [
+				"action"
+			]
+		}
+	},
+	{
+		"id": "settings.read",
+		"title": "Read ordinary settings",
+		"effect": "read"
+	},
+	{
+		"id": "settings.change",
+		"title": "Change ordinary settings",
+		"effect": "reversible"
+	},
+	{
+		"id": "profile.change",
+		"title": "Change the display profile",
+		"effect": "reversible"
+	},
+	{
+		"id": "notification.read",
+		"title": "Mark notifications as read",
+		"effect": "reversible"
+	},
+	{
+		"id": "storage.clean",
+		"title": "Clear caches and sync leftovers",
+		"effect": "confirm"
+	},
+	{
+		"id": "sync.run",
+		"title": "Synchronize now",
+		"effect": "reversible"
+	},
+	{
+		"id": "sync.pause",
+		"title": "Turn automatic sync on or off",
+		"effect": "reversible"
+	},
+	{
+		"id": "speech.model",
+		"title": "Install or remove an on-device speech model",
+		"effect": "reversible"
+	},
+	{
+		"id": "plugin.action",
+		"title": "Run an action of an enabled plugin",
+		"effect": "confirm"
+	},
+	{
+		"id": "chat.manage",
+		"title": "Branch, compact or delete a conversation",
+		"effect": "confirm"
+	},
+	{
+		"id": "assistant.discover",
+		"title": "Find out what the assistant can use",
+		"effect": "read",
+		"tools": [
+			"get_action_status",
+			"find_capabilities",
+			"describe_capability",
+			"call_capability"
+		]
+	},
+	{
+		"id": "assistant.undo",
+		"title": "Undo something the assistant did",
+		"effect": "reversible",
+		"tools": [
+			"undo_action"
+		]
+	},
+	{
+		"id": "account.source_sign_in",
+		"title": "Sign in to or out of a course source",
+		"effect": "human",
+		"where": "sources"
+	},
+	{
+		"id": "account.model_provider",
+		"title": "Set up model providers and their keys",
+		"effect": "human",
+		"where": "settings/models"
+	},
+	{
+		"id": "account.service",
+		"title": "Set up a connected service and its token",
+		"effect": "human",
+		"where": "settings"
+	},
+	{
+		"id": "assistant.authority",
+		"title": "Choose what assistants may do",
+		"effect": "human",
+		"where": "settings/assistant"
+	},
+	{
+		"id": "assistant.answer_card",
+		"title": "Approve or decline a pending change",
+		"effect": "human",
+		"where": "app"
+	},
+	{
+		"id": "plugin.install",
+		"title": "Install, configure or remove a plugin",
+		"effect": "human",
+		"where": "plugins"
+	},
+	{
+		"id": "sync.connect",
+		"title": "Connect a device or change where the library syncs",
+		"effect": "human",
+		"where": "settings/sync"
+	},
+	{
+		"id": "library.replace",
+		"title": "Restore a backup or move the library",
+		"effect": "human",
+		"where": "settings/backup"
+	},
+	{
+		"id": "runtime.install",
+		"title": "Install the assistant runtime",
+		"effect": "human",
+		"where": "settings/assistant"
+	},
+	{
+		"id": "ink.edit",
+		"title": "Write, change or erase handwriting",
+		"effect": "human",
+		"where": "canvas"
+	},
+	{
+		"id": "media.record",
+		"title": "Record sound or speech",
+		"effect": "human",
+		"where": "canvas"
+	},
+	{
+		"id": "quiz.answer",
+		"title": "Answer a quiz",
+		"effect": "human",
+		"where": "practice"
+	}
+]

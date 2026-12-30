@@ -1275,6 +1275,62 @@
       }
     },
     {
+      "name": "find_capabilities",
+      "description": "Find what Coursive can do and how: by call_capability, by one of your tools, or only by the learner on the named page. Use it before saying that something is impossible.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "describe_capability",
+      "description": "Read the arguments of one capability before calling it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "call_capability",
+      "description": "Operate the open Coursive window, such as opening a page or controlling playback. Needs full trust. Only state done or unchanged means it happened; after unknown, read ui_snapshot instead of retrying. Pass expected_epoch from ui_snapshot when the call depends on what the learner is looking at.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "args": {
+            "type": "object"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "expected_epoch": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "args"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "get_action_status",
       "description": "Read the state and receipt of a request from this session.",
       "inputSchema": {

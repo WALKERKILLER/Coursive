@@ -1992,7 +1992,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskTrustFullHelp =>
-      'Allow background access to local canvases, handwriting, annotations, materials, quiz results and learning memory. Once paired, the assistant can create courses and lessons, copy selected files into the library, create or open canvases, edit cards and connections, create quizzes, record learning progress, add calendar items, transcribe offline and download lesson files within quota. Any fully trusted paired session can undo a task with its receipt. You can also undo it from action history.';
+      'Allow background access to local canvases, handwriting, annotations, materials, quiz results and learning memory. Once paired, the assistant can create courses and lessons, copy selected files into the library, create or open canvases, edit cards and connections, create quizzes, record learning progress, add calendar items, transcribe offline, download lesson files within quota, open pages in the app and control playback. Any fully trusted paired session can undo a task with its receipt. You can also undo it from action history.';
 
   @override
   String get deskTrustConsentHelp =>
@@ -9755,6 +9755,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bridgeRevoked => '已撤销已有授权，并切回每次确认';
+
+  @override
+  String bridgeOperated(String caller) {
+    return '$caller operated the app';
+  }
 
   @override
   String get bridgeConfirm => '确认执行';
