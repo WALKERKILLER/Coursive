@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Lets the assistant look at slides and courseware figures. A chat model that
 // accepts images gets them directly; a text-only model gets a transcription
 // from the vision model chosen in settings (cached by image hash), the same
@@ -23,20 +22,24 @@ const PROMPT = `这是一张课堂 PPT 截图或课件插图。请把图中内�
 - 图示、曲线、示意图用一两句话说明结构、坐标轴、趋势和标注。
 只输出内容本身，不要评价，不要解释你在做什么。`;
 
+/** @type {Record<string, {text: string, at: number}> | null} */
 let cache = null;
 
 async function loadCache() {
-	if (!cache) {
-		try {
-			cache = JSON.parse(await readFile(CACHE, "utf8"));
-		} catch {
-			cache = {};
-		}
+	if (cache) return cache;
+	/** @type {Record<string, {text: string, at: number}>} */
+	let loaded;
+	try {
+		loaded = JSON.parse(await readFile(CACHE, "utf8")) ?? {};
+	} catch {
+		loaded = {};
 	}
-	return cache;
+	// A read that finished first stays, so both callers add to one object.
+	return cache ??= loaded;
 }
 
 async function saveCache() {
+	const cache = await loadCache();
 	const keys = Object.keys(cache);
 	if (keys.length > CACHE_MAX) {
 		keys.sort((a, b) => cache[a].at - cache[b].at);

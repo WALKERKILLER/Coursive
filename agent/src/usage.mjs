@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Usage ledger: one JSON line per model call, kept apart from conversations so
 // deleting a conversation never erases what it cost. Contract:
 // docs/specs/0000-usage-ledger-and-cost-stats.md
@@ -14,13 +13,13 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isDay = (s) => DAY.test(s) && localDay(dayStart(s)) === s;
 
 /** Ledger line for a finished Pi assistant message. */
-export function entryFrom(message, { purpose, session_id, task_id, ttft_ms } = {}) {
+export function entryFrom(message, /** @type {{purpose?: string, session_id?: string, task_id?: string, ttft_ms?: number}} */ { purpose, session_id, task_id, ttft_ms } = {}) {
 	const u = message.usage ?? {};
 	return {
 		ts: message.timestamp ?? Date.now(),
 		provider: message.provider ?? "",
 		model: message.model ?? "",
-		purpose: PURPOSES.includes(purpose) ? purpose : "chat",
+		purpose: purpose && PURPOSES.includes(purpose) ? purpose : "chat",
 		...(session_id ? { session_id } : {}),
 		...(task_id ? { task_id } : {}),
 		input: u.input ?? 0,
@@ -282,7 +281,7 @@ export class UsageLedger {
 	 * millisecond are never skipped. A bare "<ts>" still means "older than ts".
 	 * `limit` is 1–MAX_PAGE.
 	 */
-	async calls({ before, limit = 50, from, to, model, purpose, session_id } = {}) {
+	async calls(/** @type {{before?: any, limit?: number, from?: string, to?: string, model?: string, purpose?: string, session_id?: string}} */ { before, limit = 50, from, to, model, purpose, session_id } = {}) {
 		if ((from && !isDay(from)) || (to && !isDay(to))) throw rangeError();
 		if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE) throw Object.assign(new Error(`limit 应为 1–${MAX_PAGE} 的整数`), { status: 400 });
 		const cursor = parseCursor(before);

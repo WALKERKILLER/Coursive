@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -25,6 +24,7 @@ async function runDeskAcp(provider, options) {
   } else {
    const local = await installedCodex();
    if (!local) throw new Error("本机未找到 Codex 和对应的 ACP 适配器");
+   /** @type {Record<string, string>} */
    const env = {...codexEnv(), CODEX_PATH: local.runtime, INITIAL_AGENT_MODE: "read-only", NO_BROWSER: "1"};
    env.CODEX_CONFIG = JSON.stringify({sandbox_mode:"read-only",approval_policy:"never",web_search:"disabled",
     features:{shell_tool:false,unified_exec:false,view_image:false,image_generation:false,apps:false,plugins:false,multi_agent:false,skill_search:false}});
@@ -42,6 +42,7 @@ async function runDeskAcp(provider, options) {
  }
 }
 
+/** @param {any} child @param {string} cwd @param {any} grant @param {string} provider @param {{prompt: string, signal?: AbortSignal, onUpdate?: (text: string) => void}} options */
 async function driveSession(child, cwd, grant, provider, {prompt,signal,onUpdate=()=>{}}) {
  const label = provider === "codex" ? "Codex" : "DeepSeek Harness";
  const lines=createInterface({input:child.stdout,crlfDelay:Infinity});
@@ -61,6 +62,7 @@ async function driveSession(child, cwd, grant, provider, {prompt,signal,onUpdate
  }
  const abort=()=>stop(new Error("已取消画布整理"));
  child.on("error",stop);child.stdin.on("error",stop);
+ /** @type {Promise<void>} */
  const exited=new Promise(resolve=>child.once("close",()=>{stop(new Error(label+" 连接已结束"));resolve();}));
  lines.on("line",line=>{
   let msg;try{msg=JSON.parse(line);}catch{return;}

@@ -195,9 +195,15 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 		{
 			name: "current_context",
 			label: "当前页面",
-			description: "Get what the user is looking at right now in the app (course, lecture, playback position).",
+			description: "Get what the user is looking at right now in the app: page, course, lecture, open canvas, selected cards, document page and playback position. When live.state is stale, the view changed after the message was sent: the message is about the earlier fields, live.views is what is shown now.",
 			parameters: Type.Object({}),
-			execute: async () => text(json(conv.context ?? { screen: "unknown" })),
+			execute: async () => {
+				const sent = conv.context ?? { screen: "unknown" };
+				const epoch = sent.view_epoch;
+				// Unattended runs may not read the screen, and the view is optional elsewhere.
+				const live = await get(`/api/ui/snapshot${epoch ? `?epoch=${enc(epoch)}` : ""}`).catch(() => null);
+				return text(json(Array.isArray(live?.views) && live.views.length ? { ...sent, live } : sent));
+			},
 		},
 		{
 			name: "list_courses",

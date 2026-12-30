@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { createHash } from "node:crypto";
 import { Type } from "typebox";
 import { teachingAdvice } from "./widget-proposal.mjs";
@@ -45,9 +44,11 @@ export function drawerRequest(request) {
  const merged = ambient && !ctx.chips.some(c => c?.object_id === ambient.object_id)
   ? [...ctx.chips, ambient] : ctx.chips;
  const chips = merged.slice(0, 16);
+ /** @type {{revision: any, objects: string[], selections: any, object_pages: any, video_ranges: any, selection: any, include_video: boolean}} */
  const selection={revision:request.selection?.revision,objects:[],selections:{},object_pages:{},video_ranges:{},selection:{},include_video:false};
  if(!Number.isSafeInteger(selection.revision) || selection.revision<0) fail("画布版本无效");
  const attached=new Set(), selected=new Set(), chipIds=new Set();
+ /** @type {{object_id: string, text: string} | null} */
  let excerpt=null;
  for(const chip of chips) {
   if(!fields(chip,["id","kind","label","object_id","path","quote","anchor","attachment_id"]) || !id(chip.id) ||
@@ -114,8 +115,15 @@ export class DrawerContext {
   const memory=await readMemory(canvas_id,manifest.course_id);
   return new DrawerContext(base,manifest,chips,memory,call);
  }
+ /**
+  * @param {string} base
+  * @param {any} manifest
+  * @param {any[]} chips
+  * @param {any} memory
+  * @param {(method: string, path: string, body?: any) => Promise<any>} call
+  */
  constructor(base,manifest,chips,memory,call){
-  Object.assign(this,{base,manifest,chips,memory,call});
+  this.base=base;this.manifest=manifest;this.chips=chips;this.memory=memory;this.call=call;
   this.files=new Set([...manifest.files,...chips.filter(c=>c.kind==="file").map(c=>c.path)]);
  }
  focusQuotes(){

@@ -771,7 +771,7 @@ class AppState extends ChangeNotifier
 
 /// What the user is looking at, shared with the assistant.
 class ScreenContext extends ChangeNotifier {
-  Map<String, String> value = {'screen': l10n.navCanvas};
+  Map<String, String> value = {'screen': l10n.navCanvas, 'page': 'home'};
 
   /// Visible reporters, the latest last. A page under a root-navigator route
   /// (the player) stays here and takes over again once that route closes.
@@ -795,9 +795,25 @@ class ScreenContext extends ChangeNotifier {
     if (_reports.isNotEmpty) set(_reports.values.last);
   }
 
+  final _canvases = <Object, (String, ValueGetter<Map<String, Object?>>)>{};
+
+  /// Ticks when the selection, page or viewport of an open canvas may have
+  /// changed. Widgets that watch the screen are not rebuilt for it.
+  final canvasChanges = ValueNotifier(0);
+
+  void attachCanvas(Object owner, String id, ValueGetter<Map<String, Object?>> read) => _canvases[owner] = (id, read);
+  void detachCanvas(Object owner) => _canvases.remove(owner);
+
+  /// Selection, page and viewport of the canvas on screen, if one is.
+  Map<String, Object?>? get canvas {
+    final id = value['canvas_id'];
+    return id == null ? null : _canvases.values.where((c) => c.$1 == id).lastOrNull?.$2();
+  }
+
   @override
   void dispose() {
     _disposed = true;
+    canvasChanges.dispose();
     super.dispose();
   }
 }
@@ -806,6 +822,7 @@ class ScreenContext extends ChangeNotifier {
 abstract class PlayerHandle {
   String get lectureId;
   int get positionMs;
+  bool get playing;
   void seekTo(int ms);
 }
 

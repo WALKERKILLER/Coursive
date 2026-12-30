@@ -1261,6 +1261,20 @@
       }
     },
     {
+      "name": "ui_snapshot",
+      "description": "Read what the learner is looking at now: the open canvas, selected cards, document page and playback time. Lists only canvases you may read. Pass the epoch you last saw as expected_epoch; state is stale when that view has changed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "expected_epoch": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "get_action_status",
       "description": "Read the state and receipt of a request from this session.",
       "inputSchema": {

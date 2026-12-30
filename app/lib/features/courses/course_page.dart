@@ -185,6 +185,7 @@ class _CoursePageState extends State<CoursePage> {
     return ReportScreen(
       value: {
         'screen': l10n.screenCourse,
+        'page': 'course',
         'course_id': widget.courseId,
         if (course != null) 'course': course.title,
       },

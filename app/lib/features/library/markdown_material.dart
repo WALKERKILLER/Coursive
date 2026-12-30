@@ -118,6 +118,7 @@ class _MarkdownMaterialPageState extends State<MarkdownMaterialPage> {
       return ReportScreen(
         value: {
           'screen': l10n.commonNotes,
+          'page': 'note',
           if (note != null) 'note_id': note.id,
           if (note != null) 'note_title': note.title,
           if (note?.lectureId.isNotEmpty == true) 'lecture_id': note!.lectureId,

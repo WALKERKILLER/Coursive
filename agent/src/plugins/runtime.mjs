@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { readStoredJSON } from "../stored-json.mjs";
 import { replaceFile } from "../atomic-file.mjs";
 import { spawn as spawnProcess } from "node:child_process";
@@ -61,6 +60,7 @@ export class RuntimeAPI {
 		const id = rec.manifest.id;
 		const host = this.host;
 		const registered = new Set();
+		/** @type {Set<string | symbol>} */
 		const blocked = new Set(["registerProvider", "unregisterProvider", "registerVirtualModel", "registerMcpServer", "unregisterMcpServer", "setModel", "setThinkingLevel", "setActiveTools"]);
 		return new Proxy(pi, {
 			get(target, prop) {

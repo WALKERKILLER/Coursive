@@ -70,7 +70,7 @@ export function checkQuiz({ questions, lecture_id, partial }, reads, coverage) {
 		if (lecture_id && r.lecture !== lecture_id) return `第 ${n} 题的出处指向另一节课（${r.lecture}），应引用本节 ${lecture_id} 的材料。`;
 		if (r.kind === "time") {
 			const spans = reads?.[r.lecture]?.spans ?? [];
-			const ms = r.sec * 1000;
+			const ms = (r.sec ?? 0) * 1000;
 			if (!spans.some(([a, b]) => ms >= a - 90_000 && ms <= b + 90_000)) {
 				return `第 ${n} 题引用的 [${clock(r.sec)}] 不在本次读过的字幕范围内。先用 read_transcript 读到那里，确认后再引用。`;
 			}

@@ -1,4 +1,3 @@
-// @ts-nocheck
 // A course's file inventory and the lecture evidence reader are shared with
 // the library and teaching plugin. A conversation never supplies a filesystem path.
 import { lectureEvidence, transcriptSources } from "./lesson-study.mjs";
@@ -6,8 +5,19 @@ import { digest, transcriptIndex } from "./teaching-evidence.mjs";
 
 export class ClassroomContext {
   // canvas is the API path of a canvas without a lecture of its own.
-  constructor(call, lectureId, verify, readSlide, canvas) {
-    Object.assign(this, { call, lectureId, verify, readSlide, canvas });
+  /**
+   * @param {(method: string, path: string, body?: any) => Promise<any>} call
+   * @param {string} lectureId
+   * @param {(question: any, items: any[], signal?: AbortSignal) => Promise<any[]>} verify
+   * @param {((path: string, signal?: AbortSignal) => Promise<any>) | null} [readSlide]
+   * @param {string} [canvas]
+   */
+  constructor(call, lectureId, verify, readSlide = null, canvas = "") {
+    this.call = call;
+    this.lectureId = lectureId;
+    this.verify = verify;
+    this.readSlide = readSlide;
+    this.canvas = canvas;
   }
 
   // A lecture belongs to one course. Any other canvas uses the courses it is linked to.

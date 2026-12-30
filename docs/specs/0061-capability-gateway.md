@@ -109,4 +109,6 @@ Local materials: [library tests](../../daemon/internal/library/local_materials_t
 
 Step 2, first part: wording no longer refuses an operation of the resident assistant. Changes that always need a card dropped their word check. A single file change or card move, which automatic mode runs at once, shows a card unless the message plainly asks for it. An instruction inside material therefore reaches a card at most ([tests](../../agent/src/operate.test.mjs)). Invocation records and outcomes, which can replace that last word check, are pending.
 
-Steps 3 to 5 are pending.
+Step 3, first part: each window [leases its view](../../daemon/internal/server/ui_views.go) and reports page, entities, selected card IDs, document page, viewport and playback position. A change of page, entity or selection replaces the epoch, so a caller that names the old one reads `stale`; panning and playback do not ([tests](../../daemon/internal/server/ui_views_test.go)). `current_context` and the external `ui_snapshot` read the same leases. An external client sees a view only while it shows a canvas that client may read. Commands with acknowledgments, and enabled actions and pending cards in the snapshot, are pending.
+
+Steps 4 and 5 are pending.
