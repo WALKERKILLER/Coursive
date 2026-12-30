@@ -1,5 +1,5 @@
 import { policy } from "../src/tool-registry/index.mjs";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 export function generate() {
 	const rows = Object.entries(policy).map(
@@ -16,8 +16,24 @@ export function generate() {
 		"\n}\n"
 	);
 }
-if (import.meta.main)
-	await writeFile(
-		new URL("../../daemon/internal/server/desk_policy_gen.go", import.meta.url),
-		execFileSync("gofmt", [], { input: generate() }),
+const server = new URL("../../daemon/internal/server/", import.meta.url);
+/** What the daemon needs of the capability registry, embedded in its binary. */
+export async function generateCapabilities() {
+	const registry = JSON.parse(
+		await readFile(new URL("../src/tool-registry/capabilities.json", import.meta.url), "utf8"),
 	);
+	const rows = registry.capabilities.map(({ id, title, effect, where, external: tools, op, input }) => ({
+		id,
+		title,
+		effect,
+		where,
+		tools,
+		op,
+		input,
+	}));
+	return JSON.stringify(rows, null, "\t") + "\n";
+}
+if (import.meta.main) {
+	await writeFile(new URL("capabilities_gen.json", server), await generateCapabilities());
+	await writeFile(new URL("desk_policy_gen.go", server), execFileSync("gofmt", [], { input: generate() }));
+}

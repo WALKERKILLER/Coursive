@@ -297,7 +297,7 @@ func (s *Server) deskBridgeSessions(_ http.ResponseWriter, r *http.Request) (any
 	if f.epoch != "" && r.URL.Query().Get("canvas_id") == s.focusCanvas(f) {
 		for _, g := range s.bridge.grants {
 			if g.View == f.epoch && now.Before(g.Until) && g.Until.Unix() > sessions[g.Session].Expires {
-				sessions[g.Session] = summary{g.Session, "MCP · " + g.Session[:8], g.Until.Unix()}
+				sessions[g.Session] = summary{g.Session, sessionLabel(g.Session), g.Until.Unix()}
 			}
 		}
 	}
@@ -445,6 +445,12 @@ func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) 
 	switch name {
 	case "ui_snapshot":
 		return s.externalSnapshot(w, r, g)
+	case "find_capabilities":
+		return s.findCapabilities(w, r)
+	case "describe_capability":
+		return s.describeCapability(w, r)
+	case "call_capability":
+		return s.callCapability(w, r, g)
 	case "create_course", "create_lecture":
 		return s.courseTool(w, r, g, name)
 	case "attach_lecture_materials":
@@ -711,7 +717,7 @@ func (s *Server) registerAppAction(g appGrant, name, nonce string, input any) (*
 	if g.ReceiptID != "" {
 		id = strings.TrimPrefix(g.ReceiptID, "receipt-")
 	}
-	a := &appAction{ID: id, Journal: g.ReceiptID, Name: name, State: "pending", Caller: "MCP · " + g.Session[:8], Session: g.Session, Nonce: nonce, View: g.View, Input: data, Deadline: time.Now().Add(5 * time.Minute), Target: g.Canvas}
+	a := &appAction{ID: id, Journal: g.ReceiptID, Name: name, State: "pending", Caller: sessionLabel(g.Session), Session: g.Session, Nonce: nonce, View: g.View, Input: data, Deadline: time.Now().Add(5 * time.Minute), Target: g.Canvas}
 	if name == "create_canvas" {
 		a.Target = ""
 	}

@@ -193,8 +193,14 @@ func (s *Server) externalSnapshot(w http.ResponseWriter, r *http.Request, g appG
 	if err := deskBody(w, r, &q); err != nil {
 		return nil, err
 	}
-	return s.views.snapshot(q.Epoch, time.Now(), func(v *uiView) bool {
-		if !s.mayReadCanvas(r.Context(), g, v.Canvas) {
+	return s.views.snapshot(q.Epoch, time.Now(), s.externalView(r.Context(), g)), nil
+}
+
+// externalView accepts what an external client may see and clears the rest of
+// it. The returned function is called with bridge.mu held.
+func (s *Server) externalView(ctx context.Context, g appGrant) func(*uiView) bool {
+	return func(v *uiView) bool {
+		if !s.mayReadCanvas(ctx, g, v.Canvas) {
 			return false
 		}
 		v.Note = ""
@@ -202,7 +208,7 @@ func (s *Server) externalSnapshot(w http.ResponseWriter, r *http.Request, g appG
 			v.Player = nil
 		}
 		return true
-	}), nil
+	}
 }
 
 // mayReadCanvas is called with bridge.mu held. It never widens the grant.

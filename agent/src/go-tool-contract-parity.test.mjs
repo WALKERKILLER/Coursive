@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generate } from "../scripts/generate-desk-policy.mjs";
+import { generate, generateCapabilities } from "../scripts/generate-desk-policy.mjs";
 import { ToolRegistry, ExecutionContext } from "./tool-registry/index.mjs";
 
 test("PublicToolSnapshot and SchemaParity", async () => {
@@ -17,4 +17,8 @@ test("PublicToolSnapshot and SchemaParity", async () => {
 	const actual = await readFile(new URL("../../daemon/internal/server/desk_policy_gen.go", import.meta.url), "utf8");
 	const rows = (source) => [...source.matchAll(/"([a-z_]+)":\s*\{(.*?)\}/g)].map(([, name, fields]) => [name, fields]);
 	assert.deepEqual(rows(actual), rows(generate()));
+	assert.equal(
+		await readFile(new URL("../../daemon/internal/server/capabilities_gen.json", import.meta.url), "utf8"),
+		await generateCapabilities(),
+	);
 });

@@ -1966,7 +1966,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskTrustFullHelp =>
-      '助手可在后台查看本机画布、手写、批注、课件、测验成绩和学习记忆。配对后可直接建课、建课时、将选定文件复制入库、创建或打开画布、编辑卡片与连线、出题、记学习进度、加日程、离线转写，并在配额内下载课时资料。任何完全信任的已配对会话都可凭回执撤销该任务。你也可在操作记录中撤销。';
+      '助手可在后台查看本机画布、手写、批注、课件、测验成绩和学习记忆。配对后可直接建课、建课时、将选定文件复制入库、创建或打开画布、编辑卡片与连线、出题、记学习进度、加日程、离线转写、切换应用页面和控制播放，并在配额内下载课时资料。任何完全信任的已配对会话都可凭回执撤销该任务。你也可在操作记录中撤销。';
 
   @override
   String get deskTrustConsentHelp => '云端解析需你同意。按课程记住的授权仅在完全信任时生效。切换到逐次确认或撤销权限会清除记住的授权，凭据变化后也需再次同意。撤销会保留后续编辑、手写和作答。';
@@ -9716,6 +9716,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bridgeRevoked => '已撤销已有授权，并切回每次确认';
+
+  @override
+  String bridgeOperated(String caller) {
+    return '$caller 操作了应用';
+  }
 
   @override
   String get bridgeConfirm => '确认执行';

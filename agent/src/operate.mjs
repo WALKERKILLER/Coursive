@@ -11,11 +11,14 @@ import { validateTask } from "./tasks.mjs";
 import { courseFileTools } from "./course-files.mjs";
 import { saveConfirmedTimeline, scheduleItemPath, lectureCanvasId, studyCanvasPath } from "./daemon.mjs";
 import { creationKind, hasOperationReceipt } from "./bot.mjs";
+import registry from "./tool-registry/capabilities.json" with { type: "json" };
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
 const pendingConflict = (message) => Object.assign(bad(message, 409), { keepPending: true });
 const text = (t, details = {}) => ({ content: [{ type: "text", text: t }], details });
 const enc = encodeURIComponent;
+/** The arguments of a capability, which external assistants use as well. */
+const inputOf = (id) => Type.Unsafe(registry.capabilities.find((c) => c.id === id)?.input ?? {});
 const lit = (values) => Type.Union(values.map((v) => Type.Literal(v)));
 
 // Hex values of the app's seed palette (kSeedPalette in app/lib/theme/prefs.dart).
@@ -552,52 +555,7 @@ export function operateTools(deps, conv) {
 			description:
 				"Navigate the app for the user. targets: home, courses, course (course_id), lecture (lecture_id, optional t seconds), canvas (lecture_id), note (note_id), schedule (optional day YYYY-MM-DD), downloads, library, sources, lms, tasks, plugins, settings (section sync opens whole-library folder and WebDAV settings), activity, usage, bot.",
 			promptSnippet: "open_page(target, …): navigate the app (course, lecture, note, schedule, downloads, settings, …)",
-			parameters: Type.Object({
-				target: lit([
-					"home",
-					"courses",
-					"course",
-					"lecture",
-					"canvas",
-					"note",
-					"schedule",
-					"downloads",
-					"library",
-					"sources",
-					"lms",
-					"tasks",
-					"plugins",
-					"settings",
-					"activity",
-					"usage",
-					"bot",
-				]),
-				course_id: Type.Optional(Type.String()),
-				lecture_id: Type.Optional(Type.String()),
-				note_id: Type.Optional(Type.String()),
-				t: Type.Optional(Type.Number({ description: "Seconds into the lecture" })),
-				day: Type.Optional(Type.String({ description: "YYYY-MM-DD" })),
-				section: Type.Optional(
-					lit([
-						"appearance",
-						"player",
-						"assistant",
-						"models",
-						"plugins",
-						"downloads",
-						"transcript",
-						"courseware",
-						"knowledge",
-						"storage",
-						"obsidian",
-						"notion",
-						"sync",
-						"backup",
-						"notifications",
-						"diagnostics",
-					]),
-				),
-			}),
+			parameters: inputOf("app.open"),
 			execute: async (_id, p) => {
 				const need = { course: "course_id", lecture: "lecture_id", canvas: "lecture_id", note: "note_id" }[p.target];
 				if (need && !p[need]) throw bad(`打开 ${p.target} 需要 ${need}`);
@@ -612,11 +570,7 @@ export function operateTools(deps, conv) {
 			label: "控制播放",
 			description:
 				"Control the open player: play, pause, seek (seconds) or speed (rate 0.5–3). Only when the context says a lecture is playing.",
-			parameters: Type.Object({
-				action: lit(["play", "pause", "seek", "speed"]),
-				seconds: Type.Optional(Type.Number()),
-				rate: Type.Optional(Type.Number()),
-			}),
+			parameters: inputOf("player.control"),
 			execute: async (_id, p) => {
 				if (p.action === "seek" && (!Number.isFinite(p.seconds) || !(p.seconds >= 0 && p.seconds <= 7 * 86400)))
 					throw bad("seek 需要 seconds");

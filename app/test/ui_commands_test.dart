@@ -6,6 +6,7 @@ import 'package:coursive/core/shell_navigation.dart';
 import 'package:coursive/core/ui_views.dart';
 import 'package:coursive/features/assistant/bot_ops.dart';
 import 'package:coursive/features/assistant/ui_command_inbox.dart';
+import 'package:coursive/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -15,6 +16,9 @@ import 'support/study_canvas.dart';
 class _Api extends FixtureApi {
   _Api() : super({});
   final acks = <(String, Map)>[];
+  final deleted = <String>[];
+  @override
+  Future<dynamic> delete(String path) async => deleted.add(path);
   @override
   Future<dynamic> put(String path, Object body) async => {'epoch': 'e'};
   @override
@@ -60,7 +64,7 @@ void main() {
         ),
       ),
     );
-    Future<void> send(String id, Map op, {String? view, int after = 8000}) async {
+    Future<void> send(String id, Map op, {String? view, int after = 8000, String? caller}) async {
       app.bus.add({
         'type': 'ui_command',
         'data': {
@@ -68,6 +72,7 @@ void main() {
           'view': view ?? views.id,
           'op': op,
           'deadline_ms': DateTime.now().millisecondsSinceEpoch + after,
+          'caller': ?caller,
         },
       });
       await t.pump();
@@ -115,6 +120,15 @@ void main() {
     busy = false;
     await send('written', schedule);
     expect(tab, Tabs.tasks);
+
+    // An external assistant is named, and one tap withdraws its access.
+    expect(find.text(l10n.commonStop), findsNothing);
+    await send('external', schedule, caller: 'MCP · ABCDEFGH');
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text(l10n.bridgeOperated('MCP · ABCDEFGH')), findsOneWidget);
+    await t.tap(find.text(l10n.commonStop));
+    await t.pump();
+    expect(api.deleted, ['/api/desk-bridge/sessions/all']);
 
     inbox.dispose();
     views.dispose();

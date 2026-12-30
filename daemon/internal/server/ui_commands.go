@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -14,6 +15,8 @@ const (
 	uiCommandKeep   = 10 * time.Minute
 	maxUICommands   = 256
 	uiCommandClosed = "Coursive 窗口没有打开"
+	// externalCommand starts the ID of every command of an external assistant.
+	externalCommand = "external-"
 )
 
 // uiOutcome is what became of a command. Only the app can report done.
@@ -38,6 +41,8 @@ type uiCommandEvent struct {
 	View     string          `json:"view"`
 	Op       json.RawMessage `json:"op"`
 	Deadline int64           `json:"deadline_ms"`
+	// Caller names an external assistant, so that the app can show who acts.
+	Caller string `json:"caller,omitempty"`
 }
 
 // uiCommandReport is that window's answer.
@@ -141,13 +146,18 @@ func (s *Server) commandView(w http.ResponseWriter, r *http.Request) (any, error
 	if json.Unmarshal(q.Op, &op) != nil || (op.Name != "open" && op.Name != "player" && op.Name != "canvas") {
 		return nil, badRequest("未知的应用操作")
 	}
-	if q.ID == "" || len(q.ID) > 128 {
+	if q.ID == "" || len(q.ID) > 128 || strings.HasPrefix(q.ID, externalCommand) {
 		return nil, badRequest("缺少请求编号")
 	}
+	return s.runInView(r.Context(), q, "")
+}
+
+// runInView hands q to the window in front and returns what it reports.
+func (s *Server) runInView(ctx context.Context, q uiCommandRequest, caller string) (uiOutcome, error) {
 	now := time.Now()
 	c, fresh, err := s.commands.start(q.ID, &uiCommand{epoch: q.Epoch, op: q.Op, at: now, settled: make(chan struct{})})
 	if err != nil {
-		return nil, err
+		return uiOutcome{}, err
 	}
 	if fresh {
 		shown := s.views.snapshot(q.Epoch, now, nil)
@@ -168,9 +178,9 @@ func (s *Server) commandView(w http.ResponseWriter, r *http.Request) (any, error
 		}
 		view := shown.Views[target].id
 		s.commands.deliver(c, view)
-		s.Bus.Publish("ui_command", uiCommandEvent{q.ID, view, q.Op, now.Add(uiCommandWait).UnixMilli()})
+		s.Bus.Publish("ui_command", uiCommandEvent{q.ID, view, q.Op, now.Add(uiCommandWait).UnixMilli(), caller})
 	}
-	return s.commands.wait(r.Context(), c)
+	return s.commands.wait(ctx, c)
 }
 
 func (u *uiCommands) deliver(c *uiCommand, view string) {

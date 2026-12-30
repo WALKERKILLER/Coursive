@@ -42,5 +42,8 @@ var deskPolicies = map[string]deskPolicy{
 	"create_canvas":            {requestReview, true, false},
 	"open_canvas":              {requestReview, true, false},
 	"ui_snapshot":              {catalogMetadata, false, false},
+	"find_capabilities":        {catalogMetadata, false, false},
+	"describe_capability":      {catalogMetadata, false, false},
+	"call_capability":          {requestReview, false, false},
 	"get_action_status":        {catalogMetadata, false, false},
 }

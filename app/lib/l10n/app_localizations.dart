@@ -3791,7 +3791,7 @@ abstract class AppLocalizations {
   /// No description provided for @deskTrustFullHelp.
   ///
   /// In zh, this message translates to:
-  /// **'助手可在后台查看本机画布、手写、批注、课件、测验成绩和学习记忆。配对后可直接建课、建课时、将选定文件复制入库、创建或打开画布、编辑卡片与连线、出题、记学习进度、加日程、离线转写，并在配额内下载课时资料。任何完全信任的已配对会话都可凭回执撤销该任务。你也可在操作记录中撤销。'**
+  /// **'助手可在后台查看本机画布、手写、批注、课件、测验成绩和学习记忆。配对后可直接建课、建课时、将选定文件复制入库、创建或打开画布、编辑卡片与连线、出题、记学习进度、加日程、离线转写、切换应用页面和控制播放，并在配额内下载课时资料。任何完全信任的已配对会话都可凭回执撤销该任务。你也可在操作记录中撤销。'**
   String get deskTrustFullHelp;
 
   /// No description provided for @deskTrustConsentHelp.
@@ -17524,6 +17524,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已撤销已有授权，并切回每次确认'**
   String get bridgeRevoked;
+
+  /// No description provided for @bridgeOperated.
+  ///
+  /// In zh, this message translates to:
+  /// **'{caller} 操作了应用'**
+  String bridgeOperated(String caller);
 
   /// No description provided for @bridgeConfirm.
   ///

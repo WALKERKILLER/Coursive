@@ -228,6 +228,18 @@ export const appTools = [
 		"Read what the learner is looking at now: the open canvas, selected cards, document page and playback time. Lists only canvases you may read. Pass the epoch you last saw as expected_epoch; state is stale when that view has changed.",
 		{ expected_epoch: str },
 	),
+	tool(
+		"find_capabilities",
+		"Find what Coursive can do and how: by call_capability, by one of your tools, or only by the learner on the named page. Use it before saying that something is impossible.",
+		{ query: str },
+	),
+	tool("describe_capability", "Read the arguments of one capability before calling it.", { id: str }, ["id"]),
+	tool(
+		"call_capability",
+		"Operate the open Coursive window, such as opening a page or controlling playback. Needs full trust. Only state done or unchanged means it happened; after unknown, read ui_snapshot instead of retrying. Pass expected_epoch from ui_snapshot when the call depends on what the learner is looking at.",
+		{ id: str, args: { type: "object" }, request_id: str, expected_epoch: str },
+		["id", "args"],
+	),
 	tool("get_action_status", "Read the state and receipt of a request from this session.", { request_id: str }, [
 		"request_id",
 	]),
