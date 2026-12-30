@@ -1,6 +1,9 @@
 package server
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -60,6 +63,37 @@ func TestViewReportsCarryNoContent(t *testing.T) {
 		{"page": "canvas", "viewport": []float64{0, 0, 0, 0}},
 	} {
 		f.call("PUT", path, f.server.Token, body, 400)
+	}
+}
+
+// The app reports its view every few seconds, and a save starts a full scan.
+func TestAViewReportIsNotASave(t *testing.T) {
+	s := folderIntegratedServer(t, t.TempDir())
+	saved := filepath.Join(s.Data.Roots.Data, "sync.json")
+	pending := func() bool {
+		t.Helper()
+		raw, err := os.ReadFile(saved)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var state struct {
+			Pending bool `json:"pending_save"`
+		}
+		if err = json.Unmarshal(raw, &state); err != nil {
+			t.Fatal(err)
+		}
+		return state.Pending
+	}
+	if _, err := s.Data.Sync(t.Context()); err != nil || pending() {
+		t.Fatalf("a finished sync left a pending save: %v", err)
+	}
+	homeJSON(t, s, "PUT", "/api/ui/views/"+testView, map[string]any{"page": "home", "foreground": true}, nil)
+	if pending() {
+		t.Fatal("a view report counted as a save")
+	}
+	homeJSON(t, s, "POST", "/api/canvases", map[string]string{"title": "New"}, nil)
+	if !pending() {
+		t.Fatal("a new canvas did not count as a save")
 	}
 }
 
