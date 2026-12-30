@@ -168,9 +168,11 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
 
   Widget _inkSurface(Widget child) {
     final devices = CanvasPointerPolicy.inkDevices(_mouseInk);
-    if (devices.isEmpty) return child;
+    // Outside drawing only the eraser end reaches the page. Other contacts
+    // keep their hit testing.
+    final behavior = _mouseInk ? HitTestBehavior.opaque : HitTestBehavior.translucent;
     return RawGestureDetector(
-      behavior: HitTestBehavior.opaque,
+      behavior: behavior,
       gestures: {
         EagerGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
           () => EagerGestureRecognizer(supportedDevices: devices),
@@ -178,7 +180,7 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
         ),
       },
       child: Listener(
-        behavior: HitTestBehavior.opaque,
+        behavior: behavior,
         onPointerDown: _down,
         onPointerMove: _move,
         onPointerUp: (e) => _writer?.commitPointer(e),

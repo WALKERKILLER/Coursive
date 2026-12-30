@@ -697,6 +697,7 @@ class SelectableMarkdownPassageState extends State<SelectableMarkdownPassage> im
       onPointerSignal: (_) => _desktopMenu.remove(),
       onPointerPanZoomStart: (_) => _desktopMenu.remove(),
       onPointerUp: (event) {
+        if (CanvasPointerPolicy.erases(event.kind)) return;
         if (widget.selectable && _quote.isEmpty && _openMark(event.position)) return;
         if (!widget.selectable || !CanvasPointerPolicy.precise.contains(event.kind)) return;
         WidgetsBinding.instance.addPostFrameCallback((_) {
