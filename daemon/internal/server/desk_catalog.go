@@ -235,6 +235,9 @@ var deskMaterialUses = map[string]string{
 	"transcribe":       "request_material_prepare(canvas_id, path=folder_path, action=asr_full)",
 	"parse":            "request_material_prepare(canvas_id, path=folder_path, action=mineru)",
 	"download":         "request_lecture_download(lecture_ids, kinds)",
+	// read_material_passage has its own parse of a PDF and cannot open the one
+	// the app made, so the pages are what this client can read.
+	"read_parsed_text": "in the app only; read a PDF or slides by page with read_material_page(canvas_id, path=folder_path, page)",
 }
 
 func (s *Server) deskLocalMaterials(ctx context.Context, g appGrant, q catalogInput) (any, error) {
