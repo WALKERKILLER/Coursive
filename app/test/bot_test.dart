@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -34,6 +35,13 @@ Widget _host(Widget child, {bool reduceMotion = false}) => MaterialApp(
     child: Scaffold(body: Center(child: child)),
   ),
 );
+
+class _EventApp extends FakeApp {
+  _EventApp(super.client);
+  final stream = StreamController<Map<String, dynamic>>.broadcast();
+  @override
+  Stream<Map<String, dynamic>> get events => stream.stream;
+}
 
 void main() {
   testWidgets('canvas avatar reuses its shell until the size or morph changes', (tester) async {
@@ -257,6 +265,32 @@ void main() {
     expect(find.text('已撤销'), findsOneWidget);
     expect(api.calls, ['/agent/proposals/task-card/apply', '/agent/proposals/task-card/undo']);
     await tester.pump(const Duration(seconds: 3));
+  });
+
+  test('a card answered on another device changes in the open conversation', () async {
+    final app = _EventApp(_TaskProposalApi());
+    final controller = AssistantController(app, ScreenContext(), PlayerHub());
+    addTearDown(() async {
+      controller.dispose();
+      app.dispose();
+      await app.stream.close();
+    });
+    ChatBlock card(String id) => ChatBlock.tool(id: 'call-$id', name: 'pause_jobs')
+      ..details = {
+        'proposal': {'id': id, 'kind': 'jobs', 'title': 'Pause', 'state': 'pending', 'undoable': false},
+      };
+    final block = card('a'), other = card('b');
+    controller.messages = [
+      ChatMessage.assistant()..blocks.addAll([block, other]),
+    ];
+    app.stream.add({
+      'type': 'assistant_card',
+      'data': {'id': 'a', 'state': 'applied', 'undoable': true},
+    });
+    await pumpEventQueue();
+    expect(block.proposal!['state'], 'applied');
+    expect(block.proposal!['undoable'], isTrue);
+    expect(other.proposal!['state'], 'pending');
   });
 
   testWidgets('an operation chip undoes once', (tester) async {

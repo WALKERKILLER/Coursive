@@ -183,6 +183,7 @@ void main() {
     'device_id': 'desk',
     'device_name': 'Study desk',
     'id': id,
+    'source': 'external',
     'digest': 'digest-$id',
     'local': local,
     'expires_ms': 200000,
@@ -249,6 +250,22 @@ void main() {
     await t.tap(find.text('忽略'));
     await t.pumpAndSettle();
     expect(app.api.bodies.last, {'digest': 'digest-three', 'accept': false});
+    // A card that the assistant left in a conversation there.
+    app.api.elsewhere.add({
+      ...remote('four'),
+      'source': 'resident',
+      'request': {
+        'title': '下载 3 节的视频',
+        'lines': ['第 1 节', '第 2 节'],
+      },
+    });
+    app.stream.add({'type': 'device_cards'});
+    await t.pumpAndSettle();
+    expect(find.text('下载 3 节的视频\n第 1 节\n第 2 节'), findsOneWidget);
+    app.api.outcome = {'state': 'accepted', 'reason': ''};
+    await t.tap(find.text('确认执行'));
+    await t.pumpAndSettle();
+    expect(app.api.decisions.last, '/api/devices/desk/cards/four');
     inbox.dispose();
     await app.stream.close();
   });

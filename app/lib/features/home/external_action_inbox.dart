@@ -202,7 +202,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
         }
         final reviews = [
           ...requests.whereType<Map>().where((r) => r['approved'] != true),
-          for (final card in await _elsewhere()) {...card.request as Map, 'remote': card},
+          for (final card in await _elsewhere()) {...card.request as Map, 'request_id': card.id, 'remote': card},
         ];
         if (_closed || !context.mounted) return;
         if (_shown != null && !reviews.any((r) => _requestKey(r) == _shown)) {
@@ -680,6 +680,12 @@ class ExternalActionDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    if (request['remote'] case PendingCard(source: 'resident')) {
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 180),
+        child: SingleChildScrollView(child: Text(['${request['title']}', ...?request['lines'] as List?].join('\n'))),
+      );
+    }
     final input = request['input'] as Map;
     final name = request['action'];
     final upload = request['upload_destination'] as String?;

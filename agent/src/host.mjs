@@ -111,6 +111,10 @@ const canvasRunner = new CanvasRunner(pipeline, {
 let appState = null;
 // Events are transient UI notifications. A reconnect reads authoritative bot state.
 const botEvent = (data) => api("POST", "/api/agent/event", { type: "bot_event", data }).catch(() => {});
+bot.cardChanged = (p) => {
+	const { id, state, undoable } = bot.view(p);
+	void api("POST", "/api/agent/event", { type: "assistant_card", data: { id, state, undoable } }).catch(() => {});
+};
 
 const SYSTEM = `你是 Coursive 的常驻助手，帮助学生学习录播课程。
 你能做的：介绍应用功能、查看课程与节次、阅读转写稿、看 PPT 与课件、全文搜索、整理与保存笔记、生成时间轴大纲、标记日程、出复习题。
@@ -1069,6 +1073,14 @@ route("PUT", "/app-state", async (req) => {
 	return { ok: true };
 });
 
+// The learner's other devices answer with a digest, so only the card they saw is answered.
+route("GET", "/proposals", async () => bot.serial(() => bot.waiting()));
+route("POST", "/proposals/([^/]+)/answer", async (req, [id]) => {
+	const { digest, accept } = await body(req);
+	if (typeof digest !== "string" || !digest || typeof accept !== "boolean") throw httpError(400, "缺少操作摘要");
+	if (accept && bot.waiting().find((p) => p.id === id)?.local) throw httpError(409, "请在发起请求的设备上确认");
+	return (accept ? applyOperationProposal : dismissOperationProposal)(id, opDeps, { digest });
+});
 route("GET", "/proposals/([^/]+)", async (_req, [id]) => bot.view(bot.proposal(id)));
 route("POST", "/proposals/([^/]+)/apply", async (_req, [id]) => applyOperationProposal(id, opDeps));
 route("POST", "/proposals/([^/]+)/dismiss", async (_req, [id]) => dismissOperationProposal(id, opDeps));
