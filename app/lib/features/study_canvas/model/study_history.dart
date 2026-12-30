@@ -15,8 +15,11 @@ sealed class UndoStep {
 }
 
 class ReceiptUndo extends UndoStep {
-  ReceiptUndo(this.key, this.apply, int at, {this.before}) : super(at);
+  ReceiptUndo(this.key, this.apply, int at, {this.before, this.arrived = false}) : super(at);
   final String key;
+
+  /// The change came by itself, not from the learner's own press.
+  final bool arrived;
   final Future<void> Function() apply;
 
   /// The canvas as it was before the change. Earlier steps stay usable only
@@ -58,7 +61,10 @@ class ConnectionUndo extends DocumentUndo {
 
 /// Ink, fitted shapes and duplicated groups only replace the corresponding tails.
 class AppendUndo extends DocumentUndo {
-  AppendUndo(this.start, this.tail, {this.cardStart, this.cards = const []});
+  AppendUndo(this.start, this.tail, {this.cardStart, this.cards = const [], this.gesture});
+
+  /// The pen contact this step added, if it was one.
+  final String? gesture;
   final int? cardStart;
   final List<StudyCard> cards;
   final int start;

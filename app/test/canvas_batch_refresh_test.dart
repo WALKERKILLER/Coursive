@@ -200,6 +200,59 @@ void main() {
     await fixture.close(t);
   });
 
+  /// Writes one stroke with the pen, as the learner does.
+  Future<void> write(WidgetTester t) async {
+    await t.tap(find.byKey(const ValueKey('study-tool-pen')));
+    await t.pump();
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    final pen = await t.startGesture(origin + const Offset(700, 200), kind: PointerDeviceKind.stylus);
+    for (var i = 0; i < 8; i++) {
+      await pen.moveBy(const Offset(6, 1));
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    await pen.up();
+    await t.pump();
+  }
+
+  testWidgets('undo takes a stroke written just before a batch arrived first, then the batch', (t) async {
+    final (api, key) = await _open(t, sheet()..cards.add(StudyCard.fromJson(_card('a'))));
+    final open = key.currentState!.document!..addStroke(stroke('old'));
+    await write(t);
+    final fresh = open.strokes.last;
+    api.apply(
+      'one',
+      set: [
+        _card('a', text: '助手改过'),
+        _card('b', x: 420),
+      ],
+    );
+    await t.pumpAndSettle();
+    expect(open.cards.map((c) => c.id), ['a', 'b']);
+    await _tapUndo(t);
+    expect(open.strokes.map((s) => s.id), ['old']);
+    expect(open.cards.map((c) => c.id), ['a', 'b'], reason: 'the batch stays');
+    await _tapUndo(t);
+    expect(open.cards.map((c) => c.id), ['a']);
+    expect(open.cardById('a')!.text, '正文');
+    expect(open.strokes.map((s) => s.id), ['old']);
+    await _tapUndo(t, '重做');
+    expect(open.cards.map((c) => c.id), ['a', 'b']);
+    expect(open.strokes.map((s) => s.id), ['old']);
+    await _tapUndo(t, '重做');
+    expect(open.strokes.map((s) => s.id), ['old', fresh.id]);
+    expect(open.canRedo, false);
+    await _tapUndo(t);
+    expect(open.strokes.map((s) => s.id), ['old']);
+    await _tapUndo(t);
+    expect(open.cards.map((c) => c.id), ['a']);
+    await _tapUndo(t);
+    expect(open.strokes, isEmpty);
+    expect(open.canUndo, false);
+    await key.currentState!.flush();
+    expect(api.doc['strokes'], isEmpty);
+    await fixture.close(t);
+  });
+
   testWidgets('typing stays when the assistant changes the same card', (t) async {
     final (api, key) = await _open(t, sheet()..cards.add(StudyCard.fromJson(_card('a', y: 200))));
     final open = key.currentState!.document!;
