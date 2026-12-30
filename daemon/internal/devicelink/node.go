@@ -113,8 +113,9 @@ type Node struct {
 
 	port     string
 	desktop  bool
-	root     *os.Root // the certificate
-	data     *os.Root // the peers
+	networks func() []string // Where this device is, to notice another network.
+	root     *os.Root        // the certificate
+	data     *os.Root        // the peers
 	identity *tls.Config
 	id       string
 
@@ -132,6 +133,7 @@ type Node struct {
 	places   map[string]heldPlace
 	handlers []handler
 	moved    atomic.Bool
+	woken    atomic.Bool
 }
 
 // Open reads the identity and the peers below the private data directory.
@@ -157,6 +159,7 @@ func Open(dataDir, port string) (*Node, error) {
 		peers: map[string]*peer{}, online: map[string]time.Time{}, invites: map[string]time.Time{},
 		requests: map[string]*request{}, conns: map[net.Conn]string{}, dialers: map[string]*dialer{}, places: map[string]heldPlace{},
 	}
+	n.networks = func() []string { return candidates(Port) } // Only the addresses matter.
 	if n.identity, n.id, err = cloudsync.Identity(root); err == nil {
 		err = n.load()
 	}
