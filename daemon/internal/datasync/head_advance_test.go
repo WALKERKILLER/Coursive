@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"sync/atomic"
 	"testing"
 )
@@ -48,7 +49,12 @@ func TestPinnedHeadAdvanceDuringFetch(t *testing.T) {
 				}
 			}))
 			defer srv.Close()
-			f := &CloudTransport{client: srv.Client(), endpoint: srv.URL + "/", pinCompression: tc.name != "unpinned", revisions: map[string]string{key: old}, round: &cloudRound{cursor: 9, heads: map[string][]byte{key: nil}}}
+			endpoint, _ := url.Parse(srv.URL + "/")
+			f := &CloudTransport{
+				client: srv.Client(), endpoint: endpoint, pinCompression: tc.name != "unpinned",
+				revisions: map[string]string{key: old},
+				round:     &cloudRound{cursor: 9, heads: map[string][]byte{key: nil}},
+			}
 			r, err := f.fetchHead(t.Context(), key)
 			if !tc.want {
 				if !errors.Is(err, ErrChanged) || f.round.cursor != 9 || f.round.heads[key] != nil || f.revisions[key] != old {

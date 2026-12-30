@@ -128,6 +128,15 @@ func (n *Node) paired(next http.HandlerFunc) http.HandlerFunc {
 		if c, ok := r.Context().Value(connKey{}).(net.Conn); ok {
 			n.conns[c] = id
 		}
+		seen := n.runs[id]
+		current := seen.admit(r.Header.Get(runHeader))
+		n.runs[id] = seen
+		if !current {
+			n.mu.Unlock()
+			w.Header().Set(replacedHeader, "1")
+			w.WriteHeader(http.StatusConflict)
+			return
+		}
 		news := n.seenLocked(p)
 		known := *p
 		n.mu.Unlock()

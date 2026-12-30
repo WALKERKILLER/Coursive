@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 func resultZip(t *testing.T, extra map[string]string) []byte {
@@ -81,6 +83,16 @@ func TestPreciseFlow(t *testing.T) {
 	os.WriteFile(file, []byte("%PDF-1.7 test"), 0o644)
 	out := filepath.Join(dir, "讲义.pdf.parsed")
 	c := &client{hc: srv.Client(), base: srv.URL, token: "tok"}
+	input, err := vault.OpenExternalFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer input.Close()
+	result, err := vault.CreateRoot(out, 0755)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer result.Close()
 	var stages []string
 	reviewed := ReviewUpload(t.Context(), "precise", Options{}.normalized(), [32]byte{}, func(_ context.Context, dst string) error {
 		if dst != srv.URL+"/upload" {
@@ -88,7 +100,9 @@ func TestPreciseFlow(t *testing.T) {
 		}
 		return nil
 	})
-	pages, err := c.precise(reviewed, file, out, Options{}.normalized(), func(s string, _ float64) { stages = append(stages, s) })
+	pages, err := c.precise(reviewed, input, result, Options{}.normalized(), func(s string, _ float64) {
+		stages = append(stages, s)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,14 +123,19 @@ func TestPreciseFlow(t *testing.T) {
 	}
 
 	c.token = "wrong"
-	if _, err := c.precise(reviewed, file, out, Options{}.normalized(), func(string, float64) {}); !Auth(err) {
+	if _, err := c.precise(reviewed, input, result, Options{}.normalized(), func(string, float64) {}); !Auth(err) {
 		t.Fatalf("want auth error, got %v", err)
 	}
 }
 
 func TestUnpackRejectsEscapes(t *testing.T) {
 	out := t.TempDir()
-	if _, err := unpack(resultZip(t, map[string]string{"../evil/images/x.md": "x"}), filepath.Join(out, "r")); err != nil {
+	result, err := vault.CreateRoot(filepath.Join(out, "r"), 0755)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer result.Close()
+	if _, err := unpack(resultZip(t, map[string]string{"../evil/images/x.md": "x"}), result); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(out, "evil")); err == nil {
@@ -128,5 +147,26 @@ func TestTokenExp(t *testing.T) {
 	tok := "eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE4MDAwMDAwMDB9.sig"
 	if tokenExp(tok) != 1800000000 || tokenExp("plain") != 0 {
 		t.Fatal("exp")
+	}
+}
+
+func TestUnpackRefusesLinkedImageDirectory(t *testing.T) {
+	dir, other := t.TempDir(), t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "abc"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other, filepath.Join(dir, "abc", "images")); err != nil {
+		t.Skip(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if _, err := unpack(resultZip(t, nil), root); err == nil {
+		t.Fatal("accepted symlinked image directory")
+	}
+	if entries, err := os.ReadDir(other); err != nil || len(entries) != 0 {
+		t.Fatal("wrote outside output", entries, err)
 	}
 }

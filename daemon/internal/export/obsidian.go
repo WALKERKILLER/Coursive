@@ -58,49 +58,57 @@ type ObsidianResult struct {
 }
 
 // ObsidianRoot checks an export target and returns the export folder.
-func (l *Service) ObsidianRoot(vault, folder string) (string, error) {
-	if vault == "" || !filepath.IsAbs(vault) {
-		return "", errors.New("请提供 Obsidian 仓库的绝对路径")
-	}
-	if fi, err := os.Stat(vault); err != nil || !fi.IsDir() {
-		return "", fmt.Errorf("找不到仓库文件夹 %s", vault)
-	}
-	if folder == "" {
-		folder = ObsidianFolder
-	}
-	folder = filepath.Clean(filepath.FromSlash(folder))
-	if strings.HasPrefix(folder, string(filepath.Separator)) || filepath.VolumeName(folder) != "" || filepath.IsAbs(folder) || folder == "." || folder == ".." || strings.HasPrefix(folder, ".."+string(filepath.Separator)) {
-		return "", errors.New("导出文件夹必须是仓库内的子文件夹")
-	}
-	// Compare real paths, so a symbolic link cannot point the export into
-	// the library or out of the vault.
-	realVault, err := filepath.EvalSymlinks(vault)
+func (l *Service) ObsidianRoot(base, folder string) (string, error) {
+	dir, err := openObsidianVault(base)
 	if err != nil {
 		return "", err
 	}
-	root := resolveExisting(filepath.Join(realVault, folder))
-	lib := resolveExisting(l.Root)
+	defer dir.Close()
+	return l.exportPath(dir, folder)
+}
+
+func openObsidianVault(base string) (*os.Root, error) {
+	if !filepath.IsAbs(base) {
+		return nil, errors.New("请提供 Obsidian 仓库的绝对路径")
+	}
+	dir, err := vault.OpenExternalRoot(base)
+	if err != nil {
+		return nil, fmt.Errorf("找不到仓库文件夹 %s", base)
+	}
+	return dir, nil
+}
+
+func (l *Service) exportPath(dir *os.Root, folder string) (string, error) {
+	if folder == "" {
+		folder = ObsidianFolder
+	}
+	folder = filepath.ToSlash(folder)
+	invalid := errors.New("导出文件夹必须是仓库内的子文件夹")
+	if !vault.ValidRelative(folder) {
+		return "", invalid
+	}
+	// Reject links even in the existing prefix of a not-yet-created folder.
+	if existing, err := vault.Directory(dir, folder, false); err == nil {
+		existing.Close()
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return "", invalid
+	}
+	realVault, err := vault.RootPath(dir)
+	if err != nil {
+		return "", err
+	}
+	root := filepath.Join(realVault, filepath.FromSlash(folder))
 	if !inside(root, realVault) || root == realVault {
-		return "", errors.New("导出文件夹必须是仓库内的子文件夹")
+		return "", invalid
+	}
+	lib, err := filepath.EvalSymlinks(l.Root)
+	if err != nil {
+		return "", err
 	}
 	if inside(root, lib) || inside(lib, root) {
 		return "", errors.New("导出文件夹不能与课程库重叠")
 	}
 	return root, nil
-}
-
-// resolveExisting resolves symbolic links in the longest existing prefix of p.
-func resolveExisting(p string) string {
-	rest := ""
-	for dir := filepath.Clean(p); ; dir = filepath.Dir(dir) {
-		if real, err := filepath.EvalSymlinks(dir); err == nil {
-			return filepath.Join(real, rest)
-		}
-		if filepath.Dir(dir) == dir {
-			return filepath.Clean(p)
-		}
-		rest = filepath.Join(filepath.Base(dir), rest)
-	}
 }
 
 // inside reports whether p is dir or below it.
@@ -111,24 +119,30 @@ func inside(p, dir string) bool {
 
 // ExportObsidian writes or refreshes the export under vault/folder.
 // The scope picks the courses and whether transcripts go along.
-func (l *Service) ExportObsidian(ctx context.Context, vault, folder string, scope KnowledgeScope) (ObsidianResult, error) {
-	root, err := l.ObsidianRoot(vault, folder)
+func (l *Service) ExportObsidian(ctx context.Context, base, folder string,
+	scope KnowledgeScope) (ObsidianResult, error) {
+	l.exportMu.Lock()
+	defer l.exportMu.Unlock()
+	parent, err := openObsidianVault(base)
 	if err != nil {
 		return ObsidianResult{}, err
 	}
-	l.exportMu.Lock()
-	defer l.exportMu.Unlock()
-	dir, err := openExportRoot(vault, root)
+	defer parent.Close()
+	root, err := l.exportPath(parent, folder)
+	if err != nil {
+		return ObsidianResult{}, err
+	}
+	dir, err := openExportRoot(parent, root)
 	if err != nil {
 		return ObsidianResult{}, err
 	}
 	defer dir.Close()
-	src, err := os.OpenRoot(l.Root)
+	src, err := vault.OpenExternalRoot(l.Root)
 	if err != nil {
 		return ObsidianResult{}, err
 	}
 	defer src.Close()
-	_, vaultErr := os.Stat(filepath.Join(vault, ".obsidian"))
+	_, vaultErr := parent.Stat(".obsidian")
 	e := &obsidianExport{
 		ctx: ctx, lib: l, root: root, dir: dir, src: src, scope: scope,
 		old:    readManifest(dir),
@@ -209,10 +223,8 @@ func (e *obsidianExport) FileExists(rel string) bool {
 
 // libraryPath checks a slash path relative to the library root.
 func libraryPath(rel string) (string, bool) {
-	for _, part := range strings.Split(rel, "/") {
-		if part == "" || part == "." || part == ".." {
-			return "", false
-		}
+	if !vault.ValidRelative(rel) {
+		return "", false
 	}
 	return filepath.FromSlash(rel), true
 }
@@ -555,21 +567,16 @@ func hashOf(b []byte) string {
 // inside the vault such as at the library, makes the export stop before
 // anything is created there. From here on, paths are resolved by the kernel
 // relative to the returned handle and cannot leave it.
-func openExportRoot(vault, root string) (*os.Root, error) {
+func openExportRoot(dir *os.Root, root string) (*os.Root, error) {
 	changed := errors.New("导出文件夹在检查后发生了变化，已停止导出")
-	realVault, err := filepath.EvalSymlinks(vault)
+	realVault, err := vault.RootPath(dir)
 	if err != nil {
 		return nil, err
 	}
 	rel, err := filepath.Rel(realVault, root)
-	if err != nil || rel == "." || !inside(root, realVault) {
+	if err != nil || !vault.ValidRelative(filepath.ToSlash(rel)) || !inside(root, realVault) {
 		return nil, changed
 	}
-	dir, err := os.OpenRoot(realVault)
-	if err != nil {
-		return nil, err
-	}
-	defer dir.Close()
 	target, err := OpenPath(dir, filepath.ToSlash(rel))
 	if errors.Is(err, canvas.ErrStudyInvalid) || errors.Is(err, canvas.ErrStudyConflict) || errors.Is(err, os.ErrNotExist) {
 		return nil, changed
@@ -606,12 +613,10 @@ func readRegular(dir *os.Root, p string) ([]byte, error) {
 // refused with a clear message; the os.Root handle is what actually keeps
 // operations inside the folder.
 func (e *obsidianExport) target(rel string) (string, error) {
-	parts := strings.Split(rel, "/")
-	for _, part := range parts {
-		if part == "" || part == "." || part == ".." {
-			return "", fmt.Errorf("无效的导出路径 %s", rel)
-		}
+	if !vault.ValidRelative(rel) {
+		return "", fmt.Errorf("无效的导出路径 %s", rel)
 	}
+	parts := strings.Split(rel, "/")
 	p := ""
 	for _, part := range parts {
 		p = filepath.Join(p, part)
@@ -696,14 +701,14 @@ func (e *obsidianExport) copy(rel string) error {
 	if portable.IsVideoFile(rel) {
 		return nil
 	}
+	sp, ok := libraryPath(rel)
+	if !ok {
+		return fmt.Errorf("无效的导出路径 %s", rel)
+	}
 	dst := e.names.place(rel)
 	p, err := e.target(dst)
 	if err != nil {
 		return err
-	}
-	sp, ok := libraryPath(rel)
-	if !ok {
-		return nil
 	}
 	// One handle for hashing and copying, so the copy is what was hashed.
 	src, err := openObsidianFile(e.src, sp)
@@ -766,6 +771,9 @@ func hashFile(f *os.File) (string, error) {
 // file beside it, created exclusively under a random name, so no existing
 // file is ever opened for writing. All of it happens inside dir.
 func writeAtomic(dir *os.Root, p string, r io.Reader) error {
+	if !vault.ValidRelative(filepath.ToSlash(p)) {
+		return fs.ErrInvalid
+	}
 	parent := filepath.ToSlash(filepath.Dir(p))
 	if parent != "." {
 		d, err := OpenPath(dir, parent)

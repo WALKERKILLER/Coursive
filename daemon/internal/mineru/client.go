@@ -22,6 +22,9 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
+	"github.com/walkerkiller/coursive/daemon/internal/vault/filecommit"
 )
 
 const (
@@ -181,21 +184,21 @@ func transient(err error) bool {
 
 // put uploads a file to a presigned URL. No Content-Type: the signature
 // does not cover one.
-func (c *client) put(ctx context.Context, url, file string) error {
+func (c *client) put(ctx context.Context, url string, file *os.File) error {
 	return retry(ctx, func() error { return c.putOnce(ctx, url, file) })
 }
 
-func (c *client) putOnce(ctx context.Context, url, file string) error {
+func (c *client) putOnce(ctx context.Context, url string, file *os.File) error {
 	if err := ConfirmUpload(ctx, url); err != nil {
 		return err
 	}
-	f, err := os.Open(file)
+	fi, err := file.Stat()
 	if err != nil {
 		return err
 	}
-	defer f.Close()
-	fi, _ := f.Stat()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, url, f)
+	// Each retry starts at byte zero of the same pinned upload.
+	body := io.NewSectionReader(file, 0, fi.Size())
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, url, body)
 	if err != nil {
 		return err
 	}
@@ -327,7 +330,7 @@ func wait(ctx context.Context, poll func() (taskState, error), p Progress) (task
 }
 
 // precise parses with the token API and unpacks the result zip into out.
-func (c *client) precise(ctx context.Context, file, out string, o Options, p Progress) (int, error) {
+func (c *client) precise(ctx context.Context, file *os.File, out *os.Root, o Options, p Progress) (int, error) {
 	if err := CheckUploadReview(ctx); err != nil {
 		return 0, err
 	}
@@ -337,7 +340,9 @@ func (c *client) precise(ctx context.Context, file, out string, o Options, p Pro
 	}
 	p("申请上传", 0)
 	err := c.call(ctx, http.MethodPost, "/file-urls/batch", map[string]any{
-		"files":          []map[string]any{{"name": filepath.Base(file), "is_ocr": o.OCR, "data_id": "coursive"}},
+		"files": []map[string]any{
+			{"name": filepath.Base(file.Name()), "is_ocr": o.OCR, "data_id": "coursive"},
+		},
 		"model_version":  o.Model,
 		"enable_formula": o.Formula,
 		"enable_table":   o.Table,
@@ -382,7 +387,7 @@ func (c *client) precise(ctx context.Context, file, out string, o Options, p Pro
 }
 
 // flash parses with the token-free lightweight API (Markdown only).
-func (c *client) flash(ctx context.Context, file, out string, o Options, p Progress) (int, error) {
+func (c *client) flash(ctx context.Context, file *os.File, out *os.Root, o Options, p Progress) (int, error) {
 	if err := CheckUploadReview(ctx); err != nil {
 		return 0, err
 	}
@@ -392,7 +397,7 @@ func (c *client) flash(ctx context.Context, file, out string, o Options, p Progr
 	}
 	p("申请上传", 0)
 	err := c.call(ctx, http.MethodPost, "/parse/file", map[string]any{
-		"file_name": filepath.Base(file), "language": o.Language, "is_ocr": o.OCR,
+		"file_name": filepath.Base(file.Name()), "language": o.Language, "is_ocr": o.OCR,
 		"enable_formula": o.Formula, "enable_table": o.Table,
 	}, &created)
 	if err != nil {
@@ -414,40 +419,30 @@ func (c *client) flash(ctx context.Context, file, out string, o Options, p Progr
 	if err != nil {
 		return pages, err
 	}
-	if err := os.MkdirAll(out, 0o755); err != nil {
-		return pages, err
-	}
-	return pages, os.WriteFile(filepath.Join(out, "full.md"), md, 0o644)
+	return pages, filecommit.Replace(out, "full.md", bytes.NewReader(md), 0644)
 }
 
 // unpack extracts the Markdown, images and content list from a result zip
 // into out and returns the page count found in the content list.
-func unpack(zb []byte, out string) (int, error) {
+func unpack(zb []byte, out *os.Root) (int, error) {
 	zr, err := zip.NewReader(bytes.NewReader(zb), int64(len(zb)))
 	if err != nil {
 		return 0, fmt.Errorf("解析结果不是有效的 zip: %w", err)
 	}
-	if err := os.MkdirAll(out, 0o755); err != nil {
-		return 0, err
-	}
-	root := filepath.Clean(out) + string(filepath.Separator)
 	pages, foundMD := 0, false
 	for _, f := range zr.File {
-		name := path.Clean(strings.ReplaceAll(f.Name, `\`, "/"))
-		base := path.Base(name)
-		if f.FileInfo().IsDir() || strings.HasPrefix(name, "../") || path.IsAbs(name) {
+		name := f.Name
+		if !vault.ValidRelative(name) || !f.Mode().IsRegular() {
 			continue
 		}
+		base := path.Base(name)
 		keep := strings.HasSuffix(base, ".md") || strings.HasSuffix(base, "content_list.json") || strings.Contains(name, "images/")
 		if !keep {
 			continue // origin PDF, layout and model dumps duplicate the upload
 		}
-		dst := filepath.Join(out, filepath.FromSlash(name))
+		dst := name
 		if strings.HasSuffix(base, ".md") && !foundMD {
-			dst, foundMD = filepath.Join(out, "full.md"), true
-		}
-		if !strings.HasPrefix(dst, root) {
-			continue
+			dst, foundMD = "full.md", true
 		}
 		rc, err := f.Open()
 		if err != nil {
@@ -458,8 +453,13 @@ func unpack(zb []byte, out string) (int, error) {
 		if err != nil {
 			return pages, err
 		}
-		os.MkdirAll(filepath.Dir(dst), 0o755)
-		if err := os.WriteFile(dst, b, 0o644); err != nil {
+		parent, err := vault.Directory(out, path.Dir(dst), true)
+		if err != nil {
+			return pages, err
+		}
+		err = filecommit.Replace(parent, path.Base(dst), bytes.NewReader(b), 0644)
+		parent.Close()
+		if err != nil {
 			return pages, err
 		}
 		if strings.HasSuffix(base, "content_list.json") {

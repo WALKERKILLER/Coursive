@@ -18,6 +18,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 const (
@@ -151,14 +153,23 @@ func Read(r io.Reader, name string) ([]byte, Profile, error) {
 
 // ReadLocal verifies the identity of the opened file and refuses symbolic links.
 func ReadLocal(path, name string) ([]byte, Profile, error) {
-	fi, err := os.Lstat(path)
+	// Staged sync files use a digest for the leaf, separate from the logical name.
+	if !Allowed(name) {
+		return nil, Profile{}, errors.New("资料文件类型或大小无效")
+	}
+	dir, leaf, err := vault.ExternalParent(path)
+	if err != nil {
+		return nil, Profile{}, err
+	}
+	defer dir.Close()
+	fi, err := dir.Lstat(leaf)
 	if err != nil {
 		return nil, Profile{}, err
 	}
 	if !fi.Mode().IsRegular() || fi.Size() > Limit(name) {
 		return nil, Profile{}, errors.New("资料文件类型或大小无效")
 	}
-	f, err := os.Open(path)
+	f, err := dir.Open(leaf)
 	if err != nil {
 		return nil, Profile{}, err
 	}

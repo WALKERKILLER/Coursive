@@ -2,11 +2,13 @@ package sources
 
 import (
 	"encoding/base64"
+	"io"
 	"os"
 	"path"
-	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 // A plugin's icon is a Material Symbols name or an image inside its
@@ -24,25 +26,25 @@ var (
 
 // packageIcon resolves a manifest icon against the package in dir: a
 // symbol name stays as it is, an image path becomes a data: URL.
-func packageIcon(dir, icon string) (string, error) {
+func packageIcon(dir *os.Root, icon string) (string, error) {
 	if icon == "" || symbolRE.MatchString(icon) {
 		return icon, nil
 	}
-	clean := path.Clean(icon)
-	mime := iconTypes[strings.ToLower(path.Ext(clean))]
-	if mime == "" || path.IsAbs(icon) || strings.Contains(icon, "\\") || clean == ".." || strings.HasPrefix(clean, "../") {
+	mime := iconTypes[strings.ToLower(path.Ext(icon))]
+	if mime == "" || !vault.ValidRelative(icon) {
 		return "", errorf(KindInvalid, "插件图标 %q 应为 Material Symbols 名称，或插件内的 PNG、WebP、SVG 文件", icon)
 	}
-	fi, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(clean)))
-	if err != nil || !fi.Mode().IsRegular() {
+	f, err := vault.OpenFile(dir, icon)
+	if err != nil {
 		return "", errorf(KindInvalid, "找不到插件图标 %s", icon)
 	}
-	if fi.Size() > MaxIcon {
-		return "", errorf(KindInvalid, "插件图标 %s 超过 256 KiB", icon)
-	}
-	b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(clean)))
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, MaxIcon+1))
 	if err != nil {
 		return "", errorf(KindInvalid, "无法读取插件图标：%v", err)
+	}
+	if len(b) > MaxIcon {
+		return "", errorf(KindInvalid, "插件图标 %s 超过 256 KiB", icon)
 	}
 	return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(b), nil
 }

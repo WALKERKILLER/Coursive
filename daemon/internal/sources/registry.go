@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,7 +15,6 @@ import (
 	"regexp"
 	"runtime"
 	"sort"
-	"strings"
 	"sync"
 
 	"github.com/walkerkiller/coursive/daemon/internal/vault"
@@ -63,50 +63,84 @@ type SourceDecl struct {
 
 // ReadManifest reads and validates dir/package.json as a source plugin.
 func ReadManifest(dir string) (*Manifest, error) {
-	b, err := os.ReadFile(filepath.Join(dir, "package.json"))
+	root, err := openPackage(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	m, _, err := readPackage(root)
+	return m, err
+}
+
+func openPackage(dir string) (*os.Root, error) {
+	root, err := vault.OpenExternalRoot(dir)
 	if err != nil {
 		return nil, errorf(KindInvalid, "无法读取插件清单：%v", err)
 	}
+	return root, nil
+}
+
+func readInstalled(root *os.Root, name string) (*Manifest, string, error) {
+	dir, err := vault.Directory(root, name, false)
+	if err != nil {
+		return nil, "", err
+	}
+	defer dir.Close()
+	return readPackage(dir)
+}
+
+func readPackage(dir *os.Root) (*Manifest, string, error) {
+	f, err := vault.OpenFile(dir, "package.json")
+	if err != nil {
+		return nil, "", errorf(KindInvalid, "无法读取插件清单：%v", err)
+	}
+	defer f.Close()
+	b, err := io.ReadAll(f)
+	if err != nil {
+		return nil, "", errorf(KindInvalid, "无法读取插件清单：%v", err)
+	}
 	var m Manifest
 	if err := json.Unmarshal(b, &m); err != nil {
-		return nil, errorf(KindInvalid, "无法读取插件清单：%v", err)
+		return nil, "", errorf(KindInvalid, "无法读取插件清单：%v", err)
 	}
 	c := &m.Coursive
 	switch {
 	case !idRE.MatchString(c.ID):
-		return nil, errorf(KindInvalid, "插件 id 无效：%q", c.ID)
+		return nil, "", errorf(KindInvalid, "插件 id 无效：%q", c.ID)
 	case c.Title == "":
-		return nil, errorf(KindInvalid, "插件缺少 title")
+		return nil, "", errorf(KindInvalid, "插件缺少 title")
 	case len(c.Contributes.Sources) == 0:
-		return nil, errorf(KindInvalid, "插件「%s」没有提供来源", c.Title)
+		return nil, "", errorf(KindInvalid, "插件「%s」没有提供来源", c.Title)
 	}
-	if _, err := packageIcon(dir, c.Icon); err != nil {
-		return nil, err
+	icon, err := packageIcon(dir, c.Icon)
+	if err != nil {
+		return nil, "", err
 	}
 	granted := false
 	for _, p := range c.Permissions {
 		granted = granted || p == "source"
 	}
 	if !granted {
-		return nil, errorf(KindInvalid, "插件「%s」没有声明 source 权限", c.Title)
+		return nil, "", errorf(KindInvalid, "插件「%s」没有声明 source 权限", c.Title)
 	}
 	seen := map[string]bool{}
 	for _, s := range c.Contributes.Sources {
 		switch {
 		case !idRE.MatchString(s.ID) || seen[s.ID]:
-			return nil, errorf(KindInvalid, "来源 id 无效或重复：%q", s.ID)
+			return nil, "", errorf(KindInvalid, "来源 id 无效或重复：%q", s.ID)
 		case s.Protocol != ProtocolVersion:
-			return nil, errorf(KindInvalid, "来源「%s」使用协议 %q，本机支持 %s", s.Title, s.Protocol, ProtocolVersion)
+			return nil, "", errorf(KindInvalid, "来源「%s」使用协议 %q，本机支持 %s",
+				s.Title, s.Protocol, ProtocolVersion)
 		}
 		seen[s.ID] = true
 		for platform, rel := range s.Executable {
-			clean := filepath.Clean(filepath.FromSlash(rel))
-			if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
-				return nil, errorf(KindInvalid, "来源「%s」的 %s 程序路径越出插件目录", s.Title, platform)
+			if !vault.ValidRelative(rel) {
+				return nil, "", errorf(KindInvalid, "来源「%s」的 %s 程序路径越出插件目录",
+					s.Title, platform)
 			}
 		}
 	}
-	return &m, nil
+	return &m, icon, nil
 }
 
 type stateFile struct {
@@ -181,7 +215,7 @@ func (r *Registry) Load() (loadErr error) {
 		}
 	}()
 	var st stateFile
-	b, err := os.ReadFile(r.statePath())
+	b, err := vault.ReadExternalFile(r.statePath())
 	if err == nil {
 		if json.Unmarshal(b, &st) != nil || st.Plugins == nil {
 			return errorf(KindInvalid, "来源插件启用设置损坏，请恢复 sources.json 后重新启动")
@@ -192,27 +226,30 @@ func (r *Registry) Load() (loadErr error) {
 				enabled[id] = saved.Enabled
 			}
 		}
-		if err := r.restoreInterruptedUpdates(st); err != nil {
-			return err
-		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	entries, err := os.ReadDir(r.Dir)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	root, err := vault.OpenExternalRoot(r.Dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err := r.restoreInterruptedUpdates(root, st); err != nil {
+		return err
+	}
+	entries, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
 		return err
 	}
 	for _, entry := range entries {
 		if !entry.IsDir() || !idRE.MatchString(entry.Name()) {
 			continue
 		}
-		dir := filepath.Join(r.Dir, entry.Name())
-		m, err := ReadManifest(dir)
+		m, icon, err := readInstalled(root, entry.Name())
 		if err != nil || m.Coursive.ID != entry.Name() {
-			continue
-		}
-		icon, err := packageIcon(dir, m.Coursive.Icon)
-		if err != nil {
 			continue
 		}
 		id := m.Coursive.ID
@@ -225,13 +262,13 @@ func (r *Registry) Load() (loadErr error) {
 
 // If the daemon stopped between the two renames, restore only a known,
 // validated package. Never overwrite a newer published directory.
-func (r *Registry) restoreInterruptedUpdates(st stateFile) error {
+func (r *Registry) restoreInterruptedUpdates(root *os.Root, st stateFile) error {
 	for id := range st.Plugins {
 		if !idRE.MatchString(id) {
 			continue
 		}
-		previous := filepath.Join(r.Dir, ".previous-"+id)
-		info, err := os.Lstat(previous)
+		previous := ".previous-" + id
+		info, err := root.Lstat(previous)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
@@ -241,17 +278,17 @@ func (r *Registry) restoreInterruptedUpdates(st stateFile) error {
 		if !info.IsDir() {
 			continue
 		}
-		if _, err = os.Lstat(filepath.Join(r.Dir, id)); !errors.Is(err, fs.ErrNotExist) {
+		if _, err = root.Lstat(id); !errors.Is(err, fs.ErrNotExist) {
 			if err != nil {
 				return err
 			}
 			continue
 		}
-		m, err := ReadManifest(previous)
+		m, _, err := readInstalled(root, previous)
 		if err != nil || m.Coursive.ID != id {
 			continue
 		}
-		if err := movePackage(previous, filepath.Join(r.Dir, id)); err != nil {
+		if err := filecommit.MoveNew(root, previous, id); err != nil {
 			return err
 		}
 	}
@@ -271,10 +308,7 @@ func (r *Registry) saveState(enabled map[string]bool) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(r.statePath()), 0o700); err != nil {
-		return err
-	}
-	return filecommit.WriteFile(r.statePath(), b, 0o600)
+	return vault.PublishExternal(r.statePath(), b)
 }
 
 // syncProvidersLocked creates providers for enabled sources available on this
@@ -362,11 +396,12 @@ func (r *Registry) Plugins() []PluginInfo {
 
 // Preview validates a plugin folder without installing it, for the consent dialog.
 func (r *Registry) Preview(from string) (PluginInfo, error) {
-	m, err := ReadManifest(from)
+	root, err := openPackage(from)
 	if err != nil {
 		return PluginInfo{}, err
 	}
-	icon, err := packageIcon(from, m.Coursive.Icon)
+	defer root.Close()
+	m, icon, err := readPackage(root)
 	if err != nil {
 		return PluginInfo{}, err
 	}
@@ -375,7 +410,8 @@ func (r *Registry) Preview(from string) (PluginInfo, error) {
 	for _, s := range m.Coursive.Contributes.Sources {
 		in.Hosts = append(in.Hosts, s.Hosts...)
 		if rel, ok := s.Executable[Platform()]; ok && r.UnavailableReason == "" {
-			if _, err := os.Stat(filepath.Join(from, filepath.FromSlash(rel))); err == nil {
+			if f, err := vault.OpenFile(root, rel); err == nil {
+				f.Close()
 				in.Available = true
 			}
 		}
@@ -387,32 +423,40 @@ func (r *Registry) Preview(from string) (PluginInfo, error) {
 
 // Install copies a plugin folder into place, replacing an installed copy.
 func (r *Registry) Install(from string) (PluginInfo, error) {
-	m, err := ReadManifest(from)
+	src, err := openPackage(from)
+	if err != nil {
+		return PluginInfo{}, err
+	}
+	defer src.Close()
+	m, _, err := readPackage(src)
 	if err != nil {
 		return PluginInfo{}, err
 	}
 	id := m.Coursive.ID
-	if err := os.MkdirAll(r.Dir, 0o700); err != nil {
-		return PluginInfo{}, err
-	}
-	staging, err := os.MkdirTemp(r.Dir, ".install-")
+	root, err := vault.CreateRoot(r.Dir, 0700)
 	if err != nil {
 		return PluginInfo{}, err
 	}
-	defer os.RemoveAll(staging)
-	if err := copyTree(from, staging); err != nil {
+	defer root.Close()
+	staging := ".install-" + rand.Text()
+	if err := root.Mkdir(staging, 0700); err != nil {
+		return PluginInfo{}, err
+	}
+	defer root.RemoveAll(staging)
+	stage, err := vault.Directory(root, staging, false)
+	if err != nil {
+		return PluginInfo{}, err
+	}
+	defer stage.Close()
+	if err := copyTree(src, stage); err != nil {
 		return PluginInfo{}, errorf(KindInvalid, "无法复制插件：%v", err)
 	}
-	copied, err := ReadManifest(staging)
+	copied, icon, err := readPackage(stage)
 	if err != nil {
 		return PluginInfo{}, err
 	}
 	if !reflect.DeepEqual(copied, m) {
 		return PluginInfo{}, errorf(KindInvalid, "复制时插件清单已改变")
-	}
-	icon, err := packageIcon(staging, m.Coursive.Icon)
-	if err != nil {
-		return PluginInfo{}, err
 	}
 
 	r.beginChange()
@@ -421,9 +465,8 @@ func (r *Registry) Install(from string) (PluginInfo, error) {
 	if r.loadErr != nil {
 		return PluginInfo{}, r.loadErr
 	}
-	dest := filepath.Join(r.Dir, id)
-	previous := filepath.Join(r.Dir, ".previous-"+id)
-	if _, err := os.Lstat(previous); !errors.Is(err, fs.ErrNotExist) {
+	previous := ".previous-" + id
+	if _, err := root.Lstat(previous); !errors.Is(err, fs.ErrNotExist) {
 		if err != nil {
 			return PluginInfo{}, err
 		}
@@ -449,7 +492,7 @@ func (r *Registry) Install(from string) (PluginInfo, error) {
 	for _, p := range old {
 		p.retire()
 	}
-	published, err := replacePackage(staging, dest, previous)
+	published, err := replacePackage(root, staging, id, previous)
 	r.mu.Lock()
 	if published {
 		r.manifests[id], r.icons[id], r.enabled = m, icon, enabled
@@ -465,46 +508,41 @@ func (r *Registry) Install(from string) (PluginInfo, error) {
 }
 
 // Each name is a direct child of the same retained plugin directory.
-func movePackage(from, to string) error {
-	if filepath.Dir(from) != filepath.Dir(to) {
-		return os.ErrInvalid
+func replacePackage(root *os.Root, staging, dest, previous string) (bool, error) {
+	if !vault.ValidSegment(staging) || !vault.ValidSegment(dest) || !vault.ValidSegment(previous) {
+		return false, fs.ErrInvalid
 	}
-	root, err := os.OpenRoot(filepath.Dir(from))
-	if err != nil {
-		return err
-	}
-	defer root.Close()
-	return filecommit.MoveNew(root, filepath.Base(from), filepath.Base(to))
-}
-
-func replacePackage(staging, dest, previous string) (bool, error) {
 	backedUp := false
-	if err := movePackage(dest, previous); err == nil {
+	if err := filecommit.MoveNew(root, dest, previous); err == nil {
 		backedUp = true
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return false, err
 	}
-	if err := movePackage(staging, dest); err != nil {
+	if err := filecommit.MoveNew(root, staging, dest); err != nil {
 		if backedUp {
-			err = errors.Join(err, movePackage(previous, dest))
+			err = errors.Join(err, filecommit.MoveNew(root, previous, dest))
 		}
 		return false, err
 	}
 	if backedUp {
-		return true, os.RemoveAll(previous)
+		return true, root.RemoveAll(previous)
 	}
 	return true, nil
 }
 
 // copyTree copies regular files and directories, keeping execute bits and
 // refusing links, so an installed plugin cannot point outside its folder.
-func copyTree(from, to string) error {
-	return filepath.WalkDir(from, func(path string, d fs.DirEntry, err error) error {
+func copyTree(from, to *os.Root) error {
+	return fs.WalkDir(from.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		rel, _ := filepath.Rel(from, path)
-		target := filepath.Join(to, rel)
+		if rel == "." {
+			return nil
+		}
+		if !vault.ValidRelative(rel) {
+			return fs.ErrInvalid
+		}
 		switch {
 		case d.Type()&fs.ModeSymlink != 0:
 			return fmt.Errorf("%s 是链接，插件不能包含链接", rel)
@@ -512,7 +550,7 @@ func copyTree(from, to string) error {
 			if d.Name() == ".git" || d.Name() == "node_modules" {
 				return filepath.SkipDir
 			}
-			return os.MkdirAll(target, 0o700)
+			return vault.At(to).Mkdir(rel, 0700)
 		case !d.Type().IsRegular():
 			return nil
 		}
@@ -520,12 +558,13 @@ func copyTree(from, to string) error {
 		if err != nil {
 			return err
 		}
-		src, err := os.Open(path)
+		src, err := vault.OpenFile(from, rel)
 		if err != nil {
 			return err
 		}
 		defer src.Close()
-		dst, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, info.Mode().Perm()&0o755|0o600)
+		mode := info.Mode().Perm()&0755 | 0600
+		dst, err := vault.At(to).OpenFile(rel, os.O_CREATE|os.O_WRONLY|os.O_EXCL, mode)
 		if err != nil {
 			return err
 		}
@@ -548,6 +587,9 @@ func copyTree(from, to string) error {
 // Uninstall removes a plugin, its working data and its vault. Library
 // entries it produced stay.
 func (r *Registry) Uninstall(id string) error {
+	if !idRE.MatchString(id) || !vault.ValidSegment(id) {
+		return errorf(KindInvalid, "没有安装插件 %s", id)
+	}
 	r.beginChange()
 	notify := false
 	defer func() { r.endChange(notify) }()
@@ -556,11 +598,19 @@ func (r *Registry) Uninstall(id string) error {
 	}
 	notify = true
 	// A failed deletion remains disabled and visible for a safe retry.
-	if err := os.RemoveAll(filepath.Join(r.Dir, id)); err != nil {
-		return err
-	}
-	if err := os.RemoveAll(filepath.Join(r.DataDir, id)); err != nil {
-		return err
+	for _, dir := range []string{r.Dir, r.DataDir} {
+		root, err := vault.OpenExternalRoot(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		err = root.RemoveAll(id)
+		root.Close()
+		if err != nil {
+			return err
+		}
 	}
 	enabled := maps.Clone(r.enabled)
 	delete(enabled, id)

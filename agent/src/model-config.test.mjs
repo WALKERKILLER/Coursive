@@ -462,3 +462,53 @@ test("malformed provider metadata cannot crash host startup or activate fallback
 	assert.equal(await p.currentModel(), undefined);
 	await assert.rejects(p.test("sample"), /models\.json/);
 });
+
+test("model discovery rejects unsafe bases before contacting any server", async (t) => {
+	const p = new ModelPipeline();
+	const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([]));
+	for (const baseUrl of [
+		"file:///tmp/catalog",
+		"gopher://127.0.0.1",
+		"http://user:pass@local",
+		"http://local/?q=1",
+		"https://local/#private",
+		"https://local:0",
+		"http://local:65536",
+		"http://local/a/../b",
+		"http://local/a/%2E./b",
+		"http://local/a\\b",
+		"https://local/a%5Cb",
+		"https://local/%00",
+		"https://local/a%2F../b",
+		"https://local/\nadmin",
+		"http://local/%zz",
+	]) {
+		await assert.rejects(p.discover({ baseUrl }), { status: 400 }, baseUrl);
+	}
+	assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("model discovery builds the requested local, LAN and remote models routes", async (t) => {
+	const p = new ModelPipeline();
+	const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([]));
+	await writeFile(
+		join(dir, "models.json"),
+		JSON.stringify({ providers: { local: { baseUrl: "http://127.0.0.1:11434/v1" } } }),
+	);
+	await p.discover({ provider: "local", baseUrl: "http://127.0.0.1:11434/v1///" });
+	await p.discover({ provider: "local" });
+	await p.discover({ baseUrl: "http://10.1.2.3:10808/model/", api: "anthropic-messages" });
+	await p.discover({ baseUrl: "https://model.invalid/v1/", api: "anthropic-messages" });
+	await p.discover({ baseUrl: "https://model.invalid/v1beta", api: "google-generative-ai", apiKey: "a+b&c" });
+	assert.deepEqual(
+		fetch.mock.calls.map((call) => String(call.arguments[0])),
+		[
+			"http://127.0.0.1:11434/v1/models",
+			"http://127.0.0.1:11434/v1/models",
+			"http://10.1.2.3:10808/model/v1/models",
+			"https://model.invalid/v1/models",
+			"https://model.invalid/v1beta/models?key=a%2Bb%26c",
+		],
+	);
+	assert.equal(fetch.mock.calls.at(-1).arguments[1].headers.Authorization, undefined);
+});

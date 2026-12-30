@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 )
 
@@ -41,10 +42,11 @@ func TestPinnedRoundOnlyReusesCommittedHeadsForSameLibraryAndTarget(t *testing.T
 		fmt.Fprint(w, `{"version":1,"cursor":9,"heads":{},"envelope":null}`)
 	}))
 	defer srv.Close()
+	endpoint, _ := url.Parse(srv.URL + "/")
 	begin := func(library, account string, pin, hit bool) {
 		t.Helper()
 		before := journal.reads
-		f := &CloudTransport{endpoint: srv.URL + "/", pinCompression: pin, client: srv.Client(), revisions: map[string]string{}}
+		f := &CloudTransport{endpoint: endpoint, pinCompression: pin, client: srv.Client(), revisions: map[string]string{}}
 		if err := s.beginCloud(ctx, f, library, account); err != nil {
 			t.Fatal(err)
 		}

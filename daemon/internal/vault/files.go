@@ -16,35 +16,7 @@ import (
 
 // Directory opens each existing directory without following links.
 func Directory(root *os.Root, rel string, create bool) (*os.Root, error) {
-	if !fs.ValidPath(rel) || strings.ContainsAny(rel, "\\:\x00") {
-		return nil, fs.ErrInvalid
-	}
-	current, err := root.OpenRoot(".")
-	if err != nil || rel == "." {
-		return current, err
-	}
-	for _, component := range strings.Split(rel, "/") {
-		info, e := current.Lstat(component)
-		if create && errors.Is(e, fs.ErrNotExist) {
-			if e = current.Mkdir(component, 0700); e == nil || errors.Is(e, fs.ErrExist) {
-				info, e = current.Lstat(component)
-			}
-		}
-		if e == nil && !info.IsDir() {
-			e = fs.ErrInvalid
-		}
-		if e != nil {
-			current.Close()
-			return nil, e
-		}
-		next, e := current.OpenRoot(component)
-		current.Close()
-		if e != nil {
-			return nil, e
-		}
-		current = next
-	}
-	return current, nil
+	return directory(root, rel, create, 0700)
 }
 
 func Sync(dir *os.Root) error {

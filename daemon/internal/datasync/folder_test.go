@@ -744,3 +744,17 @@ func TestPortableLibraryTranscriptWithoutLocalVideo(t *testing.T) {
 		t.Fatalf("tablet expected no local video, stat error = %v", err)
 	}
 }
+
+func TestLocalFolderRejectsTraversalBeforeCleaning(t *testing.T) {
+	s, _ := folderFixture(t)
+	base := t.TempDir()
+	if err := os.Mkdir(filepath.Join(base, "child"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"", base + "/child/..", base + "/../" + filepath.Base(base)} {
+		if folder, err := s.localStorage(dir); err == nil {
+			folder.close()
+			t.Errorf("accepted %q", dir)
+		}
+	}
+}

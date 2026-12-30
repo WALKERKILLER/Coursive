@@ -6,8 +6,10 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -200,6 +202,100 @@ func TestUnsentCountsWhatChangedWithoutAConnection(t *testing.T) {
 	expect("after a failed round", Unsent{Known: true, Items: 2})
 }
 
+// Every client of the shared token stays named until the learner retires it.
+func TestRetiringTheSharedTokenKeepsPairedDevices(t *testing.T) {
+	host, phone, tablet := newDevice(t), newDevice(t), newDevice(t)
+	desk, address := linkNode(t, host.Service)
+	phoneLink, _ := linkNode(t, phone.Service)
+	if err := host.HostReplica(t.Context()); err != nil {
+		if runtime.GOOS != "linux" && runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
+			t.Skip("only a computer shares its library")
+		}
+		t.Fatal(err)
+	}
+	t.Cleanup(host.StopHost)
+	host.sync(t)
+	if got := host.SharedToken(); got.Active || len(got.Clients) != 0 {
+		t.Fatalf("a token that never left: %+v", got)
+	}
+	if err := phone.RetireSharedToken(); !errors.Is(err, ErrNotConfigured) {
+		t.Fatalf("a device that shares nothing: %v", err)
+	}
+
+	old := host.host.token
+	shared := Settings{Kind: "cloud", URL: "https://" + address, TLSPin: desk.ID(), User: "owner", Pass: &old, Folder: "Coursive"}
+	const kept = "library/" + testContent + "notes/kept.md"
+	for _, d := range []*device{phone, tablet} {
+		awaitSwitch(t, d.Service, shared)
+	}
+	phone.write(t, kept, "kept", time.Hour)
+	phone.sync(t)
+	tablet.sync(t)
+	clients := host.SharedToken()
+	if !clients.Active || len(clients.Clients) != 2 || clients.Clients[0].Name != DeviceName() || clients.Clients[0].LastSeen == 0 {
+		t.Fatalf("two clients: %+v", clients)
+	}
+
+	pairDevices(t, desk, address, phoneLink, devicelink.Grants{Sync: true})
+	awaitSwitch(t, phone.Service, Settings{Kind: "cloud", Peer: desk.ID()})
+	phone.sync(t)
+	if got := host.SharedToken(); !got.Active || len(got.Clients) != 1 {
+		t.Fatalf("after pairing one: %+v", got)
+	}
+
+	if err := host.RetireSharedToken(); err != nil {
+		t.Fatal(err)
+	}
+	if got := host.SharedToken(); got.Active || len(got.Clients) != 0 {
+		t.Fatalf("after retiring: %+v", got)
+	}
+	if _, err := tablet.Sync(t.Context()); !errors.Is(err, errRetired) {
+		t.Fatalf("the retired token: %v", err)
+	}
+	phone.write(t, kept, "edited", 0)
+	phone.sync(t)
+	host.sync(t)
+	if host.read(kept) != "edited" {
+		t.Fatalf("the host has %q", host.read(kept))
+	}
+	host.StopHost()
+	if err := host.ResumeHost(); err != nil {
+		t.Fatal(err)
+	}
+	host.sync(t)
+	if _, err := tablet.Sync(t.Context()); err == nil {
+		t.Fatal("a restart brought the retired token back")
+	}
+}
+
+func TestTokenClients(t *testing.T) {
+	path := filepath.Join(t.TempDir(), sharedTokenFile)
+	u := &tokenUse{path: path}
+	if got := u.status(); !got.Active || got.Since == 0 {
+		t.Fatalf("a computer from before the record: %+v", got)
+	}
+	client := func(id, name, address string) tokenClient {
+		return tokenClient{ID: id, TokenClient: TokenClient{Name: name, Address: address}}
+	}
+	if !u.seen(client("", "", "192.0.2.7")) || u.seen(client("", "", "192.0.2.7")) {
+		t.Fatal("one address is one client")
+	}
+	if u.seen(client("aa", "Phone", "192.0.2.7")) || u.seen(client("aa", "Phone", "192.0.2.8")) || !u.seen(client("bb", "Tablet", "192.0.2.8")) {
+		t.Fatal("a name follows its device")
+	}
+	u.seen(client("", "", "127.0.0.1"))
+	if u.paired(client("cc", "Cable", "127.0.0.1")) {
+		t.Fatal("a cable is shared by every device on it")
+	}
+	if !u.paired(client("aa", "Phone", "192.0.2.9")) {
+		t.Fatal("a paired device is still listed")
+	}
+	again := &tokenUse{path: path}
+	if got := again.status(); len(got.Clients) != 2 {
+		t.Fatalf("after a restart: %+v", got)
+	}
+}
+
 type roundTrip func(*http.Request) (*http.Response, error)
 
 func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
@@ -215,7 +311,7 @@ func TestALinkLostDuringARequestIsAnAbsentDevice(t *testing.T) {
 		}
 		return nil, io.ErrUnexpectedEOF
 	}
-	link := &CloudTransport{linked: true, endpoint: "https://id/v1/x/", client: &http.Client{Transport: roundTrip(lost)}}
+	link := &CloudTransport{linked: true, endpoint: &url.URL{Scheme: "https", Host: "id", Path: "/v1/x/"}, client: &http.Client{Transport: roundTrip(lost)}}
 	if _, err := link.request(t.Context(), "GET", "library.json", nil, ""); err != devicelink.ErrUnreachable {
 		t.Fatalf("a read: %v", err)
 	}

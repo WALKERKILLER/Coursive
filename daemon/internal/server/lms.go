@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"path/filepath"
 	"slices"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/lms"
 	"github.com/walkerkiller/coursive/daemon/internal/sources"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 // Learning-platform data from sources that announce lms: courses,
@@ -156,21 +156,38 @@ func (s *Server) lmsDownload(_ http.ResponseWriter, r *http.Request) (any, error
 	if name == "" {
 		return nil, lmsErr(lms.ErrNotFound)
 	}
-	rel := s.Lib.Native.Snapshot().Personal().Dir() + "/materials/学习平台/" + canvas.Sanitize(name, "课程-"+in.Course)
+	folder := canvas.Sanitize(name, "课程-"+in.Course)
+	if !vault.ValidSegment(folder) {
+		return nil, badRequest("无效的课程目录")
+	}
+	rel := s.Lib.Native.Snapshot().Personal().Dir() + "/materials/学习平台/" + folder
 	linked := s.LMS.LinkedCourse(in.Source, in.Course)
 	if c := linked; c != "" {
 		if dir, err := s.Lib.Courses.EnsureCourse(ctx, c); err == nil {
 			rel = dir + "/materials/学习平台"
 		}
 	}
+	if !vault.ValidRelative(rel) {
+		return nil, badRequest("无效的课程目录")
+	}
 	// Finish the file even if the app stops waiting.
 	dctx, cancel := context.WithTimeout(s.Ctx, 15*time.Minute)
 	defer cancel()
-	p, err := s.LMS.Download(dctx, in.Source, in.Course, in.File, s.Lib.Boards.Abs(rel))
+	lib, err := vault.OpenExternalRoot(s.Lib.Root)
+	if err != nil {
+		return nil, err
+	}
+	defer lib.Close()
+	dir, err := vault.Directory(lib, rel, true)
+	if err != nil {
+		return nil, badRequest("无效的课程目录")
+	}
+	defer dir.Close()
+	saved, err := s.LMS.Download(dctx, in.Source, in.Course, in.File, dir)
 	if err != nil {
 		return nil, lmsErr(err)
 	}
-	source := rel + "/" + filepath.Base(p)
+	source := rel + "/" + saved
 	if linked != "" {
 		if err := s.Lib.Courses.PublishPlatformMaterial(dctx, linked, source); err != nil {
 			return nil, materialError(err)

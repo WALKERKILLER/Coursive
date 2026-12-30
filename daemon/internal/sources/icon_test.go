@@ -75,3 +75,43 @@ func TestListedIcon(t *testing.T) {
 		}
 	}
 }
+
+func TestPluginPathContainment(t *testing.T) {
+	r, _ := newRegistry(t)
+	defer r.Stop()
+	if err := r.Uninstall("../fake"); err == nil {
+		t.Fatal("accepted traversal in plugin ID")
+	}
+	dir := pluginFolder(t, "bin/../bin/provider")
+	if _, err := r.Preview(dir); err == nil {
+		t.Fatal("accepted traversal in executable")
+	}
+	dir = pluginFolder(t, "bin/provider")
+	if err := os.WriteFile(filepath.Join(dir, "logo.png"), []byte("png"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	withIcon(t, dir, "bin/../logo.png")
+	if _, err := r.Preview(dir); err == nil {
+		t.Fatal("accepted traversal in icon")
+	}
+	dir = pluginFolder(t, "bin/provider")
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "logo.png"), []byte("private"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "images")); err != nil {
+		t.Skip(err)
+	}
+	withIcon(t, dir, "images/logo.png")
+	if _, err := r.Preview(dir); err == nil {
+		t.Fatal("followed linked icon parent")
+	}
+	pkg := pluginFolder(t, "bin/provider")
+	linked := t.TempDir()
+	if err := os.Symlink(filepath.Join(pkg, "package.json"), filepath.Join(linked, "package.json")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadManifest(linked); err == nil {
+		t.Fatal("accepted linked manifest")
+	}
+}
