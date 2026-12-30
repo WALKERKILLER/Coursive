@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import 'app_state.dart';
+import 'contracts.g.dart';
 
 /// Leases what this window shows with the daemon, so that every assistant reads
 /// the same page, selection and playback position
@@ -55,24 +56,24 @@ class UiViews with WidgetsBindingObserver {
     });
   }
 
-  Map<String, Object?> _view() {
-    final value = screen.value, player = players.value;
+  UiView _view() {
+    final value = screen.value, player = players.value, canvas = screen.canvas;
     String? named(String key) => (value[key] ?? '').isEmpty ? null : value[key];
-    return {
-      'page': named('page') ?? 'other',
-      'foreground': _visible,
-      'course_id': ?named('course_id'),
-      'lecture_id': ?named('lecture_id'),
-      'note_id': ?named('note_id'),
-      'canvas_id': ?named('canvas_id'),
-      ...?screen.canvas,
-      if (player != null && player.lectureId.isNotEmpty)
-        'player': {
-          'lecture_id': player.lectureId,
-          'position_ms': max(0, player.positionMs),
-          'playing': player.playing,
-        },
-    };
+    return UiView(
+      page: named('page') ?? 'other',
+      foreground: _visible,
+      courseId: named('course_id'),
+      lectureId: named('lecture_id'),
+      noteId: named('note_id'),
+      canvasId: named('canvas_id'),
+      selectedCards: canvas?.cards,
+      selectedStrokes: canvas?.strokes,
+      document: canvas?.document,
+      viewport: canvas?.viewport,
+      player: player == null || player.lectureId.isEmpty
+          ? null
+          : UiPlayer(lectureId: player.lectureId, positionMs: max(0, player.positionMs), playing: player.playing),
+    );
   }
 
   /// Reports pending changes and returns the epoch of the view on screen, or
@@ -93,13 +94,12 @@ class UiViews with WidgetsBindingObserver {
       _sent = _epoch = null;
       return;
     }
-    final view = _view(), body = jsonEncode(view);
+    final view = _view().toJson(), body = jsonEncode(view);
     if (!renew && body == _sent) return;
     final done = Completer<void>();
     _sending = done.future;
     try {
-      final leased = await app.api.put('/api/ui/views/$id', view);
-      _epoch = leased is Map ? leased['epoch'] as String? : null;
+      _epoch = UiLease.fromJson(await app.api.put('/api/ui/views/$id', view) as Map).epoch;
       _sent = body;
       _age.reset();
     } catch (_) {

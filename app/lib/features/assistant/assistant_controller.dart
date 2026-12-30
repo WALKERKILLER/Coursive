@@ -706,9 +706,9 @@ class AssistantController extends ChangeNotifier {
   Map<String, String> _context(String? epoch) {
     final c = <String, String>{...screen.value};
     final canvas = screen.canvas;
-    if (canvas?['selected_cards'] case final List cards) c['selected_cards'] = cards.join(', ');
-    if (canvas?['document'] case {'card_id': final String card, 'page': final int page}) {
-      c['document_page'] = '$page (card $card)';
+    if (canvas != null && canvas.cards.isNotEmpty) c['selected_cards'] = canvas.cards.join(', ');
+    if (canvas?.document case final document?) {
+      c['document_page'] = '${document.page} (card ${document.cardId})';
     }
     if (epoch != null) c['view_epoch'] = epoch;
     final p = players.value;

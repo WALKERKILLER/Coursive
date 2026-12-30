@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../core/app_state.dart';
+import '../../core/contracts.g.dart';
 import '../../core/ui_views.dart';
 import '../../l10n/l10n.dart';
 import 'bot_ops.dart';
@@ -12,7 +13,7 @@ import 'bot_ops.dart';
 class UiCommandInbox {
   UiCommandInbox(this.app, this.views, this.context) {
     _events = app.events.where((e) => e['type'] == 'ui_command').listen((e) {
-      if (e['data'] case final Map data) unawaited(_receive(data));
+      if (e['data'] case final Map data) unawaited(_receive(UiCommandEvent.fromJson(data)));
     });
   }
 
@@ -22,11 +23,11 @@ class UiCommandInbox {
   late final StreamSubscription<Map<String, dynamic>> _events;
   final _seen = <String>{};
 
-  Future<void> _receive(Map data) async {
-    final id = data['id'], op = data['op'], deadline = data['deadline_ms'];
-    if (data['view'] != views.id || id is! String || op is! Map || deadline is! int) return;
+  Future<void> _receive(UiCommandEvent command) async {
+    final id = command.id, op = command.op;
+    if (command.view != views.id || op is! Map) return;
     // A reconnected stream replays events. The caller of an old one has gone.
-    if (DateTime.now().millisecondsSinceEpoch >= deadline || !_seen.add(id)) return;
+    if (DateTime.now().millisecondsSinceEpoch >= command.deadlineMs || !_seen.add(id)) return;
     if (_seen.length > 256) _seen.remove(_seen.first);
     OpOutcome outcome;
     if (!context.mounted) {
@@ -43,16 +44,17 @@ class UiCommandInbox {
     // The page appears with the next frame; the answer includes its new view.
     await WidgetsBinding.instance.endOfFrame.timeout(const Duration(seconds: 1), onTimeout: () {});
     await views.flush();
+    final report = UiCommandReport(
+      view: views.id,
+      state: outcome.state,
+      reason: outcome.reason.isEmpty ? null : outcome.reason,
+    );
     try {
-      await app.api.post('/api/ui/commands/${Uri.encodeComponent(id)}/ack', {'view': views.id, ...outcome.json});
+      await app.api.post('/api/ui/commands/${Uri.encodeComponent(id)}/ack', report.toJson());
     } catch (_) {
       // Without this report the assistant reads the outcome as unknown.
     }
   }
 
   void dispose() => unawaited(_events.cancel());
-}
-
-extension on OpOutcome {
-  Map<String, String> get json => {'state': state, if (reason.isNotEmpty) 'reason': reason};
 }
