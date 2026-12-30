@@ -25,8 +25,6 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/jobs"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/lms"
-	"github.com/walkerkiller/coursive/daemon/internal/localasr"
-	"github.com/walkerkiller/coursive/daemon/internal/media"
 	"github.com/walkerkiller/coursive/daemon/internal/mineru"
 	"github.com/walkerkiller/coursive/daemon/internal/notify"
 	"github.com/walkerkiller/coursive/daemon/internal/notion"
@@ -57,7 +55,7 @@ type Options struct {
 	Addr, Node, AgentScript, Token   string
 	ExternalProcessReason            string
 	AcquireFolder                    datasync.FolderAccess
-	Media                            media.MediaProvider
+	Media                            canvas.NativeMedia
 	PDF                              canvas.PDFProvider
 }
 
@@ -235,7 +233,7 @@ func (h *DaemonHost) open(g *RuntimeGeneration, rebuild bool) error {
 	parser := mineru.NewService(filepath.Join(dataDir, "mineru.json"), vault.Seal, vault.Unseal)
 	mgr.ParseCourseware = parser.ParseDirect
 	rt.Restart = sup.Restart
-	local := &localasr.Manager{Dir: filepath.Join(dataDir, "asr")}
+	local := &asr.LocalManager{Dir: filepath.Join(dataDir, "asr")}
 	srv := &server.Server{Launch: g.Go, DeskPairFile: filepath.Join(dataDir, "active-desk.json"), DeskOrigin: base, Token: token, HostKey: hostKey, ScheduledToken: scheduledToken, Sources: reg, Market: market, St: st, Lib: lib, Jobs: mgr, Eng: eng, Bus: bus, Agent: sup, EmbeddedHost: hostHandler, Runtime: rt, Ctx: ctx, MinerU: parser, Local: local}
 	if ip := h.ip; ip == "127.0.0.1" || ip == "::1" {
 		cleanup, err := srv.EnableAppBridge(filepath.Join(dataDir, "app-desk.json"))

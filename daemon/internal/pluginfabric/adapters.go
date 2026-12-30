@@ -7,7 +7,7 @@ package pluginfabric
 // until then the descriptors are inert data.
 //
 // Where each fact comes from:
-//   - LocalASR: internal/localasr (engine and model installs) and the asr
+//   - LocalASR: internal/asr (engine and model installs) and the asr
 //     pool's local channel; GET /api/asr/local.
 //   - CloudASR: internal/asr channels; GET /api/asr.
 //   - TranscriptSearch: the library's full-text search; GET /api/search.

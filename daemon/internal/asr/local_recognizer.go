@@ -1,4 +1,4 @@
-package localasr
+package asr
 
 import (
 	"bufio"
@@ -15,14 +15,12 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/walkerkiller/coursive/daemon/internal/asr"
 )
 
 // Recognizer runs one installed model through sherpa-onnx's command-line
-// VAD + offline recogniser. It implements asr.Engine.
-type Recognizer struct {
-	Model   Model
+// VAD + offline recogniser. It implements Engine.
+type localRecognizer struct {
+	Model   localModel
 	Threads int
 	engine  string // engine directory
 	vad     string
@@ -32,11 +30,11 @@ type Recognizer struct {
 }
 
 // DefaultThreads leaves half the cores to the rest of the machine.
-func DefaultThreads() int { return min(4, max(1, runtime.NumCPU()/2)) }
+func LocalThreads() int { return min(4, max(1, runtime.NumCPU()/2)) }
 
 // Recognizer returns a runner for an installed model.
-func (m *Manager) Recognizer(id string, threads int) (*Recognizer, error) {
-	md, ok := Find(id)
+func (m *LocalManager) Recognizer(id string, threads int) (*localRecognizer, error) {
+	md, ok := findModel(id)
 	if !ok {
 		return nil, fmt.Errorf("未知的模型 %q", id)
 	}
@@ -44,9 +42,9 @@ func (m *Manager) Recognizer(id string, threads int) (*Recognizer, error) {
 		return nil, fmt.Errorf("模型 %s 尚未下载完成", md.Name)
 	}
 	if threads <= 0 || threads > runtime.NumCPU() {
-		threads = DefaultThreads()
+		threads = LocalThreads()
 	}
-	r := &Recognizer{Model: md, Threads: threads, engine: m.engineDir(), vad: filepath.Join(m.vadDir(), "silero_vad.onnx"),
+	r := &localRecognizer{Model: md, Threads: threads, engine: m.engineDir(), vad: filepath.Join(m.vadDir(), "silero_vad.onnx"),
 		dir: m.modelDir(id), plat: m.platform()}
 	if !md.Punct {
 		r.punct = m.punctDir()
@@ -54,7 +52,7 @@ func (m *Manager) Recognizer(id string, threads int) (*Recognizer, error) {
 	return r, nil
 }
 
-func (r *Recognizer) command(ctx context.Context, name string, args ...string) *exec.Cmd {
+func (r *localRecognizer) command(ctx context.Context, name string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, filepath.Join(r.engine, "bin", exe(r.plat, name)), args...)
 	lib := filepath.Join(r.engine, "lib")
 	env := os.Environ()
@@ -73,7 +71,7 @@ func (r *Recognizer) command(ctx context.Context, name string, args ...string) *
 // line is one recognised segment: "1.542 -- 7.116: text".
 var line = regexp.MustCompile(`^\s*(\d+(?:\.\d+)?)\s+--\s+(\d+(?:\.\d+)?):\s?(.*)$`)
 
-func (r *Recognizer) Transcribe(ctx context.Context, audio string, onStage asr.Stage) ([]asr.Utterance, error) {
+func (r *localRecognizer) Transcribe(ctx context.Context, audio string, onStage Stage) ([]Utterance, error) {
 	tmp, err := os.MkdirTemp("", "coursive-local-asr-")
 	if err != nil {
 		return nil, err
@@ -108,8 +106,8 @@ func (r *Recognizer) Transcribe(ctx context.Context, audio string, onStage asr.S
 	return us, nil
 }
 
-func parse(out []byte) []asr.Utterance {
-	us := []asr.Utterance{}
+func parse(out []byte) []Utterance {
+	us := []Utterance{}
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
 	for sc.Scan() {
@@ -123,7 +121,7 @@ func parse(out []byte) []asr.Utterance {
 		}
 		a, _ := strconv.ParseFloat(m[1], 64)
 		b, _ := strconv.ParseFloat(m[2], 64)
-		us = append(us, asr.Utterance{StartMs: int64(a * 1000), EndMs: int64(b * 1000), Text: text})
+		us = append(us, Utterance{StartMs: int64(a * 1000), EndMs: int64(b * 1000), Text: text})
 	}
 	return us
 }
@@ -142,7 +140,7 @@ func tail(s string, n int) string {
 
 // punctuate runs the punctuation model once over the joined text and maps
 // the inserted marks back onto each segment.
-func (r *Recognizer) punctuate(ctx context.Context, us []asr.Utterance) ([]asr.Utterance, error) {
+func (r *localRecognizer) punctuate(ctx context.Context, us []Utterance) ([]Utterance, error) {
 	texts := make([]string, len(us))
 	for i, u := range us {
 		texts[i] = u.Text
@@ -157,7 +155,7 @@ func (r *Recognizer) punctuate(ctx context.Context, us []asr.Utterance) ([]asr.U
 	if !ok {
 		return nil, errors.New("标点结果无法对齐")
 	}
-	res := make([]asr.Utterance, len(us))
+	res := make([]Utterance, len(us))
 	for i, u := range us {
 		u.Text = got[i]
 		res[i] = u

@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/walkerkiller/coursive/daemon/internal/media"
+	"github.com/walkerkiller/coursive/daemon/internal/canvas"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
-type fixtureVideoDuration struct{ media.MediaProvider }
+type fixtureVideoDuration struct{ canvas.NativeMedia }
 
 func (fixtureVideoDuration) Duration(context.Context, string, bool) (float64, error) { return 60, nil }
 

@@ -1,4 +1,4 @@
-package localasr
+package asr
 
 import (
 	"bytes"
@@ -75,10 +75,10 @@ func serve(t *testing.T, body []byte) (*httptest.Server, *int) {
 func TestFetchResumesAndVerifies(t *testing.T) {
 	body := bytes.Repeat([]byte("coursive "), 50000)
 	sum := sha256.Sum256(body)
-	f := File{Path: "m.onnx", Size: int64(len(body)), SHA256: hex.EncodeToString(sum[:])}
+	f := modelFile{Path: "m.onnx", Size: int64(len(body)), SHA256: hex.EncodeToString(sum[:])}
 	srv, _ := serve(t, body)
 	dir := t.TempDir()
-	m := &Manager{Dir: dir}
+	m := &LocalManager{Dir: dir}
 	dest := filepath.Join(dir, "m.onnx")
 	os.WriteFile(dest+".part", body[:1000], 0o600)
 	tr := &tracker{m: m, start: time.Now()}
@@ -109,7 +109,7 @@ func TestFetchResumesAndVerifies(t *testing.T) {
 }
 
 func TestSourcesAndStatus(t *testing.T) {
-	md, _ := Find("qwen3-asr-0.6b")
+	md, _ := findModel("qwen3-asr-0.6b")
 	f := md.pack.files[2]
 	if u, _ := md.pack.url("modelscope", "", f); u != "https://modelscope.cn/models/zengshuishui/Qwen3-ASR-onnx/resolve/master/model_0.6B/decoder.int8.onnx" {
 		t.Fatal(u)
@@ -120,7 +120,7 @@ func TestSourcesAndStatus(t *testing.T) {
 	if _, ok := punct.url("modelscope", "", punct.files[0]); ok {
 		t.Fatal("punctuation has no ModelScope copy")
 	}
-	for _, md := range Models {
+	for _, md := range localModels {
 		if md.Bench.CER <= 0 || md.Bench.SourceURL == "" || md.License == "" || len(md.pack.files) == 0 {
 			t.Fatalf("%s: incomplete catalog entry", md.ID)
 		}
@@ -130,22 +130,22 @@ func TestSourcesAndStatus(t *testing.T) {
 			}
 		}
 	}
-	m := &Manager{Dir: t.TempDir(), OS: "linux", Arch: "amd64"}
+	m := &LocalManager{Dir: t.TempDir(), OS: "linux", Arch: "amd64"}
 	st := m.Status()
-	if !st.Supported || len(st.Models) != len(Models) || st.Models[0].Installed || st.Models[0].Extra == 0 {
+	if !st.Supported || len(st.Models) != len(localModels) || st.Models[0].Installed || st.Models[0].Extra == 0 {
 		t.Fatalf("status %+v", st)
 	}
-	if (&Manager{OS: "linux", Arch: "riscv64"}).Supported() {
+	if (&LocalManager{OS: "linux", Arch: "riscv64"}).Supported() {
 		t.Fatal("riscv64 has no prebuilt engine")
 	}
-	if err := m.Start(context.Background(), "qwen3-asr-0.6b", Options{Source: "custom", Custom: "ftp://x"}); err == nil {
+	if err := m.Start(context.Background(), "qwen3-asr-0.6b", LocalOptions{Source: "custom", Custom: "ftp://x"}); err == nil {
 		t.Fatal("invalid template accepted")
 	}
 }
 
 func TestPunctFlags(t *testing.T) {
 	for id, want := range map[string]bool{"qwen3-asr-0.6b": true, "fun-asr-nano": true, "sensevoice-small": false, "firered-asr2-aed": false} {
-		if md, _ := Find(id); md.Punct != want {
+		if md, _ := findModel(id); md.Punct != want {
 			t.Fatalf("%s punct = %v", id, md.Punct)
 		}
 	}

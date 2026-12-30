@@ -11,7 +11,7 @@ import (
 	"time"
 
 	board "github.com/walkerkiller/coursive/daemon/internal/canvas"
-	"github.com/walkerkiller/coursive/daemon/internal/canvasbundle"
+	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 )
 
 func queryLimit(r *http.Request) (int, error) {
@@ -173,7 +173,7 @@ func (s *Server) canvasBundle(w http.ResponseWriter, r *http.Request) {
 	}
 	mode := q.Get("mode")
 	if mode == "" && q.Get("media") == "1" {
-		mode = board.OfflineArchive
+		mode = canvasfiles.OfflineArchive
 	}
 	title, err := s.Lib.Exports.ExportCanvasBundleMode(r.Context(), r.PathValue("id"), mode, scratch, revision, q.Get("base"))
 	if err != nil {
@@ -196,7 +196,7 @@ func (s *Server) importCanvasBundle(w http.ResponseWriter, r *http.Request) (any
 	}
 	defer os.Remove(scratch.Name())
 	defer scratch.Close()
-	n, err := io.Copy(scratch, http.MaxBytesReader(w, r.Body, canvasbundle.Limit))
+	n, err := io.Copy(scratch, http.MaxBytesReader(w, r.Body, canvasfiles.BundleLimit))
 	if err != nil {
 		return nil, apiError{http.StatusRequestEntityTooLarge, "画布包超过 10 GiB 或上传中断"}
 	}

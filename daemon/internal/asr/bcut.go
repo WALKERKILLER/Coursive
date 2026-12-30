@@ -1,6 +1,8 @@
 // Package asr transcribes lecture audio with free cloud services — Bilibili's
 // BcutASR (same pipeline as the course-notes skill) and JianYing — balanced
-// by Pool, and extracts audio via ffmpeg.
+// by Pool, and extracts audio via ffmpeg. LocalManager installs the sherpa-onnx
+// recogniser and offline models, which run as the pool's "local" channel and
+// need no cloud quota (docs/specs/0009-local-asr-models.md).
 package asr
 
 import (
