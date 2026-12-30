@@ -13,6 +13,7 @@ import 'anchor_graph.dart';
 import 'spatial_list.dart';
 import 'study_card.dart';
 import 'study_content.dart';
+import 'study_document_format.dart';
 import 'study_document_index.dart';
 import 'study_geometry.dart';
 import 'study_history.dart';
@@ -45,14 +46,12 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
   @override
   bool get reviewErasing=>_erase!=null;
 
-  static const currentFormatVersion = 10;
-  static const _positionLockFormat = 8;
+  static const currentFormatVersion = currentCanvasFormat;
   static const _maxObjects = 2000;
 
   /// The saved canvas shares one object budget across cards and plugin output.
   /// Pass the net change so replacements can still succeed on a full canvas.
   bool canAddObjects([int delta = 1]) => cards.length + pluginObjects.length + delta <= _maxObjects;
-  static const _anchorFormat = 9;
   int revision = 0, edit = 0, formatVersion = 3;
   (int,int)? localSave;
 
@@ -314,8 +313,8 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
     d.connections = [for (final a in items('connections', optional: true)) StudyConnection.fromJson(row(a))];
     d.pluginObjects = [for (final a in items('plugin_objects', optional: true)) StudyPluginObject.fromJson(a)];
     // Preserve the floor even after the last legacy link is removed.
-    if (d.cards.any(_hasAnchorData)) {
-      d.formatVersion = math.max(d.formatVersion, _anchorFormat);
+    if (d.cards.any(hasAnchorData)) {
+      d.formatVersion = math.max(d.formatVersion, anchorFormat);
     }
     d.strokes = d.loadInk(items('strokes').map(row),version:version,
        reserved:()=>{for(final c in d.cards)c.id,for(final e in d.connections)e.id,for(final o in d.pluginObjects)o.id},
@@ -326,7 +325,7 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
     }
     // A candidate wrote position locks before assigning them a format.
     if (d.cards.any((card) => card.positionLocked)) {
-      d.formatVersion = math.max(d.formatVersion, _positionLockFormat);
+      d.formatVersion = math.max(d.formatVersion, positionLockFormat);
     }
     d._cards.syncSections();
     return d;
@@ -378,41 +377,13 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
 
   Map<String, dynamic> json({bool includeView = true}) => _payload(includeView, null);
 
-  static bool _hasAnchorData(StudyCard card) =>
-      card.anchorLinks.isNotEmpty || card.termScope.isNotEmpty || card.termSlug.isNotEmpty;
-
-  // A later card may need anchors even after a geometry lock raised the floor.
-  int get _wireVersion {
-    if(review.saved.isNotEmpty||strokes.any((s)=>s.space!=InkSpace.world)||cards.any((c)=>c.paperWidth!=760||c.readingMarks.isNotEmpty)||connections.any((e)=>e.anchorLink!=null))return 10;
-    var version = math.max(formatVersion, pluginObjects.isEmpty ? 3 : 5);
-    if (version >= _anchorFormat) return version;
-    for (final card in cards) {
-      if (_hasAnchorData(card)) return _anchorFormat;
-      if (card.positionLocked) version = _positionLockFormat;
-      if (version >= _positionLockFormat) continue;
-      if (card.contentScale != 1) version = 7;
-      // Once rotation is supported, only scaling or a lock can raise the floor.
-      if (version >= 6) continue;
-      if (card.rotation != 0) {
-        version = 6;
-      } else if (card.quarterTurns != 0) {
-        version = math.max(version, card.type == 'image' ? 4 : 6);
-      }
-    }
-    return version;
-  }
-
-  // Rect width and height subtract two world coordinates. A rotation at a
-  // limit can turn 24 into 23.99999999999997. Keep larger errors observable.
-  static Map<String, dynamic> _cardRow(StudyCard card) {
-    final row = card.json();
-    for (final key in const ['w', 'h']) {
-      final size = row[key] as double;
-      if (size < 24 && size >= 24 - 1e-7) row[key] = 24.0;
-      if (size > 100000 && size <= 100000 + 1e-7) row[key] = 100000.0;
-    }
-    return row;
-  }
+  int get _wireVersion => writtenFormat(
+    floor: formatVersion,
+    cards: cards,
+    plugins: pluginObjects.isNotEmpty,
+    surfaceInk: review.saved.isNotEmpty || strokes.any((s) => s.space != InkSpace.world),
+    linkAnchors: connections.any((e) => e.anchorLink != null),
+  );
 
   Map<String, dynamic> _payload(bool includeView, HistorySnapshot? snapshot) {
     List<Map<String, dynamic>> rows<T>(List<T> items, Map<String, dynamic> Function(T) encode) {
@@ -427,7 +398,7 @@ class DocumentModel extends ChangeNotifier with DocumentInkProjection, InkReview
       if (_legacyAppliedRuns.isNotEmpty) 'applied_runs': _legacyAppliedRuns.toList(),
       if (includeView) 'camera': {'x': _savedCamera.dx, 'y': _savedCamera.dy, 'z': zoom},
       'layers': rows(snapshot?.layers ?? layers, (a) => a.json()),
-      'objects': rows(snapshot?.cards ?? cards, _cardRow),
+      'objects': rows(snapshot?.cards ?? cards, cardRow),
       if(review.saved.isNotEmpty)'ink_beautify':rows(snapshot?.groups??review.saved,(g)=>g.json()),
       'strokes': rows(
         snapshot == null
