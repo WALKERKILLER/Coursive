@@ -286,14 +286,7 @@ class ImportExportService extends ImportExportBase with StudySelectionExport, Ca
           }
           return chunk;
         });
-        result = widget.standalone
-            ? await widget.api.upload(
-                '${widget.canvasPath}/assets',
-                {'name': file.name, 'paged': '1'},
-                body,
-                length,
-              )
-            : await widget.api.importStudyAsset(widget.canvasId, file.name, body, length);
+        result = await widget.api.importStudyAsset(widget.canvasId, file.name, body, length);
       } else {
         result = wholeCourse
             ? await widget.api.importStudyMaterial(widget.canvasId, courseware!)

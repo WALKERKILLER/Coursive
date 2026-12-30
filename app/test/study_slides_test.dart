@@ -16,11 +16,10 @@ class _Api extends PDFApi {
   _Api(super.doc);
   final pages = <String>[];
   @override
-  Future<dynamic> get(String path, [Map<String, String>? query]) async {
-    if (!path.endsWith('/pdf-page')) return super.get(path, query);
-    expect(query!['source'], 'materials/进程.pptx');
-    pages.add(query['page']!);
-    return page(int.parse(query['page']!));
+  Future<dynamic> studyPDFPage(String id, String source, int number) {
+    expect(source, 'materials/进程.pptx');
+    pages.add('$number');
+    return super.studyPDFPage(id, source, number);
   }
 }
 

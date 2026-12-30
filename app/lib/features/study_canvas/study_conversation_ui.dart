@@ -9,9 +9,11 @@ import '../../widgets/states.dart';
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide DrawerController;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'material_shelf.dart';
 import 'study_agent_ui.dart' show normalizeRegion, sourceBounds;
 import 'study_conversation_card.dart';
 import 'study_document.dart';
@@ -94,16 +96,69 @@ mixin StudyModules on DrawerBase {
     await openConversation(newConversation: newConversation);
   }
 
+  List<String> _linkedCourses = const [];
+  @override
+  List<String> get courses {
+    final player = widget.player;
+    return player == null ? _linkedCourses : [?(player.course?.id ?? player.lecture?.courseId)];
+  }
+
+  /// A lecture always has a course, even before it has loaded.
+  @override
+  bool get usesCourses => widget.player != null || _linkedCourses.isNotEmpty;
+
+  @override
+  Future<void> loadCourses() async {
+    if (widget.player != null) return;
+    try {
+      final summary = await widget.api.canvasSummary(widget.canvasId);
+      final next = [for (final id in summary['pack_ids'] as List? ?? const []) '$id'];
+      if (!mounted || listEquals(next, _linkedCourses)) return;
+      update(() => _linkedCourses = next);
+      if (document case final d?) await refreshLinkedNotes(d);
+    } catch (_) {
+      // Course tools stay as they are until the next change to this canvas.
+    }
+  }
+
+  @override
+  Future<void> linkCourse() async {
+    try {
+      final all = jsonList(await widget.api.get('/api/courses')).whereType<Map>().toList();
+      if (!context.mounted) return;
+      final chosen = await showDialog<String>(
+        context: context,
+        builder: (dialog) => SimpleDialog(
+          title: Text(l10n.canvasLinkCourse),
+          children: [
+            for (final course in all)
+              if (course['hidden'] != true)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(dialog, '${course['id']}'),
+                  child: Text('${course['alias'] ?? ''}'.isEmpty ? '${course['title']}' : '${course['alias']}'),
+                ),
+          ],
+        ),
+      );
+      if (chosen == null || !mounted) return;
+      await widget.api.patchCanvas(widget.canvasId, {
+        'pack_ids': [..._linkedCourses, if (!_linkedCourses.contains(chosen)) chosen],
+      });
+      await loadCourses();
+    } catch (e) {
+      if (mounted) toast(errorText(e), kind: ToastKind.error);
+    }
+  }
+
   @override
   Future<void> courseMaterials() async {
-    final course = widget.ctl.lecture?.courseId;
-    if (course == null) {
-      toast('课程信息尚未加载，请稍后重试');
+    if (courses.isEmpty) {
+      toast(usesCourses ? l10n.studyShelfNoCourse : l10n.canvasNoCourse);
       return;
     }
     final chosen = await showDialog<String>(
       context: context,
-      builder: (_) => _CourseMaterials(api: widget.api, course: course, current: widget.ctl.lectureId),
+      builder: (_) => _CourseMaterials(api: widget.api, courses: courses, current: widget.player?.lectureId),
     );
     if (chosen != null && mounted) {
       await canvasScope.transfer.import(courseware: chosen, wholeCourse: true);
@@ -211,9 +266,10 @@ mixin StudyModules on DrawerBase {
 }
 
 class _CourseMaterials extends StatefulWidget {
-  const _CourseMaterials({required this.api, required this.course, required this.current});
+  const _CourseMaterials({required this.api, required this.courses, required this.current});
   final Api api;
-  final String course, current;
+  final List<String> courses;
+  final String? current;
   @override
   State<_CourseMaterials> createState() => _CourseMaterialsState();
 }
@@ -234,8 +290,8 @@ class _CourseMaterialsState extends State<_CourseMaterials> {
       error = null;
     });
     try {
-      final out = await widget.api.libraryCatalog(courseId: widget.course);
-      if (mounted) setState(() => items = (out as List).cast<Map>());
+      final out = await courseCatalog(widget.api, widget.courses);
+      if (mounted) setState(() => items = out);
     } catch (e) {
       if (mounted) setState(() => error = errorText(e));
     }
@@ -370,7 +426,7 @@ mixin CanvasThreadPresentation on CanvasThreadSessionBase {
       attachments: ready ? attachments : const [],
       pendingSnapshots: pendingSnapshots,
       contextScope: scope,
-      onContextScope: ready && !busy && !owner.widget.standalone ? setCourseScope : null,
+      onContextScope: ready && !busy && owner.drawer.usesCourses ? setCourseScope : null,
       onSnapshotRetry: attachSnapshot,
       onRemoveAttachment: (a) {
         change(() => attachments.remove(a));

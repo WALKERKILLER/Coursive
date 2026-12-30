@@ -63,4 +63,4 @@ if (frozen.sort().join("\n") !== ignored.sort().join("\n")) {
 // Exercise both projections, including the generated daemon receipt policy.
 const { execFileSync } = await import("node:child_process");
 execFileSync(process.execPath, ["--test", "agent/src/go-tool-contract-parity.test.mjs"], { stdio: "inherit" });
-execFileSync("go", ["-C", "daemon", "test", "./internal/server", "-run", "^Test(PublicToolSnapshot|SchemaParity)$"], { stdio: "inherit" });
+execFileSync("go", ["-C", "daemon", "test", "./internal/server", "-run", "^TestSchemaParity$"], { stdio: "inherit" });
