@@ -954,6 +954,7 @@
   "devicesJoining": "Joining the library…",
   "devicesRemovedHere": "The other device removed this one. Pair again",
   "devicesOffline": "Offline · last connected {time}",
+  "devicesOfflineUnsent": "{count, plural, =1{Offline · 1 changed item waiting} other{Offline · {count} changed items waiting}} · last connected {time}",
   "devicesSyncingLeft": "Syncing · {count} left",
   "devicesUpToDate": "Up to date · {time}",
   "devicesNotJoined": "Connected. Its library is not on this device yet",
