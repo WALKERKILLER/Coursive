@@ -49,7 +49,7 @@ class _Parser extends pdf.PDFApi {
       'result': {
         'origin_anchor': origin,
         'pages': [
-          for (int i = origin!['first_page']; i <= origin!['last_page']; i++)
+          for (int i = origin!['first_page'] as int; i <= (origin!['last_page'] as int); i++)
             {
               'page': wrongPage ? i + 1 : i,
               'markdown': 'formula $i\n\n|x|y|\n|-|-|\n|1|2|',

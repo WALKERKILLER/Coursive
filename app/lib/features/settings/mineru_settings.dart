@@ -136,7 +136,7 @@ class _MinerUSettingsState extends State<MinerUSettings> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('MinerU', style: tt.titleMedium),
                 Text(
-                  configured ? l10n.mineruPrecise(st['token_tail'] ?? '') : l10n.mineruLite,
+                  configured ? l10n.mineruPrecise((st['token_tail'] ?? '') as Object) : l10n.mineruLite,
                   style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
               ]),
@@ -238,7 +238,7 @@ class _MinerUSettingsState extends State<MinerUSettings> {
         ),
         const SizedBox(height: Space.xs),
         Text(
-          l10n.mineruQuotaBody(files, daily, fmtBytes((st['max_bytes'] as num?) ?? 0), st['max_pages'] ?? 200),
+          l10n.mineruQuotaBody(files, daily, fmtBytes((st['max_bytes'] as num?) ?? 0), (st['max_pages'] ?? 200) as Object),
           style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.5),
         ),
         const SizedBox(height: Space.lg),
@@ -292,7 +292,7 @@ class _MinerUSettingsState extends State<MinerUSettings> {
               Expanded(child: Text('${u['file']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.bodySmall)),
               Text(
                 [
-                  if (u['ok'] == true) l10n.commonPages(u['pages']),
+                  if (u['ok'] == true) l10n.commonPages(u['pages'] as Object),
                   u['mode'] == 'flash' ? l10n.mineruModeLite : l10n.mineruModePrecise,
                   fmtRelative(DateTime.fromMillisecondsSinceEpoch(((u['at'] as num?) ?? 0).toInt() * 1000)),
                 ].join(' · '),

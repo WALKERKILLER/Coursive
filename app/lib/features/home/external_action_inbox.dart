@@ -202,7 +202,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
           _opening = null;
         } else if (nav['request_id'] != _opening &&
             nav['canvas_id'] is String) {
-          _opening = nav['request_id'];
+          _opening = nav['request_id'] as String?;
           unawaited(
             navigate(context, {
               'id': nav['canvas_id'],
@@ -541,10 +541,10 @@ class ExternalActionInbox with WidgetsBindingObserver {
     _deciding = false;
     if (_closed || !context.mounted || _shown != _requestKey(request)) return;
     await _decide(
-      request['request_id'],
+      request['request_id'] as String,
       yes == true ? 'consent' : 'dismiss',
       remember: remember,
-      challenge: yes == true ? request['challenge'] : null,
+      challenge: (yes == true ? request['challenge'] : null) as String?,
     );
   }
 

@@ -193,7 +193,7 @@ class _CatalogsDialogState extends State<PluginCatalogsDialog> {
                         l10n.pluginsLoadFailed(
                           (_errors.firstWhere(
                             (e) => e is Map && e['url'] == c['url'],
-                          ) as Map)['error'],
+                          ) as Map)['error'] as Object,
                         ),
                         style: TextStyle(color: cs.error),
                       )

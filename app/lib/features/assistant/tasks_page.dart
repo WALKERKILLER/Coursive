@@ -243,7 +243,7 @@ class _TasksPageState extends State<TasksPage> {
       sub = [
         l10n.tasksCount(tasks.length),
         on.length == tasks.length ? l10n.commonAllEnabled : l10n.tasksEnabledCount(on.length),
-        if (upcoming.isNotEmpty) l10n.tasksNextUp(upcoming.first['name'], fmtWhen(_at(upcoming.first['next_run'])!, now)),
+        if (upcoming.isNotEmpty) l10n.tasksNextUp(upcoming.first['name'] as Object, fmtWhen(_at(upcoming.first['next_run'])!, now)),
       ].join(' · ');
     }
     final add = compact
@@ -873,10 +873,10 @@ class _TaskRunListenerState extends State<TaskRunListener> {
       if (d['phase'] != 'finished' || d['status'] == 'skipped') return;
       final (label, _, bad) = runStatus('${d['status']}');
       final session = '${d['session_id'] ?? ''}';
-      final why = bad && '${d['summary'] ?? ''}'.isNotEmpty ? l10n.tasksRunReason(d['summary']) : '';
+      final why = bad && '${d['summary'] ?? ''}'.isNotEmpty ? l10n.tasksRunReason(d['summary'] as Object) : '';
       Toast.show(
         context,
-        l10n.tasksRunNotice(d['name'], label, why),
+        l10n.tasksRunNotice(d['name'] as Object, label, why),
         kind: bad ? ToastKind.error : ToastKind.success,
         action: session.isEmpty ? null : l10n.commonView,
         onAction: () {

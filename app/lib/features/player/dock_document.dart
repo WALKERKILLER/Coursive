@@ -191,7 +191,7 @@ class DockPDF {
         final page = mark['page'] as int;
         pdf._hidden.putIfAbsent(page, () => {}).add(mark['index'] as int);
         final points = [
-          for (final pair in mark['points'])
+          for (final pair in mark['points'] as Iterable<dynamic>)
             Offset((pair[0] as num).toDouble(), (pair[1] as num).toDouble()),
         ];
         if (points.isNotEmpty) {

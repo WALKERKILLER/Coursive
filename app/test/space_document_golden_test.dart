@@ -96,7 +96,7 @@ void main() {
     final expected = golden.readAsStringSync().trim();
     expect(current, expected);
     expect(
-      jsonEncode(StudyDocument.fromJson(jsonDecode(expected)).json()),
+      jsonEncode(StudyDocument.fromJson(jsonDecode(expected) as Map<dynamic, dynamic>).json()),
       expected,
     );
     d.dispose();

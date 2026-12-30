@@ -94,7 +94,7 @@ Future<List<Map>> loadPluginExamples() async {
     'assets/plugin_previews/index.json',
     cache: false,
   );
-  return List<Map>.from(jsonDecode(raw));
+  return List<Map>.from(jsonDecode(raw) as Iterable<Object?>);
 }
 
 class PluginGallery extends StatefulWidget {

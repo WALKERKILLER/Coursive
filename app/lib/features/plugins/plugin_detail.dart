@@ -127,7 +127,7 @@ class _PluginDetailViewState extends State<PluginDetailView> {
     final meta = [
       official ? l10n.pluginsOfficial : '${p['author'] ?? ''}',
       if ('${p['version'] ?? ''}'.isNotEmpty) 'v${p['version']}',
-      if (update) l10n.pluginsVersionAvailable(widget.entry['version']),
+      if (update) l10n.pluginsVersionAvailable(widget.entry['version'] as Object),
     ].where((s) => s.isNotEmpty).join(' · ');
 
     Widget section(
@@ -462,12 +462,12 @@ class _PluginDetailViewState extends State<PluginDetailView> {
                 children: [
                   if ('${p['license'] ?? ''}'.isNotEmpty)
                     Text(
-                      l10n.commonLicense(p['license']),
+                      l10n.commonLicense(p['license'] as Object),
                       style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                     ),
                   if ('${p['source'] ?? ''}'.isNotEmpty)
                     Text(
-                      l10n.pluginsSource(p['source']),
+                      l10n.pluginsSource(p['source'] as Object),
                       style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                     ),
                 ],
@@ -511,7 +511,7 @@ class _PluginDetailViewState extends State<PluginDetailView> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l10n.pluginsUninstallTitle(p['title'])),
+        title: Text(l10n.pluginsUninstallTitle(p['title'] as Object)),
         content: Text(l10n.pluginsUninstallBody),
         actions: [
           TextButton(

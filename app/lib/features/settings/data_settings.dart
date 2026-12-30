@@ -236,7 +236,7 @@ class _DataSettingsState extends State<DataSettings> {
         r['written'] == 0
             ? l10n.backupNothingToRestore
             : l10n.backupRestored(
-                r['written'],
+                r['written'] as Object,
                 fmtBytes(r['bytes'] as num? ?? 0),
               ),
         kind: r['written'] == 0 ? ToastKind.info : ToastKind.success,
@@ -376,7 +376,7 @@ class _DataSettingsState extends State<DataSettings> {
                     : (e['media_files'] == 0
                           ? l10n.backupNoMedia
                           : l10n.backupMediaSize(
-                              e['media_files'],
+                              e['media_files'] as Object,
                               fmtBytes(e['media_bytes'] as num? ?? 0),
                             )),
               ),

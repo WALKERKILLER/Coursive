@@ -118,7 +118,7 @@ void main() {
     expect(result.revision, 2);
     expect(result.anchors.length, 2);
     expect(result.anchors.first['text'], 'Page numbers');
-    expect(selectionLabel(result.anchors.last['selection']), contains('04:18'));
+    expect(selectionLabel(result.anchors.last['selection'] as Map<dynamic, dynamic>), contains('04:18'));
     expect(
       saved.mergeSelection(
         'words',

@@ -49,7 +49,7 @@ void main() {
               final versions = reopened.versions(turns, turns.first);
               return ChatTurnActions(
                 versions: versions,
-                index: versions.indexOf(turns.first['id']),
+                index: versions.indexOf(turns.first['id'] as String),
                 select: (id) => setState(() => reopened.select(turns, turns.first, id)),
               );
             },

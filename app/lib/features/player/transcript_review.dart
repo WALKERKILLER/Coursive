@@ -109,8 +109,8 @@ class _TranscriptReviewBarState extends State<TranscriptReviewBar> {
         .length;
     return switch (_review['state']) {
       'running' => l10n.reviewProgress(
-        _review['completed'] ?? 0,
-        _review['total'] ?? 0,
+        (_review['completed'] ?? 0) as Object,
+        (_review['total'] ?? 0) as Object,
       ),
       'completed' => l10n.reviewCompleted(n),
       'cancelled' => l10n.reviewCancelled,

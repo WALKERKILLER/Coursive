@@ -157,7 +157,7 @@ class _ModelsPageState extends State<ModelsPage> {
                                 const SizedBox(width: Space.md),
                                 Expanded(
                                   child: Text(
-                                    l10n.modelsConfigError(m['error']),
+                                    l10n.modelsConfigError(m['error'] as Object),
                                     style: TextStyle(
                                       color: cs.onErrorContainer,
                                     ),

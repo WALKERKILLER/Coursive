@@ -12,7 +12,7 @@ class StaleConversationApi extends fixture.FixtureApi {
     : super({
         ...data,
         'objects': [
-          ...data['objects'],
+          ...data['objects'] as Iterable<dynamic>,
           StudyCard(
             id: 'archive',
             type: 'conversation',

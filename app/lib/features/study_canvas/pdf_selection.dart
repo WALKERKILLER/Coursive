@@ -278,10 +278,10 @@ class _SelectionPaint extends CustomPainter {
     for (final r in value!.toJson()['rects'] as List) {
       canvas.drawRect(
         Rect.fromLTWH(
-          r[0] * size.width,
-          r[1] * size.height,
-          r[2] * size.width,
-          r[3] * size.height,
+          r[0] * size.width as double,
+          r[1] * size.height as double,
+          r[2] * size.width as double,
+          r[3] * size.height as double,
         ),
         paint,
       );

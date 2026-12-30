@@ -99,13 +99,13 @@ class _UnifiedResultsState extends State<UnifiedResults> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => MarkdownMaterialPage.note(h['note_id']),
+            builder: (_) => MarkdownMaterialPage.note(h['note_id'] as String?),
           ),
         );
       case 'transcript':
-        seekOrOpenMs(context, h['lecture_id'], h['start_ms'] as int? ?? 0);
+        seekOrOpenMs(context, h['lecture_id'] as String, h['start_ms'] as int? ?? 0);
       case 'courseware':
-        openLibraryFile(context, h['path']);
+        openLibraryFile(context, h['path'] as String);
     }
   }
 

@@ -42,7 +42,7 @@ class OfflineSpeech {
           response['audio'] is! String) {
         return false;
       }
-      final bytes = base64Decode(response['audio']);
+      final bytes = base64Decode(response['audio'] as String);
       if (bytes.length < 12 || bytes.length > 4 << 20) return false;
       await play(bytes);
       return true;

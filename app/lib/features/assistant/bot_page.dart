@@ -465,7 +465,7 @@ class _RunTile extends StatelessWidget {
       leading: Icon(icon, color: color),
       title: Text(title),
       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text([fmtRelative(at), l10n.memoryRunScope(run['sessions'] ?? 0, run['turns'] ?? 0), if (cost > 0) fmtUsd(cost)].join(' · ')),
+        Text([fmtRelative(at), l10n.memoryRunScope((run['sessions'] ?? 0) as Object, (run['turns'] ?? 0) as Object), if (cost > 0) fmtUsd(cost)].join(' · ')),
         if ('${run['summary'] ?? ''}'.isNotEmpty) Text('${run['summary']}', style: tt.bodySmall, maxLines: 3, overflow: TextOverflow.ellipsis),
         if (changes.isNotEmpty)
           Padding(

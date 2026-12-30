@@ -132,7 +132,7 @@ class _VideoRecoveryState extends State<VideoRecovery> {
             return;
           }
           final data = status['progress'];
-          if (data is Map && data['total'] is num && data['total'] > 0) {
+          if (data is Map && data['total'] is num && (data['total'] as num) > 0) {
             setState(
               () => progress = ((data['done'] as num) / (data['total'] as num))
                   .clamp(0.0, 1.0),

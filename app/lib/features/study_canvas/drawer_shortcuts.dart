@@ -129,7 +129,7 @@ class _ManagerState extends State<DrawerShortcutManager> {
         children: [
           for (final (i, row) in rows.indexed)
             ListTile(
-              title: Text(row['label']),
+              title: Text(row['label'] as String),
               subtitle: Text('${_scopes[row['scope']]} · ${_modes[row['outputMode']]}'),
               onTap: () => _edit(i),
               trailing: IconButton(
@@ -166,9 +166,9 @@ class _EditShortcut extends StatefulWidget {
 }
 
 class _EditShortcutState extends State<_EditShortcut> {
-  late String label = widget.initial?['label'] ?? '', template = widget.initial?['promptTemplate'] ?? '';
-  late String scope = widget.initial?['scope'] ?? 'all', mode = widget.initial?['outputMode'] ?? 'reply';
-  late String? target = widget.initial?['target'];
+  late String label = (widget.initial?['label'] ?? '') as String, template = (widget.initial?['promptTemplate'] ?? '') as String;
+  late String scope = (widget.initial?['scope'] ?? 'all') as String, mode = (widget.initial?['outputMode'] ?? 'reply') as String;
+  late String? target = widget.initial?['target'] as String?;
   @override
   Widget build(BuildContext context) {
     final targets = {

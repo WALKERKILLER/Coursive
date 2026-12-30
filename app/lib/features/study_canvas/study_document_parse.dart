@@ -692,7 +692,7 @@ class _ReviewPanel extends StatelessWidget {
             value: modeLabel.isEmpty ? 'MinerU' : 'MinerU · $modeLabel',
           ),
           const SizedBox(height: Space.xs),
-          _MetaRow(label: l10n.studyParsePageLabel, value: l10n.studySourcePage(request['page'])),
+          _MetaRow(label: l10n.studyParsePageLabel, value: l10n.studySourcePage(request['page'] as Object)),
           if (bytes > 0) ...[
             const SizedBox(height: Space.xs),
             _MetaRow(label: l10n.studyParseSizeLabel, value: fmtBytes(bytes)),

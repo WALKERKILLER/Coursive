@@ -253,7 +253,7 @@ mixin StudyPlugins on SceneBase {
                   if (anchor['kind'] == 'selection')
                     TextButton.icon(
                       icon: const Icon(Icons.link, size: 16),
-                      onPressed: () => _jumpToSelection(anchor['selection']),
+                      onPressed: () => _jumpToSelection(anchor['selection'] as Map<dynamic, dynamic>),
                       label: Text(
                         selectionLabel({
                           ...anchor['selection'] as Map,
@@ -363,7 +363,7 @@ mixin StudyPlugins on SceneBase {
         if (study['card_id'] is! String || study['edit'] is! int || !study.containsKey('srs')) {
           throw FormatException(l10n.studySelectionChanged);
         }
-        d.setCardSrs(study['card_id'], study['srs'], study['edit']);
+        d.setCardSrs(study['card_id'] as String, study['srs'], study['edit'] as int);
         return;
       }
       final StudyPluginBatch? batch;
@@ -404,7 +404,7 @@ mixin StudyPlugins on SceneBase {
     } else {
       final edit = d.edit;
       final text = sel.kind == 'pdf' && card.type == 'pdfdoc'
-          ? (await canvasScope.edits.loadPDFPage(card, data['page']))['text'] as String? ?? ''
+          ? (await canvasScope.edits.loadPDFPage(card, data['page'] as int))['text'] as String? ?? ''
           : card.contentText;
       final range = data['utf16_range'] as List;
       final start = range.first as int, end = range.last as int;
@@ -458,9 +458,9 @@ mixin StudyPlugins on SceneBase {
         objectId: card.id,
         kind: selection.kind == 'pdf' ? 'pdf' : card.type,
         fingerprint: selection.kind == 'markdown' ? PassageRevision(card.text).hash : '',
-        page: raw['page'] ?? 0,
-        start: range.first,
-        end: range.last,
+        page: (raw['page'] ?? 0) as int,
+        start: range.first as int,
+        end: range.last as int,
         quote: selection.quote,
       ),
     );

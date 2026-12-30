@@ -64,9 +64,9 @@ class _PreviewState extends State<AttachmentPreview> {
     try {
       if (ext == 'pdf') {
         final result = await render(n);
-        image = base64Decode(result['image']);
-        text = result['page']['text'];
-        count = result['page']['count'];
+        image = base64Decode(result['image'] as String);
+        text = result['page']['text'] as String?;
+        count = result['page']['count'] as int;
         page = n;
       } else if (['jpg', 'jpeg', 'gif', 'png', 'webp'].contains(ext)) {
         image = await api.attachmentBytes(file);
@@ -173,9 +173,9 @@ class _PreviewState extends State<AttachmentPreview> {
           builder: (_) => Dialog(
             child: CanvasFolderBrowser(
               api: api,
-              canvas: material!['owner'],
+              canvas: material!['owner'] as String,
               libraryRoot: null,
-              initialQuery: material!['name'],
+              initialQuery: material!['name'] as String,
             ),
           ),
         );
@@ -218,7 +218,7 @@ class _PreviewState extends State<AttachmentPreview> {
                 ),
                 for (final row in all)
                   ListTile(
-                    title: Text(row['title']),
+                    title: Text(row['title'] as String),
                     onTap: () => Navigator.pop(c, row['id']),
                   ),
               ],
@@ -226,7 +226,7 @@ class _PreviewState extends State<AttachmentPreview> {
           );
           if (target == null) return;
           if (target.isEmpty) {
-            target = (await api.createCanvas(title: file['name']))['id'];
+            target = (await api.createCanvas(title: file['name'] as String?))['id'] as String?;
           }
         }
         final result = await api.post('/api/attachments/place', {
@@ -249,7 +249,7 @@ class _PreviewState extends State<AttachmentPreview> {
   @override
   Widget build(BuildContext context) {
     final body = Scaffold(
-      appBar: AppBar(leading: const CloseButton(), title: Text(file['name'])),
+      appBar: AppBar(leading: const CloseButton(), title: Text(file['name'] as String)),
       body: reader(),
       bottomNavigationBar: SafeArea(
         child: Wrap(

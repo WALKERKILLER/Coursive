@@ -71,7 +71,7 @@ class _AsrSettingsState extends State<AsrSettings> {
   static String _shortName(Map c) => '${c['name']}'.split(' · ').first;
 
   String _slotsHint() {
-    final parts = [for (final c in _chans) l10n.asrChannelSlots(c['name'], c['slots'] ?? 1)];
+    final parts = [for (final c in _chans) l10n.asrChannelSlots(c['name'] as Object, (c['slots'] ?? 1) as Object)];
     return parts.isEmpty ? l10n.asrPerChannelLimits : l10n.asrChannelLimits(parts.join(l10n.listSeparator));
   }
 
@@ -101,7 +101,7 @@ class _AsrSettingsState extends State<AsrSettings> {
                   color: local != null ? cs.onSecondaryContainer : cs.onPrimaryContainer),
           title: Text(local != null ? l10n.asrLocalEnabled : l10n.asrTryLocal,
               style: TextStyle(color: local != null ? cs.onSecondaryContainer : cs.onPrimaryContainer)),
-          subtitle: Text(local != null ? l10n.asrLocalUnlimited(local['name']) : l10n.asrLocalHint,
+          subtitle: Text(local != null ? l10n.asrLocalUnlimited(local['name'] as Object) : l10n.asrLocalHint,
               style: TextStyle(color: local != null ? cs.onSecondaryContainer : cs.onPrimaryContainer)),
           trailing: Icon(Icons.chevron_right_rounded, color: local != null ? cs.onSecondaryContainer : cs.onPrimaryContainer),
           onTap: () async {
@@ -189,7 +189,7 @@ class _ChannelCard extends StatelessWidget {
     final coolUntil = (c['cool_until'] as num?)?.toInt() ?? 0;
     final (label, color) = switch (state) {
       'ready' => (l10n.asrReady, cs.primary),
-      'busy' => (l10n.asrBusy(c['busy']), cs.tertiary),
+      'busy' => (l10n.asrBusy(c['busy'] as Object), cs.tertiary),
       'cooling' => (l10n.asrCooling(_hm(coolUntil)), cs.error),
       'quota' => (l10n.asrQuotaFull, cs.error),
       _ => (l10n.commonDisabled, cs.outline),
@@ -246,7 +246,7 @@ class _ChannelCard extends StatelessWidget {
             ),
           const SizedBox(height: Space.xs),
           Text(
-            [l10n.asrOkSegments(c['ok'] ?? 0), l10n.asrFailedSegments(c['fail'] ?? 0), if ((c['last_used'] ?? 0) != 0) l10n.commonLastUsed(fmtRelative(DateTime.fromMillisecondsSinceEpoch((c['last_used'] as num).toInt() * 1000)))]
+            [l10n.asrOkSegments((c['ok'] ?? 0) as Object), l10n.asrFailedSegments((c['fail'] ?? 0) as Object), if ((c['last_used'] ?? 0) != 0) l10n.commonLastUsed(fmtRelative(DateTime.fromMillisecondsSinceEpoch((c['last_used'] as num).toInt() * 1000)))]
                 .join(' · '),
             style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
           ),
@@ -302,7 +302,7 @@ class _EventLog extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(
-                      l10n.asrEventLine(_ChannelCard._hm((e['at'] as num).toInt()), e['channel'], e['chunk'], _ChannelCard._dur((e['secs'] as num).toDouble()), (e['took'] as num).round()),
+                      l10n.asrEventLine(_ChannelCard._hm((e['at'] as num).toInt()), e['channel'] as Object, e['chunk'] as Object, _ChannelCard._dur((e['secs'] as num).toDouble()), (e['took'] as num).round()),
                       style: tt.labelMedium,
                     ),
                     if ('${e['error'] ?? ''}'.isNotEmpty)

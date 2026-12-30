@@ -517,10 +517,10 @@ class StudyPluginBatch {
         throw const FormatException('Invalid connection anchors');
       }
       final e = StudyConnection(
-        item['id'],
-        item['from'],
-        item['to'],
-        item['label'] ?? '',anchorLink:link,
+        item['id'] as String,
+        item['from'] as String,
+        item['to'] as String,
+        (item['label'] ?? '') as String,anchorLink:link,
       );
       if (!_idRE.hasMatch(e.id) ||
           taken(e.id) ||

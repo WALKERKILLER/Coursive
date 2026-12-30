@@ -39,7 +39,7 @@ class StudyCue {
       data['end_ms'] == end &&
       data['sentence'] == text &&
       data['quote'] is String &&
-      text.contains(data['quote']);
+      text.contains(data['quote'] as Pattern);
 }
 
 class StudyTranscript {
@@ -100,7 +100,7 @@ class StudyTranscript {
     }
     final data = recording(ref, cues);
     if (data == null) return null;
-    return StudyTranscript._(provider, data.ref, data.cues, digest);
+    return StudyTranscript._(provider, data.ref, data.cues, digest as String?);
   }
 
   Map<String, String> get media => {

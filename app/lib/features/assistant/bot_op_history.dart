@@ -25,12 +25,12 @@ final kOpenTargets = <String, String>{
 
 /// A short label for an operation's chip.
 String appOpLabel(Map<String, dynamic> op) => switch (op['op']) {
-  'open' => l10n.botOpened(kOpenTargets[op['target']] ?? op['target']),
+  'open' => l10n.botOpened((kOpenTargets[op['target']] ?? op['target']) as Object),
   'player' => switch (op['action']) {
     'play' => l10n.botResumed,
     'pause' => l10n.botPaused,
     'seek' => l10n.botSeeked,
-    _ => l10n.botRateSet(op['rate']),
+    _ => l10n.botRateSet(op['rate'] as Object),
   },
   _ => '${op['label'] ?? l10n.commonDone}',
 };

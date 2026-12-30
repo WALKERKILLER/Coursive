@@ -28,7 +28,7 @@ String notionSummary(Map<String, dynamic> st) {
   if (parent.isEmpty) return l10n.notionNoParent;
   final err = '${_map(st['last'])['error'] ?? ''}';
   if (err.isNotEmpty) return err;
-  return l10n.notionStatus(parent['title'], st['pages'] ?? 0, st['auto'] == true ? l10n.commonAutoSuffix : '');
+  return l10n.notionStatus(parent['title'] as Object, (st['pages'] ?? 0) as Object, st['auto'] == true ? l10n.commonAutoSuffix : '');
 }
 
 class NotionPage extends StatefulWidget {
@@ -175,7 +175,7 @@ class _NotionPageState extends State<NotionPage> {
       IntegrationHeader(
         mark: const BrandMark(notionLogo, size: 56, mono: true),
         on: connected,
-        status: connected ? l10n.notionConnectedTo('${bot['workspace'] ?? ''}'.isEmpty ? l10n.notionWorkspace : bot['workspace']) : l10n.commonNotConnected,
+        status: connected ? l10n.notionConnectedTo(('${bot['workspace'] ?? ''}'.isEmpty ? l10n.notionWorkspace : bot['workspace']) as Object) : l10n.commonNotConnected,
         body: l10n.notionBody,
       ),
       if (connected) ..._connected(context, st) else ..._connectForm(context),
@@ -288,7 +288,7 @@ class _NotionPageState extends State<NotionPage> {
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.key_outlined),
           title: Text('${bot['name'] ?? l10n.notionIntegration}'.isEmpty ? l10n.notionIntegration : '${bot['name']}'),
-          subtitle: Text(l10n.notionSecretTail(st['token_last4'] ?? '')),
+          subtitle: Text(l10n.notionSecretTail((st['token_last4'] ?? '') as Object)),
           trailing: TextButton(
             onPressed: _busy ? null : _disconnect,
             style: TextButton.styleFrom(foregroundColor: cs.error),

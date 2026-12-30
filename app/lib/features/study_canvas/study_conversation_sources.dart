@@ -385,7 +385,7 @@ class CanvasSourcePill extends StatelessWidget {
   static String? detail(Map source) {
     final a = source['anchor'] as Map? ?? const {};
     final page = a['page'];
-    if (page != null) return l10n.studySourcePage(page);
+    if (page != null) return l10n.studySourcePage(page as Object);
     return source['kind'] == 'video'
         ? l10n.studyVideoRange(
             ((a['time_start_ms'] as num? ?? 0) / 1000).round(),
